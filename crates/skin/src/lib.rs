@@ -43,6 +43,7 @@ pub use condition::Cond;
 pub use control::*;
 pub use find::{fit, ranked};
 pub use live::{Change, Files, LiveSkin, MAX_BYTES, Read};
+pub use place::{Moved, Stand};
 pub use props::*;
 pub use read::{known_settings, parse};
 pub use read_on::state_name;

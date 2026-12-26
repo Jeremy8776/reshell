@@ -94,7 +94,6 @@ impl App {
         let there: Vec<&Desk> = there.into_iter().filter(|d| d.shown).collect();
         let mine = there.iter().position(|d| d.number == self.desk.number);
         let row = mine.and_then(|i| edges::row_of(&self.rows(), i));
-        let row = row.map(|(edge, before)| (edge, before.into_iter().map(|i| name(there[i])).collect()));
         let opener = self.answers().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
         let facts = Facts {
@@ -103,6 +102,7 @@ impl App {
             chosen: &self.desk.file,
             shown: self.desk.shown,
             row,
+            moved: self.was_moved(),
             problems: self.desk.live.problems(),
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
@@ -222,6 +222,7 @@ impl App {
                 let id = self.entry_id(who).unwrap_or_default();
                 return Ok(self.choose_shortcut(Some(&id[..]).filter(|i| !i.is_empty())));
             }
+            "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
             "allow" | "refuse" => {
@@ -240,8 +241,8 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 9] =
-        ["pick", "switch", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
+    const ORDERS: [&str; 10] =
+        ["pick", "switch", "put_back", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
 
     #[test]
     fn its_skin_works_and_every_button_has_an_answer() {

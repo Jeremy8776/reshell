@@ -137,6 +137,8 @@ pub struct Scene {
     pub clip: bool,
     /// Where `x` and `y` of the panel are without any state.
     pub rest: (f32, f32),
+    /// How far all of it stands from the place its skin gives it, because it was dragged or makes way.
+    pub by: (f32, f32),
 }
 
 impl Node {

@@ -61,16 +61,39 @@ pub fn spot(
     }
 }
 
-/// The same for a panel at an edge that other skins have taken some of: it stands further in by this much, as
-/// far as the screen goes.
-pub fn inward(edge: Edge, at: (f32, f32), size: (f32, f32), area: (f32, f32), taken: f32) -> (f32, f32) {
-    let (right, bottom) = ((area.0 - size.0).max(0.0), (area.1 - size.1).max(0.0));
-    match edge {
-        Edge::Top => (at.0, (at.1 + taken).min(bottom)),
-        Edge::Left => ((at.0 + taken).min(right), at.1),
-        Edge::Bottom => (at.0, (at.1 - taken).max(0.0)),
-        Edge::Right => ((at.0 - taken).max(0.0), at.1),
+/// Where a bar was dragged to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Moved {
+    pub screen: isize,
+    pub edge: Edge,
+    /// Its middle along the edge, as a share of the screen, so it fits a screen of another size as well.
+    pub along: f32,
+    /// Higher than that of every bar that was dragged before.
+    pub turn: u32,
+}
+
+/// How a bar has to make way for others at its edge.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Stand {
+    /// Along the edge, from where it would be alone.
+    pub shift: f32,
+    /// Further in, by what the lines before its own take.
+    pub inward: f32,
+}
+
+/// The place of a bar that makes way like this. It never leaves the screen.
+pub fn stand(edge: Edge, at: (f32, f32), size: (f32, f32), area: (f32, f32), s: Stand) -> (f32, f32) {
+    if s == Stand::default() {
+        return at;
     }
+    let (right, bottom) = ((area.0 - size.0).max(0.0), (area.1 - size.1).max(0.0));
+    let (x, y) = match edge {
+        Edge::Top => (s.shift, s.inward),
+        Edge::Bottom => (s.shift, -s.inward),
+        Edge::Left => (s.inward, s.shift),
+        Edge::Right => (-s.inward, s.shift),
+    };
+    ((at.0 + x).clamp(0.0, right), (at.1 + y).clamp(0.0, bottom))
 }
 
 #[cfg(test)]
@@ -94,15 +117,16 @@ mod tests {
     }
 
     #[test]
-    fn what_others_have_taken_of_an_edge_moves_a_panel_inwards() {
-        let of = |e, taken| inward(e, at(Place::Edge(e)), (200.0, 100.0), AREA, taken);
-        assert_eq!(of(Edge::Bottom, 0.0), at(Place::Edge(Edge::Bottom)));
+    fn a_bar_makes_way_along_its_edge_and_inwards() {
+        let of =
+            |e, shift, inward| stand(e, at(Place::Edge(e)), (200.0, 100.0), AREA, Stand { shift, inward });
+        assert_eq!(of(Edge::Bottom, 0.0, 0.0), at(Place::Edge(Edge::Bottom)));
         assert_eq!(
-            [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right].map(|e| of(e, 52.0)),
-            [(400.0, 438.0), (400.0, 62.0), (62.0, 250.0), (738.0, 250.0)]
+            [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right].map(|e| of(e, 30.0, 52.0)),
+            [(430.0, 438.0), (430.0, 62.0), (62.0, 280.0), (738.0, 280.0)]
         );
-        // Never off the screen on the other side.
-        assert_eq!([of(Edge::Bottom, 9e3), of(Edge::Top, 9e3)], [(400.0, 0.0), (400.0, 500.0)]);
+        // Never off the screen.
+        assert_eq!([of(Edge::Bottom, 9e3, 9e3), of(Edge::Top, -9e3, 9e3)], [(800.0, 0.0), (0.0, 500.0)]);
     }
 
     #[test]

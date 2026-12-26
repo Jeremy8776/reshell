@@ -3,6 +3,7 @@
 use crate::act::event;
 use crate::app::App;
 use crate::events::{Event, Mouse, Touch, post};
+use crate::screens::Screen;
 use crate::view::View;
 use reshell_skin::flight::{self, Flight};
 use reshell_skin::{Dial, Kind, Name, Record, Scope, Trigger, Val, World, answers, within};
@@ -34,7 +35,8 @@ pub enum Hold {
 pub struct Carry {
     /// Key of the panel. It changes with the screen.
     key: String,
-    /// The mouse when it went down, in physical pixels, and where the panel was, in pixels of the skin.
+    /// The mouse when it went down, in physical pixels, and where the panel was, in pixels of the skin. For a bar:
+    /// how far the hand is from its middle, along the edge.
     from: (i32, i32),
     start: (f32, f32),
     moving: bool,
@@ -225,7 +227,14 @@ impl App {
         }
         let now = Instant::now();
         let caught = view.flying(now);
-        let start = view.moved(now);
+        let start = match (self.desk.session.edge(skin, view.panel), &view.scene) {
+            (Some(e), Some(s)) => {
+                let (at, r) = (view.to_scene(x, y), s.body.rect.offset(s.body.look.x, s.body.look.y));
+                let grip = if e.vertical() { at.1 - r.cy() } else { at.0 - r.cx() };
+                (grip, 0.0)
+            }
+            _ => view.moved(now),
+        };
         if caught {
             // The hand stops it where it is.
             self.desk.session.spots.insert(panel.name.clone(), start);
@@ -271,35 +280,29 @@ impl App {
         if c.way.len() > 64 {
             c.way.drain(..32);
         }
-        let mut spot = (c.start.0 + gone.0, c.start.1 + gone.1);
-        let panel = &self.desk.live.skin().panels[self.desk.views[view].panel];
-        let (name, stays) = (panel.name.clone(), panel.screens.is_some());
-
-        // It changes screens with the mouse.
-        let to = self.screens.iter().find(|s| s.holds(x, y)).copied().filter(|s| s.id != screen.id && !stays);
-        if let Some(to) = to {
-            let old = c.key.clone();
-            let px = |at: f32, work: i32| at * screen.scale + work as f32;
-            let at = (px(spot.0, screen.work.left), px(spot.1, screen.work.top));
-            spot = ((at.0 - to.work.left as f32) / to.scale, (at.1 - to.work.top as f32) / to.scale);
-            (c.from, c.start, c.way) = ((x, y), spot, vec![]);
-            c.key = format!("{name}@{}", to.id);
-            let mut view = self.desk.views.remove(view);
-            view.park();
-            // The first one has the mouse. Any screen in between was only passed.
-            c.kept.get_or_insert(view);
-            self.desk.session.home.insert(name.clone(), (to.id, to.to_scene(x, y)));
-            let new = c.key.clone();
-            let s = &mut self.desk.session;
-            for k in [&mut s.hover, &mut s.pressed, &mut s.dragged].into_iter().flatten() {
-                if let Some(rest) = k.strip_prefix(&old) {
-                    *k = format!("{new}{rest}");
+        let start = c.start;
+        let mut spot = (start.0 + gone.0, start.1 + gone.1);
+        let skin = self.desk.live.skin();
+        let which = self.desk.views[view].panel;
+        let (name, stays) = (skin.panels[which].name.clone(), skin.panels[which].screens.is_some());
+        if skin.edge(which).is_some() {
+            self.pull_bar(view, start.0, x, y);
+        } else {
+            // It changes screens with the mouse.
+            let to = self.screens.iter().find(|s| s.holds(x, y)).copied();
+            if let Some(to) = to.filter(|s| s.id != screen.id && !stays) {
+                let px = |at: f32, work: i32| at * screen.scale + work as f32;
+                let at = (px(spot.0, screen.work.left), px(spot.1, screen.work.top));
+                spot = ((at.0 - to.work.left as f32) / to.scale, (at.1 - to.work.top as f32) / to.scale);
+                self.change_screen(view, to, x, y);
+                if let Hold::Panel(c) = &mut self.desk.hold {
+                    (c.from, c.start) = ((x, y), spot);
                 }
             }
-            self.desk.starting = true;
+            self.desk.session.spots.insert(name, spot);
         }
+        let Hold::Panel(c) = &self.desk.hold else { return Ok(()) };
         let key = c.key.clone();
-        self.desk.session.spots.insert(name, spot);
         self.desk.changed = true;
         if begins {
             self.desk.session.pressed = None;
@@ -307,6 +310,28 @@ impl App {
             self.fire(&key, Trigger::Drag, Record::new());
         }
         Ok(())
+    }
+
+    /// The panel in the hand goes on in new windows: on another screen, or at another edge. The windows in which the
+    /// button went down keep the mouse until it goes up.
+    pub fn change_screen(&mut self, view: usize, to: Screen, x: i32, y: i32) {
+        let name = self.desk.live.skin().panels[self.desk.views[view].panel].name.clone();
+        let Hold::Panel(c) = &mut self.desk.hold else { return };
+        let new = format!("{name}@{}", to.id);
+        let old = std::mem::replace(&mut c.key, new.clone());
+        c.way = vec![];
+        let mut view = self.desk.views.remove(view);
+        view.park();
+        // Any screen in between was only passed.
+        c.kept.get_or_insert(view);
+        let s = &mut self.desk.session;
+        s.home.insert(name, (to.id, to.to_scene(x, y)));
+        for k in [&mut s.hover, &mut s.pressed, &mut s.dragged].into_iter().flatten() {
+            if let Some(rest) = k.strip_prefix(&old) {
+                *k = format!("{new}{rest}");
+            }
+        }
+        self.desk.starting = true;
     }
 
     /// The button went up, or Windows took the mouse away.
@@ -330,6 +355,7 @@ impl App {
             flight::speed(&c.way)
         });
         self.land(&c.key, speed)?;
+        self.keep_place(&c.key);
         let e = event(&[("speed", speed.0.hypot(speed.1) as f64)]);
         self.fire(&c.key, Trigger::Drop, e);
         Ok(())

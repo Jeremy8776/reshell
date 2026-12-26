@@ -7,9 +7,10 @@ use windows::Win32::Foundation::RECT;
 const SPILL: f32 = 56.0;
 
 /// How far the panel can reach into the screen, from its edge, in all of its states as far as they are
-/// written down. What only shows later makes the strip grow then. `taken` is how far from the edge it starts,
-/// because of other skins.
-pub fn depth(edge: Edge, panel: &Panel, taken: f32, s: &Scene, area: (f32, f32)) -> f32 {
+/// written down. What only shows later makes the strip grow then.
+pub fn depth(edge: Edge, panel: &Panel, s: &Scene, area: (f32, f32)) -> f32 {
+    // It may stand in a second line, further in.
+    let inward = if edge.vertical() { s.by.0 } else { s.by.1 }.abs();
     let reach = |r: Rect| match edge {
         Edge::Top => r.bottom(),
         Edge::Left => r.right(),
@@ -17,19 +18,21 @@ pub fn depth(edge: Edge, panel: &Panel, taken: f32, s: &Scene, area: (f32, f32))
         Edge::Right => area.0 - r.x,
     };
     let body = &s.body;
-    let now = reach(body.rect).max(reach(body.rect.offset(body.look.x, body.look.y)));
+    let now = reach(body.rect.offset(s.by.0, s.by.1)).max(reach(body.rect.offset(body.look.x, body.look.y)));
     let across = |p: &reshell_skin::Props| {
         let (size, away) = if edge.vertical() { (&p.width, &p.x) } else { (&p.height, &p.y) };
         let is = |n: &Num| if let Num::Is(n) = n { *n } else { 0.0 };
         let thick = if let Some(Size::Is(n)) = size { is(n) } else { 0.0 };
         thick + p.margin.or(panel.base.margin).unwrap_or(8.0) + away.as_ref().map_or(0.0, is).abs()
     };
-    let states = panel.when.iter().map(|w| taken + across(&w.1)).fold(0.0, f32::max);
+    let states = panel.when.iter().map(|w| inward + across(&w.1)).fold(0.0, f32::max);
     let mut parts = 0f32;
     body.walk(&mut |n| {
         if n.part.is_some() && (n.sharp > 1.0 || !s.clip) {
             let more = n.sharp - 1.0;
-            parts = parts.max(reach(n.touch.inset(-more * n.rect.w / 2.0, -more * n.rect.h / 2.0)));
+            parts = parts.max(reach(
+                n.touch.inset(-more * n.rect.w / 2.0, -more * n.rect.h / 2.0).offset(s.by.0, s.by.1),
+            ));
         }
     });
     now.max(states).max(parts) + SPILL
@@ -64,14 +67,14 @@ mod tests {
     fn deep(src: &str) -> f32 {
         deep_with(src, 0.0)
     }
-    fn deep_with(src: &str, taken: f32) -> f32 {
+    fn deep_with(src: &str, inward: f32) -> f32 {
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
         let (data, mut session) = (Data::default(), Session::default());
-        session.taken = vec![(1, Edge::Bottom, taken)];
+        session.stands.insert(("a".into(), 1), Stand { shift: 90.0, inward });
         let world = World { data: &data, apps: &[], programs: &[], active: None };
         let area = Area { id: 1, size: (1000.0, 600.0) };
         let s = Stage { skin: &skin, session: &session, world: &world, m: &Tens }.build(0, area, &[]);
-        depth(skin.edge(0).unwrap(), &skin.panels[0], taken, &s, area.size)
+        depth(skin.edge(0).unwrap(), &skin.panels[0], &s, area.size)
     }
 
     #[test]
@@ -81,7 +84,7 @@ mod tests {
         assert_eq!(deep(bar), 50.0 + SPILL);
         let grows = format!("{bar}[panel.a.when.hover]\nheight=100\ny=-5\n");
         assert_eq!(deep(&grows), 115.0 + SPILL);
-        // In the second row it starts further in, in every state.
+        // In the second line it starts further in, in every state.
         assert_eq!((deep_with(bar, 52.0), deep_with(&grows, 52.0)), (102.0 + SPILL, 167.0 + SPILL));
         // The middle of the bar is 30 from the edge, and twice 60 reaches 60 further.
         let near = bar.replace("height=20", "height=60\nnear={reach=50,zoom=2}");

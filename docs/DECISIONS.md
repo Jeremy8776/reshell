@@ -28,8 +28,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   skin only turns the page of the control panel to it. The page can be about a skin that is off.
 - **One rule for everything that two skins can fight about: the skin that was switched on first keeps its place.** The
   page of a skin says when it had to give way, and to which one. To change who is first, switch the first one off and on.
-  - **Bars at one edge stand in rows.** The first is at the edge, the next one further in. Only bars that are open from the
-    start count, in their size at rest. A popup at an edge pushes nobody away. The bars of one skin are its own affair.
+  - **Bars at one edge stand side by side**, 8 apart and centred as a group, in the order they were switched on. Only a
+    full edge opens a second row, further in, and the skin that was switched on first chooses first. Only bars that are
+    open from the start count, in their size at rest. A popup at an edge pushes nobody away.
   - **Room in place of the taskbar** reaches from the edge as far as the last bar that asks for it.
   - **The shortcut** opens the panel of the first skin that has one for it.
 - **What lies on top is the skin that was used last**, by a click or because a panel of it came up, within the layers that
@@ -37,6 +38,17 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **The keyboard** is with the panel that was opened or clicked last, as with ordinary windows. When it closes, the
   keyboard goes back to the program the person was in, also when it went from one skin to another in between.
 - **A click on another skin** is a click beside, so an open panel closes.
+- **Bars can be dragged** unless the skin says `drag = false`. They slide along their edge, go to the opposite edge when
+  the mouse is in that half of the screen, and to another screen. A flat bar never becomes an upright one: its skin was
+  not made for that. A bar that is shown on several screens stays on them.
+  - A dragged bar gets exactly its place, and the others make way while it moves. Each stands as near as it can to where
+    it wants to be (`line.rs`: a least squares fit that keeps the order, in which the dragged bars weigh most).
+  - Popups go with their bar. The room in place of the taskbar changes when the bar is let go, not on the way, so that
+    windows do not jump about.
+- **Places made by hand are kept** in `places.toml` beside `settings.toml`, for bars and widgets: by skin file, panel and
+  screen. A screen is known by a number made from its Windows device name, not by its position. When it is not there, the
+  panel goes back to where its skin has it. "Put it back" on the page of the skin forgets them. A copy of a skin takes
+  them along.
 - Two widgets that are dragged by hand can lie on each other. They can be dragged apart, so nothing is moved for them.
 - **When nothing works**, and only then, the starter skin that is built in is shown. Otherwise a skin that has never
   worked shows nothing but its message. Messages about several skins stand one above the other.
@@ -237,6 +249,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   counter, on a PC in use. In thousandths of a second for each second: starter 0.42, bubble 0.30, notes 0.08, dock and
   toss less than 0.01. What is left in the starter and the bubble is the load reading that they show. Each needs 30
   to 35 MB of memory.
+- **Idle with five skins on** (starter, notes, toss, quick and launcher), on 26/12/2026: 0.5 thousandths of a second for
+  each second with a still mouse. It is nothing in one second and 1.1 in the next, when the starter reads the load. So
+  more skins cost no more than the readings they show. With a mouse moving near the panels it was up to 9. The program's
+  own memory was 20 MB, with what it shares 44 MB.
 - **Idle with the skin editor open**: between 0 and 1.2 thousandths of a second for most seconds, with the `bubble` skin.
   With a moving mouse over the panels it was up to 60. About 45 MB of memory.
 - **After the launcher was open** nothing is left running, but Windows keeps parts of its own that read the list of
@@ -266,7 +282,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - The brightness of built-in laptop screens cannot be read or set yet: they have another way than DDC/CI.
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
 - Only a panel with `keys = true` can be used with the keyboard, and it has to be opened first.
-- The place of a dragged widget is forgotten when Reshell restarts.
-- A popup beside a bar covers the bar of another skin in the next row for as long as it is open.
+- A popup beside a bar covers a bar in the second row for as long as it is open.
+- A state that moves a part or a bar by `y`, such as the hop in `dock`, goes the same way at the opposite edge. So there
+  it moves towards the edge.
 - Win+D may cover or hide panels on the desktop layer.
 - `on.change` can watch `item.` values of windows, not those of your own lists.

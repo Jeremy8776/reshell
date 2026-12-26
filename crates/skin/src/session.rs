@@ -2,6 +2,7 @@
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
 use crate::control::Order;
+use crate::place::{Moved, Stand};
 use crate::props::Edge;
 use crate::scene::within;
 use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
@@ -66,8 +67,10 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
-    /// How much of an edge of a screen other skins have taken, for those edges where they have.
-    pub taken: Vec<(isize, Edge, f32)>,
+    /// Where bars were dragged to, by the name of the panel.
+    pub moved: BTreeMap<String, Moved>,
+    /// Where bars stand because of others, by panel and screen, for those that have to make way.
+    pub stands: BTreeMap<(String, isize), Stand>,
     waiting: Vec<Waiting>,
     effects: Vec<Effect>,
 }
@@ -107,9 +110,20 @@ impl Session {
         Session { open: self.open.clone(), my: self.my.clone(), ..Default::default() }
     }
 
-    /// How far from this edge a panel starts, because of other skins.
-    pub fn taken_at(&self, screen: isize, edge: Edge) -> f32 {
-        self.taken.iter().find(|t| (t.0, t.1) == (screen, edge)).map_or(0.0, |t| t.2)
+    /// Where a bar was dragged to. A skin that has turned it on its side since makes that meaningless.
+    pub fn moved_to(&self, skin: &Skin, panel: usize) -> Option<Moved> {
+        let said = skin.edge(panel)?;
+        self.moved.get(&skin.panels[panel].name).copied().filter(|m| m.edge.vertical() == said.vertical())
+    }
+
+    /// The edge a panel is at: the one it was dragged to, else the one the skin says.
+    pub fn edge(&self, skin: &Skin, panel: usize) -> Option<Edge> {
+        self.moved_to(skin, panel).map(|m| m.edge).or(skin.edge(panel))
+    }
+
+    /// Where a bar stands because of others.
+    pub fn stand(&self, panel: &str, screen: isize) -> Stand {
+        self.stands.get(&(panel.to_string(), screen)).copied().unwrap_or_default()
     }
 
     /// Whether a state is on for the thing with this key, name and panel.
@@ -131,6 +145,7 @@ impl Session {
     pub fn adopt(&mut self, skin: &Skin) {
         self.open.retain(|n, _| skin.panel(n).is_some());
         self.home.retain(|n, _| skin.panel(n).is_some());
+        self.moved.retain(|n, _| skin.panel(n).is_some());
         for (n, v) in &skin.my {
             self.my.entry(n.clone()).or_insert_with(|| v.clone());
         }

@@ -1,0 +1,157 @@
+//! Where the person has put panels by hand, so that they are there again after a restart. Kept beside the settings
+//! of the program: a skin file says where its author wants a panel, and dragging one does not change that.
+use crate::settings::quoted;
+use crate::watch::plain;
+use reshell_skin::Edge;
+use std::path::Path;
+
+const NAME: &str = "places.toml";
+const EDGES: [(&str, Edge); 4] =
+    [("top", Edge::Top), ("bottom", Edge::Bottom), ("left", Edge::Left), ("right", Edge::Right)];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum At {
+    /// A bar: its edge, and its middle as a share of that edge.
+    Edge(Edge, f32),
+    /// The upper left corner of a free panel, in pixels of the skin.
+    Free(f32, f32),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    /// The skin file.
+    skin: String,
+    pub panel: String,
+    /// The lasting number of the screen.
+    pub screen: u64,
+    pub at: At,
+}
+
+/// All that is known. The later one of two was dragged later.
+#[derive(Debug, Default, PartialEq)]
+pub struct Places(Vec<Kept>);
+
+impl Places {
+    /// Without a file, or with one that makes no sense, everything is where its skin says.
+    pub fn read(folder: &Path) -> Places {
+        let text = std::fs::read_to_string(folder.join(NAME)).unwrap_or_default();
+        Places::parse(&text).unwrap_or_else(|| {
+            eprintln!(
+                "{} makes no sense, so all panels are where their skins say",
+                folder.join(NAME).display()
+            );
+            Places::default()
+        })
+    }
+
+    fn parse(text: &str) -> Option<Places> {
+        let all = toml::de::DeTable::parse(text).ok()?;
+        let Some(list) = all.get_ref().get("panel") else { return Some(Places::default()) };
+        let one = |v: &toml::de::DeValue| {
+            let t = v.as_table()?;
+            let text = |n: &str| t.get(n)?.get_ref().as_str();
+            let number = |n: &str| {
+                let v: f32 = text(n)?.parse().ok()?;
+                v.is_finite().then_some(v)
+            };
+            let at = match text("edge") {
+                Some(e) => {
+                    let edge = EDGES.iter().find(|k| k.0 == e)?.1;
+                    At::Edge(edge, number("along")?.clamp(0.0, 1.0))
+                }
+                None => At::Free(number("x")?, number("y")?),
+            };
+            let screen = u64::from_str_radix(text("screen")?, 16).ok()?;
+            Some(Kept { skin: plain(Path::new(text("skin")?)), panel: text("name")?.into(), screen, at })
+        };
+        list.get_ref().as_array()?.iter().map(|v| one(v.get_ref())).collect::<Option<_>>().map(Places)
+    }
+
+    pub fn write(&self, folder: &Path) -> Result<(), String> {
+        let mut text = String::from("# Where you have dragged panels to. Reshell writes this file.\n");
+        for k in &self.0 {
+            let (skin, name) = (quoted(&k.skin), quoted(&k.panel));
+            text += &format!("\n[[panel]]\nskin = {skin}\nname = {name}\nscreen = \"{:x}\"\n", k.screen);
+            text += &match k.at {
+                At::Edge(e, along) => {
+                    let edge = EDGES.iter().find(|n| n.1 == e).map_or("", |n| n.0);
+                    format!("edge = \"{edge}\"\nalong = \"{along}\"\n")
+                }
+                At::Free(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\n"),
+            };
+        }
+        let (file, new) = (folder.join(NAME), folder.join("places.new"));
+        std::fs::create_dir_all(folder)
+            .and_then(|_| std::fs::write(&new, text))
+            .and_then(|_| std::fs::rename(&new, &file))
+            .map_err(|e| format!("{} cannot be written: {e}", file.display()))
+    }
+
+    /// The panels of this skin, each with a number that is higher the later it was dragged.
+    pub fn of(&self, skin: &Path) -> impl Iterator<Item = (u32, &Kept)> {
+        let skin = plain(skin);
+        self.0.iter().enumerate().filter(move |(_, k)| k.skin == skin).map(|(i, k)| (i as u32 + 1, k))
+    }
+    /// The number of the next one.
+    pub fn next(&self) -> u32 {
+        self.0.len() as u32 + 1
+    }
+
+    pub fn keep(&mut self, skin: &Path, panel: &str, screen: u64, at: At) {
+        self.forget(skin, Some(panel));
+        self.0.push(Kept { skin: plain(skin), panel: panel.into(), screen, at });
+    }
+    /// One panel of this skin, or all of them. False: none was known.
+    pub fn forget(&mut self, skin: &Path, panel: Option<&str>) -> bool {
+        let (skin, before) = (plain(skin), self.0.len());
+        self.0.retain(|k| k.skin != skin || panel.is_some_and(|p| p != k.panel));
+        self.0.len() != before
+    }
+    /// A copy of a skin stands where the first one does.
+    pub fn copy(&mut self, from: &Path, to: &Path) {
+        let its: Vec<Kept> = self.of(from).map(|k| Kept { skin: plain(to), ..k.1.clone() }).collect();
+        self.forget(to, None);
+        self.0.extend(its);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_are_there_again() {
+        let folder = std::env::temp_dir().join(format!("reshell-places-{}", std::process::id()));
+        assert_eq!(Places::read(&folder), Places::default());
+        let (a, b) = (Path::new(r"E:\it's\Skin.toml"), Path::new("b/skin.toml"));
+        let mut p = Places::default();
+        p.keep(a, "bar", u64::MAX, At::Edge(Edge::Top, 0.25));
+        p.keep(b, "bar", 7, At::Free(-3.5, 1200.0));
+        p.keep(a, "bar", 7, At::Edge(Edge::Left, 1.0));
+        p.write(&folder).unwrap();
+        assert_eq!(Places::read(&folder), p);
+        std::fs::remove_dir_all(folder).unwrap();
+        // Written in another way it is the same file, and the last one that was dragged has the highest number.
+        let its: Vec<_> = p.of(Path::new("E:/it's/skin.toml")).map(|k| (k.0, k.1.at)).collect();
+        assert_eq!(its, [(2, At::Edge(Edge::Left, 1.0))]);
+        p.copy(a, Path::new("c"));
+        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 4));
+        assert!(p.forget(a, None) && !p.forget(a, None) && !p.forget(b, Some("other")));
+        assert_eq!(p.0.len(), 2);
+    }
+
+    #[test]
+    fn a_broken_file_is_no_file() {
+        for text in [
+            "x",
+            "panel = 1",
+            "[[panel]]\nskin='a'",
+            "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='nan'\ny='1'",
+            "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nedge='up'\nalong='1'",
+            "[[panel]]\nskin='a'\nname='b'\nscreen='no'\nx='1'\ny='1'",
+        ] {
+            assert_eq!(Places::parse(text), None, "{text}");
+        }
+        assert_eq!(Places::parse(""), Some(Places::default()));
+    }
+}

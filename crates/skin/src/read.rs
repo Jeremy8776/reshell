@@ -295,6 +295,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
     let when = read_when(&s.sub("when"), Sort::Panel, names, seen);
     let glide = read_when(&s.sub("glide"), Sort::Glide, names, seen);
     let layers = [("desktop", Layer::Desktop), ("normal", Layer::Normal), ("top", Layer::Top)];
+    let at_edge = matches!(base.place, Some(crate::Place::Edge(_)));
     let side = matches!(base.place, Some(crate::Place::Edge(e)) if !e.vertical());
     let throw = s.get("throw").and_then(|v| match v.get_ref() {
         DeValue::Boolean(true) => Some(Throw { friction: 1.6, bounce: 0.6 }),
@@ -309,13 +310,15 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
             Some(made)
         }
     });
+    let open = s.flag("open").unwrap_or(true);
     let panel = Panel {
         name: name.into(),
         screens: screens(&s),
         layer: s.choice("layer", &layers).unwrap_or(Layer::Top),
-        open: s.flag("open").unwrap_or(true),
+        open,
         reserve: s.flag("reserve").unwrap_or(false),
-        drag: s.flag("drag").unwrap_or(false),
+        // A bar belongs where the person wants it.
+        drag: s.flag("drag").unwrap_or(at_edge && open),
         keys: s.flag("keys").unwrap_or(false),
         shortcut: s.flag("shortcut").unwrap_or(false),
         throw,

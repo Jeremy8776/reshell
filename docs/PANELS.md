@@ -25,7 +25,7 @@ Every name is written flat, so nesting never makes the file harder to read. The 
 | Layer | `layer`: "desktop" (below windows), "normal", or "top" |
 | Screens | `screens`: "primary", "all", "others" or numbers such as `[1, 3]` |
 | Open | `open = false` starts closed. The look of `when.closed` is where it comes from and goes to |
-| Free | `drag = true` lets the mouse move it, `throw` lets it fly on and bounce off the screen edges |
+| Free | `drag = true` lets the mouse move it (a bar at an edge can be dragged without it), `throw` lets it fly on and bounce off the screen edges |
 
 `reserve = true` keeps room for a panel at an edge, but only while the person has the Windows taskbar hidden.
 Hiding it is no setting of a skin, and no script can ask for it.

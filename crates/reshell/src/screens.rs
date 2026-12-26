@@ -4,11 +4,13 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::BOOL;
+use windows::core::{BOOL, PCWSTR};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Screen {
     pub id: isize,
+    /// The same as long as this screen hangs on this plug, also after a restart.
+    pub name: u64,
     /// All of it, in physical pixels.
     pub full: RECT,
     /// Without the taskbar, and with the room that is kept for our own panels.
@@ -40,17 +42,34 @@ impl Screen {
     }
 }
 
+/// A number made of the name that Windows has for the screen behind this output, or else for the output.
+fn lasting_name(output: &[u16; 32]) -> u64 {
+    let mut d = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+    // 1: ask for the name of the device, which has the plug in it.
+    let known = unsafe { EnumDisplayDevicesW(PCWSTR(output.as_ptr()), 0, &mut d, 1) }.as_bool();
+    if known && d.DeviceID[0] != 0 { number(&d.DeviceID) } else { number(output) }
+}
+
+/// FNV-1a. It is written to a file, so it has to stay the same in every version.
+fn number(name: &[u16]) -> u64 {
+    let letters = name.iter().take_while(|c| **c != 0);
+    letters.fold(0xcbf2_9ce4_8422_2325, |n, c| (n ^ *c as u64).wrapping_mul(0x100_0000_01b3))
+}
+
 /// From left to right, as skins count them.
 pub fn list() -> Vec<Screen> {
     unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, out: LPARAM) -> BOOL {
         unsafe {
             let out = &mut *(out.0 as *mut Vec<Screen>);
-            let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-            if GetMonitorInfoW(m, &mut i).as_bool() {
+            let mut all = MONITORINFOEXW::default();
+            all.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+            if GetMonitorInfoW(m, &raw mut all as *mut MONITORINFO).as_bool() {
+                let i = all.monitorInfo;
                 let (mut dx, mut dy) = (96, 96);
                 let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
                 out.push(Screen {
                     id: m.0 as isize,
+                    name: lasting_name(&all.szDevice),
                     full: i.rcMonitor,
                     work: i.rcWork,
                     scale: dx as f32 / 96.0,
@@ -85,4 +104,19 @@ pub fn effects() -> Effects {
     };
     let transparency = UISettings::new().and_then(|s| s.AdvancedEffectsEnabled()).unwrap_or(true);
     Effects { animation: animation.as_bool(), transparency }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_screen_keeps_its_number() {
+        let of = |t: &str| number(&t.encode_utf16().chain([0, 9]).collect::<Vec<_>>());
+        // Written down once. Another result would lose all remembered places.
+        assert_eq!((of(""), of("a")), (0xcbf2_9ce4_8422_2325, 0xaf63_dc4c_8601_ec8c));
+        assert_ne!(of("DISPLAY1"), of("DISPLAY2"));
+        let all = list();
+        assert!(all.iter().all(|s| all.iter().filter(|o| o.name == s.name).count() == 1));
+    }
 }

@@ -162,7 +162,7 @@ impl App {
             && group == "panel"
             && matches!(&last[..], "x" | "y" | "place")
         {
-            self.desk.session.spots.remove(panel);
+            self.put_back(Some(panel));
         }
         self.stop(SWING);
         self.editor.iter_mut().for_each(|e| {

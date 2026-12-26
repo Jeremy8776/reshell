@@ -7,6 +7,7 @@ use crate::controls::Hub;
 use crate::desk::Desk;
 use crate::events::{Event, Image};
 use crate::icons::Icons;
+use crate::kept::Places;
 use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
 use crate::own::editor::Editor;
@@ -77,6 +78,8 @@ pub struct App {
     pub risen: bool,
     /// Counts how often the panels of another skin came to the top.
     pub uses: u64,
+    /// Where the person has dragged panels to.
+    pub kept: Places,
     /// Panels on the desktop have to be put in order, one above the other.
     pub pile: bool,
     /// Shown when no skin that is on has ever worked.
@@ -132,6 +135,7 @@ impl App {
             news_for_panel: false,
             risen: false,
             uses: 0,
+            kept: Places::read(&crate::settings::folder()),
             pile: false,
             fallback,
             font: String::new(),

@@ -90,15 +90,27 @@ impl Stage<'_> {
         let anchor = self.anchor(&place, others);
         let mouse = self.session.home.get(&def.name).map_or(self.session.mouse, |h| h.1);
         let spot = |place: &Place, size: (f32, f32)| {
-            let at = place::spot(place, size, margin, area.size, anchor.as_ref(), mouse);
-            match place {
-                Place::Edge(e) => place::inward(*e, at, size, area.size, self.session.taken_at(area.id, *e)),
-                _ => at,
-            }
+            // A bar that was dragged is at the edge it was dragged to, whatever state it is in.
+            let moved = self.session.moved_to(self.skin, panel).map(|m| m.edge);
+            let edge = if let Place::Edge(e) = place { Some(moved.unwrap_or(*e)) } else { None };
+            let place = edge.map_or(place.clone(), Place::Edge);
+            place::spot(&place, size, margin, area.size, anchor.as_ref(), mouse)
         };
         let mut at = spot(&place, open_size);
+        // All of it is moved by this much: a bar that makes way, or a panel that was dragged.
+        let free = place == Place::Free;
+        let (rx, ry) = Nodes(self).xy(&def.base, &root.scope);
+        let by = match self.session.edge(self.skin, panel) {
+            Some(e) => {
+                let to = place::stand(e, at, open_size, area.size, self.session.stand(&def.name, area.id));
+                (to.0 - at.0, to.1 - at.1)
+            }
+            None if free => self.session.spots.get(&def.name).copied().unwrap_or((rx, ry)),
+            None => (0.0, 0.0),
+        };
         if self.session.hover.as_ref().is_some_and(|h| within(h, &root.key)) {
-            let mouse = (self.session.mouse.0 - at.0, self.session.mouse.1 - at.1);
+            let real = (self.session.mouse.0 - by.0, self.session.mouse.1 - by.1);
+            let mouse = (real.0 - at.0, real.1 - at.1);
             let before = crate::near::zoom(&mut kids, root.flow, mouse);
             if !before.is_empty() {
                 layout.cut = true;
@@ -106,7 +118,7 @@ impl Stage<'_> {
                 frame.share(&mut layout, &mut kids, open_size);
                 at = spot(&place, open_size);
                 // What is under the mouse stays under it while its neighbours make room.
-                let m = turn(root.flow, self.session.mouse).0;
+                let m = turn(root.flow, real).0;
                 let off = crate::near::drift(&kids, &before, root.flow, m - turn(root.flow, at).0, mouse);
                 let (dx, dy) = turn(root.flow, (off, 0.0));
                 at = (at.0 + dx, at.1 + dy);
@@ -124,10 +136,10 @@ impl Stage<'_> {
         };
         let nodes = Nodes(self);
         let mut look = nodes.panel_look(&root, body_size);
-        if place == Place::Free
-            && let Some(s) = self.session.spots.get(&def.name)
-        {
-            (look.x, look.y) = *s;
+        if !free {
+            (look.x, look.y) = (look.x + by.0, look.y + by.1);
+        } else if self.session.spots.contains_key(&def.name) {
+            (look.x, look.y) = by;
         }
         if !is_open && !root.closed_look.1 {
             look.opacity = 0.0;
@@ -137,8 +149,6 @@ impl Stage<'_> {
         }
         let out = nodes.kids(&kids, &root.glides, at, None);
         let default = if is_open { PANEL } else { LEAVE };
-        let (rx, ry) = nodes.xy(&def.base, &root.scope);
-        let free = place == Place::Free;
         let body = Node {
             key: root.key.clone(),
             part: None,
@@ -166,7 +176,8 @@ impl Stage<'_> {
             shadow: root.now.shadow.as_ref().and_then(|s| s.get(&root.scope)).unwrap_or(0.5),
             backdrop: root.now.backdrop.unwrap_or(Backdrop::Blur),
             clip: root.now.clip.unwrap_or(true),
-            rest: if free { (look.x, look.y) } else { (rx, ry) },
+            rest: if free { (look.x, look.y) } else { (rx + by.0, ry + by.1) },
+            by,
             body,
         }
     }
@@ -178,10 +189,9 @@ impl Stage<'_> {
     fn anchor(&self, place: &Place, others: &[Scene]) -> Option<Anchor> {
         let Place::Beside { panel, part } = place else { return None };
         let s = others.iter().find(|s| s.panel == *panel)?;
-        let def = &self.skin.panels[*panel];
-        let moved = |r: smooth_shapes::Rect| match def.base.place {
+        let moved = |r: smooth_shapes::Rect| match self.skin.panels[*panel].base.place {
             Some(Place::Free) => r.offset(s.body.look.x, s.body.look.y),
-            _ => r,
+            _ => r.offset(s.by.0, s.by.1),
         };
         let mut at = s.body.rect;
         if let Some(name) = part {
@@ -193,7 +203,7 @@ impl Stage<'_> {
             });
             at = found.unwrap_or(at);
         }
-        Some(Anchor { panel: moved(s.body.rect), at: moved(at), edge: self.skin.edge(*panel) })
+        Some(Anchor { panel: moved(s.body.rect), at: moved(at), edge: self.session.edge(self.skin, *panel) })
     }
 }
 

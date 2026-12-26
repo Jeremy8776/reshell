@@ -141,17 +141,13 @@ impl View {
         self.screen.to_scene(x, y)
     }
 
-    /// Show a scene. `panel` is what the skin says about it, `taken` how far from its edge it has to stay for other
-    /// skins. Does nothing when nothing has changed.
-    pub fn apply(&mut self, scene: Scene, panel: &Panel, taken: f32, c: &Ctx) -> Result<()> {
+    /// Show a scene. `panel` is what the skin says about it, `edge` where it is, if at one. Does nothing when
+    /// nothing has changed.
+    pub fn apply(&mut self, scene: Scene, panel: &Panel, edge: Option<Edge>, c: &Ctx) -> Result<()> {
         if !c.repaint && self.shown && !self.behind && self.scene.as_ref() == Some(&scene) {
             return Ok(());
         }
-        let edge = match panel.base.place {
-            Some(reshell_skin::Place::Edge(e)) => Some(e),
-            _ => None,
-        };
-        let size = self.make_room(edge, panel, taken, &scene)?;
+        let size = self.make_room(edge, panel, &scene)?;
         self.sheet.update(self.scene.as_ref(), &scene, size, c)?;
         self.sweep = self.sheet.sweep(c.now)?;
         self.behind = c.held;
@@ -177,15 +173,9 @@ impl View {
     }
 
     /// Give the window its strip. Returns its size.
-    fn make_room(
-        &mut self,
-        edge: Option<Edge>,
-        panel: &Panel,
-        taken: f32,
-        scene: &Scene,
-    ) -> Result<(f32, f32)> {
+    fn make_room(&mut self, edge: Option<Edge>, panel: &Panel, scene: &Scene) -> Result<(f32, f32)> {
         if let Some(e) = edge {
-            let need = strip::depth(e, panel, taken, scene, self.screen.area());
+            let need = strip::depth(e, panel, scene, self.screen.area());
             if need > self.depth {
                 self.depth = need + SPARE;
             }

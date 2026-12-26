@@ -26,9 +26,13 @@ the shortcut, hiding or showing the Windows taskbar, and quitting. The control p
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
-**When two skins want the same thing, the one that was switched on first keeps its place.** The bar of the second stands
-in a row further in, and its page says so. The same holds for the shortcut. To change who is first, switch the first one
-off and on again.
+**Bars stand side by side.** Take one with the mouse and pull it: along the edge, to the opposite edge or to another screen.
+The others make way. A bar beside the left or right edge stays at such an edge. Reshell remembers where you put bars and
+widgets. **Put it back** on the page of a skin undoes that. Only when an edge is full does a bar stand in a second row,
+further in, and its page says so.
+
+**When two skins want the same shortcut, the one that was switched on first gets it.** To change who is first, switch the
+first one off and on again.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
@@ -88,19 +92,21 @@ And two quick ones, with any setting:
 - Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in
   sight. A click opens the control panel, a right click the menu.
 - "Hide it..." in the settings of the control panel. It leads to the same question as before.
+- Dragging a bar with the real mouse while the Windows taskbar is hidden. The room for windows should follow when you let go.
+- "Switch ... off" in the menu of a panel, with several skins on.
 - The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
 back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click
-beside an open panel, dragging a widget to every screen, marking text with the mouse, and the volume and brightness
-sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
+beside an open panel, dragging a widget to every screen, five skins on together and switched one by one, dragging bars
+along an edge, to the top and to both other screens (with messages in place of the real mouse), marking text with the
+mouse, and the volume and brightness sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
 
 ## Known limits
 
-- The place of a dragged widget is forgotten when Reshell restarts. So are the notes of the `notes` skin, also when it is
-  switched off.
+- The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
 - Win+D may cover or hide panels on the desktop layer.
 
 More of them are in [the decisions](docs/DECISIONS.md).

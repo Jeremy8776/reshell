@@ -39,6 +39,12 @@ pub fn seats(skin: &Skin, session: &Session, all: &[Seat]) -> Vec<(usize, isize)
             let found = home.filter(|h| follows && all.iter().any(|s| s.id == *h)).or(next_to);
             ids = found.map_or_else(|| on(&|_, s| s.primary), |h| vec![h]);
         }
+        // A bar that is there once can be dragged to another screen. One on several stays on each of them.
+        if let Some(m) = session.moved_to(skin, p).filter(|_| ids.len() == 1)
+            && all.iter().any(|s| s.id == m.screen)
+        {
+            ids = vec![m.screen];
+        }
         out.extend(ids.into_iter().map(|id| (p, id)));
     }
     out

@@ -159,13 +159,34 @@ type = "column"
 width = "fill"
 align = "top"
 gap = 10
-content = ["screen_text", "screen_switch"]
+content = ["screen_text", "screen_buttons"]
 
 [part.screen_text]
 text = "{my.where}"
 width = "fill"
 text_align = "left"
 wrap = true
+
+[part.screen_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["screen_switch"]
+when."my.moved" = { content = ["screen_switch", "put_back"] }
+
+# Only there when a panel of it was dragged.
+[part.put_back]
+text = "Put it back"
+label = "Put it back where its file has it"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run put_back"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
 
 [part.screen_switch]
 text = "Switch it on"

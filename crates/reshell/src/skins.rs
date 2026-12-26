@@ -83,6 +83,7 @@ impl App {
         // The same text in another font is new content, which the scenes cannot tell.
         (d.changed, d.repaint) = (true, true);
         self.data.time = load::time();
+        self.recall_places();
         self.start_scripts();
     }
 
@@ -184,6 +185,8 @@ impl App {
     /// Put this copy in the place of the chosen skin, which it looks like.
     pub fn put_in_place(&mut self, copy: PathBuf) -> Result<(), String> {
         self.end_editor();
+        self.kept.copy(&self.desk.file, &copy);
+        self.places_changed();
         let mut new = self.new_desk(copy, self.desk.on);
         new.number = self.desk.number;
         self.stop(new.timer());

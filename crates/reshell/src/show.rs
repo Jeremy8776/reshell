@@ -8,7 +8,7 @@ use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
 use crate::screens;
 use crate::view::View;
-use reshell_skin::{Area, Edge, Layer, Place, Rect, Scene, Seat, Session, Skin, Stage, World, seats, within};
+use reshell_skin::{Area, Layer, Place, Rect, Scene, Seat, Session, Stage, World, seats, within};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 use windows::core::Result;
@@ -140,7 +140,7 @@ impl App {
                         self.desk.views.len() - 1
                     }
                 };
-                let taken = skin.edge(p).map_or(0.0, |e| self.desk.session.taken_at(id, e));
+                let edge = self.desk.session.edge(skin, p);
                 let view = &mut self.desk.views[i];
                 view.panel = p;
                 if self.desk.repaint {
@@ -155,11 +155,11 @@ impl App {
                     if !self.desk.starting {
                         // It opens: from what it looks like closed.
                         let closed = self.desk.session.while_closed(&panel.name, make);
-                        view.apply(closed, panel, taken, &c)?;
+                        view.apply(closed, panel, edge, &c)?;
                         c.first = false;
                     }
                 }
-                view.apply(scene.clone(), panel, taken, &c)?;
+                view.apply(scene.clone(), panel, edge, &c)?;
             }
             others.push(scene);
         }
@@ -194,6 +194,8 @@ impl App {
         let repaint = self.gfx.recover();
         if screens != self.screens || effects != self.effects || repaint {
             (self.screens, self.effects) = (screens, effects);
+            // Some may be gone, and others back.
+            self.recall_all();
             for d in self.desks_mut().filter(|d| d.shown) {
                 d.hold = Default::default();
                 let s = &mut d.session;
@@ -228,7 +230,7 @@ impl App {
         let stopped =
             self.desk.live.problems().is_none().then(|| self.desk.scripts.stopped.first()).flatten();
         let its = |v: &&View| stopped.is_some_and(|s| self.desk.live.skin().panels[v.panel].name == s.0);
-        let at_edge = |v: &&View| edge(self.desk.live.skin(), v).is_some() && v.scene.is_some() && v.shown();
+        let at_edge = |v: &&View| self.is_bar(v) && v.scene.is_some() && v.shown();
         let mut bars: Vec<&View> = self.desk.views.iter().filter(at_edge).collect();
         bars.sort_by_key(|v| !v.screen.primary);
         let theirs = self.desk.views.iter().find(|v| its(v) && v.shown() && v.scene.is_some());
@@ -249,6 +251,11 @@ impl App {
         };
         self.desk.notice = Some((message, done?));
         Ok(())
+    }
+
+    fn is_bar(&self, v: &View) -> bool {
+        let skin = self.desk.live.skin();
+        skin.panels.get(v.panel).is_some_and(|_| skin.edge(v.panel).is_some())
     }
 
     fn message(&self) -> Option<Message> {
@@ -272,8 +279,4 @@ impl App {
             None => None,
         }
     }
-}
-
-fn edge(skin: &Skin, v: &View) -> Option<Edge> {
-    skin.panels.get(v.panel).and_then(|_| skin.edge(v.panel))
 }

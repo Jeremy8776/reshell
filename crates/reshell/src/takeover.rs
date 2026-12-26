@@ -296,7 +296,7 @@ mod tests {
     #[test]
     fn panels_at_one_edge_share_the_thickest_strip() {
         let full = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
-        let screen = Screen { id: 7, full, work: full, scale: 1.5, primary: true };
+        let screen = Screen { id: 7, name: 7, full, work: full, scale: 1.5, primary: true };
         let one = |screen, edge, thick| Reserve { screen, edge, thick, margin: 8.0 };
         let wanted = [
             one(7, SkinEdge::Bottom, 44.0),

@@ -18,8 +18,10 @@ pub struct Facts<'a> {
     pub chosen: &'a Path,
     /// Its panels are on the screens.
     pub shown: bool,
-    /// Its bar stands further in than its file says: at which edge, and for which skins.
-    pub row: Option<(Edge, Vec<String>)>,
+    /// Its bar has found no room in the line at this edge, and stands in the one with this number.
+    pub row: Option<(Edge, usize)>,
+    /// The person has dragged a panel of it.
+    pub moved: bool,
     pub problems: Option<&'a Problems>,
     /// A version of the file has worked.
     pub ever: bool,
@@ -56,15 +58,6 @@ fn tile(t: Option<Tile>) -> Record {
     ])
 }
 
-/// Names as a sentence has them.
-fn and(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [all @ .., last] => format!("{} and {last}", all.join(", ")),
-    }
-}
-
 /// A sentence or two about whether the skin is there, and where.
 fn place(f: &Facts) -> String {
     if !f.on.iter().any(|o| o == f.chosen) {
@@ -78,16 +71,20 @@ fn place(f: &Facts) -> String {
         1 => "It is on, together with one other skin.".into(),
         n => format!("It is on, together with {n} others."),
     };
-    if let Some((edge, before)) = &f.row {
+    if let Some((edge, line)) = &f.row {
         let edge = match edge {
             Edge::Top => "at the top",
             Edge::Bottom => "at the bottom",
             Edge::Left => "on the left",
             Edge::Right => "on the right",
         };
-        let were = if before.len() == 1 { "was" } else { "were" };
-        let row = before.len() + 1;
-        out += &format!(" Its bar {edge} stands in row {row}, because {} {were} on first.", and(before));
+        out += &format!(
+            " Its bar {edge} stands in row {}, because there is no more room beside the others.",
+            line + 1
+        );
+    }
+    if f.moved {
+        out += " You have moved it.";
     }
     out
 }
@@ -205,6 +202,7 @@ pub fn values(f: &Facts) -> Record {
         ("keys".into(), text(keys(f))),
         ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
         ("where".into(), text(place(f))),
+        ("moved".into(), Val::Flag(f.shown && f.moved)),
         ("shortcuts".into(), Val::List(choices)),
     ]);
     out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
@@ -227,6 +225,7 @@ pub mod tests {
             chosen: Path::new("skins/mine/skin.toml"),
             shown: true,
             row: None,
+            moved: false,
             problems,
             ever: false,
             stopped: None,
@@ -265,10 +264,10 @@ pub mod tests {
         assert_eq!(of(facts(&[], None)), (true, "It is on.".into()));
         assert!(!of(Facts { on: &[], ..facts(&[], None) }).0);
         let on = ["a/skin.toml", "skins/mine/skin.toml", "b/skin.toml"].map(PathBuf::from);
-        let row = Some((Edge::Bottom, vec!["Starter".to_string(), "Dock".into()]));
-        let said = of(Facts { on: &on, row, ..facts(&[], None) }).1;
-        let wanted = "It is on, together with 2 others. Its bar at the bottom stands in row 3, because Starter and \
-                      Dock were on first.";
+        let row = Some((Edge::Bottom, 1));
+        let said = of(Facts { on: &on, row, moved: true, ..facts(&[], None) }).1;
+        let wanted = "It is on, together with 2 others. Its bar at the bottom stands in row 2, because there is no \
+                      more room beside the others. You have moved it.";
         assert_eq!(said, wanted);
         // On, and yet not there.
         let p = reshell_skin::parse("[panel.a]\nplace = 'up'\n").unwrap_err();

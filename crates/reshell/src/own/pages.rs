@@ -109,18 +109,16 @@ fn skins(n: usize) -> Vec<super::shelf::Found> {
 /// A skin that wants a lot.
 fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let about = "Something about it that is so long that it needs more than one line on the page.";
-    let names =
-        ["The same very long name", "Another long name of a skin", "A third"].map(String::from).to_vec();
-    let opener = Some((names[1].clone(), false));
-    Facts { ever: true, asks: &ASKS, about, row: Some((Edge::Bottom, names)), opener, ..facts(skins, None) }
+    let opener = Some(("Another long name of a skin".into(), false));
+    let row = Some((Edge::Bottom, 2));
+    Facts { ever: true, asks: &ASKS, about, row, moved: true, opener, ..facts(skins, None) }
 }
 
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
-    let skin =
-        ["to_settings", "close", "screen_switch", "look", "copy", "refuse", "allow", "keys_change", "edit"];
-    let skin: Vec<&str> = skin.into_iter().chain(["folder"]).collect();
+    let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy", "refuse", "allow"];
+    let skin: Vec<&str> = skin.into_iter().chain(["keys_change", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["choice"; 5]).chain(["taskbar", "quit"]);
     let settings: Vec<&str> = settings.collect();

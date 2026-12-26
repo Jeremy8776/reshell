@@ -135,10 +135,12 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
         let free = p.base.place == Some(Place::Free);
-        if p.drag && !free {
-            rd.report(*at, "drag needs place = \"free\"");
+        if p.drag && !free && skin.edge(i).is_none() {
+            rd.report(*at, "drag needs place = \"free\" or an edge, such as \"bottom\"");
         }
-        if p.throw.is_some() && !p.drag {
+        if p.throw.is_some() && !free {
+            rd.report(*at, "throw needs place = \"free\"");
+        } else if p.throw.is_some() && !p.drag {
             rd.report(*at, "throw needs drag = true");
         }
         if p.reserve && skin.edge(i).is_none() {

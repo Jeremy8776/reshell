@@ -102,7 +102,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `layer` | "desktop" below all windows, "normal" among them, "top" above them. | "top" |
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
-| `drag` | true lets the mouse move it. Needs "free". | false |
+| `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
@@ -120,14 +120,16 @@ A panel has a dark see-through `background` and a `radius` of 14 unless you say 
 A skin knows nothing of others and needs nothing for them. When two want the same thing, **the one that was switched on
 first keeps its place**:
 
-- **An edge**: a bar at an edge that is taken stands in the next row, further in. That holds for panels at "top",
-  "bottom", "left" and "right" that are open from the start. To have two bars beside each other in one row, put both in
-  one skin. Panels of one skin are never moved for each other.
+- **An edge**: bars at one edge stand side by side, in the order they were switched on. That holds for panels at "top",
+  "bottom", "left" and "right" that are open from the start. When there is no more room, a bar stands in a second row,
+  further in. A person can drag bars to other places, and the others make way. `drag = false` keeps yours from being
+  dragged.
 - **`shortcut`**: the first skin with such a panel gets the keys.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 
 Which panel lies on top is another matter: the skin that was used last, within its `layer`. A switched-off skin forgets
-its values under `my`, its states and where its panels were dragged to.
+its values under `my` and its states. Where its panels were dragged to is remembered, until someone presses "Put it back"
+in the control panel.
 
 ## Settings that all parts have
 
