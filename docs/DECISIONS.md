@@ -101,8 +101,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - **Spring `Period`.** Smooth's claim holds: it behaves as 1/ω, not as the time of one oscillation. The bar's
   edge was sampled on screen and compared with the exact spring. At speed 8 and damping 0.5 the difference
   was 1.6 pixels over a move of 730. At speed 12 and damping 1 it was 1.5 pixels.
-- **Idle.** With only fixed text, 8 seconds used no measurable processor time. With the starter skin, 20
-  seconds held 11 paints, all of them load readings that had changed.
+- **Idle.** Measured on 26/12/2026 with the finished panel engine, 10 seconds for each skin with the processor's own
+  counter, on a PC in use. In thousandths of a second for each second: starter 0.42, bubble 0.30, notes 0.08, dock and
+  toss less than 0.01. What is left in the starter and the bubble is the load reading that they show. Each needs 30
+  to 35 MB of memory.
 
 ## Known limits
 

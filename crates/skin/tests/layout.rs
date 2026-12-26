@@ -86,6 +86,30 @@ fn text_breaks_below_other_things_and_not_beside_them() {
 }
 
 #[test]
+fn text_beside_something_breaks_at_what_is_left() {
+    // The row has 100: the dot takes 20 and the gap 10, so 70 are left for text.
+    let src = "[panel.p]\nplace='left'\nwidth=100\npadding=0\ncontent=['r']\n\
+        [part.r]\ntype='row'\nwidth='fill'\ngap=10\ncontent=['dot','t']\n[part.dot]\ntype='shape'\nsize=20\n\
+        [part.t]\ntext='ab cd ef gh'\nwrap=true\nwidth='fill'\n";
+    let words = |d: &Desk, key: &str| {
+        let Art::Text(t) = &d.node(key).art else { panic!() };
+        t.lines.iter().map(|l| l.0.clone()).collect::<Vec<_>>()
+    };
+    let d = Desk::new(src);
+    assert_eq!(words(&d, "p@7/r/t"), ["ab cd", "ef gh"]);
+    assert_eq!(d.node("p@7/r/t").rect, rect(30.0, 0.0, 70.0, 40.0));
+    assert_eq!(d.node("p@7/r").rect.h, 40.0, "the row is as high as its text");
+    // The same when the text is in a column of its own.
+    let nested =
+        src.replace("'dot','t'", "'dot','c'") + "[part.c]\ntype='column'\nwidth='fill'\ncontent=['t']\n";
+    assert_eq!(words(&Desk::new(&nested), "p@7/r/c/t"), ["ab cd", "ef gh"]);
+    // A short text keeps its line, the long one takes the rest.
+    let two = src.replace("'dot','t'", "'s','t'") + "[part.s]\ntext='a b'\nwrap=true\n";
+    let d = Desk::new(&two);
+    assert_eq!((words(&d, "p@7/r/s"), words(&d, "p@7/r/t").len()), (vec!["a b".to_string()], 2));
+}
+
+#[test]
 fn buttons_can_be_hit_and_know_what_they_do() {
     let mut d = Desk::new(&(bar("content=['apps']") + APPS));
     d.apps = apps(3);

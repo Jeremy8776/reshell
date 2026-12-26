@@ -48,6 +48,15 @@ fn gives_way(n: &Inst) -> bool {
     matches!(n.part.kind, Kind::List { .. }) || n.kids.iter().any(gives_way)
 }
 
+/// Whether text in it goes on in a new line when there is less width.
+fn wraps(n: &Inst, around: Flow) -> bool {
+    match n.part.kind {
+        // Beside other things text stays on one line, below other things it may break.
+        Kind::Text => n.props.wrap.unwrap_or(around == Flow::Column),
+        _ => n.kids.iter().any(|k| !k.absent && wraps(k, n.flow)),
+    }
+}
+
 impl<'a> Layout<'_, 'a> {
     /// The size it wants, when there is this much room.
     pub fn measure(&mut self, n: &mut Inst<'a>, room: Pair, around: Flow) -> Pair {
@@ -123,6 +132,12 @@ impl<'a> Layout<'_, 'a> {
                 let whole = turn(flow, room);
                 let (mut long, mut thick, mut shown) = (0f32, 0f32, 0);
                 for giving in [false, true] {
+                    if giving && flow == Flow::Row {
+                        long -= self.narrow(kids, gap, room);
+                        // More lines are higher.
+                        let high = |k: &Inst| if k.absent { 0.0 } else { k.size.1 * k.zoom };
+                        thick = kids.iter().filter(|k| !gives_way(k)).map(high).fold(thick, f32::max);
+                    }
                     for i in 0..kids.len() {
                         if kids[i].absent || gives_way(&kids[i]) != giving {
                             continue;
@@ -147,6 +162,30 @@ impl<'a> Layout<'_, 'a> {
         }
     }
 
+    /// Every part of a row was measured as if it had the whole row. When that is too long, text that may break
+    /// shares what the others leave, and what is short enough stays as it is. Returns how much was saved.
+    fn narrow(&mut self, kids: &mut [Inst<'a>], gap: f32, room: Pair) -> f32 {
+        let wide = |k: &Inst| k.size.0 * k.zoom;
+        let gaps = gap * kids.iter().filter(|k| !k.absent).count().saturating_sub(1) as f32;
+        let (mut may, others): (Vec<_>, Vec<_>) =
+            kids.iter_mut().filter(|k| !k.absent && !gives_way(k)).partition(|k| wraps(k, Flow::Row));
+        let mut left = room.0 - gaps - others.iter().map(|k| wide(k)).sum::<f32>();
+        if may.iter().map(|k| wide(k)).sum::<f32>() <= left {
+            return 0.0;
+        }
+        may.sort_by(|a, b| wide(a).total_cmp(&wide(b)));
+        let (n, mut saved) = (may.len(), 0.0);
+        for (i, k) in may.into_iter().enumerate() {
+            let (before, share) = (wide(k), (left / (n - i) as f32).max(0.0));
+            if before > share {
+                self.outer(k, (share, room.1), Flow::Row);
+            }
+            left -= wide(k);
+            saved += before - wide(k);
+        }
+        saved
+    }
+
     /// With the room it takes because the mouse is near.
     fn outer(&mut self, k: &mut Inst<'a>, room: Pair, flow: Flow) -> Pair {
         let (w, h) = self.measure(k, room, flow);
@@ -156,8 +195,7 @@ impl<'a> Layout<'_, 'a> {
     fn text(&self, n: &mut Inst, room: Pair, width: Option<f32>, around: Flow) -> Pair {
         let shown = n.props.text.as_ref().map(|t| t.show(&n.scope)).unwrap_or_default();
         let l = n.letters;
-        // Beside other things text stays on one line, below other things it may break.
-        let wrap = n.props.wrap.unwrap_or(around == Flow::Column);
+        let wrap = wraps(n, around);
         let mut most = width.map_or(room.0, |w| w.min(room.0));
         if let Some(cap) = n.cap {
             most = most.min(cap);
