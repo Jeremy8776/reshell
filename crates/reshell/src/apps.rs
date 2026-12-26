@@ -1,0 +1,265 @@
+//! The open windows: which ones deserve a button, news about them, and what a click does.
+//!
+//! Which windows count follows Microsoft's description of taskbar buttons ("The Taskbar", Win32 docs):
+//! visible, not owned by another window and not a tool window, unless they ask for a button.
+use crate::events::{Event, post};
+use crate::screens::Screen;
+use std::cell::Cell;
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Dwm::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::BOOL;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub id: isize,
+    pub title: String,
+    pub minimised: bool,
+    /// The screen it fills completely, as games and full-screen video do.
+    pub fills: Option<isize>,
+    pub screen: isize,
+}
+
+pub fn hwnd(id: isize) -> HWND {
+    HWND(id as _)
+}
+
+/// Every window that deserves a button, the topmost first.
+pub fn list(screens: &[Screen]) -> Vec<Found> {
+    unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
+        unsafe { (*(out.0 as *mut Vec<HWND>)).push(h) };
+        BOOL(1)
+    }
+    let mut all: Vec<HWND> = vec![];
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut all as isize)) };
+    all.into_iter()
+        .filter(|h| wants_button(*h))
+        .filter_map(|h| {
+            let title = Some(title(h)).filter(|t| !t.is_empty())?;
+            let screen = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }.0 as isize;
+            let minimised = unsafe { IsIconic(h) }.as_bool();
+            Some(Found { id: h.0 as isize, title, minimised, fills: fills(h, screens), screen })
+        })
+        .collect()
+}
+
+fn wants_button(h: HWND) -> bool {
+    unsafe {
+        if !IsWindowVisible(h).as_bool() {
+            return false;
+        }
+        let ex = WINDOW_EX_STYLE(GetWindowLongPtrW(h, GWL_EXSTYLE) as u32);
+        if !ex.contains(WS_EX_APPWINDOW) {
+            let owned = GetWindow(h, GW_OWNER).is_ok_and(|o| !o.is_invalid());
+            if owned || ex.contains(WS_EX_TOOLWINDOW) || ex.contains(WS_EX_NOACTIVATE) {
+                return false;
+            }
+        }
+        // Store apps in the background and windows on other desktops are there, but hidden.
+        let mut cloaked = 0u32;
+        let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &raw mut cloaked as _, 4);
+        cloaked == 0
+    }
+}
+
+pub fn title(h: HWND) -> String {
+    let mut buf = [0u16; 256];
+    let n = unsafe { GetWindowTextW(h, &mut buf) };
+    String::from_utf16_lossy(&buf[..n.max(0) as usize]).trim().to_string()
+}
+
+/// The screen a window covers from edge to edge. A maximised window does not count, even where there
+/// is no taskbar beside it.
+pub fn fills(h: HWND, screens: &[Screen]) -> Option<isize> {
+    let mut r = RECT::default();
+    unsafe {
+        if IsIconic(h).as_bool() || GetWindowRect(h, &mut r).is_err() {
+            return None;
+        }
+        let framed = GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+        if framed && IsZoomed(h).as_bool() {
+            return None;
+        }
+    }
+    screens.iter().find(|s| covers(&r, &s.full)).map(|s| s.id)
+}
+
+fn covers(w: &RECT, s: &RECT) -> bool {
+    w.left <= s.left && w.top <= s.top && w.right >= s.right && w.bottom >= s.bottom
+}
+
+/// Screens whose topmost window fills them.
+pub fn covered(all: &[Found]) -> Vec<isize> {
+    let mut seen = vec![];
+    let mut out = vec![];
+    for w in all.iter().filter(|w| !w.minimised) {
+        let on = w.fills.unwrap_or(w.screen);
+        if !seen.contains(&on) {
+            seen.push(on);
+            if w.fills.is_some() {
+                out.push(on);
+            }
+        }
+    }
+    out
+}
+
+/// Known windows keep their order and new ones go to the end, so buttons do not jump about.
+pub fn in_order(before: &[isize], now: Vec<Found>) -> Vec<Found> {
+    let place = |id| before.iter().position(|b| *b == id).unwrap_or(usize::MAX);
+    let mut now = now;
+    now.sort_by_key(|w| place(w.id));
+    now
+}
+
+/// The window in use; for a dialogue, the window it belongs to.
+pub fn focused() -> Option<isize> {
+    unsafe {
+        let h = GetForegroundWindow();
+        (!h.is_invalid()).then(|| GetAncestor(h, GA_ROOTOWNER).0 as isize)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Click {
+    Restore,
+    Minimise,
+    Focus,
+}
+
+fn click(minimised: bool, in_use: bool) -> Click {
+    match (minimised, in_use) {
+        (true, _) => Click::Restore,
+        (_, true) => Click::Minimise,
+        _ => Click::Focus,
+    }
+}
+
+/// Bring a window to the front, or minimise it when it is there. Windows lets us, because the click
+/// that got us here went to one of our own windows.
+pub fn toggle(id: isize) {
+    let h = hwnd(id);
+    unsafe {
+        if !IsWindow(Some(h)).as_bool() {
+            return;
+        }
+        let todo = click(IsIconic(h).as_bool(), focused() == Some(id));
+        // The asynchronous form does not wait for a program that hangs.
+        match todo {
+            Click::Minimise => drop(ShowWindowAsync(h, SW_MINIMIZE)),
+            Click::Restore => {
+                let _ = ShowWindowAsync(h, SW_RESTORE);
+                let _ = SetForegroundWindow(h);
+            }
+            Click::Focus => {
+                // An open dialogue takes the focus instead of the window under it.
+                let top = GetLastActivePopup(h);
+                let _ = SetForegroundWindow(if IsWindowVisible(top).as_bool() { top } else { h });
+            }
+        }
+    }
+}
+
+/// Subscriptions to news about windows. Not hooks: nothing of ours runs in other programs, and no
+/// keys are seen. They end with the program.
+pub struct News {
+    all: Vec<HWINEVENTHOOK>,
+    moving: Cell<Option<(isize, HWINEVENTHOOK)>>,
+}
+
+extern "system" fn heard(_: HWINEVENTHOOK, e: u32, h: HWND, object: i32, child: i32, _: u32, _: u32) {
+    if object != OBJID_WINDOW.0 || child != 0 || h.is_invalid() {
+        return;
+    }
+    match e {
+        EVENT_SYSTEM_FOREGROUND => post(Event::Focus),
+        EVENT_OBJECT_LOCATIONCHANGE => post(Event::Moved(h.0 as isize)),
+        // Every small part of every program is cloaked at times; only whole windows matter.
+        EVENT_OBJECT_CLOAKED | EVENT_OBJECT_UNCLOAKED
+            if unsafe { GetAncestor(h, GA_ROOT) } != h => {}
+        _ => post(Event::Apps),
+    }
+}
+
+fn subscribe(from: u32, to: u32, process: u32, thread: u32) -> HWINEVENTHOOK {
+    let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
+    unsafe { SetWinEventHook(from, to, None, Some(heard), process, thread, flags) }
+}
+
+impl News {
+    pub fn new() -> News {
+        let all = vec![
+            subscribe(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, 0),
+            subscribe(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, 0, 0),
+            subscribe(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, 0, 0),
+        ];
+        News { all, moving: Cell::new(None) }
+    }
+    /// Hear when this window moves, and no other. Moves of all windows would wake us all the time.
+    pub fn follow(&self, id: Option<isize>) {
+        if self.moving.get().map(|m| m.0) == id {
+            return;
+        }
+        if let Some((_, h)) = self.moving.take() {
+            let _ = unsafe { UnhookWinEvent(h) };
+        }
+        let Some(id) = id else { return };
+        let mut process = 0;
+        let thread = unsafe { GetWindowThreadProcessId(hwnd(id), Some(&mut process)) };
+        if thread != 0 && process != std::process::id() {
+            let e = EVENT_OBJECT_LOCATIONCHANGE;
+            self.moving.set(Some((id, subscribe(e, e, process, thread))));
+        }
+    }
+}
+
+impl Drop for News {
+    fn drop(&mut self) {
+        self.follow(None);
+        for h in &self.all {
+            let _ = unsafe { UnhookWinEvent(*h) };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn w(id: isize, screen: isize, fills: bool, minimised: bool) -> Found {
+        Found { id, title: "x".into(), minimised, fills: fills.then_some(screen), screen }
+    }
+
+    #[test]
+    fn a_click_focuses_restores_or_minimises() {
+        assert_eq!(click(false, false), Click::Focus);
+        assert_eq!(click(false, true), Click::Minimise);
+        assert_eq!(click(true, false), Click::Restore);
+        assert_eq!(click(true, true), Click::Restore);
+    }
+
+    #[test]
+    fn a_game_covers_its_screen_until_something_is_put_on_top() {
+        assert_eq!(covered(&[w(1, 7, true, false), w(2, 8, false, false)]), [7]);
+        assert_eq!(covered(&[w(2, 7, false, false), w(1, 7, true, false)]), [0isize; 0]);
+        assert_eq!(covered(&[w(2, 7, false, true), w(1, 7, true, false)]), [7]);
+        // Focus on another screen does not uncover this one.
+        assert_eq!(covered(&[w(2, 8, false, false), w(1, 7, true, false)]), [7]);
+    }
+
+    #[test]
+    fn covering_needs_every_edge() {
+        let s = RECT { left: 0, top: 0, right: 100, bottom: 50 };
+        assert!(covers(&s, &s) && covers(&RECT { left: -8, ..s }, &s));
+        assert!(!covers(&RECT { bottom: 49, ..s }, &s));
+    }
+
+    #[test]
+    fn buttons_keep_their_order() {
+        let now = [3, 1, 9, 2].map(|i| w(i, 0, false, false)).to_vec();
+        let ids: Vec<_> = in_order(&[1, 2, 3, 4], now).iter().map(|w| w.id).collect();
+        assert_eq!(ids, [1, 2, 3, 9]);
+    }
+}

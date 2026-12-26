@@ -1,0 +1,77 @@
+//! Waits for the skin file to be saved. Windows wakes this thread; nothing is checked in between.
+use crate::events::{Event, post};
+use reshell_skin::MAX_BYTES;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use windows::Win32::Foundation::*;
+use windows::Win32::Storage::FileSystem::*;
+use windows::Win32::System::Threading::{INFINITE, WaitForSingleObject};
+use windows::core::HSTRING;
+
+/// Editors write in several steps. Read when it has been quiet for this long.
+const QUIET_MS: u32 = 60;
+
+/// `file` is read again after every change in its folder.
+pub fn start(file: PathBuf) -> std::io::Result<()> {
+    std::thread::Builder::new().name("skin file".into()).spawn(move || {
+        loop {
+            follow(&file);
+            // shortcut: the folder itself is gone, so look once a second until it is back.
+            // Watch the parent folder instead if skins ever get deleted in normal use.
+            post(Event::File(read(&file)));
+            std::thread::sleep(Duration::from_secs(1));
+            while !file.parent().is_some_and(Path::is_dir) {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+        }
+    })?;
+    Ok(())
+}
+
+/// Returns when the folder cannot be watched any more.
+fn follow(file: &Path) {
+    let Some(folder) = file.parent() else { return };
+    let what = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
+    unsafe {
+        let Ok(h) = FindFirstChangeNotificationW(&HSTRING::from(folder), false, what) else { return };
+        // It may have been saved between the last look and now.
+        post(Event::File(read(file)));
+        while WaitForSingleObject(h, INFINITE) == WAIT_OBJECT_0 {
+            loop {
+                if FindNextChangeNotification(h).is_err() {
+                    let _ = FindCloseChangeNotification(h);
+                    return;
+                }
+                if WaitForSingleObject(h, QUIET_MS) != WAIT_OBJECT_0 {
+                    break;
+                }
+            }
+            post(Event::File(read(file)));
+            if !folder.is_dir() {
+                break;
+            }
+        }
+        let _ = FindCloseChangeNotification(h);
+    }
+}
+
+/// Never reads more than one byte past the limit. A file that is being written is tried again.
+pub fn read(file: &Path) -> Result<Vec<u8>, String> {
+    let once = || -> std::io::Result<Vec<u8>> {
+        let mut out = vec![];
+        std::fs::File::open(file)?.take(MAX_BYTES as u64 + 1).read_to_end(&mut out)?;
+        Ok(out)
+    };
+    let mut tries = 0;
+    loop {
+        match once() {
+            Ok(b) => return Ok(b),
+            Err(_) if tries < 5 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            Err(e) => return Err(format!("The file cannot be read: {e}")),
+        }
+    }
+}

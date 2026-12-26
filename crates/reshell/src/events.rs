@@ -1,0 +1,69 @@
+//! One queue for everything that happens. Window procedures, system callbacks and worker threads only
+//! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
+use std::sync::OnceLock;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
+
+/// Pixels as Direct2D wants them: premultiplied BGRA.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Image {
+    pub w: u32,
+    pub h: u32,
+    pub bgra: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mouse {
+    Move,
+    Leave,
+    Down,
+    Up,
+    /// A drag that Windows took away.
+    Cancel,
+    Menu,
+}
+
+/// Windows are given by their handle as a number, because events also come from other threads.
+#[derive(Debug)]
+pub enum Event {
+    /// Windows opened, closed, were minimised or changed desktop.
+    Apps,
+    /// This window has a new title or icon.
+    Renamed(isize),
+    /// Another window has the focus.
+    Focus,
+    /// The window with the focus moved or changed size.
+    Moved(isize),
+    /// On one of our input windows, in its own physical pixels.
+    Mouse { window: isize, what: Mouse, x: i32, y: i32 },
+    /// A screen reader pressed a button.
+    Invoke(u64),
+    Timer(usize),
+    /// Screens, scaling, the usable area or Windows' own look may have changed.
+    Settings,
+    /// The clock was set, or the computer woke up.
+    ClockSet,
+    /// What reading the skin file gave.
+    File(Result<Vec<u8>, String>),
+    Icon { window: isize, image: Option<Image> },
+    Quit,
+}
+
+static QUEUE: OnceLock<(Sender<Event>, u32)> = OnceLock::new();
+
+/// Call once, on the thread that runs the message loop.
+pub fn open() -> Receiver<Event> {
+    let (tx, rx) = channel();
+    let _ = QUEUE.set((tx, unsafe { GetCurrentThreadId() }));
+    rx
+}
+
+pub fn post(e: Event) {
+    let Some((tx, thread)) = QUEUE.get() else { return };
+    if tx.send(e).is_ok() {
+        // Callbacks run inside GetMessage, which only returns for a posted message.
+        let _ = unsafe { PostThreadMessageW(*thread, WM_APP, WPARAM(0), LPARAM(0)) };
+    }
+}
