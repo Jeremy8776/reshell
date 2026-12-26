@@ -1,0 +1,59 @@
+# EXAMPLE 3: a widget you can throw, which counts how often it hits a wall. With a script.
+# Shows: a free panel, dragging, a script, values of your own, a slider and a text field.
+
+format = 2
+name = "Toss"
+
+[colors]
+paper = "#ffd166"
+ink = "#2b2118"
+
+[springs]
+jelly = { speed = 26, damping = 0.35 }
+
+[panel.ball]
+place = "free"
+x = 300
+y = 200
+layer = "desktop"                           # below all windows
+drag = true
+throw = { friction = 1.6, bounce = 0.7 }    # it flies on, and comes back from the edges
+width = 190
+padding = 18
+gap = 8
+radius = 34
+background = "paper"
+backdrop = "none"
+shadow = 0.7
+text_color = "ink"
+script = "toss.luau"                        # beside this file
+content = ["name", "score", "mood"]
+on.wall = "run hit"                         # calls the function "hit" of the script
+on.drop = "run let_go"
+
+[panel.ball.when.dragged]
+scale = 1.08
+rotate = -4
+move = "jelly"
+
+[panel.ball.when.dizzy]                     # a state of our own; the script switches it on and off
+rotate = 12
+background = "#ef476f"
+move = "jelly"
+
+[part.name]
+type = "field"
+value = "my.name"                           # "my." values belong to the skin
+placeholder = "Name me"
+text_size = 18
+text_weight = 700
+
+[part.score]
+text = "{my.hits} hits"
+
+[part.mood]
+type = "slider"
+value = "my.wild"                           # 0 to 1
+height = 8
+fill = "ink"
+background = "#2b211833"

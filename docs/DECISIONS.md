@@ -57,6 +57,29 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
 - **Reserved room** is the bar with its margin on both sides, and never more than a quarter of the screen.
 - **The switch is in the program**, in its menu and its own `settings.toml`. Switching it on asks first.
 
+## Script language: Luau
+
+Chosen on 26/12/2026 for step 3, from the current documentation of Rhai 1.27, Lua 5.4 and Luau (through `mlua` 0.12),
+and a trial of Rhai and Luau. In the trial both ran the script of one panel, a list of 20 open windows, without a
+window on screen. Then each got scripts made to do harm, with 50 ms and, for Luau, 8 MB.
+
+| | Rhai | Lua 5.4 | Luau |
+|---|---|---|---|
+| Licence | MIT or Apache | MIT | MIT |
+| Sandbox | Yes | To be built by hand | Built in: no files, programs or bytecode, libraries locked |
+| Limit on memory | Only for each value, not in total | In total | In total |
+| Limit on time | Checked at each operation | Not inside library functions | Also inside the slow library functions tried |
+| Added to the program | 3.5 MB | not tried | 1.6 MB |
+| First build | 26 s with download | not tried | 58 s with download, needs the C++ compiler we have |
+| The panel's script | 107 µs | not tried | 8 µs |
+
+- Luau stopped all 18 harmful or faulty scripts: endless loops, also inside `pcall`, endless recursion, memory
+  eaten in five ways, and slow searching, replacing and sorting. The latest stop came after 53.6 ms.
+- Files, programs and loading code were out of reach, and the libraries could not be changed.
+- Syntax and running errors name file and line. A script stopped for time or memory gives no line by itself.
+- Rhai stopped its endless scripts too, but has no limit on total memory.
+- The Luau page warns that a slow function of ours cannot be interrupted, so what we hand to scripts must be quick.
+
 ## Checked by measurement
 
 - **Spring `Period`.** Smooth's claim holds: it behaves as 1/ω, not as the time of one oscillation. The bar's

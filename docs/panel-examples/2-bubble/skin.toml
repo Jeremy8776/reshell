@@ -1,0 +1,99 @@
+# EXAMPLE 2: a panel that bubbles out of the bar when you click the clock. No script.
+# Shows: two panels, states, a panel beside a part of another one, delays and chained movement.
+
+format = 2
+name = "Bubble"
+
+[colors]
+paper = "#1b1730e6"
+ink = "#f6f2ff"
+quiet = "#f6f2ff99"
+hot = "#ff7a90"
+cool = "#8affc1"
+
+[springs]
+bubble = { speed = 14, damping = 0.55 }     # goes too far and swings back
+shrink = { speed = 22, damping = 1 }
+drop = { speed = 16, damping = 0.5 }
+
+[panel.bar]
+place = "bottom"
+height = 44
+padding = [0, 16]
+gap = 14
+radius = 22
+background = "paper"
+content = ["cpu", "clock"]
+
+[part.cpu]
+type = "meter"
+shape = "ring"
+value = "cpu"
+size = 20
+thickness = 3
+fill = "cool"
+
+# "when" changes any setting while something is true. The way there and back is a spring.
+[part.cpu.when."cpu > 80"]
+fill = "hot"
+scale = 1.25
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 15
+text_weight = 600
+on.click = "toggle today"
+
+[part.clock.when.hover]
+scale = 1.12
+[part.clock.when."today.open"]              # while the other panel is open
+color = "cool"
+y = -3
+
+[panel.today]
+place = "beside bar.clock"
+open = false                                # closed until someone opens it
+layer = "top"
+margin = 14
+padding = 22
+gap = 6
+radius = 28
+background = ["#2a2150f2", "paper"]
+move = "bubble"
+content = ["time", "date", "load"]
+on.click_outside = "close today"
+
+[panel.today.when.closed]                   # a drop the size of the clock, down inside the bar
+width = 40
+height = 40
+radius = 20
+y = 58
+opacity = 0
+move = "shrink"
+
+[part.time]
+text = "{time:HH:mm}"
+text_size = 54
+text_weight = 700
+
+[part.date]
+text = "{time:dddd d MMMM}"
+color = "quiet"
+
+[part.load]
+type = "row"
+gap = 10
+stagger = 70                                # each child sets out 70 ms after the one before
+content = ["dot", "dot", "dot", "dot", "dot"]
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 14
+background = "cool"
+delay = 180                                 # wait for the bubble
+move = "drop"
+[part.dot.when."today.closed"]
+y = -50
+opacity = 0
+delay = 0

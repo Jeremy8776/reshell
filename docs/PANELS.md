@@ -1,0 +1,110 @@
+# Panels: the design of the skin format
+
+**Draft of 26/12/2026. Not built yet, and waiting for Jeremy's view on the examples.** Examples to read along: [the bar](panel-examples/1-bar/skin.toml),
+[a bubble out of the bar](panel-examples/2-bubble/skin.toml), [a widget you throw](panel-examples/3-toss/skin.toml).
+
+## The idea in six lines
+
+1. A skin is **panels** made of **parts**. `[panel.clock]` and `[part.time]` give each a name.
+2. `content = ["time", "date"]` says what is inside, in order. Parts can hold parts. To move one, move its name.
+3. **`when`** changes any setting while something is true: `[part.time.when.hover]`.
+4. **`on`** does something when something happens: `on.click = "toggle calendar"`.
+5. The way from one look to the next is always a **spring**, and can always be interrupted.
+6. A **script** is only needed for sums and memory. Most skins do without.
+
+Every name is written flat, so nesting never makes the file harder to read. The same part can be used twice.
+
+## Panels
+
+| What | How |
+|---|---|
+| Place | `place`: an edge, a corner, "center", "mouse", "free", or "beside bar.clock" (panel, or part in it) |
+| Size | `width` and `height`: a number, "fit" (the content) or "fill" (the screen edge) |
+| Shape | `radius`, `background`, `border`, `shadow`, `backdrop` |
+| Layer | `layer`: "desktop" (below windows), "normal", or "top" |
+| Screens | `screens`: "primary", "all", "others" or numbers such as `[1, 3]` |
+| Open | `open = false` starts closed. The look of `when.closed` is where it comes from and goes to |
+| Free | `drag = true` lets the mouse move it, `throw` lets it fly on and bounce off the screen edges |
+
+`reserve = true` keeps room for a panel at an edge, but only while the person has the Windows taskbar hidden.
+Hiding it is no setting of a skin, and no script can ask for it.
+
+## Parts
+
+| `type` | What it is |
+|---|---|
+| `text` | Text with live values. The type when there is only `text` |
+| `row`, `column`, `grid`, `stack` | Hold other parts: beside, below, in a grid, on top of each other |
+| `list` | One copy of a part for every entry in data, such as the open windows. In a row, column or grid |
+| `icon`, `image` | The icon of a window, a symbol from Windows' icon font, or a picture beside the skin file |
+| `shape` | A box, circle, or a figure from points |
+| `meter` | A bar or ring that shows a value from data |
+| `slider`, `field` | Set a value of your own by hand: a number, or text |
+| `space` | Empty room, or "flex" for all that is left |
+
+## States: `when`
+
+    [part.app.when.hover]
+    [part.app.when."item.minimised"]
+    [part.cpu.when."cpu > 80"]
+    [part.clock.when."calendar.open and not hover"]
+
+- Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus`, `first`, `last`.
+- Your own: any other name. Switch it with `on.click = "flip loud"` or from a script.
+- `name.state` looks at a panel, or at a part around this one.
+- When two apply, the later one in the file wins.
+- `when.new` is where something comes from as it appears, `when.gone` where it goes as it leaves.
+
+## Movement
+
+- `move` names a spring from `[springs]`, or gives one on the spot. It can differ for each state, so the way
+  there can bounce and the way back can be calm.
+- These glide: place, size, `x`, `y`, `scale`, `rotate`, `opacity`, `radius` and colours. Text changes at once,
+  and a new text size grows into place.
+- `delay = 80` waits. `stagger = 40` on a holder lets its children set out one after the other.
+- `near = { reach = 120, zoom = 1.6 }` grows a part as the mouse comes closer, and its neighbours make room.
+- `glide` is one highlight that travels between children.
+
+Everything runs in the Windows compositor. At rest nothing runs. With animation effects off in Windows,
+everything arrives at once.
+
+## Triggers and actions: `on`
+
+`click`, `right_click`, `scroll_up`, `scroll_down`, `hover`, `leave`, `drag`, `drop`, `wall`, `slide`, `enter`,
+`open`, `close`, `click_outside`, `timer = { every = 5, do = "..." }` and `change = { of = "cpu", do = "..." }`.
+
+Each does one action or a list of them, one after the other: `["set shaking", "wait 300", "clear shaking"]`.
+
+| Action | Does |
+|---|---|
+| `open`, `close`, `toggle` and a panel | Opens or closes it |
+| `set`, `clear`, `flip` and a state | On this part or panel, or on `other.state` |
+| `switch item` | Brings the window of this list entry to the front, or minimises it |
+| `start notepad` | Starts a program. Needs permission, see below |
+| `run name` | Calls that function of the panel's script |
+| `wait 200` | Waits that many milliseconds |
+
+Shift and right click always opens Reshell's own menu, whatever a skin does with the right button.
+
+## Data
+
+`{cpu}`, `{memory}`, `{time:HH:mm}`, the list `apps`, and `item.` for the entry of a list. `my.` values belong to
+the skin: sliders, fields and scripts write them. A value can be used in text, in conditions, and for any number
+or colour that glides: `rotate = "{my.angle}"`. Only what a skin uses is read from the system.
+
+## Scripts
+
+A panel can name one: `script = "toss.luau"`. It is written in Luau. It can read `data`, read and write `my`,
+switch states, open panels, and set a timer with `after`.
+
+- **Nothing else is within reach**: no files, network, programs or other parts of Windows.
+- **Limits**: 50 ms for each call and 16 MB of memory for each panel. A script that goes over them is stopped. Its panel
+  shows the last good content with a small warning, the message names file and line, and all others carry on.
+- **Permissions**: `[permissions] programs = ["notepad"]` asks for exactly those. The person is asked once by
+  Reshell itself, not by the skin. Another list means another question. Files and network come with the step
+  that first needs them, in the same way.
+
+## What stays as it is
+
+Save and it changes. A mistake keeps the last good version and names file and line, now for scripts as well.
+Unknown names are errors with a suggestion. Files in format 1 have to be rewritten; the starter skin is.
