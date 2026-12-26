@@ -3,6 +3,7 @@
 
 format = 2
 name = "Toss"
+about = "Take the widget on the desktop and throw it. It counts how often it hits a wall."
 
 [colors]
 paper = "#ffd166"

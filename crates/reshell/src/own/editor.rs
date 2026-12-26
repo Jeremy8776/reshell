@@ -235,6 +235,8 @@ impl Editor {
                 ("id".into(), text(id_of(&t.path))),
                 ("name".into(), text(&t.name)),
                 ("kind".into(), text(&t.kind)),
+                // Not a part, which belongs to something above it.
+                ("top".into(), Val::Flag(t.path[0] != "part")),
                 ("active".into(), Val::Flag(t.path == self.thing)),
             ])
         });

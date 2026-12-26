@@ -1,18 +1,25 @@
 # The control panel. It is part of the program: this file is built into reshell.exe, and no skin can change it.
-# The program answers the "run" actions itself and fills in the values under my. See own/mod.rs.
+# The program answers the "run" actions itself and fills in the values under my. See own/mod.rs and own/facts.rs.
+#
+# This is the first of four files that are read as one: the frame and what is on the left. Then come page.toml, the
+# page about the skin in use, settings.toml, the settings of Reshell itself, and editor.toml, the skin editor.
+#
+# What goes where: the left has the skins, and Reshell's own settings apart from them at the bottom. The right has
+# one page for one thing, and there each row answers one question, the most usual one first.
 format = 2
 name = "Control panel"
 
 [colors]
 paper = "#17181df5"
+side = "#ffffff08"
 raised = "#ffffff12"
 lit = "#ffffff24"
-line = "#ffffff20"
+line = "#ffffff18"
 ink = "#f2f2f5"
 quiet = "#a9abb8"
 accent = "#8ab4f8"
+on_accent = "#10141c"
 bad = "#ffb4ab"
-good = "#9fd6a8"
 
 [springs]
 calm = { speed = 26, damping = 1 }
@@ -24,41 +31,40 @@ keys = true
 open = false
 script = "program.luau"
 label = "Reshell control panel"
-width = 780
-height = 560
+width = 820
+height = 580
 padding = 0
 gap = 0
 radius = 16
 background = "paper"
 border = "line"
 text_color = "ink"
-content = ["head", "middle", "foot"]
+content = ["middle"]
 
 [panel.main.when.closed]
 opacity = 0
 scale = 0.97
 move = "calm"
 
-# The top: name and the button to close.
-
-[part.head]
+[part.middle]
 type = "row"
 width = "fill"
-padding = [14, 14, 10, 20]
-content = ["title", "flex", "close"]
-
-[part.title]
-text = "Reshell"
-text_size = 17
-text_weight = 600
+height = "fill"
+gap = 0
+content = ["side", "page"]
+when.settings = { content = ["side", "settings_page"] }
+when."my.editing" = { content = ["things_page", "editor"] }
 
 [part.flex]
 type = "space"
 size = "flex"
 
+# Every page has it at the top right.
+
 [part.close]
 type = "row"
 padding = 9
+align = "top"
 color = "quiet"
 radius = 8
 label = "Close the control panel"
@@ -74,72 +80,118 @@ type = "icon"
 symbol = "E711"
 size = 12
 
-[part.middle]
-type = "row"
-width = "fill"
-height = "fill"
-gap = 0
-content = ["shelf", "page"]
-when."my.editing" = { content = ["things_page", "editor"] }
+# On the left: the skins, and Reshell's own settings.
 
-# On the left: the skins.
-
-[part.shelf]
+[part.side]
 type = "column"
-width = 240
+width = 248
 height = "fill"
-padding = [4, 8, 8, 12]
-gap = 8
-content = ["shelf_title", "skins"]
+padding = [16, 8, 10, 10]
+gap = 6
+background = "side"
+content = ["title", "skins", "rule", "to_settings"]
 
-[part.shelf_title]
-text = "Skins"
+[part.title]
+text = "Reshell"
+text_size = 17
+text_weight = 600
 align = "left"
-color = "quiet"
-padding = [0, 8]
+padding = [0, 10, 4, 10]
 
 [part.skins]
 type = "list"
 of = "my.skins"
-each = "skin"
+each = "shelf_row"
 direction = "column"
 scroll = true
 width = "fill"
+height = "fill"
 gap = 2
 align = "top"
+
+# A line is the name of a place, or a skin.
+[part.shelf_row]
+type = "row"
+width = "fill"
+padding = [0, 6, 0, 0]
+content = ["skin"]
+when."item.heading" = { content = ["shelf_heading", "flex"], padding = [8, 10, 4, 10] }
+
+[part.shelf_heading]
+text = "{item.heading}"
+text_size = 12
+color = "quiet"
+wrap = false
 
 [part.skin]
 type = "row"
 width = "fill"
-padding = [7, 10]
+gap = 10
+padding = [6, 10, 6, 8]
 radius = 9
 border = "none"
 move = "calm"
-label = "{item.name}, {item.says}"
-content = ["skin_text", "flex", "skin_mark"]
-on.click = "run pick"
+label = "{item.label}"
+content = ["tile", "skin_text", "flex", "skin_mark"]
+on.click = ["clear middle.settings", "run pick"]
 when.hover = { background = "raised" }
-when."item.active" = { background = "lit", label = "{item.name}, {item.says}, in use" }
+when."item.active" = { background = "raised", label = "{item.label}, in use" }
+when."item.active and not middle.settings" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
 
+# The skin in three colours of its own.
+[part.tile]
+type = "stack"
+width = 28
+height = 28
+radius = 7
+background = "{item.paper}"
+border = "line"
+content = ["tile_inside"]
+when."item.blank" = { content = ["tile_blank"], background = "raised" }
+
+[part.tile_inside]
+type = "row"
+gap = 3
+content = ["tile_accent", "tile_ink"]
+
+[part.tile_accent]
+type = "shape"
+shape = "circle"
+size = 7
+background = "{item.accent}"
+
+[part.tile_ink]
+type = "shape"
+width = 8
+height = 3
+radius = 1.5
+background = "{item.ink}"
+
+[part.tile_blank]
+text = "!"
+text_weight = 700
+color = "bad"
+
 [part.skin_text]
 type = "column"
-gap = 1
-content = ["skin_name", "skin_folder"]
+gap = 0
+content = ["skin_name"]
+when."item.says" = { content = ["skin_name", "skin_says"] }
 
 [part.skin_name]
 text = "{item.name}"
 align = "left"
 text_align = "left"
-width = 170
+width = 146
 wrap = false
 
-[part.skin_folder]
+[part.skin_says]
 text = "{item.says}"
 align = "left"
 text_align = "left"
-width = 170
+width = 146
 wrap = false
 text_size = 11.5
 color = "quiet"
@@ -153,237 +205,46 @@ opacity = 0
 background = "accent"
 when."item.active" = { opacity = 1 }
 
-# On the right: the skin in use.
-
-[part.page]
-type = "column"
+[part.to_settings]
+type = "row"
 width = "fill"
-height = "fill"
-padding = [4, 20, 12, 16]
 gap = 10
-content = ["page_name", "page_file", "page_state", "mistakes", "page_buttons", "asks", "keys"]
+padding = [8, 10, 8, 8]
+radius = 9
+border = "none"
+move = "calm"
+label = "Settings of Reshell"
+content = ["to_settings_icon", "to_settings_text"]
+on.click = "set middle.settings"
+when.hover = { background = "raised" }
+when."my.hidden" = { label = "Settings of Reshell. The Windows taskbar is hidden" }
+when."middle.settings" = { background = "lit" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
 
-[part.page_name]
-text = "{my.name}"
-text_size = 22
-text_weight = 600
+[part.to_settings_icon]
+type = "icon"
+symbol = "E713"
+width = 28
+height = 16
+color = "quiet"
+
+[part.to_settings_text]
+type = "column"
+gap = 0
+content = ["to_settings_name"]
+when."my.hidden" = { content = ["to_settings_name", "to_settings_says"] }
+
+[part.to_settings_name]
+text = "Settings"
 align = "left"
+text_align = "left"
 
-[part.page_file]
-text = "{my.file}"
+# Whoever misses the taskbar finds the way to it from here.
+[part.to_settings_says]
+text = "The taskbar is hidden"
+align = "left"
+text_align = "left"
 text_size = 11.5
 color = "quiet"
-align = "left"
-text_align = "left"
 
-[part.page_state]
-text = "{my.state}"
-align = "left"
-text_align = "left"
-color = "good"
-when."my.broken" = { color = "bad" }
-
-[part.mistakes]
-type = "list"
-of = "my.mistakes"
-each = "mistake"
-direction = "column"
-scroll = true
-width = "fill"
-gap = 6
-
-[part.mistake]
-text = "{item.text}"
-width = "fill"
-text_align = "left"
-wrap = true
-padding = [8, 10]
-radius = 8
-background = "raised"
-color = "bad"
-
-[part.page_buttons]
-type = "row"
-align = "left"
-gap = 8
-content = ["look", "copy", "edit", "folder"]
-
-[part.look]
-text = "Change its look"
-padding = [8, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run look"
-when."my.broken" = { opacity = 0.4, label = "Change its look, when the mistakes are gone" }
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-[part.copy]
-text = "Make a copy"
-padding = [8, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run copy"
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-[part.edit]
-text = "Open the file"
-label = "Open the skin file"
-padding = [8, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run edit"
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-[part.folder]
-text = "Show the folder"
-padding = [8, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run folder"
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-# What the skin may do. Only there when it asks for something.
-
-[part.asks]
-type = "column"
-width = "fill"
-gap = 8
-content = []
-when."my.asks" = { content = ["asks_title", "asks_list", "asks_row"], background = "raised", radius = 10, padding = 12 }
-
-[part.asks_title]
-text = "This skin wants to"
-align = "left"
-text_weight = 600
-
-[part.asks_list]
-text = "{my.wants}"
-align = "left"
-text_align = "left"
-color = "quiet"
-
-[part.asks_row]
-type = "row"
-width = "fill"
-gap = 8
-content = ["asks_answer", "flex", "refuse", "allow"]
-
-[part.asks_answer]
-text = "{my.answer}"
-
-[part.refuse]
-text = "Do not allow"
-padding = [7, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run refuse"
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-[part.allow]
-text = "Allow"
-padding = [7, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run allow"
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-# The keys that open a panel of the skin. Only there when the skin has a panel for them.
-
-[part.keys]
-type = "column"
-width = "fill"
-gap = 8
-content = []
-when."my.shortcut" = { content = ["keys_title", "keys_list"], background = "raised", radius = 10, padding = 12 }
-
-[part.keys_title]
-text = "Open its launcher with"
-align = "left"
-text_weight = 600
-
-[part.keys_list]
-type = "list"
-of = "my.shortcuts"
-each = "keys_choice"
-direction = "row"
-align = "left"
-gap = 4
-
-[part.keys_choice]
-text = "{item.name}"
-text_size = 12
-padding = [6, 9]
-radius = 8
-border = "none"
-move = "calm"
-label = "{item.name}"
-on.click = "run shortcut"
-when.hover = { background = "raised" }
-when."item.active" = { background = "lit", label = "{item.name}, chosen" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-# The bottom: the program itself.
-
-[part.foot]
-type = "row"
-width = "fill"
-padding = [12, 20, 14, 20]
-gap = 10
-background = "#ffffff08"
-content = ["taskbar_text", "taskbar", "flex", "quit"]
-
-[part.taskbar_text]
-text = "The Windows taskbar is in its place"
-color = "quiet"
-when."my.hidden" = { text = "The Windows taskbar is hidden" }
-
-[part.taskbar]
-text = "Hide it..."
-label = "Hide the Windows taskbar"
-padding = [7, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run taskbar"
-when."my.hidden" = { text = "Show it", label = "Show the Windows taskbar" }
-when.hover = { background = "lit" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
-[part.quit]
-text = "Quit Reshell"
-padding = [7, 12]
-radius = 9
-background = "raised"
-border = "none"
-move = "calm"
-on.click = "run quit"
-when.hover = { background = "#ff7a9040" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }

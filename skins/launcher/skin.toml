@@ -1,9 +1,10 @@
 # Launcher: click "Search" on the bar, type a few letters and press Enter to start a program. No script.
-# The control panel has a shortcut for it, such as Alt and Space. It is off until you choose one.
+# The settings of the control panel have a shortcut for it, such as Alt and Space. It is off until you choose one.
 # Shows: the installed programs as a list, searching in a list, the picked entry, and permission to start them.
 
 format = 2
 name = "Launcher"
+about = "Click Search on the bar, type a few letters and press Enter to start a program."
 
 # Reshell asks you once, the first time you start a program from here.
 # It covers only programs of the list below that you choose yourself.

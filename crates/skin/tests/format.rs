@@ -244,6 +244,13 @@ fn a_bad_script_is_refused_like_a_bad_skin() {
     assert_eq!(live.offer(with(Some("better")), &check), Change::Skin);
 }
 
+#[test]
+fn a_skin_may_say_what_it_is() {
+    assert_eq!(parse("about = 'A bar'").unwrap().about, "A bar");
+    assert_eq!(parse("").unwrap().about, "");
+    assert!(parse("about = 3").is_err());
+}
+
 /// The editor offers a text before it saves it.
 #[test]
 fn a_text_is_tried_without_harm() {

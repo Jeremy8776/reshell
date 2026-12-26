@@ -18,9 +18,11 @@ In this folder:
     cargo run -p reshell
 
 Then click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
-choose a skin with a click, open its file, read its mistakes, change your answer about what it may do, hide or show
-the Windows taskbar, and quit. It is not part of any skin, so it also works when a skin is broken. Shift and right
-click on a panel, or a right click on the icon, opens a short menu with the same way in.
+choose a skin on the left with a click, and the page beside it is about that one: change its look, copy it, answer for
+what it may do, open its file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
+the shortcut, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
+works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
+same way in.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
@@ -44,7 +46,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 - Give the taskbar back: `target\debug\reshell.exe --restore`
 - Tests: `cargo test`
 
-With the `launcher` skin the control panel also offers a shortcut, such as Alt and Space. It is off until you choose one.
+The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel. It
+is off until then.
 
 Reshell remembers the skin you chose last. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. A skin cannot change them.
@@ -77,7 +80,7 @@ And two quick ones, with any setting:
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in
   sight. A click opens the control panel, a right click the menu.
-- "Hide the Windows taskbar" in the control panel. It leads to the same question as before.
+- "Hide it..." in the settings of the control panel. It leads to the same question as before.
 - The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.

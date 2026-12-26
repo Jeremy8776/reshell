@@ -1,12 +1,16 @@
-//! The control panel: Reshell's own window for choosing skins, seeing mistakes, answering for what a skin may
-//! do, the Windows taskbar, and quitting. The panel engine draws it from a skin that is built into the
-//! program, so there is one way of drawing.
+//! The control panel: Reshell's own window. It has a list of the skins, a page about the one in use (its look,
+//! what it may do, its file and its mistakes), a page with Reshell's own settings (shortcut, Windows taskbar,
+//! quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
+//! there is one way of drawing. `facts.rs` says what is on the pages, `shelf.rs` finds the skins.
 //!
 //! It has a desk of its own, which knows nothing of the skin in use and works when that one is broken. Its
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
 pub mod editor;
 mod edits;
+mod facts;
+#[cfg(test)]
+mod pages;
 mod save;
 mod shelf;
 
@@ -14,102 +18,19 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::menu;
 use crate::shortcut;
-use reshell_skin::{Action, Asks, Problems, Record, Size, Skin, Switch, Val, Who};
-use shelf::Found;
-use std::path::{Path, PathBuf};
+use facts::{Facts, values};
+use reshell_skin::{Action, Record, Role, Size, Skin, Switch, Who};
+use std::path::PathBuf;
 use windows::core::Result;
 
-const SKIN: &str = concat!(include_str!("panel.toml"), include_str!("editor.toml"));
+const SKIN: &str = concat!(
+    include_str!("panel.toml"),
+    include_str!("page.toml"),
+    include_str!("settings.toml"),
+    include_str!("editor.toml")
+);
 /// The only panel in it.
 const MAIN: usize = 0;
-/// More mistakes than this are not listed.
-const MOST: usize = 50;
-
-/// What the control panel shows. Everything in it is read when something may have changed, not all the time.
-struct Facts<'a> {
-    skins: &'a [Found],
-    used: &'a Path,
-    problems: Option<&'a Problems>,
-    /// A version of the file has worked.
-    ever: bool,
-    /// A script that was stopped, as a sentence.
-    stopped: Option<String>,
-    name: &'a str,
-    asks: &'a Asks,
-    answer: Option<bool>,
-    hidden: bool,
-    /// The skin has a panel for the shortcut, and this is the chosen one.
-    shortcut: Option<Option<&'a str>>,
-}
-
-fn text(s: impl Into<String>) -> Val {
-    Val::Text(s.into())
-}
-fn count(n: usize) -> String {
-    if n == 1 { "1 mistake".into() } else { format!("{n} mistakes") }
-}
-
-/// The values under `my` that the skin of the control panel shows.
-fn values(f: &Facts) -> Record {
-    let row = |s: &Found| {
-        let named = if s.name.is_empty() { &s.folder } else { &s.name };
-        let says =
-            if s.mistakes > 0 { format!("{}: {}", s.folder, count(s.mistakes)) } else { s.folder.clone() };
-        Record::from([
-            ("id".into(), text(s.file.display().to_string())),
-            ("name".into(), text(named)),
-            ("says".into(), text(says)),
-            ("broken".into(), Val::Flag(s.mistakes > 0)),
-            ("active".into(), Val::Flag(s.file == f.used)),
-        ])
-    };
-    let mut lines: Vec<String> =
-        f.problems.iter().flat_map(|p| &p.0).take(MOST).map(|p| p.to_string()).collect();
-    let state = match f.problems {
-        Some(p) => {
-            let still = if f.ever { "The last good version is shown" } else { "The built-in skin is shown" };
-            format!("{}. {still}. Fix the file and save it:", count(p.0.len()))
-        }
-        None if f.stopped.is_some() => "A script was stopped. Change it and save:".into(),
-        None => "No mistakes".into(),
-    };
-    lines.extend(f.stopped.clone());
-    let answer = match f.answer {
-        Some(true) => "You have allowed it.",
-        Some(false) => "You have not allowed it.",
-        None => "It has not asked yet.",
-    };
-    let choice = |id: &str, name: &str| {
-        Record::from([
-            ("id".into(), text(id)),
-            ("name".into(), text(name)),
-            ("active".into(), Val::Flag(f.shortcut.flatten().unwrap_or("") == id)),
-        ])
-    };
-    let mut choices = vec![choice("", "Off")];
-    choices.extend(shortcut::ALL.iter().map(|s| choice(s.0, s.1)));
-    let broken = !lines.is_empty();
-    // Of a skin that never worked only the folder is known.
-    let folder = f.used.parent().and_then(Path::file_name).map(|n| n.to_string_lossy()).unwrap_or_default();
-    Record::from([
-        ("skins".into(), Val::List(f.skins.iter().map(row).collect())),
-        ("name".into(), text(if f.ever { f.name } else { &folder })),
-        ("file".into(), text(f.used.display().to_string())),
-        ("state".into(), text(state)),
-        ("broken".into(), Val::Flag(broken)),
-        (
-            "mistakes".into(),
-            Val::List(lines.into_iter().map(|l| Record::from([("text".into(), text(l))])).collect()),
-        ),
-        ("asks".into(), Val::Flag(f.ever && !f.asks.nothing())),
-        ("wants".into(), text(f.asks.lines().join("\n"))),
-        ("answer".into(), text(answer)),
-        ("hidden".into(), Val::Flag(f.hidden)),
-        ("shortcut".into(), Val::Flag(f.shortcut.is_some())),
-        ("shortcuts".into(), Val::List(choices)),
-    ])
-}
-
 fn own_skin() -> std::result::Result<Skin, String> {
     reshell_skin::parse(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
 }
@@ -165,16 +86,18 @@ impl App {
         let Some(p) = &mut self.panel else { return };
         let skin = self.desk.live.skin();
         let facts = Facts {
-            skins: &shelf::list(&self.desk.file),
+            skins: &shelf::list(&mut self.places, &self.desk.file),
             used: &self.desk.file,
             problems: self.desk.live.problems(),
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
             name: &skin.name,
+            about: &skin.about,
             asks: &skin.asks,
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             hidden: self.takeover.on(),
-            shortcut: shortcut::panel(skin).map(|_| self.chosen.as_deref()),
+            opens: shortcut::panel(skin).is_some(),
+            shortcut: self.chosen.as_deref(),
         };
         p.session.my.extend(values(&facts));
         p.changed = true;
@@ -201,14 +124,41 @@ impl App {
         })?;
         self.risen = false;
         self.reveal_choice()?;
+        self.reveal_used()?;
         let gone = |p: &Desk| !p.session.is_open(p.live.skin(), MAIN) && !p.visible();
         if self.panel.as_deref().is_some_and(gone) {
             self.end_editor();
-            self.panel = None;
+            (self.panel, self.listed) = (None, None);
             self.stop(crate::app::OWN_WAKE);
             self.start_readings();
         }
         Ok(())
+    }
+
+    /// The skin in use has to be in sight in the list, after opening and after it was copied.
+    fn reveal_used(&mut self) -> Result<()> {
+        if self.listed.as_ref() == Some(&self.desk.file) || self.editor.is_some() {
+            return Ok(());
+        }
+        let row = self.panel.as_deref().and_then(|p| {
+            let mut found = None;
+            p.views.first()?.scene.as_ref()?.body.walk(&mut |n| {
+                let entry = || p.session.entry(p.live.skin(), &n.key);
+                let is =
+                    |r: &Record| r.get("id").is_some_and(|i| i.show() == self.desk.file.to_string_lossy());
+                if n.says.as_ref().is_some_and(|s| s.0 == Role::Button) && entry().is_some_and(is) {
+                    found = Some(n.key.clone());
+                }
+            });
+            found
+        });
+        let Some(key) = row else { return Ok(()) };
+        self.listed = Some(self.desk.file.clone());
+        self.aside(|a| {
+            a.bring_into_sight(0, &key);
+            a.desk.changed = true;
+            a.refresh_desk()
+        })
     }
 
     /// Do what was clicked in the control panel.
@@ -236,6 +186,10 @@ impl App {
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
         match order {
             "pick" => {
+                // Another page begins at its top.
+                if let Some(p) = &mut self.panel {
+                    p.session.scrolls.retain(|k, _| !k.ends_with("/page_body"));
+                }
                 if let Some(file) = self.entry_id(who).map(PathBuf::from).filter(|f| *f != self.desk.file) {
                     return Ok(self.change_skin(file));
                 }
@@ -260,25 +214,9 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use reshell_skin::Val;
 
     const ORDERS: [&str; 8] = ["pick", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
-
-    static NOTHING: Asks = Asks { programs: vec![], controls: vec![], launch: false };
-
-    fn facts<'a>(skins: &'a [Found], problems: Option<&'a Problems>) -> Facts<'a> {
-        Facts {
-            skins,
-            used: Path::new("skins/mine/skin.toml"),
-            problems,
-            ever: false,
-            stopped: None,
-            name: "Built in",
-            asks: &NOTHING,
-            answer: None,
-            hidden: false,
-            shortcut: Some(Some("alt+space")),
-        }
-    }
 
     #[test]
     fn its_skin_works_and_every_button_has_an_answer() {
@@ -288,14 +226,8 @@ mod tests {
         let mut known = [&ORDERS[..], &edits::ORDERS[..]].concat();
         known.sort();
         assert_eq!(used, known);
-        // One shortcut is marked as chosen, and one of them is none.
-        let given = values(&facts(&[], None));
-        let Val::List(all) = &given["shortcuts"] else { panic!() };
-        let on: Vec<String> =
-            all.iter().filter(|c| c["active"] == Val::Flag(true)).map(|c| c["name"].show()).collect();
-        assert_eq!((all.len(), &on[..]), (5, &["Alt + Space".to_string()][..]));
         // Every value it shows is filled in.
-        let mut given = given;
+        let mut given = values(&facts::tests::facts(&[], None));
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
@@ -303,16 +235,6 @@ mod tests {
                 assert!(given.contains_key(n), "{n}");
             }
         }
-    }
-
-    #[test]
-    fn mistakes_are_shown_with_their_place() {
-        let p = reshell_skin::parse("[panel.a]\nplace = 'up'\n").unwrap_err();
-        let v = values(&facts(&[], Some(&p)));
-        assert_eq!(v["name"].show(), "mine");
-        assert!(v["state"].show().contains("1 mistake.") && v["state"].show().contains("built-in"));
-        let Val::List(all) = &v["mistakes"] else { panic!() };
-        assert!(all[0]["text"].show().starts_with("line 2"), "{all:?}");
     }
 
     #[test]

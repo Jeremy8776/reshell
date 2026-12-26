@@ -67,6 +67,7 @@ text_size = 30
 |---|---|---|
 | `format` | Version of this format. Always 2. | 2 |
 | `name` | Name of the skin. | "Unnamed" |
+| `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
 | `font` | Name of an installed font. Empty for the Windows font. | "" |
 
 | Section | Holds |
@@ -101,7 +102,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it. Needs "free". | false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
-| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the control panel, and they are off until then. | false |
+| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
 | `reserve` | true keeps room at the edge, so windows do not go under it. Only while Reshell hides the taskbar. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
@@ -411,4 +412,4 @@ Only what the skin shows is read. Showing seconds costs a little work every seco
 
 It cannot hide the Windows taskbar, take over keys, start programs or change the volume and the like without
 your permission, or read your files.
-Hiding the taskbar is in Reshell's own control panel, which no skin can change or use.
+Hiding the taskbar is in the settings of Reshell's own control panel, which no skin can change or use.

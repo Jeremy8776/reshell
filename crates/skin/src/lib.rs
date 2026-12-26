@@ -38,7 +38,7 @@ mod tree;
 mod value;
 pub mod write;
 
-pub use build::{Area, Stage};
+pub use build::{Area, PAPER, Stage};
 pub use condition::Cond;
 pub use control::*;
 pub use find::{fit, ranked};

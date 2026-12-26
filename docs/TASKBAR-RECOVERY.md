@@ -47,7 +47,7 @@ What is left is the setting itself. Four layers look after it. Each works withou
 
 ## Other rules
 
-- Off by default. The switch is in Reshell's menu, its control panel and its own `settings.toml`. A skin has no such
+- Off by default. The switch is in Reshell's menu, the settings of its control panel and its own `settings.toml`. A skin has no such
   setting: writing one there is an error like any other unknown name.
 - If the taskbar already hides itself when Reshell starts, that is the person's choice. Reshell changes
   nothing and gives nothing back.

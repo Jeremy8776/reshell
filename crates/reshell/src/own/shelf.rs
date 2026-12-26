@@ -1,11 +1,14 @@
 //! The skins there are: every folder with a skin.toml in the folders called `skins` that are within reach,
-//! and beside the skin in use.
+//! and beside the skin in use. And how to tell them apart: by their place, and by their colours.
 use crate::{args, watch};
-use reshell_skin::{LiveSkin, Skin};
+use reshell_skin::{Color, LiveSkin, PAPER, Paint, Skin};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// More than anybody can look through, and a bound on what is read at once.
 const MOST: usize = 200;
+/// A colour with less than this between its strongest and its weakest light is a grey.
+const GREY: f32 = 0.15;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
@@ -14,30 +17,89 @@ pub struct Found {
     pub folder: String,
     /// What it calls itself. Empty when it cannot be read.
     pub name: String,
+    pub about: String,
     pub mistakes: usize,
+    /// `None` when it cannot be read.
+    pub tile: Option<Tile>,
 }
 
-/// In the order of their folders. `used` is the skin file in use; it is there even when it stands elsewhere.
-pub fn list(used: &Path) -> Vec<Found> {
-    let mut places: Vec<PathBuf> =
-        used.parent().and_then(Path::parent).map(PathBuf::from).into_iter().collect();
-    places.extend(args::places().into_iter().take(1));
-    from(&places, used)
+impl Found {
+    /// The folder that its own folder is in.
+    pub fn place(&self) -> &Path {
+        place_of(&self.file)
+    }
+}
+
+/// A skin in three colours, small enough for a list.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tile {
+    pub paper: Color,
+    pub ink: Color,
+    pub accent: Color,
+}
+
+impl Tile {
+    /// The colours of its first panel, and the most colourful one that it has a name for.
+    pub fn of(skin: &Skin) -> Tile {
+        let solid = |c: Color| Color { a: 1.0, ..c };
+        let is = |p: &Paint| match p {
+            Paint::Is(c) if c.a > 0.0 => Some(solid(*c)),
+            _ => None,
+        };
+        let first = skin.panels.first().map(|p| &p.base);
+        let paper = first.and_then(|p| is(&p.background.as_ref()?.0)).unwrap_or(solid(PAPER));
+        let ink = first.and_then(|p| is(p.color.as_ref()?)).unwrap_or(Color::WHITE);
+        let strength = |c: &Color| c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b);
+        let named = skin.colors.values().filter(|c| c.a > 0.5).map(|c| solid(*c));
+        let lively = named.filter(|c| *c != paper && *c != ink && strength(c) > GREY);
+        let accent = lively.max_by(|a, b| strength(a).total_cmp(&strength(b))).unwrap_or(ink);
+        Tile { paper, ink, accent }
+    }
+}
+
+/// Place after place, each in the order of its folders. `used` is the skin file in use; it is there even
+/// when it stands elsewhere. `places` are those from before: nothing may move or go because of a click.
+pub fn list(places: &mut Vec<PathBuf>, used: &Path) -> Vec<Found> {
+    let near = args::places().into_iter().take(1);
+    for p in std::iter::once(place_of(used).to_path_buf()).chain(near) {
+        if !places.iter().any(|known| plain(known) == plain(&p)) {
+            places.push(p);
+        }
+    }
+    from(places, used)
+}
+
+fn place_of(file: &Path) -> &Path {
+    file.parent().and_then(Path::parent).unwrap_or(Path::new(""))
+}
+
+/// Windows does not mind how a path is written, and neither may we, or a skin would be there twice.
+fn plain(p: &Path) -> String {
+    p.display().to_string().to_lowercase().replace('/', "\\")
 }
 
 fn from(places: &[PathBuf], used: &Path) -> Vec<Found> {
-    let mut files: Vec<PathBuf> = vec![used.into()];
+    let mut been = HashSet::new();
+    let mut files: Vec<PathBuf> = vec![];
     for p in places {
         let all = std::fs::read_dir(p).into_iter().flatten().flatten().take(MOST);
-        files.extend(all.map(|e| e.path().join("skin.toml")).filter(|f| f.is_file()));
+        let its = all.map(|e| e.path().join("skin.toml")).filter(|f| f.is_file());
+        // The one in use under the name by which it is in use.
+        let its = (plain(p) == plain(place_of(used))).then(|| used.to_path_buf()).into_iter().chain(its);
+        let mut its: Vec<PathBuf> = its.filter(|f| been.insert(plain(f))).collect();
+        its.sort_by_key(|f| folder_of(f).to_lowercase());
+        files.extend(its);
     }
-    files.sort_by_key(|f| (folder_of(f).to_lowercase(), f.clone()));
-    files.dedup();
+    // The one in use may be anywhere in the order, and it has to stay.
+    let at = files.iter().position(|f| f == used).unwrap_or(0);
+    if at >= MOST {
+        files.swap(at, MOST - 1);
+    }
     files.truncate(MOST);
     files.into_iter().map(look).collect()
 }
 
-fn folder_of(file: &Path) -> String {
+pub fn folder_of(file: &Path) -> String {
     file.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into()).unwrap_or_default()
 }
 
@@ -46,7 +108,52 @@ fn look(file: PathBuf) -> Found {
     let mut live = LiveSkin::new(Skin::default());
     live.offer(watch::folder(&file), &reshell_script::check);
     let mistakes = live.problems().map_or(0, |p| p.0.len());
-    Found { folder: folder_of(&file), name: live.skin().name.clone(), mistakes, file }
+    let skin = live.skin();
+    Found {
+        folder: folder_of(&file),
+        name: skin.name.clone(),
+        about: skin.about.clone(),
+        mistakes,
+        tile: (mistakes == 0).then(|| Tile::of(skin)),
+        file,
+    }
+}
+
+/// What to call places, so that each name is another one and no longer than it has to be. A folder called
+/// `skins` says nothing, so the one around it counts.
+pub fn names(places: &[&Path]) -> Vec<String> {
+    let pieces = |p: &Path| -> Vec<String> {
+        let text = p.display().to_string();
+        let mut all: Vec<String> =
+            text.split(['\\', '/']).filter(|s| !s.is_empty()).map(String::from).collect();
+        if all.len() > 1 && all.last().is_some_and(|l| l.eq_ignore_ascii_case("skins")) {
+            all.pop();
+        }
+        all
+    };
+    let all: Vec<Vec<String>> = places.iter().map(|p| pieces(p)).collect();
+    let end = |p: &[String], n: usize| p[p.len().saturating_sub(n)..].join("\\");
+    let one = |i: usize| {
+        let alone = |n: &usize| {
+            let mine = end(&all[i], *n).to_lowercase();
+            all.iter().enumerate().all(|(j, p)| j == i || end(p, *n).to_lowercase() != mine)
+        };
+        end(&all[i], (1..all[i].len()).find(alone).unwrap_or(all[i].len()))
+    };
+    (0..all.len()).map(one).collect()
+}
+
+/// A path without its middle when it is longer than `most` letters. The end tells more than the beginning,
+/// so whole folders go behind the drive.
+pub fn short(path: &Path, most: usize) -> String {
+    let all = path.display().to_string();
+    let len = |s: &str| s.chars().count();
+    let Some((drive, rest)) = all.split_once('\\').filter(|_| len(&all) > most) else { return all };
+    let cuts = rest.match_indices('\\').map(|(i, _)| &rest[i..]);
+    let ends: Vec<String> = cuts.map(|end| format!("{drive}\\…{end}")).collect();
+    // Better too long than without the name of the folder.
+    let least = ends.len().saturating_sub(2);
+    ends.iter().enumerate().find(|(i, e)| len(e) <= most || *i == least).map_or(all, |e| e.1.clone())
 }
 
 #[cfg(test)]
@@ -62,12 +169,59 @@ mod tests {
             std::fs::write(&f, text).unwrap();
             f
         };
-        let good = skin("b", "name = 'Good'");
-        skin("A", "nam = 'Bad'\nx = 1");
-        std::fs::create_dir_all(place.join("no skin")).unwrap();
-        let got = from(&[place.clone(), place.clone()], &good);
-        let short: Vec<_> = got.iter().map(|f| (&f.folder[..], &f.name[..], f.mistakes)).collect();
-        assert_eq!(short, [("A", "", 2), ("b", "Good", 0)]);
+        let good = skin("near/b", "name = 'Good'\nabout = 'Does it'");
+        skin("near/C", "nam = 'Bad'\nx = 1");
+        skin("far/A", "name = 'Far'");
+        std::fs::create_dir_all(place.join("near/no skin")).unwrap();
+        let (near, far) = (place.join("near"), place.join("far"));
+        // The same place, written in another way.
+        let again = PathBuf::from(near.display().to_string().to_uppercase());
+        let got = from(&[near.clone(), again, far], &good);
+        let brief: Vec<_> = got.iter().map(|f| (&f.folder[..], &f.name[..], f.mistakes)).collect();
+        assert_eq!(brief, [("b", "Good", 0), ("C", "", 2), ("A", "Far", 0)]);
+        assert_eq!((&got[0].about[..], got[0].place()), ("Does it", near.as_path()));
+        assert_eq!((got[0].tile.is_some(), got[1].tile), (true, None));
+        // Another one is chosen: everything stays where it is.
+        let mut places = vec![near.clone()];
+        let before = list(&mut places, &good);
+        places.push(place.join("far"));
+        let after = list(&mut places, &place.join("far/A/skin.toml"));
+        assert_eq!(after[..before.len()], before);
+        assert_eq!(after.last().unwrap().name, "Far");
         std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn places_have_names_that_differ() {
+        let of = |all: &[&str]| names(&all.iter().map(Path::new).collect::<Vec<_>>());
+        assert_eq!(of(&[r"E:\Reshell\skins", r"C:\try\skins"]), ["Reshell", "try"]);
+        assert_eq!(of(&[r"E:\a\Reshell\skins", r"C:\b\reshell\skins"]), [r"a\Reshell", r"b\reshell"]);
+        assert_eq!(of(&[r"E:\mine", r"E:\skins", "skins", ""]), ["mine", "E:", "skins", ""]);
+        // One that is the end of another.
+        assert_eq!(of(&[r"E:\b\skins", r"E:\a\b\skins"]), [r"E:\b", r"a\b"]);
+    }
+
+    #[test]
+    fn a_long_path_keeps_its_end() {
+        let p = Path::new(r"C:\Users\somebody\things\skins\quick\skin.toml");
+        assert_eq!(short(p, 60), p.display().to_string());
+        assert_eq!(short(p, 36), r"C:\…\things\skins\quick\skin.toml");
+        assert_eq!(short(p, 5), r"C:\…\quick\skin.toml");
+        assert_eq!(short(Path::new("skin.toml"), 3), "skin.toml");
+    }
+
+    #[test]
+    fn a_tile_has_the_colours_of_the_skin() {
+        let tile = |text: &str| {
+            let t = Tile::of(&reshell_skin::parse(text).unwrap());
+            [t.paper, t.ink, t.accent].map(|c| c.hex())
+        };
+        let skin = "[colors]\npaper='#102030cc'\nink='#eeeeee'\nhot='#ff2040'\nfaint='#00ff0010'\n\
+                    [panel.a]\nbackground='paper'\ntext_color='ink'\n";
+        assert_eq!(tile(skin), ["#102030", "#eeeeee", "#ff2040"]);
+        // Without a colour that stands out it is the one of the text, and nothing is needed at all.
+        let plain = tile("[panel.a]\n");
+        assert_eq!((&plain[1][..], &plain[2][..]), ("#ffffff", "#ffffff"));
+        assert_eq!(tile(""), plain);
     }
 }

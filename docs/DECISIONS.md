@@ -32,15 +32,29 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`crates/reshell/src/own/panel.toml`). So there is one way of drawing, one keyboard, one screen reader.
+  (`panel.toml`, `page.toml`, `settings.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  drawing, one keyboard, one screen reader.
 - **Two desks.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`. The
   person's skin has one, the control panel another. A broken skin cannot take the control panel with it.
+- **What belongs together stands together.** On the left the skins. On the right one page about the skin in use, with a
+  row for each question: how do I change it, what may it do, which keys open it, where is its file. The first is what
+  most people come for, so it has the only coloured button. A row that has nothing to say is not there.
+- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows taskbar and
+  quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
+  page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
+- **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
+- **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
+  most colourful colour it has a name for. The skins stand under the name of their place when there is more than one.
+  The folder is named only when two skins of one place have the same name.
+- What a skin says about itself (`about`) stands under its name. It is a setting of the format and may be left out.
+- A long path loses its middle, not its end. A screen reader gets all of it.
 - **Orders, not scripts.** A button of the control panel leaves an order such as `taskbar`, and `own/mod.rs` carries it out.
   Only the desk of the control panel can leave one. In a skin the same words call a function of its own script, no more.
 - A skin can draw something that looks like the control panel. It can do nothing with it that a skin cannot do anyway.
 - **It is made when it opens and thrown away when it closes**, so it costs nothing while nobody uses it.
-- The list has the skins beside the one in use and those in the nearest `skins` folder. All of them are read when the
-  panel opens, which is how it knows about their mistakes.
+- The list has the skins beside the one in use and those in the nearest `skins` folder. A place stays in the list until
+  Reshell ends, also when a skin of another place is chosen, so nothing moves under the mouse. All of
+  the skins are read when the panel opens, which is how it knows about their mistakes.
 - A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
 - The skin that was chosen last is kept in `settings.toml` and shown at the next start, unless one is named.
 
@@ -166,8 +180,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   letters anywhere. Within the same kind the order stays, which is last used first.
 - The last 30 programs started here are kept in `recent.txt` beside the settings. No skin or script can read it.
 - An icon is read when its entry is shown for the first time.
-- **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the control
-  panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
+- **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the settings of
+  the control panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
   while the skin in use has such a panel. A taken shortcut is reported and the one before stays.
 
 ## Permission

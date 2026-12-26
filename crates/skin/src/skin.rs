@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Skin {
     pub name: String,
+    /// What it is and what to do with it, in a sentence. Empty when it does not say.
+    pub about: String,
     /// Empty: the Windows typeface.
     pub font: String,
     /// Seconds between two readings of processor and memory load.

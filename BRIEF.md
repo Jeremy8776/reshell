@@ -55,7 +55,7 @@ People download skins, so these hold for every skin and script:
 Done: **1. Bar and live skin file. 2. Hiding the taskbar and always giving it back. 3. Panel engine**, with the
 acceptance list below. **4. Control panel, quick settings, launcher, skin editor**, on 26/12/2026:
 
-- Control panel: choose skins, see mistakes, answer for programs, hide the taskbar.
+- Control panel: choose skins, see mistakes, answer for programs, and Reshell's own settings on a page of their own.
 - Quick settings: volume, brightness, network and Bluetooth, for any skin that asks.
 - Launcher: search for and start programs, with a shortcut if you choose one.
 - Skin editor: change colours, sizes, places and movement with sliders and colour pickers, saved into the skin file.

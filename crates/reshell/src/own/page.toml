@@ -1,0 +1,410 @@
+# ---- The page about the skin in use. This file goes on where panel.toml ends. ----
+# A page is a head that stays and a body that scrolls. The body has rows: what it is about on the left, and on the
+# right how it is and what can be done.
+
+[part.page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [16, 14, 0, 24]
+gap = 12
+content = ["page_head", "page_body"]
+
+[part.page_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["page_tile", "page_title", "flex", "close"]
+
+[part.page_tile]
+type = "stack"
+width = 46
+height = 46
+radius = 11
+align = "top"
+background = "{my.paper}"
+border = "line"
+content = ["page_tile_inside"]
+when."my.blank" = { content = ["page_tile_blank"], background = "raised" }
+
+[part.page_tile_inside]
+type = "row"
+gap = 5
+content = ["page_tile_accent", "page_tile_ink"]
+
+[part.page_tile_accent]
+type = "shape"
+shape = "circle"
+size = 12
+background = "{my.accent}"
+
+[part.page_tile_ink]
+type = "shape"
+width = 13
+height = 5
+radius = 2.5
+background = "{my.ink}"
+
+[part.page_tile_blank]
+text = "!"
+text_size = 20
+text_weight = 700
+color = "bad"
+
+[part.page_title]
+type = "column"
+gap = 2
+content = ["page_name"]
+when."my.about" = { content = ["page_name", "page_about"] }
+
+[part.page_name]
+text = "{my.name}"
+text_size = 21
+text_weight = 600
+align = "left"
+text_align = "left"
+
+[part.page_about]
+text = "{my.about}"
+width = 400
+align = "left"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+# When something is wrong, that comes first and the file it is in right after it.
+[part.page_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 0
+align = "top"
+scroll = true
+content = ["look_part", "asks_part", "keys_part", "file_part"]
+when."my.broken" = { content = ["problem_part", "file_part", "look_part", "asks_part", "keys_part"] }
+
+[part.rule]
+type = "shape"
+width = "fill"
+height = 1
+background = "line"
+
+[part.problem_part]
+type = "column"
+width = "fill"
+padding = [0, 0, 14, 0]
+content = ["problem"]
+
+[part.problem]
+type = "column"
+width = "fill"
+padding = [12, 14]
+radius = 10
+gap = 6
+background = "#ffb4ab14"
+content = ["problem_state", "mistakes", "problem_help"]
+
+[part.problem_state]
+text = "{my.state}"
+align = "left"
+text_align = "left"
+text_weight = 600
+color = "bad"
+
+[part.mistakes]
+type = "list"
+of = "my.mistakes"
+each = "mistake"
+direction = "column"
+width = "fill"
+gap = 5
+
+[part.mistake]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.problem_help]
+text = "Change it in the file and save. The screen follows at once."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+# What most people come for: another look.
+
+[part.look_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "look_row"]
+
+[part.look_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["look_label", "look_side"]
+
+[part.look_label]
+text = "Look"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.look_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["look_text", "look_buttons"]
+
+[part.look_text]
+text = "Change colours, sizes, places and movement. It is saved into the skin by itself. To keep this one as it is, make a copy first."
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.look_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["look", "copy"]
+
+[part.look]
+text = "Change its look"
+padding = [8, 13]
+radius = 9
+text_weight = 600
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run look"
+when."my.broken" = { opacity = 0.4, label = "Change its look, when the mistakes are gone" }
+when.hover = { background = "#a9c8fb" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.copy]
+text = "Make a copy"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run copy"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# What it may do to the computer. Only there when it asks for something.
+
+[part.asks_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.asks" = { content = ["rule", "asks_row"] }
+
+[part.asks_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["asks_label", "asks_side"]
+
+[part.asks_label]
+text = "It wants to"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.asks_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["asks_list", "asks_line"]
+
+[part.asks_list]
+text = "{my.wants}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.asks_line]
+type = "row"
+align = "left"
+gap = 12
+content = ["asks_switch", "asks_answer"]
+
+# Two answers beside each other, with the one that counts marked.
+[part.asks_switch]
+type = "row"
+padding = 3
+gap = 2
+radius = 10
+background = "raised"
+content = ["refuse", "allow"]
+
+[part.refuse]
+text = "Do not allow"
+padding = [6, 11]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+on.click = "run refuse"
+when.hover = { color = "ink" }
+when."my.refused" = { background = "lit", color = "ink", label = "Do not allow, chosen" }
+when.focus = { border = "accent" }
+
+[part.allow]
+text = "Allow"
+padding = [6, 11]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+on.click = "run allow"
+when.hover = { color = "ink" }
+when."my.allowed" = { background = "accent", color = "on_accent", label = "Allow, chosen" }
+when.focus = { border = "ink" }
+
+[part.asks_answer]
+text = "{my.answer}"
+color = "quiet"
+
+# Only there when the skin has a panel for the shortcut. The keys themselves are a setting of Reshell.
+
+[part.keys_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.opens" = { content = ["rule", "keys_row"] }
+
+[part.keys_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["keys_label", "keys_side"]
+
+[part.keys_label]
+text = "Shortcut"
+width = 88
+text_align = "left"
+color = "quiet"
+
+[part.keys_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["keys_line"]
+
+[part.keys_line]
+type = "row"
+align = "left"
+gap = 12
+content = ["keys_text", "keys_change"]
+
+[part.keys_text]
+text = "{my.keys}"
+
+[part.keys_change]
+text = "Choose..."
+label = "Choose the shortcut, in the settings"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "set middle.settings"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.file_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "file_row"]
+
+[part.file_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["file_label", "file_side"]
+
+[part.file_label]
+text = "File"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.file_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["file_text", "file_buttons"]
+
+[part.file_text]
+type = "column"
+width = "fill"
+gap = 3
+content = ["file_path", "file_state"]
+when."my.broken" = { content = ["file_path"] }
+
+[part.file_path]
+text = "{my.file}"
+label = "{my.path}"
+align = "left"
+text_align = "left"
+wrap = false
+
+[part.file_state]
+text = "{my.state}"
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.file_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["edit", "folder"]
+
+[part.edit]
+text = "Open the file"
+label = "Open the skin file"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run edit"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.folder]
+text = "Show the folder"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run folder"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+

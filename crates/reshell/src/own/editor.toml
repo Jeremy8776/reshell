@@ -1,13 +1,14 @@
 
-# ---- The skin editor. This file is the second half of panel.toml. ----
+# ---- The skin editor. This is the last of the files that make the control panel. ----
 # On the left everything in the skin that has a look, on the right its settings. See own/editor.rs.
 
 [part.things_page]
 type = "column"
-width = 240
+width = 248
 height = "fill"
-padding = [4, 8, 8, 12]
+padding = [12, 8, 10, 10]
 gap = 8
+background = "side"
 content = ["back", "things"]
 
 [part.back]
@@ -19,7 +20,7 @@ radius = 9
 border = "none"
 color = "quiet"
 move = "calm"
-label = "Back to the skins"
+label = "Back to the page of {my.name}"
 content = ["back_icon", "back_text"]
 on.click = "run back"
 when.hover = { background = "raised", color = "ink" }
@@ -32,7 +33,8 @@ symbol = "E72B"
 size = 12
 
 [part.back_text]
-text = "Skins"
+text = "{my.name}"
+wrap = false
 
 [part.things]
 type = "list"
@@ -41,19 +43,22 @@ each = "thing"
 direction = "column"
 scroll = true
 width = "fill"
+height = "fill"
 gap = 1
 align = "top"
 
+# A line for each: what counts for the whole skin, and the panels with their parts a step to the right.
 [part.thing]
 type = "row"
 width = "fill"
-padding = [6, 10]
+padding = [6, 14, 6, 22]
 radius = 8
 border = "none"
 move = "calm"
 label = "{item.name}, {item.kind}"
 content = ["thing_name", "flex", "thing_kind"]
 on.click = "run thing"
+when."item.top" = { padding = [6, 14, 6, 10], text_weight = 600 }
 when.hover = { background = "raised" }
 when."item.active" = { background = "lit", label = "{item.name}, {item.kind}, chosen" }
 when.pressed = { scale = 0.98 }
@@ -66,6 +71,7 @@ wrap = false
 [part.thing_kind]
 text = "{item.kind}"
 wrap = false
+text_weight = 400
 text_size = 11.5
 color = "quiet"
 
@@ -73,7 +79,7 @@ color = "quiet"
 type = "column"
 width = "fill"
 height = "fill"
-padding = [4, 20, 12, 16]
+padding = [16, 14, 14, 24]
 gap = 8
 content = ["editor_top", "knobs", "picker", "words", "editor_note"]
 
@@ -81,7 +87,7 @@ content = ["editor_top", "knobs", "picker", "words", "editor_note"]
 type = "row"
 width = "fill"
 gap = 6
-content = ["editor_name", "editor_kind", "flex", "show", "undo", "redo"]
+content = ["editor_name", "editor_kind", "flex", "show", "undo", "redo", "close"]
 
 [part.editor_name]
 text = "{my.thing}"
@@ -100,7 +106,7 @@ content = []
 when."my.panel" = { content = ["show_button"] }
 
 [part.show_button]
-text = "Open it"
+text = "Show panel"
 label = "Open this panel, to see it while it changes"
 text_size = 12
 padding = [6, 11]
@@ -109,7 +115,7 @@ background = "raised"
 border = "none"
 move = "calm"
 on.click = "run show"
-when."my.open" = { text = "Close it", label = "Close this panel" }
+when."my.open" = { text = "Hide panel", label = "Close this panel" }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
@@ -290,7 +296,6 @@ symbol = "E711"
 size = 9
 
 # The colour picker, for the setting that was chosen.
-
 [part.picker]
 type = "column"
 width = "fill"
@@ -303,7 +308,6 @@ type = "row"
 width = "fill"
 gap = 8
 content = ["picker_now", "picker_title"]
-
 [part.picker_now]
 type = "shape"
 width = 28
@@ -311,7 +315,6 @@ height = 16
 radius = 5
 background = "{my.now}"
 border = "line"
-
 [part.picker_title]
 text = "{my.chosen}"
 text_weight = 600
@@ -446,7 +449,6 @@ text_size = 12
 wrap = false
 
 # The words that a setting can have.
-
 [part.words]
 type = "column"
 width = "fill"

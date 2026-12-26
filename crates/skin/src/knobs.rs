@@ -197,7 +197,7 @@ pub fn things(src: &str) -> Vec<Thing> {
     let Ok(doc) = DeTable::parse(src) else { return vec![] };
     let doc = doc.get_ref();
     let mut out = vec![];
-    for (key, name, kind) in [("colors", COLORS, "used by name"), ("springs", "Springs", "used by name")] {
+    for (key, name, kind) in [("colors", COLORS, "whole skin"), ("springs", "Springs", "whole skin")] {
         if table(doc, &[key.into()]).is_some_and(|t| !t.is_empty()) {
             out.push(Thing { path: vec![key.into()], name: name.into(), kind: kind.into() });
         }

@@ -1,5 +1,5 @@
 //! One shortcut that opens a panel of the skin, such as a launcher. It is off until the person chooses one in
-//! the control panel, from a short list. It is registered with Windows in the ordinary way: no hook, and only
+//! the settings in the control panel, from a short list. It is registered with Windows in the ordinary way: no hook, and only
 //! these keys come here. A skin can only say which of its panels answers.
 use crate::app::App;
 use crate::hand::cursor;
@@ -33,7 +33,7 @@ impl Shortcut {
         let Some(one) = name.and_then(|n| ALL.iter().find(|a| a.0 == n)) else { return Ok(()) };
         let keys = one.2 | MOD_NOREPEAT;
         unsafe { RegisterHotKey(Some(window), NUMBER, keys, VK_SPACE.0 as u32) }.map_err(|_| {
-            format!("Another program uses {} already. Choose another shortcut in the control panel.", one.1)
+            format!("Another program uses {} already. Choose another shortcut in Reshell's settings.", one.1)
         })?;
         self.0 = Some(one.0.into());
         Ok(())

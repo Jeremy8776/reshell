@@ -1,0 +1,201 @@
+# ---- The settings of Reshell itself. This file goes on where page.toml ends. ----
+# No skin has a say in them, so they are not on the page of the skin. The rows are made like those there.
+
+[part.settings_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [16, 14, 0, 24]
+gap = 12
+content = ["settings_head", "settings_body"]
+
+[part.settings_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["settings_title", "flex", "close"]
+
+[part.settings_title]
+type = "column"
+gap = 2
+content = ["settings_name", "settings_about"]
+
+[part.settings_name]
+text = "Settings"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.settings_about]
+text = "They belong to Reshell and stay the same with every skin."
+align = "left"
+color = "quiet"
+
+[part.settings_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 0
+align = "top"
+scroll = true
+content = ["choice_part", "bar_part", "quit_part"]
+
+[part.choice_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "choice_row"]
+
+[part.choice_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["choice_label", "choice_side"]
+
+[part.choice_label]
+text = "Shortcut"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.choice_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["choice_text", "choices"]
+
+[part.choice_text]
+text = "These keys open the panel that a skin has for them, such as a launcher. The skin in use has none."
+width = "fill"
+text_align = "left"
+wrap = true
+when."my.opens" = { text = "These keys open the panel that the skin in use has for them." }
+
+[part.choices]
+type = "list"
+of = "my.shortcuts"
+each = "choice"
+direction = "grid"
+columns = 3
+align = "left"
+gap = 6
+
+[part.choice]
+text = "{item.name}"
+text_size = 12.5
+padding = [7, 8]
+radius = 8
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+wrap = false
+label = "{item.name}"
+on.click = "run shortcut"
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "{item.name}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.bar_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "bar_row"]
+
+[part.bar_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["bar_label", "bar_side"]
+
+[part.bar_label]
+text = "Taskbar"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.bar_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["bar_text", "taskbar"]
+
+[part.bar_text]
+text = "The Windows taskbar is in its place. Reshell can hide it on every screen for as long as it runs, and asks before it does."
+width = "fill"
+text_align = "left"
+wrap = true
+when."my.hidden" = { text = "The Windows taskbar is hidden while Reshell runs. Press the Windows key to see it for a moment." }
+
+[part.taskbar]
+text = "Hide it..."
+label = "Hide the Windows taskbar"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run taskbar"
+when."my.hidden" = { text = "Show it", label = "Show the Windows taskbar" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Last and apart, because it ends everything.
+
+[part.quit_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "quit_row"]
+
+[part.quit_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["quit_label", "quit_side"]
+
+[part.quit_label]
+text = "Quit"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.quit_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["quit_text", "quit"]
+
+[part.quit_text]
+text = "All panels of the skin go away."
+width = "fill"
+text_align = "left"
+wrap = true
+when."my.hidden" = { text = "All panels of the skin go away, and the Windows taskbar comes back." }
+
+[part.quit]
+text = "Quit Reshell"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run quit"
+when.hover = { background = "#ff7a9040" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+

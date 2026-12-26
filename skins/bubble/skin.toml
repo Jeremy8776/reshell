@@ -3,6 +3,7 @@
 
 format = 2
 name = "Bubble"
+about = "Click the clock, and a panel bubbles out of the bar."
 
 [colors]
 paper = "#1b1730e6"

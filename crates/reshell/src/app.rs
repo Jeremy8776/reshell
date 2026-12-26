@@ -57,6 +57,10 @@ pub struct App {
     pub panel: Option<Box<Desk>>,
     /// The skin editor in it.
     pub editor: Option<Editor>,
+    /// The folders whose skins are in the list of the control panel, in the order in which they came.
+    pub places: Vec<PathBuf>,
+    /// The skin whose line in the list of the control panel has been brought into sight.
+    pub listed: Option<PathBuf>,
     /// What was clicked in the control panel and has not been done yet.
     pub orders: Vec<(String, Who)>,
     /// Something about the program or the skin is different, and the control panel does not know yet.
@@ -105,6 +109,8 @@ impl App {
             desk: Desk::new(file.clone(), fallback.clone()),
             panel: None,
             editor: None,
+            places: vec![],
+            listed: None,
             orders: vec![],
             news_for_panel: false,
             risen: false,

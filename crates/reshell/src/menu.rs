@@ -50,7 +50,8 @@ pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
 pub fn sure_to_hide(owner: HWND) -> bool {
     let text = w!("The Windows taskbar will be hidden on every screen while Reshell runs.\n\n\
          To see it for a moment, press the Windows key.\n\
-         To get it back for good, click Reshell's icon beside the clock, or run: reshell --restore\n\n\
+         To get it back for good, right-click Reshell's icon beside the clock and choose \
+         \"Show the Windows taskbar\", or run: reshell --restore\n\n\
          If all else fails: Windows Settings, Personalisation, Taskbar, Taskbar behaviours, and untick \
          \"Automatically hide the taskbar\".\n\nHide it?");
     let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
