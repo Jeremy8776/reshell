@@ -1,6 +1,6 @@
 # Panels: the design of the skin format
 
-**Draft of 26/12/2026. Not built yet, and waiting for Jeremy's view on the examples.** Examples to read along: [the bar](panel-examples/1-bar/skin.toml),
+**Agreed with Jeremy on 26/12/2026. Not built yet.** Examples to read along: [the bar](panel-examples/1-bar/skin.toml),
 [a bubble out of the bar](panel-examples/2-bubble/skin.toml), [a widget you throw](panel-examples/3-toss/skin.toml).
 
 ## The idea in six lines

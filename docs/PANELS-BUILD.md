@@ -2,8 +2,8 @@
 
 Working note for step 3. Delete it when step 3 is done. The format is in `PANELS.md`, the acceptance list in `BRIEF.md`.
 
-State on 26/12/2026: design, examples and choice of script language only. No engine code. Jeremy has been asked about
-the examples and has not answered yet. After that answer, build without stopping for each part.
+State on 26/12/2026: design, examples and choice of script language only. No engine code. Jeremy has
+seen the examples and said yes. Build without stopping for each part.
 
 ## How it should work
 
