@@ -1,0 +1,224 @@
+//! The installed programs, as the Start menu lists them, for a skin with a list of `programs`. They are read
+//! again each time such a panel opens, on a thread of their own, because that takes a moment.
+//!
+//! What a skin gets to see is a name and a number. What is started stays here, so a skin cannot start
+//! anything that is not on this list.
+use crate::app::App;
+use crate::events::{Event, Image, post};
+use crate::settings;
+use reshell_skin::{Program, Record, Val};
+use smooth_compose::Bitmap;
+use std::collections::BTreeSet;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
+use windows::Win32::System::Com::*;
+use windows::Win32::UI::Shell::*;
+use windows::core::Result;
+
+/// The programs that were started last. Kept beside the settings, for this person only.
+const NAME: &str = "recent.txt";
+const MOST_RECENT: usize = 30;
+/// More than any computer has. Something is wrong with the list if there are more.
+const MOST: usize = 5000;
+/// The highest digit tells programs from windows.
+const MARK: u64 = 1 << 63;
+
+/// One program: its name, and what Windows calls it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installed {
+    pub name: String,
+    pub id: String,
+}
+
+impl Installed {
+    fn number(&self) -> u64 {
+        let mut h = DefaultHasher::new();
+        self.id.hash(&mut h);
+        h.finish() | MARK
+    }
+}
+
+/// Whether this is the number of a program, and not of a window.
+pub fn is_program(id: u64) -> bool {
+    id & MARK != 0
+}
+
+pub struct Programs {
+    place: PathBuf,
+    reading: bool,
+    all: Vec<Installed>,
+    /// What the skin sees: the same in the same order.
+    pub list: Vec<Program>,
+    /// Those whose icon has been asked for.
+    asked: BTreeSet<u64>,
+}
+
+impl Default for Programs {
+    fn default() -> Programs {
+        Programs {
+            place: settings::folder(),
+            reading: false,
+            all: vec![],
+            list: vec![],
+            asked: BTreeSet::new(),
+        }
+    }
+}
+
+impl Programs {
+    /// The answer comes as an event.
+    pub fn read(&mut self) {
+        if !std::mem::replace(&mut self.reading, true) {
+            let work = || {
+                let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+                post(Event::Programs(installed().unwrap_or_default()));
+            };
+            self.reading = std::thread::Builder::new().name("programs".into()).spawn(work).is_ok();
+        }
+    }
+
+    fn take(&mut self, found: Vec<Installed>) {
+        self.reading = false;
+        self.all = in_order(found, &recent(&self.place));
+        let icons: Vec<(u64, Option<u32>)> = self.list.iter().map(|p| (p.id, p.icon)).collect();
+        let icon = |id: u64| icons.iter().find(|i| i.0 == id).and_then(|i| i.1);
+        self.list = self
+            .all
+            .iter()
+            .map(|p| Program { id: p.number(), name: p.name.clone(), icon: icon(p.number()) })
+            .collect();
+    }
+}
+
+/// Those used last, and then by name.
+fn in_order(mut all: Vec<Installed>, recent: &[String]) -> Vec<Installed> {
+    all.retain(|p| !p.name.trim().is_empty() && !p.id.is_empty());
+    let turn = |p: &Installed| recent.iter().position(|r| *r == p.id).unwrap_or(usize::MAX);
+    all.sort_by_cached_key(|p| (turn(p), p.name.to_lowercase(), p.id.clone()));
+    all.dedup_by(|a, b| a.id == b.id);
+    all
+}
+
+fn installed() -> Result<Vec<Installed>> {
+    unsafe {
+        let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
+        let each: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
+        let text = |i: &IShellItem, what| -> Result<String> {
+            let t = i.GetDisplayName(what)?;
+            let out = t.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(t.0 as _));
+            Ok(out)
+        };
+        let mut out = vec![];
+        while out.len() < MOST {
+            let mut one = [None];
+            if each.Next(&mut one, None).is_err() {
+                break;
+            }
+            let [Some(i)] = one else { break };
+            if let (Ok(name), Ok(id)) = (text(&i, SIGDN_NORMALDISPLAY), text(&i, SIGDN_PARENTRELATIVEPARSING))
+            {
+                out.push(Installed { name, id });
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn recent(place: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(place.join(NAME)).unwrap_or_default();
+    text.lines().filter(|l| !l.is_empty()).take(MOST_RECENT).map(String::from).collect()
+}
+
+/// Only for the order of a list, so it does not matter when this fails.
+fn remember(place: &Path, id: &str) {
+    let mut all = recent(place);
+    all.retain(|r| r != id);
+    all.insert(0, id.into());
+    all.truncate(MOST_RECENT);
+    let new = place.join("recent.new");
+    let _ = std::fs::create_dir_all(place)
+        .and_then(|_| std::fs::write(&new, all.join("\n") + "\n"))
+        .and_then(|_| std::fs::rename(&new, place.join(NAME)));
+}
+
+impl App {
+    pub fn programs_found(&mut self, found: Vec<Installed>) {
+        self.programs.take(found);
+        self.look_again();
+    }
+
+    /// Start one from the list, if the person allows the skin to.
+    pub fn launch(&mut self, id: u64) {
+        let Some(p) = self.programs.all.iter().find(|p| p.number() == id).cloned() else { return };
+        if self.desk.live.skin().asks.launch && self.allowed() {
+            remember(&self.programs.place, &p.id);
+            self.desk.permits.start(&format!("shell:AppsFolder\\{}", p.id));
+        }
+    }
+
+    /// Ask for the icons of the programs that are on the screen.
+    pub fn ask_icons(&mut self) {
+        let mut seen = vec![];
+        for s in self.desk.views.iter().filter_map(|v| v.scene.as_ref()) {
+            s.body.walk(&mut |n| seen.extend(n.app.filter(|id| is_program(*id))));
+        }
+        // Asked for from the bottom up, because the latest is read first.
+        for id in seen.into_iter().rev() {
+            if self.programs.asked.insert(id)
+                && let Some(p) = self.programs.all.iter().find(|p| p.number() == id)
+            {
+                self.icons.program(id, &p.id);
+            }
+        }
+    }
+
+    pub fn program_icon(&mut self, id: u64, image: Option<Image>) {
+        let (Some(i), Some(p)) = (image, self.programs.list.iter_mut().find(|p| p.id == id)) else { return };
+        p.icon = Some(0);
+        self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
+        self.look_again();
+    }
+}
+
+/// What a script gets to know about it.
+pub fn entry(p: &Program) -> Record {
+    Record::from([("name".into(), Val::Text(p.name.clone()))])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all(names: &[&str]) -> Vec<Installed> {
+        names.iter().map(|n| Installed { name: n.to_string(), id: format!("id of {n}") }).collect()
+    }
+
+    #[test]
+    fn what_was_used_last_comes_first() {
+        let recent = ["id of zoom".to_string(), "id of gone".into(), "id of Paint".into()];
+        let got = in_order(all(&["calc", "Paint", "", "Access", "zoom", "calc"]), &recent);
+        let names: Vec<&str> = got.iter().map(|p| &p.name[..]).collect();
+        assert_eq!(names, ["zoom", "Paint", "Access", "calc"]);
+        assert!(got.iter().all(|p| is_program(p.number())));
+    }
+
+    #[test]
+    fn the_last_ones_are_remembered() {
+        let place = std::env::temp_dir().join(format!("reshell-recent-{}", std::process::id()));
+        assert!(recent(&place).is_empty());
+        (0..40).for_each(|i| remember(&place, &format!("p{i}")));
+        remember(&place, "p20");
+        let r = recent(&place);
+        assert_eq!((r.len(), &r[0][..], &r[1][..]), (MOST_RECENT, "p20", "p39"));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn windows_lists_its_programs() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let found = installed().unwrap();
+        assert!(!found.is_empty());
+        assert!(found.iter().all(|p| !p.id.is_empty()), "{found:?}");
+    }
+}

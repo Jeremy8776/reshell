@@ -6,7 +6,7 @@ use crate::props::Place;
 use crate::read::Seen;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
-use crate::value::{APP_FIELDS, Name};
+use crate::value::{APP_FIELDS, Name, PROGRAM_FIELDS};
 use std::collections::BTreeSet;
 
 /// Parts of one panel, not counting how often a list repeats them.
@@ -19,7 +19,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         places(rd, skin, seen);
     }
     states(rd, skin, seen);
-    values(rd, src, skin);
+    values(rd, src, skin, seen);
     actions(rd, skin, seen);
 }
 
@@ -36,8 +36,8 @@ pub fn inside(skin: &Skin, part: usize) -> Vec<usize> {
     let p = &skin.parts[part];
     let props = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)).chain(&p.new).chain(&p.gone);
     let mut out: Vec<usize> = props.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied())).collect();
-    if let Kind::List { each, more, .. } = &p.kind {
-        out.extend([Some(*each), *more].into_iter().flatten());
+    if let Kind::List { each, more, none, .. } = &p.kind {
+        out.extend([Some(*each), *more, *none].into_iter().flatten());
     }
     out
 }
@@ -126,6 +126,9 @@ fn holds(skin: &Skin, panel: usize, name: &str) -> bool {
 }
 
 fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
+    for (p, at) in skin.panels.iter().zip(&seen.panels).filter(|p| p.0.shortcut).skip(1) {
+        rd.report(*at, format!("only one panel can have the shortcut, so [panel.{}] cannot", p.name));
+    }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
         let free = p.base.place == Some(Place::Free);
         if p.drag && !free {
@@ -206,26 +209,47 @@ fn states(rd: &Reader, skin: &Skin, seen: &Seen) {
     }
 }
 
-fn values(rd: &Reader, src: &str, skin: &Skin) {
+fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
+    let of =
+        |source: &Source| skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of, .. } if of == source));
+    let mut fields: Vec<&str> = vec![];
+    if of(&Source::Programs) {
+        fields.extend(PROGRAM_FIELDS);
+    }
+    if of(&Source::Apps) || fields.is_empty() {
+        fields.extend(APP_FIELDS);
+    }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
         Kind::Slider(Name::My(n)) | Kind::Field(n) => Some(n.as_str()),
         _ => None,
     });
     let own: BTreeSet<&str> = skin.my.keys().map(String::as_str).chain(by_hand).collect();
+    for (at, a) in seen.actions.borrow().iter() {
+        if let Action::Empty(n) = a
+            && !own.contains(n.as_str())
+        {
+            let hint = did_you_mean(n, own.iter().copied());
+            rd.report(*at, format!("there is no \"my.{n}\" to empty{hint}"));
+        }
+    }
     let lists = skin.parts.iter().filter_map(|p| match &p.kind {
         Kind::List { of: Source::My(n), .. } => Some(Name::My(n.clone())),
         _ => None,
     });
     let lists: Vec<Name> = lists.collect();
-    for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()) {
+    let searches = skin.parts.iter().filter_map(|p| match &p.kind {
+        Kind::List { find: Some(n), .. } => Some(Name::My(n.clone())),
+        _ => None,
+    });
+    for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches) {
         let (full, hint) = match &n {
             Name::My(n) if !scripts && !own.contains(n.as_str()) => {
                 (format!("my.{n}"), did_you_mean(n, own.iter().copied()))
             }
-            Name::Item(n) if !own_lists && !APP_FIELDS.contains(&n.as_str()) => {
-                (format!("item.{n}"), did_you_mean(n, APP_FIELDS.into_iter()))
+            Name::Item(n) if !own_lists && !fields.contains(&n.as_str()) => {
+                (format!("item.{n}"), did_you_mean(n, fields.iter().copied()))
             }
             _ => continue,
         };
@@ -235,7 +259,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin) {
                 let first = if lists.contains(&Name::My(n.clone())) { "[]" } else { "0" };
                 format!(". Give it a first value: [my] and {n} = {first}")
             }
-            _ => format!(". An open window has {}", APP_FIELDS.join(", ")),
+            _ => format!(". An entry of this list has {}", fields.join(", ")),
         };
         rd.report(src.find(&full).unwrap_or(0), format!("nothing gives \"{full}\" a value{help}"));
     }
@@ -251,6 +275,7 @@ fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
 fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps, .. }));
+    let programs = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs, .. }));
     for (at, a) in seen.actions.borrow().iter() {
         match a {
             Action::Run(f) if !scripts => {
@@ -266,6 +291,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 );
             }
             Action::Control(o) => controls(rd, skin, *at, o.control()),
+            Action::StartItem if !programs => {
+                rd.report(*at, "\"start item\" only works in a list of \"programs\"");
+            }
+            Action::StartItem if !skin.asks.launch => {
+                rd.report(*at, "\"start item\" needs permission: add launch = true under [permissions]");
+            }
             Action::SwitchItem if !windows => {
                 rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
             }

@@ -130,9 +130,26 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - One brightness for all screens: a panel on one screen that dims only that one would surprise people more.
 - News about our own changes to the volume is left out. It would come late and pull the slider back.
 
+## Launcher
+
+- **The installed programs are a list like any other**: `of = "programs"`. The search is a setting of every list,
+  `find`, so a skin can search its own lists in the same way.
+- They come from the same list as "All apps" in the Start menu (`shell:AppsFolder`), so Store apps are there too.
+  That list is read again on a thread of its own each time a panel shows it. Nothing watches it in between.
+- **A skin sees names, never paths.** `start item` starts the entry that was clicked and works only in `on.click`,
+  so a skin cannot start one by a timer. It needs `launch = true` and the person's answer.
+- What fits best: the name begins like this, then a word in it does, then the first letters of its words, then
+  letters anywhere. Within the same kind the order stays, which is last used first.
+- The last 30 programs started here are kept in `recent.txt` beside the settings. No skin or script can read it.
+- An icon is read when its entry is shown for the first time.
+- **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the control
+  panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
+  while the skin in use has such a panel. A taken shortcut is reported and the one before stays.
+
 ## Permission
 
-- One list for each skin with its programs and what it controls, one question, one answer.
+- One list for each skin with its programs, what it controls and whether it may start installed programs. One question,
+  one answer.
 - Switching radios and opening pages counts with starting programs: at most 5 in 10 seconds. So a skin with a timer
   cannot flicker Bluetooth.
 
@@ -151,6 +168,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   counter, on a PC in use. In thousandths of a second for each second: starter 0.42, bubble 0.30, notes 0.08, dock and
   toss less than 0.01. What is left in the starter and the bubble is the load reading that they show. Each needs 30
   to 35 MB of memory.
+- **After the launcher was open** nothing is left running, but Windows keeps parts of its own that read the list of
+  programs and their icons: 32 MB of the program's own memory instead of 9.
+- `SetTimer` goes off again and again until it is stopped. Forgetting that cost 2.7 ms for each second after a panel
+  had closed. When idle use goes up, count the messages first.
 
 ## Trying things out
 

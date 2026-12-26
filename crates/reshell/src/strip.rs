@@ -63,7 +63,7 @@ mod tests {
     fn deep(src: &str) -> f32 {
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
         let (data, session) = (Data::default(), Session::default());
-        let world = World { data: &data, apps: &[], active: None };
+        let world = World { data: &data, apps: &[], programs: &[], active: None };
         let area = Area { id: 1, size: (1000.0, 600.0) };
         let s = Stage { skin: &skin, session: &session, world: &world, m: &Tens }.build(0, area, &[]);
         depth(skin.edge(0).unwrap(), &skin.panels[0], &s, area.size)

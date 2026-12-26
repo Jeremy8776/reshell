@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 13] = [
+const ACTIONS: [&str; 14] = [
     "open",
     "close",
     "toggle",
@@ -38,6 +38,7 @@ const ACTIONS: [&str; 13] = [
     "volume",
     "brightness",
     "settings",
+    "empty",
 ];
 const MOST: usize = 50;
 
@@ -124,7 +125,7 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
             s.wrong(key, e, "an action such as \"open today\", or a list of them");
             continue;
         };
-        match action(s, text, at, names) {
+        match action(s, key, text, at, names) {
             Ok(Some(a)) => {
                 seen.actions.borrow_mut().push((at, a.clone()));
                 out.push(a);
@@ -136,7 +137,7 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
     out
 }
 
-fn action(s: &Section, text: &str, at: usize, names: &Names) -> Result<Option<Action>, String> {
+fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Result<Option<Action>, String> {
     let (what, with) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
     let with = with.trim();
     let need = |what: &str| if with.is_empty() { Err(format!("\"{text}\" needs {what}")) } else { Ok(()) };
@@ -163,6 +164,17 @@ fn action(s: &Section, text: &str, at: usize, names: &Names) -> Result<Option<Ac
         }
         "switch" if with == "item" => Action::SwitchItem,
         "switch" => return Err("switch is written as \"switch item\"".into()),
+        "start" if with == "item" => {
+            // Nothing starts by itself: only a click on the entry does it, or Enter while it is picked.
+            if key != "click" {
+                return Err("\"start item\" only works in on.click".into());
+            }
+            Action::StartItem
+        }
+        "empty" => match Name::parse(with) {
+            Ok(Name::My(n)) => Action::Empty(n),
+            _ => return Err("empty needs a text of your own, such as \"empty my.search\"".into()),
+        },
         "start" => {
             need("the name of a program")?;
             Action::Start(with.into())

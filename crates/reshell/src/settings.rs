@@ -1,5 +1,6 @@
 //! The settings of the program itself. They are not part of a skin on purpose: people download skins, and
 //! no skin may decide what happens to the taskbar.
+use crate::shortcut;
 use std::path::{Path, PathBuf};
 
 const NAME: &str = "settings.toml";
@@ -9,6 +10,8 @@ pub struct Settings {
     pub hide_taskbar: bool,
     /// The skin file that was chosen last. `None`: the starter skin.
     pub skin: Option<PathBuf>,
+    /// The keys that open a panel of the skin, by their name in `shortcut.rs`.
+    pub shortcut: Option<String>,
 }
 
 /// Text as a TOML file writes it.
@@ -45,6 +48,13 @@ impl Settings {
                     out.hide_taskbar = value.as_bool().ok_or("hide_taskbar must be true or false")?;
                 }
                 "skin" => out.skin = Some(value.as_str().ok_or("skin must be the path of a file")?.into()),
+                "shortcut" => {
+                    let all = || shortcut::ALL.iter().map(|s| s.0);
+                    let known = value.as_str().filter(|v| all().any(|a| a == *v));
+                    let wrong =
+                        || format!("shortcut must be one of {}", all().collect::<Vec<_>>().join(", "));
+                    out.shortcut = Some(known.ok_or_else(wrong)?.into());
+                }
                 _ => return Err(format!("there is no setting {name}")),
             }
         }
@@ -63,6 +73,10 @@ impl Settings {
             text += "\n# The skin file to show when Reshell starts without the name of one.\n";
             text += &format!("skin = {}\n", quoted(&s.display().to_string()));
         }
+        if let Some(s) = &self.shortcut {
+            text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher.\n";
+            text += &format!("shortcut = {}\n", quoted(s));
+        }
         let new = folder.join("settings.new");
         std::fs::create_dir_all(folder)
             .and_then(|_| std::fs::write(&new, text))
@@ -79,10 +93,11 @@ mod tests {
     fn hiding_is_off_unless_it_is_switched_on() {
         let folder = std::env::temp_dir().join(format!("reshell-settings-{}", std::process::id()));
         assert_eq!(Settings::read(&folder), Ok(Settings::default()));
-        assert_eq!(Settings::parse(""), Ok(Settings { hide_taskbar: false, skin: None }));
+        assert_eq!(Settings::parse(""), Ok(Settings { hide_taskbar: false, skin: None, shortcut: None }));
         for hide_taskbar in [true, false] {
             let skin = hide_taskbar.then(|| PathBuf::from(r"E:\it's\\new\skin.toml"));
-            let s = Settings { hide_taskbar, skin };
+            let shortcut = hide_taskbar.then(|| "alt+space".to_string());
+            let s = Settings { hide_taskbar, skin, shortcut };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
         }
@@ -91,9 +106,13 @@ mod tests {
 
     #[test]
     fn mistakes_are_reported() {
-        for (text, part) in
-            [("hide_taskbar = 1", "true or false"), ("skin = 1", "path"), ("hide = true", "hide"), ("x", "")]
-        {
+        for (text, part) in [
+            ("hide_taskbar = 1", "true or false"),
+            ("skin = 1", "path"),
+            ("shortcut = 'win'", "alt+space"),
+            ("hide = true", "hide"),
+            ("x", ""),
+        ] {
             assert!(Settings::parse(text).unwrap_err().contains(part));
         }
     }

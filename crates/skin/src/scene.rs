@@ -97,7 +97,7 @@ pub struct Node {
     pub key: String,
     /// In the skin. `None` for a panel, and for what belongs to a part, such as the knob of a slider.
     pub part: Option<usize>,
-    /// The window of the list entry it belongs to.
+    /// The window or the program of the list entry it belongs to.
     pub app: Option<u64>,
     /// In its holder. For a child of a panel: on the screen.
     pub rect: Rect,

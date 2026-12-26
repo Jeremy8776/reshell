@@ -4,11 +4,8 @@ use crate::condition::Cond;
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
-use crate::value::{App, Entry, Scope, World};
+use crate::value::{Entry, Scope, Thing, World};
 use smooth_shapes::color::{Color, rgb};
-
-/// More entries than this are not looked at.
-const MOST_ENTRIES: usize = 200;
 
 /// What holders pass on to the text in them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,7 +24,7 @@ pub struct Inst<'a> {
     pub props: Props,
     pub letters: Letters,
     pub scope: Scope<'a>,
-    pub app: Option<&'a App>,
+    pub thing: Option<Thing<'a>>,
     pub flow: Flow,
     pub kids: Vec<Inst<'a>>,
     /// For each highlight: the child it is at.
@@ -77,7 +74,19 @@ pub struct Builder<'a> {
 }
 
 /// Where a part stands among its neighbours in a list.
-type Turn = Option<(bool, bool)>;
+#[derive(Clone, Copy)]
+struct Place {
+    first: bool,
+    last: bool,
+    picked: bool,
+}
+type Turn = Option<Place>;
+
+impl Place {
+    fn of(i: usize, n: usize, picked: Option<usize>) -> Turn {
+        Some(Place { first: i == 0, last: i + 1 == n, picked: picked == Some(i) })
+    }
+}
 
 impl<'a> Builder<'a> {
     pub fn new(
@@ -125,8 +134,9 @@ impl<'a> Builder<'a> {
         }
         match (state, turn) {
             ("open" | "closed", _) => return self.panel_state(self.panel, state),
-            ("first", t) => return t.is_some_and(|t| t.0),
-            ("last", t) => return t.is_some_and(|t| t.1),
+            ("first", t) => return t.is_some_and(|t| t.first),
+            ("last", t) => return t.is_some_and(|t| t.last),
+            ("picked", t) => return t.is_some_and(|t| t.picked),
             _ => {}
         }
         let step = match of {
@@ -189,7 +199,7 @@ impl<'a> Builder<'a> {
         }
         let letters = letters(&open, LETTERS, &scope, self.skin);
         let kids = self.kids(&open, panel.flow, letters, None, None);
-        let glides = self.glides(&panel.glide, &kids);
+        let glides = self.glides(&panel.glide, &kids, None);
         Root { key: self.key.clone(), now, open, scope, flow: panel.flow, kids, glides, closed_look }
     }
 
@@ -198,7 +208,7 @@ impl<'a> Builder<'a> {
         p: &Props,
         flow: Flow,
         l: Letters,
-        item: Option<Item<'a>>,
+        item: Option<Entry<'a>>,
         turn: Turn,
     ) -> Vec<Inst<'a>> {
         let content = p.content.clone().unwrap_or_default();
@@ -221,7 +231,7 @@ impl<'a> Builder<'a> {
         piece: String,
         around: Flow,
         l: Letters,
-        item: Option<Item<'a>>,
+        item: Option<Entry<'a>>,
         turn: Turn,
         more: usize,
     ) -> Inst<'a> {
@@ -229,7 +239,7 @@ impl<'a> Builder<'a> {
         let holder = self.path.last().map_or(&self.key, |s| &s.key);
         let key = format!("{holder}/{piece}");
         self.path.push(Step { name: &part.name, key: key.clone() });
-        let scope = Scope { more, ..self.scope(item.map(|i| i.entry)) };
+        let scope = Scope { more, ..self.scope(item) };
         let props = self.resolve(&part.base, &part.when, &scope, turn);
         let l = letters(&props, l, &scope, self.skin);
         let flow = match &part.kind {
@@ -237,12 +247,16 @@ impl<'a> Builder<'a> {
             Kind::List { flow: Some(f), .. } => *f,
             _ => around,
         };
+        let picked = self.session.picks.get(&key).copied().unwrap_or(0);
         let kids = match &part.kind {
-            Kind::List { of, each, .. } => self.entries(of, *each, flow, l),
+            Kind::List { .. } => self.entries(part, flow, l, picked),
             Kind::Holder(_) => self.kids(&props, flow, l, item, turn),
             _ => vec![],
         };
-        let glides = self.glides(&part.glide, &kids);
+        // The part that says that nothing was found is no entry, and cannot be picked.
+        let entry = |k: &Inst| matches!(part.kind, Kind::List { find: Some(_), each, .. } if k.index == each);
+        let picked = kids.first().is_some_and(entry).then(|| picked.min(kids.len() - 1));
+        let glides = self.glides(&part.glide, &kids, picked);
         self.path.pop();
         Inst {
             key,
@@ -252,7 +266,7 @@ impl<'a> Builder<'a> {
             props,
             letters: l,
             scope,
-            app: item.and_then(|i| i.app),
+            thing: item.and_then(|i| i.thing()),
             flow,
             kids,
             glides,
@@ -267,38 +281,41 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn entries(&mut self, of: &Source, each: usize, flow: Flow, l: Letters) -> Vec<Inst<'a>> {
+    fn entries(&mut self, list: &'a Part, flow: Flow, l: Letters, picked: usize) -> Vec<Inst<'a>> {
+        let Kind::List { of, each, none, find, most, .. } = &list.kind else { return vec![] };
         let session: &'a Session = self.session;
         let world: &'a World<'a> = self.world;
-        let mut all: Vec<(String, Item<'a>)> = match of {
-            Source::Apps => world
-                .apps
-                .iter()
-                .map(|app| {
-                    let entry = Entry::App { app, active: world.active == Some(app.id) };
-                    (app.id.to_string(), Item { entry, app: Some(app) })
-                })
-                .collect(),
+        let mut all: Vec<(String, Entry<'a>)> = match of {
+            Source::Apps => {
+                let one = |app| Entry::App { app, active: world.active == Some(app.id) };
+                world.apps.iter().map(|a| (a.id.to_string(), one(a))).collect()
+            }
+            Source::Programs => {
+                world.programs.iter().map(|p| (p.id.to_string(), Entry::Program(p))).collect()
+            }
             Source::My(name) => {
                 let all = session.list(name);
                 let ids = crate::session::entry_ids(all).into_iter().zip(all);
-                ids.map(|(id, r)| (id, Item { entry: Entry::Own(r), app: None })).collect()
+                ids.map(|(id, r)| (id, Entry::Own(r))).collect()
             }
         };
-        all.truncate(MOST_ENTRIES);
-        let name = &self.skin.parts[each].name;
-        let last = all.len().saturating_sub(1);
+        if let Some(name) = find {
+            let typed = session.my.get(name).map(|v| v.show()).unwrap_or_default();
+            let order = crate::find::ranked(all.iter().map(|e| e.1.searched()), &typed);
+            all = order.into_iter().map(|i| all[i].clone()).collect();
+        }
+        all.truncate(*most);
+        let n = all.len();
+        if n == 0 {
+            let part = none.map(|p| (p, self.skin.parts[p].name.clone()));
+            return part.map(|(p, name)| self.part(p, name, flow, l, None, None, 0)).into_iter().collect();
+        }
+        let picked = find.as_ref().map(|_| picked.min(n - 1));
+        let name = &self.skin.parts[*each].name;
         let mut out = vec![];
         for (i, (id, item)) in all.into_iter().enumerate() {
-            out.push(self.part(
-                each,
-                format!("{name}:{id}"),
-                flow,
-                l,
-                Some(item),
-                Some((i == 0, i == last)),
-                0,
-            ));
+            let turn = Place::of(i, n, picked);
+            out.push(self.part(*each, format!("{name}:{id}"), flow, l, Some(item), turn, 0));
         }
         out
     }
@@ -313,13 +330,18 @@ impl<'a> Builder<'a> {
     }
 
     /// The child for which the condition holds, seen from the child.
-    fn glides(&mut self, all: &'a [(Cond, Props)], kids: &[Inst<'a>]) -> Vec<(Option<usize>, &'a Props)> {
+    fn glides(
+        &mut self,
+        all: &'a [(Cond, Props)],
+        kids: &[Inst<'a>],
+        picked: Option<usize>,
+    ) -> Vec<(Option<usize>, &'a Props)> {
         let n = kids.len();
         all.iter()
             .map(|(c, props)| {
                 let at = kids.iter().enumerate().position(|(i, k)| {
                     self.path.push(Step { name: &k.part.name, key: k.key.clone() });
-                    let turn = Some((i == 0, i + 1 == n));
+                    let turn = Place::of(i, n, picked);
                     let holds = c.holds(&|of, s| self.state(of, s, turn), &k.scope);
                     self.path.pop();
                     holds
@@ -328,12 +350,6 @@ impl<'a> Builder<'a> {
             })
             .collect()
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct Item<'a> {
-    entry: Entry<'a>,
-    app: Option<&'a App>,
 }
 
 fn letters(p: &Props, l: Letters, s: &Scope, skin: &Skin) -> Letters {

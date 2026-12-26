@@ -74,6 +74,7 @@ impl App {
             for e in all {
                 match e {
                     Effect::SwitchWindow(id) => apps::toggle(id as isize),
+                    Effect::Launch(id) => self.launch(id),
                     Effect::Start(program) => self.start(&program),
                     Effect::Control(order) => self.control(order),
                     // The control panel has no script. The program itself answers.
@@ -146,7 +147,12 @@ impl App {
             return;
         }
         let now = Instant::now();
-        let world = World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+        let world = World {
+            data: &self.data,
+            apps: &self.buttons,
+            programs: &self.programs.list,
+            active: self.active.map(|a| a as u64),
+        };
         let (mut timers, mut values, mut news) = (BTreeMap::new(), BTreeMap::new(), vec![]);
         for v in self.desk.views.iter().filter(|v| v.shown() && !v.covered()) {
             let Some(s) = v.scene.as_ref().filter(|s| s.open) else { continue };
@@ -187,6 +193,8 @@ impl App {
 
     /// The shared timer went off.
     pub fn wake(&mut self) -> Result<()> {
+        // A timer of Windows goes off again and again until it is stopped.
+        self.stop(self.desk.timer());
         self.desk.clock.set = None;
         let now = Instant::now();
         let before = self.desk.session.next();

@@ -2,6 +2,7 @@
 //! A script with a fault is stopped until the next save. Its panel keeps what it shows, and all others go on.
 use crate::app::App;
 use crate::load;
+use crate::programs::{self, is_program};
 use reshell_script::{Given, Machine, Outcome};
 use reshell_skin::{Action, App as Button, Data, Problem, Problems, Record, Session, Skin, Val, Who, World};
 use std::collections::BTreeMap;
@@ -66,7 +67,7 @@ pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Proble
     let mut session = Session::default();
     session.adopt(skin);
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
-    let world = World { data: &data, apps: &[], active: None };
+    let world = World { data: &data, apps: &[], programs: &[], active: None };
     let mut wrong = vec![];
     for (i, p) in skin.panels.iter().enumerate() {
         let Some(source) = p.script.as_ref().and_then(|s| sources.get(s)) else { continue };
@@ -95,8 +96,12 @@ impl App {
             let who = itself(skin, i, home);
             // What would have switched them off again went with the old script.
             self.desk.session.forget_states(&name);
-            let world =
-                World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+            let world = World {
+                data: &self.data,
+                apps: &self.buttons,
+                programs: &self.programs.list,
+                active: self.active.map(|a| a as u64),
+            };
             let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
             let given = Given { world: &world, my: &self.desk.session.my, seconds };
             match start(skin, i, source, &given, who.clone()) {
@@ -115,6 +120,7 @@ impl App {
         let skin = self.desk.live.skin();
         let panel = skin.panels[who.panel].name.clone();
         let item = match who.app {
+            Some(id) if is_program(id) => self.programs.list.iter().find(|p| p.id == id).map(programs::entry),
             Some(id) => self.buttons.iter().find(|b| b.id == id).map(|b| entry(b, self.active)),
             None => self.desk.session.entry(skin, &who.key).cloned(),
         };
@@ -142,7 +148,12 @@ impl App {
         let Some(m) = self.desk.scripts.running.get_mut(panel) else { return false };
         // The clock on the panels only moves when they show it, but a script may ask at any time.
         let data = Data { time: load::time(), ..self.data.clone() };
-        let world = World { data: &data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+        let world = World {
+            data: &data,
+            apps: &self.buttons,
+            programs: &self.programs.list,
+            active: self.active.map(|a| a as u64),
+        };
         let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
         let given = Given { world: &world, my: &self.desk.session.my, seconds };
         match f(m, &given, Instant::now()) {

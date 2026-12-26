@@ -140,7 +140,11 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     data.finish();
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
-    let wants = Asks { programs: read_programs(&asks), controls: read_controls(&asks) };
+    let wants = Asks {
+        programs: read_programs(&asks),
+        controls: read_controls(&asks),
+        launch: asks.flag("launch").unwrap_or(false),
+    };
     asks.finish();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));
@@ -311,6 +315,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         reserve: s.flag("reserve").unwrap_or(false),
         drag: s.flag("drag").unwrap_or(false),
         keys: s.flag("keys").unwrap_or(false),
+        shortcut: s.flag("shortcut").unwrap_or(false),
         throw,
         flow: s.choice("direction", &FLOWS).unwrap_or(if side { Flow::Row } else { Flow::Column }),
         on: read_on::read(&s.sub("on"), None, names, seen),

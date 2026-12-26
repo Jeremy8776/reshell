@@ -11,7 +11,9 @@ use crate::icons::Icons;
 use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
 use crate::paint::Pictures;
+use crate::programs::{Programs, is_program};
 use crate::screens::{self, Effects, Screen};
+use crate::shortcut::Shortcut;
 use crate::takeover::{Reserve, Takeover};
 use crate::tray::Tray;
 use crate::watch::{self, Watch};
@@ -79,7 +81,11 @@ pub struct App {
     /// The same for the skin.
     pub buttons: Vec<Button>,
     pub active: Option<isize>,
-    icons: Icons,
+    pub icons: Icons,
+    pub programs: Programs,
+    pub shortcut: Shortcut,
+    /// The shortcut in the settings.
+    pub chosen: Option<String>,
     pub pictures: Pictures,
     quit: bool,
 }
@@ -115,12 +121,17 @@ impl App {
             buttons: vec![],
             active: None,
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
+            programs: Programs::default(),
+            shortcut: Shortcut::default(),
+            chosen: None,
             pictures: HashMap::new(),
             quit: false,
         };
         app.look_at_windows();
         app.focus();
         app.desk.changed = false;
+        // A mistake in the settings is in `taken`.
+        app.chosen = app.takeover.settings().unwrap_or_default().shortcut;
         app.follow_file(&file);
         if let Err(problem) = taken {
             menu::tell(app.control.0, &problem);
@@ -178,7 +189,10 @@ impl App {
             Event::File { file, read } if file == self.desk.file => self.file(read)?,
             // The last word about a skin that is no longer in use.
             Event::File { .. } => {}
-            Event::Picture { window, image } => self.icon(window, image),
+            Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
+            Event::Picture { of, image } => self.icon(of as isize, image),
+            Event::Programs(found) => self.programs_found(found),
+            Event::Shortcut => self.shortcut_pressed(),
             Event::Control(n) => self.control_news(n),
             Event::Quit => self.quit = true,
             // It needs a moment before it answers questions about its bar.
@@ -301,7 +315,7 @@ impl App {
             self.icons.ask(w.window.id);
         }
         let windows = &self.windows;
-        self.pictures.retain(|id, _| windows.iter().any(|w| w.window.id as u64 == *id));
+        self.pictures.retain(|id, _| is_program(*id) || windows.iter().any(|w| w.window.id as u64 == *id));
         self.name_buttons();
     }
 
@@ -372,6 +386,9 @@ impl App {
             // The same text in another font is new content, which the scenes cannot tell.
             (self.desk.changed, self.desk.repaint) = (true, true);
             self.data.time = load::time();
+            if let Err(e) = self.follow_shortcut() {
+                menu::tell(self.control.0, &e);
+            }
             self.start_scripts();
             self.refresh()?;
             self.start_readings();

@@ -1,0 +1,161 @@
+# Launcher: click "Search" on the bar, type a few letters and press Enter to start a program. No script.
+# The control panel has a shortcut for it, such as Alt and Space. It is off until you choose one.
+# Shows: the installed programs as a list, searching in a list, the picked entry, and permission to start them.
+
+format = 2
+name = "Launcher"
+
+# Reshell asks you once, the first time you start a program from here.
+# It covers only programs of the list below that you choose yourself.
+[permissions]
+launch = true
+
+[colors]
+paper = "#16151bee"
+raised = "#ffffff12"
+lit = "#ffffff20"
+ink = "#f4f1f8"
+quiet = "#f4f1f899"
+accent = "#c3a6ff"
+
+[springs]
+pop = { speed = 19, damping = 0.72 }
+calm = { speed = 26, damping = 1 }
+
+# Text that is typed is kept in a value of the skin.
+[my]
+search = ""
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+padding = [0, 14, 0, 8]
+gap = 14
+radius = 22
+background = "paper"
+text_color = "ink"
+content = ["open", "clock"]
+
+[part.open]
+type = "row"
+padding = [7, 14, 7, 11]
+gap = 9
+radius = 15
+border = "none"
+move = "calm"
+label = "Search for a program"
+content = ["glass", "open_text"]
+on.click = "toggle launcher"
+when.hover = { background = "raised" }
+when."launcher.open" = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.open_text]
+text = "Search"
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 14
+text_weight = 600
+
+[part.glass]
+type = "icon"
+symbol = "E721"
+size = 14
+color = "quiet"
+
+# The launcher
+
+[panel.launcher]
+place = "center"
+open = false
+keys = true                                 # so that you can type in it
+shortcut = true                             # the shortcut of the control panel opens this one
+label = "Launcher"
+width = 560
+height = 460
+padding = 12
+gap = 10
+radius = 24
+background = "paper"
+border = "#ffffff1c"
+text_color = "ink"
+move = "pop"
+content = ["field", "found"]
+on.open = "empty my.search"                 # start with nothing typed
+on.click_outside = "close launcher"
+
+[panel.launcher.when.closed]
+y = 24
+scale = 0.95
+opacity = 0
+move = "calm"
+
+[part.field]
+type = "row"
+width = "fill"
+padding = [12, 16]
+gap = 12
+radius = 14
+background = "raised"
+content = ["glass", "search"]
+
+[part.search]
+type = "field"
+value = "my.search"
+placeholder = "Search for a program"
+label = "Search for a program"
+width = "fill"
+text_size = 17
+border = "none"
+
+# The programs. Those you started last come first, and with something typed the best match.
+
+[part.found]
+type = "list"
+of = "programs"
+find = "my.search"                          # only what fits this; the arrows and Enter work from the field
+most = 40
+each = "program"
+none = "nothing"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 2
+align = "top"
+glide.picked = { background = "lit", radius = 12, move = "calm" }
+
+[part.program]
+type = "row"
+width = "fill"
+padding = [8, 12]
+gap = 12
+radius = 12
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["icon", "name"]
+on.click = ["start item", "close launcher"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 24
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+text_size = 14
+
+[part.nothing]
+text = "No program with these letters"
+color = "quiet"
+padding = 24

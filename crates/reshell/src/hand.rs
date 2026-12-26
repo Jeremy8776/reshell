@@ -178,7 +178,8 @@ impl App {
     }
     /// Where a slider is, from 0 to 1.
     pub fn slider_at(&self, key: &str) -> Option<f64> {
-        let world = World { data: &self.data, apps: &self.buttons, active: None };
+        let world =
+            World { data: &self.data, apps: &self.buttons, programs: &self.programs.list, active: None };
         let scope = Scope { world: &world, my: &self.desk.session.my, item: None, more: 0 };
         // Not from the share of the skin, which is rounded for drawing.
         Some(match self.slider(key)? {

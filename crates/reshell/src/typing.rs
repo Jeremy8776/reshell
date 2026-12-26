@@ -115,10 +115,12 @@ impl App {
             (VK_RETURN, _) => {
                 let e = Record::from([("text".to_string(), Val::Text(focus.edit.text.clone()))]);
                 // Something that takes the text, such as a list of notes, can take the next one as well.
-                if !self.fire(&field, Trigger::Enter, e) {
+                if !self.fire(&field, Trigger::Enter, e) && !self.use_picked(&field) {
                     self.leave(true);
                 }
             }
+            (VK_UP, _) => self.pick(&field, true),
+            (VK_DOWN, _) => self.pick(&field, false),
             (VK_ESCAPE, _) => self.leave(true),
             _ => {}
         }
@@ -137,6 +139,8 @@ impl App {
         let Some(name) = self.field(key) else { return };
         if self.desk.session.my.get(&name).map(Val::show).unwrap_or_default() != text {
             self.desk.session.my.insert(name, Val::Text(text));
+            // Something else is first now.
+            self.desk.session.picks.clear();
             self.desk.changed = true;
         }
     }

@@ -160,7 +160,7 @@ width = "fill"
 height = "fill"
 padding = [4, 20, 12, 16]
 gap = 10
-content = ["page_name", "page_file", "page_state", "mistakes", "page_buttons", "asks"]
+content = ["page_name", "page_file", "page_state", "mistakes", "page_buttons", "asks", "keys"]
 
 [part.page_name]
 text = "{my.name}"
@@ -281,6 +281,42 @@ border = "none"
 move = "calm"
 on.click = "run allow"
 when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# The keys that open a panel of the skin. Only there when the skin has a panel for them.
+
+[part.keys]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.shortcut" = { content = ["keys_title", "keys_list"], background = "raised", radius = 10, padding = 12 }
+
+[part.keys_title]
+text = "Open its launcher with"
+align = "left"
+text_weight = 600
+
+[part.keys_list]
+type = "list"
+of = "my.shortcuts"
+each = "keys_choice"
+direction = "row"
+align = "left"
+gap = 4
+
+[part.keys_choice]
+text = "{item.name}"
+text_size = 12
+padding = [6, 9]
+radius = 8
+border = "none"
+move = "calm"
+label = "{item.name}"
+on.click = "run shortcut"
+when.hover = { background = "raised" }
+when."item.active" = { background = "lit", label = "{item.name}, chosen" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
 

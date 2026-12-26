@@ -31,7 +31,7 @@ impl Desk {
         }
     }
     pub fn start(&mut self, source: &str) -> Result<(), Problem> {
-        let world = World { data: &self.data, apps: &self.apps, active: Some(1) };
+        let world = World { data: &self.data, apps: &self.apps, programs: &[], active: Some(1) };
         let given = Given { world: &world, my: &self.my, seconds: 1.5 };
         let (m, out) = Machine::start("a.luau", source, &self.skin, &given, self.now, 0)?;
         self.machine = Some(m);
@@ -51,7 +51,7 @@ impl Desk {
         self.call_with(f, &Record::new(), None)
     }
     pub fn call_with(&mut self, f: &str, e: &Record, item: Option<&Record>) -> Result<(), Problem> {
-        let world = World { data: &self.data, apps: &self.apps, active: Some(1) };
+        let world = World { data: &self.data, apps: &self.apps, programs: &[], active: Some(1) };
         let given = Given { world: &world, my: &self.my, seconds: 2.0 };
         let out = self.machine.as_mut().unwrap().call(f, e, item, &given, self.now, 7)?;
         self.keep(out);
@@ -60,7 +60,7 @@ impl Desk {
     /// Let time pass. Gives what the function that was due had been given to remember.
     pub fn wait(&mut self, ms: u64) -> Option<u8> {
         self.now += Duration::from_millis(ms);
-        let world = World { data: &self.data, apps: &self.apps, active: Some(1) };
+        let world = World { data: &self.data, apps: &self.apps, programs: &[], active: Some(1) };
         let given = Given { world: &world, my: &self.my, seconds: 3.0 };
         let (from, out) = self.machine.as_mut().unwrap().wake(&given, self.now)?.unwrap();
         self.keep(out);

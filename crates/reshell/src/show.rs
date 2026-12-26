@@ -79,7 +79,12 @@ impl App {
             }
         }
 
-        let world = World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+        let world = World {
+            data: &self.data,
+            apps: &self.buttons,
+            programs: &self.programs.list,
+            active: self.active.map(|a| a as u64),
+        };
         let fonts = Fonts(&self.gfx);
         let mut done: BTreeMap<isize, Vec<Scene>> = BTreeMap::new();
         for (p, id) in places {
@@ -157,7 +162,8 @@ impl App {
         self.use_font(&self.desk.live.skin().font.clone());
         let skin = self.desk.live.skin();
         let session = self.desk.session.at_rest();
-        let world = World { data: &self.data, apps: &self.buttons, active: None };
+        let world =
+            World { data: &self.data, apps: &self.buttons, programs: &self.programs.list, active: None };
         let fonts = Fonts(&self.gfx);
         let stage = Stage { skin, session: &session, world: &world, m: &fonts };
         let mut out = vec![];

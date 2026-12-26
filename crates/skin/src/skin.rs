@@ -38,6 +38,8 @@ pub struct Panel {
     pub drag: bool,
     /// Takes the keyboard when the person opens it.
     pub keys: bool,
+    /// Opened and closed by the shortcut that the person has chosen, if any.
+    pub shortcut: bool,
     pub throw: Option<Throw>,
     pub flow: Flow,
     pub glide: Vec<(Cond, Props)>,
@@ -66,6 +68,13 @@ pub enum Kind {
         of: Source,
         each: usize,
         more: Option<usize>,
+        /// Shown when there are no entries.
+        none: Option<usize>,
+        /// Only the entries that fit the text in this value of the skin, the best first. The arrows in the
+        /// field with the same value go through them, and Enter clicks the one that is picked.
+        find: Option<String>,
+        /// How many of them.
+        most: usize,
         /// `None`: the direction of what it is in.
         flow: Option<Flow>,
     },
@@ -97,6 +106,8 @@ pub enum Flow {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
     Apps,
+    /// All that are installed.
+    Programs,
     My(String),
 }
 
@@ -183,6 +194,10 @@ pub enum Action {
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
     SwitchItem,
+    /// Start the installed program of the list entry.
+    StartItem,
+    /// Take the text out of a value of the skin's own.
+    Empty(String),
     Start(String),
     /// Change something on the computer.
     Control(Order),
@@ -223,19 +238,19 @@ impl Skin {
 
     /// What has to be read from the system to show this skin. Anything else is not read at all.
     pub fn needs(&self) -> Needs {
-        let mut n = Needs::default();
-        self.names().into_iter().for_each(|v| n.add(v.needs()));
-        n
+        self.needs_of(0..self.panels.len())
     }
 
     /// The same for what is in these panels only.
     pub fn needs_of(&self, panels: impl Iterator<Item = usize>) -> Needs {
-        let mut names = vec![];
+        let (mut names, mut n) = (vec![], Needs::default());
         for i in panels {
             self.panels[i].names(&mut names);
-            crate::check::parts_of(self, i).into_iter().for_each(|p| self.parts[p].names(&mut names));
+            for p in crate::check::parts_of(self, i) {
+                self.parts[p].names(&mut names);
+                n.programs |= matches!(self.parts[p].kind, Kind::List { of: Source::Programs, .. });
+            }
         }
-        let mut n = Needs::default();
         names.into_iter().for_each(|v| n.add(v.needs()));
         n
     }

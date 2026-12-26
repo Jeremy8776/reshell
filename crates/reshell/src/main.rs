@@ -1,6 +1,6 @@
 //! Reshell: a desktop for Windows 11 made of panels that skin files describe.
 //!
-//! It takes no keys and does not start with Windows. It leaves the taskbar alone unless it is told to hide
+//! It takes no keys, apart from one shortcut if the person chooses one, and does not start with Windows. It leaves the taskbar alone unless it is told to hide
 //! it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod act;
 mod app;
@@ -21,9 +21,11 @@ mod notice;
 mod own;
 mod paint;
 mod permit;
+mod programs;
 mod screens;
 mod scripts;
 mod settings;
+mod shortcut;
 mod show;
 mod strip;
 mod takeover;

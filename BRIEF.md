@@ -57,7 +57,8 @@ acceptance list below.
 
 4. **Control panel, quick settings, launcher, skin editor.** Under way since 26/12/2026, in this order. The control panel
    is done: choose skins, see mistakes, answer for programs, hide the taskbar. Quick settings are done: volume,
-   brightness, network and Bluetooth, for any skin that asks. Next: searching for and starting programs; then changing a skin with sliders and colour pickers.
+   brightness, network and Bluetooth, for any skin that asks. The launcher is done: search for and start programs, with
+   a shortcut if you choose one. Next: changing a skin with sliders and colour pickers.
 5. **Tray and notifications.** After this, daily use without the Windows taskbar is possible.
 6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview.
 7. **Files and menus.** Our own file manager and the menus in it and on the desktop.

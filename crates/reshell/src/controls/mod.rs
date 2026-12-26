@@ -106,7 +106,14 @@ impl App {
     pub fn follow_controls(&mut self) {
         // The control panel shows none of this.
         if !self.desk.own {
-            self.hub.watch(self.desk.watches());
+            let n = self.desk.watches();
+            if n.programs && !self.hub.now.programs {
+                self.programs.read();
+            }
+            self.hub.watch(n);
+            if n.programs {
+                self.ask_icons();
+            }
         }
     }
 

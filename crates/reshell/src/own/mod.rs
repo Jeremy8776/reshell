@@ -10,6 +10,7 @@ mod shelf;
 use crate::app::App;
 use crate::desk::Desk;
 use crate::menu;
+use crate::shortcut;
 use reshell_skin::{Action, Asks, Problems, Record, Size, Skin, Switch, Val, Who};
 use shelf::Found;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,8 @@ struct Facts<'a> {
     asks: &'a Asks,
     answer: Option<bool>,
     hidden: bool,
+    /// The skin has a panel for the shortcut, and this is the chosen one.
+    shortcut: Option<Option<&'a str>>,
 }
 
 fn text(s: impl Into<String>) -> Val {
@@ -73,6 +76,15 @@ fn values(f: &Facts) -> Record {
         Some(false) => "You have not allowed it.",
         None => "It has not asked yet.",
     };
+    let choice = |id: &str, name: &str| {
+        Record::from([
+            ("id".into(), text(id)),
+            ("name".into(), text(name)),
+            ("active".into(), Val::Flag(f.shortcut.flatten().unwrap_or("") == id)),
+        ])
+    };
+    let mut choices = vec![choice("", "Off")];
+    choices.extend(shortcut::ALL.iter().map(|s| choice(s.0, s.1)));
     let broken = !lines.is_empty();
     // Of a skin that never worked only the folder is known.
     let folder = f.used.parent().and_then(Path::file_name).map(|n| n.to_string_lossy()).unwrap_or_default();
@@ -90,6 +102,8 @@ fn values(f: &Facts) -> Record {
         ("wants".into(), text(f.asks.lines().join("\n"))),
         ("answer".into(), text(answer)),
         ("hidden".into(), Val::Flag(f.hidden)),
+        ("shortcut".into(), Val::Flag(f.shortcut.is_some())),
+        ("shortcuts".into(), Val::List(choices)),
     ])
 }
 
@@ -156,6 +170,7 @@ impl App {
             asks: &skin.asks,
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             hidden: self.takeover.on(),
+            shortcut: shortcut::panel(skin).map(|_| self.chosen.as_deref()),
         };
         p.session.my.extend(values(&facts));
         p.changed = true;
@@ -200,16 +215,22 @@ impl App {
         Ok(())
     }
 
+    /// What the entry of a list that was clicked stands for.
+    fn entry_id(&self, who: &Who) -> Option<String> {
+        let p = self.panel.as_ref()?;
+        Some(p.session.entry(p.live.skin(), &who.key)?.get("id")?.show())
+    }
+
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
         match order {
             "pick" => {
-                let chosen = self.panel.as_ref().and_then(|p| {
-                    let id = p.session.entry(p.live.skin(), &who.key)?.get("id")?.show();
-                    Some(PathBuf::from(id))
-                });
-                if let Some(file) = chosen.filter(|f| *f != self.desk.file) {
+                if let Some(file) = self.entry_id(who).map(PathBuf::from).filter(|f| *f != self.desk.file) {
                     return Ok(self.change_skin(file));
                 }
+            }
+            "shortcut" => {
+                let id = self.entry_id(who).unwrap_or_default();
+                return Ok(self.choose_shortcut(Some(&id[..]).filter(|i| !i.is_empty())));
             }
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
@@ -228,9 +249,9 @@ impl App {
 mod tests {
     use super::*;
 
-    const ORDERS: [&str; 7] = ["pick", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
+    const ORDERS: [&str; 8] = ["pick", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
 
-    static NOTHING: Asks = Asks { programs: vec![], controls: vec![] };
+    static NOTHING: Asks = Asks { programs: vec![], controls: vec![], launch: false };
 
     fn facts<'a>(skins: &'a [Found], problems: Option<&'a Problems>) -> Facts<'a> {
         Facts {
@@ -243,6 +264,7 @@ mod tests {
             asks: &NOTHING,
             answer: None,
             hidden: false,
+            shortcut: Some(Some("alt+space")),
         }
     }
 
@@ -254,8 +276,13 @@ mod tests {
         let mut known = ORDERS.to_vec();
         known.sort();
         assert_eq!(used, known);
-        // Every value it shows is filled in.
+        // One shortcut is marked as chosen, and one of them is none.
         let given = values(&facts(&[], None));
+        let Val::List(all) = &given["shortcuts"] else { panic!() };
+        let on: Vec<String> =
+            all.iter().filter(|c| c["active"] == Val::Flag(true)).map(|c| c["name"].show()).collect();
+        assert_eq!((all.len(), &on[..]), (5, &["Alt + Space".to_string()][..]));
+        // Every value it shows is filled in.
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {
                 assert!(given.contains_key(n), "{n}");

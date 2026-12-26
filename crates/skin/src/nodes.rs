@@ -102,7 +102,7 @@ impl Nodes<'_, '_> {
         let motion = motion(p, PART);
         let mut n = Node {
             part: Some(k.index),
-            app: k.app.map(|a| a.id),
+            app: k.thing.map(|t| t.id),
             border_width: p.border_width.unwrap_or(1.0),
             zoom: k.zoom,
             sharp,
@@ -156,7 +156,7 @@ impl Nodes<'_, '_> {
         match &k.part.kind {
             Kind::Text => n.art = self.text(k),
             Kind::Icon { window: true } => {
-                n.art = match k.app.map(|a| (a.id, a.icon, &a.title)) {
+                n.art = match k.thing.map(|t| (t.id, t.icon, t.name)) {
                     Some((app, Some(version), _)) => Art::Icon { app, version },
                     Some((_, None, title)) => letter(title, k),
                     None => Art::None,
@@ -321,9 +321,9 @@ impl Nodes<'_, '_> {
         let mut name = label.unwrap_or(own);
         if name.is_empty() && role != Role::Text {
             // Something that can be used must not be silent.
-            name = k.app.map_or_else(|| k.part.name.clone(), |a| a.title.clone());
+            name = k.thing.map_or_else(|| k.part.name.clone(), |t| t.name.into());
         }
-        if role == Role::Button && k.app.is_some_and(|a| a.minimised) {
+        if role == Role::Button && k.thing.is_some_and(|t| t.minimised) {
             name.push_str(", minimised");
         }
         (!name.is_empty()).then_some((role, name))

@@ -63,7 +63,7 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
 
@@ -89,6 +89,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it. Needs "free". | false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
+| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the control panel, and they are off until then. | false |
 | `reserve` | true keeps room at the edge, so windows do not go under it. Only while Reshell hides the taskbar. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
@@ -154,17 +155,57 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, or a list of your own such as "my.notes". |
+| `of` | "apps" for the open windows, "programs" for the installed programs, or a list of your own such as "my.notes". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
+| `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
+| `most` | Never more entries than this, 1 to 500. Default 200. |
+| `none` | The part to show when there are no entries. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
 A window has `item.title`, `item.minimised` and `item.active`. An entry of your own has the fields the script gives
-it, or `item.text` when you write the list in `[my]`. With a field `id` an entry glides when the order changes.
+it, or `item.text` when you write the list in `[my]`. A program has `item.name`. With a field `id` an entry glides when the order changes.
+
+Together with a field, `find` makes a search, as in the `launcher` skin:
+
+```toml
+[permissions]
+launch = true
+
+[my]
+search = ""
+
+[panel.start]
+keys = true
+content = ["search", "found"]
+on.open = "empty my.search"
+
+[part.search]
+type = "field"
+value = "my.search"
+width = 300
+
+[part.found]
+type = "list"
+of = "programs"
+find = "my.search"
+most = 8
+each = "program"
+direction = "column"
+
+[part.program]
+text = "{item.name}"
+on.click = ["start item", "close start"]
+when.picked = { color = "#8ab4f8" }
+```
+
+One entry of such a list is `picked`, the first one to begin with. The up and down arrows in the field pick another,
+and Enter clicks it unless the field has an `on.enter` of its own. The programs you started last come first until
+something is typed.
 
 ### Icon: `"icon"`
 
-Write `of = "item"` for the icon of the window in a list. Or give `symbol` a character of the Windows icon font by its
+Write `of = "item"` for the icon of the window or program in a list. Or give `symbol` a character of the Windows icon font by its
 code, such as "E713". `size` sets width and height together, `color` the colour of a symbol. Default size: 24, a
 symbol 16.
 
@@ -222,7 +263,7 @@ color = "#ff7a90"
 ```
 
 - Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
-  list.
+  list, and `picked` in a list with `find`.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -287,6 +328,8 @@ An action is one of these. A list of them is done one after the other.
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
 | `"start notepad"` | Starts a program from `programs`. |
+| `"start item"` | Starts the program of this list entry. Only in `on.click`. |
+| `"empty my.search"` | Makes a text of your own empty. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
 | `"volume 50"`, `"volume +5"`, `"flip muted"` and others | Changes something on the computer, see below. |

@@ -81,9 +81,20 @@ pub struct App {
     pub icon: Option<u32>,
 }
 
+/// An installed program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Program {
+    /// Never the same as the one of a window.
+    pub id: u64,
+    pub name: String,
+    pub icon: Option<u32>,
+}
+
 pub struct World<'a> {
     pub data: &'a Data,
     pub apps: &'a [App],
+    /// Those used last come first, then by name.
+    pub programs: &'a [Program],
     pub active: Option<u64>,
 }
 
@@ -99,6 +110,8 @@ pub struct Needs {
     pub network: bool,
     /// Wi-Fi and Bluetooth.
     pub radios: bool,
+    /// The list of installed programs.
+    pub programs: bool,
 }
 
 impl Needs {
@@ -110,6 +123,7 @@ impl Needs {
         self.brightness |= o.brightness;
         self.network |= o.network;
         self.radios |= o.radios;
+        self.programs |= o.programs;
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
@@ -120,19 +134,56 @@ impl Needs {
 #[derive(Clone, Copy, Debug)]
 pub enum Entry<'a> {
     App { app: &'a App, active: bool },
+    Program(&'a Program),
     Own(&'a Record),
+}
+
+/// Something with an icon that a list entry stands for: an open window or an installed program.
+#[derive(Clone, Copy, Debug)]
+pub struct Thing<'a> {
+    pub id: u64,
+    pub name: &'a str,
+    pub icon: Option<u32>,
+    pub minimised: bool,
 }
 
 /// What the entries of `apps` know about themselves.
 pub const APP_FIELDS: [&str; 3] = ["title", "minimised", "active"];
 
-impl Entry<'_> {
+/// And those of `programs`.
+pub const PROGRAM_FIELDS: [&str; 1] = ["name"];
+
+impl<'a> Entry<'a> {
+    pub fn thing(&self) -> Option<Thing<'a>> {
+        match self {
+            Entry::App { app, .. } => {
+                Some(Thing { id: app.id, name: &app.title, icon: app.icon, minimised: app.minimised })
+            }
+            Entry::Program(p) => Some(Thing { id: p.id, name: &p.name, icon: p.icon, minimised: false }),
+            Entry::Own(_) => None,
+        }
+    }
+    /// What a search looks at.
+    pub fn searched(&self) -> &'a str {
+        let own = |r: &'a Record| ["name", "text", "title"].iter().find_map(|n| r.get(*n));
+        match self {
+            Entry::Own(r) => match own(r) {
+                Some(Val::Text(t)) => t,
+                _ => "",
+            },
+            e => e.thing().map_or("", |t| t.name),
+        }
+    }
     fn get(&self, field: &str) -> Val {
         match self {
             Entry::App { app, active } => match field {
                 "title" => Val::Text(app.title.clone()),
                 "minimised" => Val::Flag(app.minimised),
                 "active" => Val::Flag(*active),
+                _ => Val::Nothing,
+            },
+            Entry::Program(p) => match field {
+                "name" => Val::Text(p.name.clone()),
                 _ => Val::Nothing,
             },
             Entry::Own(r) => r.get(field).cloned().unwrap_or_default(),

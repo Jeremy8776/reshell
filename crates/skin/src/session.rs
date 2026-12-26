@@ -26,6 +26,8 @@ pub enum Effect {
     /// Bring a window to the front, or minimise it if it is there already.
     SwitchWindow(u64),
     Start(String),
+    /// An installed program.
+    Launch(u64),
     Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),
@@ -57,6 +59,8 @@ pub struct Session {
     pub at: Option<String>,
     /// How far each part that scrolls has gone, by its key.
     pub scrolls: BTreeMap<String, f32>,
+    /// Which entry is picked in each list that follows a search, by its key. The first, unless it says so.
+    pub picks: BTreeMap<String, usize>,
     /// In the coordinates of the screen.
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
@@ -201,6 +205,11 @@ impl Session {
                     }
                 }
                 Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
+                Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
+                Action::Empty(name) => {
+                    self.my.insert(name, Val::Text(String::new()));
+                    self.picks.clear();
+                }
                 Action::Start(p) => self.effects.push(Effect::Start(p)),
                 Action::Control(o) => self.effects.push(Effect::Control(o)),
                 Action::Run(f) => self.effects.push(Effect::Run(f, who)),

@@ -82,6 +82,7 @@ Each does one action or a list of them, one after the other: `["set shaking", "w
 | `open`, `close`, `toggle` and a panel | Opens or closes it |
 | `set`, `clear`, `flip` and a state | On this part or panel, or on `other.state` |
 | `switch item` | Brings the window of this list entry to the front, or minimises it |
+| `start item` | Starts the program of this list entry, if the person allows it |
 | `start notepad` | Starts a program. Needs permission, see below |
 | `run name` | Calls that function of the panel's script |
 | `wait 200` | Waits that many milliseconds |

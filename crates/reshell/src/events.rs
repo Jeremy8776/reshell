@@ -1,6 +1,7 @@
 //! One queue for everything that happens. Window procedures, system callbacks and worker threads only
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
 use crate::controls::News;
+use crate::programs::Installed;
 use reshell_skin::Files;
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -98,12 +99,17 @@ pub enum Event {
         file: PathBuf,
         read: Files,
     },
+    /// Of a window or a program.
     Picture {
-        window: isize,
+        of: u64,
         image: Option<Image>,
     },
     /// Volume, brightness, network or a radio is different.
     Control(News),
+    /// What is installed.
+    Programs(Vec<Installed>),
+    /// The keys that the person has chosen were pressed.
+    Shortcut,
     Quit,
     /// There is a new Windows taskbar, because Explorer was restarted.
     Explorer,

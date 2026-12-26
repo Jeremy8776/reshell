@@ -1,4 +1,4 @@
-//! Reads window icons on a thread of its own, because a program that hangs answers late or never.
+//! Reads the icons of windows and programs on a thread of its own, because a program that hangs answers late or never.
 use crate::apps::hwnd;
 use crate::events::{Event, Image, post};
 use std::sync::mpsc::{Sender, channel};
@@ -15,22 +15,39 @@ use windows::core::*;
 /// Large enough for the icon sizes people use on a bar, also at 200% scaling.
 const PIXELS: i32 = 64;
 
-pub struct Icons(Sender<isize>);
+enum Of {
+    Window(isize),
+    /// Its number, and what Windows calls it.
+    Program(u64, String),
+}
+
+pub struct Icons(Sender<Of>);
 
 impl Icons {
     pub fn start() -> std::io::Result<Icons> {
-        let (tx, rx) = channel::<isize>();
+        let (tx, rx) = channel::<Of>();
         std::thread::Builder::new().name("icons".into()).spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
-            for window in rx {
-                post(Event::Picture { window, image: read(hwnd(window)) });
+            let mut waiting = vec![];
+            loop {
+                // The latest first: that is what the person looks at now.
+                waiting.extend(rx.try_iter());
+                let Some(one) = waiting.pop().or_else(|| rx.recv().ok()) else { break };
+                let (of, image) = match one {
+                    Of::Window(w) => (w as u64, read(hwnd(w))),
+                    Of::Program(number, id) => (number, installed(&id)),
+                };
+                post(Event::Picture { of, image });
             }
         })?;
         Ok(Icons(tx))
     }
     /// The answer comes as an event.
     pub fn ask(&self, window: isize) {
-        let _ = self.0.send(window);
+        let _ = self.0.send(Of::Window(window));
+    }
+    pub fn program(&self, number: u64, id: &str) {
+        let _ = self.0.send(Of::Program(number, id.into()));
     }
 }
 
@@ -48,10 +65,16 @@ fn packaged(h: HWND) -> Option<Image> {
         if !id.contains('!') {
             return None;
         }
-        let item: IShellItemImageFactory =
-            SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(id)).ok()?;
-        picture(&item)
+        installed(&id)
     }
+}
+
+/// The picture of something in the list of all programs.
+fn installed(id: &str) -> Option<Image> {
+    let item: IShellItemImageFactory =
+        unsafe { SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(id)) }
+            .ok()?;
+    picture(&item)
 }
 
 fn picture(item: &IShellItemImageFactory) -> Option<Image> {

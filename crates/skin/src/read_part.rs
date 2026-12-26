@@ -80,26 +80,40 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 fn list(s: &Section, names: &Names) -> Option<Kind> {
     let of = match s.text("of") {
         Some(("apps", _)) => Some(Source::Apps),
+        Some(("programs", _)) => Some(Source::Programs),
         Some((t, at)) => match Name::parse(t) {
             Ok(Name::My(n)) => Some(Source::My(n)),
             _ => {
                 s.rd.report(
                     at,
-                    format!("of must be \"apps\" or a list of your own such as \"my.notes\", not \"{t}\""),
+                    format!("of must be \"apps\", \"programs\" or a list of your own such as \"my.notes\", not \"{t}\""),
                 );
                 None
             }
         },
         None => {
-            missing(s, "of", "a list needs of = \"apps\", or a list of your own such as \"my.notes\"");
+            missing(
+                s,
+                "of",
+                "a list needs of = \"apps\" or \"programs\", or a list of your own such as \"my.notes\"",
+            );
             None
         }
     };
     let each = s.text("each").and_then(|n| names.part(s, n));
     missing(s, "each", "a list needs each = and the part to repeat");
     let more = s.text("more").and_then(|n| names.part(s, n));
+    let none = s.text("none").and_then(|n| names.part(s, n));
+    let find = s.text("find").and_then(|(t, at)| match Name::parse(t) {
+        Ok(Name::My(n)) => Some(n),
+        _ => {
+            s.rd.report(at, format!("find must be a text of your own, such as \"my.search\", not \"{t}\""));
+            None
+        }
+    });
+    let most = s.number("most", 1.0..=500.0).unwrap_or(200.0) as usize;
     let flow = s.choice("direction", &FLOWS[..3]);
-    Some(Kind::List { of: of?, each: each?, more, flow })
+    Some(Kind::List { of: of?, each: each?, more, none, find, most, flow })
 }
 
 fn missing(s: &Section, key: &str, message: &str) {
@@ -112,13 +126,16 @@ fn icon(s: &Section) -> Kind {
     let window = match s.text("of") {
         Some(("item", _)) => true,
         Some((_, at)) => {
-            s.rd.report(at, "of must be \"item\": the window of this list entry");
+            s.rd.report(at, "of must be \"item\": the window or program of this list entry");
             false
         }
         None => false,
     };
     if !window && !s.has("symbol") {
-        s.rd.report(s.at, "an icon needs of = \"item\" for a window, or a symbol such as \"E713\"");
+        s.rd.report(
+            s.at,
+            "an icon needs of = \"item\" for a window or program, or a symbol such as \"E713\"",
+        );
     }
     Kind::Icon { window }
 }

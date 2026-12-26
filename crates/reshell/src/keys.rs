@@ -5,7 +5,7 @@
 //! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel.
 use crate::app::App;
 use crate::view::View;
-use reshell_skin::{Action, Node, Record, Role, Scene, Switch, Who};
+use reshell_skin::{Action, Kind, Node, Record, Role, Scene, Switch, Who, within};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
@@ -148,9 +148,22 @@ impl App {
         let now = self.desk.session.focused().and_then(|k| all.iter().position(|n| n.key == k));
         let Some(n) = step(all.len(), now, back).map(|i| all[i]) else { return };
         let key = n.key.clone();
-        // What scrolls brings it into sight.
-        let touch = n.touch;
-        let around = crate::hand::around(Some(key.clone()));
+        self.bring_into_sight(view, &key);
+        if self.field(&key).is_some() {
+            self.type_in(&key);
+        } else {
+            self.desk.session.focus = None;
+            self.desk.session.at = Some(key);
+        }
+        self.desk.typing.with_panel = false;
+        self.desk.changed = true;
+    }
+
+    /// What scrolls around it moves until it can be seen.
+    fn bring_into_sight(&mut self, view: usize, key: &str) {
+        let Some(s) = &self.desk.views[view].scene else { return };
+        let Some(touch) = s.body.find(key).map(|n| n.touch) else { return };
+        let around = crate::hand::around(Some(key.into()));
         let holder = around.iter().skip(1).find_map(|k| {
             let h = s.body.find(k)?;
             Some((k.clone(), h.touch, h.scroll.filter(|s| s.1 > 0.0)?))
@@ -160,14 +173,45 @@ impl App {
             let below = (touch.bottom() + AIR - r.bottom()).max(0.0);
             self.desk.session.scrolls.insert(k, (gone - above + below).clamp(0.0, most));
         }
-        if self.field(&key).is_some() {
-            self.type_in(&key);
-        } else {
-            self.desk.session.focus = None;
-            self.desk.session.at = Some(key);
+    }
+
+    /// The entries of the list that follows what is typed in this field, by their keys, with the place of
+    /// the one that is picked and the key of the list. `None`: there is no such list.
+    fn followers(&self, field: &str) -> Option<(usize, String, Vec<String>, usize)> {
+        let name = self.field(field)?;
+        let view = self.desk.views.iter().position(|v| within(field, &v.key))?;
+        let mut found = None;
+        self.desk.views[view].scene.as_ref()?.body.walk(&mut |n| {
+            let kind = n.part.map(|p| &self.desk.live.skin().parts[p].kind);
+            if let Some(Kind::List { find: Some(f), each, .. }) = kind
+                && *f == name
+            {
+                let its = n.kids.iter().filter(|k| k.part == Some(*each));
+                found.get_or_insert((n.key.clone(), its.map(|k| k.key.clone()).collect::<Vec<_>>()));
+            }
+        });
+        let (list, all) = found?;
+        let at = self.desk.session.picks.get(&list).copied().unwrap_or(0).min(all.len().saturating_sub(1));
+        Some((view, list, all, at))
+    }
+
+    /// An arrow in a search field goes to the next entry, or the one before.
+    pub fn pick(&mut self, field: &str, back: bool) {
+        let Some((view, list, all, at)) = self.followers(field) else { return };
+        if let Some(to) = step(all.len(), Some(at), back) {
+            self.desk.session.picks.insert(list, to);
+            self.bring_into_sight(view, &all[to]);
+            self.desk.changed = true;
         }
-        self.desk.typing.with_panel = false;
-        self.desk.changed = true;
+    }
+
+    /// Enter in a search field clicks the entry that is picked. False: this is no search field.
+    pub fn use_picked(&mut self, field: &str) -> bool {
+        let Some((_, _, all, at)) = self.followers(field) else { return false };
+        if let Some(key) = all.get(at) {
+            self.click(key);
+        }
+        true
     }
 
     fn close_view(&mut self, view: usize) {

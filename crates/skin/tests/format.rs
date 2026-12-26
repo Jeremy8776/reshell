@@ -256,7 +256,7 @@ fn the_guide_explains_every_setting() {
 #[test]
 fn the_examples_in_the_guide_work() {
     let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
-    assert_eq!(all.len(), 4);
+    assert_eq!(all.len(), 5);
     for t in all {
         parse(t).unwrap_or_else(|e| panic!("{e}\n{t}"));
     }
