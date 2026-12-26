@@ -54,6 +54,7 @@ Hiding it is no setting of a skin, and no script can ask for it.
 - `name.state` looks at a panel, or at a part around this one.
 - When two apply, the later one in the file wins.
 - `when.new` is where something comes from as it appears, `when.gone` where it goes as it leaves.
+  A `move` in there is for that way only.
 
 ## Movement
 

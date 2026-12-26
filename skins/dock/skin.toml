@@ -1,0 +1,84 @@
+# A dock whose buttons swell under the mouse. New windows drop in, closed ones fall out.
+# Change something and save: the panel changes at once.
+
+format = 2
+name = "Dock"
+
+[colors]
+paper = "#20242ccc"
+line = "#ffffff26"
+ink = "#ffffff"
+glow = "#ffd27a"
+
+[springs]
+swell = { speed = 32, damping = 0.9 }       # follows the mouse closely
+land = { speed = 10, damping = 0.4 }        # bounces a few times
+fall = { speed = 9, damping = 1 }
+
+[panel.dock]
+place = "bottom"
+layer = "top"
+height = 60
+margin = 10
+padding = [0, 14]
+radius = 20
+background = "paper"
+backdrop = "blur"
+border = "line"
+shadow = 0.6
+reserve = true                              # keeps room for the resting size, not for the swollen one
+clip = false                                # the buttons may stick out above the dock
+content = ["apps"]
+
+[part.apps]
+type = "list"                               # one copy of "app" for every open window
+of = "apps"
+each = "app"
+more = "more"
+gap = 6
+
+[part.app]
+type = "stack"
+padding = 4
+content = ["icon", "dot"]
+label = "{item.title}"
+near = { reach = 130, zoom = 1.7 }          # how far away it feels the mouse, and how large it gets
+move = "swell"
+on.click = ["switch item", "set hop", "wait 160", "clear hop"]
+
+[part.app.when.hover]                       # the one under the mouse rises out of the dock
+y = -14
+[part.app.when.hop]                         # our own state: a jump for each click
+y = -22
+[part.app.when.pressed]
+scale = 0.9
+[part.app.when.new]                         # where a new one comes from
+y = -160
+opacity = 0
+move = "land"
+[part.app.when.gone]                        # where a closed one goes to
+y = 90
+rotate = 50
+opacity = 0
+move = "fall"
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 36
+[part.icon.when."item.minimised"]
+opacity = 0.45
+
+[part.dot]                                  # under the window in front
+type = "shape"
+shape = "circle"
+size = 0
+align = "bottom"
+y = 5
+background = "glow"
+[part.dot.when."item.active"]
+size = 5
+
+[part.more]
+text = "+{more}"
+width = 40

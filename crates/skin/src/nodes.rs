@@ -104,8 +104,8 @@ impl Nodes<'_, '_> {
             border_width: p.border_width.unwrap_or(1.0),
             zoom: k.zoom,
             sharp,
-            from: k.part.new.as_ref().map(|more| self.other(k, more).0),
-            to: k.part.gone.as_ref().map(|more| self.other(k, more)),
+            from: k.part.new.as_ref().map(|more| self.other(k, more, PART)),
+            to: k.part.gone.as_ref().map(|more| self.other(k, more, LEAVE)),
             touch: self.touch(k, on_screen, look),
             says: self.says(k),
             ..plain(k.key.clone(), r, look, motion)
@@ -118,13 +118,14 @@ impl Nodes<'_, '_> {
         n
     }
 
-    /// The look with other settings on top: for coming and going.
-    fn other(&self, k: &Inst, more: &Props) -> (Look, Motion) {
+    /// The look of `when.new` or `when.gone`, and how to get from it or to it. A state without a `move` of
+    /// its own uses the one of the part to arrive, and a calm one to leave.
+    fn other(&self, k: &Inst, more: &Props, usual: crate::Spring) -> (Look, Motion) {
         let mut p = k.props.clone();
         p.lay(more);
         let look = self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0);
-        let mut m = motion(&p, LEAVE);
-        if more.movement.is_none() {
+        let mut m = motion(&p, usual);
+        if more.movement.is_none() && usual == LEAVE {
             m.spring = m.spring.and(Some(LEAVE));
         }
         (look, m)

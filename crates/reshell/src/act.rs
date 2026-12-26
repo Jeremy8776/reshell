@@ -202,6 +202,10 @@ impl App {
         for v in &mut self.views {
             next.extend(v.tick(now)?);
         }
+        if self.changed {
+            // Actions that keep causing each other go on with the next frame, and the rest gets its turn.
+            next.push(now + Duration::from_millis(16));
+        }
         let next = next.into_iter().min();
         if next == self.clock.set {
             return Ok(());

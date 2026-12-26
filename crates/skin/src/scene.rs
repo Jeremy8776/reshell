@@ -110,7 +110,7 @@ pub struct Node {
     pub motion: Motion,
     pub art: Art,
     /// Where it comes from when it appears, and where it goes when it leaves.
-    pub from: Option<Look>,
+    pub from: Option<(Look, Motion)>,
     pub to: Option<(Look, Motion)>,
     /// A highlight that is not needed now. When it comes back it appears in place instead of travelling.
     pub resting: bool,

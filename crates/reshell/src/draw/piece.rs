@@ -130,7 +130,8 @@ impl Piece {
     fn update(&mut self, old: Option<&Node>, n: &Node, at: At, wait: f32, c: &Ctx) -> Result<()> {
         // At the start only what the skin wants to come from somewhere does so.
         let still = c.first && !(old.is_none() && n.from.is_some());
-        let way = if still { Way::jump(c.now) } else { c.way(&n.motion, wait) };
+        let motion = n.from.filter(|_| old.is_none()).map_or(n.motion, |f| f.1);
+        let way = if still { Way::jump(c.now) } else { c.way(&motion, wait) };
         let jump = Way::jump(c.now);
         let k = c.scale;
         let abs = (at.0 + n.rect.x, at.1 + n.rect.y);
@@ -140,7 +141,7 @@ impl Piece {
 
         if old.is_none() {
             // Where it comes from. Without a word about it things fade in, but not all at the start.
-            let from = n.from.unwrap_or(n.look);
+            let from = n.from.map_or(n.look, |f| f.0);
             let unseen = n.resting || (n.from.is_none() && !c.first);
             self.look(&Look { opacity: if unseen { 0.0 } else { from.opacity }, ..from }, n, k, jump)?;
         }
@@ -187,7 +188,7 @@ impl Piece {
 
     /// Make the box once it has a colour.
     fn dress(&mut self, n: &Node, k: f32, c: &Ctx) -> Result<()> {
-        let looks = [Some(&n.look), n.from.as_ref()].into_iter().flatten();
+        let looks = [Some(&n.look), n.from.as_ref().map(|f| &f.0)].into_iter().flatten();
         let seen = |l: &Look| l.top.a > 0.0 || l.bottom.a > 0.0 || l.border.a > 0.0;
         if self.boxed.is_none() && looks.into_iter().any(seen) {
             let v = rounded(&self.nums, c, false)?;

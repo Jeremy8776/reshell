@@ -221,11 +221,12 @@ fn lists_of_your_own_keep_their_names_when_the_order_changes() {
 #[test]
 fn appearing_and_leaving_have_a_look() {
     let d = Desk::new(
-        "[panel.b]\ncontent=['t']\n[part.t]\ntext='x'\nx=2\n[part.t.when.new]\ny=-300\nopacity=0\n[part.t.when.gone]\nscale=0.1\nmove='none'\n",
+        "[panel.b]\ncontent=['t']\n[part.t]\ntext='x'\nx=2\n[part.t.when.new]\ny=-300\nopacity=0\nmove={speed=3,damping=0.5}\n[part.t.when.gone]\nscale=0.1\nmove='none'\n",
     );
     let t = d.node("b@7/t");
-    let from = t.from.unwrap();
+    let (from, arrives) = t.from.unwrap();
     assert_eq!((from.x, from.y, from.opacity, t.look.y), (2.0, -300.0, 0.0, 0.0));
+    assert_eq!((arrives.spring.unwrap().omega, t.motion.spring == arrives.spring), (3.0, false));
     let (to, motion) = t.to.unwrap();
     assert_eq!((to.scale, motion.spring), (0.1, None));
 }
