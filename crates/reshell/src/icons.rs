@@ -12,8 +12,9 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
-/// Large enough for the icon sizes people use on a bar, also at 200% scaling.
-const PIXELS: i32 = 64;
+/// Large enough for 24 at 200% scaling and 32 at 150%. Not one more: from 49 on, Windows loads each icon with 256 pixels
+/// and never lets go of it, which is 61 MB instead of 9 for 274 programs (measured, see `docs/DECISIONS.md`).
+const PIXELS: i32 = 48;
 
 enum Of {
     Window(isize),

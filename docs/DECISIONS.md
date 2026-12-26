@@ -241,6 +241,17 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   letters anywhere. Within the same kind the order stays, which is last used first.
 - The last 30 programs started here are kept in `recent.txt` beside the settings. No skin or script can read it.
 - An icon is read when its entry is shown for the first time.
+- **Icons are asked for with 48 pixels.** Windows (`IShellItemImageFactory`) keeps every icon it has read, and from 49 pixels
+  on it keeps a picture with 256. Reading them from the files of the programs instead was tried as well. Measured on
+  26/12/2026 in a small program of its own, as memory that is not shared, list of programs included:
+
+  | | 40 icons | All 274 |
+  |---|---|---|
+  | From Windows with 64 pixels, as before | 16.6 MB | 65 MB |
+  | **From Windows with 48 pixels** | 7.2 MB | 11 MB |
+  | From the files where there is one, 204 of 274, the rest from Windows with 48 | 6.7 MB | 9 MB |
+
+  The files save little on top. They need a guess for many programs, and a wrong guess is a wrong icon.
 - **The keyboard goes to the program that was started.** When the panel closes, the keyboard first goes back to the program
   from before, or it would be nowhere if nothing starts. The first new window within 15 seconds then comes to the front. That
   ends as soon as the person uses another window, and Windows refuses it as well after a click or a key elsewhere. This holds for
