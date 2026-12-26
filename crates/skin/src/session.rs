@@ -32,6 +32,9 @@ pub enum Effect {
     Launch(u64),
     /// Pass a click on to an icon beside the clock.
     Press(u64, Press),
+    /// Pin this one, or take it off again.
+    Pin(u64),
+    WindowsStart,
     Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),
@@ -260,6 +263,8 @@ impl Session {
                 Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
+                Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
+                Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));
                     self.picks.clear();

@@ -58,6 +58,7 @@ acceptance list below. **4. Control panel, quick settings, launcher, skin editor
 - Control panel: choose skins, see mistakes, answer for programs, and Reshell's own settings on a page of their own.
 - Quick settings: volume, brightness, network and Bluetooth, for any skin that asks.
 - Launcher: search for and start programs, with a shortcut if you choose one.
+- Start panel: pinned, recent and all programs, and power. The Windows key opens it if you choose so.
 - Skin editor: change colours, sizes, places and movement with sliders and colour pickers, saved into the skin file.
 
 Next:
@@ -98,7 +99,8 @@ Gone through point by point on 26/12/2026: every point holds. What only Jeremy c
   see `docs/DECISIONS.md`.
 - **Notifications** (step 5). Windows' interface for reading them may need a packaged and signed program.
 - **Keys** (steps 4 and 6). Ordinary shortcuts can be registered without a hook. The Windows key and Alt+Tab
-  cannot. Hooks come late, off by default, as a setting of the program.
+  cannot. The Windows key has a hook since 26/12/2026, off by default, as a setting of the program. It is the only one:
+  see `docs/TASKBAR-RECOVERY.md`. Alt+Tab is open.
 
 ## Reuse and licensing
 

@@ -5,6 +5,7 @@
 //! long to answer. They send [`News`]. A change is shown at once, before the computer has carried it out.
 mod light;
 mod net;
+mod power;
 mod sound;
 mod tray;
 
@@ -211,6 +212,11 @@ impl App {
                 }
             }
             Order::Page(address) => self.desk.permits.start(address),
+            Order::Power(p) => {
+                if let Err(e) = power::ask(self.control.0, p) {
+                    menu::tell(self.control.0, &e);
+                }
+            }
         }
         self.look_again(CONCERNS);
     }

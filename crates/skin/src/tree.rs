@@ -4,7 +4,7 @@ use crate::condition::Cond;
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
-use crate::value::{Entry, Scope, Thing, World};
+use crate::value::{Entry, Program, Scope, Thing, World};
 use smooth_shapes::color::{Color, rgb};
 
 /// What holders pass on to the text in them.
@@ -290,8 +290,9 @@ impl<'a> Builder<'a> {
                 let one = |app| Entry::App { app, active: world.active == Some(app.id) };
                 world.apps.iter().map(|a| (a.id.to_string(), one(a))).collect()
             }
-            Source::Programs => {
-                world.programs.iter().map(|p| (p.id.to_string(), Entry::Program(p))).collect()
+            Source::Programs(which) => {
+                let all = Program::pick(world.programs, *which);
+                all.into_iter().map(|p| (p.id.to_string(), Entry::Program(p))).collect()
             }
             Source::Tray => world.tray.iter().map(|t| (t.id.to_string(), Entry::Tray(t))).collect(),
             Source::My(name) => {

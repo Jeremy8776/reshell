@@ -1,7 +1,7 @@
 //! Reshell: a desktop for Windows 11 made of panels that skin files describe.
 //!
-//! It takes no keys, apart from one shortcut if the person chooses one, and does not start with Windows. It leaves the taskbar alone unless it is told to hide
-//! it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
+//! It takes no keys, apart from a shortcut and the Windows key alone if the person wants that, and does not start with
+//! Windows. It leaves the taskbar alone unless it is told to hide it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod act;
 mod app;
 mod apps;
@@ -42,6 +42,7 @@ mod uia;
 mod view;
 mod watch;
 mod window;
+mod winkey;
 
 use args::Todo;
 use std::path::PathBuf;

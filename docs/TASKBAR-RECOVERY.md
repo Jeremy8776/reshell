@@ -6,7 +6,8 @@ Designed on 26/12/2026, before any code that hides something.
 
 Any one of these is enough. They are in order of convenience.
 
-1. **Press the Windows key.** The taskbar slides out, also while Reshell is running.
+1. **Press Ctrl and Esc.** Windows' own Start opens and the taskbar slides out, also while Reshell is running. The Windows
+   key does the same, unless you gave it to Reshell. Then the `start` skin has a button "Windows Start" for it too.
 2. **Right-click the bar, then "Show the Windows taskbar".** This also switches the setting off.
 3. **Double-click `restore-taskbar.cmd`** in this folder. It uses only parts of Windows, so it works when
    `reshell.exe` is gone. `target\debug\reshell.exe --restore` does the same, and also stops the next start
@@ -26,7 +27,7 @@ Reshell does not hide that window, move it, or change it in any other way. It do
 
 | What | How | When our program ends in any way |
 |---|---|---|
-| The taskbar leaves the screen | Windows' own "automatically hide" setting, through the documented `SHAppBarMessage` | Stays on. The taskbar still comes out at the screen edge and with the Windows key |
+| The taskbar leaves the screen | Windows' own "automatically hide" setting, through the documented `SHAppBarMessage` | Stays on. The taskbar still comes out at the screen edge and with Ctrl and Esc |
 | It does not slide out by accident | A thin, invisible window of ours lies along that edge and catches the mouse | Windows removes it, so the edge works again |
 | The bar keeps its room | An application bar registered with Windows | Windows gives the room back at once |
 
@@ -58,8 +59,48 @@ What is left is the setting itself. Four layers look after it. Each works withou
   [decisions](DECISIONS.md#icons-beside-the-clock)). It is not one of the things above that are given back: Windows removes
   it when Reshell ends. It passes everything on, is never made without a real taskbar, and ends when the real one goes. The
   code for hiding and giving back does not take it for the taskbar.
-- No startup entry, no scheduled task and no key hook. So after a restart of the PC nothing of ours runs until
+- No startup entry, no scheduled task. So after a restart of the PC nothing of ours runs until
   Jeremy starts it.
+- One hook, for the Windows key, and only while that setting is on. See below.
+
+## The Windows key
+
+Off by default, with a switch in the settings of the control panel and `windows_key` in `settings.toml`. A skin only says
+which panel the key opens. The rule is the same as for the taskbar: **there is never anything to give back.**
+
+`RegisterHotKey` was tried first, on build 26300. It reports the key when it goes down, so also for Windows+E, and Start
+opens anyway. So it takes a keyboard hook (`WH_KEYBOARD_LL`), the only one in Reshell. It runs in our own process, on
+a thread of its own. Nothing goes into other programs.
+
+- **Every key goes on to Windows, always.** The hook swallows none. So combinations work as ever, and no key can get stuck.
+- Start opens when the Windows key goes up and nothing else was pressed in between. So just before that, the hook sends one key
+  that means nothing (0xE8), and Start stays shut. That is all there is to it.
+- It does so only when the main loop has just said that a panel will open. It is asked as the key goes down, and
+  the hook waits at most 0.1 seconds as it goes up. No answer, no panel, a full-screen game: Start opens as ever.
+- **When Reshell ends in any way**, Windows removes the hook with it, and the key is Windows' own.
+- **When Reshell hangs**, there is no answer, so Start opens. When the thread of the hook hangs as well, Windows goes on without
+  it after about 0.3 seconds for the press and again for the release.
+- The hook looks at one thing: is this the Windows key or another one. No key is kept, counted or written anywhere.
+- Windows can drop a hook that was too slow, and does not say so. It is set again each time the computer wakes.
+
+`crates/winkey/tests/key.rs` tries this with real processes and stand-in keys that no keyboard has: closed, ended by force, hung,
+and frozen with all threads. It sends keys, so it runs only when asked:
+`$env:RESHELL_KEY_TEST=1; cargo test -p reshell-winkey --test key`.
+
+Then on Jeremy's PC on 26/12/2026 with the real key, sent by a script, and a separate copy of Reshell:
+
+| Case | Result |
+|---|---|
+| The key alone, four times | Our panel opens or closes within 0.02 s and has the keyboard. Start stays shut |
+| Windows+R, and the key with one that means nothing | As ever. Our panel stays shut |
+| Ctrl and Esc | Windows' own Start |
+| Ctrl and Esc while the taskbar is hidden | Start and the taskbar came out 5 times of 5. In a try before that they did not, for no reason that was found |
+| "Windows Start" in the panel while the taskbar is hidden | Start and the taskbar come out |
+| Reshell frozen, or ended by force | The key opens Windows' own Start |
+
+Limits: while a program that runs as administrator is in front, Windows shows us no keys, so the key opens Windows' own Start. And
+an unsigned program that hides the taskbar and has a keyboard hook is more likely to be stopped by Defender. Both the
+taskbar and the key are safe then, as above.
 
 ## Tested on 26/12/2026
 
@@ -100,5 +141,5 @@ sign-out or power cut.
 - If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
   until the next start. Someone who switches automatic hiding on for themselves before that start will find it
   off again, once.
-- Notifications are only within reach through the Windows key until the rest of step 5 brings them to the bar.
+- Notifications are only within reach through Ctrl and Esc until the rest of step 5 brings them to the bar.
 - The strip that keeps the taskbar from sliding out covers the lowest 2 pixels of each screen.

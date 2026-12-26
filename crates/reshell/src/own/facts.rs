@@ -38,6 +38,10 @@ pub struct Facts<'a> {
     pub opener: Option<(String, bool)>,
     /// The shortcut that was chosen.
     pub shortcut: Option<&'a str>,
+    /// The same for the Windows key, which the person may have given to Reshell.
+    pub opens_key: bool,
+    pub key_opener: Option<(String, bool)>,
+    pub windows_key: bool,
 }
 
 fn text(s: impl Into<String>) -> Val {
@@ -97,6 +101,42 @@ fn keys(f: &Facts) -> String {
         (Some(c), Some((_, true))) => format!("{c} opens it"),
         (Some(c), Some((other, _))) => format!("{c} opens {other}, which was on first"),
         (Some(c), None) => format!("{c} opens it when it is on"),
+    }
+}
+
+/// What the Windows key does for this skin.
+fn windows_key(f: &Facts) -> &'static str {
+    match (f.windows_key, &f.key_opener) {
+        (false, _) => "The Windows key can open it, when you switch that on",
+        (true, Some((_, false))) => "The Windows key opens another skin, which was on first",
+        (true, Some(_)) => "The Windows key opens it",
+        (true, None) => "The Windows key opens it when it is on",
+    }
+}
+
+/// The same for the settings, with the way to Windows' own Start.
+fn key_text(f: &Facts) -> String {
+    const START: &str = "Windows' own Start opens with Ctrl and Esc.";
+    match (f.windows_key, &f.key_opener) {
+        (false, Some((name, _))) => {
+            format!(
+                "The Windows key, pressed alone, can open the panel that {name} has for it. Windows+E and all \
+                     others stay as they are. {START}"
+            )
+        }
+        (false, None) => {
+            "The Windows key, pressed alone, can open a panel of a skin, such as Start. No skin that is \
+                          on has one."
+                .into()
+        }
+        (true, Some((name, _))) => {
+            format!("The Windows key, pressed alone, opens the panel that {name} has for it. {START}")
+        }
+        (true, None) => {
+            "No skin that is on has a panel for the Windows key, so Windows has it. Switch one on, such \
+                         as Start."
+                .into()
+        }
     }
 }
 
@@ -177,6 +217,8 @@ pub fn values(f: &Facts) -> Record {
     let mut choices = vec![choice("", "Off")];
     choices.extend(shortcut::ALL.iter().map(|s| choice(s.0, s.1)));
     let broken = !lines.is_empty();
+    let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
+    all_keys.extend(f.opens_key.then(|| windows_key(f).into()));
     // Of a skin that never worked only the folder is known.
     let folder = shelf::folder_of(f.chosen);
     let mut out = Record::from([
@@ -197,9 +239,11 @@ pub fn values(f: &Facts) -> Record {
         ("allowed".into(), Val::Flag(f.answer == Some(true))),
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
-        ("opens".into(), Val::Flag(f.opens)),
+        ("opens".into(), Val::Flag(f.opens || f.opens_key)),
+        ("key_text".into(), text(key_text(f))),
+        ("windows_key".into(), Val::Flag(f.windows_key)),
         ("opener".into(), text(f.opener.as_ref().map_or("", |o| &o.0))),
-        ("keys".into(), text(keys(f))),
+        ("keys".into(), text(all_keys.join("\n"))),
         ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
         ("where".into(), text(place(f))),
         ("moved".into(), Val::Flag(f.shown && f.moved)),
@@ -237,6 +281,9 @@ pub mod tests {
             opens: true,
             opener: Some(("Mine".into(), true)),
             shortcut: Some("alt+space"),
+            opens_key: false,
+            key_opener: None,
+            windows_key: false,
         }
     }
 
@@ -282,6 +329,25 @@ pub mod tests {
         assert_eq!(of(Some(("Mine".into(), true))), "Alt + Space opens it");
         assert_eq!(of(Some(("Launcher".into(), false))), "Alt + Space opens Launcher, which was on first");
         assert_eq!(of(None), "Alt + Space opens it when it is on");
+    }
+
+    #[test]
+    fn the_windows_key_is_explained() {
+        let of = |windows_key, key_opener| {
+            let v =
+                values(&Facts { windows_key, key_opener, opens: false, opens_key: true, ..facts(&[], None) });
+            assert!(v["opens"].holds());
+            (v["keys"].show(), v["key_text"].show())
+        };
+        let mine = Some(("Mine".to_string(), true));
+        let off = of(false, mine.clone());
+        assert!(off.0.contains("when you switch that on") && off.1.contains("can open the panel that Mine"));
+        let on = of(true, mine);
+        assert_eq!(on.0, "The Windows key opens it");
+        // Whoever gives the key away has to know the other way to Start.
+        assert!(off.1.contains("Ctrl and Esc") && on.1.contains("Ctrl and Esc"));
+        assert!(of(true, None).1.contains("so Windows has it"));
+        assert!(of(true, Some(("Other".into(), false))).0.contains("on first"));
     }
 
     #[test]

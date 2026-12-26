@@ -20,6 +20,7 @@ use crate::takeover::{Reserve, Takeover};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
 use crate::window::{self, Window};
+use crate::winkey::WindowsKey;
 use reshell_skin::{App as Button, Data, Skin, Who};
 use smooth_compose::{Bitmap, Gfx};
 use std::collections::HashMap;
@@ -113,6 +114,7 @@ pub struct App {
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<String>,
+    pub windows_key: WindowsKey,
     pub pictures: Pictures,
     quit: bool,
 }
@@ -163,13 +165,15 @@ impl App {
             tray_icons: TrayIcons::default(),
             shortcut: Shortcut::default(),
             chosen: None,
+            windows_key: WindowsKey::default(),
             pictures: HashMap::new(),
             quit: false,
         };
         app.look_at_windows();
         app.focus();
         // A mistake in the settings is in `taken`.
-        app.chosen = app.takeover.settings().unwrap_or_default().shortcut;
+        let settings = app.takeover.settings().unwrap_or_default();
+        (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         for file in files {
             let new = app.new_desk(file, true);
             app.rest.push(new);
@@ -237,7 +241,10 @@ impl App {
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.
             Event::Settings => self.timer(SETTINGS, 200),
-            Event::ClockSet => self.start_clock(),
+            Event::ClockSet => {
+                self.start_clock();
+                self.renew_windows_key();
+            }
             Event::File { file, read } => {
                 // There may be none any more: the last word about a skin that was switched off.
                 if let Some(s) = self.seat(|d| !d.own && d.file == file) {
@@ -252,6 +259,8 @@ impl App {
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),
             Event::Shortcut => self.shortcut_pressed()?,
+            Event::WindowsKeyDown(number) => self.windows_key_down(number)?,
+            Event::WindowsKey => self.windows_key_pressed()?,
             Event::Control(n) => self.control_news(n),
             Event::Quit => self.quit = true,
             // It needs a moment before it answers questions about its bar.

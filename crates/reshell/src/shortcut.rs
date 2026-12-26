@@ -3,8 +3,7 @@
 //! these keys come here. A skin can only say which of its panels answers.
 use crate::app::App;
 use crate::desk::Seat;
-use crate::hand::cursor;
-use reshell_skin::{Action, Record, Skin, Switch, Who};
+use reshell_skin::Skin;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -75,18 +74,9 @@ impl App {
     pub fn shortcut_pressed(&mut self) -> windows::core::Result<()> {
         let Some(seat) = self.answers() else { return Ok(()) };
         self.at(seat, |a| {
-            a.answer_shortcut();
+            panel(a.desk.live.skin()).into_iter().for_each(|p| a.flip_panel(p));
             Ok(())
         })
-    }
-    fn answer_shortcut(&mut self) {
-        let Some(p) = panel(self.desk.live.skin()) else { return };
-        let (x, y) = cursor();
-        let here = self.screens.iter().find(|s| s.holds(x, y)).or(self.screens.first());
-        let Some(screen) = here.map(|s| s.id) else { return };
-        let key = format!("{}@{screen}", self.desk.live.skin().panels[p].name);
-        let who = Who { panel: p, screen, key, app: None, event: Record::new() };
-        self.run(&[Action::Panel(Switch::Flip, p)], &who);
     }
 }
 

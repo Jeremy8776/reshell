@@ -112,8 +112,10 @@ impl App {
             }
             Ok(())
         })?;
-        if let Err(e) = self.follow_shortcut() {
-            menu::tell(self.control.0, &e);
+        for done in [self.follow_shortcut(), self.follow_windows_key()] {
+            if let Err(e) = done {
+                menu::tell(self.control.0, &e);
+            }
         }
         Ok(())
     }

@@ -241,6 +241,7 @@ dependencies = [
  "reshell-skin",
  "reshell-taskbar",
  "reshell-tray",
+ "reshell-winkey",
  "smooth-compose",
  "smooth-motion",
  "smooth-shapes",
@@ -279,6 +280,13 @@ name = "reshell-tray"
 version = "0.1.0"
 dependencies = [
  "reshell-taskbar",
+ "windows",
+]
+
+[[package]]
+name = "reshell-winkey"
+version = "0.1.0"
+dependencies = [
  "windows",
 ]
 

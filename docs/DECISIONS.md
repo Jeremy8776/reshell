@@ -33,7 +33,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     full edge opens a second row, further in, and the skin that was switched on first chooses first. Only bars that are
     open from the start count, in their size at rest. A popup at an edge pushes nobody away.
   - **Room in place of the taskbar** reaches from the edge as far as the last bar that asks for it.
-  - **The shortcut** opens the panel of the first skin that has one for it.
+  - **The shortcut and the Windows key** open the panel of the first skin that has one for them.
 - **What lies on top is the skin that was used last**, by a click or because a panel of it came up, within the layers that
   the skins ask for. A panel that only moves or grows stays where it is in the pile. The control panel stays above them.
 - **The keyboard** is with the panel that was opened or clicked last, as with ordinary windows. When it closes, the
@@ -81,7 +81,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows taskbar and
+- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, the Windows taskbar and
   quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
@@ -145,6 +145,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A click beside an open panel is heard through raw mouse input, only while such a panel is open. It is no hook.
 - News about windows comes from the shell message Windows sends to registered windows, and from
   out-of-process window events. Neither is a hook in other programs. Neither sees keys.
+- The one real hook is the one for the Windows key, only while that is switched on. How and why is in
+  [the recovery page](TASKBAR-RECOVERY.md#the-windows-key).
 - Panels hide on a screen whose topmost window fills it. While all are hidden, the clock and load
   readings stop.
 - Load is shown in whole per cent. Smaller changes are not painted.
@@ -227,6 +229,16 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the settings of
   the control panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
   while a skin that is on has such a panel. A taken shortcut is reported and the one before stays.
+
+## Start panel
+
+- **It is a skin like any other**, made of the same programs in four lists. So a person can take it apart, and the launcher stays
+  as small as it is.
+- **Pins belong to the person**, as the last programs do. They are in `pinned.txt` beside the settings, and every skin that shows
+  them shows the same. A skin can only pin what the person clicks, so none can put its own programs there.
+- **Leaving the computer always asks**, each time and in Reshell's own window, also after the permission was given. A skin
+  could call its button anything. Windows' own way of asking programs to close is kept, so unsaved work can stop it.
+- With `RESHELL_HOME` set, nothing is really locked, put to sleep or shut down. The question says so. This is for trying things out.
 
 ## Icons beside the clock
 

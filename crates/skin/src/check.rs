@@ -133,6 +133,9 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     for (p, at) in skin.panels.iter().zip(&seen.panels).filter(|p| p.0.shortcut).skip(1) {
         rd.report(*at, format!("only one panel can have the shortcut, so [panel.{}] cannot", p.name));
     }
+    for (p, at) in skin.panels.iter().zip(&seen.panels).filter(|p| p.0.windows_key).skip(1) {
+        rd.report(*at, format!("only one panel can have the Windows key, so [panel.{}] cannot", p.name));
+    }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
         let free = p.base.place == Some(Place::Free);
         if p.drag && !free && skin.edge(i).is_none() {
@@ -220,11 +223,11 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     let of =
         |source: &Source| skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of, .. } if of == source));
     let mut fields: Vec<&str> = vec![];
-    if of(&Source::Programs) {
+    if programs(skin) {
         fields.extend(PROGRAM_FIELDS);
     }
     if of(&Source::Tray) {
-        fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !of(&Source::Programs)));
+        fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !programs(skin)));
     }
     if of(&Source::Apps) || fields.is_empty() {
         fields.extend(APP_FIELDS);
@@ -274,6 +277,10 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
 }
 
+fn programs(skin: &Skin) -> bool {
+    skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs(_), .. }))
+}
+
 fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
     if !skin.asks.controls.contains(&c) {
         let n = c.name();
@@ -284,7 +291,7 @@ fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
 fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps, .. }));
-    let programs = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs, .. }));
+    let programs = programs(skin);
     let tray = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Tray, .. }));
     for (at, a) in seen.actions.borrow().iter() {
         match a {
@@ -301,11 +308,14 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 );
             }
             Action::Control(o) => controls(rd, skin, *at, o.control()),
-            Action::StartItem if !programs => {
-                rd.report(*at, "\"start item\" only works in a list of \"programs\"");
-            }
-            Action::StartItem if !skin.asks.launch => {
-                rd.report(*at, "\"start item\" needs permission: add launch = true under [permissions]");
+            Action::StartItem | Action::PinItem => {
+                let word = if *a == Action::PinItem { "pin" } else { "start" };
+                if !programs {
+                    rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\""));
+                } else if !skin.asks.launch {
+                    let how = "needs permission: add launch = true under [permissions]";
+                    rd.report(*at, format!("\"{word} item\" {how}"));
+                }
             }
             Action::PressItem(_) if !tray => {
                 rd.report(*at, "\"press item\" only works in a list of \"tray\"");
@@ -327,7 +337,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
         }
     }
     for each in skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::List { of: Source::Apps | Source::Programs | Source::Tray, each, .. } => Some(*each),
+        Kind::List { of: Source::Apps | Source::Programs(_) | Source::Tray, each, .. } => Some(*each),
         _ => None,
     }) {
         for i in all_in(skin, vec![each]) {

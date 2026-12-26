@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["choice_part", "bar_part", "quit_part"]
+content = ["choice_part", "key_part", "bar_part", "quit_part"]
 
 [part.choice_part]
 type = "column"
@@ -101,6 +101,56 @@ when."item.active" = { background = "accent", color = "on_accent", label = "{ite
 when.pressed = { scale = 0.97 }
 when.focus = { border = "ink" }
 
+# The Windows key alone. All that it does together with other keys stays with Windows.
+
+[part.key_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "key_row"]
+
+[part.key_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["key_label", "key_side"]
+
+[part.key_label]
+text = "Windows key"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.key_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["key_text", "windows_key"]
+
+[part.key_text]
+text = "{my.key_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.windows_key]
+text = "Use it for Reshell"
+label = "Use the Windows key for Reshell"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run windows_key"
+when."my.windows_key" = { text = "Give it back to Windows", label = "Give the Windows key back to Windows" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
 [part.bar_part]
 type = "column"
 width = "fill"
@@ -133,7 +183,7 @@ text = "The Windows taskbar is in its place. Reshell can hide it on every screen
 width = "fill"
 text_align = "left"
 wrap = true
-when."my.hidden" = { text = "The Windows taskbar is hidden while Reshell runs. Press the Windows key to see it for a moment." }
+when."my.hidden" = { text = "The Windows taskbar is hidden while Reshell runs. Press Ctrl and Esc to see it for a moment." }
 
 [part.taskbar]
 text = "Hide it..."
