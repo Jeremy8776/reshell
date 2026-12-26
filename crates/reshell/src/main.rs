@@ -34,6 +34,7 @@ mod settings;
 mod shortcut;
 mod show;
 mod skins;
+mod store;
 mod strip;
 mod takeover;
 mod tray;

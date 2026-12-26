@@ -72,7 +72,8 @@ quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "
 and shuts down, and Reshell asks before each of them.
 
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
-in `permissions.toml` beside it. A skin cannot change them.
+in `permissions.toml` beside it. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
+left out, and your version is kept as `settings.toml.broken` when Reshell writes the file again.
 
 ## Read
 

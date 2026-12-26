@@ -88,7 +88,12 @@ impl Takeover {
     pub fn new() -> (Takeover, Result<(), String>) {
         let folder = settings::folder();
         let mut t = Takeover { folder, held: None, guards: 0 };
-        let done = Settings::read(&t.folder).and_then(|s| if s.hide_taskbar { t.hide() } else { Ok(()) });
+        let done = Settings::look(&t.folder).and_then(|(s, wrong)| {
+            if s.hide_taskbar {
+                t.hide()?
+            }
+            wrong.map_or(Ok(()), Err)
+        });
         if t.held.is_none() {
             let back = taskbar::give_back(&Explorer, &t.note());
             return (t, done.and(back.map(|_| ())));
@@ -110,7 +115,7 @@ impl Takeover {
     }
 
     fn remember(&self, hide_taskbar: bool) -> Result<(), String> {
-        // A file that cannot be understood is written anew: what it said about the taskbar must not stay.
+        // A file that cannot be read is written anew: what it said about the taskbar must not stay.
         Settings { hide_taskbar, ..self.settings().unwrap_or_default() }.write(&self.folder)
     }
     /// The settings of the program, as they are in the file now.

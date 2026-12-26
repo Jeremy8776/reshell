@@ -62,6 +62,17 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - `reshell dock notes` shows these two and no others. That is remembered only when something is switched after that.
 - "Make a copy" puts the copy in the place of the original, or there would be two that look the same.
 
+## Reshell's own files
+
+`settings.toml`, `permissions.toml`, `places.toml`, `recent.txt` and `pinned.txt`, all in one folder (`store.rs` writes them).
+
+- **One mistake takes nothing else with it.** A wrong or unknown setting has its default, the others count. The person is told
+  the line at the start. So a file of a newer Reshell also works in an older one. The same holds for each answer about a skin (one that
+  makes no sense allows nothing, and the question comes again) and for each place of a panel.
+- **Reading never changes a file**, so a mistake can still be put right.
+- **Nothing is lost by writing.** Before Reshell writes over a file with a mistake in it, it keeps that one as
+  `settings.toml.broken`. A file that Windows does not let us read is not written over by switching something.
+
 ## Live reload
 
 - The rule "accept completely or change nothing" and the check for unchanged bytes follow `LiveFile` in

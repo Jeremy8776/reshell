@@ -7,6 +7,7 @@ use crate::app::App;
 use crate::events::{Event, Image, post};
 use crate::menu;
 use crate::settings;
+use crate::store;
 use reshell_skin::{Program, Record, Val};
 use smooth_compose::Bitmap;
 use std::collections::BTreeSet;
@@ -14,7 +15,6 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::*;
 use windows::Win32::UI::Shell::*;
-use windows::core::Result;
 
 /// The programs that were started last. Kept beside the settings, for this person only.
 const NAME: &str = "recent.txt";
@@ -120,11 +120,11 @@ fn in_order(mut all: Vec<Installed>, recent: &[String]) -> Vec<Installed> {
     all
 }
 
-fn installed() -> Result<Vec<Installed>> {
+fn installed() -> windows::core::Result<Vec<Installed>> {
     unsafe {
         let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
         let each: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
-        let text = |i: &IShellItem, what| -> Result<String> {
+        let text = |i: &IShellItem, what| -> windows::core::Result<String> {
             let t = i.GetDisplayName(what)?;
             let out = t.to_string().unwrap_or_default();
             CoTaskMemFree(Some(t.0 as _));
@@ -158,11 +158,9 @@ fn lines(file: &Path, most: usize) -> Vec<String> {
     text.lines().filter(|l| !l.is_empty()).take(most).map(String::from).collect()
 }
 
-fn write(place: &Path, name: &str, all: &[String]) -> std::io::Result<()> {
-    let new = place.join(name).with_extension("new");
-    std::fs::create_dir_all(place)?;
-    std::fs::write(&new, all.join("\n") + "\n")?;
-    std::fs::rename(&new, place.join(name))
+fn write(place: &Path, name: &str, all: &[String]) -> Result<(), String> {
+    // Any text is a list of lines.
+    store::write(place, name, &(all.join("\n") + "\n"), |_| true)
 }
 
 /// Only for the order of a list, so it does not matter when this fails.
@@ -175,7 +173,7 @@ fn remember(place: &Path, id: &str) {
 }
 
 /// Pin this one after the others, or take it off again.
-fn pin(place: &Path, id: &str) -> std::io::Result<()> {
+fn pin(place: &Path, id: &str) -> Result<(), String> {
     let mut all = pinned(place);
     let before = all.len();
     all.retain(|p| p != id);
@@ -204,7 +202,7 @@ impl App {
     pub fn pin_program(&mut self, id: u64) {
         let Some(p) = self.programs.all.iter().find(|p| p.number() == id) else { return };
         if let Err(e) = pin(&self.programs.place, &p.id) {
-            menu::tell(self.control.0, &format!("That cannot be remembered: {e}"));
+            menu::tell(self.control.0, &e);
         }
         self.programs.make_list();
         self.look_again(|n| n.programs);

@@ -1,6 +1,7 @@
 //! What a skin may do outside its own panels: start programs, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::settings::{self, quoted};
+use crate::store;
 use reshell_skin::{Asks, Control};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -103,21 +104,20 @@ fn launch(program: String) {
     });
 }
 
-/// A file that cannot be understood allows nothing.
+/// An answer that cannot be understood allows nothing, so the person is asked again. The others stay.
 fn answers(place: &Path) -> Result<Vec<Answer>, String> {
     let file = place.join(NAME);
-    match std::fs::read_to_string(&file) {
-        Ok(t) => parse(&t).ok_or_else(|| {
-            format!("{} has a mistake in it. Delete it, and Reshell asks again.", file.display())
-        }),
+    match std::fs::read(&file) {
+        Ok(t) => Ok(parse(&String::from_utf8_lossy(&t)).0),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
         Err(e) => Err(format!("{} cannot be read: {e}", file.display())),
     }
 }
 
-fn parse(text: &str) -> Option<Vec<Answer>> {
-    let all = toml::de::DeTable::parse(text).ok()?;
-    let Some(list) = all.get_ref().get("skin") else { return Some(vec![]) };
+/// The answers, and whether everything made sense.
+fn parse(text: &str) -> (Vec<Answer>, bool) {
+    let Ok(all) = toml::de::DeTable::parse(text) else { return (vec![], false) };
+    let Some(list) = all.get_ref().get("skin") else { return (vec![], true) };
     let one = |v: &toml::de::DeValue| {
         let t = v.as_table()?;
         let texts = |v: &toml::de::DeValue| -> Option<Vec<String>> {
@@ -138,7 +138,10 @@ fn parse(text: &str) -> Option<Vec<Answer>> {
             allowed: t.get("allowed")?.get_ref().as_bool()?,
         })
     };
-    list.get_ref().as_array()?.iter().map(|v| one(v.get_ref())).collect()
+    let Some(list) = list.get_ref().as_array() else { return (vec![], false) };
+    let good: Vec<Answer> = list.iter().filter_map(|v| one(v.get_ref())).collect();
+    let whole = good.len() == list.len();
+    (good, whole)
 }
 
 fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
@@ -156,11 +159,7 @@ fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
             a.allowed
         );
     }
-    let (file, new) = (place.join(NAME), place.join("permissions.new"));
-    std::fs::create_dir_all(place)
-        .and_then(|_| std::fs::write(&new, text))
-        .and_then(|_| std::fs::rename(&new, &file))
-        .map_err(|e| format!("{} cannot be written: {e}", file.display()))
+    store::write(place, NAME, &text, |old| parse(old).1)
 }
 
 #[cfg(test)]
@@ -196,10 +195,13 @@ mod tests {
             "[[skin]]\nfolder='a'\nprograms=[1]\nallowed=true",
             "[[skin]]\nfolder='a'\nprograms=[]\ncontrol=['all']\nallowed=true",
         ] {
-            assert_eq!(parse(text), None, "{text}");
+            assert_eq!(parse(text), (vec![], false), "{text}");
         }
-        assert_eq!(parse(""), Some(vec![]));
-        let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").unwrap();
+        assert_eq!(parse(""), (vec![], true));
+        // One that makes no sense takes no other with it.
+        let (good, whole) = parse("[[skin]]\nfolder='a'\n[[skin]]\nfolder='b'\nprograms=[]\nallowed=true");
+        assert_eq!((good.len(), &good[0].folder[..], whole), (1, "b", false));
+        let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").0;
         assert_eq!(
             old[0].asks,
             Asks { programs: vec!["b".into()], controls: vec![], launch: false, tray: false }

@@ -1,6 +1,7 @@
 //! Where the person has put panels by hand, so that they are there again after a restart. Kept beside the settings
 //! of the program: a skin file says where its author wants a panel, and dragging one does not change that.
 use crate::settings::quoted;
+use crate::store;
 use crate::watch::plain;
 use reshell_skin::Edge;
 use std::path::Path;
@@ -32,21 +33,21 @@ pub struct Kept {
 pub struct Places(Vec<Kept>);
 
 impl Places {
-    /// Without a file, or with one that makes no sense, everything is where its skin says.
+    /// A panel that is not in the file, or not in a way that makes sense, is where its skin says.
     pub fn read(folder: &Path) -> Places {
-        let text = std::fs::read_to_string(folder.join(NAME)).unwrap_or_default();
-        Places::parse(&text).unwrap_or_else(|| {
-            eprintln!(
-                "{} makes no sense, so all panels are where their skins say",
-                folder.join(NAME).display()
-            );
-            Places::default()
-        })
+        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
+        let (places, whole) = Places::parse(&String::from_utf8_lossy(&text));
+        if !whole {
+            let file = folder.join(NAME);
+            eprintln!("Not all of {} makes sense, so some panels are where their skins say", file.display());
+        }
+        places
     }
 
-    fn parse(text: &str) -> Option<Places> {
-        let all = toml::de::DeTable::parse(text).ok()?;
-        let Some(list) = all.get_ref().get("panel") else { return Some(Places::default()) };
+    /// The places, and whether everything made sense.
+    fn parse(text: &str) -> (Places, bool) {
+        let Ok(all) = toml::de::DeTable::parse(text) else { return (Places::default(), false) };
+        let Some(list) = all.get_ref().get("panel") else { return (Places::default(), true) };
         let one = |v: &toml::de::DeValue| {
             let t = v.as_table()?;
             let text = |n: &str| t.get(n)?.get_ref().as_str();
@@ -64,7 +65,10 @@ impl Places {
             let screen = u64::from_str_radix(text("screen")?, 16).ok()?;
             Some(Kept { skin: plain(Path::new(text("skin")?)), panel: text("name")?.into(), screen, at })
         };
-        list.get_ref().as_array()?.iter().map(|v| one(v.get_ref())).collect::<Option<_>>().map(Places)
+        let Some(list) = list.get_ref().as_array() else { return (Places::default(), false) };
+        let good: Vec<Kept> = list.iter().filter_map(|v| one(v.get_ref())).collect();
+        let whole = good.len() == list.len();
+        (Places(good), whole)
     }
 
     pub fn write(&self, folder: &Path) -> Result<(), String> {
@@ -80,11 +84,7 @@ impl Places {
                 At::Free(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\n"),
             };
         }
-        let (file, new) = (folder.join(NAME), folder.join("places.new"));
-        std::fs::create_dir_all(folder)
-            .and_then(|_| std::fs::write(&new, text))
-            .and_then(|_| std::fs::rename(&new, &file))
-            .map_err(|e| format!("{} cannot be written: {e}", file.display()))
+        store::write(folder, NAME, &text, |old| Places::parse(old).1)
     }
 
     /// The panels of this skin, each with a number that is higher the later it was dragged.
@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn a_broken_file_is_no_file() {
+    fn a_broken_place_is_no_place() {
         for text in [
             "x",
             "panel = 1",
@@ -150,8 +150,11 @@ mod tests {
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nedge='up'\nalong='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='no'\nx='1'\ny='1'",
         ] {
-            assert_eq!(Places::parse(text), None, "{text}");
+            assert_eq!(Places::parse(text), (Places::default(), false), "{text}");
         }
-        assert_eq!(Places::parse(""), Some(Places::default()));
+        assert_eq!(Places::parse(""), (Places::default(), true));
+        let good = "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\n";
+        let (places, whole) = Places::parse(&format!("[[panel]]\nskin='c'\n{good}"));
+        assert_eq!((places.0.len(), whole), (1, false));
     }
 }
