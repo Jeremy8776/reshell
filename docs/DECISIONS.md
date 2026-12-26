@@ -196,6 +196,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   With a moving mouse over the panels it was up to 60. About 45 MB of memory.
 - **After the launcher was open** nothing is left running, but Windows keeps parts of its own that read the list of
   programs and their icons: 32 MB of the program's own memory instead of 9.
+- **Volume and brightness**, on 26/12/2026 with the `quick` skin, compared with what Windows itself says. Pulls and the
+  wheel gave the same number in the panel, in Windows and on both BenQ EW2440L screens. The MSI MAG272CQR, the main
+  screen here, refuses the question about brightness (error 0xC0262589) and answered once in about 250 tries. So
+  Reshell leaves it alone, and the panel shows the brightness of the next screen.
 - `SetTimer` goes off again and again until it is stopped. Forgetting that cost 2.7 ms for each second after a panel
   had closed. When idle use goes up, count the messages first.
 
@@ -212,6 +216,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 ## Known limits
 
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
+- Screens with a different brightness all get the same one with the first pull. The panel shows only one of them. When
+  someone uses the buttons of a screen, an open panel does not see it until it is opened again.
 - The brightness of built-in laptop screens cannot be read or set yet: they have another way than DDC/CI.
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
 - Only a panel with `keys = true` can be used with the keyboard, and it has to be opened first.

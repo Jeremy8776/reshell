@@ -380,8 +380,9 @@ when."not wifi" = { opacity = 0.5 }
 | `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications` |
 
 - Showing a value needs no permission.
-- `brightness` shows the one of the main screen and sets it on every screen that listens. Screens do that over their
-  cable. Some do not, and the built-in screen of a laptop does not yet.
+- `brightness` shows the one of the main screen, or of the first other screen that answers when the main one does not. It
+  sets every screen that answers to the same level. Screens do that over their cable. Some do not, and the built-in
+  screen of a laptop does not yet.
 - What the computer does not have, or does not say, shows as a dash. `wifi >= 0` is true when there is Wi-Fi, on or off.
 - Turning the volume up ends muting. Switching things on and off and opening pages works 5 times in 10 seconds at most.
 
@@ -392,7 +393,7 @@ when."not wifi" = { opacity = 0.5 }
 | `{cpu}`, `{memory}` | Processor load and memory in use, in per cent |
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
 | `{volume}`, `{muted}` | Volume in per cent, and whether the sound is off |
-| `{brightness}` | Brightness of the main screen in per cent |
+| `{brightness}` | Brightness in per cent, of the main screen if it answers |
 | `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none" |
 | `{wifi}`, `{bluetooth}` | Whether it is switched on |
 | `{time:HH:mm}` | The time or date in a format of your choice |

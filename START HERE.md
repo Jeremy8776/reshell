@@ -79,10 +79,13 @@ And two quick ones, with any setting:
   sight. A click opens the control panel, a right click the menu.
 - "Hide the Windows taskbar" in the control panel. It leads to the same question as before.
 - The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
+- The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
+- Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
 back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click
-beside an open panel, dragging a widget to every screen, and marking text with the mouse.
+beside an open panel, dragging a widget to every screen, marking text with the mouse, and the volume and brightness
+sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
 
 ## Known limits
 

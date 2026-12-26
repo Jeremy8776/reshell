@@ -114,7 +114,8 @@ pub struct Node {
     pub to: Option<(Look, Motion)>,
     /// A highlight that is not needed now. When it comes back it appears in place instead of travelling.
     pub resting: bool,
-    /// Where it can be touched, on the screen, before the panel's own `x` and `y`.
+    /// Where it can be touched, on the screen, before the panel's own `x` and `y`. Along this a slider goes
+    /// from 0 to 1. Its knob has one of its own. Empty for the rest that belongs to a part.
     pub touch: Rect,
     pub says: Option<(Role, String)>,
     /// It scrolls: how far it has gone, and how far it can go. What is outside of it cannot be seen.
@@ -158,7 +159,11 @@ impl Node {
             return None;
         }
         let kid = self.kids.iter().rev().find_map(|k| k.under(x, y));
-        kid.or_else(|| Some(self).filter(|n| n.part.is_some() && n.touch.contains(x, y)))
+        kid.or_else(|| Some(self).filter(|n| n.part.is_some() && n.touched(x, y)))
+    }
+    /// On itself, or on the knob that belongs to it.
+    fn touched(&self, x: f32, y: f32) -> bool {
+        self.touch.contains(x, y) || self.kids.iter().any(|k| k.part.is_none() && k.touch.contains(x, y))
     }
 }
 
@@ -179,7 +184,8 @@ impl Scene {
                 let r = n.touch.offset(l.x, l.y);
                 let outside =
                     r.x < both.x || r.y < both.y || r.right() > both.right() || r.bottom() > both.bottom();
-                if n.part.is_some() && n.look.opacity > 0.0 && outside {
+                let felt = n.part.is_some() || n.touch.w > 0.0;
+                if felt && n.look.opacity > 0.0 && outside {
                     out.push((r, 0.0));
                 }
             });

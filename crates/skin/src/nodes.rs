@@ -194,7 +194,10 @@ impl Nodes<'_, '_> {
                 let d = p.knob.unwrap_or(16.0);
                 let look = Look { top: fill, bottom: fill, radius: d / 2.0, ..still(n.look) };
                 let r = rect(v * w - d / 2.0, (h - d) / 2.0, d, d);
-                n.kids.push(plain(format!("{}/~knob", k.key), r, look, n.motion));
+                // Half of it hangs over the end of the slider at 0 and at 1.
+                let t = n.touch;
+                let touch = rect(t.x + v * t.w - d / 2.0, t.cy() - d / 2.0, d, d);
+                n.kids.push(Node { touch, ..plain(format!("{}/~knob", k.key), r, look, n.motion) });
             }
             Kind::Field(name) => {
                 // The hint is fainter than something typed.

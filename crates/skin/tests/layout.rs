@@ -239,3 +239,20 @@ fn a_slider_shows_its_value_where_the_mouse_would_set_it() {
     let knob = n.kids.iter().find(|k| k.key.ends_with("~knob")).unwrap().rect;
     assert_eq!((n.rect.w, n.touch.w, knob.cx()), (154.0, 154.0, 77.0));
 }
+
+#[test]
+fn all_of_the_knob_can_be_taken_at_both_ends() {
+    let part = "[part.s]\ntype='slider'\nvalue='my.v'\nwidth=100\nheight=10\nknob=20\n[part.t]\ntext='x'\n";
+    // In the middle of a panel, and hanging out of one without padding.
+    for more in ["padding=5\ngap=12\ncontent=['t','s','t']", "padding=0\nclip=false\ncontent=['s']"] {
+        for (v, side) in [(0.0, -1.0), (1.0, 1.0)] {
+            let d = Desk::new(&format!("[panel.b]\nplace='bottom'\nmargin=20\n{more}\n[my]\nv={v}\n{part}"));
+            let (s, n) = (d.scene("b"), d.node("b@7/s"));
+            let end = if v > 0.0 { n.touch.right() } else { n.touch.x };
+            let at = |away: f32| s.hit(end + side * away, n.touch.cy()).map(|n| n.key.clone());
+            assert_eq!(at(9.0).as_deref(), Some("b@7/s"), "{more} at {v}");
+            assert_ne!(at(11.0).as_deref(), Some("b@7/s"), "{more} at {v}: beside the knob");
+            assert_eq!(n.touch.w, 100.0, "the way from 0 to 1 stays as long as it looks");
+        }
+    }
+}
