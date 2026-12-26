@@ -98,7 +98,10 @@ These need Jeremy, each with hiding switched on and again with it off:
 - Sleep and wake. The clock should be right at once.
 - Sign out and in while hiding. The taskbar should be back.
 
-And two quick ones, with any setting:
+- Hide and show the taskbar again, quit, and end Reshell with "End process tree" in Task Manager. Hiding now works on a thread
+  of its own, and so far only with a stand-in for the taskbar.
+
+And quick ones, with any setting:
 
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in

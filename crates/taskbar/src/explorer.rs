@@ -16,8 +16,13 @@ pub(crate) fn message(window: HWND) -> APPBARDATA {
 }
 
 impl Explorer {
-    /// The window of the main taskbar. Another number means that Explorer was restarted.
-    pub fn window(&self) -> Option<isize> {
+    fn state(&self) -> u32 {
+        unsafe { SHAppBarMessage(ABM_GETSTATE, &mut message(HWND::default())) as u32 }
+    }
+}
+
+impl Taskbar for Explorer {
+    fn window(&self) -> Option<isize> {
         let mut last = None;
         loop {
             let h = unsafe { FindWindowExW(None, last, w!("Shell_TrayWnd"), None) }.ok()?;
@@ -28,15 +33,6 @@ impl Explorer {
             }
             last = Some(h);
         }
-    }
-    fn state(&self) -> u32 {
-        unsafe { SHAppBarMessage(ABM_GETSTATE, &mut message(HWND::default())) as u32 }
-    }
-}
-
-impl Taskbar for Explorer {
-    fn present(&self) -> bool {
-        self.window().is_some()
     }
     fn auto_hide(&self) -> bool {
         self.state() & ABS_AUTOHIDE != 0

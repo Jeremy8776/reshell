@@ -177,6 +177,10 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
   reach when nothing of ours is left. It uses one documented call, which may also look less suspicious to
   Defender.
 - **The guard waits on a pipe**, not on a process number. Windows closes the pipe however Reshell ends.
+- **The guard has no parent.** A process in between starts it and ends. Naming another program such as Explorer as its parent would
+  do the same, but harmful programs do that to hide, so Defender might object.
+- **One thread asks Explorer**, and nobody waits for it without an end. See
+  [the recovery page](TASKBAR-RECOVERY.md#when-explorer-hangs).
 - **Room comes from Windows' application bars.** Measured: Windows gives the room back as soon as the process
   that holds it is ended by force.
 - **Reserved room** is the bar with its margin on both sides, and never more than a quarter of the screen.

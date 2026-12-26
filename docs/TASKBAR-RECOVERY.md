@@ -41,10 +41,23 @@ What is left is the setting itself. Four layers look after it. Each works withou
 2. **A guard gives it back** when Reshell crashes or is ended by force. The guard is a second process that
    sleeps on a pipe. Windows closes the pipe when Reshell is gone, whatever the reason. Nothing is hidden
    until the guard reports that it is waiting. If the guard stops, a new one is started; if that fails, the
-   taskbar is given back.
+   taskbar is given back. The guard is started by a process in between, which ends at once. So "End process tree" on Reshell
+   does not reach it. When Explorer is away, it tries for ten minutes, and lets a new Reshell start meanwhile.
 3. **The next start gives it back.** Before the setting is changed, a note is written to disk. A start that
    finds a note knows that the setting was ours, and does not mistake it for the person's own choice.
 4. **The person gives it back** with number 3 or 4 of the list at the top.
+
+## When Explorer hangs
+
+Everything about the taskbar is a question to Explorer, and a hung Explorer does not answer. So all of it happens on one
+thread (`keeper.rs`), and the rest of Reshell never waits for it without an end:
+
+- An order gets 0.3 seconds. Explorer usually needs a few thousandths of one. After that Reshell goes on, the panels stay where
+  they are, and the answer comes later as news. While one order is late, the next ones are not waited for at all.
+- At the start and when quitting it is 3 seconds. If Explorer has still not answered when Reshell ends, the guard goes on.
+- When giving the taskbar back fails, the guard stays, so it goes on trying once Reshell has ended.
+- At the end of the session it is 4 seconds, because Windows ends every program after 5.
+- While it waits, Reshell still answers what Explorer asks its windows. Otherwise both could wait for each other.
 
 ## Other rules
 
@@ -105,7 +118,8 @@ taskbar and the key are safe then, as above.
 ## Tested on 26/12/2026
 
 First with a stand-in for the taskbar: 11 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
-run with `cargo test`. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
+run with `cargo test`. Six more came with the thread of its own and the guard outside the process tree: Explorer hangs while Reshell runs
+and while it quits, "End process tree", giving back fails, someone else switches hiding off, and a new start while Explorer is away. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
 
 | Case | Result |
 |---|---|
@@ -133,6 +147,9 @@ Hiding costs nothing while idle: in 15 seconds the guard used no measurable proc
 
 Not tested: a real quarantine by Defender (imitated by ending both processes and deleting the file), and a real
 sign-out or power cut.
+
+The thread of its own and the guard outside the process tree are newer than this table. With the real taskbar they still have
+to be tried. Only this was: Windows takes orders about room at a screen edge from another thread than that of the window.
 
 ## Known limits
 

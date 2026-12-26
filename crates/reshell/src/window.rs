@@ -9,6 +9,7 @@
 use crate::events::{Event, Mouse, post};
 use crate::{clicks, uia};
 use reshell_skin::Layer;
+use reshell_taskbar::BAR_NEWS;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -27,9 +28,7 @@ const INPUT: PCWSTR = w!("Reshell.Input");
 const NEWS: PCWSTR = w!("Reshell.News");
 const COVER: PCWSTR = w!("Reshell.Cover");
 
-/// The message in which Windows sends news about bars at the screen edges.
-pub const BAR_NEWS: u32 = WM_APP + 1;
-/// The one about our icon in the notification area.
+/// The message about our icon in the notification area. The number before it is [`BAR_NEWS`].
 pub const TRAY_NEWS: u32 = WM_APP + 2;
 
 /// Another Reshell was started and found this one running.

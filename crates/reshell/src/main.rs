@@ -69,6 +69,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         Ok(Todo::Guard) => takeover::guard(),
+        Ok(Todo::GuardWaits) => takeover::guard_waits(),
         Ok(Todo::Restore) => takeover::restore().map(|_| println!("The Windows taskbar is back.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
         Ok(Todo::Show { skins, panel }) => which(&skins).and_then(|f| show(f, !skins.is_empty(), panel)),
@@ -155,7 +156,9 @@ fn only_one() -> Result<Owned<HANDLE>, String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err("Reshell is already running. Click its icon beside the clock to quit it first.".into())
+    Err("Reshell is already running, or an earlier one is just giving the Windows taskbar back. Quit it with its \
+         icon beside the clock, or try again in a moment."
+        .into())
 }
 
 fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {

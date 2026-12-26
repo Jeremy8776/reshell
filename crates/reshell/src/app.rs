@@ -126,7 +126,8 @@ impl App {
     /// `files` are the skins that are on, the first one first.
     pub fn new(files: Vec<PathBuf>, fallback: Skin) -> Result<App> {
         window::register()?;
-        let (takeover, taken) = Takeover::new();
+        let failed = |e: String| windows::core::Error::new(windows::Win32::Foundation::E_FAIL, e);
+        let (takeover, wrong) = Takeover::new().map_err(failed)?;
         let control = window::control_window()?;
         let mut app = App {
             desk: Desk::new(PathBuf::new(), fallback.clone(), 0),
@@ -175,7 +176,6 @@ impl App {
         };
         app.look_at_windows();
         app.focus();
-        // A mistake in the settings is in `taken`.
         let settings = app.takeover.settings().unwrap_or_default();
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         for file in files {
@@ -189,7 +189,7 @@ impl App {
         } else {
             app.rest.remove(0)
         };
-        if let Err(problem) = taken {
+        if let Some(problem) = wrong {
             menu::tell(app.control.0, &problem);
         }
         Ok(app)
@@ -272,9 +272,10 @@ impl App {
                 self.tray.add();
                 self.timer(EXPLORER, 1000);
             }
-            Event::GuardGone(number) => {
-                let done = self.takeover.guard_gone(number);
-                self.taskbar_changed(done)?;
+            Event::Taskbar => {
+                if let Some(done) = self.takeover.news() {
+                    self.taskbar_changed(done)?;
+                }
             }
         }
         Ok(())
@@ -297,13 +298,11 @@ impl App {
             }
             SETTINGS => {
                 self.stop(SETTINGS);
-                let still = self.takeover.check();
-                self.taskbar_changed(still.map(|_| ()))?;
+                self.check_taskbar()?;
             }
             EXPLORER => {
                 self.stop(EXPLORER);
-                let done = self.takeover.check();
-                self.taskbar_changed(done.map(|_| ()))?;
+                self.check_taskbar()?;
             }
             OWN_WAKE => self.aside(App::wake)?,
             EDITED | SWING => self.editor_tick(id)?,
@@ -420,11 +419,20 @@ impl App {
     /// Hiding asks first, every time.
     pub fn hide_taskbar(&mut self, on: bool) -> Result<()> {
         if !on || menu::sure_to_hide(self.control.0) {
-            let done = self.takeover.switch(on);
+            self.takeover.switch(on);
+            let done = self.takeover.news().unwrap_or(Ok(()));
             self.taskbar_changed(done)?;
         }
         Ok(())
     }
+
+    /// Screens, room or the taskbar itself may be different.
+    fn check_taskbar(&mut self) -> Result<()> {
+        self.takeover.check();
+        let done = self.takeover.news().unwrap_or(Ok(()));
+        self.taskbar_changed(done)
+    }
+
     pub fn quit_now(&mut self) {
         self.quit = true;
     }

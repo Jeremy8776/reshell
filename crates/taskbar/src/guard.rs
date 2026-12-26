@@ -2,6 +2,8 @@
 //!
 //! It waits on a pipe that only the first process holds open. Windows closes it however that process
 //! ends, so there is nothing to poll and no process number that could be mistaken for another.
+//!
+//! The guard is not a child of the first process: a process in between starts it and ends at once.
 use crate::{Note, Taskbar, give_back};
 use std::io::{BufRead, BufReader, Read};
 use std::os::windows::process::CommandExt;
@@ -15,20 +17,22 @@ const START: Duration = Duration::from_secs(10);
 /// How long the name of a program that has just ended may still be taken.
 const ENDING: Duration = Duration::from_secs(2);
 /// Explorer may be restarting, or be slow to come back.
-const PATIENCE: Duration = Duration::from_secs(120);
+const PATIENCE: Duration = Duration::from_secs(600);
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
 
 /// Keeps the guard waiting. When this is dropped, the guard finishes its work and ends.
 pub struct Guard {
-    child: Child,
+    /// The process that has started the guard. Its pipe is the one that counts.
+    _first: Child,
+    id: u32,
     started: Instant,
 }
 
 impl Guard {
     /// Returns once the guard is waiting. `gone` is called when it ends, from another thread.
-    /// `command` has to run [`wait_and_give_back`].
+    /// `command` has to run [`step_out`], or [`wait_and_give_back`] itself.
     pub fn start(
         mut command: impl FnMut() -> Command,
         gone: impl FnOnce() + Send + 'static,
@@ -47,50 +51,67 @@ impl Guard {
         let listen = move || {
             let mut out = BufReader::new(out);
             let mut line = String::new();
-            let ready = out.read_line(&mut line).is_ok() && line.trim() == READY;
-            if tx.send(ready).is_ok() && ready {
+            let _ = out.read_line(&mut line);
+            let id = line.trim().strip_prefix(READY).and_then(|n| n.trim().parse::<u32>().ok());
+            if tx.send(id).is_ok() && id.is_some() {
                 // Nothing more is ever written, so this returns when the guard ends.
                 let _ = out.read(&mut [0]);
                 gone();
             }
         };
         let listening = std::thread::Builder::new().name("guard".into()).spawn(listen);
-        if listening.is_ok() && rx.recv_timeout(START) == Ok(true) {
-            return Ok(Guard { child, started: Instant::now() });
+        if listening.is_ok()
+            && let Ok(Some(id)) = rx.recv_timeout(START)
+        {
+            return Ok(Guard { _first: child, id, started: Instant::now() });
         }
         let _ = child.kill();
         Err("The guard did not report that it is waiting".into())
     }
 
     pub fn id(&self) -> u32 {
-        self.child.id()
+        self.id
     }
     pub fn age(&self) -> Duration {
         self.started.elapsed()
     }
 }
 
+/// The first step of a guard: start the one that does the work, which `command` has to be, and end. So the guard has
+/// no parent any more, and whoever ends Reshell with all processes below it does not find the guard.
+/// It gets the pipes that Reshell gave to this process.
+pub fn step_out(mut command: Command) -> Result<(), String> {
+    command.stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::null());
+    let started = command.creation_flags(CREATE_NO_WINDOW).spawn();
+    started.map(|_| ()).map_err(|e| format!("The guard cannot be started: {e}"))
+}
+
 /// The work of the guard. `claim` gives `None` while another Reshell is running: that one has read the
-/// note and looks after the taskbar now. The claim is held until the taskbar is back.
+/// note and looks after the taskbar now. Between two tries the claim is free, so that a new Reshell can start.
 pub fn wait_and_give_back<T>(
     bar: &impl Taskbar,
     note: &Note,
     claim: impl Fn() -> Option<T>,
 ) -> Result<bool, String> {
-    println!("{READY}");
+    println!("{READY} {}", std::process::id());
     let _ = std::io::stdin().read_to_end(&mut vec![]);
     let ended = Instant::now();
-    let _claimed = loop {
-        match claim() {
-            Some(c) => break c,
-            None if ended.elapsed() > ENDING => return Ok(false),
-            None => std::thread::sleep(Duration::from_millis(50)),
-        }
-    };
     loop {
-        match give_back(bar, note) {
-            Err(_) if ended.elapsed() < PATIENCE => std::thread::sleep(Duration::from_millis(500)),
-            done => return done,
+        let done = match claim() {
+            // Held until this try is over.
+            Some(_claimed) => match give_back(bar, note) {
+                Err(e) => Err(e),
+                done => return done,
+            },
+            None if ended.elapsed() > ENDING => return Ok(false),
+            None => {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
+        };
+        if ended.elapsed() > PATIENCE {
+            return done;
         }
+        std::thread::sleep(Duration::from_millis(500));
     }
 }

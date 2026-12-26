@@ -5,20 +5,28 @@
 //!   is never hidden, moved or restyled, so it stays within reach when every process of ours is gone.
 //! - A note is on disk before that setting is changed, and until it has been changed back.
 //! - Nothing is hidden before a guard is waiting for our end.
+//! - Nobody but the thread in `keeper` and the guard waits for Explorer.
 mod explorer;
 mod guard;
 mod hold;
+mod keeper;
 mod room;
+mod wait;
 
 pub use explorer::Explorer;
-pub use guard::{Guard, wait_and_give_back};
+pub use guard::{Guard, step_out, wait_and_give_back};
 pub use hold::{Hidden, Note, give_back, hide, show};
-pub use room::{Edge, Room, thickness};
+pub use keeper::{Keeper, Kept, News, State, Want, within};
+pub use room::{BAR_NEWS, Edge, thickness};
 
 /// The taskbar as far as we touch it. Tests use a stand-in.
 pub trait Taskbar {
     /// False while Explorer is not running.
-    fn present(&self) -> bool;
+    fn present(&self) -> bool {
+        self.window().is_some()
+    }
+    /// The window of the main taskbar. Another number means that Explorer was restarted.
+    fn window(&self) -> Option<isize>;
     /// Windows' setting to hide the taskbar automatically.
     fn auto_hide(&self) -> bool;
     fn set_auto_hide(&self, on: bool);

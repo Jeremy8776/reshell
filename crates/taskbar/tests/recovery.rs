@@ -22,19 +22,32 @@ impl StandIn {
     fn take(&self, name: &str) {
         fs::remove_file(self.0.join(name)).unwrap();
     }
+    /// Explorer hangs for as long as the file `hung` is there, and so does everyone who asks it something.
+    fn answers(&self) {
+        while self.has("hung") {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    /// Reshell's way to everything, with a guard as it really is.
+    fn keeper(&self) -> Keeper {
+        let (bar, folder) = (StandIn(self.0.clone()), self.0.clone());
+        Keeper::start(bar, self.note(), move || play("guard", &folder), || {}).unwrap()
+    }
     fn note(&self) -> Note {
         Note(self.0.join("data").join("note.txt"))
     }
 }
 
 impl Taskbar for StandIn {
-    fn present(&self) -> bool {
-        !self.has("absent")
+    fn window(&self) -> Option<isize> {
+        (!self.has("absent")).then_some(1)
     }
     fn auto_hide(&self) -> bool {
+        self.answers();
         self.present() && self.has("hidden")
     }
     fn set_auto_hide(&self, on: bool) {
+        self.answers();
         if self.has("stubborn") {
             return;
         }
@@ -63,6 +76,16 @@ fn reshell(bar: StandIn, end: &str) {
         "exits" => std::process::exit(3),
         _ => std::thread::sleep(Duration::from_secs(60)),
     }
+}
+
+/// Reshell with its keeper, which quits while Explorer hangs.
+fn quits_hung(bar: StandIn) {
+    let mut k = bar.keeper();
+    k.begin(true);
+    assert!(k.state().on);
+    println!("0");
+    bar.put("hung");
+    drop(k);
 }
 
 /// Starts Reshell and returns when it has hidden the stand-in, with the process number of its guard.
@@ -121,6 +144,87 @@ fn is_ended_together_with_its_guard(bar: StandIn) {
     assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByUs));
     assert_eq!(give_back(&bar, &bar.note()), Ok(true));
     is_back(&bar);
+}
+
+fn is_ended_with_every_process_below_it(bar: StandIn) {
+    let (mut c, guard) = start(&bar, "waits");
+    let done = Command::new("taskkill").args(["/f", "/t", "/pid", &c.id().to_string()]).output().unwrap();
+    let said = String::from_utf8_lossy(&done.stdout);
+    assert!(done.status.success() && !said.contains(&guard), "{said}");
+    c.wait().unwrap();
+    is_back(&bar);
+}
+
+fn goes_on_while_explorer_hangs(bar: StandIn) {
+    let mut k = bar.keeper();
+    k.begin(true);
+    assert!(k.state().on && bar.has("hidden") && bar.note().exists());
+    bar.put("hung");
+    let begin = Instant::now();
+    (0..20).for_each(|_| k.check());
+    // Only the first of them waits, and not for long.
+    assert!(begin.elapsed() < Duration::from_secs(1), "{:?}", begin.elapsed());
+    k.show();
+    assert!(k.state().on, "nobody has said that it worked");
+    bar.take("hung");
+    soon("the order is done", || !k.state().on);
+    assert_eq!(k.news(), Some(News { remember: Some(false), problem: None }));
+    is_back(&bar);
+}
+
+fn quits_while_explorer_hangs(bar: StandIn) {
+    let begin = Instant::now();
+    let (mut c, _) = start(&bar, "quits hung");
+    c.wait().unwrap();
+    assert!(begin.elapsed() < Duration::from_secs(7), "{:?}", begin.elapsed());
+    assert!(bar.has("hidden") && bar.note().exists());
+    // The guard goes on trying.
+    bar.take("hung");
+    is_back(&bar);
+}
+
+fn sees_someone_else_switch_hiding_off(bar: StandIn) {
+    let mut k = bar.keeper();
+    k.hide();
+    soon("hidden", || k.state().on);
+    assert_eq!(k.news(), Some(News { remember: Some(true), problem: None }));
+    k.check();
+    assert_eq!((k.state().on, k.news()), (true, None));
+    bar.take("hidden");
+    k.check();
+    assert_eq!((k.state().on, k.news()), (false, Some(News { remember: Some(false), problem: None })));
+    assert!(!bar.note().exists());
+}
+
+fn keeps_a_guard_when_giving_back_fails(bar: StandIn) {
+    let mut k = bar.keeper();
+    k.begin(true);
+    bar.put("absent");
+    k.show();
+    assert!(k.news().unwrap().problem.is_some() && bar.note().exists());
+    drop(k);
+    bar.take("absent");
+    // This process goes on, so its guard still waits, and the next start repairs it.
+    assert!(bar.has("hidden") && bar.note().exists());
+    let mut k = bar.keeper();
+    k.begin(false);
+    is_back(&bar);
+}
+
+fn lets_a_new_start_through_while_explorer_is_away(bar: StandIn) {
+    let (mut c, guard) = start(&bar, "waits");
+    bar.put("absent");
+    c.kill().unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    // The new one has the claim now. The guard sees that at its next try and leaves the rest to it.
+    bar.put("claimed");
+    let gone = || {
+        let found = Command::new("tasklist").args(["/fi", &format!("pid eq {guard}")]).output().unwrap();
+        !String::from_utf8_lossy(&found.stdout).contains(&guard)
+    };
+    soon("the guard ends", gone);
+    bar.take("absent");
+    assert!(bar.has("hidden") && bar.note().exists());
 }
 
 fn ends_while_explorer_is_away(bar: StandIn) {
@@ -186,11 +290,13 @@ fn main() {
     if let [part, folder] = &args[..] {
         let bar = StandIn(folder.into());
         match part.as_str() {
-            "guard" => {
+            "guard" => step_out(play("guard outside", &bar.0)).unwrap(),
+            "guard outside" => {
                 let claim = || (!bar.has("claimed")).then_some(());
                 wait_and_give_back(&bar, &bar.note(), claim).unwrap();
             }
             "nothing" => {}
+            "quits hung" => quits_hung(bar),
             end => reshell(bar, end),
         }
         return;
@@ -202,6 +308,9 @@ fn main() {
         quits crashes is_ended_by_force is_ended_together_with_its_guard ends_while_explorer_is_away
         is_replaced_by_a_new_start loses_its_guard cannot_start_a_guard finds_automatic_hiding_on
         is_refused_by_windows cannot_write_its_note
+        is_ended_with_every_process_below_it goes_on_while_explorer_hangs quits_while_explorer_hangs
+        sees_someone_else_switch_hiding_off keeps_a_guard_when_giving_back_fails
+        lets_a_new_start_through_while_explorer_is_away
     ];
     let root = std::env::temp_dir().join(format!("reshell-recovery-{}", std::process::id()));
     println!("\nReshell ...");

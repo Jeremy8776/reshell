@@ -5,6 +5,10 @@
 use crate::explorer::message;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::WM_APP;
+
+/// The message in which Windows sends news about bars at the screen edges.
+pub const BAR_NEWS: u32 = WM_APP + 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edge {
@@ -15,27 +19,25 @@ pub enum Edge {
 }
 
 pub struct Room {
-    window: HWND,
-    edge: Edge,
-    thick: i32,
-    screen: RECT,
+    /// As a number, because it lives on another thread than the room.
+    window: isize,
     /// What Windows gave us.
     strip: RECT,
 }
 
 impl Room {
-    /// `window` must live as long as the room. News about bars arrives there as message `news`.
-    pub fn new(window: HWND, news: u32) -> Option<Room> {
+    /// `window` must live as long as the room. News about bars arrives there as [`BAR_NEWS`].
+    pub fn new(window: HWND) -> Option<Room> {
         let mut m = message(window);
-        m.uCallbackMessage = news;
+        m.uCallbackMessage = BAR_NEWS;
         let done = unsafe { SHAppBarMessage(ABM_NEW, &mut m) } != 0;
         let none = RECT::default();
-        done.then_some(Room { window, edge: Edge::Bottom, thick: 0, screen: none, strip: none })
+        done.then_some(Room { window: window.0 as isize, strip: none })
     }
 
     /// Ask for a strip along the edge. Windows may put it further in, when another bar lies there.
     pub fn keep(&mut self, screen: RECT, edge: Edge, thick: i32) {
-        let mut m = message(self.window);
+        let mut m = message(HWND(self.window as _));
         m.uEdge = match edge {
             Edge::Left => ABE_LEFT,
             Edge::Top => ABE_TOP,
@@ -49,22 +51,17 @@ impl Room {
             m.rc = strip(m.rc, edge, thick);
             SHAppBarMessage(ABM_SETPOS, &mut m);
         }
-        (self.edge, self.thick, self.screen, self.strip) = (edge, thick, screen, m.rc);
+        self.strip = m.rc;
     }
 
-    pub fn is(&self, screen: RECT, edge: Edge, thick: i32) -> bool {
-        (self.screen, self.edge, self.thick) == (screen, edge, thick)
-    }
-
-    /// The part of the screen for the bar: what Windows calls usable, and the strip that is ours.
-    pub fn with(&self, usable: RECT) -> RECT {
-        joined(usable, self.strip, self.edge)
+    pub fn strip(&self) -> RECT {
+        self.strip
     }
 }
 
 impl Drop for Room {
     fn drop(&mut self) {
-        unsafe { SHAppBarMessage(ABM_REMOVE, &mut message(self.window)) };
+        unsafe { SHAppBarMessage(ABM_REMOVE, &mut message(HWND(self.window as _))) };
     }
 }
 
@@ -77,7 +74,8 @@ fn strip(r: RECT, edge: Edge, thick: i32) -> RECT {
     }
 }
 
-fn joined(usable: RECT, ours: RECT, edge: Edge) -> RECT {
+/// The usable part of a screen together with a strip of ours at this edge of it.
+pub fn joined(usable: RECT, ours: RECT, edge: Edge) -> RECT {
     match edge {
         Edge::Left => RECT { left: usable.left.min(ours.left), ..usable },
         Edge::Top => RECT { top: usable.top.min(ours.top), ..usable },

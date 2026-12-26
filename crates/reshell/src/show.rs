@@ -215,6 +215,7 @@ impl App {
     /// Show the panels where they belong now, and say what went wrong.
     pub fn taskbar_changed(&mut self, done: std::result::Result<(), String>) -> Result<()> {
         self.look_at_screens()?;
+        self.news_for_panel = true;
         if let Err(problem) = done {
             menu::tell(self.control.0, &problem);
         }

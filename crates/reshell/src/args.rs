@@ -24,8 +24,9 @@ pub enum Todo {
     },
     Check(String),
     Restore,
-    /// Started by Reshell itself, never by a person.
+    /// Two that Reshell itself starts, never a person: the guard, and the step before it.
     Guard,
+    GuardWaits,
     Help,
 }
 
@@ -38,6 +39,7 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
             "--guard" => return Ok(Todo::Guard),
+            "--guard-waits" => return Ok(Todo::GuardWaits),
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),
             _ => skins.push(a),
         }
