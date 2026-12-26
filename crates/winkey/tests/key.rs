@@ -19,10 +19,12 @@ use windows::Win32::Foundation::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// Unassigned, all three.
+/// Unassigned, all of them.
 const KEY: u16 = 0x97;
 const OTHER: u16 = 0x98;
 const NEUTRAL: u16 = 0x99;
+/// Sent after a release. When it arrives, so has the release.
+const MARK: u16 = 0x9a;
 const KEYS: Keys = Keys { taken: &[KEY], neutral: NEUTRAL, with: HOT_KEY_MODIFIERS(0) };
 
 windows::core::link!("ntdll.dll" "system" fn NtSuspendProcess(process: HANDLE) -> i32);
@@ -88,18 +90,18 @@ impl Drop for Program {
     }
 }
 
-// Windows, or rather what reaches it: another hook that was there first, so it hears the keys last.
+// The neutral key is heard by another hook, which was there first, so it hears the keys last. The key itself is
+// a hotkey here, because that comes when Windows is done with all hooks: when one does not answer, Windows goes on
+// without those that come after it, so without ours as well. `GetAsyncKeyState` changes before the hooks are asked.
 
 static NEUTRALS: AtomicUsize = AtomicUsize::new(0);
-static RELEASES: AtomicUsize = AtomicUsize::new(0);
+static ARRIVED: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
 
 extern "system" fn listen(code: i32, what: WPARAM, about: LPARAM) -> LRESULT {
     let k = unsafe { &*(about.0 as *const KBDLLHOOKSTRUCT) };
     if code == HC_ACTION as i32 && what.0 as u32 == WM_KEYUP {
-        match k.vkCode as u16 {
-            NEUTRAL => _ = NEUTRALS.fetch_add(1, SeqCst),
-            KEY => _ = RELEASES.fetch_add(1, SeqCst),
-            _ => {}
+        if k.vkCode as u16 == NEUTRAL {
+            NEUTRALS.fetch_add(1, SeqCst);
         }
     }
     unsafe { CallNextHookEx(None, code, what, about) }
@@ -109,9 +111,16 @@ fn windows_listens() {
     let (tx, rx) = channel();
     std::thread::spawn(move || unsafe {
         SetWindowsHookExW(WH_KEYBOARD_LL, Some(listen), None, 0).unwrap();
+        for (i, key) in [KEY, MARK].into_iter().enumerate() {
+            RegisterHotKey(None, i as i32, HOT_KEY_MODIFIERS(0), key as u32).unwrap();
+        }
         tx.send(()).unwrap();
         let mut m = MSG::default();
-        while GetMessageW(&mut m, None, 0, 0).0 > 0 {}
+        while GetMessageW(&mut m, None, 0, 0).0 > 0 {
+            if m.message == WM_HOTKEY {
+                ARRIVED[m.wParam.0].fetch_add(1, SeqCst);
+            }
+        }
     });
     rx.recv().unwrap();
 }
@@ -123,25 +132,36 @@ fn send(key: u16, up: bool) {
     assert_eq!(unsafe { SendInput(&[i], size_of::<INPUT>() as i32) }, 1);
 }
 
+/// Press a hotkey, wait until Windows has it, and say how long that took.
+fn arrives(which: usize, key: u16) -> Duration {
+    let before = ARRIVED[which].load(SeqCst);
+    let start = Instant::now();
+    send(key, false);
+    while ARRIVED[which].load(SeqCst) == before {
+        assert!(start.elapsed() < Duration::from_secs(5), "Windows never got the key");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    start.elapsed()
+}
+
 /// Press the key, with another one or alone. Returns whether the neutral key came, so whether it was taken, and
-/// how long it was until Windows had the release.
+/// how long Windows waited for it, down or up.
 fn press(other: bool) -> (bool, Duration) {
-    let before = (NEUTRALS.load(SeqCst), RELEASES.load(SeqCst));
-    send(KEY, false);
+    let before = NEUTRALS.load(SeqCst);
+    let down = arrives(0, KEY);
     std::thread::sleep(Duration::from_millis(40));
     if other {
         send(OTHER, false);
         send(OTHER, true);
     }
+    // Sending waits for the hooks as well, so it counts.
     let start = Instant::now();
     send(KEY, true);
-    while RELEASES.load(SeqCst) == before.1 {
-        assert!(start.elapsed() < Duration::from_secs(5), "Windows never got the key");
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    let took = start.elapsed();
+    arrives(1, MARK);
+    let took = start.elapsed().max(down);
+    send(MARK, true);
     std::thread::sleep(Duration::from_millis(50));
-    (NEUTRALS.load(SeqCst) > before.0, took)
+    (NEUTRALS.load(SeqCst) > before, took)
 }
 
 fn is_free() {
@@ -191,6 +211,7 @@ fn hangs() {
     let p = Program::start("hangs");
     let (taken, took) = press(false);
     assert!(!taken && took < Duration::from_millis(250), "{taken} {took:?}");
+    println!("    Windows went on after {} ms", took.as_millis());
     assert!(p.is_quiet());
 }
 
