@@ -1,0 +1,272 @@
+//! Values: what the system reports, what a skin keeps for itself (`my.`), and the names for both.
+use crate::time::{ClockStep, LocalTime, TimeFormat};
+use std::collections::BTreeMap;
+
+/// The named values of one entry of a list, or of a whole skin.
+pub type Record = BTreeMap<String, Val>;
+
+/// What text, conditions and scripts work with.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Val {
+    #[default]
+    Nothing,
+    Flag(bool),
+    Num(f64),
+    Text(String),
+    List(Vec<Record>),
+}
+
+impl Val {
+    pub fn number(&self) -> Option<f64> {
+        match self {
+            Val::Num(n) => Some(*n),
+            Val::Flag(b) => Some(*b as u8 as f64),
+            Val::Text(t) => t.trim().parse().ok().filter(|n: &f64| n.is_finite()),
+            Val::List(l) => Some(l.len() as f64),
+            Val::Nothing => None,
+        }
+    }
+    /// Whether it counts as true when a condition only names it.
+    pub fn holds(&self) -> bool {
+        match self {
+            Val::Nothing => false,
+            Val::Flag(b) => *b,
+            Val::Num(n) => *n != 0.0,
+            Val::Text(t) => !t.is_empty(),
+            Val::List(l) => !l.is_empty(),
+        }
+    }
+    /// As people read it: whole numbers without a point, others with two digits at most.
+    pub fn show(&self) -> String {
+        match self {
+            Val::Nothing => "–".into(),
+            Val::Flag(b) => if *b { "yes" } else { "no" }.into(),
+            Val::Num(n) if n.fract() == 0.0 => format!("{n:.0}"),
+            Val::Num(n) => format!("{n:.2}").trim_end_matches('0').trim_end_matches('.').into(),
+            Val::Text(t) => t.clone(),
+            Val::List(l) => l.len().to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Memory {
+    pub used: u64,
+    pub total: u64,
+}
+
+impl Memory {
+    pub fn percent(&self) -> u8 {
+        (self.used as f64 * 100.0 / self.total.max(1) as f64).round().clamp(0.0, 100.0) as u8
+    }
+}
+
+/// Readings from the system. Load is whole per cent: smaller changes are not worth showing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Data {
+    pub cpu: Option<u8>,
+    pub memory: Option<Memory>,
+    pub time: LocalTime,
+}
+
+/// An open window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct App {
+    pub id: u64,
+    pub title: String,
+    pub minimised: bool,
+    /// Changes whenever there is a new icon; `None` while there is none yet.
+    pub icon: Option<u32>,
+}
+
+pub struct World<'a> {
+    pub data: &'a Data,
+    pub apps: &'a [App],
+    pub active: Option<u64>,
+}
+
+/// What a skin wants to know. Nothing else is read from the system.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Needs {
+    pub clock: Option<ClockStep>,
+    pub cpu: bool,
+    pub memory: bool,
+}
+
+impl Needs {
+    pub fn add(&mut self, o: Needs) {
+        self.clock = self.clock.max(o.clock);
+        self.cpu |= o.cpu;
+        self.memory |= o.memory;
+    }
+    pub fn load(&self) -> bool {
+        self.cpu || self.memory
+    }
+}
+
+/// One entry of a list.
+#[derive(Clone, Copy, Debug)]
+pub enum Entry<'a> {
+    App { app: &'a App, active: bool },
+    Own(&'a Record),
+}
+
+/// What the entries of `apps` know about themselves.
+pub const APP_FIELDS: [&str; 3] = ["title", "minimised", "active"];
+
+impl Entry<'_> {
+    fn get(&self, field: &str) -> Val {
+        match self {
+            Entry::App { app, active } => match field {
+                "title" => Val::Text(app.title.clone()),
+                "minimised" => Val::Flag(app.minimised),
+                "active" => Val::Flag(*active),
+                _ => Val::Nothing,
+            },
+            Entry::Own(r) => r.get(field).cloned().unwrap_or_default(),
+        }
+    }
+    /// The entry in use. It keeps its place when others have to go.
+    pub fn active(&self) -> bool {
+        self.get("active").holds()
+    }
+}
+
+/// Everything a name can stand for at one place on the screen.
+#[derive(Clone, Copy)]
+pub struct Scope<'a> {
+    pub world: &'a World<'a>,
+    pub my: &'a Record,
+    pub item: Option<Entry<'a>>,
+    /// Entries that did not fit.
+    pub more: usize,
+}
+
+/// The name of a value, as written in `{cpu}` or `cpu > 80`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Name {
+    Cpu,
+    Memory,
+    MemoryUsed,
+    MemoryFree,
+    MemoryTotal,
+    Apps,
+    Hour,
+    Minute,
+    Weekday,
+    Day,
+    Month,
+    Time(TimeFormat),
+    Item(String),
+    My(String),
+    More,
+}
+
+/// For error messages.
+pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, apps, hour, minute, weekday, \
+                         day, month, time:HH:mm, item. and a name in a list, or my. and a name of your own";
+
+impl Name {
+    pub fn parse(s: &str) -> Result<Name, String> {
+        let own = |n: &str| {
+            if n.is_empty() || !n.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                return Err(format!("\"{s}\" is not a name. Use letters, digits and _ after the dot"));
+            }
+            Ok(n.to_string())
+        };
+        Ok(match s {
+            "cpu" => Name::Cpu,
+            "memory" => Name::Memory,
+            "memory.used" => Name::MemoryUsed,
+            "memory.free" => Name::MemoryFree,
+            "memory.total" => Name::MemoryTotal,
+            "apps" => Name::Apps,
+            "hour" => Name::Hour,
+            "minute" => Name::Minute,
+            "weekday" => Name::Weekday,
+            "day" => Name::Day,
+            "month" => Name::Month,
+            "more" => Name::More,
+            "time" => Name::Time(TimeFormat::parse("HH:mm")?),
+            _ => match (s.strip_prefix("time:"), s.strip_prefix("item."), s.strip_prefix("my.")) {
+                (Some(f), ..) => Name::Time(TimeFormat::parse(f)?),
+                (_, Some(n), _) => Name::Item(own(n)?),
+                (.., Some(n)) => Name::My(own(n)?),
+                _ => return Err(format!("\"{s}\" is not a value. Use {NAMES}")),
+            },
+        })
+    }
+
+    pub fn needs(&self) -> Needs {
+        let clock = |s| Needs { clock: Some(s), ..Default::default() };
+        match self {
+            Name::Cpu => Needs { cpu: true, ..Default::default() },
+            Name::Memory | Name::MemoryUsed | Name::MemoryFree | Name::MemoryTotal => {
+                Needs { memory: true, ..Default::default() }
+            }
+            Name::Hour | Name::Minute | Name::Weekday | Name::Day | Name::Month => clock(ClockStep::Minute),
+            Name::Time(f) => clock(f.step()),
+            _ => Needs::default(),
+        }
+    }
+
+    pub fn get(&self, s: &Scope) -> Val {
+        let d = s.world.data;
+        let gb = |v: Option<u64>| {
+            v.map_or(Val::Nothing, |b| Val::Num((b as f64 * 10.0 / (1u64 << 30) as f64).round() / 10.0))
+        };
+        let num = |n: Option<f64>| n.map_or(Val::Nothing, Val::Num);
+        match self {
+            Name::Cpu => num(d.cpu.map(f64::from)),
+            Name::Memory => num(d.memory.map(|m| m.percent() as f64)),
+            Name::MemoryUsed => gb(d.memory.map(|m| m.used)),
+            Name::MemoryFree => gb(d.memory.map(|m| m.total.saturating_sub(m.used))),
+            Name::MemoryTotal => gb(d.memory.map(|m| m.total)),
+            Name::Apps => Val::Num(s.world.apps.len() as f64),
+            Name::Hour => Val::Num(d.time.hour as f64),
+            Name::Minute => Val::Num(d.time.minute as f64),
+            Name::Weekday => Val::Num(d.time.weekday as f64),
+            Name::Day => Val::Num(d.time.day as f64),
+            Name::Month => Val::Num(d.time.month as f64),
+            Name::Time(f) => {
+                let mut out = String::new();
+                f.show(&d.time, &mut out);
+                Val::Text(out)
+            }
+            Name::Item(n) => s.item.map_or(Val::Nothing, |i| i.get(n)),
+            Name::My(n) => s.my.get(n).cloned().unwrap_or_default(),
+            Name::More => Val::Num(s.more as f64),
+        }
+    }
+
+    /// Memory in GB always has one digit after the point, so the text keeps its width.
+    pub fn show(&self, s: &Scope) -> String {
+        match (self, self.get(s)) {
+            (Name::MemoryUsed | Name::MemoryFree | Name::MemoryTotal, Val::Num(n)) => format!("{n:.1}"),
+            // Text that nobody has given yet is empty; a reading that is not there yet is a dash.
+            (Name::My(_) | Name::Item(_), Val::Nothing) => String::new(),
+            (_, v) => v.show(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_read_like_numbers() {
+        let show = |n| Val::Num(n).show();
+        assert_eq!([show(3.0), show(-0.5), show(2.345), show(1e6)], ["3", "-0.5", "2.35", "1000000"]);
+        assert_eq!(Val::Text(" 4.5 ".into()).number(), Some(4.5));
+        assert_eq!(Val::Text("nan".into()).number(), None);
+    }
+
+    #[test]
+    fn names_are_checked() {
+        assert_eq!(Name::parse("my.angle"), Ok(Name::My("angle".into())));
+        assert!(Name::parse("my.").is_err() && Name::parse("my.a.b").is_err() && Name::parse("gpu").is_err());
+        assert!(Name::parse("weekday").unwrap().needs().clock.is_some());
+        assert_eq!(Name::parse("my.x").unwrap().needs(), Needs::default());
+    }
+}

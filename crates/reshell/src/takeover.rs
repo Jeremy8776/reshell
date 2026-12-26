@@ -4,7 +4,7 @@ use crate::events::{Event, post};
 use crate::screens::Screen;
 use crate::settings::{self, Settings};
 use crate::window::{self, Window};
-use reshell_skin::{Edge as SkinEdge, Screens, Skin};
+use reshell_oldbar::{Edge as SkinEdge, Screens, Skin};
 use reshell_taskbar::{self as taskbar, Edge, Explorer, Guard, Hidden, Note, Room, Taskbar};
 use std::path::{Path, PathBuf};
 use std::process::Command;

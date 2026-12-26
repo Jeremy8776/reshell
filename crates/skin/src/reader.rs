@@ -1,5 +1,6 @@
 //! Reads settings out of a TOML file and collects every mistake with its line, instead of stopping
 //! at the first one. Unknown names are mistakes too, because a typo would otherwise do nothing.
+use crate::Template;
 use smooth_shapes::color::Color;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -10,6 +11,8 @@ use toml::de::{DeTable, DeValue};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
+    /// Empty: the skin file itself. Otherwise the name of a file beside it.
+    pub file: String,
     /// Counted from 1. Zero when the problem has no place in the file.
     pub line: usize,
     pub column: usize,
@@ -18,8 +21,13 @@ pub struct Problem {
 
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        if self.line > 0 {
-            write!(f, "line {}, column {}: ", self.line, self.column)?;
+        if !self.file.is_empty() {
+            write!(f, "{}, ", self.file)?;
+        }
+        match (self.line, self.column) {
+            (0, _) => {}
+            (l, 0) => write!(f, "line {l}: ")?,
+            (l, c) => write!(f, "line {l}, column {c}: ")?,
         }
         f.write_str(&self.message)
     }
@@ -31,7 +39,7 @@ pub struct Problems(pub Vec<Problem>);
 
 impl Problems {
     pub fn general(message: impl Into<String>) -> Problems {
-        Problems(vec![Problem { line: 0, column: 0, message: message.into() }])
+        Problems(vec![Problem { file: String::new(), line: 0, column: 0, message: message.into() }])
     }
 }
 
@@ -44,7 +52,7 @@ impl fmt::Display for Problems {
     }
 }
 
-type Entry<'s> = Spanned<DeValue<'s>>;
+pub type Entry<'s> = Spanned<DeValue<'s>>;
 
 pub struct Reader<'s> {
     src: &'s str,
@@ -72,6 +80,7 @@ impl<'s> Reader<'s> {
             let before = &self.src.as_bytes()[..at.min(self.src.len())];
             let start = before.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
             Problem {
+                file: String::new(),
                 line: before.iter().filter(|b| **b == b'\n').count() + 1,
                 column: String::from_utf8_lossy(&before[start..]).chars().count() + 1,
                 message,
@@ -81,30 +90,33 @@ impl<'s> Reader<'s> {
         (!list.is_empty()).then_some(Problems(list))
     }
 
-    /// `#rgb`, `#rrggbb`, `#rrggbbaa`, `none`, or a name from `[colors]`.
     pub fn parse_color(&self, s: &str) -> Result<Color, String> {
-        if s == "none" {
-            return Ok(Color::BLACK.alpha(0.0));
-        }
-        let Some(h) = s.strip_prefix('#') else {
-            return self.colors.get(s).copied().ok_or_else(|| {
-                let hint = nearest(s, self.colors.keys().map(String::as_str))
-                    .map_or(String::new(), |n| format!(". Did you mean \"{n}\"?"));
-                format!("\"{s}\" is not a colour. Use \"#rrggbb\", \"none\" or a name from [colors]{hint}")
-            });
-        };
-        let wrong = || format!("\"{s}\" is not a colour. After # come 3, 6 or 8 digits from 0-9 and a-f");
-        if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(wrong());
-        }
-        let wide: String = if h.len() == 3 { h.chars().flat_map(|c| [c, c]).collect() } else { h.into() };
-        if wide.len() != 6 && wide.len() != 8 {
-            return Err(wrong());
-        }
-        let byte = |i: usize| u8::from_str_radix(&wide[i..i + 2], 16).unwrap_or(0) as f32 / 255.0;
-        let a = if wide.len() == 8 { byte(6) } else { 1.0 };
-        Ok(Color { r: byte(0), g: byte(2), b: byte(4), a })
+        color(s, &self.colors)
     }
+}
+
+/// `#rgb`, `#rrggbb`, `#rrggbbaa`, `none`, or a name from `[colors]`.
+pub fn color(s: &str, named: &BTreeMap<String, Color>) -> Result<Color, String> {
+    if s == "none" {
+        return Ok(Color::BLACK.alpha(0.0));
+    }
+    let Some(h) = s.strip_prefix('#') else {
+        return named.get(s).copied().ok_or_else(|| {
+            let hint = did_you_mean(s, named.keys().map(String::as_str));
+            format!("\"{s}\" is not a colour. Use \"#rrggbb\", \"none\" or a name from [colors]{hint}")
+        });
+    };
+    let wrong = || format!("\"{s}\" is not a colour. After # come 3, 6 or 8 digits from 0-9 and a-f");
+    if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(wrong());
+    }
+    let wide: String = if h.len() == 3 { h.chars().flat_map(|c| [c, c]).collect() } else { h.into() };
+    if wide.len() != 6 && wide.len() != 8 {
+        return Err(wrong());
+    }
+    let byte = |i: usize| u8::from_str_radix(&wide[i..i + 2], 16).unwrap_or(0) as f32 / 255.0;
+    let a = if wide.len() == 8 { byte(6) } else { 1.0 };
+    Ok(Color { r: byte(0), g: byte(2), b: byte(4), a })
 }
 
 /// One table of the file. A missing one behaves like an empty one.
@@ -139,7 +151,7 @@ impl<'r, 's> Section<'r, 's> {
     pub fn entries(&self) -> impl Iterator<Item = (&'r str, Range<usize>, &'r Entry<'s>)> + use<'r, 's> {
         self.table.into_iter().flat_map(|t| t.iter()).map(|(k, v)| (k.get_ref().as_ref(), k.span(), v))
     }
-    fn wrong(&self, key: &str, v: &Entry, want: &str) {
+    pub fn wrong(&self, key: &str, v: &Entry, want: &str) {
         self.rd.report(v.span().start, format!("{key} must be {want}, not {}", kind(v.get_ref())));
     }
 
@@ -173,9 +185,20 @@ impl<'r, 's> Section<'r, 's> {
         }
     }
 
-    pub fn number(&self, key: &'static str, default: f32, range: RangeInclusive<f32>) -> f32 {
-        let Some(v) = self.get(key) else { return default };
-        self.as_number(key, v, range).unwrap_or(default)
+    /// Everything in it, in the order of the file.
+    pub fn in_order(&self) -> Vec<(&'r str, Range<usize>, &'r Entry<'s>)> {
+        let mut all: Vec<_> = self.entries().collect();
+        all.sort_by_key(|e| e.1.start);
+        all
+    }
+    pub fn has(&self, key: &str) -> bool {
+        self.table.is_some_and(|t| t.contains_key(key))
+    }
+
+    /// Like the other readers here: `None` when it is missing, or wrong and reported.
+    pub fn number(&self, key: &'static str, range: RangeInclusive<f32>) -> Option<f32> {
+        let v = self.get(key)?;
+        self.as_number(key, v, range)
     }
     pub fn as_number(&self, key: &str, v: &Entry, range: RangeInclusive<f32>) -> Option<f32> {
         let n = match v.get_ref() {
@@ -196,69 +219,47 @@ impl<'r, 's> Section<'r, 's> {
         }
     }
 
-    pub fn flag(&self, key: &'static str, default: bool) -> bool {
-        match self.get(key).map(|v| (v, v.get_ref())) {
-            None => default,
-            Some((_, DeValue::Boolean(b))) => *b,
-            Some((v, _)) => {
-                self.wrong(key, v, "true or false");
-                default
+    pub fn flag(&self, key: &'static str) -> Option<bool> {
+        let v = self.get(key)?;
+        let b = v.get_ref().as_bool();
+        if b.is_none() {
+            self.wrong(key, v, "true or false");
+        }
+        b
+    }
+
+    pub fn choice<T: Copy>(&self, key: &'static str, all: &[(&str, T)]) -> Option<T> {
+        let (s, at) = self.text(key)?;
+        let found = all.iter().find(|c| c.0 == s).map(|c| c.1);
+        if found.is_none() {
+            let names: Vec<_> = all.iter().map(|c| format!("\"{}\"", c.0)).collect();
+            self.rd.report(at, format!("{key} must be {}, not \"{s}\"", names.join(" or ")));
+        }
+        found
+    }
+    pub fn template(&self, key: &'static str) -> Option<Template> {
+        let (t, at) = self.text(key)?;
+        Template::parse(t).map_err(|e| self.rd.report(at, format!("{key}: {e}"))).ok()
+    }
+    /// A list of texts, or a single one.
+    pub fn texts(&self, key: &'static str) -> Option<Vec<(&'r str, usize)>> {
+        let v = self.get(key)?;
+        match v.get_ref() {
+            DeValue::Array(list) => {
+                for e in list.iter().filter(|e| !e.get_ref().is_str()) {
+                    self.wrong(key, e, "a list of names in \"quotes\"");
+                }
+                Some(list.iter().filter_map(|e| Some((e.get_ref().as_str()?, e.span().start))).collect())
             }
+            _ => self.text(key).map(|t| vec![t]),
         }
-    }
-
-    pub fn choice<T: Copy>(&self, key: &'static str, default: T, all: &[(&str, T)]) -> T {
-        let Some((s, at)) = self.text(key) else { return default };
-        all.iter().find(|c| c.0 == s).map_or_else(
-            || {
-                let names: Vec<_> = all.iter().map(|c| format!("\"{}\"", c.0)).collect();
-                self.rd.report(at, format!("{key} must be {}, not \"{s}\"", names.join(" or ")));
-                default
-            },
-            |c| c.1,
-        )
-    }
-
-    pub fn color(&self, key: &'static str, default: Color) -> Color {
-        let Some((s, at)) = self.text(key) else { return default };
-        self.rd.parse_color(s).unwrap_or_else(|e| {
-            self.rd.report(at, format!("{key}: {e}"));
-            default
-        })
-    }
-
-    /// One colour, or a list of two: top and bottom.
-    pub fn colors(&self, key: &'static str, default: (Color, Color)) -> (Color, Color) {
-        let Some(v) = self.table.and_then(|t| t.get(key)) else {
-            self.get(key);
-            return default;
-        };
-        let DeValue::Array(list) = v.get_ref() else {
-            let c = self.color(key, default.0);
-            return (c, c);
-        };
-        self.get(key);
-        let mut out = vec![];
-        for e in list.iter() {
-            match e.get_ref() {
-                DeValue::String(s) => match self.rd.parse_color(s) {
-                    Ok(c) => out.push(c),
-                    Err(m) => self.rd.report(e.span().start, format!("{key}: {m}")),
-                },
-                _ => self.wrong(key, e, "a colour in \"quotes\""),
-            }
-        }
-        if list.len() != 2 {
-            self.rd.report(
-                v.span().start,
-                format!("{key} must be one colour, or a list of two: top and bottom"),
-            );
-        }
-        if let [a, b] = out[..] { (a, b) } else { default }
     }
 
     /// Report every name nobody asked for.
     pub fn finish(self) {
+        self.finish_ref();
+    }
+    pub fn finish_ref(&self) {
         let known = self.known.borrow();
         for (k, span, _) in self.entries() {
             if known.contains(&k) {
@@ -274,7 +275,12 @@ impl<'r, 's> Section<'r, 's> {
     }
 }
 
-fn nearest<'a>(s: &str, all: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+/// The end of a message about a name that does not exist.
+pub fn did_you_mean<'a>(s: &str, all: impl Iterator<Item = &'a str>) -> String {
+    nearest(s, all).map_or(String::new(), |n| format!(". Did you mean \"{n}\"?"))
+}
+
+pub fn nearest<'a>(s: &str, all: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     all.map(|n| (distance(s, n), n)).filter(|(d, n)| *d <= 1 + n.len() / 4).min().map(|x| x.1)
 }
 

@@ -1,5 +1,5 @@
 //! Processor and memory load, and the time.
-use reshell_skin::{LocalTime, Memory};
+use reshell_oldbar::{LocalTime, Memory};
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::System::SystemInformation::*;
 use windows::Win32::System::Threading::GetSystemTimes;

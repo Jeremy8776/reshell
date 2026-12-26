@@ -1,203 +1,357 @@
-//! Turns a skin and the current state into a [`Scene`].
-//!
-//! Everything is laid out along the bar ("along") and across it ("across"); only [`Axis`] knows
-//! which of them is left to right.
-use crate::layout_apps::fit;
-use crate::*;
+//! Sizes and places inside a panel. First every part says how large it wants to be (`measure`), then each
+//! holder shares out what there is (`arrange`).
+use crate::props::{Align, Num, Size};
+use crate::scene::Measure;
+use crate::skin::{Flow, Kind, Shape};
+use crate::tree::{Builder, Inst};
 
-/// Space between a label and what it belongs to.
-const LABEL_GAP: f32 = 6.0;
+/// Titles narrower than this say nothing, so they are dropped.
+const LEAST_TEXT: f32 = 28.0;
+/// Size of sliders and text fields that are to fill a holder which itself follows its content.
+const LEAST_FILL: f32 = 120.0;
 
-#[derive(Clone, Copy)]
-struct Axis {
-    vertical: bool,
+type Pair = (f32, f32);
+
+/// Along the flow and across it, from width and height, and back.
+pub fn turn(flow: Flow, (w, h): Pair) -> Pair {
+    if flow == Flow::Column { (h, w) } else { (w, h) }
 }
 
-impl Axis {
-    fn rect(self, along: f32, across: f32, len: f32, thick: f32) -> Rect {
-        if self.vertical { rect(across, along, thick, len) } else { rect(along, across, len, thick) }
+pub struct Layout<'b, 'a> {
+    pub m: &'b dyn Measure,
+    pub builder: &'b mut Builder<'a>,
+    /// Lists have been cut to what fits. The second time, when the mouse makes parts larger, they stay so.
+    pub cut: bool,
+}
+
+/// Top, right, bottom, left.
+pub fn inner((w, h): Pair, p: [f32; 4]) -> Pair {
+    ((w - p[1] - p[3]).max(0.0), (h - p[0] - p[2]).max(0.0))
+}
+
+fn fixed(s: &Option<Size>, n: &Inst) -> Option<f32> {
+    match s {
+        Some(Size::Is(v)) => Num::get(v, &n.scope),
+        _ => None,
     }
-    fn split(self, (w, h): (f32, f32)) -> (f32, f32) {
-        if self.vertical { (h, w) } else { (w, h) }
-    }
 }
 
-/// What an item needs before its place is known.
-struct Block {
-    len: f32,
-    thick: f32,
-    flex: bool,
-    make: Make,
+/// Whether it takes what is left, in width and in height.
+fn fills(n: &Inst) -> (bool, bool) {
+    let by_hand = matches!(n.part.kind, Kind::Slider(_) | Kind::Field(_) | Kind::Space);
+    let one = |s: &Option<Size>, default: bool| s.as_ref().map_or(default, |s| *s == Size::Fill);
+    (one(&n.props.width, by_hand), one(&n.props.height, false))
 }
 
-enum Make {
-    Nothing,
-    One { key: Key, name: String, parts: Vec<Part> },
-    Apps,
+/// Lists, and what holds one, can do with less. So the others get their room first.
+fn gives_way(n: &Inst) -> bool {
+    matches!(n.part.kind, Kind::List { .. }) || n.kids.iter().any(gives_way)
 }
 
-/// Lay a skin out on a screen whose usable part has the size `area`.
-pub fn build(skin: &Skin, world: &World, area: (f32, f32), m: &dyn Measure) -> Scene {
-    let bar = &skin.bar;
-    let axis = Axis { vertical: bar.edge.vertical() };
-    let (screen_len, screen_thick) = axis.split(area);
-    let most = (screen_len - 2.0 * bar.margin).max(1.0);
-    let thick = bar.thickness.min(screen_thick);
-    let limit = match bar.length {
-        Length::Fixed(n) => n.min(most),
-        _ => most,
-    };
-    let room = (limit - 2.0 * bar.padding).max(0.0);
-
-    let mut blocks: Vec<Block> =
-        skin.items.iter().map(|i| measure_item(i, world.data, axis, thick, m)).collect();
-    blocks.retain(|b| !(matches!(b.make, Make::Apps) && world.apps.is_empty()));
-    let gaps = bar.gap * blocks.len().saturating_sub(1) as f32;
-    let others: f32 = blocks.iter().map(|b| b.len).sum::<f32>() + gaps;
-    let mut buttons = None;
-    if let (Some(a), Some(b)) = (skin.apps(), blocks.iter_mut().find(|b| matches!(b.make, Make::Apps))) {
-        let label = (a.labels && !axis.vertical).then_some(a.label_width);
-        let f = fit(world.apps.len(), room - others, a.icon_size + 2.0 * a.padding, a.gap, label, LABEL_GAP);
-        b.len = f.len;
-        buttons = Some((a, f));
-    }
-
-    let used: f32 = blocks.iter().map(|b| b.len).sum::<f32>() + gaps;
-    let len = match bar.length {
-        Length::Fit => (used + 2.0 * bar.padding).min(limit),
-        _ => limit,
-    };
-    let flexes = blocks.iter().filter(|b| b.flex).count().max(1) as f32;
-    let spare = (len - 2.0 * bar.padding - used).max(0.0) / flexes;
-    let start = match bar.align {
-        Align::Start => bar.margin,
-        Align::Center => (screen_len - len) / 2.0,
-        Align::End => screen_len - bar.margin - len,
-    };
-    let across = match bar.edge {
-        Edge::Top | Edge::Left => bar.margin.min(screen_thick - thick),
-        Edge::Bottom | Edge::Right => (screen_thick - bar.margin - thick).max(0.0),
-    };
-
-    let mut scene = Scene { panel: axis.rect(start, across, len, thick), ..Default::default() };
-    let mut at = start + bar.padding;
-    for b in blocks {
-        let place = |along: f32, len: f32| axis.rect(along, across + (thick - b.thick) / 2.0, len, b.thick);
-        match b.make {
-            Make::Nothing => {}
-            Make::One { key, name, parts } => {
-                scene.elements.push(Element { key, rect: place(at, b.len), parts, action: None, name });
+impl<'a> Layout<'_, 'a> {
+    /// The size it wants, when there is this much room.
+    pub fn measure(&mut self, n: &mut Inst<'a>, room: Pair, around: Flow) -> Pair {
+        let (w, h) = (fixed(&n.props.width, n), fixed(&n.props.height, n));
+        let pad = n.props.padding.unwrap_or([0.0; 4]);
+        let room = inner((w.unwrap_or(room.0), h.unwrap_or(room.1)), pad);
+        let c = match &n.part.kind {
+            Kind::Space => {
+                // The same size in both directions would make a bar thicker, so it only counts along it.
+                let len = w.unwrap_or(0.0);
+                n.size = turn(around, (len, 0.0));
+                return n.size;
             }
-            Make::Apps => {
-                if let Some((a, f)) = buttons {
-                    app_buttons(a, &f, world, &mut scene, |along, len| place(at + along, len));
+            Kind::Text => self.text(n, room, w, around),
+            Kind::Field(_) => {
+                let l = n.letters;
+                (LEAST_FILL, self.m.line("Ag", l.size, l.weight).1.ceil())
+            }
+            Kind::Slider(_) => (LEAST_FILL, 8.0),
+            Kind::Icon { window: true } => (24.0, 24.0),
+            Kind::Icon { window: false } => (16.0, 16.0),
+            Kind::Image => (64.0, 64.0),
+            Kind::Shape(Shape::Figure(points)) => {
+                points.iter().fold((0.0, 0.0), |s: Pair, p| (s.0.max(p.0), s.1.max(p.1)))
+            }
+            Kind::Shape(_) | Kind::Meter { ring: true, .. } => (20.0, 20.0),
+            Kind::Meter { .. } => (48.0, 4.0),
+            Kind::List { .. } => {
+                if !self.cut {
+                    self.fit(n, room);
                 }
+                self.kids(n, room)
             }
-        }
-        at += b.len + bar.gap + if b.flex { spare } else { 0.0 };
+            Kind::Holder(_) => self.kids(n, room),
+        };
+        n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(c.1 + pad[0] + pad[2]));
+        n.size
     }
-    scene
-}
 
-fn measure_item(item: &Item, data: &Data, axis: Axis, thick: f32, m: &dyn Measure) -> Block {
-    let one = |len, thick, name, parts| Block {
-        len,
-        thick,
-        flex: false,
-        make: Make::One { key: Key::Item(item.id.clone()), name, parts },
-    };
-    match &item.kind {
-        ItemKind::Space(size) => {
-            Block { len: size.unwrap_or(0.0), thick: 0.0, flex: size.is_none(), make: Make::Nothing }
-        }
-        ItemKind::Line(l) => {
-            let r = axis.rect(0.0, 0.0, l.thickness, l.length.min(thick));
-            let part = Part::Fill { rect: r, radius: l.thickness / 2.0, color: l.color };
-            one(l.thickness, l.length.min(thick), String::new(), vec![part])
-        }
-        ItemKind::Text(t) => {
-            let shown = t.text.show(data);
-            let lines = lines(&shown, &t.look, axis.vertical.then_some(thick - 4.0), m);
-            let (w, h) = lines.size;
-            let w = if axis.vertical { thick - 4.0 } else { w.max(t.min_width) };
-            let (len, across) = axis.split((w, h));
-            one(len, across, shown.replace('\n', " "), lines.parts(&t.look, rect(0.0, 0.0, w, h), t.align))
-        }
-        ItemKind::Meter(i) => meter(i, data, axis, thick, m, one),
-        ItemKind::Apps(a) => Block {
-            len: 0.0,
-            thick: (a.icon_size + 2.0 * a.padding).min(thick),
-            flex: false,
-            make: Make::Apps,
-        },
+    fn kids(&mut self, n: &mut Inst<'a>, room: Pair) -> Pair {
+        let (gap, columns) = (n.props.gap.unwrap_or(6.0), n.props.columns);
+        self.line(&mut n.kids, n.flow, gap, columns, room)
     }
-}
 
-fn meter(
-    i: &MeterItem,
-    data: &Data,
-    axis: Axis,
-    thick: f32,
-    m: &dyn Measure,
-    one: impl Fn(f32, f32, String, Vec<Part>) -> Block,
-) -> Block {
-    let percent = match i.value {
-        MeterValue::Cpu => data.cpu,
-        MeterValue::Memory => data.memory.map(|m| m.percent()),
-    };
-    let value = percent.unwrap_or(0) as f32 / 100.0;
-    let (gw, gh) = match i.shape {
-        MeterShape::Ring => (i.length.min(thick), i.length.min(thick)),
-        // Along the text in both directions: a load bar is read from left to right.
-        MeterShape::Bar if axis.vertical => (i.length.min(thick - 8.0).max(1.0), i.thickness),
-        MeterShape::Bar => (i.length, i.thickness.min(thick)),
-    };
-    let label = i.label.as_ref().map(|l| l.show(data)).filter(|l| !l.is_empty());
-    let mut parts = vec![];
-    let (size, at) = match &label {
-        None => ((gw, gh), (0.0, 0.0)),
-        Some(text) if axis.vertical => {
-            let l = lines(text, &i.look, Some(thick - 4.0), m);
-            let w = thick - 4.0;
-            parts = l.parts(&i.look, rect(0.0, 0.0, w, l.size.1), Align::Center);
-            ((w, l.size.1 + 3.0 + gh), ((w - gw) / 2.0, l.size.1 + 3.0))
-        }
-        Some(text) => {
-            let l = lines(text, &i.look, None, m);
-            let (w, h) = (l.size.0.max(i.label_width), l.size.1.max(gh));
-            parts = l.parts(&i.look, rect(0.0, (h - l.size.1) / 2.0, w, l.size.1), Align::Start);
-            ((w + LABEL_GAP + gw, h), (w + LABEL_GAP, (h - gh) / 2.0))
-        }
-    };
-    let g = rect(at.0, at.1, gw, gh);
-    match i.shape {
-        MeterShape::Ring => {
-            let width = i.thickness.min(gw / 2.0);
-            parts.push(Part::Ring { rect: g, width, value, color: i.fill, track: i.track });
-        }
-        MeterShape::Bar => {
-            let radius = gh / 2.0;
-            parts.push(Part::Fill { rect: g, radius, color: i.track });
-            if value > 0.0 {
-                // Never shorter than it is high, or the round ends would look squashed.
-                let w = (gw * value).max(gh.min(gw));
-                parts.push(Part::Fill { rect: rect(g.x, g.y, w, gh), radius, color: i.fill });
+    /// Children beside or below each other, on top of each other, or in a grid.
+    pub fn line(
+        &mut self,
+        kids: &mut [Inst<'a>],
+        flow: Flow,
+        gap: f32,
+        columns: Option<f32>,
+        room: Pair,
+    ) -> Pair {
+        let there = |k: &Inst| !k.absent;
+        match flow {
+            Flow::Stack => kids.iter_mut().filter(|k| there(k)).fold((0.0, 0.0), |s: Pair, k| {
+                let (w, h) = self.outer(k, room, flow);
+                (s.0.max(w), s.1.max(h))
+            }),
+            Flow::Grid => {
+                let mut cell = (0f32, 0f32);
+                for k in kids.iter_mut().filter(|k| there(k)) {
+                    let (w, h) = self.outer(k, room, flow);
+                    cell = (cell.0.max(w), cell.1.max(h));
+                }
+                let n = kids.iter().filter(|k| there(k)).count();
+                let across = columns_for(n, columns);
+                let down = n.div_ceil(across.max(1));
+                let all = |n: usize, one: f32| if n == 0 { 0.0 } else { n as f32 * (one + gap) - gap };
+                (all(across, cell.0), all(down, cell.1))
+            }
+            Flow::Row | Flow::Column => {
+                let whole = turn(flow, room);
+                let (mut long, mut thick, mut shown) = (0f32, 0f32, 0);
+                for giving in [false, true] {
+                    for i in 0..kids.len() {
+                        if kids[i].absent || gives_way(&kids[i]) != giving {
+                            continue;
+                        }
+                        // What comes later is not measured yet, but its gaps are known.
+                        let gaps = gap * kids.iter().filter(|k| there(k)).count().saturating_sub(1) as f32;
+                        let left = if giving { (whole.0 - long - gaps).max(0.0) } else { whole.0 };
+                        let s = self.outer(&mut kids[i], turn(flow, (left, whole.1)), flow);
+                        let s = turn(flow, s);
+                        // A list without entries leaves no hole.
+                        if matches!(kids[i].part.kind, Kind::List { .. }) && kids[i].kids.is_empty() {
+                            kids[i].absent = true;
+                            continue;
+                        }
+                        shown += 1;
+                        long += s.0;
+                        thick = thick.max(s.1);
+                    }
+                }
+                turn(flow, (long + gap * (shown as f32 - 1.0).max(0.0), thick))
             }
         }
     }
-    let what = if i.value == MeterValue::Cpu { "Processor" } else { "Memory" };
-    let name = percent.map_or(format!("{what} load not known yet"), |p| format!("{what} load {p} per cent"));
-    let (len, across) = axis.split(size);
-    one(len, across, name, parts)
+
+    /// With the room it takes because the mouse is near.
+    fn outer(&mut self, k: &mut Inst<'a>, room: Pair, flow: Flow) -> Pair {
+        let (w, h) = self.measure(k, room, flow);
+        (w * k.zoom, h * k.zoom)
+    }
+
+    fn text(&self, n: &mut Inst, room: Pair, width: Option<f32>, around: Flow) -> Pair {
+        let shown = n.props.text.as_ref().map(|t| t.show(&n.scope)).unwrap_or_default();
+        let l = n.letters;
+        // Beside other things text stays on one line, below other things it may break.
+        let wrap = n.props.wrap.unwrap_or(around == Flow::Column);
+        let mut most = width.map_or(room.0, |w| w.min(room.0));
+        if let Some(cap) = n.cap {
+            most = most.min(cap);
+        }
+        n.lines = lines(&shown, l.size, l.weight, wrap.then_some(most), self.m);
+        let w =
+            n.lines.iter().map(|x| self.m.line(&x.0, l.size, l.weight).0.ceil() + 1.0).fold(0.0, f32::max);
+        let h = n.lines.iter().map(|x| x.1).sum();
+        (if n.cap.is_some() || wrap { w.min(most) } else { w }, h)
+    }
+
+    /// Too many entries for the room: titles get narrower, then go, and then the last entries go.
+    fn fit(&mut self, n: &mut Inst<'a>, room: Pair) {
+        let gap = n.props.gap.unwrap_or(6.0);
+        let (flow, columns) = (n.flow, n.props.columns);
+        let most = turn(flow, room).0 + 0.01;
+        if flow == Flow::Grid {
+            let (_, h) = self.line(&mut n.kids, flow, gap, columns, room);
+            let across = columns_for(n.kids.len(), columns);
+            let down = n.kids.len().div_ceil(across.max(1)).max(1);
+            let one = (h + gap) / down as f32;
+            let places = ((room.1 + gap + 0.01) / one).floor().max(1.0) as usize * across;
+            if places < n.kids.len() {
+                self.shorten(n, places, room, None);
+            }
+            return;
+        }
+        let len = |me: &mut Self, kids: &mut Vec<Inst<'a>>, cap: Option<f32>| {
+            kids.iter_mut().for_each(|k| limit(k, cap));
+            turn(flow, me.line(kids, flow, gap, columns, room)).0
+        };
+        if len(self, &mut n.kids, None) <= most {
+            return;
+        }
+        let widest = n.kids.iter().map(widest).fold(0.0, f32::max);
+        if widest > 0.0 {
+            let least = LEAST_TEXT.min(widest);
+            if len(self, &mut n.kids, Some(least)) <= most {
+                let (mut lo, mut hi) = (least, widest);
+                while hi - lo > 0.5 {
+                    let mid = (lo + hi) / 2.0;
+                    if len(self, &mut n.kids, Some(mid)) <= most { lo = mid } else { hi = mid }
+                }
+                len(self, &mut n.kids, Some(lo.floor().max(least)));
+                return;
+            }
+            if len(self, &mut n.kids, Some(0.0)) <= most {
+                return;
+            }
+        }
+        let sizes: Vec<f32> = n.kids.iter().map(|k| turn(flow, k.size).0).collect();
+        self.shorten(n, 0, room, Some((most, gap, sizes)));
+    }
+
+    /// Keep the first entries and the one in use, and let one part stand for the others. How many: either
+    /// `places` with that part, or as many as go into a length.
+    fn shorten(&mut self, n: &mut Inst<'a>, places: usize, room: Pair, by: Option<(f32, f32, Vec<f32>)>) {
+        let all = n.kids.len();
+        let Kind::List { more, .. } = n.part.kind else { return };
+        let mut rest = more.map(|m| self.builder.rest(n, m, all));
+        let keep = match by {
+            None => places.saturating_sub(rest.is_some() as usize),
+            Some((most, gap, sizes)) => {
+                let last = rest.as_mut().map_or(-gap, |r| turn(n.flow, self.measure(r, room, n.flow)).0);
+                let mut len = last;
+                sizes
+                    .iter()
+                    .take_while(|s| {
+                        len += **s + gap;
+                        len <= most
+                    })
+                    .count()
+            }
+        };
+        let active = n.kids.iter().position(|k| k.scope.item.is_some_and(|i| i.active()));
+        if let Some(a) = active.filter(|a| *a >= keep && keep > 0) {
+            n.kids.swap(a, keep - 1);
+        }
+        n.kids.truncate(keep);
+        if let Some(m) = more {
+            n.kids.push(self.builder.rest(n, m, all - keep));
+        }
+        // A highlight goes where its entry went.
+        for (at, _) in &mut n.glides {
+            *at = match *at {
+                a if a == active && active.is_some_and(|a| a >= keep) && keep > 0 => Some(keep - 1),
+                a => a.filter(|a| *a < keep),
+            };
+        }
+    }
+
+    /// Give a part its final size and its children their places.
+    pub fn arrange(&mut self, n: &mut Inst<'a>, size: Pair) {
+        n.size = size;
+        let p = n.props.padding.unwrap_or([0.0; 4]);
+        let gap = n.props.gap.unwrap_or(6.0);
+        self.share(&mut n.kids, n.flow, gap, n.props.columns, inner(size, p), (p[3], p[0]));
+    }
+
+    pub fn share(
+        &mut self,
+        kids: &mut [Inst<'a>],
+        flow: Flow,
+        gap: f32,
+        columns: Option<f32>,
+        room: Pair,
+        at: Pair,
+    ) {
+        let kids: Vec<&mut Inst<'a>> = kids.iter_mut().filter(|k| !k.absent).collect();
+        let n = kids.len();
+        if flow == Flow::Grid {
+            let across = columns_for(n, columns);
+            let natural = kids
+                .iter()
+                .fold((0f32, 0f32), |s, k| (s.0.max(k.size.0 * k.zoom), s.1.max(k.size.1 * k.zoom)));
+            let w = ((room.0 + gap) / across as f32 - gap).max(natural.0);
+            for (i, k) in kids.into_iter().enumerate() {
+                let place = ((i % across) as f32 * (w + gap), (i / across) as f32 * (natural.1 + gap));
+                self.put(k, (w, natural.1), (at.0 + place.0, at.1 + place.1));
+            }
+            return;
+        }
+        if flow == Flow::Stack {
+            kids.into_iter().for_each(|k| self.put(k, room, at));
+            return;
+        }
+        let (long, thick) = turn(flow, room);
+        let used: f32 =
+            kids.iter().map(|k| turn(flow, k.size).0 * k.zoom).sum::<f32>() + gap * (n as f32 - 1.0).max(0.0);
+        let takes = |k: &Inst| {
+            let (w, h) = fills(k);
+            // A space has one size, along the flow.
+            if flow == Flow::Row || matches!(k.part.kind, Kind::Space) { w } else { h }
+        };
+        let share = (long - used).max(0.0) / kids.iter().filter(|k| takes(k)).count().max(1) as f32;
+        let mut along = 0.0;
+        for k in kids {
+            let mut len = turn(flow, k.size).0 * k.zoom;
+            if takes(k) {
+                len += share;
+            }
+            let (x, y) = turn(flow, (along, 0.0));
+            self.put(k, turn(flow, (len, thick)), (at.0 + x, at.1 + y));
+            along += len + gap;
+        }
+    }
+
+    /// Into a cell, as large as it wants or as the cell, where its `align` says.
+    fn put(&mut self, k: &mut Inst<'a>, cell: Pair, at: Pair) {
+        let (fw, fh) = fills(k);
+        let (ax, ay, all) = match k.props.align {
+            Some(Align::At(x, y)) => (x, y, false),
+            Some(Align::Fill) => (0.5, 0.5, true),
+            None => (0.5, 0.5, false),
+        };
+        let z = k.zoom;
+        // Text that is too long for its place ends in dots instead of leaving it.
+        let most = |v: f32, cell: f32| if matches!(k.part.kind, Kind::Text) { v.min(cell) } else { v };
+        let w = if fw || (all && k.props.width.is_none()) { cell.0 / z } else { most(k.size.0, cell.0 / z) };
+        let h = if fh || (all && k.props.height.is_none()) { cell.1 / z } else { k.size.1 };
+        // It grows from its middle, so its place is the middle of the larger one made for it.
+        let (left, top) = ((cell.0 - w * z) * ax, (cell.1 - h * z) * ay);
+        k.at = (at.0 + left + w * (z - 1.0) / 2.0, at.1 + top + h * (z - 1.0) / 2.0);
+        self.arrange(k, (w, h));
+    }
 }
 
-struct Lines {
-    all: Vec<(String, f32)>,
-    size: (f32, f32),
+fn columns_for(n: usize, columns: Option<f32>) -> usize {
+    let square = (n as f32).sqrt().ceil().max(1.0) as usize;
+    columns.map_or(square, |c| c as usize).min(n.max(1)).max(1)
 }
 
-/// Break text at line breaks and, when `width` is given, also at spaces.
-fn lines(text: &str, look: &TextLook, width: Option<f32>, m: &dyn Measure) -> Lines {
+/// Texts that may shrink get at most this much room. None of them stay when that is nothing.
+fn limit(n: &mut Inst, cap: Option<f32>) {
+    if n.props.shrink == Some(true) {
+        n.cap = cap;
+        n.absent = cap == Some(0.0);
+        if let Some(c) = cap
+            && let Some(Size::Is(Num::Is(w))) = n.width
+        {
+            n.props.width = Some(Size::Is(Num::Is(w.min(c))));
+        } else {
+            n.props.width.clone_from(&n.width);
+        }
+    }
+    n.kids.iter_mut().for_each(|k| limit(k, cap));
+}
+fn widest(n: &Inst) -> f32 {
+    let own = if n.props.shrink == Some(true) { n.size.0 } else { 0.0 };
+    n.kids.iter().map(widest).fold(own, f32::max)
+}
+
+/// Break text at line breaks and, when `width` is given, also at spaces. Each line with its height.
+pub fn lines(text: &str, size: f32, weight: u16, width: Option<f32>, m: &dyn Measure) -> Vec<(String, f32)> {
     let mut all: Vec<String> = vec![];
     for line in text.split('\n') {
         let Some(max) = width else {
@@ -207,7 +361,7 @@ fn lines(text: &str, look: &TextLook, width: Option<f32>, m: &dyn Measure) -> Li
         let mut now = String::new();
         for word in line.split(' ') {
             let longer = if now.is_empty() { word.to_string() } else { format!("{now} {word}") };
-            if !now.is_empty() && m.line(&longer, look.size, look.weight).0 > max {
+            if !now.is_empty() && m.line(&longer, size, weight).0 > max {
                 all.push(std::mem::replace(&mut now, word.into()));
             } else {
                 now = longer;
@@ -215,102 +369,7 @@ fn lines(text: &str, look: &TextLook, width: Option<f32>, m: &dyn Measure) -> Li
         }
         all.push(now);
     }
-    let mut size = (0f32, 0f32);
-    let all = all
-        .into_iter()
-        .map(|l| {
-            // An empty line still takes its height.
-            let (w, h) = m.line(if l.is_empty() { " " } else { &l }, look.size, look.weight);
-            let h = h.ceil();
-            size = (size.0.max(w.ceil() + 1.0), size.1 + h);
-            (l, h)
-        })
-        .collect();
-    Lines { all, size }
-}
-
-impl Lines {
-    fn parts(&self, look: &TextLook, r: Rect, align: Align) -> Vec<Part> {
-        let mut y = r.y;
-        let mut out = vec![];
-        for (text, h) in &self.all {
-            let place = rect(r.x, y, r.w, *h);
-            y += *h;
-            if !text.is_empty() {
-                let (size, weight, color) = (look.size, look.weight, look.color);
-                out.push(Part::Text { text: text.clone(), rect: place, size, weight, color, align });
-            }
-        }
-        out
-    }
-}
-
-/// `place` gives the rectangle for a stretch of the item, measured from its start.
-fn app_buttons(
-    a: &AppsItem,
-    f: &layout_apps::Fit,
-    world: &World,
-    scene: &mut Scene,
-    place: impl Fn(f32, f32) -> Rect,
-) {
-    let button = a.icon_size + 2.0 * a.padding;
-    let len = button + f.label.map_or(0.0, |l| l + LABEL_GAP);
-    let mut shown: Vec<&App> = world.apps.iter().take(f.shown).collect();
-    // The window in use always has a button.
-    let focused = world.apps.iter().find(|w| Some(w.id) == world.active);
-    if let (Some(w), Some(last)) = (focused, shown.last_mut())
-        && !world.apps[..f.shown].iter().any(|s| s.id == w.id)
-    {
-        *last = w;
-    }
-    let mut at = 0.0;
-    for w in shown {
-        let r = place(at, len);
-        at += len + a.gap;
-        let icon = a.icon_size.min(r.h);
-        let spot = rect(a.padding, (r.h - icon) / 2.0, icon, icon);
-        let opacity = if w.minimised { a.minimised_opacity } else { 1.0 };
-        let mut parts = vec![match w.icon {
-            Some(version) => Part::Icon { app: w.id, version, rect: spot, opacity },
-            None => letter(w, spot, a, opacity),
-        }];
-        if let Some(l) = f.label {
-            let color = a.look.color.alpha(a.look.color.a * opacity);
-            let rect = rect(a.padding + a.icon_size + LABEL_GAP, 0.0, l, r.h);
-            let (size, weight) = (a.look.size, a.look.weight);
-            parts.push(Part::Text { text: w.title.clone(), rect, size, weight, color, align: Align::Start });
-        }
-        let key = Key::App(w.id);
-        if world.active == Some(w.id) {
-            scene.active = Some(key.clone());
-            if a.indicator.a > 0.0 {
-                let w = (a.icon_size * 0.6).round();
-                let r = rect(a.padding + (a.icon_size - w) / 2.0, r.h - 3.0, w, 2.0);
-                parts.push(Part::Fill { rect: r, radius: 1.0, color: a.indicator });
-            }
-        }
-        let name = if w.minimised { format!("{}, minimised", w.title) } else { w.title.clone() };
-        scene.elements.push(Element { key, rect: r, parts, action: Some(Action::ToggleApp(w.id)), name });
-    }
-    if f.more > 0 {
-        let r = place(at, button);
-        let text = Part::Text {
-            text: format!("+{}", f.more),
-            rect: rect(0.0, 0.0, r.w, r.h),
-            size: a.look.size,
-            weight: a.look.weight,
-            color: a.look.color,
-            align: Align::Center,
-        };
-        let name = format!("{} more windows", f.more);
-        scene.elements.push(Element { key: Key::More, rect: r, parts: vec![text], action: None, name });
-    }
-}
-
-/// Stands in until the icon has been read.
-fn letter(w: &App, r: Rect, a: &AppsItem, opacity: f32) -> Part {
-    let first = w.title.chars().find(|c| c.is_alphanumeric()).unwrap_or('?');
-    let color = a.look.color.alpha(a.look.color.a * opacity * 0.7);
-    let text = first.to_uppercase().collect();
-    Part::Text { text, rect: r, size: (r.h * 0.6).max(6.0), weight: 600, color, align: Align::Center }
+    // An empty line still takes its height.
+    let high = |l: &str| m.line(if l.is_empty() { " " } else { l }, size, weight).1.ceil();
+    all.into_iter().map(|l| (l.clone(), high(&l))).collect()
 }

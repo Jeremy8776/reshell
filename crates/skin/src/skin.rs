@@ -1,0 +1,252 @@
+//! What a valid skin is. Every value here has passed validation, so the rest of the program never has to
+//! ask whether a number makes sense or a name exists. Sizes are device-independent pixels.
+use crate::condition::Cond;
+use crate::props::{Place, Props};
+use crate::reader;
+use crate::value::{Name, Needs, Record};
+use smooth_shapes::color::Color;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Skin {
+    pub name: String,
+    /// Empty: the Windows typeface.
+    pub font: String,
+    /// Seconds between two readings of processor and memory load.
+    pub load_every: f32,
+    pub colors: BTreeMap<String, Color>,
+    pub panels: Vec<Panel>,
+    pub parts: Vec<Part>,
+    /// The values the skin starts with.
+    pub my: Record,
+    /// Programs it asks to start.
+    pub programs: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Panel {
+    pub name: String,
+    pub base: Props,
+    pub when: Vec<(Cond, Props)>,
+    /// `None`: the main screen, or for a panel beside another one the screen of that one.
+    pub screens: Option<Screens>,
+    pub layer: Layer,
+    /// Open from the start.
+    pub open: bool,
+    pub reserve: bool,
+    pub drag: bool,
+    pub throw: Option<Throw>,
+    pub flow: Flow,
+    pub glide: Vec<(Cond, Props)>,
+    pub on: On,
+    pub script: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub kind: Kind,
+    pub base: Props,
+    pub when: Vec<(Cond, Props)>,
+    /// Where it comes from when it appears, and where it goes when it leaves.
+    pub new: Option<Props>,
+    pub gone: Option<Props>,
+    pub glide: Vec<(Cond, Props)>,
+    pub on: On,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    Text,
+    Holder(Flow),
+    List {
+        of: Source,
+        each: usize,
+        more: Option<usize>,
+        /// `None`: the direction of what it is in.
+        flow: Option<Flow>,
+    },
+    /// The icon of the window of a list entry, or a symbol from Windows' icon font.
+    Icon {
+        window: bool,
+    },
+    Image,
+    Shape(Shape),
+    /// `ring`, or a straight bar.
+    Meter {
+        value: Name,
+        ring: bool,
+    },
+    /// Sets the value of this name.
+    Slider(String),
+    Field(String),
+    Space,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flow {
+    Row,
+    Column,
+    Grid,
+    Stack,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Source {
+    Apps,
+    My(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Shape {
+    Box,
+    Circle,
+    Figure(Vec<(f32, f32)>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Screens {
+    Primary,
+    All,
+    Others,
+    /// Counted from 1, from left to right.
+    Numbers(Vec<usize>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layer {
+    Desktop,
+    Normal,
+    Top,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Throw {
+    /// Share of the speed that is lost each second, as an exponent.
+    pub friction: f32,
+    /// Speed after a wall as a share of the speed before it.
+    pub bounce: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Trigger {
+    Click,
+    RightClick,
+    ScrollUp,
+    ScrollDown,
+    Hover,
+    Leave,
+    Drag,
+    Drop,
+    Wall,
+    Slide,
+    Enter,
+    Open,
+    Close,
+    ClickOutside,
+}
+
+/// What happens when.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct On {
+    pub at: Vec<(Trigger, Vec<Action>)>,
+    /// Seconds between two times.
+    pub timer: Option<(f32, Vec<Action>)>,
+    pub change: Option<(Name, Vec<Action>)>,
+}
+
+impl On {
+    pub fn get(&self, t: Trigger) -> Option<&[Action]> {
+        self.at.iter().find(|a| a.0 == t).map(|a| &a.1[..])
+    }
+    pub fn all(&self) -> impl Iterator<Item = &Action> {
+        let timer = self.timer.iter().map(|t| &t.1);
+        let change = self.change.iter().map(|c| &c.1);
+        self.at.iter().map(|a| &a.1).chain(timer).chain(change).flatten()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Switch {
+    On,
+    Off,
+    Flip,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Open, close or toggle a panel.
+    Panel(Switch, usize),
+    /// Set, clear or flip a state, of the thing itself or of something with a name.
+    State(Switch, Option<String>, String),
+    SwitchItem,
+    Start(String),
+    Run(String),
+    Wait(f32),
+}
+
+impl Skin {
+    pub fn panel(&self, name: &str) -> Option<usize> {
+        self.panels.iter().position(|p| p.name == name)
+    }
+
+    /// A colour as written in a skin file.
+    pub fn color(&self, s: &str) -> Option<Color> {
+        reader::color(s, &self.colors).ok()
+    }
+
+    /// Every set of settings with its conditions.
+    fn every(&self) -> impl Iterator<Item = (&Props, Option<&Cond>)> {
+        let panels = self.panels.iter().flat_map(|p| {
+            let more = p.when.iter().chain(&p.glide).map(|w| (&w.1, Some(&w.0)));
+            std::iter::once((&p.base, None)).chain(more)
+        });
+        let parts = self.parts.iter().flat_map(|p| {
+            let more = p.when.iter().chain(&p.glide).map(|w| (&w.1, Some(&w.0)));
+            let ends = p.new.iter().chain(&p.gone).map(|p| (p, None));
+            std::iter::once((&p.base, None)).chain(more).chain(ends)
+        });
+        panels.chain(parts)
+    }
+
+    pub fn ons(&self) -> impl Iterator<Item = &On> {
+        self.panels.iter().map(|p| &p.on).chain(self.parts.iter().map(|p| &p.on))
+    }
+
+    /// Every value the skin mentions, except in scripts.
+    pub fn names(&self) -> Vec<&Name> {
+        let mut out = vec![];
+        for (props, cond) in self.every() {
+            out.extend(props.names());
+            if let Some(c) = cond {
+                c.visit(&mut |s| out.extend(s.err()));
+            }
+        }
+        out.extend(self.parts.iter().filter_map(|p| match &p.kind {
+            Kind::Meter { value, .. } => Some(value),
+            _ => None,
+        }));
+        out.extend(self.ons().filter_map(|o| o.change.as_ref().map(|c| &c.0)));
+        out
+    }
+
+    /// Every condition, for checks.
+    pub fn conditions(&self) -> impl Iterator<Item = &Cond> {
+        self.every().filter_map(|e| e.1)
+    }
+
+    /// What has to be read from the system to show this skin. Anything else is not read at all.
+    pub fn needs(&self) -> Needs {
+        let mut n = Needs::default();
+        self.names().into_iter().for_each(|v| n.add(v.needs()));
+        n
+    }
+
+    /// The panel whose place decides the room beside it, for a panel at an edge.
+    pub fn edge(&self, panel: usize) -> Option<crate::Edge> {
+        match self.panels[panel].base.place {
+            Some(Place::Edge(e)) => Some(e),
+            _ => None,
+        }
+    }
+}

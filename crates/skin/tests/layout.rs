@@ -1,160 +1,195 @@
-//! Where things go, without a window. Letters here are 10 wide and lines 20 high.
+//! Where things go, without a window.
+mod common;
+use common::*;
 use reshell_skin::*;
 
-struct Tens;
-impl Measure for Tens {
-    fn line(&self, text: &str, _: f32, _: u16) -> (f32, f32) {
-        (text.chars().count() as f32 * 10.0, 20.0)
-    }
-}
-
-const AREA: (f32, f32) = (1000.0, 600.0);
-
-fn apps(n: u64) -> Vec<App> {
-    (1..=n).map(|id| App { id, title: format!("Window {id}"), minimised: false, icon: Some(0) }).collect()
-}
-fn build(src: &str, apps: &[App], active: Option<u64>) -> Scene {
-    let data = Data {
-        cpu: Some(50),
-        memory: Some(Memory { used: 1, total: 4 }),
-        time: LocalTime { hour: 9, ..Default::default() },
-    };
-    let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
-    layout::build(&skin, &World { data: &data, apps, active }, AREA, &Tens)
-}
 fn bar(more: &str) -> String {
-    format!("[bar]\nthickness=40\nmargin=10\npadding=5\ngap=4\n{more}\n")
+    format!("[panel.b]\nplace='bottom'\nheight=40\nmargin=10\npadding=5\ngap=4\n{more}\n")
 }
-const TWO: &str = "[[items]]\ntype='text'\ntext='ab'\n[[items]]\ntype='text'\nid='z'\ntext='abcd'\n";
+const TWO: &str = "[part.a]\ntext='ab'\n[part.z]\ntext='abcd'\n";
+const BOTH: &str = "content=['a','z']";
+const APPS: &str = "[part.apps]\ntype='list'\nof='apps'\neach='app'\nmore='more'\ngap=2\n\
+    [part.app]\ntype='row'\npadding=5\ncontent=['icon','title']\non.click='switch item'\nlabel='{item.title}'\n\
+    [part.icon]\ntype='icon'\nof='item'\nsize=20\n[part.title]\ntext='{item.title}'\nshrink=true\n\
+    [part.more]\ntext='+{more}'\n";
 
 #[test]
 fn every_edge() {
-    let at = |edge: &str| build(&bar(&format!("edge='{edge}'\nlength=200")), &[], None).panel;
-    assert_eq!(at("top"), rect(400.0, 10.0, 200.0, 40.0));
-    assert_eq!(at("bottom"), rect(400.0, 550.0, 200.0, 40.0));
-    assert_eq!(at("left"), rect(10.0, 200.0, 40.0, 200.0));
-    assert_eq!(at("right"), rect(950.0, 200.0, 40.0, 200.0));
-}
-
-#[test]
-fn length_and_align() {
-    let x = |s: &str| {
-        let p = build(&(bar(s) + TWO), &[], None).panel;
-        (p.x, p.w)
+    let at = |edge: &str, size: &str| {
+        Desk::new(&format!("[panel.b]\nplace='{edge}'\nmargin=10\n{size}\n")).scene("b").body.rect
     };
-    // Texts are 21 and 41 wide, plus the gap and twice the padding.
-    assert_eq!(x("length='fit'\nalign='start'"), (10.0, 76.0));
-    assert_eq!(x("length='fit'\nalign='end'"), (914.0, 76.0));
-    assert_eq!(x("length='fill'"), (10.0, 980.0));
-    assert_eq!(x("length=5000"), (10.0, 980.0));
+    assert_eq!(at("top", "width=200\nheight=40"), rect(400.0, 10.0, 200.0, 40.0));
+    assert_eq!(at("bottom", "width=200\nheight=40"), rect(400.0, 550.0, 200.0, 40.0));
+    assert_eq!(at("left", "width=40\nheight=200"), rect(10.0, 200.0, 40.0, 200.0));
+    assert_eq!(at("right", "width=40\nheight=200"), rect(950.0, 200.0, 40.0, 200.0));
+    assert_eq!(at("bottom", "width='fill'\nheight=40"), rect(10.0, 550.0, 980.0, 40.0));
+    assert_eq!(at("bottom", "width=3000\nheight=40").w, 980.0);
 }
 
 #[test]
-fn items_follow_the_order_of_the_file_and_are_centred() {
-    let s = build(&(bar("align='start'") + TWO), &[], None);
-    let r: Vec<_> = s.elements.iter().map(|e| e.rect).collect();
-    assert_eq!(r, [rect(15.0, 560.0, 21.0, 20.0), rect(40.0, 560.0, 41.0, 20.0)]);
-    let turned = "[[items]]\ntype='text'\nid='z'\ntext='abcd'\n[[items]]\ntype='text'\ntext='ab'\n";
-    let t = build(&(bar("align='start'") + turned), &[], None);
-    assert_eq!(t.elements[0].key, s.elements[1].key, "keeps its name when it moves");
-    assert_eq!(t.elements[0].rect.x, 15.0);
+fn a_panel_fits_its_content_in_the_order_of_the_line() {
+    let d = Desk::new(&(bar(BOTH) + TWO));
+    // Texts are 21 and 41 wide, plus the gap and twice the padding.
+    assert_eq!(d.scene("b").body.rect, rect(462.0, 550.0, 76.0, 40.0));
+    assert_eq!(d.node("b@7/a").rect, rect(467.0, 560.0, 21.0, 20.0));
+    assert_eq!(d.node("b@7/z").rect, rect(492.0, 560.0, 41.0, 20.0));
+    let turned = Desk::new(&(bar("content=['z','a']") + TWO));
+    assert_eq!(turned.node("b@7/z").rect.x, 467.0, "keeps its name when it moves");
+}
+
+#[test]
+fn a_part_can_be_used_twice() {
+    let d = Desk::new(&(bar("content=['a','z','a']") + TWO));
+    assert!(d.node("b@7/a").rect.x < d.node("b@7/a#2").rect.x);
+}
+
+#[test]
+fn holders_place_their_children_in_themselves() {
+    let src = "[panel.p]\nplace='center'\npadding=10\ncontent=['c']\n\
+        [part.c]\ntype='column'\ngap=6\npadding=[3,7]\ncontent=['a','z','g']\n[part.g]\ntype='grid'\ncolumns=2\n\
+        gap=2\ncontent=['a','a','z']\n[part.s]\ntype='stack'\ncontent=['a','z']\n"
+        .to_string()
+        + TWO;
+    let d = Desk::new(&src);
+    assert_eq!(d.node("p@7/c/a").rect.y, 3.0);
+    assert_eq!(d.node("p@7/c/z").rect.y, 29.0);
+    // Two columns as wide as the widest.
+    let g = d.node("p@7/c/g");
+    assert_eq!((g.rect.w, g.rect.h), (84.0, 42.0));
+    assert_eq!(g.find("p@7/c/g/z").unwrap().rect.y, 22.0);
+    let c = d.node("p@7/c");
+    assert_eq!((c.rect.w, c.rect.h), (98.0, 20.0 + 20.0 + 42.0 + 12.0 + 6.0));
+    // What can be touched is on the screen.
+    assert_eq!(d.node("p@7/c/a").touch.y, c.touch.y + 3.0);
 }
 
 #[test]
 fn flexible_spaces_share_what_is_left() {
-    let src = bar("length='fill'").replace("gap=4", "gap=0")
-        + "[[items]]\ntype='space'\n[[items]]\ntype='text'\ntext='ab'\n[[items]]\ntype='space'\nsize='flex'\n";
-    let e = &build(&src, &[], None).elements[0];
-    assert_eq!(e.rect.cx(), 500.0);
+    let src = bar("width='fill'\ncontent=['s','a','s']").replace("gap=4", "gap=0")
+        + "[part.s]\ntype='space'\n"
+        + TWO;
+    assert_eq!(Desk::new(&src).node("b@7/a").rect.cx(), 500.0);
 }
 
 #[test]
-fn a_side_bar_stacks_and_wraps() {
-    let src = bar("edge='left'").replace("thickness=40", "thickness=64")
-        + "[[items]]\ntype='text'\ntext='Sat 26 Dec'\n"
-        + "[[items]]\ntype='meter'\nlabel='CPU'\n";
-    let s = build(&src, &apps(0), None);
-    // 60 wide: "Sat 26" fits, "Sat 26 Dec" does not.
-    assert_eq!(s.elements[0].parts.len(), 2);
-    assert_eq!((s.elements[0].rect.w, s.elements[0].rect.h), (60.0, 40.0));
-    assert!(s.elements[1].rect.y >= s.elements[0].rect.bottom());
-    for e in &s.elements {
-        assert!(e.rect.x >= s.panel.x && e.rect.right() <= s.panel.right());
-    }
+fn text_breaks_below_other_things_and_not_beside_them() {
+    let src = "[panel.p]\nplace='left'\nwidth=80\npadding=5\ncontent=['t']\n[part.t]\ntext='Sat 26 Dec'\n";
+    let d = Desk::new(src);
+    let n = d.node("p@7/t");
+    let Art::Text(t) = &n.art else { panic!() };
+    // 70 wide: "Sat 26" fits, "Sat 26 Dec" does not.
+    assert_eq!(t.lines.iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), ["Sat 26", "Dec"]);
+    assert_eq!(n.rect.h, 40.0);
+    let d = Desk::new(&src.replace("place='left'", "place='top'"));
+    let Art::Text(t) = &d.node("p@7/t").art else { panic!() };
+    assert_eq!(t.lines.len(), 1);
 }
-
-const APPS: &str = "[[items]]\ntype='apps'\nicon_size=20\npadding=5\ngap=2\n";
 
 #[test]
 fn buttons_can_be_hit_and_know_what_they_do() {
-    let s = build(&(bar("align='start'") + APPS), &apps(3), Some(2));
-    let r = s.elements[1].rect;
-    assert_eq!((r.w, r.h), (30.0, 30.0));
-    let hit = s.hit(r.cx(), r.cy()).unwrap();
-    assert_eq!((hit.action, hit.name.as_str()), (Some(Action::ToggleApp(2)), "Window 2"));
-    assert_eq!(s.active, Some(Key::App(2)));
-    assert!(s.hit(r.cx(), s.panel.y - 1.0).is_none() && s.hit(s.panel.x + 1.0, r.cy()).is_none());
+    let mut d = Desk::new(&(bar("content=['apps']") + APPS));
+    d.apps = apps(3);
+    d.active = Some(2);
+    let s = d.scene("b");
+    let n = d.node("b@7/apps/app:2");
+    let hit = s.hit(n.touch.cx(), n.touch.cy()).unwrap();
+    assert!(hit.key.starts_with(&n.key), "{}", hit.key);
+    assert_eq!(n.says, Some((Role::Button, "Window 2".into())));
+    d.trigger(&hit.key, Trigger::Click, std::time::Instant::now());
+    assert_eq!(d.session.effects(), [Effect::SwitchWindow(2)]);
+    assert!(s.hit(n.touch.cx(), s.body.rect.y - 1.0).is_none(), "outside the panel");
+    assert_eq!(s.hit(s.body.rect.x + 1.0, n.touch.cy()).unwrap().key, "b@7", "the panel itself");
 }
 
 #[test]
 fn too_many_windows_never_leave_the_bar() {
-    for (n, edge, labels) in [(80, "bottom", true), (80, "left", false), (30, "top", true)] {
-        let src = bar(&format!("edge='{edge}'")) + APPS + &format!("labels={labels}\n") + TWO;
-        let s = build(&src, &apps(n), Some(n));
-        let last = s.elements.last().unwrap().rect;
-        assert!(last.right() <= s.panel.right() && last.bottom() <= s.panel.bottom(), "{edge} {n}");
-        assert!(s.find(&Key::App(n)).is_some(), "the window in use has a button");
-        let more = s.find(&Key::More).map_or(0, |e| match &e.parts[0] {
-            Part::Text { text, .. } => text[1..].parse().unwrap(),
+    for (n, side, first) in [(3u64, false, true), (12, false, true), (30, false, false), (80, true, true)] {
+        let content = if first { "content=['apps','a','z']" } else { "content=['a','apps','z']" };
+        let mut src = bar(content) + APPS + TWO;
+        if side {
+            src = src.replace("place='bottom'\nheight=40", "place='left'\nwidth=140");
+        }
+        let mut d = Desk::new(&src);
+        d.apps = apps(n);
+        d.active = Some(n);
+        let s = d.scene("b");
+        for k in &s.body.kids {
+            let (r, p) = (k.rect, s.body.rect);
+            assert!(
+                r.right() <= p.right() + 0.01 && r.bottom() <= p.bottom() + 0.01,
+                "{n} {side}: {} {r:?} {p:?}",
+                k.key
+            );
+        }
+        assert!(s.body.find(&format!("b@7/apps/app:{n}")).is_some(), "the window in use has a button");
+        let list = s.body.find("b@7/apps").unwrap();
+        let shown = list.kids.iter().filter(|k| k.app.is_some()).count();
+        let more = s.body.find("b@7/apps/more").map_or(0, |m| match &m.art {
+            Art::Text(t) => t.lines[0].0[1..].parse().unwrap(),
             _ => 0,
         });
-        let shown = s.elements.iter().filter(|e| matches!(e.key, Key::App(_))).count();
-        assert_eq!(shown + more, n as usize);
+        assert_eq!(shown + more, n as usize, "{side}");
+        let last = list.kids.last().unwrap().rect;
+        assert!(last.right() <= list.rect.w + 0.01 && last.bottom() <= list.rect.h + 0.01);
+        if n == 12 {
+            assert!(
+                more == 0 && s.body.find("b@7/apps/app:1/title").is_some_and(|t| t.rect.w < 81.0),
+                "titles shrink"
+            );
+        }
     }
 }
 
 #[test]
 fn no_open_windows_leave_no_hole() {
-    let with = build(&(bar("") + APPS + TWO), &[], None);
-    assert_eq!(with.panel, build(&(bar("") + TWO), &[], None).panel);
+    let with = Desk::new(&(bar("content=['apps','a','z']") + APPS + TWO)).scene("b").body.rect;
+    assert_eq!(with, Desk::new(&(bar(BOTH) + TWO)).scene("b").body.rect);
 }
 
 #[test]
-fn meters_show_the_load() {
-    let src = bar("")
-        + "[[items]]\ntype='meter'\nvalue='memory'\nlength=40\n[[items]]\ntype='meter'\nshape='ring'\n";
-    let s = build(&src, &[], None);
-    let Part::Fill { rect: full, .. } = s.elements[0].parts[1] else { panic!() };
-    assert_eq!(full.w, 10.0);
-    let Part::Ring { value, .. } = s.elements[1].parts[0] else { panic!() };
+fn meters_and_sliders_show_their_value() {
+    let src = bar("content=['m','r','s']")
+        + "[my]\nv=0.25\n[part.m]\ntype='meter'\nvalue='memory'\nwidth=40\nheight=4\n\
+           [part.r]\ntype='meter'\nshape='ring'\nvalue='cpu'\n[part.s]\ntype='slider'\nvalue='my.v'\nwidth=100\nlabel='Size'\n";
+    let d = Desk::new(&src);
+    assert_eq!(d.node("b@7/m/~fill").rect.w, 10.0);
+    let Art::Ring { value, .. } = d.node("b@7/r").art else { panic!() };
     assert_eq!(value, 0.5);
-    assert_eq!(s.elements[1].name, "Processor load 50 per cent");
+    assert_eq!(d.node("b@7/r").says, Some((Role::Text, "Processor load 50 per cent".into())));
+    let s = d.node("b@7/s");
+    assert_eq!(s.says, Some((Role::Slider(0.25), "Size".into())));
+    assert_eq!(d.node("b@7/s/~knob").rect.cx(), 25.0);
+    assert!(s.touch.h >= 20.0, "a thin line is hard to hit");
 }
 
 #[test]
-fn nothing_changes_means_nothing_to_paint() {
-    let skin = parse(&(bar("") + APPS + "[[items]]\ntype='text'\ntext='{time:HH:mm}'\n")).unwrap();
-    let windows = apps(3);
-    let scene = |second: u16, active| {
-        let data = Data { time: LocalTime { second, ..Default::default() }, ..Default::default() };
-        layout::build(&skin, &World { data: &data, apps: &windows, active: Some(active) }, AREA, &Tens)
-    };
-    let a = scene(1, 1);
-    assert_eq!(a, scene(59, 1), "the seconds are not shown");
-    let b = scene(1, 2);
-    let painted = a.elements.iter().zip(&b.elements).filter(|(a, b)| b.needs_paint(a)).count();
-    assert_eq!(painted, 2, "only the two buttons that changed");
+fn nothing_changes_means_the_same_scene() {
+    let mut d = Desk::new(&(bar("content=['apps','t']") + APPS + "[part.t]\ntext='{time:HH:mm}'\n"));
+    d.apps = apps(3);
+    let a = d.scene("b");
+    d.data.time.second = 59;
+    assert_eq!(a, d.scene("b"), "the seconds are not shown");
+    d.data.time.minute = 1;
+    assert_ne!(a, d.scene("b"));
 }
 
 #[test]
 fn tiny_screens_and_huge_settings_do_not_break_it() {
-    let src = "[bar]\nthickness=400\nmargin=400\npadding=200\ngap=200\n".to_string() + APPS + TWO;
-    for edge in ["top", "left"] {
-        let skin = parse(&src.replace("[bar]", &format!("[bar]\nedge='{edge}'"))).unwrap();
-        let w = apps(9);
-        let world = World { data: &Data::default(), apps: &w, active: None };
-        let s = layout::build(&skin, &world, (50.0, 30.0), &Tens);
-        assert!([s.panel.x, s.panel.y, s.panel.w, s.panel.h].iter().all(|v| v.is_finite()));
-        assert!(s.panel.w > 0.0 && s.panel.h > 0.0);
+    let src = "[panel.b]\nplace='P'\nmargin=400\npadding=200\ngap=200\ncontent=['apps','a','z']\n"
+        .to_string()
+        + APPS
+        + TWO;
+    for place in ["top", "left", "center", "mouse", "free"] {
+        let mut d = Desk::new(&src.replace("'P'", &format!("'{place}'")));
+        d.apps = apps(9);
+        d.area.size = (50.0, 30.0);
+        d.scene("b").body.walk(&mut |n| {
+            let r = n.rect;
+            assert!(
+                [r.x, r.y, r.w, r.h].iter().all(|v| v.is_finite()) && r.w >= 0.0 && r.h >= 0.0,
+                "{place} {}",
+                n.key
+            );
+        });
     }
 }

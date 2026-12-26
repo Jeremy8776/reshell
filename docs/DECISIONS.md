@@ -4,8 +4,9 @@ Choices made while building steps 1 and 2 on 26/12/2026. The goal and Jeremy's o
 
 ## Structure
 
-- `crates/skin`: the format, validation, bindings and layout. No Windows code. Text sizes come in through
-  a trait, so tests need no window.
+- `crates/skin`: the panel format (step 3): validation, states, actions, layout and movement. No Windows code.
+- `crates/oldbar`: the bar format of step 1, which the program still uses. It goes when the panels have windows.
+- In both, text sizes come in through a trait, so tests need no window.
 - `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
 - `crates/reshell`: windows, drawing, system readings and input.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.

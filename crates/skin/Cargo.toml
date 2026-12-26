@@ -1,6 +1,6 @@
 [package]
 name = "reshell-skin"
-description = "The skin format: reading, validation, layout and data bindings. No Windows code."
+description = "The skin format: reading, validation, states, layout and movement. No Windows code."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

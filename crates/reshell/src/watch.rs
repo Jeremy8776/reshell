@@ -1,6 +1,6 @@
 //! Waits for the skin file to be saved. Windows wakes this thread; nothing is checked in between.
 use crate::events::{Event, post};
-use reshell_skin::MAX_BYTES;
+use reshell_oldbar::MAX_BYTES;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

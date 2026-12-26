@@ -57,7 +57,7 @@ fn main() -> ExitCode {
 }
 
 fn check(file: PathBuf) -> Result<(), String> {
-    let mut live = reshell_skin::LiveSkin::new(reshell_skin::parse("").map_err(|e| e.to_string())?);
+    let mut live = reshell_oldbar::LiveSkin::new(reshell_oldbar::parse("").map_err(|e| e.to_string())?);
     live.offer(watch::read(&file));
     match live.problems() {
         Some(p) => Err(format!("{}\n{p}", file.display())),
@@ -70,7 +70,7 @@ fn check(file: PathBuf) -> Result<(), String> {
 
 fn show(file: PathBuf) -> Result<(), String> {
     let _one = only_one()?;
-    let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
+    let fallback = reshell_oldbar::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
     println!("Showing {}\nRight-click the bar to quit, or press Ctrl+C here.", file.display());
     run(file, fallback).map_err(|e| format!("Reshell stopped: {e}"))
 }
@@ -86,7 +86,7 @@ fn only_one() -> Result<Owned<HANDLE>, String> {
     Err("Reshell is already running. Right-click its bar to quit it first.".into())
 }
 
-fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()> {
+fn run(file: PathBuf, fallback: reshell_oldbar::Skin) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     // Screen readers reach us through COM, on this thread.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };

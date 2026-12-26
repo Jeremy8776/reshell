@@ -3,7 +3,7 @@
 use crate::bar::attach;
 use crate::screens::Screen;
 use crate::window::{self, Window};
-use reshell_skin::{Problems, Rect, rect};
+use reshell_oldbar::{Problems, Rect, rect};
 use smooth_compose::{Align, Gfx, Layer, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use std::rc::Rc;
@@ -131,7 +131,7 @@ fn spot(area: (f32, f32), size: (f32, f32), beside: Option<Rect>) -> (f32, f32) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use reshell_skin::parse;
+    use reshell_oldbar::parse;
 
     #[test]
     fn it_stays_clear_of_the_bar_and_on_the_screen() {

@@ -5,7 +5,7 @@
 //! list is enough.
 #![allow(non_upper_case_globals)]
 use crate::events::{Event, post};
-use reshell_skin::{Action, Key, Rect, Scene};
+use reshell_oldbar::{Action, Key, Rect, Scene};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};

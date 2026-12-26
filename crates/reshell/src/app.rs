@@ -11,7 +11,7 @@ use crate::paint::{Fonts, Pictures};
 use crate::screens::{self, Effects, Screen};
 use crate::takeover::Takeover;
 use crate::window::{self, Window};
-use reshell_skin::{
+use reshell_oldbar::{
     Action, App as Button, Change, Data, Key, LiveSkin, Screens, Skin, World, layout, until_next,
 };
 use smooth_compose::{Bitmap, Gfx};

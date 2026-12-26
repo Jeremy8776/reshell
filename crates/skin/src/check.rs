@@ -1,0 +1,265 @@
+//! Mistakes that only show when the whole file has been read: parts that hold themselves, states that
+//! nobody switches, values that nobody sets.
+use crate::condition::BUILT_IN;
+use crate::props::Place;
+use crate::read::Seen;
+use crate::reader::{Reader, did_you_mean};
+use crate::skin::*;
+use crate::value::{APP_FIELDS, Name};
+use std::collections::BTreeSet;
+
+/// Parts of one panel, not counting how often a list repeats them.
+const MOST_AT_ONCE: usize = 2000;
+const DEEPEST: usize = 24;
+
+pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
+    names(rd, skin, seen);
+    if nesting(rd, skin, seen) {
+        places(rd, skin, seen);
+    }
+    states(rd, skin, seen);
+    values(rd, src, skin);
+    actions(rd, skin, seen);
+}
+
+fn names(rd: &Reader, skin: &Skin, seen: &Seen) {
+    for (p, at) in skin.parts.iter().zip(&seen.parts) {
+        if skin.panel(&p.name).is_some() {
+            rd.report(*at, format!("\"{}\" is a panel already. Give the part another name", p.name));
+        }
+    }
+}
+
+/// Everything a part can hold, in any of its states.
+pub fn inside(skin: &Skin, part: usize) -> Vec<usize> {
+    let p = &skin.parts[part];
+    let props = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)).chain(&p.new).chain(&p.gone);
+    let mut out: Vec<usize> = props.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied())).collect();
+    if let Kind::List { each, more, .. } = &p.kind {
+        out.extend([Some(*each), *more].into_iter().flatten());
+    }
+    out
+}
+
+fn panel_content(p: &Panel) -> impl Iterator<Item = usize> {
+    let all = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1));
+    all.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied()))
+}
+
+struct Walk<'a> {
+    skin: &'a Skin,
+    seen: &'a Seen,
+    rd: &'a Reader<'a>,
+    /// Size of what each part holds, itself included. `None` while it is being worked out.
+    done: Vec<Option<usize>>,
+    open: Vec<usize>,
+}
+
+impl Walk<'_> {
+    fn size(&mut self, part: usize, in_list: bool) -> Option<usize> {
+        let (p, at) = (&self.skin.parts[part], self.seen.parts[part]);
+        let is_list = matches!(p.kind, Kind::List { .. });
+        if self.open.contains(&part) {
+            self.rd.report(at, format!("[part.{}] holds itself", p.name));
+            return None;
+        }
+        if self.open.len() >= DEEPEST {
+            self.rd.report(at, format!("parts can be at most {DEEPEST} deep inside each other"));
+            return None;
+        }
+        if is_list && in_list {
+            self.rd.report(at, "a list cannot be inside another list");
+            return None;
+        }
+        if let Some(n) = self.done[part].filter(|_| !in_list) {
+            return Some(n);
+        }
+        self.open.push(part);
+        let mut sum = Some(1usize);
+        for i in inside(self.skin, part) {
+            let n = self.size(i, in_list || is_list);
+            sum = sum.zip(n).map(|(a, b)| a.saturating_add(b));
+            if sum.is_none_or(|s| s > MOST_AT_ONCE) {
+                break;
+            }
+        }
+        self.open.pop();
+        self.done[part] = sum;
+        sum
+    }
+}
+
+fn nesting(rd: &Reader, skin: &Skin, seen: &Seen) -> bool {
+    let mut w = Walk { skin, seen, rd, done: vec![None; skin.parts.len()], open: vec![] };
+    let mut good = true;
+    for i in 0..skin.parts.len() {
+        good &= w.size(i, false).is_some();
+        if !good {
+            return false;
+        }
+    }
+    for (p, at) in skin.panels.iter().zip(&seen.panels) {
+        let n = panel_content(p).fold(0usize, |n, i| n.saturating_add(w.done[i].unwrap_or(0)));
+        if n > MOST_AT_ONCE {
+            rd.report(*at, format!("[panel.{}] holds more than {MOST_AT_ONCE} parts", p.name));
+            good = false;
+        }
+    }
+    good
+}
+
+/// Whether a part with this name can be in a panel.
+fn holds(skin: &Skin, panel: usize, name: &str) -> bool {
+    let mut todo: Vec<usize> = panel_content(&skin.panels[panel]).collect();
+    let mut been = BTreeSet::new();
+    while let Some(i) = todo.pop() {
+        if skin.parts[i].name == name {
+            return true;
+        }
+        if been.insert(i) {
+            todo.extend(inside(skin, i));
+        }
+    }
+    false
+}
+
+fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
+    for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
+        let free = p.base.place == Some(Place::Free);
+        if p.drag && !free {
+            rd.report(*at, "drag needs place = \"free\"");
+        }
+        if p.throw.is_some() && !p.drag {
+            rd.report(*at, "throw needs drag = true");
+        }
+        if p.reserve && skin.edge(i).is_none() {
+            rd.report(*at, "reserve needs a place at an edge, such as \"bottom\"");
+        }
+        for props in std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)) {
+            let Some(Place::Beside { panel, part }) = &props.place else { continue };
+            if let Some(n) = part.as_ref().filter(|n| !holds(skin, *panel, n)) {
+                let other = &skin.panels[*panel].name;
+                rd.report(*at, format!("there is no \"{n}\" in [panel.{other}]"));
+            }
+            if before(skin, *panel).contains(&i) || *panel == i {
+                rd.report(*at, format!("[panel.{}] would stand beside itself", p.name));
+            }
+        }
+    }
+}
+
+/// The panels that need their place before this one can have one.
+pub fn before(skin: &Skin, panel: usize) -> BTreeSet<usize> {
+    let mut out = BTreeSet::new();
+    let mut todo = vec![panel];
+    while let Some(i) = todo.pop() {
+        let p = &skin.panels[i];
+        for props in std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)) {
+            if let Some(Place::Beside { panel, .. }) = &props.place
+                && out.insert(*panel)
+            {
+                todo.push(*panel);
+            }
+        }
+    }
+    out
+}
+
+fn states(rd: &Reader, skin: &Skin, seen: &Seen) {
+    let switched: BTreeSet<&str> = skin
+        .ons()
+        .flat_map(On::all)
+        .filter_map(|a| match a {
+            Action::State(_, _, s) => Some(s.as_str()),
+            _ => None,
+        })
+        .collect();
+    let scripts = skin.panels.iter().any(|p| p.script.is_some());
+    let things =
+        || skin.panels.iter().map(|p| p.name.as_str()).chain(skin.parts.iter().map(|p| p.name.as_str()));
+    let known = |of: &str| things().any(|n| n == of);
+    for (at, c) in seen.conditions.borrow().iter() {
+        c.visit(&mut |s| {
+            let Ok((of, state)) = s else { return };
+            if let Some(of) = of.filter(|of| !known(of)) {
+                let hint = did_you_mean(of, things());
+                rd.report(*at, format!("there is no panel or part called \"{of}\"{hint}"));
+            }
+            // A script can switch any state, so only without one is it certain that nothing does.
+            if !BUILT_IN.contains(&state) && !switched.contains(state) && !scripts {
+                let hint = did_you_mean(state, BUILT_IN.into_iter().chain(switched.iter().copied()));
+                let how = format!("Switch it with an action such as \"flip {state}\"");
+                let more = if hint.is_empty() { how } else { hint[2..].to_string() };
+                rd.report(*at, format!("nothing ever switches the state \"{state}\" on. {more}"));
+            }
+        });
+    }
+    for (at, a) in seen.actions.borrow().iter() {
+        if let Action::State(_, Some(of), _) = a
+            && !known(of)
+        {
+            let hint = did_you_mean(of, things());
+            rd.report(*at, format!("there is no panel or part called \"{of}\"{hint}"));
+        }
+    }
+}
+
+fn values(rd: &Reader, src: &str, skin: &Skin) {
+    let scripts = skin.panels.iter().any(|p| p.script.is_some());
+    let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
+    let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
+        Kind::Slider(n) | Kind::Field(n) => Some(n.as_str()),
+        _ => None,
+    });
+    let own: BTreeSet<&str> = skin.my.keys().map(String::as_str).chain(by_hand).collect();
+    let lists = skin.parts.iter().filter_map(|p| match &p.kind {
+        Kind::List { of: Source::My(n), .. } => Some(Name::My(n.clone())),
+        _ => None,
+    });
+    let lists: Vec<Name> = lists.collect();
+    for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()) {
+        let (full, hint) = match &n {
+            Name::My(n) if !scripts && !own.contains(n.as_str()) => {
+                (format!("my.{n}"), did_you_mean(n, own.iter().copied()))
+            }
+            Name::Item(n) if !own_lists && !APP_FIELDS.contains(&n.as_str()) => {
+                (format!("item.{n}"), did_you_mean(n, APP_FIELDS.into_iter()))
+            }
+            _ => continue,
+        };
+        let help = match (&n, hint.is_empty()) {
+            (_, false) => hint,
+            (Name::My(n), _) => {
+                let first = if lists.contains(&Name::My(n.clone())) { "[]" } else { "0" };
+                format!(". Give it a first value: [my] and {n} = {first}")
+            }
+            _ => format!(". An open window has {}", APP_FIELDS.join(", ")),
+        };
+        rd.report(src.find(&full).unwrap_or(0), format!("nothing gives \"{full}\" a value{help}"));
+    }
+}
+
+fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
+    let scripts = skin.panels.iter().any(|p| p.script.is_some());
+    let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps, .. }));
+    for (at, a) in seen.actions.borrow().iter() {
+        match a {
+            Action::Run(f) if !scripts => {
+                rd.report(
+                    *at,
+                    format!("\"run {f}\" needs a panel with script = and the name of a .luau file"),
+                );
+            }
+            Action::Start(p) if !skin.programs.contains(p) => {
+                rd.report(
+                    *at,
+                    format!("\"{p}\" needs permission: add programs = [\"{p}\"] under [permissions]"),
+                );
+            }
+            Action::SwitchItem if !windows => {
+                rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
+            }
+            _ => {}
+        }
+    }
+}

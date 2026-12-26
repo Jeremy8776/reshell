@@ -1,27 +1,50 @@
-//! The skin format: reading, validation, data bindings and layout.
+//! The skin format and everything about it that needs no window: reading and validation, states, actions,
+//! layout, and movement.
 //!
 //! This crate knows nothing about Windows. Text sizes come in through [`Measure`] and everything the
-//! system reports comes in through [`World`], so all of it can be tested without a window.
+//! system reports comes in through [`World`], so all of it can be tested without a screen.
 //!
-//! Flow: file bytes -> [`LiveSkin::offer`] -> [`Skin`] -> [`layout::build`] -> [`Scene`].
+//! Flow: files of a skin -> [`LiveSkin::offer`] -> [`Skin`]; with a [`Session`] and a [`World`] ->
+//! [`Stage::build`] -> [`Scene`]. What the person does goes into the session, and a new scene follows.
 
-pub mod layout;
-mod layout_apps;
+mod build;
+mod check;
+mod condition;
+pub mod edit;
+pub mod flight;
+mod layout;
 mod live;
-mod model;
-mod parse;
+mod near;
+mod nodes;
+mod place;
+mod props;
+mod read;
+mod read_on;
+mod read_props;
 mod reader;
 mod scene;
+mod screens;
+mod session;
+mod skin;
 mod template;
 mod time;
+pub mod track;
+mod tree;
+mod value;
 
-pub use live::{Change, LiveSkin, MAX_BYTES};
-pub use model::*;
-pub use parse::{known_settings, parse};
+pub use build::{Area, Stage};
+pub use condition::Cond;
+pub use live::{Change, Files, LiveSkin, MAX_BYTES, Read};
+pub use props::*;
+pub use read::{known_settings, parse};
 pub use reader::{Problem, Problems};
-pub use scene::{Action, App, Data, Element, Key, Measure, Memory, Part, Scene, World};
-pub use template::{Needs, Template};
+pub use scene::*;
+pub use screens::{Seat, seats};
+pub use session::{Effect, Focus, Session, Who};
+pub use skin::*;
+pub use template::Template;
 pub use time::{ClockStep, LocalTime, until_next};
+pub use value::*;
 
 pub use smooth_motion::Spring;
 pub use smooth_shapes::{Rect, color::Color, rect};

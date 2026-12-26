@@ -1,0 +1,216 @@
+//! What is going on: which panels are open, which states are on, where the mouse is, what waits. The skin
+//! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
+//! out as an [`Effect`].
+use crate::scene::within;
+use crate::skin::{Action, Skin, Switch, Trigger};
+use crate::value::{Record, Val};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::time::{Duration, Instant};
+
+/// Where an action was asked for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Who {
+    pub panel: usize,
+    pub screen: isize,
+    /// Of the part, or of the panel itself.
+    pub key: String,
+    pub app: Option<u64>,
+    /// What a script gets to know about it.
+    pub event: Record,
+}
+
+/// What an action needs from the rest of the program.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Effect {
+    /// Bring a window to the front, or minimise it if it is there already.
+    SwitchWindow(u64),
+    Start(String),
+    /// Call a function of the panel's script.
+    Run(String, Who),
+}
+
+struct Waiting {
+    due: Instant,
+    who: Who,
+    todo: Vec<Action>,
+}
+
+/// Actions can set each other off in a circle. This many in a row is a mistake.
+const MOST_IN_A_ROW: usize = 200;
+const MOST_WAITING: usize = 500;
+
+#[derive(Default)]
+pub struct Session {
+    open: BTreeMap<String, bool>,
+    /// The screen on which a panel was opened, and the place of the mouse then.
+    pub home: BTreeMap<String, (isize, (f32, f32))>,
+    states: BTreeSet<(String, String)>,
+    pub my: Record,
+    /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
+    pub hover: Option<String>,
+    pub pressed: Option<String>,
+    pub dragged: Option<String>,
+    pub focus: Option<Focus>,
+    /// In the coordinates of the screen.
+    pub mouse: (f32, f32),
+    /// Where free panels were dragged to, by their key.
+    pub spots: BTreeMap<String, (f32, f32)>,
+    waiting: Vec<Waiting>,
+    effects: Vec<Effect>,
+}
+
+/// A text field with the keyboard.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Focus {
+    pub key: String,
+    pub edit: crate::edit::Edit,
+}
+
+impl Session {
+    pub fn is_open(&self, skin: &Skin, panel: usize) -> bool {
+        let p = &skin.panels[panel];
+        self.open.get(&p.name).copied().unwrap_or(p.open)
+    }
+
+    /// Whether a state is on for the thing with this key, name and panel.
+    pub fn is_on(&self, key: &str, name: &str, state: &str) -> bool {
+        let of = |path: &Option<String>| path.as_ref().is_some_and(|p| within(p, key));
+        match state {
+            "hover" => of(&self.hover),
+            "pressed" => of(&self.pressed),
+            "dragged" => of(&self.dragged),
+            "focus" => self.focus.as_ref().is_some_and(|f| within(&f.key, key)),
+            _ => {
+                let on = |owner: &str| self.states.contains(&(owner.to_string(), state.to_string()));
+                on(key) || on(name)
+            }
+        }
+    }
+
+    /// Another version of the skin, or another skin: what still means something stays.
+    pub fn adopt(&mut self, skin: &Skin) {
+        self.open.retain(|n, _| skin.panel(n).is_some());
+        self.home.retain(|n, _| skin.panel(n).is_some());
+        for (n, v) in &skin.my {
+            self.my.entry(n.clone()).or_insert_with(|| v.clone());
+        }
+        self.waiting.clear();
+        self.effects.clear();
+    }
+
+    /// Do these one after the other.
+    pub fn run(&mut self, skin: &Skin, todo: &[Action], who: &Who, now: Instant) {
+        let mut line: VecDeque<(Who, Action)> = todo.iter().map(|a| (who.clone(), a.clone())).collect();
+        let mut left = MOST_IN_A_ROW;
+        while let Some((who, a)) = line.pop_front() {
+            if left == 0 {
+                return;
+            }
+            left -= 1;
+            match a {
+                Action::Wait(ms) => {
+                    // Only what belongs to the same list waits. Others in the line go on.
+                    let (mine, others): (Vec<_>, Vec<_>) = line.drain(..).partition(|l| l.0 == who);
+                    line = others.into();
+                    let todo = mine.into_iter().map(|l| l.1).collect();
+                    if self.waiting.len() < MOST_WAITING {
+                        let due = now + Duration::from_secs_f64(ms as f64 / 1000.0);
+                        self.waiting.push(Waiting { due, who, todo });
+                    }
+                }
+                Action::Panel(s, p) => {
+                    let was = self.is_open(skin, p);
+                    let now_open = s.apply(was);
+                    if was == now_open {
+                        continue;
+                    }
+                    let panel = &skin.panels[p];
+                    self.open.insert(panel.name.clone(), now_open);
+                    if now_open {
+                        self.home.insert(panel.name.clone(), (who.screen, self.mouse));
+                    } else if self.focus.as_ref().is_some_and(|f| self.belongs(&f.key, &panel.name)) {
+                        self.focus = None;
+                    }
+                    let t = if now_open { Trigger::Open } else { Trigger::Close };
+                    let key = format!("{}@{}", panel.name, who.screen);
+                    let its = Who { panel: p, key, app: None, event: Record::new(), ..who.clone() };
+                    line.extend(panel.on.get(t).unwrap_or(&[]).iter().map(|a| (its.clone(), a.clone())));
+                }
+                Action::State(s, of, state) => {
+                    let owner = self.owner(skin, &who, of.as_deref());
+                    let had = self.states.contains(&(owner.clone(), state.clone()));
+                    if s.apply(had) {
+                        self.states.insert((owner, state));
+                    } else {
+                        self.states.remove(&(owner, state));
+                    }
+                }
+                Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
+                Action::Start(p) => self.effects.push(Effect::Start(p)),
+                Action::Run(f) => self.effects.push(Effect::Run(f, who)),
+            }
+        }
+    }
+
+    fn belongs(&self, key: &str, panel: &str) -> bool {
+        key.strip_prefix(panel).is_some_and(|r| r.starts_with('@'))
+    }
+
+    /// States of panels are kept under the name, so all copies on other screens share them. States of a
+    /// part are kept under its key, or under the name when it is none of those around `who`.
+    fn owner(&self, skin: &Skin, who: &Who, of: Option<&str>) -> String {
+        let panel = &skin.panels[who.panel].name;
+        let Some(of) = of else {
+            return if who.key.contains('/') { who.key.clone() } else { panel.clone() };
+        };
+        if skin.panel(of).is_some() {
+            return of.into();
+        }
+        let mut at = who.key.as_str();
+        while let Some((holder, last)) = at.rsplit_once('/') {
+            if part_of(last) == of {
+                return at.into();
+            }
+            at = holder;
+        }
+        of.into()
+    }
+
+    /// Go on with what has waited long enough.
+    pub fn wake(&mut self, skin: &Skin, now: Instant) {
+        let (due, later): (Vec<_>, Vec<_>) = self.waiting.drain(..).partition(|w| w.due <= now);
+        self.waiting = later;
+        for w in due {
+            self.run(skin, &w.todo, &w.who, now);
+        }
+    }
+    pub fn next(&self) -> Option<Instant> {
+        self.waiting.iter().map(|w| w.due).min()
+    }
+    pub fn effects(&mut self) -> Vec<Effect> {
+        std::mem::take(&mut self.effects)
+    }
+
+    /// The entries of a list of the skin's own.
+    pub fn list(&self, name: &str) -> &[Record] {
+        match self.my.get(name) {
+            Some(Val::List(l)) => l,
+            _ => &[],
+        }
+    }
+}
+
+impl Switch {
+    fn apply(self, was: bool) -> bool {
+        match self {
+            Switch::On => true,
+            Switch::Off => false,
+            Switch::Flip => !was,
+        }
+    }
+}
+
+/// The name of the part in one piece of a key: `app` in `app:17` and in `app#2`.
+pub fn part_of(piece: &str) -> &str {
+    piece.split([':', '#']).next().unwrap_or(piece)
+}

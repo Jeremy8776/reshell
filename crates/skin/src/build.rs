@@ -1,0 +1,206 @@
+//! Builds the [`Scene`] of one panel on one screen: tree, sizes, place, and the look of every node.
+use crate::layout::{Layout, inner, turn};
+use crate::nodes::Nodes;
+use crate::place::{self, Anchor};
+use crate::props::*;
+use crate::scene::*;
+use crate::session::Session;
+use crate::skin::*;
+use crate::tree::{Builder, Inst, Root};
+use crate::value::World;
+use smooth_motion::Spring;
+use smooth_shapes::color::{Color, rgb};
+use smooth_shapes::rect;
+
+/// Movement when the skin says nothing about it.
+pub const PANEL: Spring = Spring::new(15.0, 0.78);
+/// Shrinking back without a bounce: on the way out one reads as a mistake.
+pub const LEAVE: Spring = Spring::new(19.0, 1.0);
+pub const PART: Spring = Spring::new(18.0, 0.8);
+pub const GLIDE: Spring = Spring::new(22.0, 0.82);
+
+/// One screen, in device-independent pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    pub id: isize,
+    /// Of its usable part.
+    pub size: (f32, f32),
+}
+
+pub struct Stage<'a> {
+    pub skin: &'a Skin,
+    pub session: &'a Session,
+    pub world: &'a World<'a>,
+    pub m: &'a dyn Measure,
+}
+
+/// How the inside of a panel is laid out.
+struct Frame {
+    flow: Flow,
+    gap: f32,
+    columns: Option<f32>,
+    room: (f32, f32),
+    pad: [f32; 4],
+    /// Given by the skin, else it follows the content.
+    want: (Option<f32>, Option<f32>),
+    limit: (f32, f32),
+}
+
+impl Frame {
+    fn size<'a>(&self, layout: &mut Layout<'_, 'a>, kids: &mut [Inst<'a>]) -> (f32, f32) {
+        let (c, p) = (layout.line(kids, self.flow, self.gap, self.columns, self.room), self.pad);
+        let fit = |want: Option<f32>, c: f32, most: f32| want.unwrap_or(c.min(most)).max(0.0);
+        (fit(self.want.0, c.0 + p[1] + p[3], self.limit.0), fit(self.want.1, c.1 + p[0] + p[2], self.limit.1))
+    }
+    fn share<'a>(&self, layout: &mut Layout<'_, 'a>, kids: &mut [Inst<'a>], size: (f32, f32)) {
+        let (room, at) = (inner(size, self.pad), (self.pad[3], self.pad[0]));
+        layout.share(kids, self.flow, self.gap, self.columns, room, at);
+    }
+}
+
+impl Stage<'_> {
+    /// `others` are the scenes on the same screen that were built before this one.
+    pub fn build(&self, panel: usize, area: Area, others: &[Scene]) -> Scene {
+        let def = &self.skin.panels[panel];
+        let mut builder = Builder::new(self.skin, self.session, self.world, panel, area.id);
+        let mut root = builder.root();
+        let is_open = self.session.is_open(self.skin, panel);
+        let margin = root.open.margin.unwrap_or(8.0);
+        let limit = ((area.size.0 - 2.0 * margin).max(1.0), (area.size.1 - 2.0 * margin).max(1.0));
+        let gap = root.open.gap.unwrap_or(10.0);
+        let columns = root.open.columns;
+        let pad = root.open.padding.unwrap_or([12.0; 4]);
+
+        // The content is laid out for the open panel, also while the panel is closed. So it stays where it
+        // is, and is covered and uncovered by the panel.
+        let number = |s: &Option<Size>, most: f32| match s {
+            Some(Size::Fill) => Some(most),
+            Some(Size::Is(n)) => n.get(&root.scope).map(|n| n.min(most)),
+            _ => None,
+        };
+        let want = (number(&root.open.width, limit.0), number(&root.open.height, limit.1));
+        let room = inner((want.0.unwrap_or(limit.0), want.1.unwrap_or(limit.1)), pad);
+        let mut layout = Layout { m: self.m, builder: &mut builder, cut: false };
+        let frame = Frame { flow: root.flow, gap, columns, room, pad, want, limit };
+        let mut kids = std::mem::take(&mut root.kids);
+        let mut open_size = frame.size(&mut layout, &mut kids);
+        frame.share(&mut layout, &mut kids, open_size);
+
+        let place = root.open.place.clone().unwrap_or(Place::Spot(0.5, 0.5));
+        let anchor = self.anchor(&place, others);
+        let mouse = self.session.home.get(&def.name).map_or(self.session.mouse, |h| h.1);
+        let spot = |place: &Place, size: (f32, f32)| {
+            place::spot(place, size, margin, area.size, anchor.as_ref(), mouse)
+        };
+        let mut at = spot(&place, open_size);
+        if self.session.hover.as_ref().is_some_and(|h| within(h, &root.key)) {
+            let mouse = (self.session.mouse.0 - at.0, self.session.mouse.1 - at.1);
+            let before = crate::near::zoom(&mut kids, root.flow, mouse);
+            if !before.is_empty() {
+                layout.cut = true;
+                open_size = frame.size(&mut layout, &mut kids);
+                frame.share(&mut layout, &mut kids, open_size);
+                at = spot(&place, open_size);
+                // What is under the mouse stays under it while its neighbours make room.
+                let m = turn(root.flow, self.session.mouse).0;
+                let off = crate::near::drift(&kids, &before, root.flow, m - turn(root.flow, at).0, mouse);
+                let (dx, dy) = turn(root.flow, (off, 0.0));
+                at = (at.0 + dx, at.1 + dy);
+            }
+        }
+
+        let body_size = (
+            number(&root.now.width, limit.0).unwrap_or(open_size.0),
+            number(&root.now.height, limit.1).unwrap_or(open_size.1),
+        );
+        let body_at = if root.now == root.open {
+            at
+        } else {
+            spot(root.now.place.as_ref().unwrap_or(&place), body_size)
+        };
+        let nodes = Nodes(self);
+        let mut look = nodes.panel_look(&root, body_size);
+        if place == Place::Free
+            && let Some(s) = self.session.spots.get(&def.name)
+        {
+            (look.x, look.y) = *s;
+        }
+        if !is_open && !root.closed_look.1 {
+            look.opacity = 0.0;
+            if !root.closed_look.0 {
+                look.scale *= 0.96;
+            }
+        }
+        let out = nodes.kids(&kids, &root.glides, at, None);
+        let default = if is_open { PANEL } else { LEAVE };
+        let (rx, ry) = nodes.xy(&def.base, &root.scope);
+        let free = place == Place::Free;
+        let body = Node {
+            key: root.key.clone(),
+            part: None,
+            app: None,
+            rect: rect(body_at.0, body_at.1, body_size.0, body_size.1),
+            border_width: root.now.border_width.unwrap_or(1.0),
+            zoom: 1.0,
+            sharp: 1.0,
+            motion: motion(&root.now, default),
+            art: Art::None,
+            from: None,
+            to: None,
+            resting: false,
+            touch: rect(body_at.0, body_at.1, body_size.0, body_size.1),
+            says: Some((Role::Text, self.label(&root).unwrap_or_else(|| def.name.clone()))),
+            kids: out,
+            look,
+        };
+        Scene {
+            key: root.key,
+            panel,
+            screen: area.id,
+            open: is_open,
+            shadow: root.now.shadow.as_ref().and_then(|s| s.get(&root.scope)).unwrap_or(0.5),
+            backdrop: root.now.backdrop.unwrap_or(Backdrop::Blur),
+            clip: root.now.clip.unwrap_or(true),
+            rest: if free { (look.x, look.y) } else { (rx, ry) },
+            body,
+        }
+    }
+
+    fn label(&self, root: &Root) -> Option<String> {
+        root.now.label.as_ref().map(|l| l.show(&root.scope)).filter(|l| !l.is_empty())
+    }
+
+    fn anchor(&self, place: &Place, others: &[Scene]) -> Option<Anchor> {
+        let Place::Beside { panel, part } = place else { return None };
+        let s = others.iter().find(|s| s.panel == *panel)?;
+        let def = &self.skin.panels[*panel];
+        let moved = |r: smooth_shapes::Rect| match def.base.place {
+            Some(Place::Free) => r.offset(s.body.look.x, s.body.look.y),
+            _ => r,
+        };
+        let mut at = s.body.rect;
+        if let Some(name) = part {
+            let mut found = None;
+            s.body.walk(&mut |n| {
+                if found.is_none() && n.part.is_some_and(|p| self.skin.parts[p].name == *name) {
+                    found = Some(n.touch);
+                }
+            });
+            at = found.unwrap_or(at);
+        }
+        Some(Anchor { panel: moved(s.body.rect), at: moved(at), edge: self.skin.edge(*panel) })
+    }
+}
+
+pub fn motion(p: &Props, default: Spring) -> Motion {
+    Motion {
+        spring: p.movement.map_or(Some(default), |m| m.0),
+        delay: p.delay.unwrap_or(0.0),
+        stagger: p.stagger.unwrap_or(0.0),
+    }
+}
+
+/// Backgrounds of meters and sliders, their filled part, and what panels are made of by default.
+pub const TRACK: Color = Color::WHITE.alpha(0.14);
+pub const ACCENT: Color = rgb(0x7aa2f7);
+pub const PAPER: Color = rgb(0x16161c).alpha(0.8);

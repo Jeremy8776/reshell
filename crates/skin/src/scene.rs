@@ -1,131 +1,227 @@
-//! The picture a skin makes of the current state: elements with a place, content, a name and an
-//! action. Drawing, clicking and screen readers all use this one record, so they cannot disagree.
-use crate::time::LocalTime;
+//! The picture a skin makes of the current state: a tree of nodes with a place, a look, content, a name
+//! and what can be done with it. Drawing, clicking and screen readers all use this one record, so they
+//! cannot disagree. All of it says where things belong; getting there is up to [`Motion`].
+use crate::props::{Align, Backdrop};
+use crate::skin::Trigger;
+use smooth_motion::Spring;
 use smooth_shapes::{Rect, color::Color};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Memory {
-    pub used: u64,
-    pub total: u64,
-}
-
-impl Memory {
-    pub fn percent(&self) -> u8 {
-        (self.used as f64 * 100.0 / self.total.max(1) as f64).round().clamp(0.0, 100.0) as u8
-    }
-}
-
-/// Values a skin can show. Load is whole per cent: smaller changes are not worth a repaint.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Data {
-    pub cpu: Option<u8>,
-    pub memory: Option<Memory>,
-    pub time: LocalTime,
-}
-
-/// An open window.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct App {
-    pub id: u64,
-    pub title: String,
-    pub minimised: bool,
-    /// Changes whenever there is a new icon; `None` while there is none yet.
-    pub icon: Option<u32>,
-}
-
-pub struct World<'a> {
-    pub data: &'a Data,
-    pub apps: &'a [App],
-    pub active: Option<u64>,
-}
 
 pub trait Measure {
     /// Width and height of one line of text.
     fn line(&self, text: &str, size: f32, weight: u16) -> (f32, f32);
 }
 
-/// Names an element across scenes: the same key means the same thing on screen.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Key {
-    Item(String),
-    App(u64),
-    /// Stands for the apps that did not fit.
-    More,
+/// What can glide, apart from the place in the holder.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub x: f32,
+    pub y: f32,
+    pub scale: f32,
+    pub rotate: f32,
+    pub opacity: f32,
+    pub radius: f32,
+    /// Background, above and below.
+    pub top: Color,
+    pub bottom: Color,
+    pub border: Color,
+    /// Of text, symbols, rings and figures.
+    pub ink: Color,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Action {
-    /// Bring a window to the front, or minimise it if it is there already.
-    ToggleApp(u64),
+/// How to get from the look before to this one.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Motion {
+    /// `None` arrives at once.
+    pub spring: Option<Spring>,
+    /// Milliseconds.
+    pub delay: f32,
+    /// For what is in it: milliseconds between one child and the next.
+    pub stagger: f32,
 }
 
-/// One thing to paint. Places are relative to the element.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Part {
-    Text {
-        text: String,
-        rect: Rect,
+/// What has to be painted, or drawn as a line. Boxes are not here: they are part of the look.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Art {
+    #[default]
+    None,
+    Text(Text),
+    Symbol {
+        symbol: char,
         size: f32,
-        weight: u16,
-        color: Color,
-        align: crate::Align,
     },
-    Fill {
-        rect: Rect,
-        radius: f32,
-        color: Color,
-    },
-    /// `value` is 0 to 1.
-    Ring {
-        rect: Rect,
-        width: f32,
-        value: f32,
-        color: Color,
-        track: Color,
-    },
+    /// The icon of a window.
     Icon {
         app: u64,
         version: u32,
-        rect: Rect,
-        opacity: f32,
+    },
+    Picture(String),
+    /// `value` is 0 to 1 and glides.
+    Ring {
+        width: f32,
+        value: f32,
+    },
+    Figure {
+        points: Vec<(f32, f32)>,
+        /// 0 for a filled one.
+        line: f32,
     },
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Element {
-    pub key: Key,
-    /// Within the usable part of the screen.
+pub struct Text {
+    /// With their places in the node.
+    pub lines: Vec<(String, Rect)>,
+    pub size: f32,
+    pub weight: u16,
+    pub align: Align,
+    /// Left out where there is no room. A text field scrolls instead, by this much.
+    pub scroll: f32,
+    /// In a field that has the focus: the place of the caret, and of what is selected.
+    pub caret: Option<Rect>,
+    pub selected: Option<Rect>,
+}
+
+/// What a screen reader says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Role {
+    Text,
+    Button,
+    /// 0 to 1.
+    Slider(f32),
+    Field(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Node {
+    /// Names it across scenes: the same key means the same thing on screen.
+    pub key: String,
+    /// In the skin. `None` for a panel, and for what belongs to a part, such as the knob of a slider.
+    pub part: Option<usize>,
+    /// The window of the list entry it belongs to.
+    pub app: Option<u64>,
+    /// In its holder. For a child of a panel: on the screen.
     pub rect: Rect,
-    pub parts: Vec<Part>,
-    pub action: Option<Action>,
-    /// What a screen reader says.
-    pub name: String,
+    pub look: Look,
+    pub border_width: f32,
+    /// Size through the mouse being near. Its place is made for it; the node itself stays as it is.
+    pub zoom: f32,
+    /// The largest it gets that way, so it can be painted sharp enough.
+    pub sharp: f32,
+    pub motion: Motion,
+    pub art: Art,
+    /// Where it comes from when it appears, and where it goes when it leaves.
+    pub from: Option<Look>,
+    pub to: Option<(Look, Motion)>,
+    /// A highlight that is not needed now. When it comes back it appears in place instead of travelling.
+    pub resting: bool,
+    /// Where it can be touched, on the screen, before the panel's own `x` and `y`.
+    pub touch: Rect,
+    pub says: Option<(Role, String)>,
+    pub kids: Vec<Node>,
 }
 
-impl Element {
-    /// False when moving is enough and nothing has to be painted.
-    pub fn needs_paint(&self, before: &Element) -> bool {
-        (self.rect.w, self.rect.h) != (before.rect.w, before.rect.h) || self.parts != before.parts
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
-    pub panel: Rect,
-    pub elements: Vec<Element>,
-    /// The window that has the focus, if it has a button.
-    pub active: Option<Key>,
+    /// The panel and the screen.
+    pub key: String,
+    pub panel: usize,
+    pub screen: isize,
+    pub open: bool,
+    /// Sizes and places in the usable part of the screen.
+    pub body: Node,
+    pub shadow: f32,
+    pub backdrop: Backdrop,
+    pub clip: bool,
+    /// Where `x` and `y` of the panel are without any state.
+    pub rest: (f32, f32),
+}
+
+impl Node {
+    pub fn walk<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
+        f(self);
+        self.kids.iter().for_each(|k| k.walk(f));
+    }
+    pub fn find(&self, key: &str) -> Option<&Node> {
+        if self.key == key {
+            return Some(self);
+        }
+        self.kids.iter().filter(|k| within(key, &k.key)).find_map(|k| k.find(key))
+    }
+    /// The deepest node under a point, or none.
+    fn under(&self, x: f32, y: f32) -> Option<&Node> {
+        if self.look.opacity <= 0.0 {
+            return None;
+        }
+        let kid = self.kids.iter().rev().find_map(|k| k.under(x, y));
+        kid.or_else(|| Some(self).filter(|n| n.part.is_some() && n.touch.contains(x, y)))
+    }
 }
 
 impl Scene {
-    pub fn find(&self, key: &Key) -> Option<&Element> {
-        self.elements.iter().find(|e| e.key == *key)
+    /// Whether anything of it is meant to be seen.
+    pub fn seen(&self) -> bool {
+        self.open || self.body.look.opacity > 0.0
     }
-    /// The clickable element at a point.
-    pub fn hit(&self, x: f32, y: f32) -> Option<&Element> {
-        self.panel
-            .contains(x, y)
-            .then(|| self.elements.iter().rev().find(|e| e.action.is_some() && e.rect.contains(x, y)))
-            .flatten()
+
+    /// The parts of the screen that belong to the panel, with their roundness.
+    pub fn shape(&self) -> Vec<(Rect, f32)> {
+        let l = self.body.look;
+        // A panel that moves away from under the mouse would otherwise lose it, come back, and so on.
+        let both = joined(self.body.rect.offset(l.x, l.y), self.body.rect.offset(self.rest.0, self.rest.1));
+        let mut out = vec![(both, l.radius)];
+        if !self.clip {
+            self.body.walk(&mut |n| {
+                let r = n.touch.offset(l.x, l.y);
+                let outside =
+                    r.x < both.x || r.y < both.y || r.right() > both.right() || r.bottom() > both.bottom();
+                if n.part.is_some() && n.look.opacity > 0.0 && outside {
+                    out.push((r, 0.0));
+                }
+            });
+        }
+        out
+    }
+
+    /// The key of what is under a point of the screen: a part, or the panel itself.
+    pub fn hit(&self, x: f32, y: f32) -> Option<&Node> {
+        let l = self.body.look;
+        let on_panel = self.shape().iter().any(|(r, _)| r.contains(x, y));
+        let part = || self.body.kids.iter().rev().find_map(|k| k.under(x - l.x, y - l.y));
+        on_panel.then(|| part().unwrap_or(&self.body))
+    }
+}
+
+/// Whether `key` is `holder` or something in it.
+pub fn within(key: &str, holder: &str) -> bool {
+    key.strip_prefix(holder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+pub fn joined(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    crate::rect(x, y, a.right().max(b.right()) - x, a.bottom().max(b.bottom()) - y)
+}
+
+/// The nearest thing with an answer to `t`, from a part outwards to the panel.
+pub fn answers<'s>(
+    skin: &'s crate::Skin,
+    scene: &Scene,
+    key: &str,
+    t: Trigger,
+) -> Option<(String, &'s [crate::Action])> {
+    let mut at = key;
+    loop {
+        let n = scene.body.find(at)?;
+        let on = match n.part {
+            Some(p) => &skin.parts[p].on,
+            None if at == scene.key => &skin.panels[scene.panel].on,
+            None => return None,
+        };
+        if let Some(a) = on.get(t) {
+            return Some((at.into(), a));
+        }
+        if at == scene.key {
+            return None;
+        }
+        at = at.rsplit_once('/')?.0;
     }
 }

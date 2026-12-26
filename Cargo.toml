@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "vendor/*"]
-default-members = ["crates/skin", "crates/taskbar", "crates/reshell"]
+default-members = ["crates/skin", "crates/oldbar", "crates/taskbar", "crates/reshell"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,7 @@ publish = false
 
 [workspace.dependencies]
 reshell-skin = { path = "crates/skin" }
+reshell-oldbar = { path = "crates/oldbar" }
 reshell-taskbar = { path = "crates/taskbar" }
 smooth-motion = { path = "vendor/smooth-motion" }
 smooth-shapes = { path = "vendor/smooth-shapes" }

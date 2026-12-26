@@ -7,7 +7,7 @@ use crate::paint::{Pictures, paint};
 use crate::screens::{Effects, Screen};
 use crate::uia::Tree;
 use crate::window::{self, Window};
-use reshell_skin::{Backdrop as Behind, Edge, Element, Key, Rect, Scene, Skin, Spring, rect};
+use reshell_oldbar::{Backdrop as Behind, Edge, Element, Key, Rect, Scene, Skin, Spring, rect};
 use smooth_compose::glass::{self, drive, fade};
 use smooth_compose::parts::Frame;
 use smooth_compose::{Backdrop, Gfx, Glass, GlassStyle, Layer, Shape};

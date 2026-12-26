@@ -1,0 +1,160 @@
+//! Triggers and what they do: `on.click = "toggle calendar"`, `on.timer = { every = 5, do = "run tick" }`.
+use crate::read::Seen;
+use crate::read_props::{Names, Sort};
+use crate::reader::{Section, did_you_mean};
+use crate::skin::{Action, On, Switch, Trigger};
+use crate::value::Name;
+use toml::Spanned;
+use toml::de::DeValue;
+
+const ANYWHERE: [(&str, Trigger); 6] = [
+    ("click", Trigger::Click),
+    ("right_click", Trigger::RightClick),
+    ("scroll_up", Trigger::ScrollUp),
+    ("scroll_down", Trigger::ScrollDown),
+    ("hover", Trigger::Hover),
+    ("leave", Trigger::Leave),
+];
+const PANELS: [(&str, Trigger); 6] = [
+    ("drag", Trigger::Drag),
+    ("drop", Trigger::Drop),
+    ("wall", Trigger::Wall),
+    ("open", Trigger::Open),
+    ("close", Trigger::Close),
+    ("click_outside", Trigger::ClickOutside),
+];
+const ACTIONS: [&str; 10] =
+    ["open", "close", "toggle", "set", "clear", "flip", "switch", "start", "run", "wait"];
+const MOST: usize = 50;
+
+/// `sort` is `None` for a panel.
+pub fn read(s: &Section, sort: Option<Sort>, names: &Names, seen: &Seen) -> On {
+    let mut on = On::default();
+    let mut read = |all: &[(&'static str, Trigger)]| {
+        for (key, t) in all {
+            if let Some(v) = s.get(key) {
+                on.at.push((*t, actions(s, key, v, names, seen)));
+            }
+        }
+    };
+    read(&ANYWHERE);
+    match sort {
+        None => read(&PANELS),
+        Some(Sort::Slider) => read(&[("slide", Trigger::Slide)]),
+        Some(Sort::Field) => read(&[("enter", Trigger::Enter)]),
+        _ => {}
+    }
+    let todo = |t: &Section| {
+        let v = t.get("do");
+        if v.is_none() {
+            t.rd.report(t.at, "do = and an action is missing here");
+        }
+        v.map_or(vec![], |v| actions(t, "do", v, names, seen))
+    };
+    if s.has("timer") {
+        let t = s.sub("timer");
+        // Often enough for anything on a desktop, and not often enough to keep the processor busy.
+        let every = t.number("every", 0.1..=86400.0);
+        if every.is_none() && !t.has("every") {
+            t.rd.report(t.at, "every = and a number of seconds is missing here");
+        }
+        on.timer = Some((every.unwrap_or(1.0), todo(&t)));
+        t.finish();
+    } else {
+        s.get("timer");
+    }
+    if s.has("change") {
+        let t = s.sub("change");
+        let of = t
+            .text("of")
+            .and_then(|(n, at)| Name::parse(n).map_err(|e| t.rd.report(at, format!("of: {e}"))).ok());
+        if !t.has("of") {
+            t.rd.report(t.at, "of = and a value such as \"cpu\" is missing here");
+        }
+        let todo = todo(&t);
+        on.change = of.map(|n| (n, todo));
+        t.finish();
+    } else {
+        s.get("change");
+    }
+    s.finish_ref();
+    on
+}
+
+/// One action or a list of them.
+fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &Seen) -> Vec<Action> {
+    let all: Vec<&Spanned<DeValue>> = match v.get_ref() {
+        DeValue::Array(list) => list.iter().collect(),
+        _ => vec![v],
+    };
+    if all.len() > MOST {
+        s.rd.report(v.span().start, format!("{key} can do at most {MOST} things"));
+    }
+    let mut out = vec![];
+    for e in all {
+        let at = e.span().start;
+        let Some(text) = e.get_ref().as_str() else {
+            s.wrong(key, e, "an action such as \"open today\", or a list of them");
+            continue;
+        };
+        match action(s, text, at, names) {
+            Ok(Some(a)) => {
+                seen.actions.borrow_mut().push((at, a.clone()));
+                out.push(a);
+            }
+            Ok(None) => {}
+            Err(m) => s.rd.report(at, m),
+        }
+    }
+    out
+}
+
+fn action(s: &Section, text: &str, at: usize, names: &Names) -> Result<Option<Action>, String> {
+    let (what, with) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
+    let with = with.trim();
+    let need = |what: &str| if with.is_empty() { Err(format!("\"{text}\" needs {what}")) } else { Ok(()) };
+    let switch = match what {
+        "open" | "set" => Switch::On,
+        "close" | "clear" => Switch::Off,
+        _ => Switch::Flip,
+    };
+    Ok(Some(match what {
+        "open" | "close" | "toggle" => {
+            need("the name of a panel")?;
+            match names.panel(s, (with, at)) {
+                Some(p) => Action::Panel(switch, p),
+                None => return Ok(None),
+            }
+        }
+        "set" | "clear" | "flip" => {
+            need("the name of a state")?;
+            let (of, state) = with.split_once('.').map_or((None, with), |(a, b)| (Some(a), b));
+            let plain = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_');
+            if !plain(state) || !of.is_none_or(plain) {
+                return Err(format!("\"{with}\" cannot be a state. Use letters, digits and _"));
+            }
+            if crate::condition::BUILT_IN.contains(&state) || Name::parse(state).is_ok() {
+                return Err(format!("\"{state}\" has a meaning of its own. Use another name for your state"));
+            }
+            Action::State(switch, of.map(String::from), state.into())
+        }
+        "switch" if with == "item" => Action::SwitchItem,
+        "switch" => return Err("switch is written as \"switch item\"".into()),
+        "start" => {
+            need("the name of a program")?;
+            Action::Start(with.into())
+        }
+        "run" => {
+            need("the name of a function in the script")?;
+            Action::Run(with.into())
+        }
+        "wait" => {
+            let ms = with.parse::<f32>().ok().filter(|n| (0.0..=600_000.0).contains(n));
+            Action::Wait(ms.ok_or("wait needs a number of milliseconds, such as \"wait 300\"")?)
+        }
+        _ => {
+            let hint = did_you_mean(what, ACTIONS.into_iter());
+            return Err(format!("\"{what}\" is not an action. Use {}{hint}", ACTIONS.join(", ")));
+        }
+    }))
+}

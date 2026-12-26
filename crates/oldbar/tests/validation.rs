@@ -1,5 +1,5 @@
 //! Reading and validating skin files, without a window.
-use reshell_skin::*;
+use reshell_oldbar::*;
 
 fn problems(src: &str) -> Vec<(usize, String)> {
     parse(src).expect_err("should be refused").0.into_iter().map(|p| (p.line, p.message)).collect()

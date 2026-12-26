@@ -1,41 +1,14 @@
-//! Text with live values in it: `CPU {cpu}%`, `{time:HH:mm}`.
-use crate::scene::Data;
-use crate::time::{ClockStep, TimeFormat};
-
-/// What a skin wants to know. Nothing else is read from the system.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Needs {
-    pub clock: Option<ClockStep>,
-    pub cpu: bool,
-    pub memory: bool,
-}
-
-impl Needs {
-    pub fn add(&mut self, o: Needs) {
-        self.clock = self.clock.max(o.clock);
-        self.cpu |= o.cpu;
-        self.memory |= o.memory;
-    }
-    pub fn load(&self) -> bool {
-        self.cpu || self.memory
-    }
-}
+//! Text with live values in it: `CPU {cpu}%`, `{time:HH:mm}`, `{item.title}`, `{my.hits} hits`.
+use crate::value::{Name, Needs, Scope};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Piece {
     Text(String),
-    Cpu,
-    Memory,
-    MemoryUsed,
-    MemoryFree,
-    MemoryTotal,
-    Time(TimeFormat),
+    Value(Name),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Template(Vec<Piece>);
-
-const NAMES: &str = "{cpu}, {memory}, {memory.used}, {memory.free}, {memory.total} or {time:HH:mm}";
 
 impl Template {
     pub fn parse(s: &str) -> Result<Template, String> {
@@ -59,7 +32,7 @@ impl Template {
             if !text.is_empty() {
                 out.push(Piece::Text(std::mem::take(&mut text)));
             }
-            out.push(Self::value(&after[..end])?);
+            out.push(Piece::Value(Name::parse(after[..end].trim())?));
             rest = &after[end + 1..];
         }
         text.push_str(rest);
@@ -69,68 +42,55 @@ impl Template {
         Ok(Template(out))
     }
 
-    fn value(name: &str) -> Result<Piece, String> {
-        Ok(match name.trim() {
-            "cpu" => Piece::Cpu,
-            "memory" => Piece::Memory,
-            "memory.used" => Piece::MemoryUsed,
-            "memory.free" => Piece::MemoryFree,
-            "memory.total" => Piece::MemoryTotal,
-            "time" => Piece::Time(TimeFormat::parse("HH:mm")?),
-            n => match n.strip_prefix("time:") {
-                Some(f) => Piece::Time(TimeFormat::parse(f)?),
-                None => return Err(format!("{{{n}}} is not a value. Use {NAMES}")),
-            },
+    /// The name, when the text is nothing but one value.
+    pub fn only(&self) -> Option<&Name> {
+        match &self.0[..] {
+            [Piece::Value(n)] => Some(n),
+            _ => None,
+        }
+    }
+    pub fn names(&self) -> impl Iterator<Item = &Name> {
+        self.0.iter().filter_map(|p| match p {
+            Piece::Value(n) => Some(n),
+            Piece::Text(_) => None,
         })
     }
-
     pub fn needs(&self) -> Needs {
         let mut n = Needs::default();
-        for p in &self.0 {
-            match p {
-                Piece::Text(_) => {}
-                Piece::Cpu => n.cpu = true,
-                Piece::Time(f) => n.clock = n.clock.max(Some(f.step())),
-                _ => n.memory = true,
-            }
-        }
+        self.names().for_each(|v| n.add(v.needs()));
         n
     }
-
-    /// A value that has not been read yet shows as a dash.
-    pub fn show(&self, d: &Data) -> String {
-        let mut out = String::new();
-        let gb =
-            |v: Option<u64>| v.map_or("–".into(), |b| format!("{:.1}", b as f64 / (1u64 << 30) as f64));
-        for p in &self.0 {
-            match p {
-                Piece::Text(s) => out.push_str(s),
-                Piece::Cpu => out.push_str(&d.cpu.map_or("–".into(), |v| v.to_string())),
-                Piece::Memory => out.push_str(&d.memory.map_or("–".into(), |m| m.percent().to_string())),
-                Piece::MemoryUsed => out.push_str(&gb(d.memory.map(|m| m.used))),
-                Piece::MemoryFree => out.push_str(&gb(d.memory.map(|m| m.total.saturating_sub(m.used)))),
-                Piece::MemoryTotal => out.push_str(&gb(d.memory.map(|m| m.total))),
-                Piece::Time(f) => f.show(&d.time, &mut out),
-            }
-        }
-        out
+    /// A reading that is not there yet shows as a dash.
+    pub fn show(&self, s: &Scope) -> String {
+        self.0
+            .iter()
+            .map(|p| match p {
+                Piece::Text(t) => t.clone(),
+                Piece::Value(n) => n.show(s),
+            })
+            .collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{LocalTime, Memory};
+    use crate::{ClockStep, Data, LocalTime, Memory, Record, Val, World};
 
-    fn data() -> Data {
-        Data {
-            cpu: Some(7),
-            memory: Some(Memory { used: 12 << 30, total: 64 << 30 }),
-            time: LocalTime { hour: 9, minute: 5, ..Default::default() },
-        }
+    fn show_with(s: &str, data: &Data) -> String {
+        let my = Record::from([("hits".into(), Val::Num(3.0))]);
+        let world = World { data, apps: &[], active: None };
+        Template::parse(s).unwrap().show(&Scope { world: &world, my: &my, item: None, more: 2 })
     }
     fn show(s: &str) -> String {
-        Template::parse(s).unwrap().show(&data())
+        show_with(
+            s,
+            &Data {
+                cpu: Some(7),
+                memory: Some(Memory { used: 12 << 30, total: 64 << 30 }),
+                time: LocalTime { hour: 9, minute: 5, ..Default::default() },
+            },
+        )
     }
 
     #[test]
@@ -139,17 +99,18 @@ mod tests {
         assert_eq!(show("{memory.used}/{memory.total} GB, {memory.free} free"), "12.0/64.0 GB, 52.0 free");
         assert_eq!(show("{time}|{ time:H.mm }"), "09:05|9.05");
         assert_eq!(show("{{cpu}} é"), "{cpu} é");
+        assert_eq!(show("{my.hits} hits, {my.none}+{more}"), "3 hits, +2");
         assert_eq!(show(""), "");
     }
 
     #[test]
     fn unread_values_show_a_dash() {
-        assert_eq!(Template::parse("{cpu}% {memory.used}").unwrap().show(&Data::default()), "–% –");
+        assert_eq!(show_with("{cpu}% {memory.used}", &Data::default()), "–% –");
     }
 
     #[test]
     fn mistakes_are_explained() {
-        assert!(Template::parse("{gpu}").unwrap_err().contains("{gpu} is not a value"));
+        assert!(Template::parse("{gpu}").unwrap_err().contains("\"gpu\" is not a value"));
         assert!(Template::parse("{cpu").unwrap_err().contains("closing"));
         assert!(Template::parse("cpu}").unwrap_err().contains("without a {"));
         assert!(Template::parse("{time:QQ}").unwrap_err().contains("`QQ`"));

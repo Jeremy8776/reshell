@@ -1,5 +1,5 @@
 //! Paints the parts of an element, and measures text for the layout.
-use reshell_skin::{Align, Measure, Part};
+use reshell_oldbar::{Align, Measure, Part};
 use smooth_compose::{Align as Side, Bitmap, Gfx, Painter, TextStyle};
 use std::collections::HashMap;
 use std::rc::Rc;
