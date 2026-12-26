@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "vendor/*"]
+default-members = ["crates/skin", "crates/reshell"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[workspace.dependencies]
+reshell-skin = { path = "crates/skin" }
+smooth-motion = { path = "vendor/smooth-motion" }
+smooth-shapes = { path = "vendor/smooth-shapes" }
+smooth-compose = { path = "vendor/smooth-compose" }
+toml = { version = "0.9", default-features = false, features = ["std", "parse"] }
+
+# Pinned because smooth-compose is written against exactly this version.
+[workspace.dependencies.windows]
+version = "=0.62.2"
+
+# Light on purpose. No link-time optimisation in any profile.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 2
+lto = false
+codegen-units = 16
