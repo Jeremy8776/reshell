@@ -35,6 +35,8 @@ pub struct Panel {
     pub open: bool,
     pub reserve: bool,
     pub drag: bool,
+    /// Takes the keyboard when the person opens it.
+    pub keys: bool,
     pub throw: Option<Throw>,
     pub flow: Flow,
     pub glide: Vec<(Cond, Props)>,

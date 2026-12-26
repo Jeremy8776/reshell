@@ -293,7 +293,7 @@ impl IRawElementProviderSimple_Impl for Child_Impl {
             .0
             .into(),
             UIA_IsEnabledPropertyId => true.into(),
-            UIA_IsKeyboardFocusablePropertyId => matches!(n.role, Role::Field(_)).into(),
+            UIA_IsKeyboardFocusablePropertyId => (n.role != Role::Text).into(),
             UIA_HasKeyboardFocusPropertyId => {
                 (self.content.borrow().focus.as_ref() == Some(&self.key)).into()
             }

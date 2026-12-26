@@ -102,6 +102,10 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
         p.gap = s.number("gap", 0.0..=1000.0);
         p.stagger = s.number("stagger", 0.0..=2000.0);
     }
+    if is(&[Line, Grid, List]) {
+        p.scroll = s.flag("scroll");
+        p.bar = paint(s, "bar");
+    }
     if holder && sort != List {
         p.content = s
             .texts("content")

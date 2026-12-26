@@ -9,6 +9,8 @@ use smooth_shapes::color::Color;
 use smooth_shapes::{Rect, rect};
 
 const NONE: Color = Color::BLACK.alpha(0.0);
+const BAR: Color = Color::WHITE.alpha(0.25);
+const BAR_WIDE: f32 = 3.0;
 /// Anything thinner is hard to hit.
 const LEAST_TOUCH: f32 = 20.0;
 
@@ -108,10 +110,12 @@ impl Nodes<'_, '_> {
             to: k.part.gone.as_ref().map(|more| self.other(k, more, LEAVE)),
             touch: self.touch(k, on_screen, look),
             says: self.says(k),
+            scroll: k.props.scroll.filter(|s| *s).map(|_| k.scroll),
             ..plain(k.key.clone(), r, look, motion)
         };
         self.content(k, &mut n);
         n.kids.extend(self.kids(&k.kids, &k.glides, (on_screen.x, on_screen.y), Some(k)));
+        n.kids.extend(self.bar(k, &n));
         for kid in &mut n.kids {
             sharpen(kid, sharp);
         }
@@ -207,6 +211,17 @@ impl Nodes<'_, '_> {
             }
             _ => {}
         }
+    }
+
+    /// Shows at the right side how far something has been scrolled. Nothing when all of it fits.
+    fn bar(&self, k: &Inst, n: &Node) -> Option<Node> {
+        let (gone, most) = n.scroll.filter(|s| s.1 > 0.5)?;
+        let (w, h) = k.size;
+        let long = (h * h / (h + most)).max(LEAST_TOUCH.min(h));
+        let color = self.paint(&k.props.bar, &k.scope).unwrap_or(BAR);
+        let look = Look { top: color, bottom: color, radius: BAR_WIDE / 2.0, ..still(n.look) };
+        let r = rect(w - BAR_WIDE, gone / most * (h - long), BAR_WIDE, long);
+        Some(plain(format!("{}/~bar", k.key), r, look, n.motion))
     }
 
     fn filled(&self, k: &Inst, n: &Node, v: f32, fill: Color) -> Node {
@@ -342,6 +357,7 @@ fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {
         resting: false,
         touch: Rect::default(),
         says: None,
+        scroll: None,
         kids: vec![],
     }
 }

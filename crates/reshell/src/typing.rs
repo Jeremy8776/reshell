@@ -16,41 +16,50 @@ use windows::core::Result;
 #[derive(Default)]
 pub struct Typing {
     /// The window that had the keyboard before. It gets it back.
-    before: Option<isize>,
+    pub before: Option<isize>,
     /// The first half of a character that comes in two, such as an emoji.
     half: Option<u16>,
+    /// The panels that take the keyboard and were open at the last look. `None`: nobody has looked yet.
+    pub had: Option<Vec<String>>,
+    /// The field got the keyboard together with its panel, not by hand.
+    pub with_panel: bool,
 }
 
 impl App {
     /// Start typing in this field, with all of its text selected.
     pub fn type_in(&mut self, key: &str) {
         let Some(name) = self.field(key) else { return };
-        if self.session.focus.as_ref().is_some_and(|f| f.key == key) {
+        if self.desk.session.focus.as_ref().is_some_and(|f| f.key == key) {
             return;
         }
-        let Some(v) = self.views.iter().find(|v| within(key, &v.key)) else { return };
-        let text = self.session.my.get(&name).map(Val::show).unwrap_or_default();
+        let Some(v) = self.desk.views.iter().find(|v| within(key, &v.key)) else { return };
+        let text = self.desk.session.my.get(&name).map(Val::show).unwrap_or_default();
         let front = unsafe { GetForegroundWindow() };
-        if !self.views.iter().any(|v| v.is_input(front.0 as isize)) {
-            self.typing.before = (!front.is_invalid()).then_some(front.0 as isize);
+        if !self.desk.views.iter().any(|v| v.is_input(front.0 as isize)) {
+            self.desk.typing.before = (!front.is_invalid()).then_some(front.0 as isize);
         }
         unsafe {
             let _ = SetForegroundWindow(v.input().0);
             let _ = SetFocus(Some(v.input().0));
         }
         v.settle_down();
-        self.typing.half = None;
-        self.session.focus = Some(Focus { key: key.into(), edit: Edit::new(&text) });
-        self.changed = true;
+        self.desk.typing.half = None;
+        self.desk.typing.with_panel = false;
+        self.desk.session.at = None;
+        self.desk.session.focus = Some(Focus { key: key.into(), edit: Edit::new(&text) });
+        self.desk.changed = true;
     }
 
     /// Stop typing. `back` gives the keyboard to the window that had it before.
     fn leave(&mut self, back: bool) {
-        if self.session.focus.take().is_none() {
+        let Some(field) = self.desk.session.focus.take() else { return };
+        self.desk.changed = true;
+        if back && self.keyed() {
+            // The panel still has the keyboard.
+            self.desk.session.at = Some(field.key);
             return;
         }
-        self.changed = true;
-        let before = self.typing.before.take();
+        let before = self.desk.typing.before.take();
         if back && let Some(w) = before {
             let _ = unsafe { SetForegroundWindow(HWND(w as _)) };
         }
@@ -58,24 +67,30 @@ impl App {
 
     /// The window lost the keyboard.
     pub fn blur(&mut self, window: isize) {
-        let its = |key: &str| self.views.iter().any(|v| v.is_input(window) && within(key, &v.key));
-        if self.session.focus.as_ref().is_some_and(|f| its(&f.key)) {
-            self.typing.before = None;
+        let its = |key: &str| self.desk.views.iter().any(|v| v.is_input(window) && within(key, &v.key));
+        if self.desk.session.at.take_if(|k| its(k)).is_some() {
+            self.desk.changed = true;
+        }
+        if self.desk.session.focus.as_ref().is_some_and(|f| its(&f.key)) {
+            self.desk.typing.before = None;
             self.leave(false);
         }
     }
 
     pub fn typed(&mut self, char: u16) {
-        let units = self.typing.half.take().into_iter().chain([char]);
+        let units = self.desk.typing.half.take().into_iter().chain([char]);
         match char::decode_utf16(units).last() {
             Some(Ok(c)) if !c.is_control() => self.edit(|e| e.insert(c.encode_utf8(&mut [0; 4]))),
-            Some(Err(_)) if (0xd800..0xdc00).contains(&char) => self.typing.half = Some(char),
+            Some(Err(_)) if (0xd800..0xdc00).contains(&char) => self.desk.typing.half = Some(char),
             _ => {}
         }
     }
 
-    pub fn key(&mut self, key: u16, shift: bool, ctrl: bool) {
-        let Some(focus) = &self.session.focus else { return };
+    pub fn key(&mut self, window: isize, key: u16, shift: bool, ctrl: bool) {
+        if self.steer(window, key, shift) {
+            return;
+        }
+        let Some(focus) = &self.desk.session.focus else { return };
         let field = focus.key.clone();
         let step = |plain, word| if ctrl { word } else { plain };
         match (VIRTUAL_KEY(key), ctrl) {
@@ -111,18 +126,18 @@ impl App {
 
     /// Change what is being typed, and the value with it.
     fn edit(&mut self, f: impl FnOnce(&mut Edit)) {
-        let Some(focus) = &mut self.session.focus else { return };
+        let Some(focus) = &mut self.desk.session.focus else { return };
         f(&mut focus.edit);
-        self.changed = true;
+        self.desk.changed = true;
         let (key, text) = (focus.key.clone(), focus.edit.text.clone());
         self.keep(&key, text);
     }
 
     fn keep(&mut self, key: &str, text: String) {
         let Some(name) = self.field(key) else { return };
-        if self.session.my.get(&name).map(Val::show).unwrap_or_default() != text {
-            self.session.my.insert(name, Val::Text(text));
-            self.changed = true;
+        if self.desk.session.my.get(&name).map(Val::show).unwrap_or_default() != text {
+            self.desk.session.my.insert(name, Val::Text(text));
+            self.desk.changed = true;
         }
     }
 
@@ -135,7 +150,7 @@ impl App {
 
     /// The mouse went down on a field.
     pub fn press_text(&mut self, key: &str, x: i32, y: i32) {
-        if self.session.focus.as_ref().is_none_or(|f| f.key != key) {
+        if self.desk.session.focus.as_ref().is_none_or(|f| f.key != key) {
             return self.type_in(key);
         }
         if let Some(at) = self.letter(key, x, y) {
@@ -145,7 +160,7 @@ impl App {
 
     /// The mouse marks text.
     pub fn select(&mut self, x: i32, y: i32) -> Result<()> {
-        if let Some(key) = self.session.focus.as_ref().map(|f| f.key.clone())
+        if let Some(key) = self.desk.session.focus.as_ref().map(|f| f.key.clone())
             && let Some(at) = self.letter(&key, x, y)
         {
             self.edit(|e| e.place(at, true));
@@ -154,12 +169,13 @@ impl App {
     }
 
     /// The place between two letters that is nearest to a point of the desktop.
-    fn letter(&self, key: &str, x: i32, y: i32) -> Option<usize> {
-        let v = self.views.iter().find(|v| within(key, &v.key))?;
+    fn letter(&mut self, key: &str, x: i32, y: i32) -> Option<usize> {
+        self.use_font(&self.desk.live.skin().font.clone());
+        let v = self.desk.views.iter().find(|v| within(key, &v.key))?;
         let s = v.scene.as_ref()?;
         let n = s.body.find(key)?;
         let Art::Text(t) = &n.art else { return None };
-        let text = &self.session.focus.as_ref()?.edit.text;
+        let text = &self.desk.session.focus.as_ref()?.edit.text;
         let at = v.to_scene(x, y).0 - v.moved(Instant::now()).0 - n.touch.x - t.lines.first()?.1.x + t.scroll;
         let wide =
             |s: &str| if s.is_empty() { 0.0 } else { self.gfx.shared.measure(s, t.size, t.weight, None).0 };
@@ -168,27 +184,27 @@ impl App {
 
     /// After each new picture: a script may have changed the text, or the field may be gone.
     pub fn follow_text(&mut self) {
-        if let Some(key) = self.session.focus.as_ref().map(|f| f.key.clone()) {
+        if let Some(key) = self.desk.session.focus.as_ref().map(|f| f.key.clone()) {
             match self.field(&key) {
                 Some(name) => {
-                    let is = self.session.my.get(&name).map(Val::show).unwrap_or_default();
-                    if let Some(f) = self.session.focus.as_mut().filter(|f| f.edit.text != is) {
+                    let is = self.desk.session.my.get(&name).map(Val::show).unwrap_or_default();
+                    if let Some(f) = self.desk.session.focus.as_mut().filter(|f| f.edit.text != is) {
                         f.edit = Edit::new(&is);
                         f.edit.place(usize::MAX, false);
-                        self.changed = true;
+                        self.desk.changed = true;
                     }
                 }
                 None => self.leave(true),
             }
-        } else if self.typing.before.is_some() {
+        } else if self.desk.typing.before.is_some() && !self.keyed() {
             // Its panel was closed.
             let front = unsafe { GetForegroundWindow() }.0 as isize;
-            let ours = self.views.iter().any(|v| v.is_input(front));
-            let before = self.typing.before.take().filter(|_| ours);
+            let ours = self.desk.views.iter().any(|v| v.is_input(front));
+            let before = self.desk.typing.before.take().filter(|_| ours);
             before.map(|w| unsafe { SetForegroundWindow(HWND(w as _)) });
         }
-        for v in &self.views {
-            v.focus(self.session.focus.as_ref().map(|f| f.key.as_str()).filter(|k| within(k, &v.key)));
+        for v in &self.desk.views {
+            v.focus(self.desk.session.focused().filter(|k| within(k, &v.key)));
         }
     }
 }

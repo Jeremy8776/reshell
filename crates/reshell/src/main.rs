@@ -8,13 +8,16 @@ mod apps;
 mod args;
 mod clicks;
 mod clipboard;
+mod desk;
 mod draw;
 mod events;
 mod hand;
 mod icons;
+mod keys;
 mod load;
 mod menu;
 mod notice;
+mod own;
 mod paint;
 mod permit;
 mod screens;
@@ -55,7 +58,7 @@ fn main() -> ExitCode {
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::Restore) => takeover::restore().map(|_| println!("The Windows taskbar is back.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
-        Ok(Todo::Show(skin)) => args::find(&skin).and_then(show),
+        Ok(Todo::Show { skin, panel }) => which(skin.as_deref()).and_then(|f| show(f, skin.is_some(), panel)),
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
     };
     match done {
@@ -83,14 +86,36 @@ fn check(file: PathBuf) -> Result<(), String> {
     }
 }
 
-fn show(file: PathBuf) -> Result<(), String> {
+/// The skin that was named, or the one that was chosen last, or the starter.
+fn which(named: Option<&str>) -> Result<PathBuf, String> {
+    // What is wrong with the settings is said when the program has started.
+    let last = || settings::Settings::read(&settings::folder()).ok()?.skin.filter(|f| f.is_file());
+    match named {
+        Some(n) => args::find(n),
+        None => last().map_or_else(|| args::find("starter"), Ok),
+    }
+}
+
+/// `named`: the skin was asked for by name. `panel`: open the control panel.
+fn show(file: PathBuf, named: bool, panel: bool) -> Result<(), String> {
+    if window::ask_running() {
+        return if named {
+            Err("Reshell is running already. Choose the skin in its control panel, which is open now.".into())
+        } else {
+            println!("Reshell is running already. Its control panel is open now.");
+            Ok(())
+        };
+    }
     let _one = only_one()?;
     let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
-    println!("Showing {}\nShift and right-click a panel to quit, or press Ctrl+C here.", file.display());
+    println!(
+        "Showing {}\nClick the icon beside the clock for the control panel, or press Ctrl+C here to quit.",
+        file.display()
+    );
     // Programs that a skin starts are not looked for in the folder Reshell was started from.
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let _ = home.map(std::env::set_current_dir);
-    run(file, fallback).map_err(|e| format!("Reshell stopped: {e}"))
+    run(file, fallback, panel).map_err(|e| format!("Reshell stopped: {e}"))
 }
 
 fn only_one() -> Result<Owned<HANDLE>, String> {
@@ -104,7 +129,7 @@ fn only_one() -> Result<Owned<HANDLE>, String> {
     Err("Reshell is already running. Click its icon beside the clock to quit it first.".into())
 }
 
-fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()> {
+fn run(file: PathBuf, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     // Screen readers reach us through COM, on this thread.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };
@@ -119,10 +144,10 @@ fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()>
     let events = events::open();
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
-    let mut app = app::App::new(file.clone(), fallback)?;
     // The first event is the content of the file; the panels appear with it.
-    if let Err(e) = watch::start(file) {
-        eprintln!("Changes to the skin will not be noticed: {e}");
+    let mut app = app::App::new(file, fallback)?;
+    if panel {
+        events::post(events::Event::Icon);
     }
     let mut m = MSG::default();
     while unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {

@@ -4,17 +4,23 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "\
 Reshell shows panels on the screen. A skin file decides what they are.
 
-  reshell [skin]            show a skin; without a name, the starter skin
+  reshell [skin]            show a skin; without a name, the one that was chosen last
+  reshell --panel [skin]    the same with the control panel open, also when Reshell is running already
   reshell --check [skin]    look for mistakes in a skin without showing it
   reshell --restore         give the Windows taskbar back and stop hiding it
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
-Shift and right-click a panel, or click the icon beside the clock, to edit the skin, to hide or show
-the taskbar, or to quit.";
+The control panel changes skins, shows mistakes, hides or shows the taskbar, and quits. Click the icon
+beside the clock, or Shift and right-click a panel.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Todo {
-    Show(String),
+    Show {
+        /// `None`: the one that was chosen last.
+        skin: Option<String>,
+        /// With the control panel open.
+        panel: bool,
+    },
     Check(String),
     Restore,
     /// Started by Reshell itself, never by a person.
@@ -23,10 +29,11 @@ pub enum Todo {
 }
 
 pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
-    let (mut check, mut skin) = (false, None);
+    let (mut check, mut panel, mut skin) = (false, false, None);
     for a in args {
         match a.as_str() {
             "--check" => check = true,
+            "--panel" => panel = true,
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
             "--guard" => return Ok(Todo::Guard),
@@ -35,8 +42,17 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ => skin = Some(a),
         }
     }
-    let skin = skin.unwrap_or_else(|| "starter".into());
-    Ok(if check { Todo::Check(skin) } else { Todo::Show(skin) })
+    Ok(if check { Todo::Check(skin.unwrap_or_else(|| "starter".into())) } else { Todo::Show { skin, panel } })
+}
+
+/// The folders called `skins`, the nearest first.
+pub fn places() -> Vec<PathBuf> {
+    let near = std::env::current_dir().ok().into_iter().chain(std::env::current_exe().ok());
+    let mut all: Vec<PathBuf> = vec![];
+    for place in near {
+        all.extend(place.ancestors().map(|a| a.join("skins")).filter(|p| p.is_dir()));
+    }
+    all
 }
 
 /// The skin.toml meant by a name or a path. Folders called `skins` are looked for here and beside the
@@ -44,13 +60,8 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
 pub fn find(skin: &str) -> Result<PathBuf, String> {
     let given = Path::new(skin);
     let direct = if given.is_file() { given.to_path_buf() } else { given.join("skin.toml") };
-    let near = std::env::current_dir().ok().into_iter().chain(std::env::current_exe().ok());
-    let mut all: Vec<PathBuf> = vec![];
-    for place in near {
-        all.extend(place.ancestors().map(|a| a.join("skins").join(skin).join("skin.toml")));
-    }
     std::iter::once(direct)
-        .chain(all)
+        .chain(places().into_iter().map(|p| p.join(skin).join("skin.toml")))
         .find(|p| p.is_file())
         .and_then(|p| std::path::absolute(p).ok())
         .ok_or_else(|| format!("There is no skin \"{skin}\": no folder skins/{skin} with a skin.toml"))
@@ -66,8 +77,9 @@ mod tests {
 
     #[test]
     fn arguments() {
-        assert_eq!(p(""), Ok(Todo::Show("starter".into())));
-        assert_eq!(p("mine"), Ok(Todo::Show("mine".into())));
+        assert_eq!(p(""), Ok(Todo::Show { skin: None, panel: false }));
+        assert_eq!(p("--panel"), Ok(Todo::Show { skin: None, panel: true }));
+        assert_eq!(p("mine"), Ok(Todo::Show { skin: Some("mine".into()), panel: false }));
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));

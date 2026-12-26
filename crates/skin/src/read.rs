@@ -1,9 +1,10 @@
 //! From the text of a skin file to a [`Skin`]. The settings a state can change are read in `read_props`,
-//! triggers and actions in `read_on`; `check` looks at how everything fits together.
+//! triggers and actions in `read_on`, the kinds of parts in `read_part`; `check` looks at how everything fits together.
 use crate::check;
 use crate::condition::Cond;
 use crate::props::Props;
 use crate::read_on;
+use crate::read_part::read_part;
 use crate::read_props::{self, Names, Sort, spring};
 use crate::reader::{Problems, Reader, Section};
 use crate::skin::*;
@@ -15,7 +16,7 @@ use toml::de::{DeTable, DeValue};
 
 const MOST_PANELS: usize = 32;
 const MOST_PARTS: usize = 400;
-const TYPES: [&str; 13] = [
+pub const TYPES: [&str; 13] = [
     "text", "row", "column", "grid", "stack", "list", "icon", "image", "shape", "meter", "slider", "field",
     "space",
 ];
@@ -243,7 +244,7 @@ fn read_programs(s: &Section) -> Vec<String> {
 }
 
 /// The settings for each condition, in the order of the file.
-fn read_when(s: &Section, sort: Sort, names: &Names, seen: &Seen) -> Vec<(Cond, Props)> {
+pub fn read_when(s: &Section, sort: Sort, names: &Names, seen: &Seen) -> Vec<(Cond, Props)> {
     let mut out = vec![];
     for (key, span, v) in s.in_order() {
         if sort != Sort::Panel && s.name.ends_with(".when") && matches!(key, "new" | "gone") {
@@ -291,6 +292,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         open: s.flag("open").unwrap_or(true),
         reserve: s.flag("reserve").unwrap_or(false),
         drag: s.flag("drag").unwrap_or(false),
+        keys: s.flag("keys").unwrap_or(false),
         throw,
         flow: s.choice("direction", &FLOWS).unwrap_or(if side { Flow::Row } else { Flow::Column }),
         on: read_on::read(&s.sub("on"), None, names, seen),
@@ -303,7 +305,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
     panel
 }
 
-const FLOWS: [(&str, Flow); 4] =
+pub const FLOWS: [(&str, Flow); 4] =
     [("row", Flow::Row), ("column", Flow::Column), ("grid", Flow::Grid), ("stack", Flow::Stack)];
 
 fn script(s: &Section) -> Option<String> {
@@ -331,161 +333,4 @@ fn screens(s: &Section) -> Option<Screens> {
     };
     let all = list.iter().filter_map(|e| s.as_number("screens", e, 1.0..=16.0));
     Some(Screens::Numbers(all.map(|n| n as usize).collect()))
-}
-
-fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Option<Part> {
-    let kind_name = s.text("type");
-    let (kind_name, at) = kind_name.unwrap_or(("text", s.at));
-    if !s.has("type") && !s.has("text") {
-        s.rd.report(s.at, format!("this part needs a type: {}", TYPES.join(", ")));
-        return None;
-    }
-    let shapes = [("box", Sort::Shape), ("circle", Sort::Slider), ("figure", Sort::Figure)];
-    let mut circle = false;
-    let sort = match kind_name {
-        "text" => Sort::Text,
-        "row" | "column" => Sort::Line,
-        "grid" => Sort::Grid,
-        "stack" => Sort::Stack,
-        "list" => Sort::List,
-        "icon" => Sort::Icon,
-        "image" => Sort::Image,
-        "shape" => match s.choice("shape", &shapes).unwrap_or(Sort::Shape) {
-            Sort::Slider => {
-                circle = true;
-                Sort::Shape
-            }
-            other => other,
-        },
-        "meter" => s.choice("shape", &[("bar", Sort::Bar), ("ring", Sort::Ring)]).unwrap_or(Sort::Bar),
-        "slider" => Sort::Slider,
-        "field" => Sort::Field,
-        "space" => Sort::Space,
-        other => {
-            s.rd.report(at, format!("type must be one of {}, not \"{other}\"", TYPES.join(", ")));
-            return None;
-        }
-    };
-    let base = read_props::read(&s, sort, names);
-    let kind = match (kind_name, sort) {
-        ("row", _) => Kind::Holder(Flow::Row),
-        ("column", _) => Kind::Holder(Flow::Column),
-        ("grid", _) => Kind::Holder(Flow::Grid),
-        ("stack", _) => Kind::Holder(Flow::Stack),
-        ("list", _) => list(&s, names)?,
-        ("icon", _) => icon(&s),
-        ("image", _) => Kind::Image,
-        ("shape", Sort::Figure) => Kind::Shape(Shape::Figure(points(&s))),
-        ("shape", _) => Kind::Shape(if circle { Shape::Circle } else { Shape::Box }),
-        ("meter", _) => Kind::Meter { value: name_of(&s, "value")?, ring: sort == Sort::Ring },
-        ("slider", _) => Kind::Slider(own(&s)?),
-        ("field", _) => Kind::Field(own(&s)?),
-        ("space", _) => Kind::Space,
-        _ => Kind::Text,
-    };
-    let sub = s.sub("when");
-    let when = read_when(&sub, sort, names, seen);
-    let end = |key: &'static str| {
-        sub.has(key).then(|| {
-            let e = sub.sub(key);
-            let p = read_props::read(&e, sort, names);
-            e.finish();
-            p
-        })
-    };
-    let (new, gone) = (end("new"), end("gone"));
-    let holder = matches!(sort, Sort::Line | Sort::Grid | Sort::Stack | Sort::List);
-    let glide = if holder { read_when(&s.sub("glide"), Sort::Glide, names, seen) } else { vec![] };
-    let on = read_on::read(&s.sub("on"), Some(sort), names, seen);
-    s.finish();
-    Some(Part { name: name.into(), kind, base, when, new, gone, glide, on })
-}
-
-fn list(s: &Section, names: &Names) -> Option<Kind> {
-    let of = match s.text("of") {
-        Some(("apps", _)) => Some(Source::Apps),
-        Some((t, at)) => match Name::parse(t) {
-            Ok(Name::My(n)) => Some(Source::My(n)),
-            _ => {
-                s.rd.report(
-                    at,
-                    format!("of must be \"apps\" or a list of your own such as \"my.notes\", not \"{t}\""),
-                );
-                None
-            }
-        },
-        None => {
-            missing(s, "of", "a list needs of = \"apps\", or a list of your own such as \"my.notes\"");
-            None
-        }
-    };
-    let each = s.text("each").and_then(|n| names.part(s, n));
-    missing(s, "each", "a list needs each = and the part to repeat");
-    let more = s.text("more").and_then(|n| names.part(s, n));
-    let flow = s.choice("direction", &FLOWS[..3]);
-    Some(Kind::List { of: of?, each: each?, more, flow })
-}
-
-fn missing(s: &Section, key: &str, message: &str) {
-    if !s.has(key) {
-        s.rd.report(s.at, message);
-    }
-}
-
-fn icon(s: &Section) -> Kind {
-    let window = match s.text("of") {
-        Some(("item", _)) => true,
-        Some((_, at)) => {
-            s.rd.report(at, "of must be \"item\": the window of this list entry");
-            false
-        }
-        None => false,
-    };
-    if !window && !s.has("symbol") {
-        s.rd.report(s.at, "an icon needs of = \"item\" for a window, or a symbol such as \"E713\"");
-    }
-    Kind::Icon { window }
-}
-
-fn name_of(s: &Section, key: &'static str) -> Option<Name> {
-    missing(s, key, "this part needs a value, such as value = \"cpu\"");
-    let (t, at) = s.text(key)?;
-    Name::parse(t).map_err(|e| s.rd.report(at, format!("{key}: {e}"))).ok()
-}
-/// A value that the person changes by hand, so it has to be one of the skin's own.
-fn own(s: &Section) -> Option<String> {
-    missing(s, "value", "this part needs a value of your own, such as value = \"my.size\"");
-    let (t, at) = s.text("value")?;
-    match Name::parse(t) {
-        Ok(Name::My(n)) => Some(n),
-        _ => {
-            s.rd.report(at, format!("value must be one of your own, such as \"my.size\", not \"{t}\""));
-            None
-        }
-    }
-}
-
-fn points(s: &Section) -> Vec<(f32, f32)> {
-    let wrong = |at| {
-        s.rd.report(at, "points must be a list of at least 2 places, such as [[0, 0], [20, 0], [10, 15]]")
-    };
-    let Some(v) = s.get("points") else {
-        wrong(s.at);
-        return vec![];
-    };
-    let DeValue::Array(all) = v.get_ref() else {
-        wrong(v.span().start);
-        return vec![];
-    };
-    let one = |e: &Spanned<DeValue>| match e.get_ref() {
-        DeValue::Array(xy) if xy.len() == 2 => {
-            Some((s.as_number("points", &xy[0], 0.0..=4000.0)?, s.as_number("points", &xy[1], 0.0..=4000.0)?))
-        }
-        _ => None,
-    };
-    let out: Vec<_> = all.iter().filter_map(one).collect();
-    if out.len() != all.len() || !(2..=200).contains(&out.len()) {
-        wrong(v.span().start);
-    }
-    out
 }

@@ -1,0 +1,198 @@
+//! Using a panel with the keyboard. A panel with `keys = true` takes the keyboard when the person opens or
+//! clicks it, as any window does, and gives it back when it closes. No hook: keys only come here while one
+//! of our own windows is in front, and Windows decides whether it may be.
+//!
+//! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel.
+use crate::app::App;
+use crate::view::View;
+use reshell_skin::{Action, Node, Record, Role, Scene, Switch, Who};
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
+
+/// One press of an arrow on a slider.
+const STEP: f64 = 0.01;
+/// Room above or below what the keyboard went to.
+const AIR: f32 = 8.0;
+
+fn in_front(v: &View) -> bool {
+    v.is_input(unsafe { GetForegroundWindow() }.0 as isize)
+}
+
+/// Everything that can be used, in the order of the skin.
+fn stops(s: &Scene) -> Vec<&Node> {
+    let mut out = vec![];
+    s.body.walk(&mut |n| {
+        let usable = n.says.as_ref().is_some_and(|s| s.0 != Role::Text);
+        if n.part.is_some() && usable && n.look.opacity > 0.0 {
+            out.push(n);
+        }
+    });
+    out
+}
+
+/// The place after `at` in a round of `n`, or before it. Without a place it begins at the end it comes from.
+fn step(n: usize, at: Option<usize>, back: bool) -> Option<usize> {
+    let last = n.checked_sub(1)?;
+    Some(match (at, back) {
+        (None, false) => 0,
+        (None, true) => last,
+        (Some(i), false) => {
+            if i >= last {
+                0
+            } else {
+                i + 1
+            }
+        }
+        (Some(i), true) => {
+            if i == 0 {
+                last
+            } else {
+                i - 1
+            }
+        }
+    })
+}
+
+impl App {
+    fn wants_keys(&self, v: &View) -> bool {
+        self.desk.live.skin().panels[v.panel].keys && v.scene.as_ref().is_some_and(|s| s.open)
+    }
+
+    /// Give the keyboard to this panel, if it wants it and does not have it.
+    pub fn take_keys(&mut self, view: usize) {
+        let v = &self.desk.views[view];
+        if !self.wants_keys(v) || in_front(v) {
+            return;
+        }
+        let front = unsafe { GetForegroundWindow() };
+        if !self.desks().flat_map(|d| &d.views).any(in_front) {
+            self.desk.typing.before = (!front.is_invalid()).then_some(front.0 as isize);
+        }
+        let v = &self.desk.views[view];
+        unsafe {
+            let _ = SetForegroundWindow(v.input().0);
+            let _ = SetFocus(Some(v.input().0));
+        }
+        v.settle_down();
+    }
+
+    /// A panel that takes the keyboard is in use, so nobody else gets it yet.
+    pub fn keyed(&self) -> bool {
+        self.desk.views.iter().any(|v| self.wants_keys(v) && in_front(v))
+    }
+
+    /// After each new picture: panels that were just opened, and things that are gone.
+    pub fn follow_keys(&mut self) {
+        let open: Vec<String> =
+            self.desk.views.iter().filter(|v| self.wants_keys(v)).map(|v| v.key.clone()).collect();
+        // What is open from the start does not take the keyboard away from anybody.
+        let had = self.desk.typing.had.replace(open.clone());
+        let new = open.into_iter().find(|k| had.as_ref().is_some_and(|h| !h.contains(k)));
+        if let Some(i) = new.and_then(|k| self.desk.views.iter().position(|v| v.key == k)) {
+            self.take_keys(i);
+            let first = self.desk.views[i].scene.as_ref().and_then(|s| {
+                stops(s)
+                    .into_iter()
+                    .find(|n| matches!(n.says, Some((Role::Field(_), _))))
+                    .map(|n| n.key.clone())
+            });
+            if let Some(key) = first {
+                self.type_in(&key);
+                self.desk.typing.with_panel = true;
+            }
+        }
+        if let Some(at) = &self.desk.session.at {
+            let there = |v: &View| v.scene.as_ref().is_some_and(|s| s.open && s.body.find(at).is_some());
+            if !self.desk.views.iter().any(there) {
+                self.desk.session.at = None;
+                self.desk.changed = true;
+            }
+        }
+    }
+
+    /// A key in a panel that takes the keyboard. False: it is for the text field.
+    pub fn steer(&mut self, window: isize, key: u16, shift: bool) -> bool {
+        let Some(i) = self.desk.views.iter().position(|v| v.is_input(window)) else { return false };
+        if !self.wants_keys(&self.desk.views[i]) {
+            return false;
+        }
+        let typing = self.desk.session.focus.is_some();
+        let at = self.desk.session.at.clone();
+        let slider = at.as_ref().and_then(|k| Some((k.clone(), self.slider(k)?)));
+        match (VIRTUAL_KEY(key), slider) {
+            (VK_TAB, _) => self.go(i, shift),
+            // A field that was gone to by hand is left first.
+            (VK_ESCAPE, _) if typing && !self.desk.typing.with_panel => return false,
+            (VK_ESCAPE, _) => self.close_view(i),
+            _ if typing => return false,
+            (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP, Some((key_of, name))) => {
+                let v = self.desk.session.my.get(&name).and_then(|v| v.number()).unwrap_or(0.0);
+                let less = matches!(VIRTUAL_KEY(key), VK_LEFT | VK_DOWN);
+                self.slide(&key_of, v + if less { -STEP } else { STEP });
+            }
+            (VK_UP | VK_LEFT, None) => self.go(i, true),
+            (VK_DOWN | VK_RIGHT, None) => self.go(i, false),
+            (VK_RETURN | VK_SPACE, None) => {
+                if let Some(k) = at {
+                    self.click(&k);
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// To the next thing that can be used, or the one before.
+    fn go(&mut self, view: usize, back: bool) {
+        let Some(s) = &self.desk.views[view].scene else { return };
+        let all = stops(s);
+        let now = self.desk.session.focused().and_then(|k| all.iter().position(|n| n.key == k));
+        let Some(n) = step(all.len(), now, back).map(|i| all[i]) else { return };
+        let key = n.key.clone();
+        // What scrolls brings it into sight.
+        let touch = n.touch;
+        let around = crate::hand::around(Some(key.clone()));
+        let holder = around.iter().skip(1).find_map(|k| {
+            let h = s.body.find(k)?;
+            Some((k.clone(), h.touch, h.scroll.filter(|s| s.1 > 0.0)?))
+        });
+        if let Some((k, r, (gone, most))) = holder {
+            let above = (r.y + AIR - touch.y).max(0.0);
+            let below = (touch.bottom() + AIR - r.bottom()).max(0.0);
+            self.desk.session.scrolls.insert(k, (gone - above + below).clamp(0.0, most));
+        }
+        if self.field(&key).is_some() {
+            self.type_in(&key);
+        } else {
+            self.desk.session.focus = None;
+            self.desk.session.at = Some(key);
+        }
+        self.desk.typing.with_panel = false;
+        self.desk.changed = true;
+    }
+
+    fn close_view(&mut self, view: usize) {
+        let v = &self.desk.views[view];
+        let (panel, screen, key) = (v.panel, v.screen.id, v.key.clone());
+        let who = Who { panel, screen, key, app: None, event: Record::new() };
+        self.run(&[Action::Panel(Switch::Off, panel)], &who);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::step;
+
+    #[test]
+    fn tab_goes_round() {
+        assert_eq!(
+            [step(3, None, false), step(3, Some(0), false), step(3, Some(2), false)],
+            [Some(0), Some(1), Some(0)]
+        );
+        assert_eq!(
+            [step(3, None, true), step(3, Some(0), true), step(3, Some(2), true)],
+            [Some(2), Some(2), Some(1)]
+        );
+        assert_eq!([step(0, None, false), step(1, Some(0), true)], [None, Some(0)]);
+    }
+}

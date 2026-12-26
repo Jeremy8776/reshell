@@ -117,6 +117,8 @@ pub struct Node {
     /// Where it can be touched, on the screen, before the panel's own `x` and `y`.
     pub touch: Rect,
     pub says: Option<(Role, String)>,
+    /// It scrolls: how far it has gone, and how far it can go. What is outside of it cannot be seen.
+    pub scroll: Option<(f32, f32)>,
     pub kids: Vec<Node>,
 }
 
@@ -150,6 +152,9 @@ impl Node {
     /// The deepest node under a point, or none.
     fn under(&self, x: f32, y: f32) -> Option<&Node> {
         if self.look.opacity <= 0.0 {
+            return None;
+        }
+        if self.scroll.is_some() && !self.touch.contains(x, y) {
             return None;
         }
         let kid = self.kids.iter().rev().find_map(|k| k.under(x, y));

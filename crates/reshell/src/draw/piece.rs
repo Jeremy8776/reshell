@@ -22,6 +22,8 @@ pub struct Piece {
     root: ContainerVisual,
     /// The box and its border. Made when there is something to see of them.
     boxed: Option<ShapeVisual>,
+    /// What is in it is cut off at its edge.
+    cut: bool,
     /// Thickness of the border as it is drawn now.
     line: f32,
     art: Option<Shown>,
@@ -128,6 +130,7 @@ impl Piece {
             key: n.key.clone(),
             root,
             boxed: None,
+            cut: false,
             line: -1.0,
             art: None,
             nums,
@@ -166,6 +169,11 @@ impl Piece {
         self.nums.set(N::Opacity, n.look.opacity, way.calm())?;
 
         self.dress(n, k, c)?;
+        if n.scroll.is_some() && !self.cut {
+            self.nums.tie(&self.kids.root, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
+            self.kids.root.SetClip(&c.gfx.compositor.CreateInsetClip()?)?;
+            self.cut = true;
+        }
         let place = art::show(&mut self.art, old, n, &mut self.nums, way, c)?;
         if place {
             let all = self.root.Children()?;

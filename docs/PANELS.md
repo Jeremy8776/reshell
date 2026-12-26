@@ -86,7 +86,8 @@ Each does one action or a list of them, one after the other: `["set shaking", "w
 | `run name` | Calls that function of the panel's script |
 | `wait 200` | Waits that many milliseconds |
 
-Shift and right click always opens Reshell's own menu, whatever a skin does with the right button.
+Shift and right click always opens Reshell's own menu, whatever a skin does with the right button. The control panel is
+Reshell's own as well: a skin can neither open nor change it.
 
 ## Data
 

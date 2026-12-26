@@ -1,6 +1,6 @@
 //! Starting programs for a skin. Reshell itself asks the person first, once for each skin and each list of
 //! programs. The answer is kept beside the settings of the program, out of reach of any skin.
-use crate::settings;
+use crate::settings::{self, quoted};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
@@ -43,10 +43,8 @@ impl Permits {
         programs: &[String],
         program: &str,
     ) -> Result<(), String> {
-        let known = answers(&self.place)?;
-        let same = |a: &&Answer| a.folder == self.folder && a.programs == programs;
-        let allowed = match known.iter().find(same) {
-            Some(a) => a.allowed,
+        let allowed = match self.answer(programs)? {
+            Some(a) => a,
             None => self.ask(owner, skin, programs)?,
         };
         // The skin was checked for this, but it costs nothing to be sure.
@@ -61,22 +59,33 @@ impl Permits {
         Ok(())
     }
 
-    /// Ask, and remember the answer in place of any earlier one for this skin.
+    /// What the person has said about this list. `None`: nobody has asked yet.
+    pub fn answer(&self, programs: &[String]) -> Result<Option<bool>, String> {
+        let known = answers(&self.place)?;
+        Ok(known.iter().find(|a| a.folder == self.folder && a.programs == programs).map(|a| a.allowed))
+    }
+
+    /// Remember an answer in place of any earlier one for this skin.
+    pub fn set(&self, programs: &[String], allowed: bool) -> Result<(), String> {
+        let mut all = answers(&self.place).unwrap_or_default();
+        all.retain(|a| a.folder != self.folder);
+        all.push(Answer { folder: self.folder.clone(), programs: programs.to_vec(), allowed });
+        write(&self.place, &all)
+    }
+
+    /// Ask, and remember the answer.
     pub fn ask(&self, owner: HWND, skin: &str, programs: &[String]) -> Result<bool, String> {
         let text = format!(
             "The skin \"{skin}\" wants to start programs on this computer:\n\n    {}\n\n\
              It is in the folder {}.\n\nIf you allow it, it can start them at any time without asking again. \
-             To change your answer, Shift and right-click a panel.\n\nAllow it?",
+             To change your answer, open Reshell's control panel.\n\nAllow it?",
             programs.join("\n    "),
             self.folder
         );
         let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
         let title = w!("Reshell: may this skin start programs?");
         let allowed = unsafe { MessageBoxW(Some(owner), &HSTRING::from(text), title, kind) } == IDYES;
-        let mut all = answers(&self.place).unwrap_or_default();
-        all.retain(|a| a.folder != self.folder);
-        all.push(Answer { folder: self.folder.clone(), programs: programs.to_vec(), allowed });
-        write(&self.place, &all)?;
+        self.set(programs, allowed)?;
         Ok(allowed)
     }
 }
@@ -118,7 +127,6 @@ fn parse(text: &str) -> Option<Vec<Answer>> {
 }
 
 fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
-    let quoted = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
     let mut text =
         String::from("# Which skins may start which programs. Reshell writes this file when you answer.\n");
     for a in all {

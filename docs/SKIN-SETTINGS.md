@@ -3,7 +3,7 @@
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
 
 If the file has a mistake, the last good version stays and a message shows the line to fix.
-Check a skin without showing it: `cargo run -p reshell -- --check starter`.
+Reshell's control panel shows it as well. Check a skin without showing it: `cargo run -p reshell -- --check starter`.
 
 To start your own, copy a folder in `skins` and change it. What each one shows:
 
@@ -87,6 +87,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `open` | false starts with the panel closed. | true |
 | `drag` | true lets the mouse move it. Needs "free". | false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
+| `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
 | `reserve` | true keeps room at the edge, so windows do not go under it. Only while Reshell hides the taskbar. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
@@ -141,6 +142,10 @@ They also count for panels, except `align` and `near`.
 They hold other parts in `content`: beside each other, below each other, in a grid, or on top of each other.
 `gap` is the space between them (default 6), `columns` belongs to a grid, and `stagger` lets them move one after
 the other.
+
+`scroll` set to true on a row, column, grid or list keeps it inside the room there is. The mouse wheel moves what does not
+fit, and a thin line at the right shows how far you are. `bar` is the colour of that line, "none" hides it. Such a list
+needs no `more`. A slider in there does not turn with the wheel.
 
 ### List: `"list"`
 
@@ -212,7 +217,8 @@ scale = 1.1
 color = "#ff7a90"
 ```
 
-- Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus`, `first` and `last` in a list.
+- Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
+  list.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -281,7 +287,7 @@ An action is one of these. A list of them is done one after the other.
 | `"wait 300"` | Waits so many milliseconds. |
 
 The first time a skin wants to start a program, Reshell asks you once for the whole list. Another list means
-another question. To change your answer, use the menu: Shift and right-click a panel.
+another question. To change your answer, open Reshell's control panel: click its icon beside the clock.
 
 ## Live values
 
@@ -303,4 +309,4 @@ Only what the skin shows is read. Showing seconds costs a little work every seco
 ## What a skin cannot do
 
 It cannot hide the Windows taskbar, take over keys, start programs you did not allow, or read your files.
-Hiding the taskbar is in Reshell's own menu.
+Hiding the taskbar is in Reshell's own control panel, which no skin can change or use.

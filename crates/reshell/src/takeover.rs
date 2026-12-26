@@ -41,8 +41,8 @@ pub fn restore() -> Result<(), String> {
     taskbar::show(&Explorer, &note(&folder))?;
     // A running Reshell sees this and stops hiding. Otherwise the next start must not hide it again.
     match Settings::read(&folder) {
-        Ok(Settings { hide_taskbar: false }) => Ok(()),
-        _ => Settings::default().write(&folder),
+        Ok(s) if !s.hide_taskbar => Ok(()),
+        read => Settings { hide_taskbar: false, ..read.unwrap_or_default() }.write(&folder),
     }
 }
 
@@ -106,7 +106,19 @@ impl Takeover {
     /// The person's decision, from the menu. It is remembered for the next start.
     pub fn switch(&mut self, on: bool) -> Result<(), String> {
         let done = if on { self.hide() } else { self.release() };
-        done.and(Settings { hide_taskbar: self.on() }.write(&self.folder))
+        done.and(self.remember(self.on()))
+    }
+
+    fn remember(&self, hide_taskbar: bool) -> Result<(), String> {
+        // A file that cannot be understood is written anew: what it said about the taskbar must not stay.
+        Settings { hide_taskbar, ..self.settings().unwrap_or_default() }.write(&self.folder)
+    }
+    /// The settings of the program, as they are in the file now.
+    pub fn settings(&self) -> Result<Settings, String> {
+        Settings::read(&self.folder)
+    }
+    pub fn write(&self, s: &Settings) -> Result<(), String> {
+        s.write(&self.folder)
     }
 
     fn hide(&mut self) -> Result<(), String> {
@@ -171,7 +183,7 @@ impl Takeover {
             self.held = None;
             // The setting is off already. This takes the note away.
             taskbar::give_back(&Explorer, &self.note())?;
-            Settings::default().write(&self.folder)?;
+            self.remember(false)?;
             return Ok(false);
         }
         // A new Explorer knows nothing of our rooms, and may have an old state of the setting.

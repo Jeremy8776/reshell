@@ -4,41 +4,85 @@ use reshell_skin::{Files, MAX_BYTES, Read as Got};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
-use windows::Win32::System::Threading::{INFINITE, WaitForSingleObject};
+use windows::Win32::System::Threading::{
+    CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
+};
 use windows::core::HSTRING;
 
 /// Editors write in several steps. Read when it has been quiet for this long.
 const QUIET_MS: u32 = 60;
 
-/// `file` is read again after every change in its folder.
-pub fn start(file: PathBuf) -> std::io::Result<()> {
+/// Goes on until it is dropped.
+pub struct Watch(Arc<Stop>);
+
+struct Stop(HANDLE);
+
+// The handle of an event may be used from any thread.
+unsafe impl Send for Stop {}
+unsafe impl Sync for Stop {}
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+impl Drop for Watch {
+    fn drop(&mut self) {
+        let _ = unsafe { SetEvent(self.0.0) };
+    }
+}
+
+impl Stop {
+    /// Whether the end came before this much time was over.
+    fn within(&self, ms: u32) -> bool {
+        unsafe { WaitForSingleObject(self.0, ms) == WAIT_OBJECT_0 }
+    }
+}
+
+/// `file` is read now, and again after every change in its folder.
+pub fn start(file: PathBuf) -> std::io::Result<Watch> {
+    let stop =
+        Arc::new(Stop(unsafe { CreateEventW(None, true, false, None) }.map_err(std::io::Error::other)?));
+    let watch = Watch(stop.clone());
     std::thread::Builder::new().name("skin file".into()).spawn(move || {
         loop {
-            follow(&file);
+            follow(&file, &stop);
+            if stop.within(0) {
+                return;
+            }
             // shortcut: the folder itself is gone, so look once a second until it is back.
             // Watch the parent folder instead if skins ever get deleted in normal use.
-            post(Event::File(folder(&file)));
-            std::thread::sleep(Duration::from_secs(1));
-            while !file.parent().is_some_and(Path::is_dir) {
-                std::thread::sleep(Duration::from_secs(1));
+            say(&file);
+            loop {
+                if stop.within(1000) {
+                    return;
+                }
+                if file.parent().is_some_and(Path::is_dir) {
+                    break;
+                }
             }
         }
     })?;
-    Ok(())
+    Ok(watch)
 }
 
-/// Returns when the folder cannot be watched any more.
-fn follow(file: &Path) {
+fn say(file: &Path) {
+    post(Event::File { file: file.into(), read: folder(file) });
+}
+
+/// Returns when the folder cannot be watched any more, or nobody wants to know.
+fn follow(file: &Path, stop: &Stop) {
     let Some(place) = file.parent() else { return };
     let what = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
     unsafe {
         let Ok(h) = FindFirstChangeNotificationW(&HSTRING::from(place), false, what) else { return };
         // It may have been saved between the last look and now.
-        post(Event::File(folder(file)));
-        while WaitForSingleObject(h, INFINITE) == WAIT_OBJECT_0 {
+        say(file);
+        while WaitForMultipleObjects(&[stop.0, h], false, INFINITE).0 == WAIT_OBJECT_0.0 + 1 {
             loop {
                 if FindNextChangeNotification(h).is_err() {
                     let _ = FindCloseChangeNotification(h);
@@ -48,7 +92,7 @@ fn follow(file: &Path) {
                     break;
                 }
             }
-            post(Event::File(folder(file)));
+            say(file);
             if !place.is_dir() {
                 break;
             }

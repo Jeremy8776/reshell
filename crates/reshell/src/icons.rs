@@ -23,7 +23,7 @@ impl Icons {
         std::thread::Builder::new().name("icons".into()).spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
             for window in rx {
-                post(Event::Icon { window, image: read(hwnd(window)) });
+                post(Event::Picture { window, image: read(hwnd(window)) });
             }
         })?;
         Ok(Icons(tx))

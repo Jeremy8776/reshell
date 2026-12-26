@@ -55,7 +55,9 @@ People download skins, so these hold for every skin and script:
 Done: **1. Bar and live skin file. 2. Hiding the taskbar and always giving it back. 3. Panel engine**, with the
 acceptance list below.
 
-4. **Launcher and quick settings.** Search and start programs; volume, brightness, network, Bluetooth.
+4. **Control panel, quick settings, launcher, skin editor.** Under way since 26/12/2026, in this order. The control panel
+   is done: choose skins, see mistakes, answer for programs, hide the taskbar. Then volume, brightness, network and
+   Bluetooth; then searching for and starting programs; then changing a skin with sliders and colour pickers.
 5. **Tray and notifications.** After this, daily use without the Windows taskbar is possible.
 6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview.
 7. **Files and menus.** Our own file manager and the menus in it and on the desktop.

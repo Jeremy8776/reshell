@@ -19,17 +19,26 @@ const MOST_ROUNDS: usize = 3;
 impl App {
     /// Bring the panels up to date. Paints and moves nothing when nothing they show has changed.
     pub fn refresh(&mut self) -> Result<()> {
+        self.obey_orders()?;
+        self.refresh_desk()?;
+        self.refresh_panel()
+    }
+
+    pub fn refresh_desk(&mut self) -> Result<()> {
         for _ in 0..MOST_ROUNDS {
-            if !std::mem::take(&mut self.changed) {
+            if !std::mem::take(&mut self.desk.changed) {
                 break;
             }
-            self.keep_room()?;
+            if !self.desk.own {
+                self.keep_room()?;
+            }
             self.build()?;
             self.hover_again();
             self.follow_triggers();
+            self.follow_keys();
             self.follow_text();
         }
-        if std::mem::take(&mut self.scripts.news) {
+        if std::mem::take(&mut self.desk.scripts.news) {
             self.tell()?;
         }
         self.schedule()
@@ -37,15 +46,16 @@ impl App {
 
     fn places(&self) -> Vec<(usize, isize)> {
         let all: Vec<Seat> = self.screens.iter().map(|s| Seat { id: s.id, primary: s.primary }).collect();
-        seats(self.live.skin(), &self.session, &all)
+        seats(self.desk.live.skin(), &self.desk.session, &all)
     }
 
     fn build(&mut self) -> Result<()> {
+        self.use_font(&self.desk.live.skin().font.clone());
         let places = self.places();
         let now = Instant::now();
-        let skin = self.live.skin();
+        let skin = self.desk.live.skin();
         let key = |p: usize, id: isize| format!("{}@{id}", skin.panels[p].name);
-        self.views.retain(|v| {
+        self.desk.views.retain(|v| {
             places.iter().any(|(p, id)| v.key == key(*p, *id) && v.layer() == skin.panels[*p].layer)
                 && self.screens.contains(&v.screen)
         });
@@ -54,8 +64,8 @@ impl App {
         // A panel beside another one needs to know where that is, also when it cannot be seen.
         let mut wanted: BTreeSet<(usize, isize)> = BTreeSet::new();
         for (p, id) in places.iter().rev() {
-            if self.session.is_open(skin, *p)
-                || shown(&self.views, &key(*p, *id))
+            if self.desk.session.is_open(skin, *p)
+                || shown(&self.desk.views, &key(*p, *id))
                 || wanted.contains(&(*p, *id))
             {
                 wanted.insert((*p, *id));
@@ -80,40 +90,41 @@ impl App {
             let area = Area { id, size: screen.area() };
             let make =
                 |session: &Session| Stage { skin, session, world: &world, m: &fonts }.build(p, area, others);
-            let scene = make(&self.session);
+            let scene = make(&self.desk.session);
             let key = key(p, id);
-            if scene.open || shown(&self.views, &key) {
+            if scene.open || shown(&self.desk.views, &key) {
                 let mut c = Ctx {
                     gfx: &self.gfx,
                     scale: screen.scale,
                     now,
                     effects: self.effects,
                     pictures: &self.pictures,
-                    images: &self.images,
+                    images: &self.desk.images,
                     first: false,
-                    repaint: self.repaint,
-                    held: self.hold.carries(&key),
+                    repaint: self.desk.repaint,
+                    held: self.desk.hold.carries(&key),
                 };
                 let panel = &skin.panels[p];
-                let i = match self.views.iter().position(|v| v.key == key) {
+                let i = match self.desk.views.iter().position(|v| v.key == key) {
                     Some(i) => i,
                     None => {
                         let mut v = View::new(key, p, panel.layer, screen, &c)?;
                         v.cover(self.covered.contains(&id));
-                        self.views.push(v);
-                        self.views.len() - 1
+                        self.desk.views.push(v);
+                        self.desk.views.len() - 1
                     }
                 };
-                let view = &mut self.views[i];
+                let view = &mut self.desk.views[i];
                 view.panel = p;
-                if self.repaint {
+                if self.desk.repaint {
                     view.forget_strip();
                 }
                 if !view.shown() {
+                    self.risen = true;
                     c.first = true;
-                    if !self.starting {
+                    if !self.desk.starting {
                         // It opens: from what it looks like closed.
-                        let closed = self.session.while_closed(&panel.name, make);
+                        let closed = self.desk.session.while_closed(&panel.name, make);
                         view.apply(closed, panel, &c)?;
                         c.first = false;
                     }
@@ -122,14 +133,14 @@ impl App {
             }
             others.push(scene);
         }
-        (self.starting, self.repaint) = (false, false);
+        (self.desk.starting, self.desk.repaint) = (false, false);
         Ok(())
     }
 
     /// What was under the mouse may be somewhere else now, or gone.
     fn hover_again(&mut self) {
-        let Some(key) = self.session.hover.clone() else { return };
-        let v = self.views.iter().find(|v| within(&key, &v.key));
+        let Some(key) = self.desk.session.hover.clone() else { return };
+        let v = self.desk.views.iter().find(|v| within(&key, &v.key));
         if v.and_then(|v| v.scene.as_ref()).is_some_and(|s| s.open && s.body.find(&key).is_some()) {
             return;
         }
@@ -141,9 +152,10 @@ impl App {
     }
 
     /// The panels that want room of their own, in the size they have at rest.
-    fn reserves(&self) -> Vec<Reserve> {
-        let skin = self.live.skin();
-        let session = self.session.at_rest();
+    fn reserves(&mut self) -> Vec<Reserve> {
+        self.use_font(&self.desk.live.skin().font.clone());
+        let skin = self.desk.live.skin();
+        let session = self.desk.session.at_rest();
         let world = World { data: &self.data, apps: &self.buttons, active: None };
         let fonts = Fonts(&self.gfx);
         let stage = Stage { skin, session: &session, world: &world, m: &fonts };
@@ -163,7 +175,7 @@ impl App {
 
     fn keep_room(&mut self) -> Result<()> {
         if !self.takeover.on()
-            || self.live.skin().panels.iter().all(|p| !p.reserve) && self.reserved.is_empty()
+            || self.desk.live.skin().panels.iter().all(|p| !p.reserve) && self.reserved.is_empty()
         {
             return Ok(());
         }
@@ -181,10 +193,14 @@ impl App {
         let effects = screens::effects();
         let repaint = self.gfx.recover();
         if screens != self.screens || effects != self.effects || repaint {
-            self.hold = Default::default();
-            (self.session.hover, self.session.pressed, self.session.dragged) = (None, None, None);
-            (self.screens, self.effects, self.repaint) = (screens, effects, true);
-            (self.starting, self.changed) = (true, true);
+            (self.screens, self.effects) = (screens, effects);
+            self.at_each(|a| {
+                a.desk.hold = Default::default();
+                let s = &mut a.desk.session;
+                (s.hover, s.pressed, s.dragged) = (None, None, None);
+                (a.desk.repaint, a.desk.starting, a.desk.changed) = (true, true, true);
+                Ok(())
+            })?;
             self.look_at_windows();
             self.tell()?;
         } else if self.takeover.on() {
@@ -206,43 +222,43 @@ impl App {
     /// Show, change or take away the message about the skin.
     pub fn tell(&mut self) -> Result<()> {
         let Some(message) = self.message() else {
-            self.notice = None;
+            self.desk.notice = None;
             return Ok(());
         };
-        if self.notice.as_ref().is_some_and(|n| n.0 == message) && !self.starting {
+        if self.desk.notice.as_ref().is_some_and(|n| n.0 == message) && !self.desk.starting {
             return Ok(());
         }
         // A stopped script is told beside its panel, everything else beside the bar.
-        let stopped = self.live.problems().is_none().then(|| self.scripts.stopped.first()).flatten();
-        let its = |v: &&View| stopped.is_some_and(|s| self.live.skin().panels[v.panel].name == s.0);
-        let at_edge = |v: &&View| edge(self.live.skin(), v).is_some() && v.scene.is_some() && v.shown();
-        let mut bars: Vec<&View> = self.views.iter().filter(at_edge).collect();
+        let stopped =
+            self.desk.live.problems().is_none().then(|| self.desk.scripts.stopped.first()).flatten();
+        let its = |v: &&View| stopped.is_some_and(|s| self.desk.live.skin().panels[v.panel].name == s.0);
+        let at_edge = |v: &&View| edge(self.desk.live.skin(), v).is_some() && v.scene.is_some() && v.shown();
+        let mut bars: Vec<&View> = self.desk.views.iter().filter(at_edge).collect();
         bars.sort_by_key(|v| !v.screen.primary);
-        let theirs = self.views.iter().find(|v| its(v) && v.shown() && v.scene.is_some());
+        let theirs = self.desk.views.iter().find(|v| its(v) && v.shown() && v.scene.is_some());
         let near = theirs.or(bars.first().copied());
         let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
         let Some(screen) = near.map(|b| b.screen).or(main) else { return Ok(()) };
         let beside =
             near.and_then(|b| b.scene.as_ref()).map(|s| s.body.rect.offset(s.body.look.x, s.body.look.y));
         // Readable whatever font the skin has chosen.
-        self.gfx.shared.set_family("");
-        let done = match self.notice.take() {
+        self.use_font("");
+        let done = match self.desk.notice.take() {
             Some((_, n)) => n.fill(&self.gfx, &message, &screen, beside).map(|_| n),
             None => Notice::show(&self.gfx, &message, &screen, beside),
         };
-        self.gfx.shared.set_family(&self.live.skin().font);
-        self.notice = Some((message, done?));
+        self.desk.notice = Some((message, done?));
         Ok(())
     }
 
     fn message(&self) -> Option<Message> {
-        let font = &self.live.skin().font;
-        let stopped = self.scripts.stopped.first();
-        match self.live.problems() {
-            Some(p) => Some(Message::refused(&self.file_name, p, self.ever)),
+        let font = &self.desk.live.skin().font;
+        let stopped = self.desk.scripts.stopped.first();
+        match self.desk.live.problems() {
+            Some(p) => Some(Message::refused(&self.desk.file_name, p, self.desk.ever)),
             None if stopped.is_some() => stopped.map(|(panel, p)| Message::stopped(panel, p)),
             None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
-                Some(Message::font_missing(&self.file_name, font))
+                Some(Message::font_missing(&self.desk.file_name, font))
             }
             None => None,
         }

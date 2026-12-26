@@ -3,26 +3,22 @@
 use crate::act::Clock;
 use crate::apps::{self, Found, News};
 use crate::clicks::Clicks;
-use crate::draw::Images;
+use crate::desk::Desk;
 use crate::events::{Event, Image};
 use crate::hand::Hold;
 use crate::icons::Icons;
 use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
-use crate::notice::{Message, Notice};
 use crate::paint::Pictures;
-use crate::permit::Permits;
 use crate::screens::{self, Effects, Screen};
-use crate::scripts::Scripts;
 use crate::takeover::{Reserve, Takeover};
 use crate::tray::Tray;
-use crate::typing::Typing;
-use crate::view::View;
+use crate::watch::{self, Watch};
 use crate::window::{self, Window};
-use reshell_skin::{App as Button, Change, Data, Files, LiveSkin, Session, Skin, until_next};
+use reshell_skin::{App as Button, Change, Data, Files, Needs, Skin, Who, until_next};
 use smooth_compose::{Bitmap, Gfx};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
@@ -33,8 +29,9 @@ const LOAD: usize = 2;
 const APPS: usize = 3;
 const SETTINGS: usize = 4;
 const EXPLORER: usize = 5;
-/// Shared by everything in the skin that waits for a time.
+/// Shared by everything in the skin that waits for a time, and the same for the control panel.
 pub const WAKE: usize = 6;
+pub const OWN_WAKE: usize = 7;
 
 /// Many small pieces of news come at once. They are answered together after this long.
 const GATHER_MS: u32 = 30;
@@ -47,13 +44,21 @@ struct Known {
 }
 
 pub struct App {
-    file: PathBuf,
-    /// How messages name the file.
-    pub file_name: String,
-    pub live: LiveSkin,
-    /// A version of the file has been accepted.
-    pub ever: bool,
-    pub notice: Option<(Message, Notice)>,
+    /// The desk at hand: the one of the person's skin, except inside [`App::aside`].
+    pub desk: Desk,
+    /// The one of the control panel, while it is open.
+    pub panel: Option<Box<Desk>>,
+    /// What was clicked in the control panel and has not been done yet.
+    pub orders: Vec<(String, Who)>,
+    /// Something about the program or the skin is different, and the control panel does not know yet.
+    pub news_for_panel: bool,
+    /// A panel of the skin has appeared, so it may lie above the control panel.
+    pub risen: bool,
+    /// Shown instead of a skin file that never worked.
+    pub fallback: Skin,
+    /// The font that is in use for measuring and painting.
+    pub font: String,
+    pub watch: Option<Watch>,
     pub gfx: Rc<Gfx>,
     pub control: Window,
     pub takeover: Takeover,
@@ -65,14 +70,6 @@ pub struct App {
     /// The screens with a full-screen program.
     pub covered: Vec<isize>,
     pub effects: Effects,
-    pub views: Vec<View>,
-    /// What is going on in the skin.
-    pub session: Session,
-    pub hold: Hold,
-    pub typing: Typing,
-    pub clock: Clock,
-    pub scripts: Scripts,
-    pub permits: Permits,
     pub data: Data,
     cpu: Cpu,
     news: News,
@@ -82,36 +79,23 @@ pub struct App {
     pub active: Option<isize>,
     icons: Icons,
     pub pictures: Pictures,
-    pub images: Images,
-    /// A new picture is needed.
-    pub changed: bool,
-    /// Panels that show up now are simply there, instead of opening.
-    pub starting: bool,
-    /// The same content has to be painted again.
-    pub repaint: bool,
     quit: bool,
 }
 
 impl App {
     pub fn new(file: PathBuf, fallback: Skin) -> Result<App> {
         window::register()?;
-        let folder = file.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy() + "/");
-        let name = file.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
-        let file_name = format!("{}{name}", folder.unwrap_or_default());
         let (takeover, taken) = Takeover::new();
         let control = window::control_window()?;
-        let mut session = Session::default();
-        session.adopt(&fallback);
-        let place = file.parent().map(PathBuf::from).unwrap_or_default();
         let mut app = App {
-            permits: Permits::new(&place),
-            scripts: Scripts::default(),
-            images: Images::new(place),
-            file,
-            file_name,
-            live: LiveSkin::new(fallback),
-            ever: false,
-            notice: None,
+            desk: Desk::new(file.clone(), fallback.clone()),
+            panel: None,
+            orders: vec![],
+            news_for_panel: false,
+            risen: false,
+            fallback,
+            font: String::new(),
+            watch: None,
             gfx: Gfx::new()?,
             tray: Tray::new(&control),
             control,
@@ -121,11 +105,6 @@ impl App {
             screens: screens::list(),
             covered: vec![],
             effects: screens::effects(),
-            views: vec![],
-            session,
-            hold: Hold::default(),
-            typing: Typing::default(),
-            clock: Clock::default(),
             data: Data { time: load::time(), ..Default::default() },
             cpu: Cpu::default(),
             news: News::new(),
@@ -134,15 +113,12 @@ impl App {
             active: None,
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
             pictures: HashMap::new(),
-            // Nothing is shown before the file has been read.
-            changed: false,
-            starting: true,
-            repaint: false,
             quit: false,
         };
         app.look_at_windows();
         app.focus();
-        app.changed = false;
+        app.desk.changed = false;
+        app.follow_file(&file);
         if let Err(problem) = taken {
             menu::tell(app.control.0, &problem);
         }
@@ -170,23 +146,36 @@ impl App {
                     self.timer(APPS, GATHER_MS);
                 }
             }
-            Event::Mouse { window, what, x, y } => self.mouse(window, what, x, y)?,
-            Event::Touch { window, key, what } => {
-                if self.views.iter().any(|v| v.is_input(window)) {
-                    self.touch(&key, what);
+            Event::Mouse { window, what, x, y } => self.at_window(window, |a| a.mouse(window, what, x, y))?,
+            Event::Touch { window, key, what } => self.at_window(window, |a| {
+                if a.desk.has(window) {
+                    a.touch(&key, what);
                 }
-            }
-            Event::Key { key, shift, ctrl } => self.key(key, shift, ctrl),
-            Event::Typed(char) => self.typed(char),
-            Event::Blur(window) => self.blur(window),
+                Ok(())
+            })?,
+            Event::Key { window, key, shift, ctrl } => self.at_window(window, |a| {
+                a.key(window, key, shift, ctrl);
+                Ok(())
+            })?,
+            Event::Typed { window, char } => self.at_window(window, |a| {
+                a.typed(char);
+                Ok(())
+            })?,
+            Event::Blur(window) => self.at_window(window, |a| {
+                a.blur(window);
+                Ok(())
+            })?,
             Event::ClickAnywhere => self.click_anywhere(),
-            Event::Tray => self.menu()?,
+            Event::Menu => self.menu()?,
+            Event::Icon => self.open_panel()?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.
             Event::Settings => self.timer(SETTINGS, 200),
             Event::ClockSet => self.start_clock(),
-            Event::File(read) => self.file(read)?,
-            Event::Icon { window, image } => self.icon(window, image),
+            Event::File { file, read } if file == self.desk.file => self.file(read)?,
+            // The last word about a skin that is no longer in use.
+            Event::File { .. } => {}
+            Event::Picture { window, image } => self.icon(window, image),
             Event::Quit => self.quit = true,
             // It needs a moment before it answers questions about its bar.
             Event::Explorer => {
@@ -213,7 +202,7 @@ impl App {
             CLOCK => self.start_clock(),
             LOAD => {
                 self.read_load();
-                self.timer(LOAD, (self.live.skin().load_every * 1000.0) as u32);
+                self.timer(LOAD, (self.desk.live.skin().load_every * 1000.0) as u32);
             }
             APPS => {
                 self.stop(APPS);
@@ -230,13 +219,14 @@ impl App {
                 self.taskbar_changed(done.map(|_| ()))?;
             }
             WAKE => self.wake()?,
+            OWN_WAKE => self.aside(App::wake)?,
             _ => {}
         }
         Ok(())
     }
 
     /// Only what the skin shows is read, and nothing while no panel can be seen.
-    fn start_readings(&mut self) {
+    pub fn start_readings(&mut self) {
         self.start_clock();
         if self.needs().load() && self.visible() {
             self.read_load();
@@ -247,13 +237,18 @@ impl App {
         }
     }
     fn visible(&self) -> bool {
-        self.starting || self.views.iter().any(|v| v.shown() && !v.covered())
+        self.desks().any(Desk::visible)
+    }
+    fn needs(&self) -> Needs {
+        let mut n = Needs::default();
+        self.desks().for_each(|d| n.add(d.needs()));
+        n
     }
     fn start_clock(&mut self) {
         match self.needs().clock.filter(|_| self.visible()) {
             Some(step) => {
                 self.data.time = load::time();
-                self.changed = true;
+                self.look_again();
                 self.timer(CLOCK, until_next(&self.data.time, step) + 2);
             }
             None => self.stop(CLOCK),
@@ -268,15 +263,17 @@ impl App {
         if n.memory {
             d.memory = load::memory();
         }
-        self.changed |= d != self.data;
-        self.data = d;
+        if d != self.data {
+            self.data = d;
+            self.look_again();
+        }
     }
 
     pub fn look_at_windows(&mut self) {
         let found = apps::list(&self.screens);
         let covered = apps::covered(&found);
         let was = self.visible();
-        for v in &mut self.views {
+        for v in self.panel.iter_mut().flat_map(|p| &mut p.views).chain(&mut self.desk.views) {
             v.cover(covered.contains(&v.screen.id));
         }
         self.takeover.covers(&covered);
@@ -312,7 +309,7 @@ impl App {
             icon: self.pictures.get(&(w.window.id as u64)).map(|p| p.0),
         };
         self.buttons = self.windows.iter().map(button).collect();
-        self.changed = true;
+        self.look_again();
     }
 
     fn renamed(&mut self, id: isize) {
@@ -346,31 +343,29 @@ impl App {
         self.news.follow(now);
         if now != self.active {
             self.active = now;
-            self.changed = true;
+            self.look_again();
         }
     }
 
     fn file(&mut self, read: Files) -> Result<()> {
-        let font = self.live.skin().font.clone();
-        let change = self.live.offer(read, &reshell_script::check);
-        self.ever |= self.live.problems().is_none();
-        match self.live.problems() {
-            Some(p) if change != Change::Nothing => eprintln!("{} was not applied:\n{p}", self.file_name),
-            None if change != Change::Nothing => println!("{} applied", self.file_name),
+        self.news_for_panel = true;
+        let change = self.desk.live.offer(read, &reshell_script::check);
+        self.desk.ever |= self.desk.live.problems().is_none();
+        match self.desk.live.problems() {
+            Some(p) if change != Change::Nothing => {
+                eprintln!("{} was not applied:\n{p}", self.desk.file_name)
+            }
+            None if change != Change::Nothing => println!("{} applied", self.desk.file_name),
             _ => {}
         }
-        let skin = self.live.skin();
-        if change == Change::Skin || self.starting {
-            if skin.font != font || self.starting {
-                self.gfx.shared.set_family(&skin.font);
-            }
-            self.images.forget();
-            self.session.adopt(skin);
-            self.session.start_over();
-            self.hold = Hold::default();
-            self.clock = Clock::default();
+        if change == Change::Skin || self.desk.starting {
+            self.desk.images.forget();
+            self.desk.session.adopt(self.desk.live.skin());
+            self.desk.session.start_over();
+            self.desk.hold = Hold::default();
+            self.desk.clock = Clock::default();
             // The same text in another font is new content, which the scenes cannot tell.
-            (self.changed, self.repaint) = (true, true);
+            (self.desk.changed, self.desk.repaint) = (true, true);
             self.data.time = load::time();
             self.start_scripts();
             self.refresh()?;
@@ -379,22 +374,48 @@ impl App {
         self.tell()
     }
 
+    /// The skin file with everything beside it is read now, and again after each change.
+    fn follow_file(&mut self, file: &Path) {
+        self.watch = None;
+        match watch::start(file.into()) {
+            Ok(w) => self.watch = Some(w),
+            Err(e) => eprintln!("Changes to the skin will not be noticed: {e}"),
+        }
+    }
+
+    /// Show another skin from now on, and at the next start.
+    pub fn change_skin(&mut self, file: PathBuf) -> std::result::Result<(), String> {
+        println!("Showing {}", file.display());
+        self.desk = Desk::new(file.clone(), self.fallback.clone());
+        self.news_for_panel = true;
+        // What the old one waited for.
+        self.stop(WAKE);
+        self.follow_file(&file);
+        let mut settings = self.takeover.settings()?;
+        settings.skin = Some(file);
+        self.takeover.write(&settings)
+    }
+
     pub fn menu(&mut self) -> Result<()> {
-        let skin = self.live.skin();
-        match menu::ask(self.control.0, self.takeover.on(), !skin.programs.is_empty()) {
-            Some(Choice::Edit) => menu::edit(&self.file),
-            Some(Choice::Programs) => {
-                if let Err(e) = self.permits.ask(self.control.0, &skin.name, &skin.programs) {
-                    menu::tell(self.control.0, &e);
-                }
-            }
+        match menu::ask(self.control.0, self.takeover.on()) {
+            Some(Choice::Panel) => self.open_panel()?,
+            Some(Choice::Edit) => menu::edit(&self.desk.file),
             Some(Choice::Quit) => self.quit = true,
-            Some(Choice::HideTaskbar(on)) if !on || menu::sure_to_hide(self.control.0) => {
-                let done = self.takeover.switch(on);
-                self.taskbar_changed(done)?;
-            }
-            _ => {}
+            Some(Choice::HideTaskbar(on)) => self.hide_taskbar(on)?,
+            None => {}
         }
         Ok(())
+    }
+
+    /// Hiding asks first, every time.
+    pub fn hide_taskbar(&mut self, on: bool) -> Result<()> {
+        if !on || menu::sure_to_hide(self.control.0) {
+            let done = self.takeover.switch(on);
+            self.taskbar_changed(done)?;
+        }
+        Ok(())
+    }
+    pub fn quit_now(&mut self) {
+        self.quit = true;
     }
 }

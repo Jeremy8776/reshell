@@ -38,6 +38,9 @@ pub struct Inst<'a> {
     pub size: (f32, f32),
     pub at: (f32, f32),
     pub lines: Vec<(String, f32)>,
+    /// The height of what is in it when it scrolls, how far it has gone, and how far it can go.
+    pub tall: f32,
+    pub scroll: (f32, f32),
     /// Most width a text that may shrink gets. `None`: as much as it wants.
     pub cap: Option<f32>,
     /// Left out, because there is no room.
@@ -108,7 +111,7 @@ impl<'a> Builder<'a> {
                     "hover" => any(&s.hover),
                     "pressed" => any(&s.pressed),
                     "dragged" => any(&s.dragged),
-                    "focus" => any(&s.focus.as_ref().map(|f| f.key.clone())),
+                    "focus" => any(&s.focused().map(String::from)),
                     _ => s.is_on(&p.name, &p.name, state),
                 }
             }
@@ -146,7 +149,7 @@ impl<'a> Builder<'a> {
         match state {
             "hover" => on(&s.hover),
             "pressed" => on(&s.pressed),
-            "focus" => on(&s.focus.as_ref().map(|f| f.key.clone())),
+            "focus" => on(&s.focused().map(String::from)),
             _ => s.is_on(name, name, state),
         }
     }
@@ -256,6 +259,8 @@ impl<'a> Builder<'a> {
             size: (0.0, 0.0),
             at: (0.0, 0.0),
             lines: vec![],
+            tall: 0.0,
+            scroll: (0.0, 0.0),
             cap: None,
             absent: false,
             zoom: 1.0,

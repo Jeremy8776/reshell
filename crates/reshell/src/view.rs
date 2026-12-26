@@ -117,6 +117,14 @@ impl View {
             }
         }
     }
+    /// Above whatever has come to its layer since.
+    pub fn raise(&self) {
+        if self.shown && !self.covered {
+            window::lift(&self.show, self.layer);
+            window::lift(&self.input, self.layer);
+        }
+    }
+
     /// Below everything else again, after it had the keyboard.
     pub fn settle_down(&self) {
         if self.layer == Layer::Desktop {

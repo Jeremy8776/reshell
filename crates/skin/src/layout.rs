@@ -10,6 +10,9 @@ const LEAST_TEXT: f32 = 28.0;
 /// Size of sliders and text fields that are to fill a holder which itself follows its content.
 const LEAST_FILL: f32 = 120.0;
 
+/// Room below something that scrolls.
+const ENDLESS: f32 = 1e6;
+
 type Pair = (f32, f32);
 
 /// Along the flow and across it, from width and height, and back.
@@ -43,9 +46,13 @@ fn fills(n: &Inst) -> (bool, bool) {
     (one(&n.props.width, by_hand), one(&n.props.height, false))
 }
 
-/// Lists, and what holds one, can do with less. So the others get their room first.
+fn scrolls(n: &Inst) -> bool {
+    n.props.scroll == Some(true)
+}
+
+/// Lists, what scrolls, and what holds one of them, can do with less. So the others get their room first.
 fn gives_way(n: &Inst) -> bool {
-    matches!(n.part.kind, Kind::List { .. }) || n.kids.iter().any(gives_way)
+    scrolls(n) || matches!(n.part.kind, Kind::List { .. }) || n.kids.iter().any(gives_way)
 }
 
 /// Whether text in it goes on in a new line when there is less width.
@@ -63,6 +70,13 @@ impl<'a> Layout<'_, 'a> {
         let (w, h) = (fixed(&n.props.width, n), fixed(&n.props.height, n));
         let pad = n.props.padding.unwrap_or([0.0; 4]);
         let room = inner((w.unwrap_or(room.0), h.unwrap_or(room.1)), pad);
+        if scrolls(n) {
+            // As high as what is in it, until there is no more room.
+            let c = self.kids(n, (room.0, ENDLESS));
+            n.tall = c.1;
+            n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(c.1.min(room.1) + pad[0] + pad[2]));
+            return n.size;
+        }
         let c = match &n.part.kind {
             Kind::Space => {
                 // The same size in both directions would make a bar thicker, so it only counts along it.
@@ -292,7 +306,15 @@ impl<'a> Layout<'_, 'a> {
         n.size = size;
         let p = n.props.padding.unwrap_or([0.0; 4]);
         let gap = n.props.gap.unwrap_or(6.0);
-        self.share(&mut n.kids, n.flow, gap, n.props.columns, inner(size, p), (p[3], p[0]));
+        let (mut room, mut at) = (inner(size, p), (p[3], p[0]));
+        if scrolls(n) {
+            let most = (n.tall - room.1).max(0.0);
+            let gone = self.builder.session.scrolls.get(&n.key).copied().unwrap_or(0.0);
+            n.scroll = (gone.clamp(0.0, most), most);
+            room.1 += most;
+            at.1 -= n.scroll.0;
+        }
+        self.share(&mut n.kids, n.flow, gap, n.props.columns, room, at);
     }
 
     pub fn share(

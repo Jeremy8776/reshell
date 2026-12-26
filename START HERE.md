@@ -2,7 +2,8 @@
 
 A whole desktop for Windows 11 that you can shape in any way. Working name.
 
-Status on 26/12/2026: steps 1 to 3 are done: the bar, hiding the taskbar, and the panel engine. Everything on screen is a
+Status on 26/12/2026: steps 1 to 3 are done: the bar, hiding the taskbar, and the panel engine. Step 4, everything you
+need to use it daily without a terminal, is under way: the control panel is done. Everything on screen is a
 panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys and does not start with Windows.
 
@@ -15,10 +16,12 @@ In this folder:
 
     cargo run -p reshell
 
-Then open `skins/starter/skin.toml`, change something and save. Hold Shift and right-click a panel to edit the skin,
-to hide or show the Windows taskbar, or to quit.
+Then click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
+choose a skin with a click, open its file, read its mistakes, change your answer about programs it may start, hide or show
+the Windows taskbar, and quit. It is not part of any skin, so it also works when a skin is broken. Shift and right
+click on a panel, or a right click on the icon, opens a short menu with the same way in.
 
-Other skins to try and to change. Put the name at the end: `cargo run -p reshell -- dock`
+Open a skin file from there, change something and save: the panels change at once. The skins to begin with:
 
 | Skin | What to do with it |
 |---|---|
@@ -27,13 +30,14 @@ Other skins to try and to change. Put the name at the end: `cargo run -p reshell
 | `toss` | Take the widget on the desktop and throw it |
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 
-- Another skin: copy `skins/starter` to `skins/mine` and run `cargo run -p reshell -- mine`
+- Another skin: copy `skins/starter` to `skins/mine`. It is in the control panel the next time you open it
+- Open with the control panel: `cargo run -p reshell -- --panel`. With a certain skin: `cargo run -p reshell -- dock`
 - Check a skin without showing it: `cargo run -p reshell -- --check mine`
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
 - Give the taskbar back: `target\debug\reshell.exe --restore`
 - Tests: `cargo test`
 
-Reshell's own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about programs that skins may start
+Reshell remembers the skin you chose last. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about programs that skins may start
 in `permissions.toml` beside it. A skin cannot change them.
 
 ## Read
@@ -63,7 +67,8 @@ And two quick ones, with any setting:
 
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in
-  sight. A click opens the menu.
+  sight. A click opens the control panel, a right click the menu.
+- "Hide the Windows taskbar" in the control panel. It leads to the same question as before.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
 back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click

@@ -32,6 +32,9 @@ pub const BAR_NEWS: u32 = WM_APP + 1;
 /// The one about our icon in the notification area.
 pub const TRAY_NEWS: u32 = WM_APP + 2;
 
+/// Another Reshell was started and found this one running.
+const PANEL_WANTED: u32 = WM_APP + 3;
+
 /// The number Windows gave the message with news about other windows.
 static SHELL_HOOK: AtomicU32 = AtomicU32::new(0);
 /// The same for the message that Explorer has made a new taskbar.
@@ -70,6 +73,18 @@ pub fn register() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Ask a Reshell that is running already to open its control panel. False: there is none.
+pub fn ask_running() -> bool {
+    unsafe {
+        let Ok(w) = FindWindowW(CONTROL, None) else { return false };
+        let mut process = 0;
+        GetWindowThreadProcessId(w, Some(&mut process));
+        // It may come to the front, because the person has just used us.
+        let _ = AllowSetForegroundWindow(process);
+        PostMessageW(Some(w), PANEL_WANTED, WPARAM(0), LPARAM(0)).is_ok()
+    }
 }
 
 fn create(class: PCWSTR, ex: WINDOW_EX_STYLE) -> Result<Window> {
@@ -153,7 +168,9 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => {
             post(Event::Settings)
         }
-        TRAY_NEWS if matches!(lp.0 as u32, WM_LBUTTONUP | WM_RBUTTONUP) => post(Event::Tray),
+        TRAY_NEWS if lp.0 as u32 == WM_LBUTTONUP => post(Event::Icon),
+        PANEL_WANTED => post(Event::Icon),
+        TRAY_NEWS if lp.0 as u32 == WM_RBUTTONUP => post(Event::Menu),
         // Raw mouse input, only while a panel wants to know about clicks beside it.
         WM_INPUT => {
             if clicks::pressed(lp) {
@@ -255,12 +272,15 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             WM_CAPTURECHANGED => say(Mouse::Cancel),
             WM_RBUTTONUP => say(Mouse::Right { shift: wp.0 & MK_SHIFT.0 as usize != 0 }),
-            WM_MOUSEWHEEL => say(Mouse::Wheel { up: (wp.0 >> 16) as i16 > 0 }),
-            WM_CHAR => post(Event::Typed(wp.0 as u16)),
+            WM_MOUSEWHEEL => {
+                let by = (wp.0 >> 16) as i16 as f32 / WHEEL_DELTA as f32;
+                say(Mouse::Wheel { up: by > 0.0, by: by.abs() });
+            }
+            WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),
             WM_KEYDOWN => {
                 // AltGr is both, and types a letter.
                 let ctrl = held(VK_CONTROL) && !held(VK_MENU);
-                post(Event::Key { key: wp.0 as u16, shift: held(VK_SHIFT), ctrl })
+                post(Event::Key { window, key: wp.0 as u16, shift: held(VK_SHIFT), ctrl })
             }
             WM_KILLFOCUS => post(Event::Blur(window)),
             WM_DPICHANGED => post(Event::Settings),

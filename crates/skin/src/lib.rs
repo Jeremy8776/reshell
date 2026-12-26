@@ -20,6 +20,7 @@ mod place;
 mod props;
 mod read;
 mod read_on;
+mod read_part;
 mod read_props;
 mod reader;
 mod scene;

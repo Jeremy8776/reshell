@@ -3,9 +3,7 @@
 use crate::app::App;
 use crate::load;
 use reshell_script::{Given, Machine, Outcome};
-use reshell_skin::{
-    Action, App as Button, Data, Needs, Problem, Problems, Record, Session, Skin, Val, Who, World,
-};
+use reshell_skin::{Action, App as Button, Data, Problem, Problems, Record, Session, Skin, Val, Who, World};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -82,37 +80,31 @@ pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Proble
 }
 
 impl App {
-    /// All that the skin and its scripts want to know about the system.
-    pub fn needs(&self) -> Needs {
-        let mut n = self.live.skin().needs();
-        self.live.scripts().values().for_each(|s| n.add(reshell_script::needs(s)));
-        n
-    }
-
     /// The skin has changed, so all scripts begin again.
     pub fn start_scripts(&mut self) {
-        self.scripts.running.clear();
-        self.scripts.stopped.clear();
+        self.desk.scripts.running.clear();
+        self.desk.scripts.stopped.clear();
         let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).map_or(0, |s| s.id);
-        for i in 0..self.live.skin().panels.len() {
-            let skin = self.live.skin();
+        for i in 0..self.desk.live.skin().panels.len() {
+            let skin = self.desk.live.skin();
             let name = skin.panels[i].name.clone();
-            let Some(source) = skin.panels[i].script.as_ref().and_then(|s| self.live.scripts().get(s)) else {
+            let Some(source) = skin.panels[i].script.as_ref().and_then(|s| self.desk.live.scripts().get(s))
+            else {
                 continue;
             };
             let who = itself(skin, i, home);
             // What would have switched them off again went with the old script.
-            self.session.forget_states(&name);
+            self.desk.session.forget_states(&name);
             let world =
                 World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
-            let seconds = self.scripts.began.elapsed().as_secs_f64();
-            let given = Given { world: &world, my: &self.session.my, seconds };
+            let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
+            let given = Given { world: &world, my: &self.desk.session.my, seconds };
             match start(skin, i, source, &given, who.clone()) {
                 Ok((m, out)) => {
-                    self.scripts.running.insert(name, m);
+                    self.desk.scripts.running.insert(name, m);
                     self.obey(out, &who);
                 }
-                Err(p) => self.scripts.stop(&name, p),
+                Err(p) => self.desk.scripts.stop(&name, p),
             }
         }
         self.effects_now();
@@ -120,11 +112,11 @@ impl App {
 
     /// Call a function of the script that belongs to the panel.
     pub fn call(&mut self, function: &str, who: Who) {
-        let skin = self.live.skin();
+        let skin = self.desk.live.skin();
         let panel = skin.panels[who.panel].name.clone();
         let item = match who.app {
             Some(id) => self.buttons.iter().find(|b| b.id == id).map(|b| entry(b, self.active)),
-            None => self.session.entry(skin, &who.key).cloned(),
+            None => self.desk.session.entry(skin, &who.key).cloned(),
         };
         self.with(&panel, |m, given, now| {
             let out = m.call(function, &who.event, item.as_ref(), given, now, who.clone());
@@ -137,7 +129,7 @@ impl App {
         let now = Instant::now();
         let due = |m: &Script| m.next().is_some_and(|t| t <= now);
         let all: Vec<String> =
-            self.scripts.running.iter().filter(|r| due(r.1)).map(|r| r.0.clone()).collect();
+            self.desk.scripts.running.iter().filter(|r| due(r.1)).map(|r| r.0.clone()).collect();
         for panel in all {
             while self.with(&panel, |m, given, _| m.wake(given, now)) {}
         }
@@ -147,43 +139,43 @@ impl App {
     /// Do something with the script of a panel, and then what it asks for. False: there was nothing to do.
     fn with(&mut self, panel: &str, f: impl FnOnce(&mut Script, &Given, Instant) -> Option<Done>) -> bool {
         // A stopped script stays silent.
-        let Some(m) = self.scripts.running.get_mut(panel) else { return false };
+        let Some(m) = self.desk.scripts.running.get_mut(panel) else { return false };
         // The clock on the panels only moves when they show it, but a script may ask at any time.
         let data = Data { time: load::time(), ..self.data };
         let world = World { data: &data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
-        let seconds = self.scripts.began.elapsed().as_secs_f64();
-        let given = Given { world: &world, my: &self.session.my, seconds };
+        let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
+        let given = Given { world: &world, my: &self.desk.session.my, seconds };
         match f(m, &given, Instant::now()) {
             None => return false,
             Some(Ok((who, out))) => self.obey(out, &who),
-            Some(Err(p)) => self.scripts.stop(panel, p),
+            Some(Err(p)) => self.desk.scripts.stop(panel, p),
         }
         true
     }
 
     /// It keeps setting itself off through the panels it opens and closes.
     pub fn goes_round(&mut self, who: &Who) {
-        let panel = &self.live.skin().panels[who.panel];
+        let panel = &self.desk.live.skin().panels[who.panel];
         let file = panel.script.clone().unwrap_or_default();
         let message = "Its functions keep setting each other off, by opening and closing panels".into();
-        self.scripts.stop(&panel.name.clone(), Problem { file, line: 0, column: 0, message });
+        self.desk.scripts.stop(&panel.name.clone(), Problem { file, line: 0, column: 0, message });
     }
 
     fn obey(&mut self, out: Outcome, who: &Who) {
         for line in &out.said {
-            println!("{}: {line}", self.live.skin().panels[who.panel].name);
+            println!("{}: {line}", self.desk.live.skin().panels[who.panel].name);
         }
-        if self.session.my != out.my {
-            self.session.my = out.my;
-            self.changed = true;
+        if self.desk.session.my != out.my {
+            self.desk.session.my = out.my;
+            self.desk.changed = true;
         }
-        let skin = self.live.skin();
+        let skin = self.desk.live.skin();
         for a in out.todo {
             // A state without the name of anything is one of the panel, whichever part was clicked.
             let own = matches!(a, Action::State(_, None, _));
             let who = if own { itself(skin, who.panel, who.screen) } else { who.clone() };
-            self.session.run(skin, &[a], &who, Instant::now());
-            self.changed = true;
+            self.desk.session.run(skin, &[a], &who, Instant::now());
+            self.desk.changed = true;
         }
     }
 }

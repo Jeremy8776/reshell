@@ -1,0 +1,326 @@
+# The control panel. It is part of the program: this file is built into reshell.exe, and no skin can change it.
+# The program answers the "run" actions itself and fills in the values under my. See own/mod.rs.
+format = 2
+name = "Control panel"
+
+[colors]
+paper = "#17181df5"
+raised = "#ffffff12"
+lit = "#ffffff24"
+line = "#ffffff20"
+ink = "#f2f2f5"
+quiet = "#a9abb8"
+accent = "#8ab4f8"
+bad = "#ffb4ab"
+good = "#9fd6a8"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+
+[panel.main]
+place = "free"
+drag = true
+keys = true
+open = false
+script = "program.luau"
+label = "Reshell control panel"
+width = 780
+height = 560
+padding = 0
+gap = 0
+radius = 16
+background = "paper"
+border = "line"
+text_color = "ink"
+content = ["head", "middle", "foot"]
+
+[panel.main.when.closed]
+opacity = 0
+scale = 0.97
+move = "calm"
+
+# The top: name and the button to close.
+
+[part.head]
+type = "row"
+width = "fill"
+padding = [14, 14, 10, 20]
+content = ["title", "flex", "close"]
+
+[part.title]
+text = "Reshell"
+text_size = 17
+text_weight = 600
+
+[part.flex]
+type = "space"
+size = "flex"
+
+[part.close]
+type = "row"
+padding = 9
+color = "quiet"
+radius = 8
+label = "Close the control panel"
+border = "none"
+move = "calm"
+content = ["close_icon"]
+on.click = "close main"
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.close_icon]
+type = "icon"
+symbol = "E711"
+size = 12
+
+[part.middle]
+type = "row"
+width = "fill"
+height = "fill"
+gap = 0
+content = ["shelf", "page"]
+
+# On the left: the skins.
+
+[part.shelf]
+type = "column"
+width = 240
+height = "fill"
+padding = [4, 8, 8, 12]
+gap = 8
+content = ["shelf_title", "skins"]
+
+[part.shelf_title]
+text = "Skins"
+align = "left"
+color = "quiet"
+padding = [0, 8]
+
+[part.skins]
+type = "list"
+of = "my.skins"
+each = "skin"
+direction = "column"
+scroll = true
+width = "fill"
+gap = 2
+align = "top"
+
+[part.skin]
+type = "row"
+width = "fill"
+padding = [7, 10]
+radius = 9
+border = "none"
+move = "calm"
+label = "{item.name}, {item.says}"
+content = ["skin_text", "flex", "skin_mark"]
+on.click = "run pick"
+when.hover = { background = "raised" }
+when."item.active" = { background = "lit", label = "{item.name}, {item.says}, in use" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.skin_text]
+type = "column"
+gap = 1
+content = ["skin_name", "skin_folder"]
+
+[part.skin_name]
+text = "{item.name}"
+align = "left"
+text_align = "left"
+width = 170
+wrap = false
+
+[part.skin_folder]
+text = "{item.says}"
+align = "left"
+text_align = "left"
+width = 170
+wrap = false
+text_size = 11.5
+color = "quiet"
+when."item.broken" = { color = "bad" }
+
+[part.skin_mark]
+type = "shape"
+shape = "circle"
+size = 7
+opacity = 0
+background = "accent"
+when."item.active" = { opacity = 1 }
+
+# On the right: the skin in use.
+
+[part.page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [4, 20, 12, 16]
+gap = 10
+content = ["page_name", "page_file", "page_state", "mistakes", "page_buttons", "asks"]
+
+[part.page_name]
+text = "{my.name}"
+text_size = 22
+text_weight = 600
+align = "left"
+
+[part.page_file]
+text = "{my.file}"
+text_size = 11.5
+color = "quiet"
+align = "left"
+text_align = "left"
+
+[part.page_state]
+text = "{my.state}"
+align = "left"
+text_align = "left"
+color = "good"
+when."my.broken" = { color = "bad" }
+
+[part.mistakes]
+type = "list"
+of = "my.mistakes"
+each = "mistake"
+direction = "column"
+scroll = true
+width = "fill"
+gap = 6
+
+[part.mistake]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = true
+padding = [8, 10]
+radius = 8
+background = "raised"
+color = "bad"
+
+[part.page_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["edit", "folder"]
+
+[part.edit]
+text = "Open the skin file"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run edit"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.folder]
+text = "Show the folder"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run folder"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# What the skin may do. Only there when it asks for something.
+
+[part.asks]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.asks" = { content = ["asks_title", "asks_list", "asks_row"], background = "raised", radius = 10, padding = 12 }
+
+[part.asks_title]
+text = "This skin wants to start programs"
+align = "left"
+text_weight = 600
+
+[part.asks_list]
+text = "{my.programs}"
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.asks_row]
+type = "row"
+width = "fill"
+gap = 8
+content = ["asks_answer", "flex", "refuse", "allow"]
+
+[part.asks_answer]
+text = "{my.answer}"
+
+[part.refuse]
+text = "Do not allow"
+padding = [7, 12]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run refuse"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.allow]
+text = "Allow"
+padding = [7, 12]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run allow"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# The bottom: the program itself.
+
+[part.foot]
+type = "row"
+width = "fill"
+padding = [12, 20, 14, 20]
+gap = 10
+background = "#ffffff08"
+content = ["taskbar_text", "taskbar", "flex", "quit"]
+
+[part.taskbar_text]
+text = "The Windows taskbar is in its place"
+color = "quiet"
+when."my.hidden" = { text = "The Windows taskbar is hidden" }
+
+[part.taskbar]
+text = "Hide it..."
+label = "Hide the Windows taskbar"
+padding = [7, 12]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run taskbar"
+when."my.hidden" = { text = "Show it", label = "Show the Windows taskbar" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.quit]
+text = "Quit Reshell"
+padding = [7, 12]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run quit"
+when.hover = { background = "#ff7a9040" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

@@ -1,6 +1,7 @@
 //! One queue for everything that happens. Window procedures, system callbacks and worker threads only
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
 use reshell_skin::Files;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -28,6 +29,8 @@ pub enum Mouse {
     },
     Wheel {
         up: bool,
+        /// Clicks of the wheel. Touch pads send small parts of one.
+        by: f32,
     },
 }
 
@@ -60,11 +63,16 @@ pub enum Event {
     },
     /// The keyboard, while someone types in a text field.
     Key {
+        window: isize,
         key: u16,
         shift: bool,
         ctrl: bool,
     },
-    Typed(u16),
+    Typed {
+        window: isize,
+        /// Half of a character, when it comes in two.
+        char: u16,
+    },
     /// The keyboard went somewhere else.
     Blur(isize),
     /// A screen reader uses the part with this key.
@@ -75,16 +83,21 @@ pub enum Event {
     },
     /// A mouse button went down somewhere on the desktop. Only heard while a panel wants to know.
     ClickAnywhere,
-    /// Our icon in the notification area.
-    Tray,
+    /// Reshell's own menu is wanted: Shift and right click, or a right click on our icon.
+    Menu,
+    /// Our icon in the notification area was clicked.
+    Icon,
     Timer(usize),
     /// Screens, scaling, the usable area or Windows' own look may have changed.
     Settings,
     /// The clock was set, or the computer woke up.
     ClockSet,
-    /// What reading the folder of the skin gave.
-    File(Files),
-    Icon {
+    /// What reading the folder of this skin file gave.
+    File {
+        file: PathBuf,
+        read: Files,
+    },
+    Picture {
         window: isize,
         image: Option<Image>,
     },

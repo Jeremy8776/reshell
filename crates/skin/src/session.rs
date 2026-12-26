@@ -51,6 +51,10 @@ pub struct Session {
     pub pressed: Option<String>,
     pub dragged: Option<String>,
     pub focus: Option<Focus>,
+    /// What the keyboard is at, when it is not a text field.
+    pub at: Option<String>,
+    /// How far each part that scrolls has gone, by its key.
+    pub scrolls: BTreeMap<String, f32>,
     /// In the coordinates of the screen.
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
@@ -70,6 +74,11 @@ impl Session {
     pub fn is_open(&self, skin: &Skin, panel: usize) -> bool {
         let p = &skin.panels[panel];
         self.open.get(&p.name).copied().unwrap_or(p.open)
+    }
+
+    /// The key of what has the keyboard.
+    pub fn focused(&self) -> Option<&str> {
+        self.focus.as_ref().map(|f| &f.key).or(self.at.as_ref()).map(String::as_str)
     }
 
     /// The same with one panel closed, for a moment: what it looks like before it opens.
@@ -96,7 +105,7 @@ impl Session {
             "hover" => of(&self.hover),
             "pressed" => of(&self.pressed),
             "dragged" => of(&self.dragged),
-            "focus" => self.focus.as_ref().is_some_and(|f| within(&f.key, key)),
+            "focus" => self.focused().is_some_and(|f| within(f, key)),
             _ => {
                 let on = |owner: &str| self.states.contains(&(owner.to_string(), state.to_string()));
                 on(key) || on(name)
@@ -139,7 +148,7 @@ impl Session {
 
     /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.
     pub fn start_over(&mut self) {
-        (self.pressed, self.dragged, self.focus) = (None, None, None);
+        (self.pressed, self.dragged, self.focus, self.at) = (None, None, None, None);
     }
 
     /// Do these one after the other.
@@ -172,8 +181,8 @@ impl Session {
                     self.open.insert(panel.name.clone(), now_open);
                     if now_open {
                         self.home.insert(panel.name.clone(), (who.screen, self.mouse));
-                    } else if self.focus.as_ref().is_some_and(|f| self.belongs(&f.key, &panel.name)) {
-                        self.focus = None;
+                    } else if self.focused().is_some_and(|f| self.belongs(f, &panel.name)) {
+                        (self.focus, self.at) = (None, None);
                     }
                     let t = if now_open { Trigger::Open } else { Trigger::Close };
                     let key = format!("{}@{}", panel.name, who.screen);

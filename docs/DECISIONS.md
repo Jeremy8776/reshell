@@ -1,6 +1,6 @@
 # Technical decisions
 
-Choices made while building steps 1 to 3 in December 2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
+Choices made since December 2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
 
 ## Structure
 
@@ -29,6 +29,31 @@ Choices made while building steps 1 to 3 in December 2026. The goal and Jeremy's
 - The error message is drawn by the program with its own font and colours. A skin cannot hide it.
 - If the file is broken from the start, the starter skin built into the program is shown.
 
+## Control panel
+
+- **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
+  (`crates/reshell/src/own/panel.toml`). So there is one way of drawing, one keyboard, one screen reader.
+- **Two desks.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`. The
+  person's skin has one, the control panel another. A broken skin cannot take the control panel with it.
+- **Orders, not scripts.** A button of the control panel leaves an order such as `taskbar`, and `own/mod.rs` carries it out.
+  Only the desk of the control panel can leave one. In a skin the same words call a function of its own script, no more.
+- A skin can draw something that looks like the control panel. It can do nothing with it that a skin cannot do anyway.
+- **It is made when it opens and thrown away when it closes**, so it costs nothing while nobody uses it.
+- The list has the skins beside the one in use and those in the nearest `skins` folder. All of them are read when the
+  panel opens, which is how it knows about their mistakes.
+- A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
+- The skin that was chosen last is kept in `settings.toml` and shown at the next start, unless one is named.
+
+## Scrolling and the keyboard
+
+- **Something that scrolls lays out all of it** and shows the part in sight. With a few hundred entries that is quick
+  enough. A list of thousands would need to leave out what is far away.
+- The nearest thing under the mouse that scrolls gets the wheel. A slider inside it does not, or lists with sliders in
+  them could not be scrolled without changing something.
+- `keys = true` uses the ordinary focus of Windows, which decides whether we may have it. So a panel that a timer opens
+  does not take the keyboard away from the program in front.
+- What is open from the start does not take the keyboard.
+
 ## Windows side
 
 - Two windows for each panel and screen: one shows, one takes the mouse and is cut to the shape of the panel. A panel
@@ -46,7 +71,8 @@ Choices made while building steps 1 to 3 in December 2026. The goal and Jeremy's
 - Windows settings for animation effects and transparency are followed.
 - Screen readers get the texts, buttons, sliders and fields of each panel, made from the same tree as painting
   and clicking. Sliders and fields can be set from there.
-- A text field takes the keyboard only after a click on it, by the ordinary focus of Windows.
+- A text field takes the keyboard after a click on it, or when a panel with `keys` opens, by the ordinary focus of
+  Windows.
 
 ## Hiding the taskbar
 
@@ -59,7 +85,7 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
 - **Room comes from Windows' application bars.** Measured: Windows gives the room back as soon as the process
   that holds it is ended by force.
 - **Reserved room** is the bar with its margin on both sides, and never more than a quarter of the screen.
-- **The switch is in the program**, in its menu and its own `settings.toml`. Switching it on asks first.
+- **The switch is in the program**, in its menu, its control panel and its own `settings.toml`. Switching it on asks first.
 
 ## Script language: Luau
 
@@ -120,7 +146,7 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
-- Panels cannot be reached with the keyboard yet. That needs keys, which come from step 4 on.
+- Only a panel with `keys = true` can be used with the keyboard, and it has to be opened first.
 - The place of a dragged widget is forgotten when Reshell restarts.
 - Win+D may cover or hide panels on the desktop layer.
 - `on.change` can watch `item.` values of windows, not those of your own lists.

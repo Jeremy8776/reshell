@@ -151,6 +151,9 @@ props! {
     // Content.
     content: Rc<[usize]>,
     columns: f32,
+    /// What does not fit is reached with the mouse wheel. `bar` shows how far.
+    scroll: bool,
+    bar: Paint,
     label: Template,
     // Text. Holders pass size, weight and colour on to what is in them.
     text: Template,
@@ -191,7 +194,9 @@ impl Props {
             }
         }
         let (top, bottom) = self.background.as_ref().map_or((None, None), |b| (Some(&b.0), Some(&b.1)));
-        for p in [top, bottom, self.border.as_ref(), self.color.as_ref(), self.fill.as_ref()] {
+        for p in
+            [top, bottom, self.border.as_ref(), self.color.as_ref(), self.fill.as_ref(), self.bar.as_ref()]
+        {
             if let Some(Paint::Live(n)) = p {
                 out.push(n);
             }

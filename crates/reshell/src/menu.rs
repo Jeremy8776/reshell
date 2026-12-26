@@ -7,22 +7,20 @@ use windows::core::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
+    /// Open the control panel.
+    Panel,
     Edit,
-    /// Ask again whether the skin may start programs.
-    Programs,
     HideTaskbar(bool),
     Quit,
 }
 
-/// Waits for an answer. `hiding` says whether the taskbar is hidden at the
-/// moment, `programs` whether the skin wants to start any. `owner` must be one of our windows.
-pub fn ask(owner: HWND, hiding: bool, programs: bool) -> Option<Choice> {
+/// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment. `owner` must be one of our
+/// windows.
+pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
+        let _ = AppendMenuW(menu, MF_STRING, 4, w!("&Control panel"));
         let _ = AppendMenuW(menu, MF_STRING, 1, w!("&Edit this skin"));
-        if programs {
-            let _ = AppendMenuW(menu, MF_STRING, 4, w!("&Programs this skin may start..."));
-        }
         let taskbar = if hiding { w!("Show the &Windows taskbar") } else { w!("Hide the &Windows taskbar") };
         let _ = AppendMenuW(menu, MF_STRING, 3, taskbar);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
@@ -41,7 +39,7 @@ pub fn ask(owner: HWND, hiding: bool, programs: bool) -> Option<Choice> {
         match chosen.0 {
             1 => Some(Choice::Edit),
             2 => Some(Choice::Quit),
-            4 => Some(Choice::Programs),
+            4 => Some(Choice::Panel),
             3 => Some(Choice::HideTaskbar(!hiding)),
             _ => None,
         }
@@ -52,7 +50,7 @@ pub fn ask(owner: HWND, hiding: bool, programs: bool) -> Option<Choice> {
 pub fn sure_to_hide(owner: HWND) -> bool {
     let text = w!("The Windows taskbar will be hidden on every screen while Reshell runs.\n\n\
          To see it for a moment, press the Windows key.\n\
-         To get it back for good, Shift and right-click a panel, or run: reshell --restore\n\n\
+         To get it back for good, click Reshell's icon beside the clock, or run: reshell --restore\n\n\
          If all else fails: Windows Settings, Personalisation, Taskbar, Taskbar behaviours, and untick \
          \"Automatically hide the taskbar\".\n\nHide it?");
     let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
@@ -64,6 +62,11 @@ pub fn tell(owner: HWND, problem: &str) {
     eprintln!("{problem}");
     let kind = MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST;
     unsafe { MessageBoxW(Some(owner), &HSTRING::from(problem), w!("Reshell"), kind) };
+}
+
+/// Show a folder in Explorer.
+pub fn folder(place: &Path) {
+    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(place), None, None, SW_SHOWNORMAL) };
 }
 
 /// Open the skin file in the program for its kind, or in Notepad when there is none.
