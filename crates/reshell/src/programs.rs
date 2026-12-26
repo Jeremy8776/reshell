@@ -196,7 +196,7 @@ impl App {
         let Some(p) = self.programs.all.iter().find(|p| p.number() == id).cloned() else { return };
         if self.desk.live.skin().asks.launch && self.allowed() {
             remember(&self.programs.place, &p.id);
-            self.desk.permits.start(&format!("shell:AppsFolder\\{}", p.id));
+            self.open(&format!("shell:AppsFolder\\{}", p.id));
         }
     }
 

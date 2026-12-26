@@ -116,10 +116,12 @@ pub fn in_order(before: &[isize], now: Vec<Found>) -> Vec<Found> {
 
 /// The window in use; for a dialogue, the window it belongs to.
 pub fn focused() -> Option<isize> {
-    unsafe {
-        let h = GetForegroundWindow();
-        (!h.is_invalid()).then(|| GetAncestor(h, GA_ROOTOWNER).0 as isize)
-    }
+    belongs_to(unsafe { GetForegroundWindow() }.0 as isize)
+}
+
+/// The window that this one belongs to, which is itself if it is no dialogue.
+pub fn belongs_to(id: isize) -> Option<isize> {
+    (id != 0).then(|| unsafe { GetAncestor(hwnd(id), GA_ROOTOWNER) }.0 as isize)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,12 +162,17 @@ pub fn toggle(id: isize) {
                 let _ = ShowWindowAsync(h, SW_RESTORE);
                 let _ = SetForegroundWindow(h);
             }
-            Click::Focus => {
-                // An open dialogue takes the focus instead of the window under it.
-                let top = GetLastActivePopup(h);
-                let _ = SetForegroundWindow(if IsWindowVisible(top).as_bool() { top } else { h });
-            }
+            Click::Focus => bring(id),
         }
+    }
+}
+
+/// Bring a window that is not minimised to the front, as far as Windows lets us.
+pub fn bring(id: isize) {
+    unsafe {
+        // An open dialogue takes the focus instead of the window under it.
+        let top = GetLastActivePopup(hwnd(id));
+        let _ = SetForegroundWindow(if IsWindowVisible(top).as_bool() { top } else { hwnd(id) });
     }
 }
 

@@ -226,6 +226,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   letters anywhere. Within the same kind the order stays, which is last used first.
 - The last 30 programs started here are kept in `recent.txt` beside the settings. No skin or script can read it.
 - An icon is read when its entry is shown for the first time.
+- **The keyboard goes to the program that was started.** When the panel closes, the keyboard first goes back to the program
+  from before, or it would be nowhere if nothing starts. The first new window within 15 seconds then comes to the front. That
+  ends as soon as the person uses another window, and Windows refuses it as well after a click or a key elsewhere. This holds for
+  all that a skin starts, also `start notepad` and the pages of Windows Settings.
 - **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the settings of
   the control panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
   while a skin that is on has such a panel. A taken shortcut is reported and the one before stays.

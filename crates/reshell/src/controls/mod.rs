@@ -211,7 +211,7 @@ impl App {
                     Toggle::Bluetooth => self.hub.net.send(net::Todo::Switch { wifi: false, on }),
                 }
             }
-            Order::Page(address) => self.desk.permits.start(address),
+            Order::Page(address) => self.open(address),
             Order::Power(p) => {
                 if let Err(e) = power::ask(self.control.0, p) {
                     menu::tell(self.control.0, &e);

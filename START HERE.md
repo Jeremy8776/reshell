@@ -109,6 +109,7 @@ And two quick ones, with any setting:
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
 - The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
   the place of the mouse.
+- Start a program from the launcher or the Start panel and type at once: its window should be in front and get the letters.
 - The Windows key while a game is in front, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.

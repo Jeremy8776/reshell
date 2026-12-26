@@ -95,7 +95,15 @@ impl App {
     fn start(&mut self, program: &str) {
         // The skin was checked for this, but it costs nothing to be sure.
         if self.desk.live.skin().asks.programs.iter().any(|p| p == program) && self.allowed() {
-            self.desk.permits.start(program);
+            self.open(program);
+        }
+    }
+
+    /// Start something that will show a window, and let that have the keyboard.
+    pub fn open(&mut self, what: &str) {
+        self.expect_window();
+        if !self.desk.permits.start(what) {
+            self.handover = None;
         }
     }
 

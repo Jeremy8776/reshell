@@ -44,11 +44,13 @@ impl Permits {
         }
     }
 
-    /// Start a program, or open a page of Windows Settings.
-    pub fn start(&mut self, what: &str) {
-        if self.not_too_often() {
+    /// Start a program, or open a page of Windows Settings. False: there were too many just before.
+    pub fn start(&mut self, what: &str) -> bool {
+        let fine = self.not_too_often();
+        if fine {
             launch(what.into());
         }
+        fine
     }
 
     /// False when the skin has done too much in a short time already. This counts as one more.

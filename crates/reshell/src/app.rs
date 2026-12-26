@@ -6,6 +6,7 @@ use crate::clicks::Clicks;
 use crate::controls::Hub;
 use crate::desk::Desk;
 use crate::events::{Event, Image};
+use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
 use crate::load::{self, Cpu};
@@ -95,6 +96,8 @@ pub struct App {
     pub reserved: Vec<Reserve>,
     tray: Tray,
     pub clicks: Clicks,
+    /// A program was started and has not shown a window yet.
+    pub handover: Option<Handover>,
     pub screens: Vec<Screen>,
     /// The screens with a full-screen program.
     pub covered: Vec<isize>,
@@ -149,6 +152,7 @@ impl App {
             takeover,
             reserved: vec![],
             clicks: Clicks::default(),
+            handover: None,
             screens: screens::list(),
             covered: vec![],
             effects: screens::effects(),
@@ -333,9 +337,10 @@ impl App {
             .into_iter()
             .map(|window| Known { since: since.get(&window.id).copied().unwrap_or(now), window })
             .collect();
-        for w in self.windows.iter().filter(|w| !since.contains_key(&w.window.id)) {
-            self.icons.ask(w.window.id);
-        }
+        let new = self.windows.iter().map(|w| w.window.id).filter(|id| !since.contains_key(id));
+        let new: Vec<isize> = new.collect();
+        new.iter().for_each(|id| self.icons.ask(*id));
+        self.handover_windows(&new);
         let windows = &self.windows;
         self.pictures.retain(|id, _| !is_window(*id) || windows.iter().any(|w| w.window.id as u64 == *id));
         self.name_buttons();
@@ -384,6 +389,7 @@ impl App {
         self.news.follow(now);
         if now != self.active {
             self.active = now;
+            self.handover_focus();
             self.look_again(|n| n.apps);
         }
     }
