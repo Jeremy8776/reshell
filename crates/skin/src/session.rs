@@ -4,7 +4,7 @@
 use crate::control::Order;
 use crate::scene::within;
 use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
-use crate::value::{Record, Val};
+use crate::value::{Name, Record, Val};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -138,18 +138,46 @@ impl Session {
 
     /// The entry of a list of the skin's own that the part with this key belongs to.
     pub fn entry(&self, skin: &Skin, key: &str) -> Option<&Record> {
+        let (list, i) = self.entry_at(skin, key)?;
+        self.list(list).get(i)
+    }
+    fn entry_at<'a>(&self, skin: &'a Skin, key: &str) -> Option<(&'a str, usize)> {
         let mut holder = "";
         for piece in key.split('/') {
             let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
             if let (Some(Kind::List { of: Source::My(name), .. }), Some((_, id))) =
                 (list, piece.split_once(':'))
             {
-                let all = self.list(name);
-                return entry_ids(all).iter().position(|i| i == id).map(|i| &all[i]);
+                return entry_ids(self.list(name)).iter().position(|i| i == id).map(|i| (&name[..], i));
             }
             holder = piece;
         }
         None
+    }
+
+    /// The value that the slider or field with this key sets by hand.
+    pub fn by_hand(&self, skin: &Skin, key: &str, name: &Name) -> Option<&Val> {
+        match name {
+            Name::My(n) => self.my.get(n),
+            Name::Item(n) => self.entry(skin, key)?.get(n),
+            _ => None,
+        }
+    }
+    /// Give it another value. False: it has that already, or there is nothing to set.
+    pub fn set_by_hand(&mut self, skin: &Skin, key: &str, name: &Name, to: Val) -> bool {
+        if self.by_hand(skin, key, name) == Some(&to) {
+            return false;
+        }
+        match name {
+            Name::My(n) => self.my.insert(n.clone(), to),
+            Name::Item(n) => {
+                let Some((list, i)) = self.entry_at(skin, key) else { return false };
+                let Some(Val::List(all)) = self.my.get_mut(list) else { return false };
+                all[i].insert(n.clone(), to)
+            }
+            _ => return false,
+        };
+        true
     }
 
     /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.

@@ -5,7 +5,8 @@ A skin is a folder with a file called `skin.toml`. Save the file and the screen 
 If the file has a mistake, the last good version stays and a message shows the line to fix.
 Reshell's control panel shows it as well. Check a skin without showing it: `cargo run -p reshell -- --check starter`.
 
-To start your own, copy a folder in `skins` and change it. What each one shows:
+To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
+What each one shows:
 
 | Skin | Shows |
 |---|---|
@@ -20,6 +21,17 @@ To start your own, copy a folder in `skins` and change it. What each one shows:
 - Text goes in quotes. Numbers and true/false do not.
 - Almost every setting is optional. The value in the Default column is used when you leave it out.
 - A name that does not exist is an error, so a typo never fails silently.
+
+## Changing a skin without writing
+
+"Change its look" in the control panel shows the colours, sizes, places and movement of everything in the skin, with
+sliders and colour pickers. What you change is written into this same file, so you can go back and forth between the
+two. Your comments, the order and the layout of the file stay as they are.
+
+- A name in grey is a setting that is not in the file. It shows what counts without it.
+- The cross behind a setting takes it out of the file again.
+- The text box takes everything that this page allows, also what the slider does not reach.
+- What a skin contains, what it does when clicked, and its texts are changed in the file.
 
 ## How a skin is made
 
@@ -233,6 +245,8 @@ A bar is 48 by 4 and a ring 20 by 20 unless you give a size.
 
 `value = "my.volume"` is the value it sets, 0 to 1. `knob` is the size of the button (default 16), `fill` its
 colour. It takes all the width there is. The mouse wheel moves it as well.
+
+In a list of your own, `value = "item.level"` sets that field of the entry. A text field can do the same.
 
 `value = "volume"` or `value = "brightness"` sets the one of the computer. That needs permission, see
 [below](#the-computer-itself).

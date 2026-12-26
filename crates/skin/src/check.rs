@@ -111,7 +111,11 @@ fn nesting(rd: &Reader, skin: &Skin, seen: &Seen) -> bool {
 
 /// All parts that can be in a panel, in any state.
 pub fn parts_of(skin: &Skin, panel: usize) -> BTreeSet<usize> {
-    let mut todo: Vec<usize> = panel_content(&skin.panels[panel]).collect();
+    all_in(skin, panel_content(&skin.panels[panel]).collect())
+}
+
+/// These parts and everything in them.
+fn all_in(skin: &Skin, mut todo: Vec<usize>) -> BTreeSet<usize> {
     let mut been = BTreeSet::new();
     while let Some(i) = todo.pop() {
         if been.insert(i) {
@@ -222,7 +226,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::Slider(Name::My(n)) | Kind::Field(n) => Some(n.as_str()),
+        Kind::Slider(Name::My(n)) | Kind::Field(Name::My(n)) => Some(n.as_str()),
         _ => None,
     });
     let own: BTreeSet<&str> = skin.my.keys().map(String::as_str).chain(by_hand).collect();
@@ -308,6 +312,18 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             && let Some(d) = Dial::of(n)
         {
             controls(rd, skin, *at, d.control());
+        }
+    }
+    for each in skin.parts.iter().filter_map(|p| match &p.kind {
+        Kind::List { of: Source::Apps | Source::Programs, each, .. } => Some(*each),
+        _ => None,
+    }) {
+        for i in all_in(skin, vec![each]) {
+            if let Kind::Slider(Name::Item(_)) | Kind::Field(Name::Item(_)) = &skin.parts[i].kind {
+                let what =
+                    "windows and programs cannot be changed. An \"item.\" value needs a list of your own";
+                rd.report(seen.parts[i], what);
+            }
         }
     }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {

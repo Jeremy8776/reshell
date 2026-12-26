@@ -244,6 +244,28 @@ fn a_bad_script_is_refused_like_a_bad_skin() {
     assert_eq!(live.offer(with(Some("better")), &check), Change::Skin);
 }
 
+/// The editor offers a text before it saves it.
+#[test]
+fn a_text_is_tried_without_harm() {
+    let skin = |t: &str| format!("{t}\n[panel.a]\nscript='s.luau'\n").into_bytes();
+    let with = |t: &str| {
+        let mut f = Files::only(Ok(skin(t)));
+        f.scripts.insert("s.luau".into(), Ok(b"good".to_vec()));
+        f
+    };
+    let mut live = LiveSkin::new(parse("").unwrap());
+    live.offer(with("name='one'"), &no_check);
+    for wrong in ["name='one", "nam='two'", "[panel.b]\nscript='gone.luau'"] {
+        assert!(live.offer_text(skin(wrong), &no_check).is_err(), "{wrong}");
+        assert!(live.problems().is_none() && live.skin().name == "one");
+    }
+    // The scripts beside it are those that were read last.
+    assert_eq!(live.offer_text(skin("name='two'"), &no_check).unwrap(), Change::Skin);
+    assert_eq!((&live.skin().name[..], &live.scripts()["s.luau"][..]), ("two", "good"));
+    // Once saved, the file says nothing new.
+    assert_eq!(live.offer(with("name='two'"), &no_check), Change::Nothing);
+}
+
 const GUIDE: &str = include_str!("../../../docs/SKIN-SETTINGS.md");
 
 #[test]

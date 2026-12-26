@@ -44,12 +44,36 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
 - The skin that was chosen last is kept in `settings.toml` and shown at the next start, unless one is named.
 
+## Skin editor
+
+- **It changes the text, not a copy of the skin in memory.** The parser says where each value stands (`write.rs`), and only
+  that piece is replaced. So comments, order and layout stay. Afterwards the text is read again as a proof.
+- **Read first, then shown, then saved.** Each change goes through the same reader as a saved file. What it refuses changes
+  nothing, neither on the screen nor in the file, and the message says why.
+- **The file is never half written.** The new text goes to a file beside it (`skin.toml.new`) and takes the name of the old
+  one in a single step. It is saved 0.4 seconds after the last change, when the editor closes and when Reshell quits.
+- **Another program's version counts.** If the file is not what we wrote last, nothing is written over it. The page says
+  that the last change was not saved, and the steps back are forgotten.
+- **Scripts, states and open panels go on** while the look changes. Saving the file by hand starts them again.
+- Which settings a kind of part has, the editor asks the reader itself, so it never offers one that is refused. A test turns
+  every one of them in every skin of this folder.
+- One pull of a slider is one step back. There are 100 of them, until the editor closes.
+- A slider covers what is usual. The text box takes all that the reader accepts, and the slider grows with it.
+- **A changed spring is shown**: everything that moves by it hops up 16 pixels and settles. That is never saved.
+- While the editor is open, a click beside a panel does not close it. Otherwise it would go with the first click on a
+  slider.
+- A place that was dragged by hand is forgotten when the place is changed in the editor. Otherwise nothing would be seen.
+- "Make a copy" is there because the skins of this folder are under version control. A copy is called `bubble-mine`.
+- Contents, actions and texts are not in the editor. Those are easier to write than to click together.
+- For this, sliders and fields can also set a value of a list entry (`item.`), which every skin can use.
+
 ## Scrolling and the keyboard
 
 - **Something that scrolls lays out all of it** and shows the part in sight. With a few hundred entries that is quick
   enough. A list of thousands would need to leave out what is far away.
 - The nearest thing under the mouse that scrolls gets the wheel. A slider inside it does not, or lists with sliders in
   them could not be scrolled without changing something.
+- Of several things in a column, those that scroll are measured last, so they leave room for the rest.
 - `keys = true` uses the ordinary focus of Windows, which decides whether we may have it. So a panel that a timer opens
   does not take the keyboard away from the program in front.
 - What is open from the start does not take the keyboard.
@@ -168,6 +192,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   counter, on a PC in use. In thousandths of a second for each second: starter 0.42, bubble 0.30, notes 0.08, dock and
   toss less than 0.01. What is left in the starter and the bubble is the load reading that they show. Each needs 30
   to 35 MB of memory.
+- **Idle with the skin editor open**: between 0 and 1.2 thousandths of a second for most seconds, with the `bubble` skin.
+  With a moving mouse over the panels it was up to 60. About 45 MB of memory.
 - **After the launcher was open** nothing is left running, but Windows keeps parts of its own that read the list of
   programs and their icons: 32 MB of the program's own memory instead of 9.
 - `SetTimer` goes off again and again until it is stopped. Forgetting that cost 2.7 ms for each second after a panel

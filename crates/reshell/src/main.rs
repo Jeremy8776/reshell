@@ -162,6 +162,7 @@ fn run(file: PathBuf, fallback: reshell_skin::Skin, panel: bool) -> windows::cor
             app.handle(e)?;
         }
         if app.quit() {
+            app.save_edits(true);
             break;
         }
         app.refresh()?;

@@ -50,9 +50,17 @@ fn scrolls(n: &Inst) -> bool {
     n.props.scroll == Some(true)
 }
 
-/// Lists, what scrolls, and what holds one of them, can do with less. So the others get their room first.
+/// Lists, what scrolls, and what holds one of them, can do with less. So the others get their room first, and
+/// what scrolls comes last, because it can show all of itself in any room. 0 is what cannot give way.
+fn patience(n: &Inst) -> u8 {
+    match n.part.kind {
+        _ if scrolls(n) => 2,
+        Kind::List { .. } => 1,
+        _ => n.kids.iter().map(patience).max().unwrap_or(0),
+    }
+}
 fn gives_way(n: &Inst) -> bool {
-    scrolls(n) || matches!(n.part.kind, Kind::List { .. }) || n.kids.iter().any(gives_way)
+    patience(n) > 0
 }
 
 /// Whether text in it goes on in a new line when there is less width.
@@ -145,15 +153,16 @@ impl<'a> Layout<'_, 'a> {
             Flow::Row | Flow::Column => {
                 let whole = turn(flow, room);
                 let (mut long, mut thick, mut shown) = (0f32, 0f32, 0);
-                for giving in [false, true] {
-                    if giving && flow == Flow::Row {
+                for pass in 0..=2 {
+                    let giving = pass > 0;
+                    if pass == 1 && flow == Flow::Row {
                         long -= self.narrow(kids, gap, room);
                         // More lines are higher.
                         let high = |k: &Inst| if k.absent { 0.0 } else { k.size.1 * k.zoom };
                         thick = kids.iter().filter(|k| !gives_way(k)).map(high).fold(thick, f32::max);
                     }
                     for i in 0..kids.len() {
-                        if kids[i].absent || gives_way(&kids[i]) != giving {
+                        if kids[i].absent || patience(&kids[i]) != pass {
                             continue;
                         }
                         // What comes later is not measured yet, but its gaps are known.

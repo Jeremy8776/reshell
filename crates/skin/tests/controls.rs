@@ -90,3 +90,23 @@ fn the_question_names_everything() {
     );
     assert!(parse("").unwrap().asks.nothing());
 }
+
+#[test]
+fn a_slider_and_a_field_in_a_list_change_their_own_entry() {
+    let list = "[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='my.all'\neach='row'\n[part.row]\ntype='row'\ncontent=['s','f']\n\
+        [part.s]\ntype='slider'\nvalue='item.at'\n[part.f]\ntype='field'\nvalue='item.name'\n";
+    let mut d = Desk::new(&format!("[my]\nall=['one','two']\n{list}"));
+    let (s, f) = ("a@7/l/row:n1/s", "a@7/l/row:n1/f");
+    let name = |n: &str| Name::Item(n.into());
+    assert_eq!(d.node(s).says.unwrap().0, Role::Slider(0.0));
+    assert!(d.session.set_by_hand(&d.skin, s, &name("at"), Val::Num(0.25)));
+    assert!(!d.session.set_by_hand(&d.skin, s, &name("at"), Val::Num(0.25)));
+    assert!(d.session.set_by_hand(&d.skin, f, &name("name"), Val::Text("x".into())));
+    assert_eq!(d.node(s).says.unwrap().0, Role::Slider(0.25));
+    assert_eq!(d.node(f).says.unwrap().0, Role::Field("x".into()));
+    assert_eq!(d.node("a@7/l/row:n0/s").says.unwrap().0, Role::Slider(0.0));
+    assert!(!d.session.set_by_hand(&d.skin, "a@7/l/row:n9/s", &name("at"), Val::Num(0.5)));
+
+    // Windows are not a list of the skin.
+    assert!(wrong(&list.replace("my.all", "apps")).contains("cannot be changed"));
+}

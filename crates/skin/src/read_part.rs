@@ -145,12 +145,13 @@ fn name_of(s: &Section, key: &'static str) -> Option<Name> {
     let (t, at) = s.text(key)?;
     Name::parse(t).map_err(|e| s.rd.report(at, format!("{key}: {e}"))).ok()
 }
-/// A value that the person changes by hand, so it has to be one of the skin's own.
-fn own(s: &Section) -> Option<String> {
+/// A value that the person changes by hand, so it has to be one of the skin's own, or of an entry in a list
+/// of its own.
+fn own(s: &Section) -> Option<Name> {
     missing(s, "value", "this part needs a value of your own, such as value = \"my.size\"");
     let (t, at) = s.text("value")?;
     match Name::parse(t) {
-        Ok(Name::My(n)) => Some(n),
+        Ok(n @ (Name::My(_) | Name::Item(_))) => Some(n),
         _ => {
             s.rd.report(at, format!("value must be one of your own, such as \"my.size\", not \"{t}\""));
             None
@@ -158,11 +159,11 @@ fn own(s: &Section) -> Option<String> {
     }
 }
 
-/// A value of the skin's own, or one of the two levels of the computer.
+/// The same, or one of the two levels of the computer.
 fn dial(s: &Section) -> Option<Name> {
     match s.text("value").map(|v| Name::parse(v.0)) {
         Some(Ok(n)) if Dial::of(&n).is_some() => Some(n),
-        _ => own(s).map(Name::My),
+        _ => own(s),
     }
 }
 

@@ -2,8 +2,8 @@
 
 A whole desktop for Windows 11 that you can shape in any way. Working name.
 
-Status on 26/12/2026: steps 1 to 3 are done: the bar, hiding the taskbar, and the panel engine. Step 4, everything you
-need to use it daily without a terminal, is under way: the control panel, quick settings and the launcher are done.
+Status on 26/12/2026: steps 1 to 4 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
+daily without a terminal: the control panel, quick settings, the launcher and the skin editor.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut
 if you choose one, and does not start with Windows.
@@ -22,7 +22,11 @@ choose a skin with a click, open its file, read its mistakes, change your answer
 the Windows taskbar, and quit. It is not part of any skin, so it also works when a skin is broken. Shift and right
 click on a panel, or a right click on the icon, opens a short menu with the same way in.
 
-Open a skin file from there, change something and save: the panels change at once. The skins to begin with:
+**Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
+pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
+first if you want to keep the example as it is.
+
+Or open the skin file from there, change something and save. The skins to begin with:
 
 | Skin | What to do with it |
 |---|---|
@@ -33,7 +37,7 @@ Open a skin file from there, change something and save: the panels change at onc
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 
-- Another skin: copy `skins/starter` to `skins/mine`. It is in the control panel the next time you open it
+- Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
 - Open with the control panel: `cargo run -p reshell -- --panel`. With a certain skin: `cargo run -p reshell -- dock`
 - Check a skin without showing it: `cargo run -p reshell -- --check mine`
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
@@ -74,6 +78,7 @@ And two quick ones, with any setting:
 - Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in
   sight. A click opens the control panel, a right click the menu.
 - "Hide the Windows taskbar" in the control panel. It leads to the same question as before.
+- The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
 back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click
@@ -88,4 +93,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 4 in `BRIEF.md`: the skin editor.
+Step 5 in `BRIEF.md`: tray and notifications.

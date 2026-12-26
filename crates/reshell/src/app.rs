@@ -10,6 +10,7 @@ use crate::hand::Hold;
 use crate::icons::Icons;
 use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
+use crate::own::editor::Editor;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::screens::{self, Effects, Screen};
@@ -35,6 +36,9 @@ const EXPLORER: usize = 5;
 /// Shared by everything in the skin that waits for a time, and the same for the control panel.
 pub const WAKE: usize = 6;
 pub const OWN_WAKE: usize = 7;
+/// Two of the skin editor: something was changed, and something hops.
+pub const EDITED: usize = 8;
+pub const SWING: usize = 9;
 
 /// Many small pieces of news come at once. They are answered together after this long.
 const GATHER_MS: u32 = 30;
@@ -51,6 +55,8 @@ pub struct App {
     pub desk: Desk,
     /// The one of the control panel, while it is open.
     pub panel: Option<Box<Desk>>,
+    /// The skin editor in it.
+    pub editor: Option<Editor>,
     /// What was clicked in the control panel and has not been done yet.
     pub orders: Vec<(String, Who)>,
     /// Something about the program or the skin is different, and the control panel does not know yet.
@@ -98,6 +104,7 @@ impl App {
         let mut app = App {
             desk: Desk::new(file.clone(), fallback.clone()),
             panel: None,
+            editor: None,
             orders: vec![],
             news_for_panel: false,
             risen: false,
@@ -238,6 +245,7 @@ impl App {
             }
             WAKE => self.wake()?,
             OWN_WAKE => self.aside(App::wake)?,
+            EDITED | SWING => self.editor_tick(id)?,
             _ => {}
         }
         Ok(())
@@ -368,6 +376,7 @@ impl App {
 
     fn file(&mut self, read: Files) -> Result<()> {
         self.news_for_panel = true;
+        let read = self.with_edits(read);
         let change = self.desk.live.offer(read, &reshell_script::check);
         self.desk.ever |= self.desk.live.problems().is_none();
         match self.desk.live.problems() {
@@ -377,6 +386,7 @@ impl App {
             None if change != Change::Nothing => println!("{} applied", self.desk.file_name),
             _ => {}
         }
+        self.check_editor();
         if change == Change::Skin || self.desk.starting {
             self.desk.images.forget();
             self.desk.session.adopt(self.desk.live.skin());
@@ -409,6 +419,7 @@ impl App {
     pub fn change_skin(&mut self, file: PathBuf) -> std::result::Result<(), String> {
         println!("Showing {}", file.display());
         self.desk = Desk::new(file.clone(), self.fallback.clone());
+        self.editor = None;
         self.news_for_panel = true;
         // What the old one waited for.
         self.stop(WAKE);

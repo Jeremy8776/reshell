@@ -4,7 +4,7 @@ use crate::props::*;
 use crate::scene::*;
 use crate::skin::*;
 use crate::tree::{Inst, Root};
-use crate::value::{Name, Scope, Val};
+use crate::value::{Name, Scope};
 use smooth_shapes::color::Color;
 use smooth_shapes::{Rect, rect};
 
@@ -250,10 +250,10 @@ impl Nodes<'_, '_> {
     }
 
     /// Also whether it shows the hint, because nothing is typed.
-    fn field(&self, k: &Inst, name: &str) -> (Art, bool) {
+    fn field(&self, k: &Inst, name: &Name) -> (Art, bool) {
         let l = k.letters;
         let focus = self.0.session.focus.as_ref().filter(|f| f.key == k.key);
-        let value = k.scope.my.get(name).map(Val::show).unwrap_or_default();
+        let value = name.show(&k.scope);
         let shown = focus.map_or(value, |f| f.edit.text.clone());
         let p = k.props.padding.unwrap_or([0.0; 4]);
         let (w, h) = crate::layout::inner(k.size, p);
@@ -296,7 +296,7 @@ impl Nodes<'_, '_> {
         let clicks = k.part.on.get(Trigger::Click).is_some();
         let role = match &k.part.kind {
             Kind::Slider(n) => Role::Slider(n.share(s)),
-            Kind::Field(n) => Role::Field(s.my.get(n).map(Val::show).unwrap_or_default()),
+            Kind::Field(n) => Role::Field(n.show(s)),
             _ if clicks => Role::Button,
             _ => Role::Text,
         };

@@ -1,0 +1,497 @@
+
+# ---- The skin editor. This file is the second half of panel.toml. ----
+# On the left everything in the skin that has a look, on the right its settings. See own/editor.rs.
+
+[part.things_page]
+type = "column"
+width = 240
+height = "fill"
+padding = [4, 8, 8, 12]
+gap = 8
+content = ["back", "things"]
+
+[part.back]
+type = "row"
+align = "left"
+gap = 8
+padding = [7, 12, 7, 9]
+radius = 9
+border = "none"
+color = "quiet"
+move = "calm"
+label = "Back to the skins"
+content = ["back_icon", "back_text"]
+on.click = "run back"
+when.hover = { background = "raised", color = "ink" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.back_icon]
+type = "icon"
+symbol = "E72B"
+size = 12
+
+[part.back_text]
+text = "Skins"
+
+[part.things]
+type = "list"
+of = "my.things"
+each = "thing"
+direction = "column"
+scroll = true
+width = "fill"
+gap = 1
+align = "top"
+
+[part.thing]
+type = "row"
+width = "fill"
+padding = [6, 10]
+radius = 8
+border = "none"
+move = "calm"
+label = "{item.name}, {item.kind}"
+content = ["thing_name", "flex", "thing_kind"]
+on.click = "run thing"
+when.hover = { background = "raised" }
+when."item.active" = { background = "lit", label = "{item.name}, {item.kind}, chosen" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.thing_name]
+text = "{item.name}"
+wrap = false
+
+[part.thing_kind]
+text = "{item.kind}"
+wrap = false
+text_size = 11.5
+color = "quiet"
+
+[part.editor]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [4, 20, 12, 16]
+gap = 8
+content = ["editor_top", "knobs", "picker", "words", "editor_note"]
+
+[part.editor_top]
+type = "row"
+width = "fill"
+gap = 6
+content = ["editor_name", "editor_kind", "flex", "show", "undo", "redo"]
+
+[part.editor_name]
+text = "{my.thing}"
+text_size = 18
+text_weight = 600
+wrap = false
+
+[part.editor_kind]
+text = "{my.kind}"
+color = "quiet"
+wrap = false
+
+[part.show]
+type = "row"
+content = []
+when."my.panel" = { content = ["show_button"] }
+
+[part.show_button]
+text = "Open it"
+label = "Open this panel, to see it while it changes"
+text_size = 12
+padding = [6, 11]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run show"
+when."my.open" = { text = "Close it", label = "Close this panel" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.undo]
+type = "row"
+padding = 7
+radius = 8
+border = "none"
+move = "calm"
+label = "One step back"
+content = ["undo_icon"]
+on.click = "run undo"
+when."not my.undo" = { opacity = 0.3 }
+when."my.undo and hover" = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.undo_icon]
+type = "icon"
+symbol = "E7A7"
+size = 14
+
+[part.redo]
+type = "row"
+padding = 7
+radius = 8
+border = "none"
+move = "calm"
+label = "One step forth"
+content = ["redo_icon"]
+on.click = "run redo"
+when."not my.redo" = { opacity = 0.3 }
+when."my.redo and hover" = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.redo_icon]
+type = "icon"
+symbol = "E7A6"
+size = 14
+
+[part.knobs]
+type = "list"
+of = "my.knobs"
+each = "knob"
+direction = "column"
+scroll = true
+width = "fill"
+gap = 2
+align = "top"
+
+# A line is a heading, or a setting with what it takes to change it.
+[part.knob]
+type = "row"
+width = "fill"
+gap = 10
+padding = [2, 10, 2, 0]
+content = ["knob_label", "knob_hand", "knob_shown", "knob_end"]
+when."item.heading" = { content = ["heading", "flex", "heading_end"], padding = [12, 10, 4, 0] }
+
+[part.heading]
+text = "{item.heading}"
+text_weight = 600
+wrap = false
+
+[part.heading_end]
+type = "row"
+content = []
+when."item.spring" = { content = ["try"] }
+
+[part.try]
+text = "Show it"
+label = "Show the movement of {item.heading}"
+text_size = 11.5
+padding = [4, 9]
+radius = 7
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run try"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.knob_label]
+text = "{item.label}"
+width = 156
+text_align = "left"
+wrap = false
+color = "quiet"
+when."item.set" = { color = "ink" }
+
+[part.knob_hand]
+type = "row"
+width = "fill"
+height = 26
+content = []
+when."item.slider" = { content = ["knob_slider"] }
+when."item.color" = { content = ["knob_swatch", "flex"] }
+when."item.word" = { content = ["knob_choose", "flex"] }
+
+[part.knob_slider]
+type = "slider"
+value = "item.at"
+height = 4
+knob = 14
+background = "line"
+fill = "quiet"
+label = "{item.label}"
+on.slide = "run slide"
+when."item.set" = { fill = "accent" }
+when.focus = { fill = "ink" }
+
+[part.knob_swatch]
+type = "stack"
+width = 44
+height = 22
+radius = 6
+border = "line"
+background = "{item.swatch}"
+label = "Choose the colour: {item.label}"
+content = []
+on.click = "run choose"
+when.hover = { border = "quiet" }
+when."item.open" = { border = "accent" }
+when.focus = { border = "accent" }
+
+[part.knob_choose]
+text = "Choose"
+label = "Choose: {item.label}"
+text_size = 12
+padding = [4, 10]
+radius = 7
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run choose"
+when.hover = { background = "lit" }
+when."item.open" = { border = "accent" }
+when.focus = { border = "accent" }
+
+[part.knob_shown]
+type = "field"
+value = "item.shown"
+placeholder = "not set"
+label = "{item.label}, as text"
+width = 104
+padding = [4, 8]
+radius = 7
+text_size = 12
+background = "raised"
+border = "none"
+color = "quiet"
+when."item.set" = { color = "ink" }
+when.focus = { border = "accent", color = "ink" }
+
+[part.knob_end]
+type = "row"
+width = 22
+content = []
+when."item.optional" = { content = ["unset"] }
+
+[part.unset]
+type = "row"
+padding = 5
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+label = "Take out: {item.label}"
+content = ["unset_icon"]
+on.click = "run unset"
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.unset_icon]
+type = "icon"
+symbol = "E711"
+size = 9
+
+# The colour picker, for the setting that was chosen.
+
+[part.picker]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.picking" = { content = ["picker_top", "hue_row", "strength_row", "light_row", "solid_row", "names_row"], background = "raised", radius = 10, padding = [10, 12] }
+
+[part.picker_top]
+type = "row"
+width = "fill"
+gap = 8
+content = ["picker_now", "picker_title"]
+
+[part.picker_now]
+type = "shape"
+width = 28
+height = 16
+radius = 5
+background = "{my.now}"
+border = "line"
+
+[part.picker_title]
+text = "{my.chosen}"
+text_weight = 600
+wrap = false
+
+[part.hue_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["hue_label", "hue"]
+[part.hue_label]
+text = "Hue"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.hue]
+type = "slider"
+value = "my.hue"
+height = 5
+background = "line"
+fill = "{my.pure}"
+label = "Hue"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.strength_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["strength_label", "strength"]
+[part.strength_label]
+text = "Strength"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.strength]
+type = "slider"
+value = "my.strength"
+height = 5
+background = "line"
+fill = "accent"
+label = "Strength of the colour"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.light_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["light_label", "light"]
+[part.light_label]
+text = "Lightness"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.light]
+type = "slider"
+value = "my.light"
+height = 5
+background = "line"
+fill = "accent"
+label = "Lightness"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.solid_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["solid_label", "solid"]
+[part.solid_label]
+text = "Opacity"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.solid]
+type = "slider"
+value = "my.solid"
+height = 5
+background = "line"
+fill = "accent"
+label = "Opacity of the colour"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.names_row]
+type = "column"
+width = "fill"
+gap = 6
+content = []
+when."my.named" = { content = ["names_label", "names"] }
+
+[part.names_label]
+text = "Or a colour of the skin, so that it changes together with it:"
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.names]
+type = "list"
+of = "my.names"
+each = "named"
+direction = "grid"
+columns = 4
+align = "left"
+gap = 4
+
+[part.named]
+type = "row"
+align = "left"
+gap = 6
+padding = [4, 9, 4, 6]
+radius = 7
+border = "none"
+label = "{item.name}"
+content = ["named_color", "named_name"]
+on.click = "run name"
+when.hover = { background = "lit" }
+when."item.active" = { background = "lit", label = "{item.name}, chosen" }
+when.focus = { border = "accent" }
+
+[part.named_color]
+type = "shape"
+size = 14
+radius = 4
+background = "{item.color}"
+border = "line"
+
+[part.named_name]
+text = "{item.name}"
+text_size = 12
+wrap = false
+
+# The words that a setting can have.
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.choosing" = { content = ["words_title", "words_list"], background = "raised", radius = 10, padding = [10, 12] }
+
+[part.words_title]
+text = "{my.chosen}"
+align = "left"
+text_weight = 600
+
+[part.words_list]
+type = "list"
+of = "my.words"
+each = "word"
+direction = "grid"
+columns = 3
+align = "left"
+gap = 4
+
+[part.word]
+text = "{item.name}"
+text_size = 12
+padding = [6, 9]
+radius = 7
+border = "none"
+move = "calm"
+wrap = false
+label = "{item.name}"
+on.click = "run word"
+when.hover = { background = "raised" }
+when."item.active" = { background = "lit", label = "{item.name}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.editor_note]
+type = "column"
+width = "fill"
+content = []
+when."my.note" = { content = ["note_text"] }
+
+[part.note_text]
+text = "{my.note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"

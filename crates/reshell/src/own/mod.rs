@@ -5,6 +5,9 @@
 //! It has a desk of its own, which knows nothing of the skin in use and works when that one is broken. Its
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
+pub mod editor;
+mod edits;
+mod save;
 mod shelf;
 
 use crate::app::App;
@@ -16,7 +19,7 @@ use shelf::Found;
 use std::path::{Path, PathBuf};
 use windows::core::Result;
 
-const SKIN: &str = include_str!("panel.toml");
+const SKIN: &str = concat!(include_str!("panel.toml"), include_str!("editor.toml"));
 /// The only panel in it.
 const MAIN: usize = 0;
 /// More mistakes than this are not listed.
@@ -129,6 +132,7 @@ impl App {
             self.panel = Some(Box::new(desk));
         }
         self.show_facts();
+        self.show_editor();
         let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
         self.aside(|a| {
             let Some(screen) = home else { return Ok(()) };
@@ -182,8 +186,10 @@ impl App {
             (self.news_for_panel, self.risen) = (false, false);
             return Ok(());
         }
+        self.follow_editor();
         if std::mem::take(&mut self.news_for_panel) {
             self.show_facts();
+            self.show_editor();
         }
         let risen = std::mem::take(&mut self.risen);
         self.aside(|a| {
@@ -194,8 +200,10 @@ impl App {
             Ok(())
         })?;
         self.risen = false;
+        self.reveal_choice()?;
         let gone = |p: &Desk| !p.session.is_open(p.live.skin(), MAIN) && !p.visible();
         if self.panel.as_deref().is_some_and(gone) {
+            self.end_editor();
             self.panel = None;
             self.stop(crate::app::OWN_WAKE);
             self.start_readings();
@@ -206,6 +214,11 @@ impl App {
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
+            if self.obey_edit(&order, &who) {
+                continue;
+            }
+            // Whatever comes next finds the file as it is on the screen.
+            self.save_edits(true);
             let done = self.obey_order(&order, &who)?;
             if let Err(problem) = done {
                 menu::tell(self.control.0, &problem);
@@ -217,8 +230,7 @@ impl App {
 
     /// What the entry of a list that was clicked stands for.
     fn entry_id(&self, who: &Who) -> Option<String> {
-        let p = self.panel.as_ref()?;
-        Some(p.session.entry(p.live.skin(), &who.key)?.get("id")?.show())
+        Some(self.entry(who)?.get("id")?.show())
     }
 
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
@@ -273,7 +285,7 @@ mod tests {
         let skin = own_skin().unwrap();
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
-        let mut known = ORDERS.to_vec();
+        let mut known = [&ORDERS[..], &edits::ORDERS[..]].concat();
         known.sort();
         assert_eq!(used, known);
         // One shortcut is marked as chosen, and one of them is none.
@@ -283,6 +295,9 @@ mod tests {
             all.iter().filter(|c| c["active"] == Val::Flag(true)).map(|c| c["name"].show()).collect();
         assert_eq!((all.len(), &on[..]), (5, &["Alt + Space".to_string()][..]));
         // Every value it shows is filled in.
+        let mut given = given;
+        given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
+        given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {
                 assert!(given.contains_key(n), "{n}");

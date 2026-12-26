@@ -178,16 +178,19 @@ impl App {
     }
     /// Where a slider is, from 0 to 1.
     pub fn slider_at(&self, key: &str) -> Option<f64> {
+        let name = self.slider(key)?;
+        // Not from the share of the skin, which is rounded for drawing.
+        if Dial::of(&name).is_none() {
+            let v = self.desk.session.by_hand(self.desk.live.skin(), key, &name);
+            return Some(v.and_then(Val::number).unwrap_or(0.0));
+        }
         let world =
             World { data: &self.data, apps: &self.buttons, programs: &self.programs.list, active: None };
         let scope = Scope { world: &world, my: &self.desk.session.my, item: None, more: 0 };
-        // Not from the share of the skin, which is rounded for drawing.
-        Some(match self.slider(key)? {
-            n @ Name::My(_) => n.get(&scope).number().unwrap_or(0.0),
-            n => n.get(&scope).number().unwrap_or(0.0) / 100.0,
-        })
+        Some(name.get(&scope).number().unwrap_or(0.0) / 100.0)
     }
-    pub fn field(&self, key: &str) -> Option<String> {
+    /// The value that a text field sets.
+    pub fn field(&self, key: &str) -> Option<Name> {
         match self.kind(key)? {
             Kind::Field(n) => Some(n.clone()),
             _ => None,
@@ -361,22 +364,15 @@ impl App {
 
     pub fn slide(&mut self, key: &str, to: f64) {
         let Some(name) = self.slider(key) else { return };
-        let name = match name {
-            Name::My(n) => n,
-            other => {
-                let held = matches!(self.desk.hold, Hold::Slider(_));
-                if let Some(d) = Dial::of(&other).filter(|_| held || self.allowed())
-                    && self.turn(d, to)
-                {
-                    self.fire(key, Trigger::Slide, event(&[("value", to.clamp(0.0, 1.0))]));
-                }
-                return;
+        if let Some(d) = Dial::of(&name) {
+            let held = matches!(self.desk.hold, Hold::Slider(_));
+            if (held || self.allowed()) && self.turn(d, to) {
+                self.fire(key, Trigger::Slide, event(&[("value", to.clamp(0.0, 1.0))]));
             }
-        };
+            return;
+        }
         let to = (to.clamp(0.0, 1.0) * 1000.0).round() / 1000.0;
-        let is = Val::Num(to);
-        if self.desk.session.my.get(&name) != Some(&is) {
-            self.desk.session.my.insert(name, is);
+        if self.desk.session.set_by_hand(self.desk.live.skin(), key, &name, Val::Num(to)) {
             self.desk.changed = true;
             self.fire(key, Trigger::Slide, event(&[("value", to)]));
         }

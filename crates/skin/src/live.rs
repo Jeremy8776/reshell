@@ -70,6 +70,15 @@ impl LiveSkin {
         self.problems.as_ref()
     }
 
+    /// Use this text in place of the skin file, with the scripts and pictures as they are. When it is wrong,
+    /// nothing changes at all, not even what is reported.
+    pub fn offer_text(&mut self, text: Vec<u8>, check: Check) -> Result<Change, Problems> {
+        let read = Files { skin: Ok(text), ..self.last.clone().unwrap_or(Files::only(Ok(vec![]))) };
+        let skin = parse(&self::text(&read.skin)?)?;
+        scripts(&skin, &read, check)?;
+        Ok(self.offer(read, check))
+    }
+
     pub fn offer(&mut self, read: Files, check: Check) -> Change {
         if self.last.as_ref() == Some(&read) {
             return Change::Nothing;

@@ -114,6 +114,10 @@ impl App {
 
     /// Tell the open panels that something else is in use now.
     pub fn outside(&mut self, hit: Option<&str>, about: &[Action]) {
+        // Whoever changes a panel in the editor wants to see it, and has to click beside it.
+        if self.editor.is_some() {
+            return;
+        }
         let skin = self.desk.live.skin();
         let told: Vec<String> = self
             .desk

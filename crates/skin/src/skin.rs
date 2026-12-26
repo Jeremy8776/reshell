@@ -89,9 +89,10 @@ pub enum Kind {
         value: Name,
         ring: bool,
     },
-    /// Sets this value: one of the skin's own, the volume or the brightness.
+    /// Sets this value: one of the skin's own or of its list entry, the volume or the brightness.
     Slider(Name),
-    Field(String),
+    /// The same for text.
+    Field(Name),
     Space,
 }
 
@@ -210,6 +211,12 @@ impl Skin {
         self.panels.iter().position(|p| p.name == name)
     }
 
+    /// The first panel that this part is in.
+    pub fn panel_with(&self, part: &str) -> Option<usize> {
+        let part = self.parts.iter().position(|p| p.name == part)?;
+        (0..self.panels.len()).find(|p| crate::check::parts_of(self, *p).contains(&part))
+    }
+
     /// A colour as written in a skin file.
     pub fn color(&self, s: &str) -> Option<Color> {
         reader::color(s, &self.colors).ok()
@@ -308,7 +315,7 @@ impl Part {
     }
     fn names<'a>(&'a self, out: &mut Vec<&'a Name>) {
         names_in(self.every(), &self.on, out);
-        if let Kind::Meter { value, .. } | Kind::Slider(value) = &self.kind {
+        if let Kind::Meter { value, .. } | Kind::Slider(value) | Kind::Field(value) = &self.kind {
             out.push(value);
         }
     }

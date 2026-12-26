@@ -80,6 +80,7 @@ width = "fill"
 height = "fill"
 gap = 0
 content = ["shelf", "page"]
+when."my.editing" = { content = ["things_page", "editor"] }
 
 # On the left: the skins.
 
@@ -205,11 +206,37 @@ color = "bad"
 type = "row"
 align = "left"
 gap = 8
-content = ["edit", "folder"]
+content = ["look", "copy", "edit", "folder"]
+
+[part.look]
+text = "Change its look"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run look"
+when."my.broken" = { opacity = 0.4, label = "Change its look, when the mistakes are gone" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.copy]
+text = "Make a copy"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run copy"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
 
 [part.edit]
-text = "Open the skin file"
-padding = [8, 14]
+text = "Open the file"
+label = "Open the skin file"
+padding = [8, 12]
 radius = 9
 background = "raised"
 border = "none"
@@ -221,7 +248,7 @@ when.focus = { border = "accent" }
 
 [part.folder]
 text = "Show the folder"
-padding = [8, 14]
+padding = [8, 12]
 radius = 9
 background = "raised"
 border = "none"

@@ -5,7 +5,7 @@
 //! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel.
 use crate::app::App;
 use crate::view::View;
-use reshell_skin::{Action, Kind, Node, Record, Role, Scene, Switch, Who, within};
+use reshell_skin::{Action, Kind, Name, Node, Record, Role, Scene, Switch, Who, within};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
@@ -160,7 +160,7 @@ impl App {
     }
 
     /// What scrolls around it moves until it can be seen.
-    fn bring_into_sight(&mut self, view: usize, key: &str) {
+    pub fn bring_into_sight(&mut self, view: usize, key: &str) {
         let Some(s) = &self.desk.views[view].scene else { return };
         let Some(touch) = s.body.find(key).map(|n| n.touch) else { return };
         let around = crate::hand::around(Some(key.into()));
@@ -184,7 +184,7 @@ impl App {
         self.desk.views[view].scene.as_ref()?.body.walk(&mut |n| {
             let kind = n.part.map(|p| &self.desk.live.skin().parts[p].kind);
             if let Some(Kind::List { find: Some(f), each, .. }) = kind
-                && *f == name
+                && matches!(&name, Name::My(n) if n == f)
             {
                 let its = n.kids.iter().filter(|k| k.part == Some(*each));
                 found.get_or_insert((n.key.clone(), its.map(|k| k.key.clone()).collect::<Vec<_>>()));

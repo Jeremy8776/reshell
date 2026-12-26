@@ -37,6 +37,18 @@ fn what_does_not_fit_is_scrolled_to() {
 }
 
 #[test]
+fn what_scrolls_leaves_room_for_a_list_below_it() {
+    let below = "[my]\nall=['one','two']\n[part.below]\ntype='column'\ncontent='own'\n[part.own]\ntype='list'\n\
+        of='my.all'\neach='word'\ndirection='column'\ngap=0\n[part.word]\ntext='{item.text}'\n";
+    let mut d = Desk::new(
+        &(LIST.replace("content='apps'", "direction='column'\ngap=0\ncontent=['apps', 'below']") + below),
+    );
+    d.apps = apps(10);
+    assert_eq!(d.node("b@7/below").rect.h, 40.0);
+    assert_eq!(d.node("b@7/apps").scroll, Some((0.0, 258.0)), "60 are left of the 100");
+}
+
+#[test]
 fn what_is_scrolled_away_cannot_be_clicked() {
     let d = list("", 50.0);
     let s = d.scene("b");

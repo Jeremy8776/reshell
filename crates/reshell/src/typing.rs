@@ -5,7 +5,7 @@
 use crate::app::App;
 use crate::clipboard;
 use reshell_skin::edit::{Edit, Key};
-use reshell_skin::{Art, Focus, Record, Trigger, Val, within};
+use reshell_skin::{Art, Focus, Name, Record, Trigger, Val, within};
 use std::time::Instant;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -33,7 +33,7 @@ impl App {
             return;
         }
         let Some(v) = self.desk.views.iter().find(|v| within(key, &v.key)) else { return };
-        let text = self.desk.session.my.get(&name).map(Val::show).unwrap_or_default();
+        let text = self.typed_in(key, &name);
         let front = unsafe { GetForegroundWindow() };
         if !self.desk.views.iter().any(|v| v.is_input(front.0 as isize)) {
             self.desk.typing.before = (!front.is_invalid()).then_some(front.0 as isize);
@@ -135,10 +135,15 @@ impl App {
         self.keep(&key, text);
     }
 
+    fn typed_in(&self, key: &str, name: &Name) -> String {
+        let is = self.desk.session.by_hand(self.desk.live.skin(), key, name);
+        is.map(Val::show).unwrap_or_default()
+    }
+
     fn keep(&mut self, key: &str, text: String) {
         let Some(name) = self.field(key) else { return };
-        if self.desk.session.my.get(&name).map(Val::show).unwrap_or_default() != text {
-            self.desk.session.my.insert(name, Val::Text(text));
+        if self.typed_in(key, &name) != text {
+            self.desk.session.set_by_hand(self.desk.live.skin(), key, &name, Val::Text(text));
             // Something else is first now.
             self.desk.session.picks.clear();
             self.desk.changed = true;
@@ -191,7 +196,7 @@ impl App {
         if let Some(key) = self.desk.session.focus.as_ref().map(|f| f.key.clone()) {
             match self.field(&key) {
                 Some(name) => {
-                    let is = self.desk.session.my.get(&name).map(Val::show).unwrap_or_default();
+                    let is = self.typed_in(&key, &name);
                     if let Some(f) = self.desk.session.focus.as_mut().filter(|f| f.edit.text != is) {
                         f.edit = Edit::new(&is);
                         f.edit.place(usize::MAX, false);

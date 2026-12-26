@@ -89,7 +89,7 @@ Each does one action or a list of them, one after the other: `["set shaking", "w
 | `volume +5`, `flip wifi`, `settings sound` | Changes something on the computer. Needs permission |
 
 Shift and right click always opens Reshell's own menu, whatever a skin does with the right button. The control panel is
-Reshell's own as well: a skin can neither open nor change it.
+Reshell's own as well: a skin can neither open nor change it. The skin editor is a page of the control panel.
 
 ## Data
 
