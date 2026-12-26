@@ -11,13 +11,20 @@ pub struct Screen {
     pub id: isize,
     /// All of it, in physical pixels.
     pub full: RECT,
-    /// Without the taskbar.
+    /// Without the taskbar, and with the room that is kept for our own bar.
     pub work: RECT,
     pub scale: f32,
     pub primary: bool,
 }
 
 impl Screen {
+    /// Read the usable part again.
+    pub fn update(&mut self) {
+        let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if unsafe { GetMonitorInfoW(HMONITOR(self.id as _), &mut i) }.as_bool() {
+            self.work = i.rcWork;
+        }
+    }
     /// The usable part in device-independent pixels.
     pub fn area(&self) -> (f32, f32) {
         let r = self.work;

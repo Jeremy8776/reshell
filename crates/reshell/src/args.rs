@@ -2,18 +2,22 @@
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
-Reshell shows a bar beside the Windows taskbar. A skin file decides what is on it.
+Reshell shows a bar on the screen. A skin file decides what is on it.
 
   reshell [skin]            show a skin; without a name, the starter skin
   reshell --check [skin]    look for mistakes in a skin without showing it
+  reshell --restore         give the Windows taskbar back and stop hiding it
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
-Right-click the bar to edit the skin or to quit.";
+Right-click the bar to edit the skin, to hide or show the taskbar, or to quit.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Todo {
     Show(String),
     Check(String),
+    Restore,
+    /// Started by Reshell itself, never by a person.
+    Guard,
     Help,
 }
 
@@ -23,6 +27,8 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
         match a.as_str() {
             "--check" => check = true,
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
+            "--restore" => return Ok(Todo::Restore),
+            "--guard" => return Ok(Todo::Guard),
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),
             _ if skin.is_some() => return Err("Name only one skin".into()),
             _ => skin = Some(a),
@@ -63,6 +69,7 @@ mod tests {
         assert_eq!(p("mine"), Ok(Todo::Show("mine".into())));
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));
+        assert_eq!(p("--restore"), Ok(Todo::Restore));
         assert!(p("--hide-taskbar").is_err() && p("a b").is_err());
     }
 

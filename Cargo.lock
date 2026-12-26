@@ -47,9 +47,11 @@ name = "reshell"
 version = "0.1.0"
 dependencies = [
  "reshell-skin",
+ "reshell-taskbar",
  "smooth-compose",
  "smooth-motion",
  "smooth-shapes",
+ "toml",
  "windows",
  "windows-core",
  "windows-numerics",
@@ -62,6 +64,13 @@ dependencies = [
  "smooth-motion",
  "smooth-shapes",
  "toml",
+]
+
+[[package]]
+name = "reshell-taskbar"
+version = "0.1.0"
+dependencies = [
+ "windows",
 ]
 
 [[package]]

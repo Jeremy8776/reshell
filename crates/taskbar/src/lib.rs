@@ -1,0 +1,25 @@
+//! Hides the Windows taskbar and gives it back. The design is in `docs/TASKBAR-RECOVERY.md`.
+//!
+//! Invariants:
+//! - The only lasting change is Windows' own "automatically hide the taskbar". The window of the taskbar
+//!   is never hidden, moved or restyled, so it stays within reach when every process of ours is gone.
+//! - A note is on disk before that setting is changed, and until it has been changed back.
+//! - Nothing is hidden before a guard is waiting for our end.
+mod explorer;
+mod guard;
+mod hold;
+mod room;
+
+pub use explorer::Explorer;
+pub use guard::{Guard, wait_and_give_back};
+pub use hold::{Hidden, Note, give_back, hide, show};
+pub use room::{Edge, Room, thickness};
+
+/// The taskbar as far as we touch it. Tests use a stand-in.
+pub trait Taskbar {
+    /// False while Explorer is not running.
+    fn present(&self) -> bool;
+    /// Windows' setting to hide the taskbar automatically.
+    fn auto_hide(&self) -> bool;
+    fn set_auto_hide(&self, on: bool);
+}

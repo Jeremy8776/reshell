@@ -1,6 +1,6 @@
 [package]
 name = "reshell"
-description = "A skinnable bar for Windows 11 that runs beside the taskbar."
+description = "A skinnable bar for Windows 11."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 reshell-skin.workspace = true
+reshell-taskbar.workspace = true
+toml.workspace = true
 smooth-compose.workspace = true
 smooth-motion.workspace = true
 smooth-shapes.workspace = true

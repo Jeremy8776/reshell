@@ -1,0 +1,15 @@
+[package]
+name = "reshell-taskbar"
+description = "Hides the Windows taskbar in a way that can always be undone, and keeps room for the bar."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]
+
+[[test]]
+name = "recovery"
+harness = false

@@ -1,0 +1,221 @@
+//! Every way in which Reshell can end, with real processes and a stand-in for the taskbar.
+//!
+//! The stand-in is a folder: a file `hidden` means that automatic hiding is on, `absent` that Explorer is
+//! not running. This program plays all parts itself, so it has its own `main` instead of the usual one.
+use reshell_taskbar::*;
+use std::fs;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
+
+struct StandIn(PathBuf);
+
+impl StandIn {
+    fn has(&self, name: &str) -> bool {
+        self.0.join(name).exists()
+    }
+    fn put(&self, name: &str) {
+        fs::write(self.0.join(name), "").unwrap();
+    }
+    fn take(&self, name: &str) {
+        fs::remove_file(self.0.join(name)).unwrap();
+    }
+    fn note(&self) -> Note {
+        Note(self.0.join("data").join("note.txt"))
+    }
+}
+
+impl Taskbar for StandIn {
+    fn present(&self) -> bool {
+        !self.has("absent")
+    }
+    fn auto_hide(&self) -> bool {
+        self.present() && self.has("hidden")
+    }
+    fn set_auto_hide(&self, on: bool) {
+        if self.has("stubborn") {
+            return;
+        }
+        let file = self.0.join("hidden");
+        let _ = if on { fs::write(file, "") } else { fs::remove_file(file) };
+    }
+}
+
+fn play(part: &str, folder: &Path) -> Command {
+    let mut c = Command::new(std::env::current_exe().unwrap());
+    c.arg(part).arg(folder);
+    c
+}
+
+/// What Reshell does: start a guard, hide, and then end in some way.
+fn reshell(bar: StandIn, end: &str) {
+    let folder = bar.0.clone();
+    let guard = Guard::start(|| play("guard", &folder), || {}).unwrap();
+    assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByUs));
+    println!("{}", guard.id());
+    match end {
+        "quits" => {
+            give_back(&bar, &bar.note()).unwrap();
+        }
+        "aborts" => std::process::abort(),
+        "exits" => std::process::exit(3),
+        _ => std::thread::sleep(Duration::from_secs(60)),
+    }
+}
+
+/// Starts Reshell and returns when it has hidden the stand-in, with the process number of its guard.
+fn start(bar: &StandIn, end: &str) -> (Child, String) {
+    let mut c = play(end, &bar.0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(c.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    (c, line.trim().into())
+}
+
+fn stop(process: &str) {
+    let done = Command::new("taskkill").args(["/f", "/pid", process]).output().unwrap();
+    assert!(done.status.success(), "{done:?}");
+}
+
+fn soon(what: &str, is: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !is() {
+        assert!(start.elapsed() < Duration::from_secs(8), "not in time: {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn is_back(bar: &StandIn) {
+    soon("the taskbar is back", || !bar.has("hidden") && !bar.note().exists());
+}
+
+fn quits(bar: StandIn) {
+    start(&bar, "quits").0.wait().unwrap();
+    is_back(&bar);
+}
+
+fn crashes(bar: StandIn) {
+    for end in ["aborts", "exits"] {
+        start(&bar, end).0.wait().unwrap();
+        is_back(&bar);
+    }
+}
+
+fn is_ended_by_force(bar: StandIn) {
+    let (mut c, _) = start(&bar, "waits");
+    assert!(bar.has("hidden") && bar.note().exists());
+    c.kill().unwrap();
+    is_back(&bar);
+}
+
+fn is_ended_together_with_its_guard(bar: StandIn) {
+    let (mut c, guard) = start(&bar, "waits");
+    stop(&guard);
+    c.kill().unwrap();
+    c.wait().unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    // Nobody is left. Windows' own automatic hiding is still on and the note says why.
+    assert!(bar.has("hidden") && bar.note().exists());
+    // The next start hides again and still knows that this was not the person's choice.
+    assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByUs));
+    assert_eq!(give_back(&bar, &bar.note()), Ok(true));
+    is_back(&bar);
+}
+
+fn ends_while_explorer_is_away(bar: StandIn) {
+    let (mut c, _) = start(&bar, "waits");
+    bar.put("absent");
+    c.kill().unwrap();
+    std::thread::sleep(Duration::from_millis(1200));
+    assert!(bar.note().exists(), "nothing was given back yet");
+    bar.take("absent");
+    is_back(&bar);
+}
+
+fn is_replaced_by_a_new_start(bar: StandIn) {
+    let (mut c, _) = start(&bar, "waits");
+    bar.put("claimed");
+    c.kill().unwrap();
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(bar.has("hidden") && bar.note().exists(), "the guard left it to the new one");
+}
+
+fn loses_its_guard(bar: StandIn) {
+    let (tx, rx) = channel();
+    let guard = Guard::start(|| play("guard", &bar.0), move || tx.send(()).unwrap()).unwrap();
+    assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "the guard should be waiting");
+    stop(&guard.id().to_string());
+    rx.recv_timeout(Duration::from_secs(5)).unwrap();
+}
+
+fn cannot_start_a_guard(bar: StandIn) {
+    assert!(Guard::start(|| Command::new(bar.0.join("quarantined.exe")), || {}).is_err());
+    // One that ends at once does not count as waiting.
+    assert!(Guard::start(|| play("nothing", &bar.0), || {}).is_err());
+}
+
+fn finds_automatic_hiding_on(bar: StandIn) {
+    bar.put("hidden");
+    assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByChoice));
+    assert_eq!(give_back(&bar, &bar.note()), Ok(false));
+    assert!(bar.has("hidden") && !bar.note().exists());
+    // Asked for in so many words, it does come back.
+    assert_eq!(show(&bar, &bar.note()), Ok(()));
+    is_back(&bar);
+}
+
+fn is_refused_by_windows(bar: StandIn) {
+    bar.put("stubborn");
+    assert!(hide(&bar, &bar.note()).is_err());
+    assert!(!bar.note().exists() && !bar.has("hidden"));
+    // When giving back fails, the note stays for the next try.
+    bar.take("stubborn");
+    hide(&bar, &bar.note()).unwrap();
+    bar.put("stubborn");
+    assert!(give_back(&bar, &bar.note()).is_err() && bar.note().exists());
+}
+
+fn cannot_write_its_note(bar: StandIn) {
+    bar.put("data");
+    assert!(hide(&bar, &bar.note()).is_err() && !bar.has("hidden"));
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [part, folder] = &args[..] {
+        let bar = StandIn(folder.into());
+        match part.as_str() {
+            "guard" => {
+                let claim = || (!bar.has("claimed")).then_some(());
+                wait_and_give_back(&bar, &bar.note(), claim).unwrap();
+            }
+            "nothing" => {}
+            end => reshell(bar, end),
+        }
+        return;
+    }
+    macro_rules! cases {
+        ($($case:ident)*) => { [$((stringify!($case), $case as fn(StandIn))),*] };
+    }
+    let all = cases![
+        quits crashes is_ended_by_force is_ended_together_with_its_guard ends_while_explorer_is_away
+        is_replaced_by_a_new_start loses_its_guard cannot_start_a_guard finds_automatic_hiding_on
+        is_refused_by_windows cannot_write_its_note
+    ];
+    let root = std::env::temp_dir().join(format!("reshell-recovery-{}", std::process::id()));
+    println!("\nReshell ...");
+    // They mostly wait for other processes, and each has a folder of its own.
+    std::thread::scope(|s| {
+        for (name, case) in all {
+            let folder = root.join(name);
+            fs::create_dir_all(&folder).unwrap();
+            s.spawn(move || {
+                case(StandIn(folder));
+                println!("  {} ... ok", name.replace('_', " "));
+            });
+        }
+    });
+    let _ = fs::remove_dir_all(root);
+    println!("{} cases passed\n", all.len());
+}

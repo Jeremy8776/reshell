@@ -1,7 +1,7 @@
-//! Reshell: a skinnable bar that runs beside the Windows taskbar.
+//! Reshell: a skinnable bar for Windows 11.
 //!
-//! It hides nothing, takes no keys, writes nothing to the registry and does not start with Windows.
-//! Ending it in any way, even by force, leaves nothing to put back.
+//! It takes no keys and does not start with Windows. It leaves the taskbar alone unless it is told to hide
+//! it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod app;
 mod apps;
 mod args;
@@ -13,6 +13,8 @@ mod menu;
 mod notice;
 mod paint;
 mod screens;
+mod settings;
+mod takeover;
 mod uia;
 mod watch;
 mod window;
@@ -20,14 +22,15 @@ mod window;
 use args::Todo;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 use windows::System::DispatcherQueueController;
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::w;
+use windows::core::{BOOL, Owned};
 
 /// Shown when the skin file is unusable from the start.
 const BUILT_IN: &str = include_str!("../../../skins/starter/skin.toml");
@@ -38,6 +41,8 @@ fn main() -> ExitCode {
             println!("{}", args::HELP);
             Ok(())
         }
+        Ok(Todo::Guard) => takeover::guard(),
+        Ok(Todo::Restore) => takeover::restore().map(|_| println!("The Windows taskbar is back.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
         Ok(Todo::Show(skin)) => args::find(&skin).and_then(show),
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
@@ -70,15 +75,15 @@ fn show(file: PathBuf) -> Result<(), String> {
     run(file, fallback).map_err(|e| format!("Reshell stopped: {e}"))
 }
 
-/// Two copies would lie on top of each other. The name is free again when the program ends.
-fn only_one() -> Result<windows::core::Owned<windows::Win32::Foundation::HANDLE>, String> {
-    unsafe {
-        let m = CreateMutexW(None, false, w!("Local\\Reshell.Bar")).map_err(|e| e.to_string())?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
-            return Err("Reshell is already running. Right-click its bar to quit it first.".into());
+fn only_one() -> Result<Owned<HANDLE>, String> {
+    // The guard of an earlier run may hold it for a moment while it gives the taskbar back.
+    for _ in 0..20 {
+        if let Some(one) = takeover::claim() {
+            return Ok(one);
         }
-        Ok(windows::core::Owned::new(m))
+        std::thread::sleep(Duration::from_millis(100));
     }
+    Err("Reshell is already running. Right-click its bar to quit it first.".into())
 }
 
 fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()> {
@@ -94,6 +99,8 @@ fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()>
         })?
     };
     let events = events::open();
+    // Ctrl+C and closing the terminal quit in the same way as the menu.
+    let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
     let mut app = app::App::new(file.clone(), fallback)?;
     // The first event is the content of the file; the bar appears with it.
     if let Err(e) = watch::start(file) {
@@ -114,4 +121,11 @@ fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()>
         app.refresh()?;
     }
     Ok(())
+}
+
+extern "system" fn console_ends(_: u32) -> BOOL {
+    events::post(events::Event::Quit);
+    // Windows ends us when this returns, or after five seconds. The main thread is done well before.
+    std::thread::sleep(Duration::from_secs(5));
+    BOOL(1)
 }

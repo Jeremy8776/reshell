@@ -9,6 +9,7 @@ use crate::menu::{self, Choice};
 use crate::notice::{Message, Notice};
 use crate::paint::{Fonts, Pictures};
 use crate::screens::{self, Effects, Screen};
+use crate::takeover::Takeover;
 use crate::window::{self, Window};
 use reshell_skin::{
     Action, App as Button, Change, Data, Key, LiveSkin, Screens, Skin, World, layout, until_next,
@@ -25,6 +26,7 @@ const CLOCK: usize = 1;
 const LOAD: usize = 2;
 const APPS: usize = 3;
 const SETTINGS: usize = 4;
+const EXPLORER: usize = 5;
 
 /// Many small pieces of news come at once. They are answered together after this long.
 const GATHER_MS: u32 = 30;
@@ -46,6 +48,7 @@ pub struct App {
     notice: Option<(Message, Notice)>,
     gfx: Rc<Gfx>,
     control: Window,
+    takeover: Takeover,
     screens: Vec<Screen>,
     effects: Effects,
     bars: Vec<Bar>,
@@ -68,6 +71,7 @@ impl App {
         let folder = file.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy() + "/");
         let name = file.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         let file_name = format!("{}{name}", folder.unwrap_or_default());
+        let (takeover, taken) = Takeover::new();
         let mut app = App {
             file,
             file_name,
@@ -76,6 +80,7 @@ impl App {
             notice: None,
             gfx: Gfx::new()?,
             control: window::control_window()?,
+            takeover,
             screens: screens::list(),
             effects: screens::effects(),
             bars: vec![],
@@ -93,6 +98,9 @@ impl App {
         };
         app.look_at_windows();
         app.focus();
+        if let Err(problem) = taken {
+            menu::tell(app.control.0, &problem);
+        }
         Ok(app)
     }
 
@@ -123,6 +131,12 @@ impl App {
             Event::File(read) => self.file(read)?,
             Event::Icon { window, image } => self.icon(window, image),
             Event::Quit => self.quit = true,
+            // It needs a moment before it answers questions about bars.
+            Event::Explorer => self.timer(EXPLORER, 1000),
+            Event::GuardGone(number) => {
+                let done = self.takeover.guard_gone(number);
+                self.taskbar_changed(done)?;
+            }
         }
         Ok(())
     }
@@ -147,7 +161,13 @@ impl App {
             }
             SETTINGS => {
                 self.stop(SETTINGS);
-                self.look_at_screens()?;
+                let still = self.takeover.check();
+                self.taskbar_changed(still.map(|_| ()))?;
+            }
+            EXPLORER => {
+                self.stop(EXPLORER);
+                let done = self.takeover.check();
+                self.taskbar_changed(done.map(|_| ()))?;
             }
             _ => {}
         }
@@ -198,6 +218,7 @@ impl App {
         for b in &mut self.bars {
             b.hide(covered.contains(&b.screen.id));
         }
+        self.takeover.covers(&covered);
         if was != self.visible() {
             self.start_readings();
         }
@@ -255,8 +276,18 @@ impl App {
         }
     }
 
+    /// Show the bars where they belong now, and say what went wrong.
+    fn taskbar_changed(&mut self, done: std::result::Result<(), String>) -> Result<()> {
+        self.look_at_screens()?;
+        if let Err(problem) = done {
+            menu::tell(self.control.0, &problem);
+        }
+        Ok(())
+    }
+
     fn look_at_screens(&mut self) -> Result<()> {
-        let (screens, effects) = (screens::list(), screens::effects());
+        let screens = self.takeover.arrange(self.live.skin(), screens::list())?;
+        let effects = screens::effects();
         let repaint = self.gfx.recover();
         if screens != self.screens || effects != self.effects || repaint {
             (self.screens, self.effects) = (screens, effects);
@@ -264,6 +295,9 @@ impl App {
             self.look_at_windows();
             self.start_readings();
             self.tell()?;
+        } else if self.takeover.on() {
+            // There may be new covers.
+            self.look_at_windows();
         }
         Ok(())
     }
@@ -308,7 +342,13 @@ impl App {
                 // The same text in another font is new content, which the scenes cannot tell.
                 self.bars.iter_mut().for_each(Bar::forget);
             }
-            if skin.bar.screens != before.0 || self.bars.is_empty() {
+            // Another size or edge needs other room.
+            let screens = self.takeover.arrange(self.live.skin(), screens::list())?;
+            let moved = self.takeover.on() && screens != self.screens;
+            if self.takeover.on() {
+                self.screens = screens;
+            }
+            if moved || self.live.skin().bar.screens != before.0 || self.bars.is_empty() {
                 self.make_bars()?;
                 self.look_at_windows();
             } else {
@@ -411,9 +451,15 @@ impl App {
                     apps::toggle(id as isize);
                 }
             }
-            Mouse::Menu => match menu::ask(self.control.0) {
+            Mouse::Menu => match menu::ask(self.control.0, self.takeover.on()) {
                 Some(Choice::Edit) => menu::edit(&self.file),
                 Some(Choice::Quit) => self.quit = true,
+                Some(Choice::HideTaskbar(on)) => {
+                    if !on || menu::sure_to_hide(self.control.0) {
+                        let done = self.takeover.switch(on);
+                        self.taskbar_changed(done)?;
+                    }
+                }
                 None => {}
             },
         }

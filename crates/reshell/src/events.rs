@@ -57,6 +57,10 @@ pub enum Event {
         image: Option<Image>,
     },
     Quit,
+    /// There is a new Windows taskbar, because Explorer was restarted.
+    Explorer,
+    /// The process that gives the taskbar back after a crash has ended. They are numbered.
+    GuardGone(usize),
 }
 
 static QUEUE: OnceLock<(Sender<Event>, u32)> = OnceLock::new();

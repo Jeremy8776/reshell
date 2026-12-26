@@ -1,0 +1,93 @@
+# Hiding the taskbar and giving it back
+
+Designed on 26/12/2026, before any code that hides something.
+
+## Get it back now
+
+Any one of these is enough. They are in order of convenience.
+
+1. **Press the Windows key.** The taskbar slides out, also while Reshell is running.
+2. **Right-click the bar, then "Show the Windows taskbar".** This also switches the setting off.
+3. **Run `target\debug\reshell.exe --restore`** in this folder. It works whether or not Reshell is running,
+   and switches the setting off too.
+4. **Windows Settings, Personalisation, Taskbar, Taskbar behaviours: untick "Automatically hide the
+   taskbar".** This needs nothing of ours, so it works when `reshell.exe` is quarantined or deleted.
+
+## The rule
+
+> Only put the taskbar into a state that Windows itself can undo. Everything else we do must end by itself
+> when our program ends.
+
+Most programs hide the taskbar by hiding its window. Windows has no button that undoes that. If the program
+and its watchdog are stopped together, as Defender did with Smooth, the person has no taskbar.
+
+Reshell does not hide that window, move it, or change it in any other way. It does three things:
+
+| What | How | When our program ends in any way |
+|---|---|---|
+| The taskbar leaves the screen | Windows' own "automatically hide" setting, through the documented `SHAppBarMessage` | Stays on. The taskbar still comes out at the screen edge and with the Windows key |
+| It does not slide out by accident | A thin, invisible window of ours lies along that edge and catches the mouse | Windows removes it, so the edge works again |
+| The bar keeps its room | An application bar registered with Windows | Windows gives the room back at once |
+
+So the worst case is a taskbar that hides itself. There is no moment without one.
+
+## Putting the setting back
+
+What is left is the setting itself. Four layers look after it. Each works without the ones before it.
+
+1. **Reshell gives it back** when it quits, fails, or the session ends.
+2. **A guard gives it back** when Reshell crashes or is ended by force. The guard is a second process that
+   sleeps on a pipe. Windows closes the pipe when Reshell is gone, whatever the reason. Nothing is hidden
+   until the guard reports that it is waiting. If the guard stops, a new one is started; if that fails, the
+   taskbar is given back.
+3. **The next start gives it back.** Before the setting is changed, a note is written to disk. A start that
+   finds a note knows that the setting was ours, and does not mistake it for the person's own choice.
+4. **The person gives it back** with number 3 or 4 of the list at the top.
+
+## Other rules
+
+- Off by default. The switch is in the bar's menu and in the program's own `settings.toml`. A skin has no such
+  setting: writing one there is an error like any other unknown name.
+- If the taskbar already hides itself when Reshell starts, that is the person's choice. Reshell changes
+  nothing and gives nothing back.
+- If someone switches automatic hiding off while Reshell runs, that is a decision. Reshell stops hiding and
+  switches its own setting off. It never fights over it.
+- If Explorer restarts, Reshell hides the new taskbar and reserves its room again.
+- No startup entry, no scheduled task and no key hook. So after a restart of the PC nothing of ours runs until
+  Jeremy starts it.
+
+## Tested on 26/12/2026
+
+First with a stand-in for the taskbar: 11 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
+run with `cargo test`. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
+
+| Case | Result |
+|---|---|
+| Asked to close, or Ctrl+Break in the terminal | Taskbar and room are back at once |
+| "Hide" and "Show" in the menu, three times | Asks first, then hides. Shows again in 0.6 s |
+| Windows says that the session ends (message sent by hand) | Back before the message returns |
+| Reshell ended by force | Room back in 0.02 s, taskbar in 0.6 s, by the guard |
+| Guard ended by force | A new guard after 0.4 s. The taskbar stays hidden |
+| Reshell and guard ended together, `reshell.exe` deleted | Room back. The taskbar comes out at the edge. Windows Settings switches hiding off for good |
+| Next start after that, with hiding switched off | Reshell puts the setting back by itself |
+| Explorer restarted while Reshell runs | Hidden again, with room, within 5 s |
+| Reshell ended while Explorer is away | Back 0.8 s after Explorer returns |
+| `--restore`, or Windows Settings, while Reshell runs | Reshell accepts it and switches its own setting off |
+| Windows key while hidden | Taskbar out, and in again. The edge stays quiet afterwards |
+| A skin that changes edge, size or screens while hiding | The right room on each screen each time |
+
+Hiding costs nothing while idle: in 15 seconds the guard used no measurable processor time.
+
+Not tested: a real quarantine by Defender (imitated by ending both processes and deleting the file), and a real
+sign-out or power cut.
+
+## Known limits
+
+- If `cargo run` itself is ended by force, Windows ends the guard along with it. The taskbar still comes out
+  at the edge, and the next start puts the setting back. Start `target\debug\reshell.exe` directly to avoid this.
+- If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
+  until the next start. Someone who switches automatic hiding on for themselves before that start will find it
+  off again, once.
+- The tray, volume and notifications are only within reach through the Windows key until slice 3 brings them
+  to the bar.
+- The strip that keeps the taskbar from sliding out covers the lowest 2 pixels of each screen.

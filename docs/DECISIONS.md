@@ -1,11 +1,12 @@
 # Technical decisions
 
-Choices made while building slice 1 on 26/12/2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
+Choices made while building slices 1 and 2 on 26/12/2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
 
 ## Structure
 
 - `crates/skin`: the format, validation, bindings and layout. No Windows code. Text sizes come in through
   a trait, so tests need no window.
+- `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
 - `crates/reshell`: windows, drawing, system readings and input.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
 
@@ -30,8 +31,8 @@ Choices made while building slice 1 on 26/12/2026. The goal and Jeremy's own dec
 
 - Two windows per screen, as proposed in the brief. They cover only a strip along the edge, not the whole
   screen, to stay out of the way of games. When the edge changes, the bar jumps instead of gliding.
-- The bar keeps to the usable part of the screen, so it never lies over the taskbar. It does not reserve
-  room, so maximised windows go under it.
+- The bar keeps to the usable part of the screen, so it never lies over the taskbar. Beside the
+  taskbar it does not reserve room, so maximised windows go under it. In place of the taskbar it does.
 - News about windows comes from the shell message Windows sends to registered windows, and from
   out-of-process window events. Neither is a hook in other programs. Neither sees keys.
 - The bar hides on a screen whose topmost window fills it. While every bar is hidden, the clock and load
@@ -42,6 +43,19 @@ Choices made while building slice 1 on 26/12/2026. The goal and Jeremy's own dec
 - Windows settings for animation effects and transparency are followed.
 - Screen readers get a toolbar with a button for each window. It is made from the same record as painting
   and clicking.
+
+## Hiding the taskbar
+
+The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
+
+- **Windows' own automatic hiding, not hiding the window.** It is the only way in which the taskbar stays within
+  reach when nothing of ours is left. It uses one documented call, which may also look less suspicious to
+  Defender.
+- **The guard waits on a pipe**, not on a process number. Windows closes the pipe however Reshell ends.
+- **Room comes from Windows' application bars.** Measured: Windows gives the room back as soon as the process
+  that holds it is ended by force.
+- **Reserved room** is the bar with its margin on both sides, and never more than a quarter of the screen.
+- **The switch is in the program**, in its menu and its own `settings.toml`. Switching it on asks first.
 
 ## Checked by measurement
 

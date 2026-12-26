@@ -1,0 +1,250 @@
+//! Taking the place of the taskbar while the program runs: hiding it, keeping room for the bar, and
+//! giving everything back. The design is in `docs/TASKBAR-RECOVERY.md`.
+use crate::events::{Event, post};
+use crate::screens::Screen;
+use crate::settings::{self, Settings};
+use crate::window::{self, Window};
+use reshell_skin::{Edge as SkinEdge, Screens, Skin};
+use reshell_taskbar::{self as taskbar, Edge, Explorer, Guard, Hidden, Note, Room, Taskbar};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::core::{Owned, w};
+
+/// Thickness of the strip that keeps the mouse from calling the taskbar, at 100% scale.
+const COVER: f32 = 2.0;
+/// A guard that ends sooner than this will not do better the next time.
+const SOUND: Duration = Duration::from_secs(10);
+
+fn note(folder: &Path) -> Note {
+    Note(folder.join("taskbar-is-hidden.txt"))
+}
+
+/// The right to run a bar. Two copies would lie on top of each other. Free again when the program ends.
+pub fn claim() -> Option<Owned<HANDLE>> {
+    unsafe {
+        let m = Owned::new(CreateMutexW(None, false, w!("Local\\Reshell.Bar")).ok()?);
+        (GetLastError() != ERROR_ALREADY_EXISTS).then_some(m)
+    }
+}
+
+/// The guard's whole life. See [`Guard`].
+pub fn guard() -> Result<(), String> {
+    taskbar::wait_and_give_back(&Explorer, &note(&settings::folder()), claim).map(|_| ())
+}
+
+/// The command to get the taskbar back at any time, whoever hid it.
+pub fn restore() -> Result<(), String> {
+    let folder = settings::folder();
+    taskbar::show(&Explorer, &note(&folder))?;
+    // A running Reshell sees this and stops hiding. Otherwise the next start must not hide it again.
+    match Settings::read(&folder) {
+        Ok(Settings { hide_taskbar: false }) => Ok(()),
+        _ => Settings::default().write(&folder),
+    }
+}
+
+/// The session ends, and Windows may stop us at any moment: the only thing that cannot wait.
+pub fn session_ends() {
+    let _ = taskbar::give_back(&Explorer, &note(&settings::folder()));
+}
+
+pub struct Takeover {
+    folder: PathBuf,
+    held: Option<Held>,
+    guards: usize,
+}
+
+struct Held {
+    hidden: Hidden,
+    /// Tells a restart of Explorer from a person who switched automatic hiding off.
+    explorer: Option<isize>,
+    guard: Option<(usize, Guard)>,
+    rooms: Vec<Kept>,
+    covers: Vec<(isize, Window)>,
+}
+
+struct Kept {
+    screen: isize,
+    // Dropped before its window.
+    room: Room,
+    _window: Window,
+}
+
+impl Takeover {
+    /// Repairs what an earlier run may have left, and hides the taskbar if the settings say so.
+    pub fn new() -> (Takeover, Result<(), String>) {
+        let folder = settings::folder();
+        let mut t = Takeover { folder, held: None, guards: 0 };
+        let done = Settings::read(&t.folder).and_then(|s| if s.hide_taskbar { t.hide() } else { Ok(()) });
+        if t.held.is_none() {
+            let back = taskbar::give_back(&Explorer, &t.note());
+            return (t, done.and(back.map(|_| ())));
+        }
+        (t, done)
+    }
+
+    fn note(&self) -> Note {
+        note(&self.folder)
+    }
+    pub fn on(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// The person's decision, from the menu. It is remembered for the next start.
+    pub fn switch(&mut self, on: bool) -> Result<(), String> {
+        let done = if on { self.hide() } else { self.release() };
+        done.and(Settings { hide_taskbar: self.on() }.write(&self.folder))
+    }
+
+    fn hide(&mut self) -> Result<(), String> {
+        // First the guard, then the taskbar.
+        let guard = self.start_guard()?;
+        let hidden = taskbar::hide(&Explorer, &self.note())?;
+        // Nothing to give back means nothing to guard.
+        let guard = Some(guard).filter(|_| hidden == Hidden::ByUs);
+        self.held = Some(Held { hidden, explorer: Explorer.window(), guard, rooms: vec![], covers: vec![] });
+        Ok(())
+    }
+
+    fn release(&mut self) -> Result<(), String> {
+        // Rooms and covers go first, whatever happens to the rest.
+        self.held = None;
+        taskbar::give_back(&Explorer, &self.note()).map(|_| ())
+    }
+
+    fn start_guard(&mut self) -> Result<(usize, Guard), String> {
+        let me = std::env::current_exe().map_err(|e| e.to_string())?;
+        self.guards += 1;
+        let number = self.guards;
+        let command = || {
+            let mut c = Command::new(&me);
+            c.arg("--guard");
+            c
+        };
+        Ok((number, Guard::start(command, move || post(Event::GuardGone(number)))?))
+    }
+
+    /// Never hidden without a guard: start another, or give the taskbar back.
+    pub fn guard_gone(&mut self, number: usize) -> Result<(), String> {
+        let current = self.held.as_mut().and_then(|h| h.guard.take_if(|g| g.0 == number));
+        let Some((_, gone)) = current else { return Ok(()) };
+        let next = if gone.age() < SOUND {
+            Err("The guard was stopped again and again".to_string())
+        } else {
+            self.start_guard()
+        };
+        match (next, &mut self.held) {
+            (Ok(g), Some(h)) => {
+                h.guard = Some(g);
+                Ok(())
+            }
+            (next, _) => {
+                let why = next.err().unwrap_or_default();
+                self.release()?;
+                Err(format!("{why}. So the taskbar is no longer hidden."))
+            }
+        }
+    }
+
+    /// Something about the taskbar may have changed. Returns false when hiding has ended because someone
+    /// switched it off elsewhere.
+    pub fn check(&mut self) -> Result<bool, String> {
+        let Some(h) = &mut self.held else { return Ok(true) };
+        let now = Explorer.window();
+        if now.is_none() || (now == h.explorer && Explorer.auto_hide()) {
+            return Ok(true);
+        }
+        if now == h.explorer {
+            self.held = None;
+            // The setting is off already. This takes the note away.
+            taskbar::give_back(&Explorer, &self.note())?;
+            Settings::default().write(&self.folder)?;
+            return Ok(false);
+        }
+        // A new Explorer knows nothing of our rooms, and may have an old state of the setting.
+        h.explorer = now;
+        h.rooms.clear();
+        h.covers.clear();
+        if h.hidden == Hidden::ByUs {
+            taskbar::hide(&Explorer, &note(&self.folder))?;
+        }
+        Ok(true)
+    }
+
+    /// Keep room for the bars, and tell the screens which part of them the bars may use.
+    pub fn arrange(&mut self, skin: &Skin, mut screens: Vec<Screen>) -> windows::core::Result<Vec<Screen>> {
+        let Some(h) = &mut self.held else { return Ok(screens) };
+        let bar = &skin.bar;
+        let edge = match bar.edge {
+            SkinEdge::Left => Edge::Left,
+            SkinEdge::Top => Edge::Top,
+            SkinEdge::Right => Edge::Right,
+            SkinEdge::Bottom => Edge::Bottom,
+        };
+        let has_bar = |s: &Screen| s.primary || bar.screens == Screens::All;
+        h.rooms.retain(|r| screens.iter().any(|s| s.id == r.screen && has_bar(s)));
+        for s in screens.iter().filter(|s| has_bar(s)) {
+            let thick = taskbar::thickness(bar.thickness, bar.margin, s.scale, s.full, edge);
+            let kept = match h.rooms.iter_mut().find(|r| r.screen == s.id) {
+                Some(r) => r,
+                None => {
+                    let window = window::news_window()?;
+                    let Some(room) = Room::new(window.0, window::BAR_NEWS) else { continue };
+                    h.rooms.push(Kept { screen: s.id, room, _window: window });
+                    h.rooms.last_mut().expect("just added")
+                }
+            };
+            if !kept.room.is(s.full, edge, thick) {
+                kept.room.keep(s.full, edge, thick);
+            }
+        }
+        // Windows has worked out the usable parts again.
+        for s in &mut screens {
+            s.update();
+            if let Some(r) = h.rooms.iter().find(|r| r.screen == s.id) {
+                s.work = r.room.with(s.work);
+            }
+        }
+        self.cover(&screens)?;
+        Ok(screens)
+    }
+
+    /// Lay a strip along the bottom of each screen, where the taskbar waits for the mouse.
+    // shortcut: always the bottom, where Windows 11 puts the taskbar. Ask Windows for its edge when a
+    // Windows version lets people move it.
+    fn cover(&mut self, screens: &[Screen]) -> windows::core::Result<()> {
+        let Some(h) = &mut self.held else { return Ok(()) };
+        h.covers.retain(|c| screens.iter().any(|s| s.id == c.0));
+        for s in screens {
+            if !h.covers.iter().any(|c| c.0 == s.id) {
+                h.covers.push((s.id, window::cover_window()?));
+            }
+            let high = (COVER * s.scale).ceil() as i32;
+            if let Some((_, w)) = h.covers.iter().find(|c| c.0 == s.id) {
+                window::place(w, s.full.left, s.full.bottom - high, s.full.right - s.full.left, high)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Stay out of the way of full-screen programs, and above the taskbar everywhere else.
+    pub fn covers(&self, full_screen: &[isize]) {
+        for (screen, w) in self.held.iter().flat_map(|h| &h.covers) {
+            window::show(w, !full_screen.contains(screen));
+            window::raise(w);
+        }
+    }
+}
+
+impl Drop for Takeover {
+    fn drop(&mut self) {
+        if self.on()
+            && let Err(e) = self.release()
+        {
+            eprintln!("{e}");
+        }
+    }
+}

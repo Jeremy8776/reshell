@@ -1,0 +1,90 @@
+//! The settings of the program itself. They are not part of a skin on purpose: people download skins, and
+//! no skin may decide what happens to the taskbar.
+use std::path::{Path, PathBuf};
+
+const NAME: &str = "settings.toml";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Settings {
+    pub hide_taskbar: bool,
+}
+
+/// Where the program keeps its own files. `RESHELL_HOME` is for trying things out beside a real setup.
+pub fn folder() -> PathBuf {
+    let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    set("RESHELL_HOME")
+        .or_else(|| set("LOCALAPPDATA").map(|p| p.join("Reshell")))
+        .unwrap_or_else(|| std::env::temp_dir().join("Reshell"))
+}
+
+impl Settings {
+    /// Without a file, everything has its default. A file with a mistake changes nothing either.
+    pub fn read(folder: &Path) -> Result<Settings, String> {
+        let file = folder.join(NAME);
+        match std::fs::read_to_string(&file) {
+            Ok(text) => Settings::parse(&text).map_err(|e| format!("{}: {e}", file.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+            Err(e) => Err(format!("{} cannot be read: {e}", file.display())),
+        }
+    }
+
+    fn parse(text: &str) -> Result<Settings, String> {
+        let table = toml::de::DeTable::parse(text).map_err(|e| e.message().to_string())?;
+        let mut out = Settings::default();
+        for (name, value) in table.get_ref() {
+            match (name.get_ref().as_ref(), value.get_ref().as_bool()) {
+                ("hide_taskbar", Some(on)) => out.hide_taskbar = on,
+                ("hide_taskbar", None) => return Err("hide_taskbar must be true or false".into()),
+                _ => return Err(format!("there is no setting {name}")),
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn write(&self, folder: &Path) -> Result<(), String> {
+        let file = folder.join(NAME);
+        let text = format!(
+            "# Settings of Reshell itself. Skins cannot change them. Read when Reshell starts.\n\n\
+             # Hide the Windows taskbar while Reshell runs. The Windows key still brings it out.\n\
+             hide_taskbar = {}\n",
+            self.hide_taskbar
+        );
+        let new = folder.join("settings.new");
+        std::fs::create_dir_all(folder)
+            .and_then(|_| std::fs::write(&new, text))
+            .and_then(|_| std::fs::rename(&new, &file))
+            .map_err(|e| format!("{} cannot be written: {e}", file.display()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hiding_is_off_unless_it_is_switched_on() {
+        let folder = std::env::temp_dir().join(format!("reshell-settings-{}", std::process::id()));
+        assert_eq!(Settings::read(&folder), Ok(Settings { hide_taskbar: false }));
+        assert_eq!(Settings::parse(""), Ok(Settings { hide_taskbar: false }));
+        for hide_taskbar in [true, false] {
+            let s = Settings { hide_taskbar };
+            s.write(&folder).unwrap();
+            assert_eq!(Settings::read(&folder), Ok(s));
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn mistakes_are_reported() {
+        for (text, part) in [("hide_taskbar = 1", "true or false"), ("hide = true", "hide"), ("x", "")] {
+            assert!(Settings::parse(text).unwrap_err().contains(part));
+        }
+    }
+
+    #[test]
+    fn a_skin_cannot_hide_the_taskbar() {
+        for text in ["hide_taskbar = true", "[bar]\nhide_taskbar = true", "[bar]\nreserve = true"] {
+            assert!(reshell_skin::parse(text).is_err(), "{text}");
+        }
+    }
+}
