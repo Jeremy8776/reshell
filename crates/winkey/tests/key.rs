@@ -99,10 +99,8 @@ static ARRIVED: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
 
 extern "system" fn listen(code: i32, what: WPARAM, about: LPARAM) -> LRESULT {
     let k = unsafe { &*(about.0 as *const KBDLLHOOKSTRUCT) };
-    if code == HC_ACTION as i32 && what.0 as u32 == WM_KEYUP {
-        if k.vkCode as u16 == NEUTRAL {
-            NEUTRALS.fetch_add(1, SeqCst);
-        }
+    if code == HC_ACTION as i32 && what.0 as u32 == WM_KEYUP && k.vkCode as u16 == NEUTRAL {
+        NEUTRALS.fetch_add(1, SeqCst);
     }
     unsafe { CallNextHookEx(None, code, what, about) }
 }
