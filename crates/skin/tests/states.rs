@@ -4,8 +4,8 @@ use common::*;
 use reshell_skin::*;
 use std::time::{Duration, Instant};
 
-const BUBBLE: &str = include_str!("../../../docs/panel-examples/2-bubble/skin.toml");
-const TOSS: &str = include_str!("../../../docs/panel-examples/3-toss/skin.toml");
+const BUBBLE: &str = include_str!("../../../skins/bubble/skin.toml");
+const TOSS: &str = include_str!("../../../skins/toss/skin.toml");
 
 #[test]
 fn a_state_changes_settings_and_the_way_there() {
@@ -247,4 +247,39 @@ fn panels_go_to_their_screens() {
     assert_eq!((on(&session, "d"), on(&session, "e")), (vec![10, 30], vec![20]));
     session.home.insert("b".into(), (30, (0.0, 0.0)));
     assert_eq!(on(&session, "b"), [30], "where it was opened");
+}
+
+#[test]
+fn an_empty_field_shows_a_fainter_hint() {
+    let mut d = Desk::new(
+        "[panel.b]\ncontent=['a']\n[part.a]\ntype='field'\nvalue='my.n'\nplaceholder='Name'\ncolor='#fff'\n",
+    );
+    let shown = |d: &Desk| {
+        let n = d.node("b@7/a");
+        let Art::Text(t) = &n.art else { panic!() };
+        (t.lines[0].0.clone(), n.look.ink.a)
+    };
+    assert_eq!(shown(&d), ("Name".into(), 0.5));
+    d.session.focus = Some(Focus { key: "b@7/a".into(), edit: edit::Edit::new("") });
+    assert_eq!(shown(&d), ("Name".into(), 0.5));
+    d.session.my.insert("n".into(), Val::Text("Bo".into()));
+    d.session.focus = None;
+    assert_eq!(shown(&d), ("Bo".into(), 1.0));
+}
+
+#[test]
+fn a_part_finds_the_entry_it_belongs_to() {
+    let mut d = Desk::new(
+        "[my]\nl=['x','y']\n[panel.b]\ncontent=['l']\n[part.l]\ntype='list'\nof='my.l'\neach='e'\n\
+         [part.e]\ntype='row'\ncontent=['t']\n[part.t]\ntext='{item.text}'\n",
+    );
+    let text = |d: &Desk, key| d.session.entry(&d.skin, key).map(|r| r["text"].show());
+    assert_eq!(text(&d, "b@7/l/e:n1/t").as_deref(), Some("y"));
+    assert_eq!((text(&d, "b@7/l"), text(&d, "b@7/l/e:n9")), (None, None));
+    let one =
+        |id: f64, t: &str| Record::from([("id".into(), Val::Num(id)), ("text".into(), Val::Text(t.into()))]);
+    d.session.my.insert("l".into(), Val::List(vec![one(4.0, "a"), one(2.0, "b"), one(2.0, "c")]));
+    assert_eq!(text(&d, "b@7/l/e:2").as_deref(), Some("b"));
+    assert!(d.scene("b").body.find("b@7/l/e:2_2/t").is_some());
+    assert_eq!(text(&d, "b@7/l/e:2_2/t").as_deref(), Some("c"), "two with the same id are still two");
 }

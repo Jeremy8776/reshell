@@ -4,7 +4,7 @@ use crate::condition::Cond;
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
-use crate::value::{App, Entry, Scope, Val, World};
+use crate::value::{App, Entry, Scope, World};
 use smooth_shapes::color::{Color, rgb};
 
 /// More entries than this are not looked at.
@@ -275,26 +275,16 @@ impl<'a> Builder<'a> {
                 })
                 .collect(),
             Source::My(name) => {
-                let named = session.list(name).iter().enumerate();
-                named
-                    .map(|(i, r)| {
-                        // An id of its own lets an entry glide when the order changes.
-                        let id = match r.get("id") {
-                            Some(v @ (Val::Num(_) | Val::Text(_))) => v.show(),
-                            _ => format!("n{i}"),
-                        };
-                        (id.replace(['/', ':', '#'], "_"), Item { entry: Entry::Own(r), app: None })
-                    })
-                    .collect()
+                let all = session.list(name);
+                let ids = crate::session::entry_ids(all).into_iter().zip(all);
+                ids.map(|(id, r)| (id, Item { entry: Entry::Own(r), app: None })).collect()
             }
         };
         all.truncate(MOST_ENTRIES);
         let name = &self.skin.parts[each].name;
         let last = all.len().saturating_sub(1);
-        let mut used = std::collections::HashSet::new();
         let mut out = vec![];
         for (i, (id, item)) in all.into_iter().enumerate() {
-            let id = if used.insert(id.clone()) { id } else { format!("{id}_{i}") };
             out.push(self.part(
                 each,
                 format!("{name}:{id}"),

@@ -1,0 +1,11 @@
+[package]
+name = "reshell-script"
+description = "Runs the scripts of a skin, with nothing in reach but what they are handed. No Windows code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+reshell-skin.workspace = true
+mlua = { version = "0.12", default-features = false, features = ["luau"] }

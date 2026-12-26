@@ -85,6 +85,14 @@ impl Edit {
         }
     }
 
+    /// Backspace or Delete, with `word` for all of a word.
+    pub fn erase(&mut self, k: Key, word: bool) {
+        if word && self.caret == self.mark {
+            self.key(if k == Key::Backspace { Key::WordLeft } else { Key::WordRight }, true);
+        }
+        self.key(k, false);
+    }
+
     fn word(&self, back: bool) -> usize {
         let c: Vec<char> = self.text.chars().collect();
         let mut i = self.caret;
@@ -139,6 +147,11 @@ mod tests {
         e.key(Key::End, false);
         e.key(Key::WordLeft, true);
         assert_eq!(e.selection(), "three");
+        e.erase(Key::Backspace, false);
+        e.erase(Key::Backspace, true);
+        assert_eq!(e.text, "one ");
+        e.erase(Key::Delete, true);
+        assert_eq!(e.text, "one ", "nothing after the caret");
         e.select_all();
         e.key(Key::Backspace, false);
         assert_eq!(e, Edit::default());

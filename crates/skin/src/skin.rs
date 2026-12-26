@@ -5,7 +5,7 @@ use crate::props::{Place, Props};
 use crate::reader;
 use crate::value::{Name, Needs, Record};
 use smooth_shapes::color::Color;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Skin {
@@ -240,6 +240,17 @@ impl Skin {
         let mut n = Needs::default();
         self.names().into_iter().for_each(|v| n.add(v.needs()));
         n
+    }
+
+    /// The functions that a panel and everything in it calls.
+    pub fn runs(&self, panel: usize) -> BTreeSet<&str> {
+        let parts = crate::check::parts_of(self, panel).into_iter().map(|p| &self.parts[p].on);
+        let all = std::iter::once(&self.panels[panel].on).chain(parts).flat_map(On::all);
+        let names = all.filter_map(|a| match a {
+            Action::Run(f) => Some(f.as_str()),
+            _ => None,
+        });
+        names.collect()
     }
 
     /// The panel whose place decides the room beside it, for a panel at an edge.

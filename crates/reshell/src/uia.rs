@@ -284,19 +284,19 @@ impl IRawElementProviderSimple_Impl for Child_Impl {
         let n = self.item()?.1;
         Ok(match id {
             UIA_NamePropertyId => BSTR::from(n.name).into(),
-            UIA_ControlTypePropertyId => {
-                match n.role {
-                    Role::Text => UIA_TextControlTypeId,
-                    Role::Button => UIA_ButtonControlTypeId,
-                    Role::Slider(_) => UIA_SliderControlTypeId,
-                    Role::Field(_) => UIA_EditControlTypeId,
-                }
-                .0
-                .into()
+            UIA_ControlTypePropertyId => match n.role {
+                Role::Text => UIA_TextControlTypeId,
+                Role::Button => UIA_ButtonControlTypeId,
+                Role::Slider(_) => UIA_SliderControlTypeId,
+                Role::Field(_) => UIA_EditControlTypeId,
             }
+            .0
+            .into(),
             UIA_IsEnabledPropertyId => true.into(),
             UIA_IsKeyboardFocusablePropertyId => matches!(n.role, Role::Field(_)).into(),
-            UIA_HasKeyboardFocusPropertyId => (self.content.borrow().focus.as_ref() == Some(&self.key)).into(),
+            UIA_HasKeyboardFocusPropertyId => {
+                (self.content.borrow().focus.as_ref() == Some(&self.key)).into()
+            }
             _ => VARIANT::default(),
         })
     }

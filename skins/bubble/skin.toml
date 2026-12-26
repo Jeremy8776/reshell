@@ -1,4 +1,4 @@
-# EXAMPLE 2: a panel that bubbles out of the bar when you click the clock. No script.
+# Bubble: click the clock, and a panel bubbles out of the bar. No script.
 # Shows: two panels, states, a panel beside a part of another one, delays and chained movement.
 
 format = 2

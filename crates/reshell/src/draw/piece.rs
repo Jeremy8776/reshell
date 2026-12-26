@@ -124,7 +124,15 @@ impl Piece {
         nums.tie(&root, h!("Scale"), "Vector3(Max(p.s, 0), Max(p.s, 0), 1)")?;
         nums.tie(&root, h!("RotationAngleInDegrees"), "p.t")?;
         nums.tie(&root, h!("Opacity"), "Clamp(p.o, 0, 1)")?;
-        Ok(Piece { key: n.key.clone(), root, boxed: None, line: -1.0, art: None, nums, kids: Kids::new(inside) })
+        Ok(Piece {
+            key: n.key.clone(),
+            root,
+            boxed: None,
+            line: -1.0,
+            art: None,
+            nums,
+            kids: Kids::new(inside),
+        })
     }
 
     fn update(&mut self, old: Option<&Node>, n: &Node, at: At, wait: f32, c: &Ctx) -> Result<()> {
@@ -259,7 +267,8 @@ fn gradient(nums: &Numbers, c: &Ctx, tones: [&str; 2]) -> Result<CompositionLine
     b.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
     b.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
     for (i, t) in tones.into_iter().enumerate() {
-        let s = comp.CreateColorGradientStopWithOffsetAndColor(i as f32, ui_color(Color::BLACK.alpha(0.0)))?;
+        let s =
+            comp.CreateColorGradientStopWithOffsetAndColor(i as f32, ui_color(Color::BLACK.alpha(0.0)))?;
         nums.tie(&s, h!("Color"), t)?;
         b.ColorStops()?.Append(&s)?;
     }

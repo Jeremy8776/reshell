@@ -1,7 +1,8 @@
 # Panels: the design of the skin format
 
-**Agreed with Jeremy on 26/12/2026. Not built yet.** Examples to read along: [the bar](panel-examples/1-bar/skin.toml),
-[a bubble out of the bar](panel-examples/2-bubble/skin.toml), [a widget you throw](panel-examples/3-toss/skin.toml).
+**Agreed with Jeremy on 26/12/2026, and built.** Every setting is in [SKIN-SETTINGS.md](SKIN-SETTINGS.md). Examples to
+read along: [the bar](../skins/starter/skin.toml), [a bubble out of the bar](../skins/bubble/skin.toml),
+[a widget you throw](../skins/toss/skin.toml).
 
 ## The idea in six lines
 

@@ -23,8 +23,8 @@ pub enum Hold {
     Nothing,
     /// A slider, by its key.
     Slider(String),
-    /// The text of a field.
-    Text(String),
+    /// The text of a field that has the keyboard.
+    Text,
     Panel(Box<Carry>),
 }
 
@@ -163,6 +163,11 @@ impl App {
         if self.slider(&key).is_some() {
             self.hold = Hold::Slider(key);
             return self.pull(x, y);
+        }
+        if self.field(&key).is_some() {
+            self.hold = Hold::Text;
+            self.press_text(&key, x, y);
+            return Ok(());
         }
         let (view, skin) = (&self.views[i], self.live.skin());
         let panel = &skin.panels[view.panel];
@@ -346,7 +351,10 @@ fn around(key: Option<String>) -> Vec<String> {
 mod tests {
     #[test]
     fn a_part_and_everything_around_it() {
-        assert_eq!(super::around(Some("bar@1/apps/app:7".into())), ["bar@1/apps/app:7", "bar@1/apps", "bar@1"]);
+        assert_eq!(
+            super::around(Some("bar@1/apps/app:7".into())),
+            ["bar@1/apps/app:7", "bar@1/apps", "bar@1"]
+        );
         assert!(super::around(None).is_empty());
     }
 }

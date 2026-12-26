@@ -65,7 +65,8 @@ impl Sheet {
         nums.tie(&backdrop, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
         backdrop.SetClip(&clip("Vector2(0, 0)")?)?;
         let edge = clip("Vector2(p.x, p.y)")?;
-        let (inside, face, rim) = (comp.CreateContainerVisual()?, rounded(&nums, c, true)?, rounded(&nums, c, true)?);
+        let (inside, face, rim) =
+            (comp.CreateContainerVisual()?, rounded(&nums, c, true)?, rounded(&nums, c, true)?);
         // Background below the parts, line above them.
         face.Shapes()?.RemoveAt(1)?;
         rim.Shapes()?.RemoveAt(0)?;
@@ -141,13 +142,18 @@ impl Sheet {
         self.dressed = Some(d);
         let comp = &c.gfx.compositor;
         border(&self.rim, 0, d.border * c.scale, &self.nums)?;
-        self.inside.SetClip(if d.clip { Some(self.edge.cast::<CompositionClip>()?) } else { None }.as_ref())?;
+        self.inside
+            .SetClip(if d.clip { Some(self.edge.cast::<CompositionClip>()?) } else { None }.as_ref())?;
         if d.shadow > 0.0 {
             let made = GlassStyle::new(c.gfx, Behind::Solid, c.scale, d.shadow)?;
             self.shadow.SetBrush(&made.shadow)?;
             let r = made.shadow_reach;
             let down = (r * 0.18).round();
-            self.nums.tie(&self.shadow, h!("Offset"), &format!("Vector3(p.x - {r}, p.y - {r} + {down}, 0)"))?;
+            self.nums.tie(
+                &self.shadow,
+                h!("Offset"),
+                &format!("Vector3(p.x - {r}, p.y - {r} + {down}, 0)"),
+            )?;
             let more = r * 2.0;
             let size = format!("Vector2(Max(p.w, 0) + {more}, Max(p.h, 0) + {more})");
             self.nums.tie(&self.shadow, h!("Size"), &size)?;

@@ -81,6 +81,19 @@ pub fn read(s: &Section, sort: Option<Sort>, names: &Names, seen: &Seen) -> On {
     on
 }
 
+/// A state of your own, and the panel or part it belongs to when it is written as `other.state`.
+pub fn state_name(s: &str) -> Result<(Option<String>, String), String> {
+    let (of, state) = s.split_once('.').map_or((None, s), |(a, b)| (Some(a), b));
+    let plain = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_');
+    if !plain(state) || !of.is_none_or(plain) {
+        return Err(format!("\"{s}\" cannot be a state. Use letters, digits and _"));
+    }
+    if crate::condition::BUILT_IN.contains(&state) || Name::parse(state).is_ok() {
+        return Err(format!("\"{state}\" has a meaning of its own. Use another name for your state"));
+    }
+    Ok((of.map(String::from), state.into()))
+}
+
 /// One action or a list of them.
 fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &Seen) -> Vec<Action> {
     let all: Vec<&Spanned<DeValue>> = match v.get_ref() {
@@ -128,15 +141,8 @@ fn action(s: &Section, text: &str, at: usize, names: &Names) -> Result<Option<Ac
         }
         "set" | "clear" | "flip" => {
             need("the name of a state")?;
-            let (of, state) = with.split_once('.').map_or((None, with), |(a, b)| (Some(a), b));
-            let plain = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_');
-            if !plain(state) || !of.is_none_or(plain) {
-                return Err(format!("\"{with}\" cannot be a state. Use letters, digits and _"));
-            }
-            if crate::condition::BUILT_IN.contains(&state) || Name::parse(state).is_ok() {
-                return Err(format!("\"{state}\" has a meaning of its own. Use another name for your state"));
-            }
-            Action::State(switch, of.map(String::from), state.into())
+            let (of, state) = state_name(with)?;
+            Action::State(switch, of, state)
         }
         "switch" if with == "item" => Action::SwitchItem,
         "switch" => return Err("switch is written as \"switch item\"".into()),

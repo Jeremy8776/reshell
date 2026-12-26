@@ -11,9 +11,12 @@ use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
 use crate::notice::{Message, Notice};
 use crate::paint::Pictures;
+use crate::permit::Permits;
 use crate::screens::{self, Effects, Screen};
+use crate::scripts::Scripts;
 use crate::takeover::{Reserve, Takeover};
 use crate::tray::Tray;
+use crate::typing::Typing;
 use crate::view::View;
 use crate::window::{self, Window};
 use reshell_skin::{App as Button, Change, Data, Files, LiveSkin, Session, Skin, until_next};
@@ -66,7 +69,10 @@ pub struct App {
     /// What is going on in the skin.
     pub session: Session,
     pub hold: Hold,
+    pub typing: Typing,
     pub clock: Clock,
+    pub scripts: Scripts,
+    pub permits: Permits,
     pub data: Data,
     cpu: Cpu,
     news: News,
@@ -96,8 +102,11 @@ impl App {
         let control = window::control_window()?;
         let mut session = Session::default();
         session.adopt(&fallback);
+        let place = file.parent().map(PathBuf::from).unwrap_or_default();
         let mut app = App {
-            images: Images::new(file.parent().map(PathBuf::from).unwrap_or_default()),
+            permits: Permits::new(&place),
+            scripts: Scripts::default(),
+            images: Images::new(place),
             file,
             file_name,
             live: LiveSkin::new(fallback),
@@ -115,6 +124,7 @@ impl App {
             views: vec![],
             session,
             hold: Hold::default(),
+            typing: Typing::default(),
             clock: Clock::default(),
             data: Data { time: load::time(), ..Default::default() },
             cpu: Cpu::default(),
@@ -166,7 +176,9 @@ impl App {
                     self.touch(&key, what);
                 }
             }
-            Event::Key { .. } | Event::Typed { .. } | Event::Blur(_) => {}
+            Event::Key { key, shift, ctrl } => self.key(key, shift, ctrl),
+            Event::Typed(char) => self.typed(char),
+            Event::Blur(window) => self.blur(window),
             Event::ClickAnywhere => self.click_anywhere(),
             Event::Tray => self.menu()?,
             Event::Timer(id) => self.tick(id)?,
@@ -226,7 +238,7 @@ impl App {
     /// Only what the skin shows is read, and nothing while no panel can be seen.
     fn start_readings(&mut self) {
         self.start_clock();
-        if self.live.skin().needs().load() && self.visible() {
+        if self.needs().load() && self.visible() {
             self.read_load();
             // The first processor load needs two readings.
             self.timer(LOAD, 400);
@@ -238,7 +250,7 @@ impl App {
         self.starting || self.views.iter().any(|v| v.shown() && !v.covered())
     }
     fn start_clock(&mut self) {
-        match self.live.skin().needs().clock.filter(|_| self.visible()) {
+        match self.needs().clock.filter(|_| self.visible()) {
             Some(step) => {
                 self.data.time = load::time();
                 self.changed = true;
@@ -248,7 +260,7 @@ impl App {
         }
     }
     fn read_load(&mut self) {
-        let n = self.live.skin().needs();
+        let n = self.needs();
         let mut d = self.data;
         if n.cpu {
             d.cpu = self.cpu.read().or(d.cpu);
@@ -340,7 +352,7 @@ impl App {
 
     fn file(&mut self, read: Files) -> Result<()> {
         let font = self.live.skin().font.clone();
-        let change = self.live.offer(read, &|_, _| Ok(()));
+        let change = self.live.offer(read, &reshell_script::check);
         self.ever |= self.live.problems().is_none();
         match self.live.problems() {
             Some(p) if change != Change::Nothing => eprintln!("{} was not applied:\n{p}", self.file_name),
@@ -360,6 +372,7 @@ impl App {
             // The same text in another font is new content, which the scenes cannot tell.
             (self.changed, self.repaint) = (true, true);
             self.data.time = load::time();
+            self.start_scripts();
             self.refresh()?;
             self.start_readings();
         }
@@ -367,8 +380,14 @@ impl App {
     }
 
     pub fn menu(&mut self) -> Result<()> {
-        match menu::ask(self.control.0, self.takeover.on()) {
+        let skin = self.live.skin();
+        match menu::ask(self.control.0, self.takeover.on(), !skin.programs.is_empty()) {
             Some(Choice::Edit) => menu::edit(&self.file),
+            Some(Choice::Programs) => {
+                if let Err(e) = self.permits.ask(self.control.0, &skin.name, &skin.programs) {
+                    menu::tell(self.control.0, &e);
+                }
+            }
             Some(Choice::Quit) => self.quit = true,
             Some(Choice::HideTaskbar(on)) if !on || menu::sure_to_hide(self.control.0) => {
                 let done = self.takeover.switch(on);

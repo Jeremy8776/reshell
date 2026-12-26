@@ -1,4 +1,4 @@
-# EXAMPLE 3: a widget you can throw, which counts how often it hits a wall. With a script.
+# Toss: a widget you can throw across the desktop. It counts how often it hits a wall. With a script.
 # Shows: a free panel, dragging, a script, values of your own, a slider and a text field.
 
 format = 2

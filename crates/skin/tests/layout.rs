@@ -175,7 +175,8 @@ fn nothing_changes_means_the_same_scene() {
 
 #[test]
 fn another_window_in_front_touches_two_buttons() {
-    let mut d = Desk::new(&(bar("content=['apps']") + APPS + "[part.app.when.\"item.active\"]\nopacity=0.9\n"));
+    let mut d =
+        Desk::new(&(bar("content=['apps']") + APPS + "[part.app.when.\"item.active\"]\nopacity=0.9\n"));
     d.apps = apps(4);
     d.active = Some(1);
     let a = d.node("b@7/apps");
@@ -204,4 +205,13 @@ fn tiny_screens_and_huge_settings_do_not_break_it() {
             );
         });
     }
+}
+
+#[test]
+fn a_slider_shows_its_value_where_the_mouse_would_set_it() {
+    let mut d = Desk::new(include_str!("../../../skins/toss/skin.toml"));
+    d.session.my.insert("wild".into(), Val::Num(0.5));
+    let n = d.node("ball@7/mood");
+    let knob = n.kids.iter().find(|k| k.key.ends_with("~knob")).unwrap().rect;
+    assert_eq!((n.rect.w, n.touch.w, knob.cx()), (154.0, 154.0, 77.0));
 }

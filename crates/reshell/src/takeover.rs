@@ -231,7 +231,14 @@ impl Takeover {
             }
             let high = (COVER * s.scale).ceil() as i32;
             if let Some((_, w)) = h.covers.iter().find(|c| c.0 == s.id) {
-                window::place(w, Layer::Top, s.full.left, s.full.bottom - high, s.full.right - s.full.left, high)?;
+                window::place(
+                    w,
+                    Layer::Top,
+                    s.full.left,
+                    s.full.bottom - high,
+                    s.full.right - s.full.left,
+                    high,
+                )?;
             }
         }
         Ok(())

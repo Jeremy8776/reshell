@@ -1,170 +1,306 @@
 # Skin settings
 
-A skin is a folder with a file called `skin.toml`. Save the file and the bar changes at once.
+A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
 
-If the file has a mistake, the bar keeps the last good version and a message shows the line to fix.
-Check a skin without showing it: `cargo run -p reshell -- --check skins/starter`.
+If the file has a mistake, the last good version stays and a message shows the line to fix.
+Check a skin without showing it: `cargo run -p reshell -- --check starter`.
+
+To start your own, copy a folder in `skins` and change it. What each one shows:
+
+| Skin | Shows |
+|---|---|
+| [starter](../skins/starter/skin.toml) | A bar: list of windows, meters, clock |
+| [bubble](../skins/bubble/skin.toml) | A second panel that bubbles out of the bar |
+| [dock](../skins/dock/skin.toml) | Buttons that swell under the mouse, and windows that drop in |
+| [toss](../skins/toss/skin.toml) | A widget you throw across the desktop, with a script |
+| [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
 
 - Sizes are pixels at 100% display scale. Windows scaling is applied for you.
 - Text goes in quotes. Numbers and true/false do not.
-- Every setting is optional. The value in the Default column is used when you leave it out.
+- Almost every setting is optional. The value in the Default column is used when you leave it out.
 - A name that does not exist is an error, so a typo never fails silently.
+
+## How a skin is made
+
+A skin has **panels**, and panels hold **parts**. Each has a name. `content` says what is inside, in order.
+
+```toml
+format = 2
+name = "Small"
+
+[panel.bar]
+place = "bottom"
+content = ["hello", "clock"]
+
+[part.hello]
+text = "Hello"
+
+[part.clock]
+text = "{time:HH:mm}"
+on.click = "flip big"
+
+[part.clock.when.big]
+text_size = 30
+```
+
+- To move a part, move its name in `content`. The same part can be used twice.
+- `when` changes settings while something is true.
+- `on` does something when something happens.
+- The way from one look to the next is a spring.
 
 ## Top of the file
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `format` | Version of this format. Always 1 for now. | 1 |
+| `format` | Version of this format. Always 2. | 2 |
 | `name` | Name of the skin. | "Unnamed" |
+| `font` | Name of an installed font. Empty for the Windows font. | "" |
 
-## Colours: `colors`
+| Section | Holds |
+|---|---|
+| `colors` | Colours with names of your own, such as `accent = "#7aa2f7"`. |
+| `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
+| `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
+| `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. |
+| `panel` | The panels: `[panel.bar]`. At most 32. |
+| `part` | The parts: `[part.clock]`. At most 400. |
 
-Under `[colors]` you give colours names of your own, such as `accent = "#7aa2f7"`. A name can be used
-wherever a colour is expected, also for colours further down the list.
+A colour is `"#rrggbb"` or `"#rgb"`, `"#rrggbbaa"` where the last two digits are the opacity (`00` clear, `ff`
+solid), `"none"`, or a name from `[colors]`.
 
-A colour is one of:
-
-- `"#rrggbb"` or the short `"#rgb"`
-- `"#rrggbbaa"`, where the last two digits are the opacity: `00` clear, `80` half, `ff` solid
-- `"none"` for nothing at all
-- a name from `[colors]`
-
-## The bar: `bar`
-
-| Setting | Meaning | Default |
-|---|---|---|
-| `edge` | Screen edge: "top", "bottom", "left" or "right". | "bottom" |
-| `screens` | "primary" for the main screen, or "all". | "primary" |
-| `length` | "fit" follows the content, "fill" takes the whole edge, or a number (40 to 16000). | "fit" |
-| `align` | Place along the edge: "start", "center" or "end". | "center" |
-| `thickness` | Height of a horizontal bar, width of a side bar (16 to 400). | 44 |
-| `margin` | Space between the bar and the screen edge (0 to 400). | 8 |
-| `padding` | Space inside, before the first and after the last item (0 to 200). | 10 |
-| `gap` | Space between items (0 to 200). | 10 |
-| `radius` | Roundness of the corners (0 to 200). Half the thickness makes a pill. | 14 |
-| `background` | One colour, or two for top and bottom: `["#223", "#112"]`. | "#16161ccc" |
-| `backdrop` | "blur" blurs what is behind the bar, "none" does not. | "blur" |
-| `border` | Colour of the thin outline. | "#ffffff29" |
-| `shadow` | Strength of the shadow (0 to 1). | 0.5 |
-| `font` | Name of an installed font. Empty for the Windows font. One font for the whole bar. | "" |
-| `text_size` | Size of text (6 to 96). | 13 |
-| `text_weight` | 100 to 900. 400 is normal, 600 semibold, 700 bold. | 400 |
-| `text_color` | Colour of text. | "#f4f4f6" |
-
-`text_size`, `text_weight` and `text_color` can also be set on a text, meter or apps item. Then they
-count for that item only.
-
-The bar stays clear of the Windows taskbar. It does not reserve room: maximised windows go under it.
-
-With `backdrop = "none"` and a see-through background, the shadow shows through. Set `shadow = 0`.
-
-If transparency effects are off in Windows Settings, "blur" becomes a solid background.
-
-## Movement: `springs`
-
-Each of these takes a `speed` and a `damping`, such as `bar = { speed = 15, damping = 0.78 }`.
-
-| Setting | What moves | Default speed, damping |
-|---|---|---|
-| `bar` | The bar when its size, place or roundness changes. | 15, 0.78 |
-| `items` | Items when they move along the bar. | 18, 0.8 |
-| `highlight` | The highlight gliding between app buttons. | 22, 0.82 |
-| `press` | A button giving way under a click. | 32, 0.6 |
-
-- `speed`: 1 to 200. Higher arrives sooner. 5 is slow and 40 is very quick.
-- `damping`: 0.1 to 4. Below 1 it overshoots and bounces. 1 stops cleanly. Above 1 it creeps in.
-
-If animation effects are off in Windows Settings, everything moves at once and springs are not used.
-
-## Readings: `data`
+## Panels
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `load_every` | Seconds between two readings of processor and memory load (0.5 to 60). | 2 |
+| `content` | The parts in it. | empty |
+| `place` | "top", "bottom", "left", "right", "center", a corner such as "top left", "mouse", "free", or "beside bar.clock" for a place next to a panel or a part in it. | "center" |
+| `x`, `y` | With "free": where it is. Otherwise: how far it is moved from its place. | 0 |
+| `width`, `height` | A number, "fit" for the size of the content, or "fill" for all there is. | "fit" |
+| `margin` | Space to the screen edge, or to what it is beside. | 8 |
+| `padding` | Space inside. One number, two (above and below, left and right) or four (clockwise from the top). | 12 |
+| `gap` | Space between the parts. | 10 |
+| `direction` | "row", "column", "grid" or "stack". | "row" at the top or bottom edge, else "column" |
+| `columns` | How many columns a grid has. | as square as it gets |
+| `layer` | "desktop" below all windows, "normal" among them, "top" above them. | "top" |
+| `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
+| `open` | false starts with the panel closed. | true |
+| `drag` | true lets the mouse move it. Needs "free". | false |
+| `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
+| `reserve` | true keeps room at the edge, so windows do not go under it. Only while Reshell hides the taskbar. | false |
+| `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
+| `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
+| `clip` | false lets parts stick out of the panel. | true |
+| `text_color` | Colour of the text in it. | "#f4f4f6" |
+| `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
 
-Only what the skin shows is read. Without a meter or `{cpu}` or `{memory}`, load is not read at all.
+A panel has a dark see-through `background` and a `radius` of 14 unless you say otherwise.
 
-## What is on the bar: `items`
+## Settings that all parts have
 
-Each item starts with a line `[[items]]` and needs a `type`. Items appear in the order of the file, from
-left to right or from top to bottom. A bar can have up to 64.
+They also count for panels, except `align` and `near`.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `type` | What it is, see below. A part with only `text` needs none. | "text" |
+| `width`, `height` | A number, "fit" or "fill". | "fit" |
+| `x`, `y` | Moves it without making room. | 0 |
+| `scale` | Size from its middle, 0 to 10. | 1 |
+| `rotate` | Degrees, clockwise. | 0 |
+| `opacity` | 0 to 1. | 1 |
+| `radius` | Roundness of the corners. | 0 |
+| `background` | One colour, or two for top and bottom: `["#223", "#112"]`. | none |
+| `border`, `border_width` | Colour and thickness of the outline. | none, 1 |
+| `padding` | Space inside. | 0 |
+| `align` | Its place across the row or column, or in the stack: "left", "center", "right", "top", "bottom", a corner, "start", "end" or "fill". | "center" |
+| `label` | What a screen reader says. | its text |
+| `move`, `delay` | How it moves, see below. | |
+| `near` | Grows as the mouse comes closer: `{ reach = 120, zoom = 1.5 }`. `reach` is how far away it feels the mouse, `zoom` how large it gets. | none |
+
+`x`, `y`, `width`, `height`, `scale`, `rotate`, `opacity`, `radius`, `shadow` and colours also take a live value:
+`rotate = "{my.angle}"`.
+
+## Kinds of parts: `type`
+
+### Text: `"text"`
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `text` | What to show. `\n` starts a new line. Can contain live values. | required |
+| `text_size` | 6 to 400. | 13 |
+| `text_weight` | 100 to 900. 400 is normal, 700 bold. | 400 |
+| `color` | Colour of the text. | the panel's `text_color` |
+| `text_align` | "left", "center" or "right". | "center" |
+| `wrap` | true breaks long text into lines. | true in a column |
+| `shrink` | true shortens the text when a list runs out of room. | false |
+
+`text_size`, `text_weight` and `color` on a holder count for everything in it.
+
+### Holders: `"row"`, `"column"`, `"grid"`, `"stack"`
+
+They hold other parts in `content`: beside each other, below each other, in a grid, or on top of each other.
+`gap` is the space between them (default 6), `columns` belongs to a grid, and `stagger` lets them move one after
+the other.
+
+### List: `"list"`
+
+One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `type` | "text", "meter", "apps", "line" or "space". |
-| `id` | A name of your own. Optional. Give one to each of two similar items that you swap, and they glide past each other instead of changing their content. |
+| `of` | "apps" for the open windows, or a list of your own such as "my.notes". |
+| `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
+| `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
+| `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
-### `type = "text"`
+A window has `item.title`, `item.minimised` and `item.active`. An entry of your own has the fields the script gives
+it, or `item.text` when you write the list in `[my]`. With a field `id` an entry glides when the order changes.
+
+### Icon: `"icon"`
+
+Write `of = "item"` for the icon of the window in a list. Or give `symbol` a character of the Windows icon font by its
+code, such as "E713". `size` sets width and height together, `color` the colour of a symbol. Default size: 24, a
+symbol 16.
+
+### Picture: `"image"`
+
+`file` is a .png or .jpg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
+
+### Shape: `"shape"`
+
+`shape` is "box", "circle" or "figure". A figure has `points`, such as [[0, 0], [20, 0], [10, 15]]. It is filled with
+`background`, or drawn as a line when `line` gives its thickness. `size` sets width and height together.
+
+### Meter: `"meter"`
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `text` | What to show. Can contain live values, see below. `\n` starts a new line. | required |
-| `min_width` | Least width (0 to 4000). Stops the bar changing size with the text. | 0 |
-| `align` | "start", "center" or "end" within that width. | "center" |
-
-### `type = "meter"`
-
-| Setting | Meaning | Default |
-|---|---|---|
-| `value` | "cpu" or "memory". | "cpu" |
+| `value` | "cpu", "memory", or a value of your own from 0 to 1. | required |
 | `shape` | "bar" or "ring". | "bar" |
-| `label` | Text before the meter. Can contain live values. | none |
-| `label_width` | Least width of the label (0 to 1000). | 0 |
-| `length` | Length of a bar or diameter of a ring (4 to 1000). | 48, ring 20 |
-| `thickness` | Thickness of the bar or the ring's line (1 to 200). | 4, ring 3 |
-| `fill` | Colour of the used part. | "#7aa2f7" |
-| `track` | Colour of the rest. | "#ffffff24" |
+| `fill` | Colour of the used part. `background` is the rest. | "#7aa2f7" |
+| `thickness` | Of the line of a ring. | 3 |
 
-### `type = "apps"`
+A bar is 48 by 4 and a ring 20 by 20 unless you give a size.
 
-One button for each open window on the current desktop. Click a button to bring the window to the front.
-Click it again to minimise the window. A bar can have one apps item.
+### Slider: `"slider"`
+
+`value = "my.volume"` is the value it sets, 0 to 1. `knob` is the size of the button (default 16), `fill` its
+colour. It takes all the width there is. The mouse wheel moves it as well.
+
+### Text field: `"field"`
+
+`value = "my.name"` is the text that is typed. `placeholder` is a faint hint while it is empty. Click it to
+type. Esc leaves it. Enter does `on.enter`, or leaves when there is none. Text settings work as for text.
+
+### Room: `"space"`
+
+`size` is a number, or "flex" for all the room that is left. A flex space on both sides puts a part in the middle.
+
+## States: `when`
+
+```toml
+[panel.bar]
+content = ["cpu"]
+
+[part.cpu]
+text = "{cpu}%"
+
+[part.cpu.when.hover]
+scale = 1.1
+
+[part.cpu.when."cpu > 80 and not hover"]
+color = "#ff7a90"
+```
+
+- Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus`, `first` and `last` in a list.
+- Your own: any other name, switched by an action or a script.
+- `today.open` looks at another panel, `app.hover` at a part around this one.
+- Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
+  and brackets. Put anything with more than a name in quotes.
+- When two apply, the later one in the file wins.
+- `when.closed` of a panel is where it comes from as it opens, and where it goes as it closes.
+- `new` is where a part comes from as it appears, `gone` where it goes as it leaves: `[part.app.when.new]`.
+
+`glide` on a panel, holder or list is one highlight that travels to the child for which the condition holds:
+`[part.apps.glide.hover]`. It takes `background`, `border`, `border_width`, `radius`, `opacity` and `move`.
+
+## Movement
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `icon_size` | Size of the icons (8 to 256). | 24 |
-| `padding` | Space around the icon inside a button (0 to 100). | 6 |
-| `gap` | Space between buttons (0 to 100). | 2 |
-| `radius` | Roundness of the highlight (0 to 200). | 8 |
-| `labels` | true shows window titles. Not on a side bar. | false |
-| `label_width` | Width of a title (20 to 1000). Shrinks when many windows are open. | 120 |
-| `hover` | Colour of the highlight under the pointer. | "#ffffff1a" |
-| `active` | Colour of the highlight behind the window in use. | "#ffffff24" |
-| `indicator` | Colour of the small line under the window in use. "none" hides it. | "#7aa2f7" |
-| `minimised_opacity` | How visible a minimised window's button is (0.05 to 1). | 0.5 |
+| `move` | A name from `[springs]`, a spring such as `{ speed = 20, damping = 0.5 }`, or "none". | a gentle one |
+| `speed` | 1 to 200. 5 is slow, 40 very quick. | 18 |
+| `damping` | 0.1 to 4. Below 1 it bounces, 1 stops cleanly, above 1 it creeps in. | 1 |
+| `delay` | Milliseconds to wait before it sets out. | 0 |
+| `stagger` | On a holder: milliseconds between one child and the next. | 0 |
 
-When there is no room for every window, titles go first, then the last buttons are replaced by a count
-such as "+3".
+A `move` in a state counts for the way into that state. If animation effects are off in Windows Settings,
+everything moves at once.
 
-### `type = "line"`
+## Triggers: `on`
 
-| Setting | Meaning | Default |
-|---|---|---|
-| `length` | Length of the line, across the bar (1 to 400). | 18 |
-| `thickness` | Thickness of the line (0.5 to 40). | 1 |
-| `color` | Its colour. | "#ffffff29" |
+```toml
+[permissions]
+programs = ["notepad"]
 
-### `type = "space"`
+[panel.bar]
+content = ["button"]
+on.timer = { every = 60, do = "flip blink" }
 
-| Setting | Meaning | Default |
-|---|---|---|
-| `size` | A number (0 to 4000), or "flex" to take all the room that is left. | "flex" |
+[part.button]
+text = "Notes"
+on.click = ["set busy", "start notepad", "wait 500", "clear busy"]
+on.change = { of = "cpu", do = "flip blink" }
 
-"flex" needs a bar that is longer than its content, so use it with `length = "fill"` or a number. A flex
-space on both sides of an item puts it in the middle.
+[part.button.when.busy]
+opacity = 0.5
+```
 
-## Live values in text
+| Trigger | When |
+|---|---|
+| `click`, `right_click` | The mouse clicks it. Shift and right click always opens Reshell's own menu. |
+| `scroll_up`, `scroll_down` | The mouse wheel turns on it. |
+| `hover`, `leave` | The mouse comes and goes. |
+| `timer` | Again and again: `every` is the number of seconds (at least 0.1), `do` the action. Only while it can be seen. |
+| `change` | The value in `of` is different: `do` is the action. |
+| `open`, `close` | Panel only: it opens or closes. |
+| `click_outside` | Panel only: a click somewhere else while it is open. |
+| `drag`, `drop`, `wall` | Panel only: it is picked up, let go, or hits the edge of the screen in flight. |
+| `slide` | Slider only: its value changes. |
+| `enter` | Field only: the Enter key. |
+
+An action is one of these. A list of them is done one after the other.
+
+| Action | Does |
+|---|---|
+| `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
+| `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
+| `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
+| `"start notepad"` | Starts a program from `programs`. |
+| `"run add"` | Calls this function of the panel's script. |
+| `"wait 300"` | Waits so many milliseconds. |
+
+The first time a skin wants to start a program, Reshell asks you once for the whole list. Another list means
+another question. To change your answer, use the menu: Shift and right-click a panel.
+
+## Live values
 
 | Write | Shows |
 |---|---|
-| `{cpu}` | Processor load in per cent |
-| `{memory}` | Memory in use in per cent |
+| `{cpu}`, `{memory}` | Processor load and memory in use, in per cent |
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
 | `{time:HH:mm}` | The time or date in a format of your choice |
+| `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |
+| `{apps}` | How many windows are open |
+| `{item.title}`, `{my.size}`, `{more}` | The entry of a list, a value of your own, entries that do not fit |
 
 Time codes: `HH` `H` 24-hour, `hh` `h` 12-hour with `tt` for AM or PM, `mm` minutes, `ss` seconds,
 `dddd` Saturday, `ddd` Sat, `dd` `d` day, `MMMM` December, `MMM` Dec, `MM` `M` month, `yyyy` `yy` year.
-Put words inside a time in single quotes: `{time:'week of' d MMM}`. Showing seconds makes the bar repaint
-every second instead of every minute.
+Put words inside a time in single quotes: `{time:'week of' d MMM}`. Write `{{` or `}}` to show a brace.
 
-Write `{{` or `}}` to show a brace.
+Only what the skin shows is read. Showing seconds costs a little work every second instead of every minute.
+
+## What a skin cannot do
+
+It cannot hide the Windows taskbar, take over keys, start programs you did not allow, or read your files.
+Hiding the taskbar is in Reshell's own menu.

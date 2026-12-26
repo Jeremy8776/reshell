@@ -256,9 +256,11 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_CAPTURECHANGED => say(Mouse::Cancel),
             WM_RBUTTONUP => say(Mouse::Right { shift: wp.0 & MK_SHIFT.0 as usize != 0 }),
             WM_MOUSEWHEEL => say(Mouse::Wheel { up: (wp.0 >> 16) as i16 > 0 }),
-            WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),
+            WM_CHAR => post(Event::Typed(wp.0 as u16)),
             WM_KEYDOWN => {
-                post(Event::Key { window, key: wp.0 as u16, shift: held(VK_SHIFT), ctrl: held(VK_CONTROL) })
+                // AltGr is both, and types a letter.
+                let ctrl = held(VK_CONTROL) && !held(VK_MENU);
+                post(Event::Key { key: wp.0 as u16, shift: held(VK_SHIFT), ctrl })
             }
             WM_KILLFOCUS => post(Event::Blur(window)),
             WM_DPICHANGED => post(Event::Settings),

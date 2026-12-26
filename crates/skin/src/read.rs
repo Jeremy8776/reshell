@@ -231,8 +231,12 @@ fn read_programs(s: &Section) -> Vec<String> {
     }
     for (p, at) in &all {
         let odd = |c: char| c.is_control() || (!c.is_ascii() && !c.is_alphanumeric()) || c == '"';
-        if p.trim() != *p || p.is_empty() || p.len() > 200 || p.contains(odd) {
-            s.rd.report(*at, "a program must be a plain name or path of at most 200 characters");
+        let far = p.starts_with("\\\\") || p.starts_with("//");
+        if p.trim() != *p || p.is_empty() || p.len() > 200 || p.contains(odd) || far {
+            s.rd.report(
+                *at,
+                "a program must be a plain name or path on this computer, of at most 200 characters",
+            );
         }
     }
     all.into_iter().map(|p| p.0.to_string()).collect()

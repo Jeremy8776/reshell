@@ -173,7 +173,11 @@ fn make(new: &Node, nums: &Numbers, c: &Ctx) -> Result<Shown> {
                 let geo = comp.CreatePathGeometry()?;
                 geo.SetPath(&figure::path(&c.gfx.factory, &px, *line <= 0.0)?)?;
                 let shape = comp.CreateSpriteShapeWithGeometry(&geo)?;
-                if *line > 0.0 { shape.SetStrokeBrush(&ink()?)? } else { shape.SetFillBrush(&ink()?)? }
+                if *line > 0.0 {
+                    shape.SetStrokeBrush(&ink()?)?
+                } else {
+                    shape.SetFillBrush(&ink()?)?
+                }
                 shape
             } else {
                 let Art::Ring { width, .. } = new.art else { unreachable!("one of the two") };

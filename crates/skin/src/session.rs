@@ -2,7 +2,7 @@
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
 use crate::scene::within;
-use crate::skin::{Action, Skin, Switch, Trigger};
+use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
 use crate::value::{Record, Val};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -113,6 +113,28 @@ impl Session {
         }
         self.waiting.clear();
         self.effects.clear();
+    }
+
+    /// No state of this panel or its parts is on any more.
+    pub fn forget_states(&mut self, panel: &str) {
+        let its = |key: &str| key == panel || key.strip_prefix(panel).is_some_and(|r| r.starts_with('@'));
+        self.states.retain(|(owner, _)| !its(owner));
+    }
+
+    /// The entry of a list of the skin's own that the part with this key belongs to.
+    pub fn entry(&self, skin: &Skin, key: &str) -> Option<&Record> {
+        let mut holder = "";
+        for piece in key.split('/') {
+            let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
+            if let (Some(Kind::List { of: Source::My(name), .. }), Some((_, id))) =
+                (list, piece.split_once(':'))
+            {
+                let all = self.list(name);
+                return entry_ids(all).iter().position(|i| i == id).map(|i| &all[i]);
+            }
+            holder = piece;
+        }
+        None
     }
 
     /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.
@@ -230,6 +252,19 @@ impl Switch {
             Switch::Flip => !was,
         }
     }
+}
+
+/// What tells the entries of a list apart. An `id` of its own lets an entry glide when the order changes.
+pub fn entry_ids(all: &[Record]) -> Vec<String> {
+    let mut used = BTreeSet::new();
+    let ids = all.iter().enumerate().map(|(i, r)| {
+        let id = match r.get("id") {
+            Some(v @ (Val::Num(_) | Val::Text(_))) => v.show().replace(['/', ':', '#'], "_"),
+            _ => format!("n{i}"),
+        };
+        if used.insert(id.clone()) { id } else { format!("{id}_{i}") }
+    });
+    ids.collect()
 }
 
 /// The name of the part in one piece of a key: `app` in `app:17` and in `app#2`.

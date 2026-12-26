@@ -15,14 +15,16 @@ fn says(src: &str, what: &str) {
     assert!(m.contains(what), "{src}\nsays: {m}");
 }
 
-const BAR: &str = include_str!("../../../docs/panel-examples/1-bar/skin.toml");
-const BUBBLE: &str = include_str!("../../../docs/panel-examples/2-bubble/skin.toml");
-const TOSS: &str = include_str!("../../../docs/panel-examples/3-toss/skin.toml");
+const BAR: &str = include_str!("../../../skins/starter/skin.toml");
+const BUBBLE: &str = include_str!("../../../skins/bubble/skin.toml");
+const TOSS: &str = include_str!("../../../skins/toss/skin.toml");
+const DOCK: &str = include_str!("../../../skins/dock/skin.toml");
+const NOTES: &str = include_str!("../../../skins/notes/skin.toml");
 
 #[test]
 fn the_examples_are_valid() {
     let s = parse(BAR).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!((s.name.as_str(), s.panels.len()), ("Bar", 1));
+    assert_eq!((s.name.as_str(), s.panels.len()), ("Starter", 1));
     assert!(s.panels[0].reserve);
     assert_eq!(s.needs(), Needs { clock: Some(ClockStep::Minute), cpu: true, memory: true });
     let s = parse(BUBBLE).unwrap_or_else(|e| panic!("{e}"));
@@ -32,6 +34,9 @@ fn the_examples_are_valid() {
     assert_eq!(ball.throw, Some(Throw { friction: 1.6, bounce: 0.7 }));
     assert_eq!((ball.layer, ball.script.as_deref()), (Layer::Desktop, Some("toss.luau")));
     assert_eq!(s.needs(), Needs::default());
+    for t in [DOCK, NOTES] {
+        parse(t).unwrap_or_else(|e| panic!("{e}"));
+    }
 }
 
 #[test]
@@ -116,9 +121,17 @@ fn programs_need_permission() {
     says("[panel.a]\non.click='start notepad'\n", "permissions");
     let s = parse("[permissions]\nprograms=['notepad']\n[panel.a]\non.click='start notepad'\n").unwrap();
     assert_eq!(s.programs, ["notepad"]);
-    for odd in ["", " x", "a\\nb", "\\u202e", "a\\\"b"] {
+    for odd in ["", " x", "a\\nb", "\\u202e", "a\\\"b", "\\\\\\\\pc\\\\x.exe"] {
         says(&format!("[permissions]\nprograms=[\"{odd}\"]\n"), "plain name");
     }
+}
+
+#[test]
+fn a_panel_needs_a_script_of_its_own_to_run_anything() {
+    let two = "[panel.a]\nscript='a.luau'\n[panel.b]\ncontent=['c']\n[part.c]\ntext='x'\non.click='run f'\n";
+    says(two, "[panel.b]");
+    let s = parse(&two.replace("[panel.b]\n", "[panel.b]\nscript='a.luau'\n")).unwrap();
+    assert_eq!((s.runs(0).len(), s.runs(1).into_iter().collect::<Vec<_>>()), (0, vec!["f"]));
 }
 
 #[test]
@@ -226,4 +239,22 @@ fn a_bad_script_is_refused_like_a_bad_skin() {
     assert!(live.problems().unwrap().to_string().starts_with("s.luau, line 3"));
     assert_eq!(live.scripts()["s.luau"], "good");
     assert_eq!(live.offer(with(Some("better")), &check), Change::Skin);
+}
+
+const GUIDE: &str = include_str!("../../../docs/SKIN-SETTINGS.md");
+
+#[test]
+fn the_guide_explains_every_setting() {
+    let missing: Vec<_> =
+        known_settings().into_iter().filter(|(_, k)| !GUIDE.contains(&format!("`{k}`"))).collect();
+    assert!(missing.is_empty(), "not in docs/SKIN-SETTINGS.md: {missing:?}");
+}
+
+#[test]
+fn the_examples_in_the_guide_work() {
+    let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
+    assert_eq!(all.len(), 3);
+    for t in all {
+        parse(t).unwrap_or_else(|e| panic!("{e}\n{t}"));
+    }
 }

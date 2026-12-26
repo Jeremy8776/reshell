@@ -197,10 +197,7 @@ impl Numbers {
     }
     /// Whether it still flies.
     pub fn flying(&self, now: Instant) -> bool {
-        [N::Dx, N::Dy]
-            .iter()
-            .zip(self.flying)
-            .any(|(n, f)| f && self.tracks[*n as usize].done(now).is_some())
+        [N::Dx, N::Dy].iter().zip(self.flying).any(|(n, f)| f && self.tracks[*n as usize].done(now).is_some())
     }
 
     /// Let a property of a visual, a shape or a brush follow a formula in which `p` holds the numbers.

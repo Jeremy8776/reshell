@@ -108,19 +108,20 @@ fn nesting(rd: &Reader, skin: &Skin, seen: &Seen) -> bool {
     good
 }
 
-/// Whether a part with this name can be in a panel.
-fn holds(skin: &Skin, panel: usize, name: &str) -> bool {
+/// All parts that can be in a panel, in any state.
+pub fn parts_of(skin: &Skin, panel: usize) -> BTreeSet<usize> {
     let mut todo: Vec<usize> = panel_content(&skin.panels[panel]).collect();
     let mut been = BTreeSet::new();
     while let Some(i) = todo.pop() {
-        if skin.parts[i].name == name {
-            return true;
-        }
         if been.insert(i) {
             todo.extend(inside(skin, i));
         }
     }
-    false
+    been
+}
+
+fn holds(skin: &Skin, panel: usize, name: &str) -> bool {
+    parts_of(skin, panel).into_iter().any(|i| skin.parts[i].name == name)
 }
 
 fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
@@ -260,6 +261,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
             }
             _ => {}
+        }
+    }
+    for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
+        if let Some(f) = skin.runs(i).first().filter(|_| scripts && p.script.is_none()) {
+            let what = format!("\"run {f}\" is used in [panel.{}], which has no script = of its own", p.name);
+            rd.report(*at, what);
         }
     }
 }

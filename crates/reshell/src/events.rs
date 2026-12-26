@@ -60,15 +60,11 @@ pub enum Event {
     },
     /// The keyboard, while someone types in a text field.
     Key {
-        window: isize,
         key: u16,
         shift: bool,
         ctrl: bool,
     },
-    Typed {
-        window: isize,
-        char: u16,
-    },
+    Typed(u16),
     /// The keyboard went somewhere else.
     Blur(isize),
     /// A screen reader uses the part with this key.

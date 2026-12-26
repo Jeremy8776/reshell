@@ -1,9 +1,9 @@
 //! The message that a skin could not be used. It belongs to the program: no skin can restyle, move or
 //! hide it, so it stays readable whatever the skin does.
-use crate::view::attach;
 use crate::screens::Screen;
+use crate::view::attach;
 use crate::window::{self, Window};
-use reshell_skin::{Layer as Pile, Problems, Rect, rect};
+use reshell_skin::{Layer as Pile, Problem, Problems, Rect, rect};
 use smooth_compose::{Align, Gfx, Layer, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use std::rc::Rc;
@@ -37,11 +37,11 @@ impl Message {
         }
     }
     /// A script that was stopped. The rest goes on.
-    pub fn stopped(file: &str, panel: &str, p: &Problems) -> Message {
+    pub fn stopped(panel: &str, p: &Problem) -> Message {
         Message {
             title: format!("The script of \"{panel}\" was stopped"),
-            help: format!("The panel keeps its last content, all others go on. Change {file} and save:"),
-            lines: p.0.iter().take(MOST).map(|p| p.to_string()).collect(),
+            help: format!("The panel keeps its last content, all others go on. Change {} and save:", p.file),
+            lines: vec![p.to_string()],
         }
     }
     pub fn font_missing(file: &str, font: &str) -> Message {

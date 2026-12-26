@@ -7,6 +7,7 @@ mod app;
 mod apps;
 mod args;
 mod clicks;
+mod clipboard;
 mod draw;
 mod events;
 mod hand;
@@ -15,7 +16,9 @@ mod load;
 mod menu;
 mod notice;
 mod paint;
+mod permit;
 mod screens;
+mod scripts;
 mod settings;
 mod show;
 mod strip;
@@ -66,8 +69,12 @@ fn main() -> ExitCode {
 
 fn check(file: PathBuf) -> Result<(), String> {
     let mut live = reshell_skin::LiveSkin::new(reshell_skin::parse("").map_err(|e| e.to_string())?);
-    live.offer(watch::folder(&file), &|_, _| Ok(()));
-    match live.problems() {
+    live.offer(watch::folder(&file), &reshell_script::check);
+    let tried = match live.problems() {
+        None => scripts::try_out(live.skin(), live.scripts()),
+        Some(p) => Some(p.clone()),
+    };
+    match tried {
         Some(p) => Err(format!("{}\n{p}", file.display())),
         None => {
             println!("{}\nNo mistakes. The skin is called \"{}\".", file.display(), live.skin().name);
@@ -80,6 +87,9 @@ fn show(file: PathBuf) -> Result<(), String> {
     let _one = only_one()?;
     let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
     println!("Showing {}\nShift and right-click a panel to quit, or press Ctrl+C here.", file.display());
+    // Programs that a skin starts are not looked for in the folder Reshell was started from.
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let _ = home.map(std::env::set_current_dir);
     run(file, fallback).map_err(|e| format!("Reshell stopped: {e}"))
 }
 

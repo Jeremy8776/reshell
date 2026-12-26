@@ -27,6 +27,10 @@ impl App {
             self.build()?;
             self.hover_again();
             self.follow_triggers();
+            self.follow_text();
+        }
+        if std::mem::take(&mut self.scripts.news) {
+            self.tell()?;
         }
         self.schedule()
     }
@@ -55,7 +59,8 @@ impl App {
                 || wanted.contains(&(*p, *id))
             {
                 wanted.insert((*p, *id));
-                let props = std::iter::once(&skin.panels[*p].base).chain(skin.panels[*p].when.iter().map(|w| &w.1));
+                let props =
+                    std::iter::once(&skin.panels[*p].base).chain(skin.panels[*p].when.iter().map(|w| &w.1));
                 wanted.extend(props.filter_map(|p| match p.place {
                     Some(Place::Beside { panel, .. }) => Some((panel, *id)),
                     _ => None,
@@ -63,8 +68,7 @@ impl App {
             }
         }
 
-        let world =
-            World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+        let world = World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
         let fonts = Fonts(&self.gfx);
         let mut done: BTreeMap<isize, Vec<Scene>> = BTreeMap::new();
         for (p, id) in places {
@@ -74,9 +78,8 @@ impl App {
             }
             let others = done.entry(id).or_default();
             let area = Area { id, size: screen.area() };
-            let make = |session: &Session| {
-                Stage { skin, session, world: &world, m: &fonts }.build(p, area, others)
-            };
+            let make =
+                |session: &Session| Stage { skin, session, world: &world, m: &fonts }.build(p, area, others);
             let scene = make(&self.session);
             let key = key(p, id);
             if scene.open || shown(&self.views, &key) {
@@ -159,7 +162,8 @@ impl App {
     }
 
     fn keep_room(&mut self) -> Result<()> {
-        if !self.takeover.on() || self.live.skin().panels.iter().all(|p| !p.reserve) && self.reserved.is_empty()
+        if !self.takeover.on()
+            || self.live.skin().panels.iter().all(|p| !p.reserve) && self.reserved.is_empty()
         {
             return Ok(());
         }
@@ -208,12 +212,18 @@ impl App {
         if self.notice.as_ref().is_some_and(|n| n.0 == message) && !self.starting {
             return Ok(());
         }
+        // A stopped script is told beside its panel, everything else beside the bar.
+        let stopped = self.live.problems().is_none().then(|| self.scripts.stopped.first()).flatten();
+        let its = |v: &&View| stopped.is_some_and(|s| self.live.skin().panels[v.panel].name == s.0);
         let at_edge = |v: &&View| edge(self.live.skin(), v).is_some() && v.scene.is_some() && v.shown();
         let mut bars: Vec<&View> = self.views.iter().filter(at_edge).collect();
         bars.sort_by_key(|v| !v.screen.primary);
+        let theirs = self.views.iter().find(|v| its(v) && v.shown() && v.scene.is_some());
+        let near = theirs.or(bars.first().copied());
         let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
-        let Some(screen) = bars.first().map(|b| b.screen).or(main) else { return Ok(()) };
-        let beside = bars.first().and_then(|b| b.scene.as_ref()).map(|s| s.body.rect);
+        let Some(screen) = near.map(|b| b.screen).or(main) else { return Ok(()) };
+        let beside =
+            near.and_then(|b| b.scene.as_ref()).map(|s| s.body.rect.offset(s.body.look.x, s.body.look.y));
         // Readable whatever font the skin has chosen.
         self.gfx.shared.set_family("");
         let done = match self.notice.take() {
@@ -227,8 +237,10 @@ impl App {
 
     fn message(&self) -> Option<Message> {
         let font = &self.live.skin().font;
+        let stopped = self.scripts.stopped.first();
         match self.live.problems() {
             Some(p) => Some(Message::refused(&self.file_name, p, self.ever)),
+            None if stopped.is_some() => stopped.map(|(panel, p)| Message::stopped(panel, p)),
             None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
                 Some(Message::font_missing(&self.file_name, font))
             }

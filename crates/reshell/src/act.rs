@@ -2,14 +2,16 @@
 //! Everything that waits for a time shares one timer, and without anything to wait for there is none.
 use crate::app::{App, WAKE};
 use crate::apps;
-use reshell_skin::{
-    Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within,
-};
+use crate::menu;
+use reshell_skin::{Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, WindowFromPoint};
 use windows::core::Result;
+
+/// Calls of scripts that follow from each other without a pause. More than this go round in a circle.
+const MOST_CALLS: usize = 100;
 
 /// Triggers that no message from Windows sets off.
 #[derive(Default)]
@@ -62,12 +64,32 @@ impl App {
         self.effects_now();
     }
 
-    fn effects_now(&mut self) {
-        for e in self.session.effects() {
-            match e {
-                Effect::SwitchWindow(id) => apps::toggle(id as isize),
-                Effect::Start(_) | Effect::Run(..) => {}
+    /// Do what reaches beyond the skin. Scripts are called here, and what they do can call others.
+    pub fn effects_now(&mut self) {
+        let mut left = MOST_CALLS;
+        loop {
+            let all = self.session.effects();
+            if all.is_empty() {
+                return;
             }
+            for e in all {
+                match e {
+                    Effect::SwitchWindow(id) => apps::toggle(id as isize),
+                    Effect::Start(program) => self.start(&program),
+                    Effect::Run(_, who) if left == 0 => self.goes_round(&who),
+                    Effect::Run(function, who) => {
+                        left -= 1;
+                        self.call(&function, who);
+                    }
+                }
+            }
+        }
+    }
+
+    fn start(&mut self, program: &str) {
+        let skin = self.live.skin();
+        if let Err(e) = self.permits.start(self.control.0, &skin.name, &skin.programs, program) {
+            menu::tell(self.control.0, &e);
         }
     }
 
@@ -119,8 +141,7 @@ impl App {
             return;
         }
         let now = Instant::now();
-        let world =
-            World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+        let world = World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
         let (mut timers, mut values, mut news) = (BTreeMap::new(), BTreeMap::new(), vec![]);
         for v in self.views.iter().filter(|v| v.shown() && !v.covered()) {
             let Some(s) = v.scene.as_ref().filter(|s| s.open) else { continue };
@@ -177,6 +198,7 @@ impl App {
         for (_, key, e) in hits {
             self.fire(&key, Trigger::Wall, e);
         }
+        self.wake_scripts();
         Ok(())
     }
 
@@ -188,8 +210,7 @@ impl App {
         let Some((every, todo)) = on.timer.clone() else { return };
         // From now, so that sleeping for an hour does not make up for a thousand times.
         self.clock.timers.insert(key.into(), now + Duration::from_secs_f32(every));
-        let who =
-            Who { panel: s.panel, screen: s.screen, key: key.into(), app: n.app, event: Record::new() };
+        let who = Who { panel: s.panel, screen: s.screen, key: key.into(), app: n.app, event: Record::new() };
         self.run(&todo, &who);
     }
 
@@ -197,6 +218,7 @@ impl App {
     pub fn schedule(&mut self) -> Result<()> {
         let now = Instant::now();
         let mut next: Vec<Instant> = self.session.next().into_iter().collect();
+        next.extend(self.scripts.next());
         next.extend(self.clock.timers.values().min());
         next.extend(self.clock.walls.iter().map(|w| w.0).min());
         for v in &mut self.views {

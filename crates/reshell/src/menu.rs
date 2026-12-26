@@ -8,15 +8,21 @@ use windows::core::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
     Edit,
+    /// Ask again whether the skin may start programs.
+    Programs,
     HideTaskbar(bool),
     Quit,
 }
 
-/// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment. `owner` must be one of our windows.
-pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
+/// Waits for an answer. `hiding` says whether the taskbar is hidden at the
+/// moment, `programs` whether the skin wants to start any. `owner` must be one of our windows.
+pub fn ask(owner: HWND, hiding: bool, programs: bool) -> Option<Choice> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         let _ = AppendMenuW(menu, MF_STRING, 1, w!("&Edit this skin"));
+        if programs {
+            let _ = AppendMenuW(menu, MF_STRING, 4, w!("&Programs this skin may start..."));
+        }
         let taskbar = if hiding { w!("Show the &Windows taskbar") } else { w!("Hide the &Windows taskbar") };
         let _ = AppendMenuW(menu, MF_STRING, 3, taskbar);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
@@ -35,6 +41,7 @@ pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
         match chosen.0 {
             1 => Some(Choice::Edit),
             2 => Some(Choice::Quit),
+            4 => Some(Choice::Programs),
             3 => Some(Choice::HideTaskbar(!hiding)),
             _ => None,
         }

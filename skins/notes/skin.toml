@@ -1,0 +1,118 @@
+# Notes: write a line and press Enter, and it falls into the list. Click a note and it drops out.
+# Shows: a list of your own, parts that come and go, a text field, and a script that keeps the list.
+# The notes stay as long as Reshell runs. A script cannot write files.
+
+format = 2
+name = "Notes"
+
+[colors]
+paper = "#fff8e7f5"
+card = "#ffffff"
+ink = "#33302a"
+quiet = "#33302a99"
+warm = "#ff9f6b"
+line = "#33302a1f"
+
+[springs]
+fall = { speed = 11, damping = 0.45 }       # lands and bounces
+drop = { speed = 8, damping = 1 }
+move_up = { speed = 14, damping = 0.7 }
+
+[panel.notes]
+place = "free"
+x = 80
+y = 120
+drag = true
+layer = "desktop"
+width = 280
+padding = 16
+gap = 12
+radius = 22
+background = "paper"
+backdrop = "none"
+shadow = 0.5
+text_color = "ink"
+clip = false                                # notes may fly in from outside
+script = "notes.luau"
+content = ["top", "write", "list"]
+
+[part.top]
+type = "row"
+width = "fill"
+content = ["title", "room", "shuffle"]
+[part.title]
+text = "Notes"
+text_size = 18
+text_weight = 700
+[part.room]
+type = "space"
+size = "flex"
+
+[part.shuffle]
+text = "Shuffle"
+padding = [4, 10]
+radius = 10
+background = "line"
+on.click = "run shuffle"
+[part.shuffle.when.hover]
+background = "warm"
+[part.shuffle.when.pressed]
+scale = 0.9
+
+[part.write]
+type = "field"
+value = "my.line"
+placeholder = "Write something, then Enter"
+width = "fill"
+height = 34
+padding = [0, 12]
+radius = 12
+background = "card"
+border = "line"
+on.enter = "run add"
+[part.write.when.focus]
+border = "warm"
+
+[part.list]
+type = "list"
+of = "my.notes"                             # the script fills this list
+each = "note"                               # one copy of [part.note] for every entry
+gap = 6
+stagger = 60                                # one after the other when several move
+width = "fill"
+
+[part.note]
+type = "row"
+width = "fill"
+padding = [8, 12]
+gap = 10
+radius = 12
+background = "card"
+move = "move_up"
+content = ["dot", "words"]
+label = "{item.text}. Click to remove"
+on.click = "run remove"
+[part.note.when.hover]
+x = 6
+[part.note.when.new]                        # comes from above, a little crooked
+y = -220
+rotate = -8
+opacity = 0
+move = "fall"
+[part.note.when.gone]                       # and drops out at the bottom
+y = 260
+rotate = 14
+opacity = 0
+move = "drop"
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 8
+background = "warm"
+
+[part.words]
+text = "{item.text}"
+wrap = true
+width = "fill"
+text_align = "left"

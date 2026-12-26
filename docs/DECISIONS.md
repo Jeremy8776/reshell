@@ -1,22 +1,23 @@
 # Technical decisions
 
-Choices made while building steps 1 and 2 on 26/12/2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
+Choices made while building steps 1 to 3 in December 2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
 
 ## Structure
 
 - `crates/skin`: the panel format (step 3): validation, states, actions, layout and movement. No Windows code.
 - Text sizes come in through a trait, so tests need no window.
+- `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
 - `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
 - `crates/reshell`: windows, drawing, system readings and input.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
 
 ## Skin format
 
-- One folder per skin with one `skin.toml`. Order in the file is order on the bar.
+- One folder per skin with one `skin.toml`, and beside it scripts and pictures. The design is in `PANELS.md`.
 - Settings are read by hand from the parsed file, not with derived code. That way every mistake is
   reported at once with its line, and a typo gets a suggestion.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
-- Limits in step 1: one bar per skin, one font per bar, one apps item, one button per window.
+- Limits: 32 panels and 400 parts for each skin, one font for all of it.
 
 ## Live reload
 
@@ -24,25 +25,28 @@ Choices made while building steps 1 and 2 on 26/12/2026. The goal and Jeremy's o
   Rust UI Live. No code was taken: that project checks its file ten times a second, reads JSON with a fixed
   schema and includes a network endpoint, none of which fits here.
 - Windows wakes our thread when the folder changes. The file is read after 60 ms of quiet.
+- A mistake in the grammar of a script refuses the save like a mistake in the skin.
 - The error message is drawn by the program with its own font and colours. A skin cannot hide it.
 - If the file is broken from the start, the starter skin built into the program is shown.
 
 ## Windows side
 
-- Two windows per screen, as proposed in the brief. They cover only a strip along the edge, not the whole
-  screen, to stay out of the way of games. When the edge changes, the bar jumps instead of gliding.
-- The bar keeps to the usable part of the screen, so it never lies over the taskbar. Beside the
-  taskbar it does not reserve room, so maximised windows go under it. In place of the taskbar it does.
+- Two windows for each panel and screen: one shows, one takes the mouse and is cut to the shape of the panel. A panel
+  at an edge has a strip that is large enough for all its states. All others have the usable part of the screen.
+- Panels keep to the usable part of the screen, so they never lie over the taskbar. Beside the
+  taskbar they reserve no room, so maximised windows go under them. In place of the taskbar they do.
+- A click beside an open panel is heard through raw mouse input, only while such a panel is open. It is no hook.
 - News about windows comes from the shell message Windows sends to registered windows, and from
   out-of-process window events. Neither is a hook in other programs. Neither sees keys.
-- The bar hides on a screen whose topmost window fills it. While every bar is hidden, the clock and load
+- Panels hide on a screen whose topmost window fills it. While all are hidden, the clock and load
   readings stop.
 - Load is shown in whole per cent. Smaller changes are not painted.
 - Processor load is busy time as Windows counts it. Task Manager also weighs clock speed, so its number can
   differ.
 - Windows settings for animation effects and transparency are followed.
-- Screen readers get a toolbar with a button for each window. It is made from the same record as painting
-  and clicking.
+- Screen readers get the texts, buttons, sliders and fields of each panel, made from the same tree as painting
+  and clicking. Sliders and fields can be set from there.
+- A text field takes the keyboard only after a click on it, by the ordinary focus of Windows.
 
 ## Hiding the taskbar
 
@@ -80,6 +84,18 @@ window on screen. Then each got scripts made to do harm, with 50 ms and, for Lua
 - Rhai stopped its endless scripts too, but has no limit on total memory.
 - The Luau page warns that a slow function of ours cannot be interrupted, so what we hand to scripts must be quick.
 
+As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of the trial are tests in
+`crates/script/tests/harm.rs`.
+
+- Data goes in as a copy and a list of orders comes out. A script never holds anything of the program.
+- A script that breaks a limit or makes a mistake is stopped until the next save, and nothing of that call counts.
+
+## Programs that a skin starts
+
+- The skin lists them, and Reshell asks once for the whole list, with its own dialog and in its own words.
+- The answer counts for this folder with this list. A changed list means a new question.
+- Programs start without arguments, at most 5 in 10 seconds. A program on another computer is refused.
+
 ## Checked by measurement
 
 - **Spring `Period`.** Smooth's claim holds: it behaves as 1/ω, not as the time of one oscillation. The bar's
@@ -92,4 +108,7 @@ window on screen. Then each got scripts made to do harm, with 50 ms and, for Lua
 
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
-- The bar cannot be reached with the keyboard yet. That needs keys, which come from step 4 on.
+- Panels cannot be reached with the keyboard yet. That needs keys, which come from step 4 on.
+- The place of a dragged widget is forgotten when Reshell restarts.
+- Win+D may cover or hide panels on the desktop layer.
+- `on.change` can watch `item.` values of windows, not those of your own lists.

@@ -197,7 +197,14 @@ impl Nodes<'_, '_> {
                 let r = rect(v * w - d / 2.0, (h - d) / 2.0, d, d);
                 n.kids.push(plain(format!("{}/~knob", k.key), r, look, n.motion));
             }
-            Kind::Field(name) => n.art = self.field(k, name),
+            Kind::Field(name) => {
+                // The hint is fainter than something typed.
+                let hint;
+                (n.art, hint) = self.field(k, name);
+                if hint {
+                    n.look.ink = n.look.ink.alpha(n.look.ink.a * 0.5);
+                }
+            }
             _ => {}
         }
     }
@@ -232,7 +239,8 @@ impl Nodes<'_, '_> {
         })
     }
 
-    fn field(&self, k: &Inst, name: &str) -> Art {
+    /// Also whether it shows the hint, because nothing is typed.
+    fn field(&self, k: &Inst, name: &str) -> (Art, bool) {
         let l = k.letters;
         let focus = self.0.session.focus.as_ref().filter(|f| f.key == k.key);
         let value = k.scope.my.get(name).map(Val::show).unwrap_or_default();
@@ -250,7 +258,8 @@ impl Nodes<'_, '_> {
             caret: None,
             selected: None,
         };
-        if shown.is_empty() {
+        let empty = shown.is_empty();
+        if empty {
             let hint = k.props.placeholder.as_ref().map(|t| t.show(&k.scope)).unwrap_or_default();
             text.lines = vec![(hint, r)];
         }
@@ -268,7 +277,7 @@ impl Nodes<'_, '_> {
                 text.selected = Some(mark(from, wide(f.edit.before(b)) - from));
             }
         }
-        Art::Text(text)
+        (Art::Text(text), empty)
     }
 
     fn says(&self, k: &Inst) -> Option<(Role, String)> {
