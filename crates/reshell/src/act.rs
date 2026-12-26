@@ -1,0 +1,220 @@
+//! What happens when: triggers find their actions here, and actions that reach beyond the skin are done.
+//! Everything that waits for a time shares one timer, and without anything to wait for there is none.
+use crate::app::{App, WAKE};
+use crate::apps;
+use reshell_skin::{
+    Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within,
+};
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, WindowFromPoint};
+use windows::core::Result;
+
+/// Triggers that no message from Windows sets off.
+#[derive(Default)]
+pub struct Clock {
+    /// By the key of the panel or part.
+    timers: BTreeMap<String, Instant>,
+    /// The last value of what `on.change` watches.
+    values: BTreeMap<String, Val>,
+    /// Walls that a thrown panel is going to hit: when, which panel, and what a script gets to know.
+    pub walls: Vec<(Instant, String, Record)>,
+    /// When the shared timer goes off.
+    set: Option<Instant>,
+}
+
+/// The value of a name in the record of an event.
+pub fn event(values: &[(&str, f64)]) -> Record {
+    values.iter().map(|(k, v)| (k.to_string(), Val::Num(*v))).collect()
+}
+
+impl App {
+    /// Do what the nearest part around `key` says about this. False: nobody has an answer.
+    pub fn fire(&mut self, key: &str, t: Trigger, e: Record) -> bool {
+        let Some(v) = self.views.iter().find(|v| within(key, &v.key)) else { return false };
+        let Some(s) = &v.scene else { return false };
+        let Some((key, todo)) = answers(self.live.skin(), s, key, t) else { return false };
+        let who = Who {
+            panel: s.panel,
+            screen: s.screen,
+            app: s.body.find(&key).and_then(|n| n.app),
+            key,
+            event: e,
+        };
+        let todo = todo.to_vec();
+        self.run(&todo, &who);
+        true
+    }
+
+    /// Only what this very part or panel says about it.
+    pub fn fire_own(&mut self, key: &str, t: Trigger) {
+        let skin = self.live.skin();
+        let found = self.views.iter().find(|v| within(key, &v.key)).and_then(|v| v.scene.as_ref());
+        if found.and_then(|s| answers(skin, s, key, t)).is_some_and(|a| a.0 == key) {
+            self.fire(key, t, Record::new());
+        }
+    }
+
+    pub fn run(&mut self, todo: &[Action], who: &Who) {
+        self.session.run(self.live.skin(), todo, who, Instant::now());
+        self.changed = true;
+        self.effects_now();
+    }
+
+    fn effects_now(&mut self) {
+        for e in self.session.effects() {
+            match e {
+                Effect::SwitchWindow(id) => apps::toggle(id as isize),
+                Effect::Start(_) | Effect::Run(..) => {}
+            }
+        }
+    }
+
+    /// A button went down somewhere. Panels that want to know hear about it, unless it was on them or on
+    /// something whose own click is about them: that would open again what this closes.
+    pub fn click_anywhere(&mut self) {
+        let mut p = POINT::default();
+        let _ = unsafe { GetCursorPos(&mut p) };
+        let window = unsafe { WindowFromPoint(p) }.0 as isize;
+        let on = self.views.iter().find(|v| v.is_input(window));
+        let hit = on.and_then(|v| v.hit(p.x, p.y, Instant::now()).map(|n| (v, n.key.clone())));
+        let about = hit.as_ref().and_then(|(v, key)| {
+            let (_, todo) = answers(self.live.skin(), v.scene.as_ref()?, key, Trigger::Click)?;
+            Some(todo.to_vec())
+        });
+        let hit = hit.map(|h| h.1);
+        self.outside(hit.as_deref(), &about.unwrap_or_default());
+    }
+
+    /// Tell the open panels that something else is in use now.
+    pub fn outside(&mut self, hit: Option<&str>, about: &[Action]) {
+        let skin = self.live.skin();
+        let told: Vec<String> = self
+            .views
+            .iter()
+            .filter(|v| {
+                self.session.is_open(skin, v.panel)
+                    && skin.panels[v.panel].on.get(Trigger::ClickOutside).is_some()
+                    && !hit.is_some_and(|h| within(h, &v.key))
+                    && !about.iter().any(|a| matches!(a, Action::Panel(_, p) if *p == v.panel))
+            })
+            .map(|v| v.key.clone())
+            .collect();
+        for key in told {
+            self.fire(&key, Trigger::ClickOutside, Record::new());
+        }
+    }
+
+    /// After each new picture: which timers run, and which watched values are different.
+    pub fn follow_triggers(&mut self) {
+        let skin = self.live.skin();
+        let open = |p: usize| self.session.is_open(skin, p);
+        let outside = |v: &crate::view::View| skin.panels[v.panel].on.get(Trigger::ClickOutside).is_some();
+        let listen = self.views.iter().any(|v| open(v.panel) && outside(v));
+        self.clicks.listen(listen, &self.control);
+        if skin.ons().all(|o| o.timer.is_none() && o.change.is_none()) {
+            self.clock.timers.clear();
+            self.clock.values.clear();
+            return;
+        }
+        let now = Instant::now();
+        let world =
+            World { data: &self.data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
+        let (mut timers, mut values, mut news) = (BTreeMap::new(), BTreeMap::new(), vec![]);
+        for v in self.views.iter().filter(|v| v.shown() && !v.covered()) {
+            let Some(s) = v.scene.as_ref().filter(|s| s.open) else { continue };
+            s.body.walk(&mut |n| {
+                let on = match n.part {
+                    Some(p) => &skin.parts[p].on,
+                    None if n.key == s.key => &skin.panels[s.panel].on,
+                    None => return,
+                };
+                if let Some((every, _)) = &on.timer {
+                    let first = now + Duration::from_secs_f32(*every);
+                    timers.insert(n.key.clone(), self.clock.timers.get(&n.key).copied().unwrap_or(first));
+                }
+                if let Some((name, todo)) = &on.change {
+                    let app = n.app.and_then(|id| self.buttons.iter().find(|b| b.id == id));
+                    let item = app.map(|app| Entry::App { app, active: world.active == Some(app.id) });
+                    let is = name.get(&Scope { world: &world, my: &self.session.my, item, more: 0 });
+                    if self.clock.values.get(&n.key).is_some_and(|was| *was != is) {
+                        let who = Who {
+                            panel: s.panel,
+                            screen: s.screen,
+                            key: n.key.clone(),
+                            app: n.app,
+                            event: Record::from([("value".to_string(), is.clone())]),
+                        };
+                        news.push((who, todo.clone()));
+                    }
+                    values.insert(n.key.clone(), is);
+                }
+            });
+        }
+        (self.clock.timers, self.clock.values) = (timers, values);
+        for (who, todo) in news {
+            self.run(&todo, &who);
+        }
+    }
+
+    /// The shared timer went off.
+    pub fn wake(&mut self) -> Result<()> {
+        self.clock.set = None;
+        let now = Instant::now();
+        let before = self.session.next();
+        if before.is_some_and(|t| t <= now) {
+            self.session.wake(self.live.skin(), now);
+            self.changed = true;
+            self.effects_now();
+        }
+        let due: Vec<String> =
+            self.clock.timers.iter().filter(|t| *t.1 <= now).map(|t| t.0.clone()).collect();
+        for key in due {
+            self.timer_of(&key, now);
+        }
+        let hits: Vec<_> = self.clock.walls.extract_if(.., |w| w.0 <= now).collect();
+        for (_, key, e) in hits {
+            self.fire(&key, Trigger::Wall, e);
+        }
+        Ok(())
+    }
+
+    fn timer_of(&mut self, key: &str, now: Instant) {
+        let skin = self.live.skin();
+        let found = self.views.iter().find(|v| within(key, &v.key)).and_then(|v| v.scene.as_ref());
+        let Some((s, n)) = found.and_then(|s| Some((s, s.body.find(key)?))) else { return };
+        let on = n.part.map_or(&skin.panels[s.panel].on, |p| &skin.parts[p].on);
+        let Some((every, todo)) = on.timer.clone() else { return };
+        // From now, so that sleeping for an hour does not make up for a thousand times.
+        self.clock.timers.insert(key.into(), now + Duration::from_secs_f32(every));
+        let who =
+            Who { panel: s.panel, screen: s.screen, key: key.into(), app: n.app, event: Record::new() };
+        self.run(&todo, &who);
+    }
+
+    /// Set the shared timer to the next thing that waits, or stop it.
+    pub fn schedule(&mut self) -> Result<()> {
+        let now = Instant::now();
+        let mut next: Vec<Instant> = self.session.next().into_iter().collect();
+        next.extend(self.clock.timers.values().min());
+        next.extend(self.clock.walls.iter().map(|w| w.0).min());
+        for v in &mut self.views {
+            next.extend(v.tick(now)?);
+        }
+        let next = next.into_iter().min();
+        if next == self.clock.set {
+            return Ok(());
+        }
+        self.clock.set = next;
+        match next {
+            Some(t) => {
+                // Rounded up, or it would go off just before.
+                let ms = t.saturating_duration_since(now).as_micros().div_ceil(1000);
+                self.timer(WAKE, ms.clamp(1, 0x7fff_ffff) as u32);
+            }
+            None => self.stop(WAKE),
+        }
+        Ok(())
+    }
+}

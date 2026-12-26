@@ -1,9 +1,9 @@
 //! The message that a skin could not be used. It belongs to the program: no skin can restyle, move or
 //! hide it, so it stays readable whatever the skin does.
-use crate::bar::attach;
+use crate::view::attach;
 use crate::screens::Screen;
 use crate::window::{self, Window};
-use reshell_oldbar::{Problems, Rect, rect};
+use reshell_skin::{Layer as Pile, Problems, Rect, rect};
 use smooth_compose::{Align, Gfx, Layer, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use std::rc::Rc;
@@ -36,10 +36,18 @@ impl Message {
             lines,
         }
     }
+    /// A script that was stopped. The rest goes on.
+    pub fn stopped(file: &str, panel: &str, p: &Problems) -> Message {
+        Message {
+            title: format!("The script of \"{panel}\" was stopped"),
+            help: format!("The panel keeps its last content, all others go on. Change {file} and save:"),
+            lines: p.0.iter().take(MOST).map(|p| p.to_string()).collect(),
+        }
+    }
     pub fn font_missing(file: &str, font: &str) -> Message {
         Message {
             title: format!("The font \"{font}\" is not installed"),
-            help: format!("Using the Windows font instead. Change font under [bar] in {file}."),
+            help: format!("Using the Windows font instead. Change font at the top of {file}."),
             lines: vec![],
         }
     }
@@ -60,11 +68,11 @@ pub struct Notice {
 }
 
 impl Notice {
-    /// `beside` is the bar on that screen, in device-independent pixels of its usable part.
+    /// `beside` is a panel at an edge of that screen, in device-independent pixels of its usable part.
     pub fn show(gfx: &Rc<Gfx>, m: &Message, screen: &Screen, beside: Option<Rect>) -> Result<Notice> {
-        let window = window::glass_window()?;
+        let window = window::glass_window(Pile::Top)?;
         let layer = gfx.layer()?;
-        let target = attach(gfx, &window, &layer.visual.cast()?)?;
+        let target = attach(gfx, &window, &layer.visual.cast()?, false)?;
         let n = Notice { window, layer, _target: target };
         n.fill(gfx, m, screen, beside)?;
         window::show(&n.window, true);
@@ -102,13 +110,13 @@ impl Notice {
         let (x, y) = spot(area, (w, h), beside);
         let px = |v: f32| (v * screen.scale).round() as i32;
         let at = (screen.work.left + px(x), screen.work.top + px(y));
-        window::place(&self.window, at.0, at.1, px(w) + 1, px(h) + 1)?;
+        window::place(&self.window, Pile::Top, at.0, at.1, px(w) + 1, px(h) + 1)?;
         let _ = unsafe { SetWindowTextW(self.window.0, &HSTRING::from(m.text())) };
         Ok(())
     }
 }
 
-/// Next to the bar on the side with more room, otherwise in the middle of the screen.
+/// Next to the panel on the side with more room, otherwise in the middle of the screen.
 fn spot(area: (f32, f32), size: (f32, f32), beside: Option<Rect>) -> (f32, f32) {
     let inside = |v: f32, len: f32, most: f32| v.clamp(8.0, (most - len - 8.0).max(8.0));
     let Some(b) = beside else {
@@ -131,10 +139,10 @@ fn spot(area: (f32, f32), size: (f32, f32), beside: Option<Rect>) -> (f32, f32) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use reshell_oldbar::parse;
+    use reshell_skin::parse;
 
     #[test]
-    fn it_stays_clear_of_the_bar_and_on_the_screen() {
+    fn it_stays_clear_of_the_panel_and_on_the_screen() {
         let (area, size) = ((1000.0, 600.0), (400.0, 100.0));
         let bars = [
             (300.0, 550.0, 400.0, 40.0),
@@ -153,7 +161,7 @@ mod tests {
 
     #[test]
     fn it_names_file_and_line() {
-        let p = parse("[bar]\nedge = 'up'\n").unwrap_err();
+        let p = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
         let t = Message::refused("starter/skin.toml", &p, true).text();
         assert!(t.contains("starter/skin.toml") && t.contains("line 2") && t.contains("last good"), "{t}");
         let many = parse(&(0..9).map(|i| format!("x{i} = 1\n")).collect::<String>()).unwrap_err();

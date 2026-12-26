@@ -174,6 +174,18 @@ fn nothing_changes_means_the_same_scene() {
 }
 
 #[test]
+fn another_window_in_front_touches_two_buttons() {
+    let mut d = Desk::new(&(bar("content=['apps']") + APPS + "[part.app.when.\"item.active\"]\nopacity=0.9\n"));
+    d.apps = apps(4);
+    d.active = Some(1);
+    let a = d.node("b@7/apps");
+    d.active = Some(2);
+    let b = d.node("b@7/apps");
+    let changed = a.kids.iter().zip(&b.kids).filter(|(a, b)| a != b).count();
+    assert_eq!((a.kids.len(), changed), (4, 2));
+}
+
+#[test]
 fn tiny_screens_and_huge_settings_do_not_break_it() {
     let src = "[panel.b]\nplace='P'\nmargin=400\npadding=200\ngap=200\ncontent=['apps','a','z']\n"
         .to_string()

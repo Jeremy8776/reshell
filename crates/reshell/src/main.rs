@@ -1,12 +1,15 @@
-//! Reshell: a skinnable bar for Windows 11.
+//! Reshell: a desktop for Windows 11 made of panels that skin files describe.
 //!
 //! It takes no keys and does not start with Windows. It leaves the taskbar alone unless it is told to hide
 //! it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
+mod act;
 mod app;
 mod apps;
 mod args;
-mod bar;
+mod clicks;
+mod draw;
 mod events;
+mod hand;
 mod icons;
 mod load;
 mod menu;
@@ -14,8 +17,13 @@ mod notice;
 mod paint;
 mod screens;
 mod settings;
+mod show;
+mod strip;
 mod takeover;
+mod tray;
+mod typing;
 mod uia;
+mod view;
 mod watch;
 mod window;
 
@@ -57,8 +65,8 @@ fn main() -> ExitCode {
 }
 
 fn check(file: PathBuf) -> Result<(), String> {
-    let mut live = reshell_oldbar::LiveSkin::new(reshell_oldbar::parse("").map_err(|e| e.to_string())?);
-    live.offer(watch::read(&file));
+    let mut live = reshell_skin::LiveSkin::new(reshell_skin::parse("").map_err(|e| e.to_string())?);
+    live.offer(watch::folder(&file), &|_, _| Ok(()));
     match live.problems() {
         Some(p) => Err(format!("{}\n{p}", file.display())),
         None => {
@@ -70,8 +78,8 @@ fn check(file: PathBuf) -> Result<(), String> {
 
 fn show(file: PathBuf) -> Result<(), String> {
     let _one = only_one()?;
-    let fallback = reshell_oldbar::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
-    println!("Showing {}\nRight-click the bar to quit, or press Ctrl+C here.", file.display());
+    let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
+    println!("Showing {}\nShift and right-click a panel to quit, or press Ctrl+C here.", file.display());
     run(file, fallback).map_err(|e| format!("Reshell stopped: {e}"))
 }
 
@@ -83,10 +91,10 @@ fn only_one() -> Result<Owned<HANDLE>, String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err("Reshell is already running. Right-click its bar to quit it first.".into())
+    Err("Reshell is already running. Click its icon beside the clock to quit it first.".into())
 }
 
-fn run(file: PathBuf, fallback: reshell_oldbar::Skin) -> windows::core::Result<()> {
+fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     // Screen readers reach us through COM, on this thread.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };
@@ -102,7 +110,7 @@ fn run(file: PathBuf, fallback: reshell_oldbar::Skin) -> windows::core::Result<(
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
     let mut app = app::App::new(file.clone(), fallback)?;
-    // The first event is the content of the file; the bar appears with it.
+    // The first event is the content of the file; the panels appear with it.
     if let Err(e) = watch::start(file) {
         eprintln!("Changes to the skin will not be noticed: {e}");
     }

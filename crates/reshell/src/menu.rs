@@ -1,4 +1,4 @@
-//! The menu on a right click. A plain Windows menu: it must work whatever the skin does.
+//! The menu of the program itself. A plain Windows menu: it must work whatever the skin does.
 use std::path::Path;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Shell::ShellExecuteW;
@@ -45,7 +45,7 @@ pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
 pub fn sure_to_hide(owner: HWND) -> bool {
     let text = w!("The Windows taskbar will be hidden on every screen while Reshell runs.\n\n\
          To see it for a moment, press the Windows key.\n\
-         To get it back for good, right-click the bar, or run: reshell --restore\n\n\
+         To get it back for good, Shift and right-click a panel, or run: reshell --restore\n\n\
          If all else fails: Windows Settings, Personalisation, Taskbar, Taskbar behaviours, and untick \
          \"Automatically hide the taskbar\".\n\nHide it?");
     let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;

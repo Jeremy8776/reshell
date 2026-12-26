@@ -1,7 +1,7 @@
-# The starter skin. Change something, save, and watch the bar.
+# The starter skin: a bar. Change something, save, and watch it.
 # Every setting is explained in docs/SKIN-SETTINGS.md. Sizes are in pixels at 100% display scale.
 
-format = 1
+format = 2
 name = "Starter"
 
 # Name a colour once, then use the name anywhere below.
@@ -13,93 +13,130 @@ quiet = "#f4f4f6a0"
 accent = "#7aa2f7"
 line = "#ffffff28"
 
-[bar]
-edge = "bottom"        # top, bottom, left or right
-screens = "primary"    # primary or all
-length = "fit"         # fit, fill or a number
-align = "center"       # start, center or end
-thickness = 44
-margin = 8             # space between the bar and the edge of the screen
-padding = 12           # space inside the bar, before the first and after the last item
-gap = 12               # space between items
-radius = 14            # roundness of the corners
-background = "paper"   # one colour, or two: ["#26263acc", "paper"]
-backdrop = "blur"      # blur or none
-border = "line"
-shadow = 0.5           # 0 to 1
-font = ""              # empty for the Windows font, or a name such as "Georgia"
-text_size = 13
-text_weight = 400      # 400 normal, 600 semibold, 700 bold
-text_color = "ink"
-
-# Movement. A higher speed arrives sooner. Damping 1 stops cleanly, lower values bounce.
+# Name a movement once. A higher speed arrives sooner. Damping 1 stops cleanly, lower values bounce.
 [springs]
-bar = { speed = 15, damping = 0.78 }
-items = { speed = 18, damping = 0.8 }
-highlight = { speed = 22, damping = 0.82 }
+panel = { speed = 15, damping = 0.78 }
+part = { speed = 18, damping = 0.8 }
+glide = { speed = 22, damping = 0.82 }
 press = { speed = 32, damping = 0.6 }
 
-[data]
-load_every = 2         # seconds between two readings of processor and memory load
+# ---- The panel. A skin can have as many as you like. ----
 
-# What is on the bar, in this order. Move a whole [[items]] block to move the item.
+[panel.bar]
+place = "bottom"            # an edge, a corner, "center", "mouse", "free" or "beside ..."
+screens = "primary"
+height = 44                 # leave out width or height and it fits the content
+margin = 8
+padding = [0, 12]           # above and below, left and right
+gap = 12
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+shadow = 0.5
+reserve = true              # keep room for it while the Windows taskbar is hidden
+content = ["apps", "divider", "cpu", "memory", "divider", "date", "clock"]
 
-[[items]]
-type = "apps"
-icon_size = 24
-padding = 6
+# ---- Its parts. Each has a name. The line above decides the order. ----
+
+[part.apps]
+type = "list"               # one copy of "app" for every open window
+of = "apps"
+each = "app"
+more = "more"               # stands in for the ones that do not fit
 gap = 2
+
+[part.apps.glide.hover]     # one highlight that glides to the button under the mouse
+background = "#ffffff1a"
 radius = 8
-labels = false         # true shows window titles
-label_width = 120
-hover = "#ffffff1a"
-active = "#ffffff24"
-indicator = "accent"
-minimised_opacity = 0.5
 
-[[items]]
-type = "line"
-length = 18
-thickness = 1
-color = "line"
+[part.apps.glide."item.active"]
+background = "#ffffff24"
+radius = 8
 
-[[items]]
+[part.app]
+type = "stack"              # things on top of each other
+padding = 6
+content = ["icon", "underline"]
+label = "{item.title}"      # what a screen reader says
+on.click = "switch item"    # to the front, or minimise it if it is there already
+
+[part.app.when.pressed]
+scale = 0.86
+move = "press"
+
+[part.app.when."item.minimised"]
+opacity = 0.5
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 24
+
+[part.underline]
+type = "shape"
+width = 0
+height = 2
+radius = 1
+align = "bottom"
+y = 3
+background = "accent"
+
+[part.underline.when."item.active"]
+width = 14
+
+[part.more]
+text = "+{more}"            # a part with only text needs no type
+width = 36
+
+[part.divider]
+type = "shape"
+width = 1
+height = 18
+background = "line"
+
+[part.cpu]
+type = "row"
+gap = 6
+label = "Processor load {cpu} per cent"
+content = ["cpu_text", "cpu_meter"]
+[part.cpu_text]
+text = "CPU {cpu}%"
+width = 60                  # keeps the bar still while the number changes
+text_align = "left"
+color = "quiet"
+[part.cpu_meter]
 type = "meter"
 value = "cpu"
-shape = "bar"          # bar or ring
-label = "CPU {cpu}%"
-label_width = 58       # keeps the bar still while the number changes
-length = 40
-thickness = 4
+width = 40
+height = 4
+background = "line"
 fill = "accent"
-track = "line"
-text_color = "quiet"
 
-[[items]]
+[part.memory]
+type = "row"
+gap = 6
+label = "Memory load {memory} per cent"
+content = ["memory_text", "memory_meter"]
+[part.memory_text]
+text = "RAM {memory}%"
+width = 62
+text_align = "left"
+color = "quiet"
+[part.memory_meter]
 type = "meter"
 value = "memory"
-shape = "bar"
-label = "RAM {memory}%"
-label_width = 60
-length = 40
-thickness = 4
+width = 40
+height = 4
+background = "line"
 fill = "accent"
-track = "line"
-text_color = "quiet"
 
-[[items]]
-type = "line"
-length = 18
-color = "line"
-
-[[items]]
-type = "text"
+[part.date]
 text = "{time:ddd d MMM}"
-text_color = "quiet"
+color = "quiet"
 
-[[items]]
-type = "text"
+[part.clock]
 text = "{time:HH:mm}"
 text_size = 15
 text_weight = 600
-min_width = 42
+width = 42

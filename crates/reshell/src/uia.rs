@@ -1,11 +1,11 @@
-//! Tells screen readers what is on the bar: a toolbar with a button for each window and text for the
-//! rest. It is made from the same scene that is painted and clicked.
+//! Tells screen readers what is on a panel: buttons, text, sliders and text fields. It is made from the
+//! same scene that is painted and clicked.
 //!
 //! Windows calls these objects on the thread of the window (`UseComThreading`), so a plain shared
 //! list is enough.
 #![allow(non_upper_case_globals)]
-use crate::events::{Event, post};
-use reshell_oldbar::{Action, Key, Rect, Scene};
+use crate::events::{Event, Touch, post};
+use reshell_skin::{Node, Rect, Role, Scene};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -18,20 +18,46 @@ use windows::Win32::UI::Accessibility::*;
 use windows::core::*;
 
 #[derive(Clone, Debug, PartialEq)]
-struct Node {
-    key: Key,
+struct Item {
+    key: String,
     name: String,
+    role: Role,
     at: Rect,
-    app: Option<u64>,
 }
 
 #[derive(Default)]
 struct Content {
+    name: String,
+    bar: bool,
     bounds: Rect,
-    nodes: Vec<Node>,
+    items: Vec<Item>,
+    /// The key of the text field someone types in.
+    focus: Option<String>,
 }
 
 type Shared = Rc<RefCell<Content>>;
+
+/// What a screen reader gets to know, from front to back in the order of the skin.
+fn items(scene: &Scene, on_screen: &dyn Fn(Rect) -> Rect) -> Vec<Item> {
+    fn walk(n: &Node, named: bool, by: (f32, f32), on_screen: &dyn Fn(Rect) -> Rect, out: &mut Vec<Item>) {
+        if n.look.opacity <= 0.0 {
+            return;
+        }
+        // What is in a part with a name of its own is not told again, but it can still be used.
+        let said = n.says.as_ref().filter(|s| !named || s.0 != Role::Text);
+        if let Some((role, name)) = said {
+            let at = on_screen(n.touch.offset(by.0, by.1));
+            out.push(Item { key: n.key.clone(), name: name.clone(), role: role.clone(), at });
+        }
+        n.kids.iter().for_each(|k| walk(k, named || n.says.is_some(), by, on_screen, out));
+    }
+    let mut out = vec![];
+    if scene.open {
+        let by = (scene.body.look.x, scene.body.look.y);
+        scene.body.kids.iter().for_each(|k| walk(k, false, by, on_screen, &mut out));
+    }
+    out
+}
 
 thread_local! {
     static TREES: RefCell<HashMap<isize, Shared>> = RefCell::default();
@@ -49,34 +75,55 @@ impl Tree {
         TREES.with_borrow_mut(|t| t.insert(window.0 as isize, content.clone()));
         Tree { window, content }
     }
-    pub fn update(&self, scene: &Scene, on_screen: impl Fn(Rect) -> Rect) {
-        let nodes: Vec<Node> = scene
-            .elements
+    /// `bar`: it stands at an edge of the screen.
+    pub fn update(&self, scene: &Scene, bar: bool, on_screen: impl Fn(Rect) -> Rect) {
+        let items = items(scene, &on_screen);
+        let l = scene.body.look;
+        let name = scene.body.says.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+        let bounds = on_screen(scene.body.rect.offset(l.x, l.y));
+        let mut c = self.content.borrow_mut();
+        let same = c.items.iter().map(|n| &n.key).eq(items.iter().map(|n| &n.key));
+        let changed: Vec<Item> = items
             .iter()
-            .filter(|e| !e.name.is_empty())
-            .map(|e| Node {
-                key: e.key.clone(),
-                name: e.name.clone(),
-                at: on_screen(e.rect),
-                app: e.action.map(|Action::ToggleApp(id)| id),
-            })
+            .filter(|i| c.items.iter().any(|o| o.key == i.key && o.role != i.role))
+            .cloned()
             .collect();
-        let same = {
-            let c = self.content.borrow();
-            c.nodes.iter().map(|n| &n.key).eq(nodes.iter().map(|n| &n.key))
-        };
-        *self.content.borrow_mut() = Content { bounds: on_screen(scene.panel), nodes };
-        if !same && unsafe { UiaClientsAreListening() }.as_bool() {
-            let root: IRawElementProviderSimple = self.root().into();
-            let _ = unsafe {
-                UiaRaiseStructureChangedEvent(
-                    &root,
-                    StructureChangeType_ChildrenInvalidated,
-                    std::ptr::null_mut(),
-                    0,
-                )
-            };
+        let focus = c.focus.take();
+        *c = Content { name, bar, bounds, items, focus };
+        drop(c);
+        if !unsafe { UiaClientsAreListening() }.as_bool() {
+            return;
         }
+        if !same {
+            let root: IRawElementProviderSimple = self.root().into();
+            let kind = StructureChangeType_ChildrenInvalidated;
+            let _ = unsafe { UiaRaiseStructureChangedEvent(&root, kind, std::ptr::null_mut(), 0) };
+        }
+        for i in changed {
+            let (id, value): (_, VARIANT) = match i.role {
+                Role::Slider(v) => (UIA_RangeValueValuePropertyId, (v as f64).into()),
+                Role::Field(t) => (UIA_ValueValuePropertyId, BSTR::from(t).into()),
+                _ => continue,
+            };
+            let one: IRawElementProviderSimple = self.child(i.key).into();
+            let _ = unsafe { UiaRaiseAutomationPropertyChangedEvent(&one, id, &VARIANT::default(), &value) };
+        }
+    }
+
+    /// The text field that has the keyboard now, if any.
+    pub fn focus(&self, key: Option<&str>) {
+        let key = key.map(String::from);
+        if self.content.borrow().focus == key {
+            return;
+        }
+        self.content.borrow_mut().focus = key.clone();
+        if let Some(key) = key.filter(|_| unsafe { UiaClientsAreListening() }.as_bool()) {
+            let one: IRawElementProviderSimple = self.child(key).into();
+            let _ = unsafe { UiaRaiseAutomationEvent(&one, UIA_AutomationFocusChangedEventId) };
+        }
+    }
+    fn child(&self, key: String) -> Child {
+        Child { window: self.window, content: self.content.clone(), key }
     }
     fn root(&self) -> Root {
         Root { window: self.window, content: self.content.clone() }
@@ -118,7 +165,7 @@ struct Root {
 
 impl Root_Impl {
     fn child(&self, i: usize) -> Result<IRawElementProviderFragment> {
-        let key = self.content.borrow().nodes.get(i).map(|n| n.key.clone());
+        let key = self.content.borrow().items.get(i).map(|n| n.key.clone());
         match key {
             Some(key) => Ok(Child { window: self.window, content: self.content.clone(), key }.into()),
             None => nothing(),
@@ -135,8 +182,11 @@ impl IRawElementProviderSimple_Impl for Root_Impl {
     }
     fn GetPropertyValue(&self, id: UIA_PROPERTY_ID) -> Result<VARIANT> {
         Ok(match id {
-            UIA_NamePropertyId => BSTR::from("Reshell bar").into(),
-            UIA_ControlTypePropertyId => UIA_ToolBarControlTypeId.0.into(),
+            UIA_NamePropertyId => BSTR::from(self.content.borrow().name.as_str()).into(),
+            UIA_ControlTypePropertyId => {
+                let bar = self.content.borrow().bar;
+                if bar { UIA_ToolBarControlTypeId } else { UIA_PaneControlTypeId }.0.into()
+            }
             _ => VARIANT::default(),
         })
     }
@@ -150,7 +200,7 @@ impl IRawElementProviderFragment_Impl for Root_Impl {
         match to {
             NavigateDirection_FirstChild => self.child(0),
             NavigateDirection_LastChild => {
-                let n = self.content.borrow().nodes.len();
+                let n = self.content.borrow().items.len();
                 self.child(n.wrapping_sub(1))
             }
             _ => nothing(),
@@ -176,25 +226,40 @@ impl IRawElementProviderFragment_Impl for Root_Impl {
 
 impl IRawElementProviderFragmentRoot_Impl for Root_Impl {
     fn ElementProviderFromPoint(&self, x: f64, y: f64) -> Result<IRawElementProviderFragment> {
-        let i = self.content.borrow().nodes.iter().position(|n| n.at.contains(x as f32, y as f32));
+        // The one in front comes last.
+        let i = self.content.borrow().items.iter().rposition(|n| n.at.contains(x as f32, y as f32));
         i.map_or_else(|| Ok(self.to_interface()), |i| self.child(i))
     }
     fn GetFocus(&self) -> Result<IRawElementProviderFragment> {
-        nothing()
+        let c = self.content.borrow();
+        let i = c.focus.as_ref().and_then(|f| c.items.iter().position(|n| n.key == *f));
+        drop(c);
+        i.map_or_else(nothing, |i| self.child(i))
     }
 }
 
-#[implement(IRawElementProviderSimple, IRawElementProviderFragment, IInvokeProvider)]
+#[implement(
+    IRawElementProviderSimple,
+    IRawElementProviderFragment,
+    IInvokeProvider,
+    IRangeValueProvider,
+    IValueProvider
+)]
 struct Child {
     window: HWND,
     content: Shared,
-    key: Key,
+    key: String,
 }
 
 impl Child_Impl {
-    fn node(&self) -> Result<(usize, Node)> {
+    fn item(&self) -> Result<(usize, Item)> {
         let c = self.content.borrow();
-        c.nodes.iter().enumerate().find(|n| n.1.key == self.key).map(|(i, n)| (i, n.clone())).ok_or_else(gone)
+        c.items.iter().enumerate().find(|n| n.1.key == self.key).map(|(i, n)| (i, n.clone())).ok_or_else(gone)
+    }
+    fn touch(&self, what: Touch) -> Result<()> {
+        self.item()?;
+        post(Event::Touch { window: self.window.0 as isize, key: self.key.clone(), what });
+        Ok(())
     }
     fn root(&self) -> ComObject<Root> {
         Root { window: self.window, content: self.content.clone() }.into()
@@ -206,20 +271,32 @@ impl IRawElementProviderSimple_Impl for Child_Impl {
         Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
     }
     fn GetPatternProvider(&self, id: UIA_PATTERN_ID) -> Result<IUnknown> {
-        if id == UIA_InvokePatternId && self.node()?.1.app.is_some() {
-            return Ok(self.to_interface::<IInvokeProvider>().into());
+        match (id, self.item()?.1.role) {
+            (UIA_InvokePatternId, Role::Button) => Ok(self.to_interface::<IInvokeProvider>().into()),
+            (UIA_RangeValuePatternId, Role::Slider(_)) => {
+                Ok(self.to_interface::<IRangeValueProvider>().into())
+            }
+            (UIA_ValuePatternId, Role::Field(_)) => Ok(self.to_interface::<IValueProvider>().into()),
+            _ => nothing(),
         }
-        nothing()
     }
     fn GetPropertyValue(&self, id: UIA_PROPERTY_ID) -> Result<VARIANT> {
-        let n = self.node()?.1;
+        let n = self.item()?.1;
         Ok(match id {
             UIA_NamePropertyId => BSTR::from(n.name).into(),
             UIA_ControlTypePropertyId => {
-                if n.app.is_some() { UIA_ButtonControlTypeId } else { UIA_TextControlTypeId }.0.into()
+                match n.role {
+                    Role::Text => UIA_TextControlTypeId,
+                    Role::Button => UIA_ButtonControlTypeId,
+                    Role::Slider(_) => UIA_SliderControlTypeId,
+                    Role::Field(_) => UIA_EditControlTypeId,
+                }
+                .0
+                .into()
             }
             UIA_IsEnabledPropertyId => true.into(),
-            UIA_IsKeyboardFocusablePropertyId => false.into(),
+            UIA_IsKeyboardFocusablePropertyId => matches!(n.role, Role::Field(_)).into(),
+            UIA_HasKeyboardFocusPropertyId => (self.content.borrow().focus.as_ref() == Some(&self.key)).into(),
             _ => VARIANT::default(),
         })
     }
@@ -233,8 +310,8 @@ impl IRawElementProviderFragment_Impl for Child_Impl {
         let root = self.root();
         match to {
             NavigateDirection_Parent => Ok(root.to_interface()),
-            NavigateDirection_NextSibling => root.child(self.node()?.0 + 1),
-            NavigateDirection_PreviousSibling => root.child(self.node()?.0.wrapping_sub(1)),
+            NavigateDirection_NextSibling => root.child(self.item()?.0 + 1),
+            NavigateDirection_PreviousSibling => root.child(self.item()?.0.wrapping_sub(1)),
             _ => nothing(),
         }
     }
@@ -255,13 +332,13 @@ impl IRawElementProviderFragment_Impl for Child_Impl {
         }
     }
     fn BoundingRectangle(&self) -> Result<UiaRect> {
-        Ok(bounds(self.node()?.1.at))
+        Ok(bounds(self.item()?.1.at))
     }
     fn GetEmbeddedFragmentRoots(&self) -> Result<*mut SAFEARRAY> {
         nothing()
     }
     fn SetFocus(&self) -> Result<()> {
-        Ok(())
+        if matches!(self.item()?.1.role, Role::Field(_)) { self.touch(Touch::Focus) } else { Ok(()) }
     }
     fn FragmentRoot(&self) -> Result<IRawElementProviderFragmentRoot> {
         Ok(self.root().to_interface())
@@ -270,9 +347,53 @@ impl IRawElementProviderFragment_Impl for Child_Impl {
 
 impl IInvokeProvider_Impl for Child_Impl {
     fn Invoke(&self) -> Result<()> {
-        if let Some(id) = self.node()?.1.app {
-            post(Event::Invoke(id));
+        self.touch(Touch::Press)
+    }
+}
+
+/// Values go from 0 to 1.
+impl IRangeValueProvider_Impl for Child_Impl {
+    fn SetValue(&self, v: f64) -> Result<()> {
+        if !(0.0..=1.0).contains(&v) {
+            return Err(E_INVALIDARG.into());
         }
-        Ok(())
+        self.touch(Touch::Slide(v as f32))
+    }
+    fn Value(&self) -> Result<f64> {
+        match self.item()?.1.role {
+            Role::Slider(v) => Ok(v as f64),
+            _ => Err(gone()),
+        }
+    }
+    fn IsReadOnly(&self) -> Result<BOOL> {
+        Ok(false.into())
+    }
+    fn Maximum(&self) -> Result<f64> {
+        Ok(1.0)
+    }
+    fn Minimum(&self) -> Result<f64> {
+        Ok(0.0)
+    }
+    fn LargeChange(&self) -> Result<f64> {
+        Ok(0.1)
+    }
+    fn SmallChange(&self) -> Result<f64> {
+        Ok(0.01)
+    }
+}
+
+impl IValueProvider_Impl for Child_Impl {
+    fn SetValue(&self, v: &PCWSTR) -> Result<()> {
+        let text = if v.is_null() { String::new() } else { unsafe { v.to_string() }.unwrap_or_default() };
+        self.touch(Touch::Write(text))
+    }
+    fn Value(&self) -> Result<BSTR> {
+        match self.item()?.1.role {
+            Role::Field(t) => Ok(BSTR::from(t)),
+            _ => Err(gone()),
+        }
+    }
+    fn IsReadOnly(&self) -> Result<BOOL> {
+        Ok(false.into())
     }
 }

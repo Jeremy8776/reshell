@@ -1,10 +1,10 @@
-//! Taking the place of the taskbar while the program runs: hiding it, keeping room for the bar, and
+//! Taking the place of the taskbar while the program runs: hiding it, keeping room for panels, and
 //! giving everything back. The design is in `docs/TASKBAR-RECOVERY.md`.
 use crate::events::{Event, post};
 use crate::screens::Screen;
 use crate::settings::{self, Settings};
 use crate::window::{self, Window};
-use reshell_oldbar::{Edge as SkinEdge, Screens, Skin};
+use reshell_skin::{Edge as SkinEdge, Layer};
 use reshell_taskbar::{self as taskbar, Edge, Explorer, Guard, Hidden, Note, Room, Taskbar};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -22,7 +22,7 @@ fn note(folder: &Path) -> Note {
     Note(folder.join("taskbar-is-hidden.txt"))
 }
 
-/// The right to run a bar. Two copies would lie on top of each other. Free again when the program ends.
+/// The right to run. Two copies would lie on top of each other. Free again when the program ends.
 pub fn claim() -> Option<Owned<HANDLE>> {
     unsafe {
         let m = Owned::new(CreateMutexW(None, false, w!("Local\\Reshell.Bar")).ok()?);
@@ -66,8 +66,18 @@ struct Held {
     covers: Vec<(isize, Window)>,
 }
 
+/// A panel that wants room at the edge of a screen, in pixels of the skin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reserve {
+    pub screen: isize,
+    pub edge: SkinEdge,
+    pub thick: f32,
+    pub margin: f32,
+}
+
 struct Kept {
     screen: isize,
+    edge: Edge,
     // Dropped before its window.
     room: Room,
     _window: Window,
@@ -104,7 +114,7 @@ impl Takeover {
         let guard = self.start_guard()?;
         let hidden = taskbar::hide(&Explorer, &self.note())?;
         // Nothing to give back means nothing to guard.
-        let guard = Some(guard).filter(|_| hidden == Hidden::ByUs);
+        let guard = (hidden == Hidden::ByUs).then_some(guard);
         self.held = Some(Held { hidden, explorer: Explorer.window(), guard, rooms: vec![], covers: vec![] });
         Ok(())
     }
@@ -174,26 +184,23 @@ impl Takeover {
         Ok(true)
     }
 
-    /// Keep room for the bars, and tell the screens which part of them the bars may use.
-    pub fn arrange(&mut self, skin: &Skin, mut screens: Vec<Screen>) -> windows::core::Result<Vec<Screen>> {
+    /// Keep room for the panels that want it, and tell the screens which part of them panels may use.
+    pub fn arrange(
+        &mut self,
+        wanted: &[Reserve],
+        mut screens: Vec<Screen>,
+    ) -> windows::core::Result<Vec<Screen>> {
         let Some(h) = &mut self.held else { return Ok(screens) };
-        let bar = &skin.bar;
-        let edge = match bar.edge {
-            SkinEdge::Left => Edge::Left,
-            SkinEdge::Top => Edge::Top,
-            SkinEdge::Right => Edge::Right,
-            SkinEdge::Bottom => Edge::Bottom,
-        };
-        let has_bar = |s: &Screen| s.primary || bar.screens == Screens::All;
-        h.rooms.retain(|r| screens.iter().any(|s| s.id == r.screen && has_bar(s)));
-        for s in screens.iter().filter(|s| has_bar(s)) {
-            let thick = taskbar::thickness(bar.thickness, bar.margin, s.scale, s.full, edge);
-            let kept = match h.rooms.iter_mut().find(|r| r.screen == s.id) {
+        let rooms = strips(wanted, &screens);
+        h.rooms.retain(|r| rooms.iter().any(|w| (w.0, w.1) == (r.screen, r.edge)));
+        for (id, edge, thick) in rooms {
+            let Some(s) = screens.iter().find(|s| s.id == id) else { continue };
+            let kept = match h.rooms.iter_mut().find(|r| (r.screen, r.edge) == (id, edge)) {
                 Some(r) => r,
                 None => {
                     let window = window::news_window()?;
                     let Some(room) = Room::new(window.0, window::BAR_NEWS) else { continue };
-                    h.rooms.push(Kept { screen: s.id, room, _window: window });
+                    h.rooms.push(Kept { screen: id, edge, room, _window: window });
                     h.rooms.last_mut().expect("just added")
                 }
             };
@@ -204,7 +211,7 @@ impl Takeover {
         // Windows has worked out the usable parts again.
         for s in &mut screens {
             s.update();
-            if let Some(r) = h.rooms.iter().find(|r| r.screen == s.id) {
+            for r in h.rooms.iter().filter(|r| r.screen == s.id) {
                 s.work = r.room.with(s.work);
             }
         }
@@ -224,7 +231,7 @@ impl Takeover {
             }
             let high = (COVER * s.scale).ceil() as i32;
             if let Some((_, w)) = h.covers.iter().find(|c| c.0 == s.id) {
-                window::place(w, s.full.left, s.full.bottom - high, s.full.right - s.full.left, high)?;
+                window::place(w, Layer::Top, s.full.left, s.full.bottom - high, s.full.right - s.full.left, high)?;
             }
         }
         Ok(())
@@ -234,9 +241,29 @@ impl Takeover {
     pub fn covers(&self, full_screen: &[isize]) {
         for (screen, w) in self.held.iter().flat_map(|h| &h.covers) {
             window::show(w, !full_screen.contains(screen));
-            window::raise(w);
+            window::lift(w, Layer::Top);
         }
     }
+}
+
+/// One strip for each edge of each screen: the thickest that a panel there asks for, in physical pixels.
+fn strips(wanted: &[Reserve], screens: &[Screen]) -> Vec<(isize, Edge, i32)> {
+    let mut out: Vec<(isize, Edge, i32)> = vec![];
+    for w in wanted {
+        let Some(s) = screens.iter().find(|s| s.id == w.screen) else { continue };
+        let edge = match w.edge {
+            SkinEdge::Left => Edge::Left,
+            SkinEdge::Top => Edge::Top,
+            SkinEdge::Right => Edge::Right,
+            SkinEdge::Bottom => Edge::Bottom,
+        };
+        let thick = taskbar::thickness(w.thick, w.margin, s.scale, s.full, edge);
+        match out.iter_mut().find(|o| (o.0, o.1) == (s.id, edge)) {
+            Some(o) => o.2 = o.2.max(thick),
+            None => out.push((s.id, edge, thick)),
+        }
+    }
+    out
 }
 
 impl Drop for Takeover {
@@ -246,5 +273,27 @@ impl Drop for Takeover {
         {
             eprintln!("{e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::RECT;
+
+    #[test]
+    fn panels_at_one_edge_share_the_thickest_strip() {
+        let full = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let screen = Screen { id: 7, full, work: full, scale: 1.5, primary: true };
+        let one = |screen, edge, thick| Reserve { screen, edge, thick, margin: 8.0 };
+        let wanted = [
+            one(7, SkinEdge::Bottom, 44.0),
+            one(7, SkinEdge::Bottom, 24.0),
+            one(7, SkinEdge::Left, 9999.0),
+            one(8, SkinEdge::Top, 44.0),
+        ];
+        let got = strips(&wanted, &[screen]);
+        // The second is held to a quarter of the screen, the last is on a screen that is gone.
+        assert_eq!(got, [(7, Edge::Bottom, 90), (7, Edge::Left, 480)]);
     }
 }

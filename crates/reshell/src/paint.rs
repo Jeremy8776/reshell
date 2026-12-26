@@ -1,11 +1,21 @@
-//! Paints the parts of an element, and measures text for the layout.
-use reshell_oldbar::{Align, Measure, Part};
+//! Paints text, reads pictures, and measures text for the layout.
+use reshell_skin::{Align, Measure, Text};
 use smooth_compose::{Align as Side, Bitmap, Gfx, Painter, TextStyle};
+use smooth_shapes::color::Color;
+use smooth_shapes::{Rect, rect};
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
+use windows::Win32::Foundation::GENERIC_READ;
+use windows::Win32::Graphics::Imaging::*;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::core::HSTRING;
 
 /// The newest icon of each window, with its version.
 pub type Pictures = HashMap<u64, (u32, Rc<Bitmap>)>;
+
+/// Larger pictures are made smaller when they are read. No panel shows more.
+const MOST_PIXELS: u32 = 1024;
 
 pub struct Fonts<'a>(pub &'a Gfx);
 
@@ -15,28 +25,54 @@ impl Measure for Fonts<'_> {
     }
 }
 
-pub fn paint(p: &mut Painter, parts: &[Part], pictures: &Pictures) {
-    for part in parts {
-        match part {
-            Part::Text { text, rect, size, weight, color, align } => {
-                let align = match align {
-                    Align::Start => Side::Left,
-                    Align::Center => Side::Center,
-                    Align::End => Side::Right,
-                };
-                let style = TextStyle { size: *size, weight: *weight, align, color: *color, wrap: false };
-                p.text(text, *rect, style);
-            }
-            Part::Fill { rect, radius, color } => p.fill(*rect, *radius, *color),
-            Part::Ring { rect, width, value, color, track } => {
-                let r = (rect.w.min(rect.h) - width) / 2.0;
-                p.ring(rect.cx(), rect.cy(), r, *width, *value, *color, *track);
-            }
-            Part::Icon { app, rect, opacity, .. } => {
-                if let Some((_, b)) = pictures.get(app) {
-                    p.image_fit(b, *rect, *opacity);
-                }
-            }
+pub fn text(p: &mut Painter, t: &Text, ink: Color) {
+    let align = match t.align {
+        Align::At(x, _) if x < 0.25 => Side::Left,
+        Align::At(x, _) if x > 0.75 => Side::Right,
+        _ => Side::Center,
+    };
+    let style = TextStyle { size: t.size, weight: t.weight, align, color: ink, wrap: false };
+    if let Some(r) = t.selected {
+        p.fill(r, 2.0, ink.alpha(ink.a * 0.3));
+    }
+    for (line, r) in &t.lines {
+        if t.caret.is_some() {
+            // While typing the text may be longer than its field, and moves along inside it.
+            let long = p.measure(line, t.size, t.weight).ceil() + 2.0;
+            p.clip(Rect { h: p.area().h, y: 0.0, ..*r });
+            p.text(line, rect(r.x - t.scroll, r.y, long.max(r.w), r.h), style);
+            p.unclip();
+        } else {
+            p.text(line, *r, style);
         }
+    }
+    if let Some(r) = t.caret {
+        p.fill(r, 0.0, ink);
+    }
+}
+
+/// A .png or .jpg file. `None` when it cannot be read; the part stays empty then.
+pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
+    unsafe {
+        let wic: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let name = HSTRING::from(file);
+        let from =
+            wic.CreateDecoderFromFilename(&name, None, GENERIC_READ, WICDecodeMetadataCacheOnDemand).ok()?;
+        let frame = from.GetFrame(0).ok()?;
+        let (mut w, mut h) = (0, 0);
+        frame.GetSize(&mut w, &mut h).ok()?;
+        let most = w.max(h).max(1);
+        let small = |v: u32| (v as u64 * MOST_PIXELS as u64 / most as u64).max(1) as u32;
+        let (w, h) = if most > MOST_PIXELS { (small(w), small(h)) } else { (w, h) };
+        let scaler = wic.CreateBitmapScaler().ok()?;
+        scaler.Initialize(&frame, w, h, WICBitmapInterpolationModeFant).ok()?;
+        let made = wic.CreateFormatConverter().ok()?;
+        let format = &GUID_WICPixelFormat32bppPBGRA;
+        made.Initialize(&scaler, format, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom)
+            .ok()?;
+        let mut px = vec![0u8; w as usize * h as usize * 4];
+        made.CopyPixels(std::ptr::null(), w * 4, &mut px).ok()?;
+        Some(Bitmap::new(w, h, px))
     }
 }

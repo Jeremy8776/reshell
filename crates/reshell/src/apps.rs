@@ -137,6 +137,13 @@ fn click(minimised: bool, in_use: bool) -> Click {
     }
 }
 
+/// Whether the window in front is one of ours, such as our menu or a panel someone types in.
+pub fn ours_in_front() -> bool {
+    let mut process = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut process)) };
+    process == std::process::id()
+}
+
 /// Bring a window to the front, or minimise it when it is there. Windows lets us, because the click
 /// that got us here went to one of our own windows.
 pub fn toggle(id: isize) {

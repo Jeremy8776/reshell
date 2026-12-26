@@ -144,7 +144,10 @@ impl<'r, 's> Section<'r, 's> {
         Section { rd, name: name.into(), at, table, known: RefCell::default() }
     }
     pub fn get(&self, key: &'static str) -> Option<&'r Entry<'s>> {
-        self.known.borrow_mut().push(key);
+        let mut known = self.known.borrow_mut();
+        if !known.contains(&key) {
+            known.push(key);
+        }
         self.rd.asked.borrow_mut().push((self.name.clone(), key.into()));
         self.table?.get(key)
     }

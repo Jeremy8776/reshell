@@ -72,6 +72,23 @@ impl Session {
         self.open.get(&p.name).copied().unwrap_or(p.open)
     }
 
+    /// The same with one panel closed, for a moment: what it looks like before it opens.
+    pub fn while_closed<R>(&mut self, name: &str, f: impl FnOnce(&Session) -> R) -> R {
+        let was = self.open.insert(name.into(), false);
+        let out = f(self);
+        match was {
+            Some(w) => self.open.insert(name.into(), w),
+            None => self.open.remove(name),
+        };
+        out
+    }
+
+    /// The same panels and values, but nobody is at the mouse and no state is on. The room that is kept
+    /// for a panel comes from this, or windows would change size whenever it does.
+    pub fn at_rest(&self) -> Session {
+        Session { open: self.open.clone(), my: self.my.clone(), ..Default::default() }
+    }
+
     /// Whether a state is on for the thing with this key, name and panel.
     pub fn is_on(&self, key: &str, name: &str, state: &str) -> bool {
         let of = |path: &Option<String>| path.as_ref().is_some_and(|p| within(p, key));
@@ -96,6 +113,11 @@ impl Session {
         }
         self.waiting.clear();
         self.effects.clear();
+    }
+
+    /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.
+    pub fn start_over(&mut self) {
+        (self.pressed, self.dragged, self.focus) = (None, None, None);
     }
 
     /// Do these one after the other.

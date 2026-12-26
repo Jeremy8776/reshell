@@ -1,13 +1,17 @@
 [package]
 name = "reshell"
-description = "A skinnable bar for Windows 11."
+description = "A desktop for Windows 11 made of skinnable panels."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# For trying things out with messages while a person uses the real mouse. Never for everyday use.
+fake-mouse = []
+
 [dependencies]
-reshell-oldbar.workspace = true
+reshell-skin.workspace = true
 reshell-taskbar.workspace = true
 toml.workspace = true
 smooth-compose.workspace = true
@@ -20,13 +24,13 @@ windows-numerics = "0.3"
 workspace = true
 features = [
   "Foundation", "Foundation_Collections", "Foundation_Numerics", "System", "UI", "UI_Composition",
-  "UI_Composition_Desktop", "UI_ViewManagement",
-  "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security",
+  "UI_Composition_Desktop", "UI_ViewManagement", "Graphics", "Graphics_Effects",
+  "Win32_Foundation", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_Imaging", "Win32_Security",
   "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem",
   "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Console",
-  "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_SystemInformation",
+  "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_SystemInformation", "Win32_System_SystemServices",
   "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT",
-  "Win32_System_WinRT_Composition", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi",
-  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+  "Win32_System_WinRT_Composition", "Win32_System_WinRT_Graphics_Direct2D", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi",
+  "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common",
   "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging",
 ]

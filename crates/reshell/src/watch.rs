@@ -1,9 +1,10 @@
-//! Waits for the skin file to be saved. Windows wakes this thread; nothing is checked in between.
+//! Waits for a file of the skin to be saved. Windows wakes this thread; nothing is checked in between.
 use crate::events::{Event, post};
-use reshell_oldbar::MAX_BYTES;
+use reshell_skin::{Files, MAX_BYTES, Read as Got};
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Threading::{INFINITE, WaitForSingleObject};
@@ -19,7 +20,7 @@ pub fn start(file: PathBuf) -> std::io::Result<()> {
             follow(&file);
             // shortcut: the folder itself is gone, so look once a second until it is back.
             // Watch the parent folder instead if skins ever get deleted in normal use.
-            post(Event::File(read(&file)));
+            post(Event::File(folder(&file)));
             std::thread::sleep(Duration::from_secs(1));
             while !file.parent().is_some_and(Path::is_dir) {
                 std::thread::sleep(Duration::from_secs(1));
@@ -31,12 +32,12 @@ pub fn start(file: PathBuf) -> std::io::Result<()> {
 
 /// Returns when the folder cannot be watched any more.
 fn follow(file: &Path) {
-    let Some(folder) = file.parent() else { return };
+    let Some(place) = file.parent() else { return };
     let what = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE;
     unsafe {
-        let Ok(h) = FindFirstChangeNotificationW(&HSTRING::from(folder), false, what) else { return };
+        let Ok(h) = FindFirstChangeNotificationW(&HSTRING::from(place), false, what) else { return };
         // It may have been saved between the last look and now.
-        post(Event::File(read(file)));
+        post(Event::File(folder(file)));
         while WaitForSingleObject(h, INFINITE) == WAIT_OBJECT_0 {
             loop {
                 if FindNextChangeNotification(h).is_err() {
@@ -47,8 +48,8 @@ fn follow(file: &Path) {
                     break;
                 }
             }
-            post(Event::File(read(file)));
-            if !folder.is_dir() {
+            post(Event::File(folder(file)));
+            if !place.is_dir() {
                 break;
             }
         }
@@ -56,8 +57,34 @@ fn follow(file: &Path) {
     }
 }
 
+/// More files than this beside a skin are not looked at.
+const MOST_FILES: usize = 500;
+
+/// The skin file, the scripts beside it, and when each picture was last changed.
+pub fn folder(file: &Path) -> Files {
+    let mut out = Files { skin: read(file), scripts: BTreeMap::new(), pictures: BTreeMap::new() };
+    let all = file.parent().and_then(|p| std::fs::read_dir(p).ok());
+    for e in all.into_iter().flatten().flatten().take(MOST_FILES) {
+        let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+        let kind = path.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        match kind.as_str() {
+            "luau" => {
+                out.scripts.insert(name, read(&path));
+            }
+            "png" | "jpg" => {
+                let changed = e.metadata().ok().and_then(|m| Some((m.len(), m.modified().ok()?)));
+                let time = changed.and_then(|(n, t)| Some((n, t.duration_since(UNIX_EPOCH).ok()?)));
+                let stamp = time.map_or(0, |(n, t)| t.as_nanos() as u64 ^ n.rotate_left(40));
+                out.pictures.insert(name, stamp);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// Never reads more than one byte past the limit. A file that is being written is tried again.
-pub fn read(file: &Path) -> Result<Vec<u8>, String> {
+fn read(file: &Path) -> Got {
     let once = || -> std::io::Result<Vec<u8>> {
         let mut out = vec![];
         std::fs::File::open(file)?.take(MAX_BYTES as u64 + 1).read_to_end(&mut out)?;

@@ -1,5 +1,6 @@
 //! One queue for everything that happens. Window procedures, system callbacks and worker threads only
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
+use reshell_skin::Files;
 use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -22,7 +23,21 @@ pub enum Mouse {
     Up,
     /// A drag that Windows took away.
     Cancel,
-    Menu,
+    Right {
+        shift: bool,
+    },
+    Wheel {
+        up: bool,
+    },
+}
+
+/// What a screen reader does with a part.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Touch {
+    Press,
+    Slide(f32),
+    Write(String),
+    Focus,
 }
 
 /// Windows are given by their handle as a number, because events also come from other threads.
@@ -36,22 +51,43 @@ pub enum Event {
     Focus,
     /// The window with the focus moved or changed size.
     Moved(isize),
-    /// On one of our input windows, in its own physical pixels.
+    /// On one of our input windows. The place is in physical pixels of the desktop.
     Mouse {
         window: isize,
         what: Mouse,
         x: i32,
         y: i32,
     },
-    /// A screen reader pressed a button.
-    Invoke(u64),
+    /// The keyboard, while someone types in a text field.
+    Key {
+        window: isize,
+        key: u16,
+        shift: bool,
+        ctrl: bool,
+    },
+    Typed {
+        window: isize,
+        char: u16,
+    },
+    /// The keyboard went somewhere else.
+    Blur(isize),
+    /// A screen reader uses the part with this key.
+    Touch {
+        window: isize,
+        key: String,
+        what: Touch,
+    },
+    /// A mouse button went down somewhere on the desktop. Only heard while a panel wants to know.
+    ClickAnywhere,
+    /// Our icon in the notification area.
+    Tray,
     Timer(usize),
     /// Screens, scaling, the usable area or Windows' own look may have changed.
     Settings,
     /// The clock was set, or the computer woke up.
     ClockSet,
-    /// What reading the skin file gave.
-    File(Result<Vec<u8>, String>),
+    /// What reading the folder of the skin gave.
+    File(Files),
     Icon {
         window: isize,
         image: Option<Image>,

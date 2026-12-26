@@ -1,0 +1,289 @@
+//! A panel on one screen: a window that shows it and lets the mouse through, and a window without any
+//! picture that has the shape of the panel and takes the mouse. So shadows and springs that go too far
+//! never catch a click.
+use crate::draw::{Ctx, Sheet};
+use crate::screens::Screen;
+use crate::strip;
+use crate::uia::Tree;
+use crate::window::{self, Window};
+use reshell_skin::flight::Flight;
+use reshell_skin::{Edge, Layer, Node, Panel, Rect, Scene};
+use smooth_compose::Gfx;
+use std::time::{Duration, Instant};
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::*;
+use windows::Win32::Foundation::RECT;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::core::*;
+use windows_numerics::Vector3;
+
+/// A little more than needed, so that not every small change makes the strip grow.
+const SPARE: f32 = 24.0;
+/// How often the window that takes the mouse catches up with a panel that flies.
+const FOLLOW: Duration = Duration::from_millis(16);
+
+pub struct View {
+    /// Panel and screen, as in the scene.
+    pub key: String,
+    pub panel: usize,
+    pub screen: Screen,
+    pub scene: Option<Scene>,
+    layer: Layer,
+    show: Window,
+    input: Window,
+    _target: DesktopWindowTarget,
+    /// Keeps the usable part of the screen in place when the strip gets another size.
+    origin: ContainerVisual,
+    sheet: Sheet,
+    depth: f32,
+    strip: Option<RECT>,
+    shape: Vec<(Rect, f32)>,
+    /// The panel was carried away from the window that takes the mouse.
+    behind: bool,
+    /// Something of it is to be seen, unless a full-screen program covers the screen.
+    shown: bool,
+    covered: bool,
+    /// When the next part that leaves is gone.
+    sweep: Option<Instant>,
+    tree: Tree,
+}
+
+/// Connect a window to a visual, so the compositor shows it there.
+pub fn attach(gfx: &Gfx, w: &Window, root: &Visual, top: bool) -> Result<DesktopWindowTarget> {
+    let t =
+        unsafe { gfx.compositor.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(w.0, top)? };
+    t.SetRoot(root)?;
+    Ok(t)
+}
+
+impl View {
+    pub fn new(key: String, panel: usize, layer: Layer, screen: Screen, c: &Ctx) -> Result<View> {
+        let (show, input) = (window::glass_window(layer)?, window::input_window(layer)?);
+        let sheet = Sheet::new(c)?;
+        let origin = c.gfx.compositor.CreateContainerVisual()?;
+        origin.Children()?.InsertAtTop(&sheet.root)?;
+        let target = attach(c.gfx, &show, &origin.cast()?, false)?;
+        let tree = Tree::new(input.0);
+        Ok(View {
+            key,
+            panel,
+            screen,
+            scene: None,
+            layer,
+            show,
+            input,
+            _target: target,
+            origin,
+            sheet,
+            depth: 0.0,
+            strip: None,
+            shape: vec![],
+            behind: false,
+            shown: false,
+            covered: false,
+            sweep: None,
+            tree,
+        })
+    }
+
+    pub fn is_input(&self, window: isize) -> bool {
+        self.input.0.0 as isize == window
+    }
+    pub fn input(&self) -> &Window {
+        &self.input
+    }
+    pub fn layer(&self) -> Layer {
+        self.layer
+    }
+    /// To be seen, or on its way out.
+    pub fn shown(&self) -> bool {
+        self.shown
+    }
+    pub fn covered(&self) -> bool {
+        self.covered
+    }
+    pub fn cover(&mut self, covered: bool) {
+        if self.covered != covered {
+            self.covered = covered;
+            self.windows(self.shown && !covered);
+        }
+    }
+    fn windows(&self, on: bool) {
+        for w in [&self.show, &self.input] {
+            window::show(w, on);
+            if on {
+                window::lift(w, self.layer);
+            }
+        }
+    }
+    /// Below everything else again, after it had the keyboard.
+    pub fn settle_down(&self) {
+        if self.layer == Layer::Desktop {
+            window::lift(&self.show, self.layer);
+            window::lift(&self.input, self.layer);
+        }
+    }
+
+    /// From physical pixels of the desktop to pixels of the skin on this screen.
+    pub fn to_scene(&self, x: i32, y: i32) -> (f32, f32) {
+        self.screen.to_scene(x, y)
+    }
+
+    /// Show a scene. `panel` is what the skin says about it. Does nothing when nothing has changed.
+    pub fn apply(&mut self, scene: Scene, panel: &Panel, c: &Ctx) -> Result<()> {
+        if !c.repaint && self.shown && !self.behind && self.scene.as_ref() == Some(&scene) {
+            return Ok(());
+        }
+        let edge = match panel.base.place {
+            Some(reshell_skin::Place::Edge(e)) => Some(e),
+            _ => None,
+        };
+        let size = self.make_room(edge, panel, &scene)?;
+        self.sheet.update(self.scene.as_ref(), &scene, size, c)?;
+        self.sweep = self.sheet.sweep(c.now)?;
+        self.behind = c.held;
+        if !c.held {
+            self.catch_mouse(&scene, (0.0, 0.0))?;
+        }
+        let k = self.screen.scale;
+        let work = self.screen.work;
+        self.tree.update(&scene, edge.is_some(), |r| {
+            smooth_shapes::rect(work.left as f32 + r.x * k, work.top as f32 + r.y * k, r.w * k, r.h * k)
+        });
+        self.scene = Some(scene);
+        if !self.shown {
+            self.shown = true;
+            self.windows(!self.covered);
+        }
+        Ok(())
+    }
+
+    /// The next scene starts from nothing: another skin, or the panel was away.
+    pub fn forget_strip(&mut self) {
+        self.depth = 0.0;
+    }
+
+    /// Give the window its strip. Returns its size.
+    fn make_room(&mut self, edge: Option<Edge>, panel: &Panel, scene: &Scene) -> Result<(f32, f32)> {
+        if let Some(e) = edge {
+            let need = strip::depth(e, panel, scene, self.screen.area());
+            if need > self.depth {
+                self.depth = need + SPARE;
+            }
+        }
+        let r = strip::strip(self.screen.work, edge, self.depth, self.screen.scale);
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        if self.strip != Some(r) {
+            self.strip = Some(r);
+            window::place(&self.show, self.layer, r.left, r.top, w, h)?;
+            let work = self.screen.work;
+            let at = Vector3 { X: (work.left - r.left) as f32, Y: (work.top - r.top) as f32, Z: 0.0 };
+            self.origin.SetOffset(at)?;
+        }
+        let work = self.screen.work;
+        Ok(((work.right - work.left) as f32, (work.bottom - work.top) as f32))
+    }
+
+    /// Give the input window the place and the shape of the panel, moved by `by` physical pixels.
+    fn catch_mouse(&mut self, scene: &Scene, by: (f32, f32)) -> Result<()> {
+        let k = self.screen.scale;
+        let shape: Vec<(Rect, f32)> = if scene.open || scene.body.look.opacity > 0.0 {
+            let px = |r: Rect| r.scale(k).offset(by.0, by.1);
+            scene.shape().into_iter().map(|(r, q)| (px(r), q * k)).collect()
+        } else {
+            vec![]
+        };
+        if shape == self.shape && !shape.is_empty() {
+            return Ok(());
+        }
+        let Some(all) = shape.iter().map(|s| s.0).reduce(reshell_skin::joined) else {
+            // Closed: nothing to click any more, also while it is still fading.
+            self.shape.clear();
+            return window::place(&self.input, self.layer, 0, 0, 0, 0);
+        };
+        let (left, top) = (all.x.floor(), all.y.floor());
+        let (w, h) = ((all.right() - left).ceil() as i32, (all.bottom() - top).ceil() as i32);
+        let work = self.screen.work;
+        window::place(&self.input, self.layer, work.left + left as i32, work.top + top as i32, w, h)?;
+        unsafe {
+            let region = CreateRectRgn(0, 0, 0, 0);
+            for (r, q) in &shape {
+                let (x, y) = ((r.x - left).round() as i32, (r.y - top).round() as i32);
+                let (w, h, d) = (r.w.round() as i32, r.h.round() as i32, (q * 2.0) as i32);
+                let one = CreateRoundRectRgn(x, y, x + w + 1, y + h + 1, d, d);
+                CombineRgn(Some(region), Some(region), Some(one), RGN_OR);
+                let _ = DeleteObject(one.into());
+            }
+            // Windows owns the region from here on.
+            SetWindowRgn(self.input.0, Some(region), false);
+        }
+        self.shape = shape;
+        Ok(())
+    }
+
+    /// Keeps the mouse button that went down here, while the panel itself is shown on another screen.
+    pub fn park(&mut self) {
+        window::show(&self.show, false);
+    }
+
+    /// The part under a point of the desktop, or the panel itself. A panel that flies is where it is now.
+    pub fn hit(&self, x: i32, y: i32, now: Instant) -> Option<&Node> {
+        let s = self.scene.as_ref().filter(|s| s.open || s.seen())?;
+        let (mut x, mut y) = self.to_scene(x, y);
+        if self.flying(now) {
+            let at = self.moved(now);
+            (x, y) = (x - at.0 + s.body.look.x, y - at.1 + s.body.look.y);
+        }
+        s.hit(x, y)
+    }
+
+    /// The text field that has the keyboard, for screen readers.
+    pub fn focus(&self, key: Option<&str>) {
+        self.tree.focus(key);
+    }
+
+    /// Where a free panel is right now, in pixels of the skin.
+    pub fn moved(&self, now: Instant) -> (f32, f32) {
+        let (x, y) = self.sheet.moved(now);
+        (x / self.screen.scale, y / self.screen.scale)
+    }
+    pub fn flying(&self, now: Instant) -> bool {
+        self.sheet.flying(now)
+    }
+    /// Both flights are in physical pixels.
+    pub fn fly(&mut self, x: Flight, y: Flight, now: Instant) -> Result<()> {
+        self.sheet.fly(x, y, now)
+    }
+
+    /// What has to happen by the clock: parts that have left, a flight to follow, a panel that has closed.
+    /// Gives the time of the next look.
+    pub fn tick(&mut self, now: Instant) -> Result<Option<Instant>> {
+        let Some(scene) = self.scene.take().filter(|_| self.shown) else { return Ok(None) };
+        let mut next = self.sweep;
+        if next.is_some_and(|t| t <= now) {
+            next = self.sheet.sweep(now)?;
+            self.sweep = next;
+        }
+        let sooner = |a: Option<Instant>, b: Instant| Some(a.map_or(b, |a| a.min(b)));
+        if self.sheet.flying(now) {
+            let (x, y) = self.sheet.moved(now);
+            let k = self.screen.scale;
+            self.catch_mouse(&scene, (x - scene.body.look.x * k, y - scene.body.look.y * k))?;
+            next = sooner(next, now + FOLLOW);
+        } else {
+            self.sheet.land(now)?;
+        }
+        if !scene.seen() {
+            match self.sheet.done(now) {
+                Some(t) => next = sooner(next, t),
+                None => {
+                    self.shown = false;
+                    self.windows(false);
+                }
+            }
+        }
+        self.scene = Some(scene);
+        Ok(next)
+    }
+}

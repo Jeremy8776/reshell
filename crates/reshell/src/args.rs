@@ -2,14 +2,15 @@
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
-Reshell shows a bar on the screen. A skin file decides what is on it.
+Reshell shows panels on the screen. A skin file decides what they are.
 
   reshell [skin]            show a skin; without a name, the starter skin
   reshell --check [skin]    look for mistakes in a skin without showing it
   reshell --restore         give the Windows taskbar back and stop hiding it
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
-Right-click the bar to edit the skin, to hide or show the taskbar, or to quit.";
+Shift and right-click a panel, or click the icon beside the clock, to edit the skin, to hide or show
+the taskbar, or to quit.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Todo {

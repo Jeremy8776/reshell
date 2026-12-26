@@ -83,8 +83,8 @@ mod tests {
 
     #[test]
     fn a_skin_cannot_hide_the_taskbar() {
-        for text in ["hide_taskbar = true", "[bar]\nhide_taskbar = true", "[bar]\nreserve = true"] {
-            assert!(reshell_oldbar::parse(text).is_err(), "{text}");
+        for text in ["hide_taskbar = true", "[panel.a]\nhide_taskbar = true", "[data]\nhide_taskbar = true"] {
+            assert!(reshell_skin::parse(text).is_err(), "{text}");
         }
     }
 }

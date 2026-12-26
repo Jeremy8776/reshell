@@ -11,7 +11,7 @@ pub struct Screen {
     pub id: isize,
     /// All of it, in physical pixels.
     pub full: RECT,
-    /// Without the taskbar, and with the room that is kept for our own bar.
+    /// Without the taskbar, and with the room that is kept for our own panels.
     pub work: RECT,
     pub scale: f32,
     pub primary: bool,
@@ -30,8 +30,17 @@ impl Screen {
         let r = self.work;
         ((r.right - r.left) as f32 / self.scale, (r.bottom - r.top) as f32 / self.scale)
     }
+    /// From physical pixels of the desktop to pixels of a skin, from the corner of the usable part.
+    pub fn to_scene(self, x: i32, y: i32) -> (f32, f32) {
+        ((x - self.work.left) as f32 / self.scale, (y - self.work.top) as f32 / self.scale)
+    }
+    pub fn holds(&self, x: i32, y: i32) -> bool {
+        let r = self.full;
+        x >= r.left && x < r.right && y >= r.top && y < r.bottom
+    }
 }
 
+/// From left to right, as skins count them.
 pub fn list() -> Vec<Screen> {
     unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, out: LPARAM) -> BOOL {
         unsafe {
@@ -53,6 +62,7 @@ pub fn list() -> Vec<Screen> {
     }
     let mut out: Vec<Screen> = vec![];
     let _ = unsafe { EnumDisplayMonitors(None, None, Some(each), LPARAM(&raw mut out as isize)) };
+    out.sort_by_key(|s| (s.full.left, s.full.top));
     out
 }
 

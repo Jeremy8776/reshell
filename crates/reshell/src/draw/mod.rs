@@ -1,0 +1,69 @@
+//! Everything a skin shows, as visuals of the Windows compositor.
+//!
+//! - `drive`: the numbers a visual is made of, and how they get to a new value.
+//! - `piece`: one part with everything in it. Painted only when its content changes.
+//! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
+//! - `art`: text, symbols, icons, pictures, rings and figures.
+mod art;
+mod drive;
+mod figure;
+mod piece;
+mod sheet;
+
+pub use art::Images;
+pub use sheet::Sheet;
+
+use crate::paint::Pictures;
+use crate::screens::Effects;
+use reshell_skin::{Motion, Spring};
+use smooth_compose::Gfx;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+/// What all pieces need to know for one update.
+#[derive(Clone, Copy)]
+pub struct Ctx<'a> {
+    pub gfx: &'a Rc<Gfx>,
+    /// Physical pixels for each pixel of the skin.
+    pub scale: f32,
+    pub now: Instant,
+    pub effects: Effects,
+    pub pictures: &'a Pictures,
+    pub images: &'a Images,
+    /// The panel appears for the first time: everything is in its place at once.
+    pub first: bool,
+    /// Fonts, pictures or the graphics device are new, so the same content has to be painted again.
+    pub repaint: bool,
+    /// The hand holds the panel, so its place follows without a spring.
+    pub held: bool,
+}
+
+/// How to get to a new value.
+#[derive(Clone, Copy)]
+pub struct Way {
+    pub spring: Option<Spring>,
+    pub delay: Duration,
+    pub now: Instant,
+}
+
+impl Way {
+    pub fn jump(now: Instant) -> Way {
+        Way { spring: None, delay: Duration::ZERO, now }
+    }
+    /// Without going too far: a colour or an opacity has nowhere to swing to.
+    pub fn calm(self) -> Way {
+        let calm = |s: Spring| Spring::new(s.omega, s.zeta.max(1.0));
+        Way { spring: self.spring.map(calm), ..self }
+    }
+}
+
+impl Ctx<'_> {
+    /// `wait` is what the holders add to the delay, in milliseconds.
+    pub fn way(&self, m: &Motion, wait: f32) -> Way {
+        if !self.effects.animation {
+            return Way::jump(self.now);
+        }
+        let delay = Duration::from_secs_f32((m.delay + wait).max(0.0) / 1000.0);
+        Way { spring: m.spring, delay, now: self.now }
+    }
+}
