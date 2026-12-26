@@ -1,48 +1,96 @@
 # Reshell: project brief
 
-Working name. Written 26/12/2026. Jeremy can rename it at any time.
+Working name. Written 26/12/2026 and widened the same day from a bar to a whole desktop. Jeremy can rename it.
 
 ## Goal
 
-A skinnable shell for Windows 11, in the spirit of Rainmeter. A small, fast Rust core does the
-system work. Skin files decide what is on screen and how it looks, and reload when saved.
-Jeremy's own design is the first skin.
+A whole desktop for Windows 11 that Jeremy can shape in any way, with the freedom of a customised Linux desktop
+and playful movement everywhere. Bar, launcher, menus, quick settings, notifications, widgets, window
+switching, files and settings. A small, fast Rust core does the system work. Skin files decide what is on
+screen, how it looks, how it moves and what it does, and reload when saved.
+
+The bar is one thing you can make with it. It is not the thing itself.
 
 ## Decisions already made by Jeremy
 
 - Replace the Windows shell as far as is sensible, not just add a bar.
 - Build a skinnable engine. Not one fixed design, and not a fork of Smooth.
+- 26/12/2026: go for the whole desktop, built on free panels and safe scripts, in the order below.
 
-## Working defaults (proposed, change them if evidence says so)
+## Principles
 
+- **Everything on screen is a panel.** A panel has a shape, a place, states, triggers, content and movement, all
+  from skin files. If a feature needs its look written in Rust, the engine is missing something.
+- **The core offers, the skin decides.** The core supplies data (windows, volume, files, network) and actions
+  (open, focus, set volume). It has no opinion on how they look.
+- **Simple things stay simple.** Colours, sizes and springs are plain TOML. Scripts are for behaviour, and a good
+  skin can do without.
+- **Movement can always be interrupted** and follows Windows' setting for animation effects. Idle costs nothing.
 - **Rust, drawn by the Windows compositor.** No browser engine.
-- **Overlay first.** Explorer keeps running underneath. Replacing Explorer as the sign-in shell is a
-  late, optional mode, tried only on a spare Windows account or a virtual machine.
-- **Skins are data, not code.** Layout, style, animation choices and data bindings in TOML. No
-  scripts, DLLs or shell commands from a skin at first, because people download skins.
-- **The skin never owns safety.** A broken skin must not be able to hide the taskbar, take keys or
-  crash the core. Validate first, then swap. If a save is invalid, keep the last good skin on
-  screen and show the error with its file and line.
-- Lock screen, admin prompts, Ctrl+Alt+Del and other apps' title bars are out of scope.
+- **Overlay first.** Explorer keeps running underneath. Replacing it at sign-in is a late, optional mode, tried
+  only on a spare Windows account or a virtual machine.
+
+## Safety
+
+People download skins, so these hold for every skin and script:
+
+- **The skin never owns safety.** It cannot hide the taskbar, take over the Windows key or switch on anything in
+  the program's own settings. See `docs/TASKBAR-RECOVERY.md`.
+- Validate first, then swap. A mistake keeps the last good version on screen, with its file and line.
+- A script runs inside our program with nothing in reach but what we hand it. Opening programs, files and the
+  network each need a permission that the skin asks for and the person grants. No DLLs.
+- A script has a limit on time and memory. One that hangs or fails takes down its own panel and nothing else.
+- Our own way out (menu, error message, giving the taskbar back) is drawn by the program and works without a skin.
+
+## What Windows does not allow
+
+- Menus, title bars and open or save dialogs inside other programs stay theirs. Changing them means putting code
+  into those programs. We do not do that: it breaks with updates and game anti-cheat can ban for it.
+- Other programs' windows can glide, bounce, tile and get gaps. Bending them, as wobbly windows on Linux do, can
+  only be imitated with a live picture of the window. Try it, do not promise it.
+- Lock screen, admin prompts and Ctrl+Alt+Del are out of scope.
 
 ## Build order
 
-1. **Core and one skin.** See the acceptance list below.
-2. **Safe takeover.** Hide the taskbar and always be able to give it back.
-3. **Daily use.** Launcher, Alt+Tab, tray icons, volume, notifications.
-4. **Desktop widgets.** Any skin, anywhere on the desktop, several at once.
-5. **True shell mode.** Optional.
+Done: **1. Bar and live skin file. 2. Hiding the taskbar and always giving it back.**
 
-### Slice 1 is done when
+3. **Panel engine.** See the acceptance list below. Nothing else starts before this is right.
+4. **Launcher and quick settings.** Search and start programs; volume, brightness, network, Bluetooth.
+5. **Tray and notifications.** After this, daily use without the Windows taskbar is possible.
+6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview.
+7. **Files and menus.** Our own file manager and the menus in it and on the desktop.
+8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
+   that changes everything at once.
+9. **True shell mode.** Optional.
 
-- A bar shows a clock, the open apps (click to focus or minimise), and processor and memory load.
-- Everything visible comes from skin files. Changing colour, size, order, spacing, font, screen edge
-  or spring settings and saving updates the running bar without a restart.
-- A deliberately broken skin file leaves the last good one on screen with a readable error.
-- It runs beside the normal taskbar. It hides nothing, hooks no keys, writes nothing to the
-  registry and does not start with Windows.
-- Parsing, validation, layout and bindings have unit tests that need no window.
-- Nothing is drawn or polled while nothing changes, apart from the load readings and the clock.
+Each step ends with something Jeremy uses daily, made of skin files he can open and change.
+
+### Step 3 is done when
+
+- A skin holds any number of panels. Each has a shape, a place (screen edge, corner, free, next to another
+  panel, at the mouse), a layer (desktop, normal, on top) and a choice of screens.
+- Content nests: rows, columns, stacks, grids, text, images, icons, drawn shapes, sliders, text fields and
+  repeated lists over data such as the open apps.
+- A panel and its parts have named states (open, hover, pressed, dragged and own ones). Each state may change any
+  property, and the engine springs between them. Movement can be chained, delayed and staggered.
+- Triggers: click, right click, scroll, drag, hover, timer, change of data, and opening or closing a panel.
+- Scripts can read data, set states, calculate content and answer triggers, under the safety rules above.
+- The current bar is made only of this, looks and behaves as before, and its own Rust layout code is gone.
+- Four playful examples ship as skins: a panel that bubbles out of the bar, a dock that swells under the mouse, a
+  widget that can be thrown across the desktop, and a list whose items fall into place.
+- Existing guarantees still hold: live reload, errors with file and line, screen readers, no work while idle,
+  hiding on full-screen programs, and every taskbar recovery test.
+- Validation, layout, states and scripts have tests that need no window.
+
+### To find out early
+
+- **Script language.** Compare Rhai, Lua and Luau on sandboxing, limits on time and memory, build weight, licence
+  and how pleasant they are for Jeremy. Try them on one real panel before choosing.
+- **Tray icons** (step 5). There is no official way to read another program's icons. Reading Explorer's or posing as
+  its taskbar both have a price; see the lessons below.
+- **Notifications** (step 5). Windows' interface for reading them may need a packaged and signed program.
+- **Keys** (steps 4 and 6). Ordinary shortcuts can be registered without a hook. The Windows key and Alt+Tab
+  cannot. Hooks come late, off by default, as a setting of the program.
 
 ## Reuse and licensing
 
@@ -74,8 +122,8 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
 ## Lessons from Smooth's bug reports
 
 - **A watchdog process is not enough.** Users report that Defender quarantined v0.5.0 and stopped the main
-  process and its watchdog together, leaving no taskbar. Recovery in slice 2 must work when our
-  executable is gone. Design and test that before hiding anything.
+  process and its watchdog together, leaving no taskbar. Recovery must work when our executable
+  is gone. Solved in step 2, see `docs/TASKBAR-RECOVERY.md`. Keep it that way.
 - Unsigned, new, hides the taskbar and hooks keys: that mix probably looks suspicious to Defender. Take keys and
   startup entries late and only when switched on. Plan code signing before sharing builds.
   Never ask people to turn Defender off.
@@ -96,6 +144,6 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
 
 ## Open questions for Jeremy
 
-- What the first skin should look like. Do not block on this: ship a plain starter skin, then let him
-  shape it live, since that is the point of the engine.
+- What his own desktop should look like and how it should move. Do not block on this: ship plain examples, then
+  let him shape them live. Pictures or videos of Linux desktops he likes would help from step 3 on.
 - The final name, the licence, and whether it goes on GitHub.

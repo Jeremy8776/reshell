@@ -1,6 +1,6 @@
 # Technical decisions
 
-Choices made while building slices 1 and 2 on 26/12/2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
+Choices made while building steps 1 and 2 on 26/12/2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
 
 ## Structure
 
@@ -16,7 +16,7 @@ Choices made while building slices 1 and 2 on 26/12/2026. The goal and Jeremy's 
 - Settings are read by hand from the parsed file, not with derived code. That way every mistake is
   reported at once with its line, and a typo gets a suggestion.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
-- Limits in slice 1: one bar per skin, one font per bar, one apps item, one button per window.
+- Limits in step 1: one bar per skin, one font per bar, one apps item, one button per window.
 
 ## Live reload
 
@@ -69,4 +69,4 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
 
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
-- The bar cannot be reached with the keyboard yet. That needs keys, which come in slice 3.
+- The bar cannot be reached with the keyboard yet. That needs keys, which come from step 4 on.

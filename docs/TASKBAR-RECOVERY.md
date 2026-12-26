@@ -90,6 +90,6 @@ sign-out or power cut.
 - If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
   until the next start. Someone who switches automatic hiding on for themselves before that start will find it
   off again, once.
-- The tray, volume and notifications are only within reach through the Windows key until slice 3 brings them
+- The tray, volume and notifications are only within reach through the Windows key until step 5 brings them
   to the bar.
 - The strip that keeps the taskbar from sliding out covers the lowest 2 pixels of each screen.

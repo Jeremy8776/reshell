@@ -1,8 +1,8 @@
 # Reshell
 
-A skinnable shell for Windows 11, in the spirit of Rainmeter. Working name.
+A whole desktop for Windows 11 that you can shape in any way. Working name.
 
-Status on 26/12/2026: slices 1 and 2 are built. A bar follows its skin file live. It can hide the Windows
+Status on 26/12/2026: steps 1 and 2 are built. A bar follows its skin file live. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys and does not start with Windows.
 
 **Taskbar gone? Press the Windows key.** To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
@@ -51,4 +51,5 @@ back), and a program running as administrator (its button brings it to the front
 
 ## Next
 
-Slice 3 in `BRIEF.md`: launcher, Alt+Tab, tray icons, volume and notifications.
+Step 3 in `BRIEF.md`: the panel engine. The goal is now a whole desktop, not a bar, so everything on screen
+becomes a panel described by skin files, with states, movement and safe scripts.
