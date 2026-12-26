@@ -1,6 +1,6 @@
 //! The control panel: Reshell's own window. It has a list of the skins with a switch for each, a page about the
 //! chosen one (whether it is there, its look, what it may do, its file and its mistakes), a page with Reshell's
-//! own settings (shortcut, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
+//! own settings (shortcut, Windows key, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
 //! there is one way of drawing. `facts.rs` says what is on the pages, `shelf.rs` finds the skins.
 //!
 //! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
@@ -19,6 +19,7 @@ use crate::desk::Desk;
 use crate::edges;
 use crate::menu;
 use crate::shortcut;
+use crate::winkey;
 use facts::{Facts, values};
 use reshell_skin::{Action, Record, Role, Size, Skin, Switch, Who};
 use std::path::{Path, PathBuf};
@@ -95,6 +96,7 @@ impl App {
         let mine = there.iter().position(|d| d.number == self.desk.number);
         let row = mine.and_then(|i| edges::row_of(&self.rows(), i));
         let opener = self.answers().and_then(|s| self.desk_at(s));
+        let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
         let facts = Facts {
             skins: &skins,
@@ -113,6 +115,9 @@ impl App {
             hidden: self.takeover.on(),
             opens: shortcut::panel(skin).is_some(),
             opener: opener.map(|d| (name(d), d.number == self.desk.number)),
+            opens_key: winkey::panel(skin).is_some(),
+            key_opener: key_opener.map(|d| (name(d), d.number == self.desk.number)),
+            windows_key: self.windows_key.wanted,
             shortcut: self.chosen.as_deref(),
         };
         let values = values(&facts);
@@ -222,6 +227,7 @@ impl App {
                 let id = self.entry_id(who).unwrap_or_default();
                 return Ok(self.choose_shortcut(Some(&id[..]).filter(|i| !i.is_empty())));
             }
+            "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
@@ -241,8 +247,19 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 10] =
-        ["pick", "switch", "put_back", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
+    const ORDERS: [&str; 11] = [
+        "pick",
+        "switch",
+        "put_back",
+        "shortcut",
+        "windows_key",
+        "edit",
+        "folder",
+        "allow",
+        "refuse",
+        "taskbar",
+        "quit",
+    ];
 
     #[test]
     fn its_skin_works_and_every_button_has_an_answer() {
@@ -266,7 +283,9 @@ mod tests {
     #[test]
     fn a_skin_does_not_reach_what_the_control_panel_does() {
         // Without a script of its own the words mean nothing, and there is no other action like them.
-        for a in ["run taskbar", "run quit", "run allow", "taskbar", "quit", "hide taskbar"] {
+        for a in
+            ["run taskbar", "run windows_key", "run quit", "run allow", "taskbar", "quit", "hide taskbar"]
+        {
             let skin = format!("[panel.a]\ncontent=['b']\n[part.b]\ntext='x'\non.click='{a}'\n");
             assert!(reshell_skin::parse(&skin).is_err(), "{a}");
         }

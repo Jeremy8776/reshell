@@ -75,6 +75,8 @@ impl App {
                 match e {
                     Effect::SwitchWindow(id) => apps::toggle(id as isize),
                     Effect::Launch(id) => self.launch(id),
+                    Effect::Pin(id) => self.pin_program(id),
+                    Effect::WindowsStart => self.windows_start(),
                     Effect::Start(program) => self.start(&program),
                     Effect::Control(order) => self.control(order),
                     // The control panel has no script. The program itself answers.
@@ -94,6 +96,13 @@ impl App {
         if self.desk.live.skin().asks.programs.iter().any(|p| p == program) && self.allowed() {
             self.desk.permits.start(program);
         }
+    }
+
+    /// Windows' own Start menu, also when the Windows key is ours. A hidden taskbar comes out with it.
+    fn windows_start(&mut self) {
+        // The panel that closes now would take the keyboard away from it again.
+        self.desk.typing.before = None;
+        reshell_winkey::open_start();
     }
 
     /// A button went down somewhere. Panels that want to know hear about it, unless it was on them or on

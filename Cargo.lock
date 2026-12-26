@@ -240,6 +240,7 @@ dependencies = [
  "reshell-script",
  "reshell-skin",
  "reshell-taskbar",
+ "reshell-winkey",
  "smooth-compose",
  "smooth-motion",
  "smooth-shapes",
@@ -268,6 +269,13 @@ dependencies = [
 
 [[package]]
 name = "reshell-taskbar"
+version = "0.1.0"
+dependencies = [
+ "windows",
+]
+
+[[package]]
+name = "reshell-winkey"
 version = "0.1.0"
 dependencies = [
  "windows",

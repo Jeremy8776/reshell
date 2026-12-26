@@ -30,6 +30,9 @@ pub enum Effect {
     Start(String),
     /// An installed program.
     Launch(u64),
+    /// Pin this one, or take it off again.
+    Pin(u64),
+    WindowsStart,
     Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),
@@ -257,6 +260,8 @@ impl Session {
                 }
                 Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
+                Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
+                Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));
                     self.picks.clear();

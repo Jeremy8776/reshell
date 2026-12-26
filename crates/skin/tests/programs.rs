@@ -10,7 +10,7 @@ fn programs(names: &[&str]) -> Vec<Program> {
     names
         .iter()
         .enumerate()
-        .map(|(i, n)| Program { id: 100 + i as u64, name: n.to_string(), icon: None })
+        .map(|(i, n)| Program { id: 100 + i as u64, name: n.to_string(), ..Default::default() })
         .collect()
 }
 

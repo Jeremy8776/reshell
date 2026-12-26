@@ -1,0 +1,138 @@
+//! The Windows key, pressed alone, opens a panel of a skin. The person has to give the key to Reshell in the
+//! settings of the control panel; a skin can only say which of its panels is for it. How the key is had, and why it
+//! always goes back, is in `crates/winkey`.
+//!
+//! For each press, Reshell is asked whether it will answer. While it hangs, or waits for an answer itself, it says
+//! nothing, and Windows opens Start as ever. The same when the panel could not be seen.
+use crate::app::App;
+use crate::desk::Seat;
+use crate::events::{Event, post};
+use crate::hand::cursor;
+use reshell_skin::{Action, Place, Record, Skin, Switch, Who};
+use reshell_winkey::{Keys, Taken};
+use windows::core::Result as Done;
+
+#[derive(Default)]
+pub struct WindowsKey {
+    /// The setting.
+    pub wanted: bool,
+    /// There only while a skin has a use for it.
+    taken: Option<Taken>,
+}
+
+/// The panel that the Windows key opens.
+pub fn panel(skin: &Skin) -> Option<usize> {
+    skin.panels.iter().position(|p| p.windows_key)
+}
+
+impl App {
+    /// The skin that answers to the Windows key. When several have a panel for it, the one that was on first does.
+    pub fn answers_windows_key(&self) -> Option<Seat> {
+        self.seat(|d| d.shown && !d.own && panel(d.live.skin()).is_some())
+    }
+
+    /// Have the key only while it is wanted and a skin has a use for it.
+    pub fn follow_windows_key(&mut self) -> Result<(), String> {
+        let want = self.windows_key.wanted && self.answers_windows_key().is_some();
+        if !want {
+            self.windows_key.taken = None;
+        } else if self.windows_key.taken.is_none() {
+            let ask = |n| post(Event::WindowsKeyDown(n));
+            let taken = Taken::new(Keys::WINDOWS, ask, || post(Event::WindowsKey));
+            self.windows_key.taken =
+                Some(taken.map_err(|e| format!("{e}. It still opens Windows' own Start."))?);
+        }
+        Ok(())
+    }
+
+    /// Windows drops a hook that was too slow a few times, and does not say so. After the computer slept is a good
+    /// moment to begin again.
+    pub fn renew_windows_key(&mut self) {
+        if self.windows_key.taken.take().is_some() {
+            let _ = self.follow_windows_key();
+        }
+    }
+
+    /// The person gives the key to Reshell, or back to Windows.
+    pub fn choose_windows_key(&mut self, on: bool) -> Result<(), String> {
+        self.windows_key.wanted = on;
+        if let Err(e) = self.follow_windows_key() {
+            self.windows_key.wanted = false;
+            return Err(e);
+        }
+        let mut settings = self.takeover.settings()?;
+        settings.windows_key = on;
+        self.takeover.write(&settings)
+    }
+
+    /// The key is down. Say whether a panel of ours will open or close if it turns out to be alone.
+    pub fn windows_key_down(&mut self, number: u32) -> Done<()> {
+        let mut yes = false;
+        if let Some(seat) = self.answers_windows_key() {
+            let covered = self.covered.clone();
+            let yes = &mut yes;
+            self.at(seat, |a| {
+                let Some(p) = panel(a.desk.live.skin()) else { return Ok(()) };
+                let home = a.home_of(p);
+                *yes = a.desk.session.is_open(a.desk.live.skin(), p)
+                    || home.is_some_and(|h| !covered.contains(&h));
+                Ok(())
+            })?;
+        }
+        if let Some(t) = &self.windows_key.taken {
+            t.say(number, yes);
+        }
+        Ok(())
+    }
+
+    /// It was pressed alone.
+    pub fn windows_key_pressed(&mut self) -> Done<()> {
+        let Some(seat) = self.answers_windows_key() else { return Ok(()) };
+        self.at(seat, |a| {
+            panel(a.desk.live.skin()).into_iter().for_each(|p| a.flip_panel(p));
+            Ok(())
+        })
+    }
+
+    /// Open or close a panel of the skin at hand by a key.
+    pub fn flip_panel(&mut self, p: usize) {
+        let Some(screen) = self.home_of(p) else { return };
+        let key = format!("{}@{screen}", self.desk.live.skin().panels[p].name);
+        let who = Who { panel: p, screen, key, app: None, event: Record::new() };
+        self.run(&[Action::Panel(Switch::Flip, p)], &who);
+    }
+
+    /// The screen on which a key opens this panel: the one with the mouse, if it can be there.
+    fn home_of(&self, p: usize) -> Option<isize> {
+        let (x, y) = cursor();
+        let mouse = self.screens.iter().find(|s| s.holds(x, y)).or(self.screens.first())?.id;
+        let of = |p: usize| self.places().into_iter().filter(move |o| o.0 == p).map(|o| o.1);
+        let panel = &self.desk.live.skin().panels[p];
+        let can: Vec<isize> = match panel.base.place {
+            Some(Place::Mouse | Place::Free) if panel.screens.is_none() => vec![mouse],
+            // Not without what it stands beside.
+            Some(Place::Beside { panel, .. }) => of(panel).collect(),
+            _ => of(p).collect(),
+        };
+        can.iter().find(|s| **s == mouse).or(can.first()).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_skin_names_a_panel_and_no_more() {
+        let of = |text: &str| reshell_skin::parse(text);
+        assert_eq!(panel(&of("[panel.a]\n[panel.b]\nwindows_key=true\n").unwrap()), Some(1));
+        assert_eq!(panel(&of("[panel.a]\nshortcut=true\n").unwrap()), None);
+        let e = of("[panel.a]\nwindows_key=true\n[panel.b]\nwindows_key=true\n").unwrap_err().to_string();
+        assert!(e.contains("line 3") && e.contains("Windows key"), "{e}");
+        for wrong in
+            ["windows_key = true\n[panel.a]", "[permissions]\nwindows_key=true", "[panel.a]\nwindows_key='e'"]
+        {
+            assert!(of(wrong).is_err(), "{wrong}");
+        }
+    }
+}

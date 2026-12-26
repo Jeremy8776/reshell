@@ -79,15 +79,14 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 
 fn list(s: &Section, names: &Names) -> Option<Kind> {
     let of = match s.text("of") {
-        Some(("apps", _)) => Some(Source::Apps),
-        Some(("programs", _)) => Some(Source::Programs),
-        Some((t, at)) => match Name::parse(t) {
-            Ok(Name::My(n)) => Some(Source::My(n)),
+        Some((t, at)) => match (Source::NAMED.iter().find(|n| n.0 == t), Name::parse(t)) {
+            (Some(n), _) => Some(n.1.clone()),
+            (_, Ok(Name::My(n))) => Some(Source::My(n)),
             _ => {
-                s.rd.report(
-                    at,
-                    format!("of must be \"apps\", \"programs\" or a list of your own such as \"my.notes\", not \"{t}\""),
-                );
+                let all = Source::NAMED.map(|n| format!("\"{}\"", n.0)).join(", ");
+                let what =
+                    format!("of must be {all} or a list of your own such as \"my.notes\", not \"{t}\"");
+                s.rd.report(at, what);
                 None
             }
         },

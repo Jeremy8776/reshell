@@ -5,6 +5,7 @@
 //! anything that is not on this list.
 use crate::app::App;
 use crate::events::{Event, Image, post};
+use crate::menu;
 use crate::settings;
 use reshell_skin::{Program, Record, Val};
 use smooth_compose::Bitmap;
@@ -18,6 +19,9 @@ use windows::core::Result;
 /// The programs that were started last. Kept beside the settings, for this person only.
 const NAME: &str = "recent.txt";
 const MOST_RECENT: usize = 30;
+/// The programs that the person has pinned, in their order, for all skins together.
+const PINNED: &str = "pinned.txt";
+const MOST_PINNED: usize = 100;
 /// More than any computer has. Something is wrong with the list if there are more.
 const MOST: usize = 5000;
 /// The highest digit tells programs from windows.
@@ -80,12 +84,24 @@ impl Programs {
     fn take(&mut self, found: Vec<Installed>) {
         self.reading = false;
         self.all = in_order(found, &recent(&self.place));
+        self.make_list();
+    }
+
+    /// What the skins get to see. What they know already about the icons stays.
+    fn make_list(&mut self) {
+        let (recent, pinned) = (recent(&self.place), pinned(&self.place));
         let icons: Vec<(u64, Option<u32>)> = self.list.iter().map(|p| (p.id, p.icon)).collect();
         let icon = |id: u64| icons.iter().find(|i| i.0 == id).and_then(|i| i.1);
         self.list = self
             .all
             .iter()
-            .map(|p| Program { id: p.number(), name: p.name.clone(), icon: icon(p.number()) })
+            .map(|p| Program {
+                id: p.number(),
+                name: p.name.clone(),
+                icon: icon(p.number()),
+                recent: recent.contains(&p.id),
+                pinned: pinned.iter().position(|i| *i == p.id),
+            })
             .collect();
     }
 }
@@ -126,8 +142,22 @@ fn installed() -> Result<Vec<Installed>> {
 }
 
 fn recent(place: &Path) -> Vec<String> {
-    let text = std::fs::read_to_string(place.join(NAME)).unwrap_or_default();
-    text.lines().filter(|l| !l.is_empty()).take(MOST_RECENT).map(String::from).collect()
+    lines(&place.join(NAME), MOST_RECENT)
+}
+fn pinned(place: &Path) -> Vec<String> {
+    lines(&place.join(PINNED), MOST_PINNED)
+}
+
+fn lines(file: &Path, most: usize) -> Vec<String> {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    text.lines().filter(|l| !l.is_empty()).take(most).map(String::from).collect()
+}
+
+fn write(place: &Path, name: &str, all: &[String]) -> std::io::Result<()> {
+    let new = place.join(name).with_extension("new");
+    std::fs::create_dir_all(place)?;
+    std::fs::write(&new, all.join("\n") + "\n")?;
+    std::fs::rename(&new, place.join(name))
 }
 
 /// Only for the order of a list, so it does not matter when this fails.
@@ -136,10 +166,18 @@ fn remember(place: &Path, id: &str) {
     all.retain(|r| r != id);
     all.insert(0, id.into());
     all.truncate(MOST_RECENT);
-    let new = place.join("recent.new");
-    let _ = std::fs::create_dir_all(place)
-        .and_then(|_| std::fs::write(&new, all.join("\n") + "\n"))
-        .and_then(|_| std::fs::rename(&new, place.join(NAME)));
+    let _ = write(place, NAME, &all);
+}
+
+/// Pin this one after the others, or take it off again.
+fn pin(place: &Path, id: &str) -> std::io::Result<()> {
+    let mut all = pinned(place);
+    let before = all.len();
+    all.retain(|p| p != id);
+    if all.len() == before {
+        all.push(id.into());
+    }
+    write(place, PINNED, &all)
 }
 
 impl App {
@@ -155,6 +193,16 @@ impl App {
             remember(&self.programs.place, &p.id);
             self.desk.permits.start(&format!("shell:AppsFolder\\{}", p.id));
         }
+    }
+
+    /// Pin one from the list, or take it off again. Only a click of the person gets here.
+    pub fn pin_program(&mut self, id: u64) {
+        let Some(p) = self.programs.all.iter().find(|p| p.number() == id) else { return };
+        if let Err(e) = pin(&self.programs.place, &p.id) {
+            menu::tell(self.control.0, &format!("That cannot be remembered: {e}"));
+        }
+        self.programs.make_list();
+        self.look_again(|n| n.programs);
     }
 
     /// Ask for the icons of the programs that are on the screen.
@@ -183,7 +231,10 @@ impl App {
 
 /// What a script gets to know about it.
 pub fn entry(p: &Program) -> Record {
-    Record::from([("name".into(), Val::Text(p.name.clone()))])
+    Record::from([
+        ("name".into(), Val::Text(p.name.clone())),
+        ("pinned".into(), Val::Flag(p.pinned.is_some())),
+    ])
 }
 
 #[cfg(test)]
@@ -211,6 +262,15 @@ mod tests {
         remember(&place, "p20");
         let r = recent(&place);
         assert_eq!((r.len(), &r[0][..], &r[1][..]), (MOST_RECENT, "p20", "p39"));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn pinned_ones_keep_their_order() {
+        let place = std::env::temp_dir().join(format!("reshell-pinned-{}", std::process::id()));
+        assert!(pinned(&place).is_empty());
+        ["b", "a", "c", "a", "a"].iter().for_each(|p| pin(&place, p).unwrap());
+        assert_eq!(pinned(&place), ["b", "c", "a"]);
         std::fs::remove_dir_all(place).unwrap();
     }
 

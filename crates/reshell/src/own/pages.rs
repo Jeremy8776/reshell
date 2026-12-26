@@ -120,7 +120,8 @@ fn each_page_has_what_belongs_to_it() {
     let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy", "refuse", "allow"];
     let skin: Vec<&str> = skin.into_iter().chain(["keys_change", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
-    let settings = ["to_settings", "close"].into_iter().chain(["choice"; 5]).chain(["taskbar", "quit"]);
+    let settings = ["to_settings", "close"].into_iter().chain(["choice"; 5]);
+    let settings = settings.chain(["windows_key", "taskbar", "quit"]);
     let settings: Vec<&str> = settings.collect();
     p.click("to_settings");
     assert_eq!(p.stops(), settings);

@@ -352,7 +352,7 @@ when.focus = { border = "ink" }
 text = "{my.answer}"
 color = "quiet"
 
-# Only there when the skin has a panel for the shortcut. The keys themselves are a setting of Reshell.
+# Only there when the skin has a panel for the shortcut or the Windows key. The keys themselves are settings of Reshell.
 
 [part.keys_part]
 type = "column"
@@ -369,7 +369,7 @@ padding = [15, 0]
 content = ["keys_label", "keys_side"]
 
 [part.keys_label]
-text = "Shortcut"
+text = "Keys"
 width = 88
 align = "top"
 text_align = "left"
@@ -390,7 +390,7 @@ wrap = true
 
 [part.keys_change]
 text = "Choose..."
-label = "Choose the shortcut, in the settings"
+label = "Choose the keys, in the settings"
 align = "left"
 padding = [8, 13]
 radius = 9

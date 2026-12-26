@@ -1,4 +1,4 @@
-//! What a skin can change on the computer itself: volume, brightness, Wi-Fi and Bluetooth, and which pages of
+//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
 use crate::skin::Switch;
@@ -12,16 +12,18 @@ pub enum Control {
     Wifi,
     Bluetooth,
     Settings,
+    Power,
 }
 
 impl Control {
     /// As written after `control =`.
-    pub const ALL: [(&str, Control); 5] = [
+    pub const ALL: [(&str, Control); 6] = [
         ("volume", Control::Volume),
         ("brightness", Control::Brightness),
         ("wifi", Control::Wifi),
         ("bluetooth", Control::Bluetooth),
         ("settings", Control::Settings),
+        ("power", Control::Power),
     ];
     pub fn name(self) -> &'static str {
         Control::ALL.iter().find(|c| c.1 == self).map_or("", |c| c.0)
@@ -34,6 +36,7 @@ impl Control {
             Control::Wifi => "switch Wi-Fi on and off",
             Control::Bluetooth => "switch Bluetooth on and off",
             Control::Settings => "open pages of Windows Settings",
+            Control::Power => "lock, sleep, sign out, restart and shut down, each time after a question",
         }
     }
 }
@@ -127,7 +130,8 @@ impl Level {
 }
 
 /// Pages of Windows Settings, by the name a skin uses. Nothing outside this list can be opened.
-pub const PAGES: [(&str, &str); 7] = [
+pub const PAGES: [(&str, &str); 8] = [
+    ("home", "ms-settings:"),
     ("network", "ms-settings:network-status"),
     ("wifi", "ms-settings:network-wifi"),
     ("bluetooth", "ms-settings:bluetooth"),
@@ -137,6 +141,27 @@ pub const PAGES: [(&str, &str); 7] = [
     ("notifications", "ms-settings:notifications"),
 ];
 
+/// Ways to leave the computer. Reshell asks before each of them, every time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Power {
+    Lock,
+    Sleep,
+    SignOut,
+    Restart,
+    ShutDown,
+}
+
+impl Power {
+    /// As written after `power`.
+    pub const ALL: [(&str, Power); 5] = [
+        ("lock", Power::Lock),
+        ("sleep", Power::Sleep),
+        ("sign_out", Power::SignOut),
+        ("restart", Power::Restart),
+        ("shut_down", Power::ShutDown),
+    ];
+}
+
 /// Something to change on the computer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
@@ -144,6 +169,7 @@ pub enum Order {
     Flip(Toggle, Switch),
     /// The address of a page from [`PAGES`].
     Page(&'static str),
+    Power(Power),
 }
 
 impl Order {
@@ -154,6 +180,7 @@ impl Order {
             Order::Flip(Toggle::Wifi, _) => Control::Wifi,
             Order::Flip(Toggle::Bluetooth, _) => Control::Bluetooth,
             Order::Page(_) => Control::Settings,
+            Order::Power(_) => Control::Power,
         }
     }
 }

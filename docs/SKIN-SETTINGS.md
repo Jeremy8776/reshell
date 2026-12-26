@@ -16,6 +16,8 @@ What each one shows:
 | [toss](../skins/toss/skin.toml) | A widget you throw across the desktop, with a script |
 | [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
+| [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter |
+| [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
 panel. See [Beside other skins](#beside-other-skins).
@@ -106,6 +108,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
+| `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so windows do not go under it. Only while Reshell hides the taskbar. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
@@ -124,7 +127,7 @@ first keeps its place**:
   "bottom", "left" and "right" that are open from the start. When there is no more room, a bar stands in a second row,
   further in. A person can drag bars to other places, and the others make way. `drag = false` keeps yours from being
   dragged.
-- **`shortcut`**: the first skin with such a panel gets the keys.
+- **`shortcut` and `windows_key`**: the first skin with such a panel gets the keys.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 
 Which panel lies on top is another matter: the skin that was used last, within its `layer`. A switched-off skin forgets
@@ -187,7 +190,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "programs" for the installed programs, or a list of your own such as "my.notes". |
+| `of` | "apps" for the open windows, "programs" for the installed programs (see below), or a list of your own such as "my.notes". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
@@ -196,7 +199,18 @@ One copy of a part for every entry.
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
 A window has `item.title`, `item.minimised` and `item.active`. An entry of your own has the fields the script gives
-it, or `item.text` when you write the list in `[my]`. A program has `item.name`. With a field `id` an entry glides when the order changes.
+it, or `item.text` when you write the list in `[my]`. A program has `item.name` and `item.pinned`. With a field `id` an entry glides when the order changes.
+
+The installed programs come in several lists:
+
+| `of` | Shows |
+|---|---|
+| "programs" | All of them, those you started last first. The one for a search |
+| "programs.names" | All of them by name |
+| "programs.recent" | Those you started last from Reshell |
+| "programs.pinned" | Those you pinned, in that order. `"pin item"` pins one, and does it again to let it go |
+
+The pins belong to you, not to the skin, so each skin with such a list shows the same ones.
 
 Together with a field, `find` makes a search, as in the `launcher` skin:
 
@@ -363,6 +377,8 @@ An action is one of these. A list of them is done one after the other.
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
+| `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
+| `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"empty my.search"` | Makes a text of your own empty. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
@@ -397,9 +413,11 @@ when."not wifi" = { opacity = 0.5 }
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
-| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications` |
+| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, and `home` for its first page |
+| `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 
 - Showing a value needs no permission.
+- Before each `power` action Reshell asks the person, in its own window and words. No skin can leave that out.
 - `brightness` shows the one of the main screen, or of the first other screen that answers when the main one does not. It
   sets every screen that answers to the same level. Screens do that over their cable. Some do not, and the built-in
   screen of a laptop does not yet.
@@ -429,6 +447,6 @@ Only what the skin shows is read. Showing seconds costs a little work every seco
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys, start programs or change the volume and the like without
+It cannot hide the Windows taskbar, take over keys, start programs, shut the computer down or change the volume and the like without
 your permission, or read your files.
-Hiding the taskbar is in the settings of Reshell's own control panel, which no skin can change or use.
+Hiding the taskbar and giving the Windows key to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

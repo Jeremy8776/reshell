@@ -13,6 +13,13 @@ pub struct Settings {
     pub skins: Option<Vec<PathBuf>>,
     /// The keys that open a panel of the skin, by their name in `shortcut.rs`.
     pub shortcut: Option<String>,
+    /// The Windows key, pressed alone, opens a panel of a skin.
+    pub windows_key: bool,
+}
+
+/// Whether this is a copy beside a real setup.
+pub fn trying_out() -> bool {
+    std::env::var_os("RESHELL_HOME").is_some_and(|v| !v.is_empty())
 }
 
 /// Text as a TOML file writes it.
@@ -66,6 +73,9 @@ impl Settings {
                         || format!("shortcut must be one of {}", all().collect::<Vec<_>>().join(", "));
                     out.shortcut = Some(known.ok_or_else(wrong)?.into());
                 }
+                "windows_key" => {
+                    out.windows_key = value.as_bool().ok_or("windows_key must be true or false")?;
+                }
                 _ => return Err(format!("there is no setting {name}")),
             }
         }
@@ -76,7 +86,7 @@ impl Settings {
         let file = folder.join(NAME);
         let mut text = format!(
             "# Settings of Reshell itself. Skins cannot change them. Read when Reshell starts.\n\n\
-             # Hide the Windows taskbar while Reshell runs. The Windows key still brings it out.\n\
+             # Hide the Windows taskbar while Reshell runs. Ctrl and Esc still bring it out.\n\
              hide_taskbar = {}\n",
             self.hide_taskbar
         );
@@ -89,6 +99,10 @@ impl Settings {
         if let Some(s) = &self.shortcut {
             text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher.\n";
             text += &format!("shortcut = {}\n", quoted(s));
+        }
+        if self.windows_key {
+            text += "\n# The Windows key alone opens the panel of a skin with windows_key = true. Ctrl and Esc still open\n";
+            text += "# Windows' own Start.\nwindows_key = true\n";
         }
         let new = folder.join("settings.new");
         std::fs::create_dir_all(folder)
@@ -106,11 +120,11 @@ mod tests {
     fn hiding_is_off_unless_it_is_switched_on() {
         let folder = std::env::temp_dir().join(format!("reshell-settings-{}", std::process::id()));
         assert_eq!(Settings::read(&folder), Ok(Settings::default()));
-        assert_eq!(Settings::parse(""), Ok(Settings { hide_taskbar: false, skins: None, shortcut: None }));
+        assert_eq!(Settings::parse(""), Ok(Settings::default()));
         let two = [r"E:\it's\\new\skin.toml", "b/\"quoted\"/skin.toml"].map(PathBuf::from).to_vec();
         for (hide_taskbar, skins) in [(true, Some(two)), (false, Some(vec![])), (false, None)] {
             let shortcut = hide_taskbar.then(|| "alt+space".to_string());
-            let s = Settings { hide_taskbar, skins, shortcut };
+            let s = Settings { hide_taskbar, skins, shortcut, windows_key: hide_taskbar };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
         }
@@ -135,6 +149,7 @@ mod tests {
             ("skins = 'a'", "list"),
             ("skins = ['a', 1]", "list"),
             ("shortcut = 'win'", "alt+space"),
+            ("windows_key = 'yes'", "true or false"),
             ("hide = true", "hide"),
             ("x", ""),
         ] {

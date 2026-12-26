@@ -1,5 +1,6 @@
 //! Values: what the system reports, what a skin keeps for itself (`my.`), and the names for both.
 use crate::control::Controls;
+use crate::skin::Which;
 use crate::time::{ClockStep, LocalTime, TimeFormat};
 use std::collections::BTreeMap;
 
@@ -82,12 +83,33 @@ pub struct App {
 }
 
 /// An installed program.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Program {
     /// Never the same as the one of a window.
     pub id: u64,
     pub name: String,
     pub icon: Option<u32>,
+    /// It was started here not long ago.
+    pub recent: bool,
+    /// Its place among those that are pinned.
+    pub pinned: Option<usize>,
+}
+
+impl Program {
+    /// Those that a list wants, in its order. `all` begins with the ones that were started last.
+    pub fn pick(all: &[Program], which: Which) -> Vec<&Program> {
+        let mut out: Vec<&Program> = all.iter().collect();
+        match which {
+            Which::All => {}
+            Which::Names => out.sort_by_cached_key(|p| p.name.to_lowercase()),
+            Which::Recent => out.retain(|p| p.recent),
+            Which::Pinned => {
+                out.retain(|p| p.pinned.is_some());
+                out.sort_by_key(|p| p.pinned);
+            }
+        }
+        out
+    }
 }
 
 pub struct World<'a> {
@@ -154,7 +176,7 @@ pub struct Thing<'a> {
 pub const APP_FIELDS: [&str; 3] = ["title", "minimised", "active"];
 
 /// And those of `programs`.
-pub const PROGRAM_FIELDS: [&str; 1] = ["name"];
+pub const PROGRAM_FIELDS: [&str; 2] = ["name", "pinned"];
 
 impl<'a> Entry<'a> {
     pub fn thing(&self) -> Option<Thing<'a>> {
@@ -187,6 +209,7 @@ impl<'a> Entry<'a> {
             },
             Entry::Program(p) => match field {
                 "name" => Val::Text(p.name.clone()),
+                "pinned" => Val::Flag(p.pinned.is_some()),
                 _ => Val::Nothing,
             },
             Entry::Own(r) => r.get(field).cloned().unwrap_or_default(),

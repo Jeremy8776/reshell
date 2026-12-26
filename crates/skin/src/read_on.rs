@@ -1,5 +1,5 @@
 //! Triggers and what they do: `on.click = "toggle calendar"`, `on.timer = { every = 5, do = "run tick" }`.
-use crate::control::{Dial, Level, Order, PAGES, Toggle};
+use crate::control::{Dial, Level, Order, PAGES, Power, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 14] = [
+const ACTIONS: [&str; 17] = [
     "open",
     "close",
     "toggle",
@@ -39,6 +39,9 @@ const ACTIONS: [&str; 14] = [
     "brightness",
     "settings",
     "empty",
+    "pin",
+    "windows",
+    "power",
 ];
 const MOST: usize = 50;
 
@@ -170,6 +173,30 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 return Err("\"start item\" only works in on.click".into());
             }
             Action::StartItem
+        }
+        "pin" if with == "item" => {
+            if !matches!(key, "click" | "right_click") {
+                return Err("\"pin item\" only works in on.click and on.right_click".into());
+            }
+            Action::PinItem
+        }
+        "pin" => return Err("pin is written as \"pin item\"".into()),
+        // Neither a timer nor anything else but the person does one of these two.
+        "windows" => match (with, key) {
+            ("start", "click") => Action::WindowsStart,
+            ("start", _) => return Err("\"windows start\" only works in on.click".into()),
+            _ => return Err("windows is written as \"windows start\"".into()),
+        },
+        "power" => {
+            let all = Power::ALL.map(|p| p.0);
+            let Some(p) = Power::ALL.iter().find(|p| p.0 == with) else {
+                let hint = did_you_mean(with, all.into_iter());
+                return Err(format!("power needs one of {}{hint}", all.join(", ")));
+            };
+            if key != "click" {
+                return Err(format!("\"{text}\" only works in on.click"));
+            }
+            Action::Control(Order::Power(p.1))
         }
         "empty" => match Name::parse(with) {
             Ok(Name::My(n)) => Action::Empty(n),

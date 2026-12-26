@@ -6,10 +6,10 @@ Status on 26/12/2026: steps 1 to 4 are done: the bar, hiding the taskbar, the pa
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
 at the same time.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
-taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut
-if you choose one, and does not start with Windows.
+taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut and the Windows key
+if you choose so, and does not start with Windows.
 
-**Taskbar gone? Press the Windows key.** To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
+**Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
 hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [recovery](docs/TASKBAR-RECOVERY.md).
 
 ## Run it
@@ -22,7 +22,7 @@ Then click Reshell's icon beside the clock. Windows puts it behind the arrow at 
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the shortcut, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
+the shortcut, the Windows key, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -31,7 +31,7 @@ The others make way. A bar beside the left or right edge stays at such an edge. 
 widgets. **Put it back** on the page of a skin undoes that. Only when an edge is full does a bar stand in a second row,
 further in, and its page says so.
 
-**When two skins want the same shortcut, the one that was switched on first gets it.** To change who is first, switch the
+**When two skins want the same shortcut or the Windows key, the one that was switched on first gets it.** To change who is first, switch the
 first one off and on again.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
@@ -48,6 +48,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
+| `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
 
 - Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
 - Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:
@@ -59,6 +60,12 @@ Or open the skin file from there, change something and save. The skins to begin 
 
 The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel. It
 is off until then.
+
+**The Windows key can open the `start` skin.** Switch the skin on, then click "Use it for Reshell" beside "Windows key" in the
+settings of the control panel. The key pressed alone then opens the panel. Windows and E, Windows and the arrows and all others
+stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows Start" at the bottom of the panel. When Reshell
+quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "Power" button locks, sleeps, signs out, restarts
+and shuts down, and Reshell asks before each of them.
 
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. A skin cannot change them.
@@ -96,6 +103,8 @@ And two quick ones, with any setting:
 - "Switch ... off" in the menu of a panel, with several skins on.
 - The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
+- The Windows key while a game is in front, and on another keyboard layout.
+- The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
@@ -107,6 +116,7 @@ mouse, and the volume and brightness sliders with pulls and the wheel. One of th
 ## Known limits
 
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
+- While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
 - Win+D may cover or hide panels on the desktop layer.
 
 More of them are in [the decisions](docs/DECISIONS.md).

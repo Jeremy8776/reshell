@@ -42,6 +42,8 @@ pub struct Panel {
     pub keys: bool,
     /// Opened and closed by the shortcut that the person has chosen, if any.
     pub shortcut: bool,
+    /// Opened and closed by the Windows key alone, if the person has given that to Reshell.
+    pub windows_key: bool,
     pub throw: Option<Throw>,
     pub flow: Flow,
     pub glide: Vec<(Cond, Props)>,
@@ -109,9 +111,32 @@ pub enum Flow {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
     Apps,
-    /// All that are installed.
-    Programs,
+    Programs(Which),
     My(String),
+}
+
+/// Which of the installed programs, and in which order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Which {
+    /// All, those that were started last first.
+    All,
+    /// All by name.
+    Names,
+    /// Those that the person has pinned, in that order.
+    Pinned,
+    /// Those that were started last.
+    Recent,
+}
+
+impl Source {
+    /// As written after `of`, apart from the lists of the skin's own.
+    pub const NAMED: [(&str, Source); 5] = [
+        ("apps", Source::Apps),
+        ("programs", Source::Programs(Which::All)),
+        ("programs.names", Source::Programs(Which::Names)),
+        ("programs.pinned", Source::Programs(Which::Pinned)),
+        ("programs.recent", Source::Programs(Which::Recent)),
+    ];
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -199,6 +224,10 @@ pub enum Action {
     SwitchItem,
     /// Start the installed program of the list entry.
     StartItem,
+    /// Pin it, or take it off again.
+    PinItem,
+    /// Open Windows' own Start menu.
+    WindowsStart,
     /// Take the text out of a value of the skin's own.
     Empty(String),
     Start(String),
@@ -258,7 +287,7 @@ impl Skin {
             for p in crate::check::parts_of(self, i) {
                 self.parts[p].names(&mut names);
                 if let Kind::List { of, .. } = &self.parts[p].kind {
-                    n.programs |= matches!(of, Source::Programs);
+                    n.programs |= matches!(of, Source::Programs(_));
                     n.apps |= matches!(of, Source::Apps);
                 }
             }
