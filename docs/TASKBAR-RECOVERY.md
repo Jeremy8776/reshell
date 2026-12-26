@@ -8,10 +8,11 @@ Any one of these is enough. They are in order of convenience.
 
 1. **Press the Windows key.** The taskbar slides out, also while Reshell is running.
 2. **Right-click the bar, then "Show the Windows taskbar".** This also switches the setting off.
-3. **Run `target\debug\reshell.exe --restore`** in this folder. It works whether or not Reshell is running,
-   and switches the setting off too.
+3. **Double-click `restore-taskbar.cmd`** in this folder. It uses only parts of Windows, so it works when
+   `reshell.exe` is gone. `target\debug\reshell.exe --restore` does the same, and also stops the next start
+   from hiding the taskbar again.
 4. **Windows Settings, Personalisation, Taskbar, Taskbar behaviours: untick "Automatically hide the
-   taskbar".** This needs nothing of ours, so it works when `reshell.exe` is quarantined or deleted.
+   taskbar".** This needs nothing of ours, so it works when the whole folder is gone.
 
 ## The rule
 
@@ -72,7 +73,8 @@ run with `cargo test`. Then on Jeremy's PC with the real taskbar on three screen
 | Next start after that, with hiding switched off | Reshell puts the setting back by itself |
 | Explorer restarted while Reshell runs | Hidden again, with room, within 5 s |
 | Reshell ended while Explorer is away | Back 0.8 s after Explorer returns |
-| `--restore`, or Windows Settings, while Reshell runs | Reshell accepts it and switches its own setting off |
+| `restore-taskbar.cmd` with nothing of ours running | Taskbar and room are back in 0.7 s |
+| `restore-taskbar.cmd`, `--restore` or Windows Settings while Reshell runs | Reshell accepts it and switches its own setting off |
 | Windows key while hidden | Taskbar out, and in again. The edge stays quiet afterwards |
 | A skin that changes edge, size or screens while hiding | The right room on each screen each time |
 

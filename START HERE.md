@@ -5,7 +5,7 @@ A skinnable shell for Windows 11, in the spirit of Rainmeter. Working name.
 Status on 26/12/2026: slices 1 and 2 are built. A bar follows its skin file live. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys and does not start with Windows.
 
-**Taskbar gone? Press the Windows key.** To get it back for good, right-click the bar, or untick "Automatically
+**Taskbar gone? Press the Windows key.** To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
 hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [recovery](docs/TASKBAR-RECOVERY.md).
 
 ## Run it
