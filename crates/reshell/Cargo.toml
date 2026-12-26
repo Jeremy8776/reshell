@@ -14,6 +14,7 @@ fake-mouse = []
 reshell-script.workspace = true
 reshell-skin.workspace = true
 reshell-taskbar.workspace = true
+reshell-tray.workspace = true
 toml.workspace = true
 smooth-compose.workspace = true
 smooth-motion.workspace = true

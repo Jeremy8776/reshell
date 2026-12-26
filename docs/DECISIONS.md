@@ -8,6 +8,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - Text sizes come in through a trait, so tests need no window.
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
 - `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
+- `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
 
@@ -227,6 +228,39 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   the control panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
   while a skin that is on has such a panel. A taken shortcut is reported and the one before stays.
 
+## Icons beside the clock
+
+Decided on 26/12/2026. Windows has no official way to use the tray icons of other programs. Three ways were tried on this
+PC, with Windows build 26300:
+
+| Way | Gives | Price |
+|---|---|---|
+| Read what Windows writes down (`Control Panel\NotifyIconSettings` in the registry), and ask `Shell_NotifyIconGetRect` which icons are there now | Which icons there are, their order, a picture, sometimes a text. Changes nothing | No clicks. Picture and text can be old. The registry part is not documented |
+| Read the arrow's window with UI Automation | Names, and a press | Empty while that window is closed, so it has to flash open. No pictures, and a double click is doubtful |
+| Stand in for the taskbar: a window of the same class, to which programs announce their icons | Everything: live picture and text, and how the program wants its clicks | For that time, messages of all programs to the taskbar come to us. We have to pass them on |
+
+**Chosen: the first for looking, and the third for about one second to learn the clicks.** Jeremy agreed to the short
+stand-in on 26/12/2026. One that stays longer was not agreed. Reading or changing Explorer from inside was never an
+option, as that needs code in another program.
+
+- **Looking** happens once a second, and only while an open panel shows the icons. One look takes 6 to 25 ms, so it costs
+  about 1% of one processor core for as long as the popup is open, and nothing afterwards.
+- **Asking** needs the permission `tray` of the skin. Only programs that have an icon are asked, with the message
+  `TaskbarCreated` that Windows sends after a restart of Explorer, and each only once. One that
+  did not answer is asked again by a click on its icon. The stand-in is there for 1 second
+  at most and ends sooner when all have answered. Everything it gets goes on to the real taskbar, and the answer goes back.
+- **Clicks** are the messages that the documentation of `Shell_NotifyIcon` describes, sent straight to the program. Two
+  quick left clicks are a double click. The program may come to the front, so that its menu works.
+- **It is never in the way of the taskbar.** Without a real taskbar no stand-in is made, and it ends at once when the
+  real one goes, as Explorer makes no taskbar while it sees another. The code that hides the taskbar and gives it back
+  skips the stand-in by its title.
+- **What is left as a risk:** if all of Reshell froze in exactly that second, programs that tell the taskbar something
+  would wait for it. When Reshell ends in any way, Windows removes the stand-in with it.
+
+Measured with real icons: 17 programs. 16 of them answer, nearly all within 1 second. EarTrumpet does not: its icon is
+shown, and clicks on it do nothing. Menus opened 0.05 to 0.15 s after the click. An icon came and went in the popup within
+about 1 second.
+
 ## Permission
 
 - One list for each skin with its programs, what it controls and whether it may start installed programs. One question,
@@ -276,6 +310,11 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 
 ## Known limits
 
+- A few programs, such as EarTrumpet, do not say again how they want their clicks. Their icon beside the clock is shown and
+  does nothing.
+- The picture and text of an icon beside the clock are from the last time its program told Reshell, so a counter or a
+  warning in it can be old. Only a stand-in that stays as long as the popup is open would make them live.
+- The menu of such an icon opens at the mouse, also when the icon was pressed with the keyboard.
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
 - Screens with a different brightness all get the same one with the first pull. The panel shows only one of them. When
   someone uses the buttons of a screen, an open panel does not see it until it is opened again.

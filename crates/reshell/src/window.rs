@@ -107,6 +107,11 @@ pub fn control_window() -> Result<Window> {
     Ok(w)
 }
 
+/// Whether this is our own window with the icon beside the clock.
+pub fn is_control(window: isize) -> bool {
+    unsafe { FindWindowW(CONTROL, None) }.is_ok_and(|h| h.0 as isize == window)
+}
+
 /// Below other windows, among them, or above.
 fn above(layer: Layer) -> WINDOW_EX_STYLE {
     if layer == Layer::Top { WS_EX_TOPMOST } else { WINDOW_EX_STYLE(0) }

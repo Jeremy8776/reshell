@@ -46,6 +46,8 @@ pub struct Asks {
     pub controls: Vec<Control>,
     /// The installed programs that are clicked in it.
     pub launch: bool,
+    /// The icons beside the clock that are clicked in it.
+    pub tray: bool,
 }
 
 impl Asks {
@@ -55,7 +57,9 @@ impl Asks {
     /// One line for each thing, in plain words.
     pub fn lines(&self) -> Vec<String> {
         let launch = self.launch.then(|| "start the installed programs that you choose in it".to_string());
-        let controls = self.controls.iter().map(|c| c.explained().to_string()).chain(launch);
+        let tray =
+            self.tray.then(|| "pass your clicks on to the icons of programs beside the clock".to_string());
+        let controls = self.controls.iter().map(|c| c.explained().to_string()).chain(launch).chain(tray);
         controls.chain(self.programs.iter().map(|p| format!("start {p}"))).collect()
     }
 }

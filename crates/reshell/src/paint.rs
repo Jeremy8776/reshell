@@ -1,4 +1,5 @@
 //! Paints text, reads pictures, and measures text for the layout.
+use crate::events::Image;
 use reshell_skin::{Align, Measure, Text};
 use smooth_compose::{Align as Side, Bitmap, Gfx, Painter, TextStyle};
 use smooth_shapes::color::Color;
@@ -9,6 +10,7 @@ use std::rc::Rc;
 use windows::Win32::Foundation::GENERIC_READ;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::HSTRING;
 
 /// The newest icon of each window, with its version.
@@ -59,6 +61,25 @@ pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
         let name = HSTRING::from(file);
         let from =
             wic.CreateDecoderFromFilename(&name, None, GENERIC_READ, WICDecodeMetadataCacheOnDemand).ok()?;
+        let (w, h, px) = decoded(&wic, &from)?;
+        Some(Bitmap::new(w, h, px))
+    }
+}
+
+/// The same for a picture that is not in a file.
+pub fn picture_in(bytes: &[u8]) -> Option<Image> {
+    unsafe {
+        let wic: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let stream = SHCreateMemStream(Some(bytes))?;
+        let from =
+            wic.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
+        decoded(&wic, &from).map(|(w, h, bgra)| Image { w, h, bgra })
+    }
+}
+
+fn decoded(wic: &IWICImagingFactory, from: &IWICBitmapDecoder) -> Option<(u32, u32, Vec<u8>)> {
+    unsafe {
         let frame = from.GetFrame(0).ok()?;
         let (mut w, mut h) = (0, 0);
         frame.GetSize(&mut w, &mut h).ok()?;
@@ -73,6 +94,6 @@ pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
             .ok()?;
         let mut px = vec![0u8; w as usize * h as usize * 4];
         made.CopyPixels(std::ptr::null(), w * 4, &mut px).ok()?;
-        Some(Bitmap::new(w, h, px))
+        Some((w, h, px))
     }
 }

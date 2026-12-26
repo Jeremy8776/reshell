@@ -293,6 +293,7 @@ impl<'a> Builder<'a> {
             Source::Programs => {
                 world.programs.iter().map(|p| (p.id.to_string(), Entry::Program(p))).collect()
             }
+            Source::Tray => world.tray.iter().map(|t| (t.id.to_string(), Entry::Tray(t))).collect(),
             Source::My(name) => {
                 let all = session.list(name);
                 let ids = crate::session::entry_ids(all).into_iter().zip(all);

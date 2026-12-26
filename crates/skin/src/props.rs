@@ -148,6 +148,8 @@ props! {
     delay: f32,
     stagger: f32,
     near: Near,
+    /// False lets the mouse through to what is behind.
+    mouse: bool,
     // Content.
     content: Rc<[usize]>,
     columns: f32,

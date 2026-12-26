@@ -4,7 +4,7 @@ A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 26/12/2026: steps 1 to 4 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time.
+at the same time. Of step 5, the icons beside the clock are done.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut
 if you choose one, and does not start with Windows.
@@ -48,6 +48,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
+| `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 
 - Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
 - Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:
@@ -56,6 +57,9 @@ Or open the skin file from there, change something and save. The skins to begin 
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
 - Give the taskbar back: `target\debug\reshell.exe --restore`
 - Tests: `cargo test`
+
+The first click on an icon in the `tray` skin asks for your permission. From then on Reshell asks the programs once how they want
+their clicks, which takes about a second, and shows their live names. EarTrumpet does not answer, so clicks on it do nothing.
 
 The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel. It
 is off until then.
@@ -96,6 +100,8 @@ And two quick ones, with any setting:
 - "Switch ... off" in the menu of a panel, with several skins on.
 - The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
+- The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
+  the place of the mouse.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
@@ -103,6 +109,8 @@ back), a program running as administrator (its button brings it to the front, bu
 beside an open panel, dragging a widget to every screen, five skins on together and switched one by one, dragging bars
 along an edge, to the top and to both other screens (with messages in place of the real mouse), marking text with the
 mouse, and the volume and brightness sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
+The `tray` skin: the icons of 17 programs, right clicks on seven programs, all kinds of clicks on an icon made for the test, and once
+with the Windows taskbar hidden.
 
 ## Known limits
 
@@ -113,4 +121,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 5 in `BRIEF.md`: tray and notifications.
+The rest of step 5 in `BRIEF.md`: notifications.

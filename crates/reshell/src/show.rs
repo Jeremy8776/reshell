@@ -103,6 +103,7 @@ impl App {
             data: &self.data,
             apps: &self.buttons,
             programs: &self.programs.list,
+            tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
         };
         let fonts = Fonts(&self.gfx);

@@ -187,8 +187,13 @@ impl App {
         self.use_font(&self.desk.live.skin().font.clone());
         let skin = self.desk.live.skin();
         let session = self.desk.session.at_rest();
-        let world =
-            World { data: &self.data, apps: &self.buttons, programs: &self.programs.list, active: None };
+        let world = World {
+            data: &self.data,
+            apps: &self.buttons,
+            programs: &self.programs.list,
+            tray: &self.tray_icons.list,
+            active: None,
+        };
         let fonts = Fonts(&self.gfx);
         let stage = Stage { skin, session: &session, world: &world, m: &fonts };
         let mut out = vec![];

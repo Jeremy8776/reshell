@@ -81,12 +81,13 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
     let of = match s.text("of") {
         Some(("apps", _)) => Some(Source::Apps),
         Some(("programs", _)) => Some(Source::Programs),
+        Some(("tray", _)) => Some(Source::Tray),
         Some((t, at)) => match Name::parse(t) {
             Ok(Name::My(n)) => Some(Source::My(n)),
             _ => {
                 s.rd.report(
                     at,
-                    format!("of must be \"apps\", \"programs\" or a list of your own such as \"my.notes\", not \"{t}\""),
+                    format!("of must be \"apps\", \"programs\", \"tray\" or a list of your own such as \"my.notes\", not \"{t}\""),
                 );
                 None
             }
@@ -95,7 +96,7 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
             missing(
                 s,
                 "of",
-                "a list needs of = \"apps\" or \"programs\", or a list of your own such as \"my.notes\"",
+                "a list needs of = \"apps\", \"programs\" or \"tray\", or a list of your own such as \"my.notes\"",
             );
             None
         }
@@ -126,7 +127,7 @@ fn icon(s: &Section) -> Kind {
     let window = match s.text("of") {
         Some(("item", _)) => true,
         Some((_, at)) => {
-            s.rd.report(at, "of must be \"item\": the window or program of this list entry");
+            s.rd.report(at, "of must be \"item\": the window, program or tray icon of this list entry");
             false
         }
         None => false,

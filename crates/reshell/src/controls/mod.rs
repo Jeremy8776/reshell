@@ -6,6 +6,7 @@
 mod light;
 mod net;
 mod sound;
+mod tray;
 
 use crate::app::App;
 use crate::desk::Desk;
@@ -13,6 +14,7 @@ use crate::events::{Event, post};
 use crate::menu;
 use reshell_skin::{Dial, Level, Needs, Network, Order, Toggle};
 use std::sync::mpsc::{Receiver, Sender, channel};
+pub use tray::{Seen, Todo as TrayOrder};
 
 /// What the computer says.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,7 +33,7 @@ fn tell(n: News) {
 }
 
 /// A thread that starts with the first thing there is to do.
-struct Worker<T: 'static> {
+pub struct Worker<T: 'static> {
     name: &'static str,
     /// Gets a way to leave messages for itself, for the callbacks of Windows.
     work: fn(Receiver<T>, Sender<T>),
@@ -42,7 +44,7 @@ impl<T: Send + 'static> Worker<T> {
     fn new(name: &'static str, work: fn(Receiver<T>, Sender<T>)) -> Worker<T> {
         Worker { name, work, line: None }
     }
-    fn send(&mut self, what: T) {
+    pub fn send(&mut self, what: T) {
         if self.line.is_none() {
             let ((tx, rx), work) = (channel(), self.work);
             let own = tx.clone();
@@ -61,6 +63,7 @@ pub struct Hub {
     sound: Worker<sound::Todo>,
     light: Worker<light::Todo>,
     net: Worker<net::Todo>,
+    pub tray: Worker<tray::Todo>,
 }
 
 impl Default for Hub {
@@ -70,6 +73,7 @@ impl Default for Hub {
             sound: Worker::new("sound", sound::work),
             light: Worker::new("light", light::work),
             net: Worker::new("net", net::work),
+            tray: Worker::new("tray", tray::work),
         }
     }
 }
@@ -82,6 +86,9 @@ impl Hub {
         }
         if (n.network, n.radios) != (self.now.network, self.now.radios) {
             self.net.send(net::Todo::Watch { network: n.network, radios: n.radios });
+        }
+        if n.tray != self.now.tray {
+            self.tray.send(tray::Todo::Watch(n.tray));
         }
         self.now = n;
     }
@@ -122,6 +129,9 @@ impl App {
         }
         if n.programs {
             self.ask_icons();
+        }
+        if n.tray && !was.tray {
+            self.learn_tray();
         }
     }
 

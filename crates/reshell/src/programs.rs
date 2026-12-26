@@ -43,6 +43,11 @@ pub fn is_program(id: u64) -> bool {
     id & MARK != 0
 }
 
+/// Windows have small numbers. The highest digits are for programs and for the icons beside the clock.
+pub fn is_window(id: u64) -> bool {
+    id >> 62 == 0
+}
+
 pub struct Programs {
     place: PathBuf,
     reading: bool,

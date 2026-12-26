@@ -90,11 +90,24 @@ pub struct Program {
     pub icon: Option<u32>,
 }
 
+/// The icon of a program beside the clock.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrayIcon {
+    /// Never the same as the one of a window or an installed program.
+    pub id: u64,
+    pub name: String,
+    /// All that the program says about it. Can have several lines.
+    pub tip: String,
+    pub icon: Option<u32>,
+}
+
 pub struct World<'a> {
     pub data: &'a Data,
     pub apps: &'a [App],
     /// Those used last come first, then by name.
     pub programs: &'a [Program],
+    /// In the order of Windows.
+    pub tray: &'a [TrayIcon],
     pub active: Option<u64>,
 }
 
@@ -112,6 +125,8 @@ pub struct Needs {
     pub radios: bool,
     /// The list of installed programs.
     pub programs: bool,
+    /// The icons beside the clock.
+    pub tray: bool,
     /// The open windows. Everybody knows them, so nothing is read for this: it only says who shows them.
     pub apps: bool,
 }
@@ -126,6 +141,7 @@ impl Needs {
         self.network |= o.network;
         self.radios |= o.radios;
         self.programs |= o.programs;
+        self.tray |= o.tray;
         self.apps |= o.apps;
     }
     pub fn load(&self) -> bool {
@@ -138,10 +154,12 @@ impl Needs {
 pub enum Entry<'a> {
     App { app: &'a App, active: bool },
     Program(&'a Program),
+    Tray(&'a TrayIcon),
     Own(&'a Record),
 }
 
-/// Something with an icon that a list entry stands for: an open window or an installed program.
+/// Something with an icon that a list entry stands for: an open window, an installed program or an icon beside the
+/// clock.
 #[derive(Clone, Copy, Debug)]
 pub struct Thing<'a> {
     pub id: u64,
@@ -156,6 +174,9 @@ pub const APP_FIELDS: [&str; 3] = ["title", "minimised", "active"];
 /// And those of `programs`.
 pub const PROGRAM_FIELDS: [&str; 1] = ["name"];
 
+/// And those of `tray`.
+pub const TRAY_FIELDS: [&str; 2] = ["name", "tip"];
+
 impl<'a> Entry<'a> {
     pub fn thing(&self) -> Option<Thing<'a>> {
         match self {
@@ -163,6 +184,7 @@ impl<'a> Entry<'a> {
                 Some(Thing { id: app.id, name: &app.title, icon: app.icon, minimised: app.minimised })
             }
             Entry::Program(p) => Some(Thing { id: p.id, name: &p.name, icon: p.icon, minimised: false }),
+            Entry::Tray(t) => Some(Thing { id: t.id, name: &t.name, icon: t.icon, minimised: false }),
             Entry::Own(_) => None,
         }
     }
@@ -187,6 +209,11 @@ impl<'a> Entry<'a> {
             },
             Entry::Program(p) => match field {
                 "name" => Val::Text(p.name.clone()),
+                _ => Val::Nothing,
+            },
+            Entry::Tray(t) => match field {
+                "name" => Val::Text(t.name.clone()),
+                "tip" => Val::Text(t.tip.clone()),
                 _ => Val::Nothing,
             },
             Entry::Own(r) => r.get(field).cloned().unwrap_or_default(),

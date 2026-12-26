@@ -22,6 +22,7 @@ pub struct Desk {
     pub data: Data,
     pub apps: Vec<App>,
     pub programs: Vec<Program>,
+    pub tray: Vec<TrayIcon>,
     pub active: Option<u64>,
     pub area: Area,
 }
@@ -37,11 +38,16 @@ impl Desk {
             time: LocalTime { hour: 9, ..Default::default() },
             ..Default::default()
         };
-        Desk { skin, session, data, apps: vec![], programs: vec![], active: None, area: AREA }
+        Desk { skin, session, data, apps: vec![], programs: vec![], tray: vec![], active: None, area: AREA }
     }
     pub fn scenes(&self) -> Vec<Scene> {
-        let world =
-            World { data: &self.data, apps: &self.apps, programs: &self.programs, active: self.active };
+        let world = World {
+            data: &self.data,
+            apps: &self.apps,
+            programs: &self.programs,
+            tray: &self.tray,
+            active: self.active,
+        };
         let stage = Stage { skin: &self.skin, session: &self.session, world: &world, m: &Tens };
         let mut out = vec![];
         for (panel, _) in seats(&self.skin, &self.session, &[Seat { id: 7, primary: true }]) {

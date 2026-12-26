@@ -111,6 +111,8 @@ pub enum Source {
     Apps,
     /// All that are installed.
     Programs,
+    /// The icons of programs beside the clock.
+    Tray,
     My(String),
 }
 
@@ -190,6 +192,13 @@ pub enum Switch {
     Flip,
 }
 
+/// The mouse button of a click that is passed on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    Left,
+    Right,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     /// Open, close or toggle a panel.
@@ -199,6 +208,8 @@ pub enum Action {
     SwitchItem,
     /// Start the installed program of the list entry.
     StartItem,
+    /// Click the icon of the list entry, as if it were the one beside the clock.
+    PressItem(Press),
     /// Take the text out of a value of the skin's own.
     Empty(String),
     Start(String),
@@ -259,6 +270,7 @@ impl Skin {
                 self.parts[p].names(&mut names);
                 if let Kind::List { of, .. } = &self.parts[p].kind {
                     n.programs |= matches!(of, Source::Programs);
+                    n.tray |= matches!(of, Source::Tray);
                     n.apps |= matches!(of, Source::Apps);
                 }
             }

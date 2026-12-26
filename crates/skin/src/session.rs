@@ -5,7 +5,7 @@ use crate::control::Order;
 use crate::place::{Moved, Stand};
 use crate::props::Edge;
 use crate::scene::within;
-use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
+use crate::skin::{Action, Kind, Press, Skin, Source, Switch, Trigger};
 use crate::value::{Name, Record, Val};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -30,6 +30,8 @@ pub enum Effect {
     Start(String),
     /// An installed program.
     Launch(u64),
+    /// Pass a click on to an icon beside the clock.
+    Press(u64, Press),
     Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),
@@ -257,6 +259,7 @@ impl Session {
                 }
                 Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
+                Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));
                     self.picks.clear();

@@ -128,6 +128,7 @@ fn parse(text: &str) -> Option<Vec<Answer>> {
             programs: texts(t.get("programs")?.get_ref())?,
             controls: controls.iter().map(known).collect::<Option<_>>()?,
             launch: t.get("launch").map_or(Some(false), |l| l.get_ref().as_bool())?,
+            tray: t.get("tray").map_or(Some(false), |l| l.get_ref().as_bool())?,
         };
         Some(Answer {
             folder: t.get("folder")?.get_ref().as_str()?.into(),
@@ -144,11 +145,12 @@ fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
         let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
             controls.join(", "),
             a.asks.launch,
+            a.asks.tray,
             a.allowed
         );
     }
@@ -173,6 +175,7 @@ mod tests {
                 programs: vec!["notepad".into(), r"C:\Program Files\a b.exe".into()],
                 controls: vec![Control::Volume, Control::Wifi],
                 launch: allowed,
+                tray: !allowed,
             },
             allowed,
         };
@@ -195,6 +198,9 @@ mod tests {
         }
         assert_eq!(parse(""), Some(vec![]));
         let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").unwrap();
-        assert_eq!(old[0].asks, Asks { programs: vec!["b".into()], controls: vec![], launch: false });
+        assert_eq!(
+            old[0].asks,
+            Asks { programs: vec!["b".into()], controls: vec![], launch: false, tray: false }
+        );
     }
 }

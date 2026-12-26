@@ -75,6 +75,7 @@ impl App {
                 match e {
                     Effect::SwitchWindow(id) => apps::toggle(id as isize),
                     Effect::Launch(id) => self.launch(id),
+                    Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Start(program) => self.start(&program),
                     Effect::Control(order) => self.control(order),
                     // The control panel has no script. The program itself answers.
@@ -153,6 +154,7 @@ impl App {
             data: &self.data,
             apps: &self.buttons,
             programs: &self.programs.list,
+            tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
         };
         let (mut timers, mut values, mut news) = (BTreeMap::new(), BTreeMap::new(), vec![]);

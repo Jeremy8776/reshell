@@ -120,7 +120,7 @@ fn of_program(h: HWND) -> Option<Image> {
     }
 }
 
-fn from_icon(icon: HICON) -> Option<Image> {
+pub fn from_icon(icon: HICON) -> Option<Image> {
     unsafe {
         let mut i = ICONINFO::default();
         GetIconInfo(icon, &mut i).ok()?;

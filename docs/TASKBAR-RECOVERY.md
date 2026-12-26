@@ -54,6 +54,10 @@ What is left is the setting itself. Four layers look after it. Each works withou
 - If someone switches automatic hiding off while Reshell runs, that is a decision. Reshell stops hiding and
   switches its own setting off. It never fights over it.
 - If Explorer restarts, Reshell hides the new taskbar and reserves its room again.
+- The popup with the icons beside the clock needs a stand-in for the taskbar for about a second (see
+  [decisions](DECISIONS.md#icons-beside-the-clock)). It is not one of the things above that are given back: Windows removes
+  it when Reshell ends. It passes everything on, is never made without a real taskbar, and ends when the real one goes. The
+  code for hiding and giving back does not take it for the taskbar.
 - No startup entry, no scheduled task and no key hook. So after a restart of the PC nothing of ours runs until
   Jeremy starts it.
 
@@ -81,6 +85,9 @@ run with `cargo test`. Then on Jeremy's PC with the real taskbar on three screen
 Again on the same day with the finished panel engine: hidden 0.1 s after the start, with room for the starter bar and
 for the dock. Back in 0.6 s or less after quitting and in 0.1 s after an end by force, with no process and no note left.
 
+With the icons beside the clock, on the same day: hidden, popup opened, all programs asked, a menu opened by a right click,
+then quit. The taskbar and its room were back as before.
+
 Hiding costs nothing while idle: in 15 seconds the guard used no measurable processor time.
 
 Not tested: a real quarantine by Defender (imitated by ending both processes and deleting the file), and a real
@@ -93,6 +100,5 @@ sign-out or power cut.
 - If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
   until the next start. Someone who switches automatic hiding on for themselves before that start will find it
   off again, once.
-- The tray, volume and notifications are only within reach through the Windows key until step 5 brings them
-  to the bar.
+- Notifications are only within reach through the Windows key until the rest of step 5 brings them to the bar.
 - The strip that keeps the taskbar from sliding out covers the lowest 2 pixels of each screen.

@@ -119,6 +119,9 @@ impl Nodes<'_, '_> {
         for kid in &mut n.kids {
             sharpen(kid, sharp);
         }
+        if p.mouse == Some(false) {
+            n.let_through();
+        }
         n
     }
 
@@ -353,6 +356,7 @@ fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {
         from: None,
         to: None,
         resting: false,
+        through: false,
         touch: Rect::default(),
         says: None,
         scroll: None,

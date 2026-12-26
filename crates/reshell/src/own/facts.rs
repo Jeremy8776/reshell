@@ -214,7 +214,7 @@ pub mod tests {
     use super::*;
     use std::sync::LazyLock;
 
-    static NOTHING: Asks = Asks { programs: vec![], controls: vec![], launch: false };
+    static NOTHING: Asks = Asks { programs: vec![], controls: vec![], launch: false, tray: false };
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
 

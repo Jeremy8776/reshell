@@ -6,7 +6,7 @@ use crate::props::Place;
 use crate::read::Seen;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
-use crate::value::{APP_FIELDS, Name, PROGRAM_FIELDS};
+use crate::value::{APP_FIELDS, Name, PROGRAM_FIELDS, TRAY_FIELDS};
 use std::collections::BTreeSet;
 
 /// Parts of one panel, not counting how often a list repeats them.
@@ -223,6 +223,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if of(&Source::Programs) {
         fields.extend(PROGRAM_FIELDS);
     }
+    if of(&Source::Tray) {
+        fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !of(&Source::Programs)));
+    }
     if of(&Source::Apps) || fields.is_empty() {
         fields.extend(APP_FIELDS);
     }
@@ -282,6 +285,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps, .. }));
     let programs = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs, .. }));
+    let tray = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Tray, .. }));
     for (at, a) in seen.actions.borrow().iter() {
         match a {
             Action::Run(f) if !scripts => {
@@ -303,6 +307,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::StartItem if !skin.asks.launch => {
                 rd.report(*at, "\"start item\" needs permission: add launch = true under [permissions]");
             }
+            Action::PressItem(_) if !tray => {
+                rd.report(*at, "\"press item\" only works in a list of \"tray\"");
+            }
+            Action::PressItem(_) if !skin.asks.tray => {
+                rd.report(*at, "\"press item\" needs permission: add tray = true under [permissions]");
+            }
             Action::SwitchItem if !windows => {
                 rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
             }
@@ -317,13 +327,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
         }
     }
     for each in skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::List { of: Source::Apps | Source::Programs, each, .. } => Some(*each),
+        Kind::List { of: Source::Apps | Source::Programs | Source::Tray, each, .. } => Some(*each),
         _ => None,
     }) {
         for i in all_in(skin, vec![each]) {
             if let Kind::Slider(Name::Item(_)) | Kind::Field(Name::Item(_)) = &skin.parts[i].kind {
-                let what =
-                    "windows and programs cannot be changed. An \"item.\" value needs a list of your own";
+                let what = "windows, programs and tray icons cannot be changed. An \"item.\" value needs a list of your own";
                 rd.report(seen.parts[i], what);
             }
         }

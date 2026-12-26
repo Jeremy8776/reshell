@@ -34,7 +34,7 @@ impl Page {
         Page { skin, session, area }
     }
     fn scene(&self) -> Scene {
-        let world = World { data: &Data::default(), apps: &[], programs: &[], active: None };
+        let world = World { data: &Data::default(), apps: &[], programs: &[], tray: &[], active: None };
         let stage = Stage { skin: &self.skin, session: &self.session, world: &world, m: &Letters };
         stage.build(MAIN, Area { id: 7, size: self.area }, &[])
     }
@@ -91,8 +91,12 @@ const LARGE: (f32, f32) = (2560.0, 1400.0);
 /// 1280 by 720 at 150%, without the taskbar.
 const SMALL: (f32, f32) = (853.0, 432.0);
 
-static ASKS: LazyLock<Asks> =
-    LazyLock::new(|| Asks { programs: vec![], controls: vec![Control::Volume, Control::Wifi], launch: true });
+static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
+    programs: vec![],
+    controls: vec![Control::Volume, Control::Wifi],
+    launch: true,
+    tray: false,
+});
 
 fn skins(n: usize) -> Vec<super::shelf::Found> {
     let one = |i| super::shelf::Found {

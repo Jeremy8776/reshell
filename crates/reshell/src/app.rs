@@ -12,12 +12,13 @@ use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
 use crate::own::editor::Editor;
 use crate::paint::Pictures;
-use crate::programs::{Programs, is_program};
+use crate::programs::{Programs, is_program, is_window};
 use crate::readings::Reads;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::takeover::{Reserve, Takeover};
 use crate::tray::Tray;
+use crate::tray_icons::TrayIcons;
 use crate::window::{self, Window};
 use reshell_skin::{App as Button, Data, Skin, Who};
 use smooth_compose::{Bitmap, Gfx};
@@ -108,6 +109,7 @@ pub struct App {
     pub active: Option<isize>,
     pub icons: Icons,
     pub programs: Programs,
+    pub tray_icons: TrayIcons,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<String>,
@@ -158,6 +160,7 @@ impl App {
             active: None,
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
             programs: Programs::default(),
+            tray_icons: TrayIcons::default(),
             shortcut: Shortcut::default(),
             chosen: None,
             pictures: HashMap::new(),
@@ -247,6 +250,7 @@ impl App {
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),
             Event::Programs(found) => self.programs_found(found),
+            Event::Tray(seen) => self.tray_seen(seen),
             Event::Shortcut => self.shortcut_pressed()?,
             Event::Control(n) => self.control_news(n),
             Event::Quit => self.quit = true,
@@ -324,7 +328,7 @@ impl App {
             self.icons.ask(w.window.id);
         }
         let windows = &self.windows;
-        self.pictures.retain(|id, _| is_program(*id) || windows.iter().any(|w| w.window.id as u64 == *id));
+        self.pictures.retain(|id, _| !is_window(*id) || windows.iter().any(|w| w.window.id as u64 == *id));
         self.name_buttons();
     }
 

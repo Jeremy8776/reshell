@@ -3,7 +3,7 @@ use crate::control::{Dial, Level, Order, PAGES, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
-use crate::skin::{Action, On, Switch, Trigger};
+use crate::skin::{Action, On, Press, Switch, Trigger};
 use crate::value::Name;
 use toml::Spanned;
 use toml::de::DeValue;
@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 14] = [
+const ACTIONS: [&str; 15] = [
     "open",
     "close",
     "toggle",
@@ -33,6 +33,7 @@ const ACTIONS: [&str; 14] = [
     "flip",
     "switch",
     "start",
+    "press",
     "run",
     "wait",
     "volume",
@@ -171,6 +172,13 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             Action::StartItem
         }
+        "press" if with == "item" => Action::PressItem(match key {
+            "click" => Press::Left,
+            "right_click" => Press::Right,
+            // Programs must not be clicked by a timer.
+            _ => return Err("\"press item\" only works in on.click and on.right_click".into()),
+        }),
+        "press" => return Err("press is written as \"press item\"".into()),
         "empty" => match Name::parse(with) {
             Ok(Name::My(n)) => Action::Empty(n),
             _ => return Err("empty needs a text of your own, such as \"empty my.search\"".into()),

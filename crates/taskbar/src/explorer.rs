@@ -2,8 +2,12 @@
 use crate::Taskbar;
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::UI::Shell::*;
-use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, InternalGetWindowText};
 use windows::core::w;
+
+/// The title of the window with which `reshell-tray` stands in for the taskbar for about a second. The real one has
+/// no title.
+const STAND_IN: &str = "Reshell stand-in";
 
 pub struct Explorer;
 
@@ -14,7 +18,16 @@ pub(crate) fn message(window: HWND) -> APPBARDATA {
 impl Explorer {
     /// The window of the main taskbar. Another number means that Explorer was restarted.
     pub fn window(&self) -> Option<isize> {
-        unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.ok().map(|h| h.0 as isize)
+        let mut last = None;
+        loop {
+            let h = unsafe { FindWindowExW(None, last, w!("Shell_TrayWnd"), None) }.ok()?;
+            let mut b = [0u16; 64];
+            let n = unsafe { InternalGetWindowText(h, &mut b) }.max(0) as usize;
+            if String::from_utf16_lossy(&b[..n]) != STAND_IN {
+                return Some(h.0 as isize);
+            }
+            last = Some(h);
+        }
     }
     fn state(&self) -> u32 {
         unsafe { SHAppBarMessage(ABM_GETSTATE, &mut message(HWND::default())) as u32 }

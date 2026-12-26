@@ -1,6 +1,6 @@
 //! One queue for everything that happens. Window procedures, system callbacks and worker threads only
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
-use crate::controls::News;
+use crate::controls::{News, Seen};
 use crate::programs::Installed;
 use reshell_skin::Files;
 use std::path::PathBuf;
@@ -11,7 +11,7 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
 
 /// Pixels as Direct2D wants them: premultiplied BGRA.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
     pub w: u32,
     pub h: u32,
@@ -109,6 +109,8 @@ pub enum Event {
     Control(News),
     /// What is installed.
     Programs(Vec<Installed>),
+    /// The icons beside the clock.
+    Tray(Vec<Seen>),
     /// The keys that the person has chosen were pressed.
     Shortcut,
     Quit,

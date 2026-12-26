@@ -162,6 +162,7 @@ impl Stage<'_> {
             from: None,
             to: None,
             resting: false,
+            through: false,
             touch: rect(body_at.0, body_at.1, body_size.0, body_size.1),
             says: Some((Role::Text, self.label(&root).unwrap_or_else(|| def.name.clone()))),
             scroll: None,

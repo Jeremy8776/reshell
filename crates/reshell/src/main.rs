@@ -36,6 +36,7 @@ mod skins;
 mod strip;
 mod takeover;
 mod tray;
+mod tray_icons;
 mod typing;
 mod uia;
 mod view;

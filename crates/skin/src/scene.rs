@@ -114,6 +114,8 @@ pub struct Node {
     pub to: Option<(Look, Motion)>,
     /// A highlight that is not needed now. When it comes back it appears in place instead of travelling.
     pub resting: bool,
+    /// The mouse does not find it.
+    pub through: bool,
     /// Where it can be touched, on the screen, before the panel's own `x` and `y`. Along this a slider goes
     /// from 0 to 1. Its knob has one of its own. Empty for the rest that belongs to a part.
     pub touch: Rect,
@@ -142,6 +144,11 @@ pub struct Scene {
 }
 
 impl Node {
+    /// The mouse goes to what is behind this and everything in it.
+    pub fn let_through(&mut self) {
+        self.through = true;
+        self.kids.iter_mut().for_each(Node::let_through);
+    }
     pub fn walk<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
         f(self);
         self.kids.iter().for_each(|k| k.walk(f));
@@ -154,7 +161,7 @@ impl Node {
     }
     /// The deepest node under a point, or none.
     fn under(&self, x: f32, y: f32) -> Option<&Node> {
-        if self.look.opacity <= 0.0 {
+        if self.look.opacity <= 0.0 || self.through {
             return None;
         }
         if self.scroll.is_some() && !self.touch.contains(x, y) {
@@ -187,7 +194,7 @@ impl Scene {
                 let outside =
                     r.x < both.x || r.y < both.y || r.right() > both.right() || r.bottom() > both.bottom();
                 let felt = n.part.is_some() || n.touch.w > 0.0;
-                if felt && n.look.opacity > 0.0 && outside {
+                if felt && !n.through && n.look.opacity > 0.0 && outside {
                     out.push((r, 0.0));
                 }
             });

@@ -97,6 +97,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     } else {
         p.align = align(s, "align");
         p.near = near(s);
+        p.mouse = s.flag("mouse");
     }
     if holder {
         p.gap = s.number("gap", 0.0..=1000.0);

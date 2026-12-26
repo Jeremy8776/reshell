@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::load;
 use crate::programs::{self, is_program};
+use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
 use reshell_skin::{Action, App as Button, Data, Problem, Problems, Record, Session, Skin, Val, Who, World};
 use std::collections::BTreeMap;
@@ -67,7 +68,7 @@ pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Proble
     let mut session = Session::default();
     session.adopt(skin);
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
-    let world = World { data: &data, apps: &[], programs: &[], active: None };
+    let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
     let mut wrong = vec![];
     for (i, p) in skin.panels.iter().enumerate() {
         let Some(source) = p.script.as_ref().and_then(|s| sources.get(s)) else { continue };
@@ -100,6 +101,7 @@ impl App {
                 data: &self.data,
                 apps: &self.buttons,
                 programs: &self.programs.list,
+                tray: &self.tray_icons.list,
                 active: self.active.map(|a| a as u64),
             };
             let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
@@ -121,6 +123,9 @@ impl App {
         let panel = skin.panels[who.panel].name.clone();
         let item = match who.app {
             Some(id) if is_program(id) => self.programs.list.iter().find(|p| p.id == id).map(programs::entry),
+            Some(id) if is_tray(id) => {
+                self.tray_icons.list.iter().find(|t| t.id == id).map(tray_icons::entry)
+            }
             Some(id) => self.buttons.iter().find(|b| b.id == id).map(|b| entry(b, self.active)),
             None => self.desk.session.entry(skin, &who.key).cloned(),
         };
@@ -152,6 +157,7 @@ impl App {
             data: &data,
             apps: &self.buttons,
             programs: &self.programs.list,
+            tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
         };
         let seconds = self.desk.scripts.began.elapsed().as_secs_f64();

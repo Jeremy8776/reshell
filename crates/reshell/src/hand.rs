@@ -186,8 +186,13 @@ impl App {
             let v = self.desk.session.by_hand(self.desk.live.skin(), key, &name);
             return Some(v.and_then(Val::number).unwrap_or(0.0));
         }
-        let world =
-            World { data: &self.data, apps: &self.buttons, programs: &self.programs.list, active: None };
+        let world = World {
+            data: &self.data,
+            apps: &self.buttons,
+            programs: &self.programs.list,
+            tray: &self.tray_icons.list,
+            active: None,
+        };
         let scope = Scope { world: &world, my: &self.desk.session.my, item: None, more: 0 };
         Some(name.get(&scope).number().unwrap_or(0.0) / 100.0)
     }

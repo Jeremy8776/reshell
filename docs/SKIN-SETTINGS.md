@@ -16,6 +16,7 @@ What each one shows:
 | [toss](../skins/toss/skin.toml) | A widget you throw across the desktop, with a script |
 | [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
+| [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
 panel. See [Beside other skins](#beside-other-skins).
@@ -79,7 +80,7 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
 
@@ -133,7 +134,7 @@ in the control panel.
 
 ## Settings that all parts have
 
-They also count for panels, except `align` and `near`.
+They also count for panels, except `align`, `near` and `mouse`.
 
 | Setting | Meaning | Default |
 |---|---|---|
@@ -151,6 +152,7 @@ They also count for panels, except `align` and `near`.
 | `label` | What a screen reader says. | its text |
 | `move`, `delay` | How it moves, see below. | |
 | `near` | Grows as the mouse comes closer: `{ reach = 120, zoom = 1.5 }`. `reach` is how far away it feels the mouse, `zoom` how large it gets. | none |
+| `mouse` | false lets the mouse through to what is behind, for tooltips and decoration. | true |
 
 `x`, `y`, `width`, `height`, `scale`, `rotate`, `opacity`, `radius`, `shadow` and colours also take a live value:
 `rotate = "{my.angle}"`.
@@ -187,7 +189,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "programs" for the installed programs, or a list of your own such as "my.notes". |
+| `of` | "apps" for the open windows, "programs" for the installed programs, "tray" for the icons beside the clock, or a list of your own such as "my.notes". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
@@ -196,7 +198,7 @@ One copy of a part for every entry.
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
 A window has `item.title`, `item.minimised` and `item.active`. An entry of your own has the fields the script gives
-it, or `item.text` when you write the list in `[my]`. A program has `item.name`. With a field `id` an entry glides when the order changes.
+it, or `item.text` when you write the list in `[my]`. A program has `item.name`, and an icon beside the clock `item.name` and `item.tip`. With a field `id` an entry glides when the order changes.
 
 Together with a field, `find` makes a search, as in the `launcher` skin:
 
@@ -235,9 +237,44 @@ One entry of such a list is `picked`, the first one to begin with. The up and do
 and Enter clicks it unless the field has an `on.enter` of its own. The programs you started last come first until
 something is typed.
 
+### The icons beside the clock
+
+A list with `of = "tray"` has the icons that programs keep beside the clock, also those that Windows hides behind its
+arrow. They come and go as the programs do.
+
+```toml
+[permissions]
+tray = true
+
+[panel.icons]
+content = ["all"]
+
+[part.all]
+type = "list"
+of = "tray"
+each = "one"
+direction = "grid"
+columns = 5
+
+[part.one]
+type = "icon"
+of = "item"
+size = 16
+label = "{item.name}"
+on.click = "press item"
+on.right_click = "press item"
+```
+
+- `item.name` is the first line of what the program says about its icon, `item.tip` all of it.
+- `"press item"` does what the same click does in Windows. In `on.click` that is a left click, and two quick ones are a
+  double click. In `on.right_click` it is a right click, so the menu of the program opens. It works nowhere else.
+- Showing the icons needs no permission, clicking them does. Once you have allowed it, Reshell asks each program how it
+  wants its clicks. A few programs do not answer. Their icon is shown and does nothing.
+- A name or picture is from the moment the program last told Reshell. It can be a little old.
+
 ### Icon: `"icon"`
 
-Write `of = "item"` for the icon of the window or program in a list. Or give `symbol` a character of the Windows icon font by its
+Write `of = "item"` for the icon of the window, program or tray icon in a list. Or give `symbol` a character of the Windows icon font by its
 code, such as "E713". `size` sets width and height together, `color` the colour of a symbol. Default size: 24, a
 symbol 16.
 
@@ -363,6 +400,7 @@ An action is one of these. A list of them is done one after the other.
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
+| `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"empty my.search"` | Makes a text of your own empty. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
@@ -429,6 +467,6 @@ Only what the skin shows is read. Showing seconds costs a little work every seco
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys, start programs or change the volume and the like without
-your permission, or read your files.
+It cannot hide the Windows taskbar, take over keys or read your files. Without your permission it cannot start
+programs, click icons beside the clock, or change the volume and the like.
 Hiding the taskbar is in the settings of Reshell's own control panel, which no skin can change or use.

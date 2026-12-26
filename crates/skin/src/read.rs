@@ -145,6 +145,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         programs: read_programs(&asks),
         controls: read_controls(&asks),
         launch: asks.flag("launch").unwrap_or(false),
+        tray: asks.flag("tray").unwrap_or(false),
     };
     asks.finish();
 
