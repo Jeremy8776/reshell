@@ -96,12 +96,11 @@ These need Jeremy, each with hiding switched on and again with it off:
 And two quick ones, with any setting:
 
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
-- Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in
-  sight. A click opens the control panel, a right click the menu.
-- "Hide it..." in the settings of the control panel. It leads to the same question as before.
-- Dragging a bar with the real mouse while the Windows taskbar is hidden. The room for windows should follow when you let go.
+- "Show the Windows taskbar" in the menu of Reshell's icon beside the clock. It was tried, but afterwards the setting still said
+  that the taskbar is to be hidden. It may have been hidden again by hand, so try it once more.
 - "Switch ... off" in the menu of a panel, with several skins on.
-- The skin editor with the real mouse and keyboard, on a second screen and with display scaling.
+- "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
+- The `start` skin by hand: searching and starting a program with Enter, and pinning one.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
 - The Windows key while a game is in front, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
@@ -111,7 +110,9 @@ Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the pan
 back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click
 beside an open panel, dragging a widget to every screen, five skins on together and switched one by one, dragging bars
 along an edge, to the top and to both other screens (with messages in place of the real mouse), marking text with the
-mouse, and the volume and brightness sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
+mouse, and the volume and brightness sliders with pulls and the wheel. By Jeremy's own hand on the same day: the Windows key alone and
+with E, D, L and Shift+S, "Hide it..." in the settings, Ctrl+Esc ten times and "Windows Start" while the taskbar is hidden, dragging a
+bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock. One of the three screens, the MSI, does not take a brightness.
 
 ## Known limits
 
