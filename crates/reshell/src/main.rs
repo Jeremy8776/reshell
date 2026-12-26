@@ -8,6 +8,7 @@ mod apps;
 mod args;
 mod clicks;
 mod clipboard;
+mod controls;
 mod desk;
 mod draw;
 mod events;

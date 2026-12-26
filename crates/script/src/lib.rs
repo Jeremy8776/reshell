@@ -74,6 +74,10 @@ pub fn needs(source: &str) -> Needs {
     for word in source.split(|c: char| !c.is_alphanumeric() && c != '_') {
         n.cpu |= word == "cpu";
         n.memory |= word == "memory" || word.starts_with("memory_");
+        n.sound |= word == "volume" || word == "muted";
+        n.brightness |= word == "brightness";
+        n.network |= word == "network" || word == "network_kind";
+        n.radios |= word == "wifi" || word == "bluetooth";
     }
     n
 }

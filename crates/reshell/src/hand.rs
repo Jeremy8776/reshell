@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::events::{Event, Mouse, Touch, post};
 use crate::view::View;
 use reshell_skin::flight::{self, Flight};
-use reshell_skin::{Kind, Record, Trigger, Val, answers, within};
+use reshell_skin::{Dial, Kind, Name, Record, Scope, Trigger, Val, World, answers, within};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
@@ -116,10 +116,9 @@ impl App {
                 if let Some(key) = hit
                     && !self.scroll(i, &key, t, if up { -by } else { by })
                     && !self.fire(&key, t, Record::new())
-                    && let Some(name) = self.slider(&key)
+                    && let Some(now) = self.slider_at(&key)
                 {
-                    let v = self.desk.session.my.get(&name).and_then(Val::number).unwrap_or(0.0);
-                    self.slide(&key, v + if up { STEP } else { -STEP });
+                    self.slide(&key, now + if up { STEP } else { -STEP });
                 }
             }
         }
@@ -171,11 +170,21 @@ impl App {
         Some(&self.desk.live.skin().parts[part].kind)
     }
     /// The value that a slider sets.
-    pub fn slider(&self, key: &str) -> Option<String> {
+    pub fn slider(&self, key: &str) -> Option<Name> {
         match self.kind(key)? {
             Kind::Slider(n) => Some(n.clone()),
             _ => None,
         }
+    }
+    /// Where a slider is, from 0 to 1.
+    pub fn slider_at(&self, key: &str) -> Option<f64> {
+        let world = World { data: &self.data, apps: &self.buttons, active: None };
+        let scope = Scope { world: &world, my: &self.desk.session.my, item: None, more: 0 };
+        // Not from the share of the skin, which is rounded for drawing.
+        Some(match self.slider(key)? {
+            n @ Name::My(_) => n.get(&scope).number().unwrap_or(0.0),
+            n => n.get(&scope).number().unwrap_or(0.0) / 100.0,
+        })
     }
     pub fn field(&self, key: &str) -> Option<String> {
         match self.kind(key)? {
@@ -189,7 +198,13 @@ impl App {
         self.desk.session.pressed = Some(key.clone());
         self.desk.session.at = None;
         self.desk.changed = true;
-        if self.slider(&key).is_some() {
+        if let Some(name) = self.slider(&key) {
+            if Dial::of(&name).is_some() && !self.has_leave() {
+                // The question takes the mouse, so the next pull is the first that counts.
+                self.desk.session.pressed = None;
+                self.allowed();
+                return Ok(());
+            }
             self.desk.hold = Hold::Slider(key);
             return self.pull(x, y);
         }
@@ -345,6 +360,18 @@ impl App {
 
     pub fn slide(&mut self, key: &str, to: f64) {
         let Some(name) = self.slider(key) else { return };
+        let name = match name {
+            Name::My(n) => n,
+            other => {
+                let held = matches!(self.desk.hold, Hold::Slider(_));
+                if let Some(d) = Dial::of(&other).filter(|_| held || self.allowed())
+                    && self.turn(d, to)
+                {
+                    self.fire(key, Trigger::Slide, event(&[("value", to.clamp(0.0, 1.0))]));
+                }
+                return;
+            }
+        };
         let to = (to.clamp(0.0, 1.0) * 1000.0).round() / 1000.0;
         let is = Val::Num(to);
         if self.desk.session.my.get(&name) != Some(&is) {

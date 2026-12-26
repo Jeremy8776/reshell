@@ -37,6 +37,7 @@ impl App {
             self.follow_triggers();
             self.follow_keys();
             self.follow_text();
+            self.follow_controls();
         }
         if std::mem::take(&mut self.desk.scripts.news) {
             self.tell()?;

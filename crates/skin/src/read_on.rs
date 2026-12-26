@@ -1,4 +1,5 @@
 //! Triggers and what they do: `on.click = "toggle calendar"`, `on.timer = { every = 5, do = "run tick" }`.
+use crate::control::{Dial, Level, Order, PAGES, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
@@ -23,8 +24,21 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 10] =
-    ["open", "close", "toggle", "set", "clear", "flip", "switch", "start", "run", "wait"];
+const ACTIONS: [&str; 13] = [
+    "open",
+    "close",
+    "toggle",
+    "set",
+    "clear",
+    "flip",
+    "switch",
+    "start",
+    "run",
+    "wait",
+    "volume",
+    "brightness",
+    "settings",
+];
 const MOST: usize = 50;
 
 /// `sort` is `None` for a panel.
@@ -141,6 +155,9 @@ fn action(s: &Section, text: &str, at: usize, names: &Names) -> Result<Option<Ac
         }
         "set" | "clear" | "flip" => {
             need("the name of a state")?;
+            if let Some(t) = Toggle::of(with) {
+                return Ok(Some(Action::Control(Order::Flip(t, switch))));
+            }
             let (of, state) = state_name(with)?;
             Action::State(switch, of, state)
         }
@@ -154,6 +171,22 @@ fn action(s: &Section, text: &str, at: usize, names: &Names) -> Result<Option<Ac
             need("the name of a function in the script")?;
             Action::Run(with.into())
         }
+        "volume" | "brightness" => {
+            let to = Level::parse(with).ok_or_else(|| {
+                format!(
+                    "{what} needs a number up to 100, such as \"{what} 50\", \"{what} +5\" or \"{what} -5\""
+                )
+            })?;
+            Action::Control(Order::Turn(if what == "volume" { Dial::Volume } else { Dial::Brightness }, to))
+        }
+        "settings" => match PAGES.iter().find(|p| p.0 == with) {
+            Some(p) => Action::Control(Order::Page(p.1)),
+            None => {
+                let all = PAGES.map(|p| p.0);
+                let hint = did_you_mean(with, all.into_iter());
+                return Err(format!("settings needs one of {}{hint}", all.join(", ")));
+            }
+        },
         "wait" => {
             let ms = with.parse::<f32>().ok().filter(|n| (0.0..=600_000.0).contains(n));
             Action::Wait(ms.ok_or("wait needs a number of milliseconds, such as \"wait 300\"")?)

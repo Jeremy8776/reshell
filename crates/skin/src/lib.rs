@@ -10,6 +10,7 @@
 mod build;
 mod check;
 mod condition;
+mod control;
 pub mod edit;
 pub mod flight;
 mod layout;
@@ -35,6 +36,7 @@ mod value;
 
 pub use build::{Area, Stage};
 pub use condition::Cond;
+pub use control::*;
 pub use live::{Change, Files, LiveSkin, MAX_BYTES, Read};
 pub use props::*;
 pub use read::{known_settings, parse};

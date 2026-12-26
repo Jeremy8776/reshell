@@ -1,4 +1,5 @@
 //! Values: what the system reports, what a skin keeps for itself (`my.`), and the names for both.
+use crate::control::Controls;
 use crate::time::{ClockStep, LocalTime, TimeFormat};
 use std::collections::BTreeMap;
 
@@ -62,11 +63,12 @@ impl Memory {
 }
 
 /// Readings from the system. Load is whole per cent: smaller changes are not worth showing.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Data {
     pub cpu: Option<u8>,
     pub memory: Option<Memory>,
     pub time: LocalTime,
+    pub controls: Controls,
 }
 
 /// An open window.
@@ -91,6 +93,12 @@ pub struct Needs {
     pub clock: Option<ClockStep>,
     pub cpu: bool,
     pub memory: bool,
+    /// Volume, and whether it is muted.
+    pub sound: bool,
+    pub brightness: bool,
+    pub network: bool,
+    /// Wi-Fi and Bluetooth.
+    pub radios: bool,
 }
 
 impl Needs {
@@ -98,6 +106,10 @@ impl Needs {
         self.clock = self.clock.max(o.clock);
         self.cpu |= o.cpu;
         self.memory |= o.memory;
+        self.sound |= o.sound;
+        self.brightness |= o.brightness;
+        self.network |= o.network;
+        self.radios |= o.radios;
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
@@ -150,6 +162,13 @@ pub enum Name {
     MemoryUsed,
     MemoryFree,
     MemoryTotal,
+    Volume,
+    Muted,
+    Brightness,
+    Network,
+    NetworkKind,
+    Wifi,
+    Bluetooth,
     Apps,
     Hour,
     Minute,
@@ -163,8 +182,9 @@ pub enum Name {
 }
 
 /// For error messages.
-pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, apps, hour, minute, weekday, \
-                         day, month, time:HH:mm, item. and a name in a list, or my. and a name of your own";
+pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, brightness, \
+                         network, network.kind, wifi, bluetooth, apps, hour, minute, weekday, day, month, \
+                         time:HH:mm, item. and a name in a list, or my. and a name of your own";
 
 impl Name {
     pub fn parse(s: &str) -> Result<Name, String> {
@@ -180,6 +200,13 @@ impl Name {
             "memory.used" => Name::MemoryUsed,
             "memory.free" => Name::MemoryFree,
             "memory.total" => Name::MemoryTotal,
+            "volume" => Name::Volume,
+            "muted" => Name::Muted,
+            "brightness" => Name::Brightness,
+            "network" => Name::Network,
+            "network.kind" => Name::NetworkKind,
+            "wifi" => Name::Wifi,
+            "bluetooth" => Name::Bluetooth,
             "apps" => Name::Apps,
             "hour" => Name::Hour,
             "minute" => Name::Minute,
@@ -204,6 +231,10 @@ impl Name {
             Name::Memory | Name::MemoryUsed | Name::MemoryFree | Name::MemoryTotal => {
                 Needs { memory: true, ..Default::default() }
             }
+            Name::Volume | Name::Muted => Needs { sound: true, ..Default::default() },
+            Name::Brightness => Needs { brightness: true, ..Default::default() },
+            Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },
+            Name::Wifi | Name::Bluetooth => Needs { radios: true, ..Default::default() },
             Name::Hour | Name::Minute | Name::Weekday | Name::Day | Name::Month => clock(ClockStep::Minute),
             Name::Time(f) => clock(f.step()),
             _ => Needs::default(),
@@ -216,12 +247,22 @@ impl Name {
             v.map_or(Val::Nothing, |b| Val::Num((b as f64 * 10.0 / (1u64 << 30) as f64).round() / 10.0))
         };
         let num = |n: Option<f64>| n.map_or(Val::Nothing, Val::Num);
+        let flag = |b: Option<bool>| b.map_or(Val::Nothing, Val::Flag);
+        let c = &d.controls;
+        let net = c.network.as_ref();
         match self {
             Name::Cpu => num(d.cpu.map(f64::from)),
             Name::Memory => num(d.memory.map(|m| m.percent() as f64)),
             Name::MemoryUsed => gb(d.memory.map(|m| m.used)),
             Name::MemoryFree => gb(d.memory.map(|m| m.total.saturating_sub(m.used))),
             Name::MemoryTotal => gb(d.memory.map(|m| m.total)),
+            Name::Volume => num(c.volume.map(f64::from)),
+            Name::Muted => flag(c.muted),
+            Name::Brightness => num(c.brightness.map(f64::from)),
+            Name::Network => net.map_or(Val::Nothing, |n| Val::Text(n.name.clone())),
+            Name::NetworkKind => net.map_or(Val::Nothing, |n| Val::Text(n.kind.into())),
+            Name::Wifi => flag(c.wifi),
+            Name::Bluetooth => flag(c.bluetooth),
             Name::Apps => Val::Num(s.world.apps.len() as f64),
             Name::Hour => Val::Num(d.time.hour as f64),
             Name::Minute => Val::Num(d.time.minute as f64),
@@ -237,6 +278,13 @@ impl Name {
             Name::My(n) => s.my.get(n).cloned().unwrap_or_default(),
             Name::More => Val::Num(s.more as f64),
         }
+    }
+
+    /// How far a meter or slider with this value is filled. Readings are in per cent, values of the skin's own
+    /// go from 0 to 1.
+    pub fn share(&self, s: &Scope) -> f32 {
+        let v = self.get(s).number().unwrap_or(0.0) as f32;
+        if matches!(self, Name::My(_) | Name::Item(_)) { v } else { v / 100.0 }.clamp(0.0, 1.0)
     }
 
     /// Memory in GB always has one digit after the point, so the text keeps its width.

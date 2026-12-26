@@ -22,7 +22,7 @@ impl Desk {
         let app = |id, title: &str| App { id, title: title.into(), minimised: id == 2, icon: None };
         Desk {
             skin: parse(SKIN).unwrap(),
-            data: Data { cpu: None, memory: None, time: LocalTime { hour: 9, ..Default::default() } },
+            data: Data { time: LocalTime { hour: 9, ..Default::default() }, ..Default::default() },
             apps: vec![app(1, "One"), app(2, "Two")],
             my: Record::new(),
             now: Instant::now(),

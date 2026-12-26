@@ -3,6 +3,7 @@
 use crate::act::Clock;
 use crate::apps::{self, Found, News};
 use crate::clicks::Clicks;
+use crate::controls::Hub;
 use crate::desk::Desk;
 use crate::events::{Event, Image};
 use crate::hand::Hold;
@@ -71,6 +72,7 @@ pub struct App {
     pub covered: Vec<isize>,
     pub effects: Effects,
     pub data: Data,
+    pub hub: Hub,
     cpu: Cpu,
     news: News,
     windows: Vec<Known>,
@@ -106,6 +108,7 @@ impl App {
             covered: vec![],
             effects: screens::effects(),
             data: Data { time: load::time(), ..Default::default() },
+            hub: Hub::default(),
             cpu: Cpu::default(),
             news: News::new(),
             windows: vec![],
@@ -176,6 +179,7 @@ impl App {
             // The last word about a skin that is no longer in use.
             Event::File { .. } => {}
             Event::Picture { window, image } => self.icon(window, image),
+            Event::Control(n) => self.control_news(n),
             Event::Quit => self.quit = true,
             // It needs a moment before it answers questions about its bar.
             Event::Explorer => {
@@ -228,6 +232,7 @@ impl App {
     /// Only what the skin shows is read, and nothing while no panel can be seen.
     pub fn start_readings(&mut self) {
         self.start_clock();
+        self.follow_controls();
         if self.needs().load() && self.visible() {
             self.read_load();
             // The first processor load needs two readings.
@@ -256,7 +261,7 @@ impl App {
     }
     fn read_load(&mut self) {
         let n = self.needs();
-        let mut d = self.data;
+        let mut d = self.data.clone();
         if n.cpu {
             d.cpu = self.cpu.read().or(d.cpu);
         }

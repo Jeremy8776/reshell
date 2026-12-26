@@ -2,7 +2,6 @@
 //! Everything that waits for a time shares one timer, and without anything to wait for there is none.
 use crate::app::App;
 use crate::apps;
-use crate::menu;
 use reshell_skin::{Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -76,6 +75,7 @@ impl App {
                 match e {
                     Effect::SwitchWindow(id) => apps::toggle(id as isize),
                     Effect::Start(program) => self.start(&program),
+                    Effect::Control(order) => self.control(order),
                     // The control panel has no script. The program itself answers.
                     Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
                     Effect::Run(_, who) if left == 0 => self.goes_round(&who),
@@ -89,9 +89,9 @@ impl App {
     }
 
     fn start(&mut self, program: &str) {
-        let skin = self.desk.live.skin();
-        if let Err(e) = self.desk.permits.start(self.control.0, &skin.name, &skin.programs, program) {
-            menu::tell(self.control.0, &e);
+        // The skin was checked for this, but it costs nothing to be sure.
+        if self.desk.live.skin().asks.programs.iter().any(|p| p == program) && self.allowed() {
+            self.desk.permits.start(program);
         }
     }
 

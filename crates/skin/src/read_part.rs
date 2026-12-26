@@ -1,4 +1,5 @@
 //! Reads one part: what kind it is, and what only that kind has.
+use crate::control::Dial;
 use crate::read::{FLOWS, Seen, TYPES, read_when};
 use crate::read_on;
 use crate::read_props::{self, Names, Sort};
@@ -53,7 +54,7 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
         ("shape", Sort::Figure) => Kind::Shape(Shape::Figure(points(&s))),
         ("shape", _) => Kind::Shape(if circle { Shape::Circle } else { Shape::Box }),
         ("meter", _) => Kind::Meter { value: name_of(&s, "value")?, ring: sort == Sort::Ring },
-        ("slider", _) => Kind::Slider(own(&s)?),
+        ("slider", _) => Kind::Slider(dial(&s)?),
         ("field", _) => Kind::Field(own(&s)?),
         ("space", _) => Kind::Space,
         _ => Kind::Text,
@@ -137,6 +138,14 @@ fn own(s: &Section) -> Option<String> {
             s.rd.report(at, format!("value must be one of your own, such as \"my.size\", not \"{t}\""));
             None
         }
+    }
+}
+
+/// A value of the skin's own, or one of the two levels of the computer.
+fn dial(s: &Section) -> Option<Name> {
+    match s.text("value").map(|v| Name::parse(v.0)) {
+        Some(Ok(n)) if Dial::of(&n).is_some() => Some(n),
+        _ => own(s).map(Name::My),
     }
 }
 

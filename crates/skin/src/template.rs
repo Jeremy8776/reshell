@@ -89,6 +89,7 @@ mod tests {
                 cpu: Some(7),
                 memory: Some(Memory { used: 12 << 30, total: 64 << 30 }),
                 time: LocalTime { hour: 9, minute: 5, ..Default::default() },
+                ..Default::default()
             },
         )
     }

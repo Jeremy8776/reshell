@@ -1,6 +1,7 @@
 //! What is going on: which panels are open, which states are on, where the mouse is, what waits. The skin
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
+use crate::control::Order;
 use crate::scene::within;
 use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
 use crate::value::{Record, Val};
@@ -25,6 +26,7 @@ pub enum Effect {
     /// Bring a window to the front, or minimise it if it is there already.
     SwitchWindow(u64),
     Start(String),
+    Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),
 }
@@ -200,6 +202,7 @@ impl Session {
                 }
                 Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
                 Action::Start(p) => self.effects.push(Effect::Start(p)),
+                Action::Control(o) => self.effects.push(Effect::Control(o)),
                 Action::Run(f) => self.effects.push(Effect::Run(f, who)),
             }
         }
@@ -254,7 +257,7 @@ impl Session {
 }
 
 impl Switch {
-    fn apply(self, was: bool) -> bool {
+    pub fn apply(self, was: bool) -> bool {
         match self {
             Switch::On => true,
             Switch::Off => false,

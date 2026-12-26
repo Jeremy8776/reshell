@@ -1,0 +1,192 @@
+//! What a skin can change on the computer itself: volume, brightness, Wi-Fi and Bluetooth, and which pages of
+//! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
+//! wants to control. Looking at these values needs none.
+use crate::skin::Switch;
+use crate::value::Name;
+
+/// What the person is asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Control {
+    Volume,
+    Brightness,
+    Wifi,
+    Bluetooth,
+    Settings,
+}
+
+impl Control {
+    /// As written after `control =`.
+    pub const ALL: [(&str, Control); 5] = [
+        ("volume", Control::Volume),
+        ("brightness", Control::Brightness),
+        ("wifi", Control::Wifi),
+        ("bluetooth", Control::Bluetooth),
+        ("settings", Control::Settings),
+    ];
+    pub fn name(self) -> &'static str {
+        Control::ALL.iter().find(|c| c.1 == self).map_or("", |c| c.0)
+    }
+    /// For the question to the person.
+    pub fn explained(self) -> &'static str {
+        match self {
+            Control::Volume => "change the volume and mute the sound",
+            Control::Brightness => "change the brightness of your screens",
+            Control::Wifi => "switch Wi-Fi on and off",
+            Control::Bluetooth => "switch Bluetooth on and off",
+            Control::Settings => "open pages of Windows Settings",
+        }
+    }
+}
+
+/// Everything a skin needs permission for.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Asks {
+    /// Programs it wants to start.
+    pub programs: Vec<String>,
+    pub controls: Vec<Control>,
+}
+
+impl Asks {
+    pub fn nothing(&self) -> bool {
+        *self == Asks::default()
+    }
+    /// One line for each thing, in plain words.
+    pub fn lines(&self) -> Vec<String> {
+        let controls = self.controls.iter().map(|c| c.explained().to_string());
+        controls.chain(self.programs.iter().map(|p| format!("start {p}"))).collect()
+    }
+}
+
+/// Something with a level from 0 to 100.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dial {
+    Volume,
+    Brightness,
+}
+
+impl Dial {
+    /// The dial that a slider with this value turns.
+    pub fn of(name: &Name) -> Option<Dial> {
+        match name {
+            Name::Volume => Some(Dial::Volume),
+            Name::Brightness => Some(Dial::Brightness),
+            _ => None,
+        }
+    }
+    pub fn control(self) -> Control {
+        match self {
+            Dial::Volume => Control::Volume,
+            Dial::Brightness => Control::Brightness,
+        }
+    }
+}
+
+/// Something that is on or off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toggle {
+    Muted,
+    Wifi,
+    Bluetooth,
+}
+
+impl Toggle {
+    pub fn of(name: &str) -> Option<Toggle> {
+        match name {
+            "muted" => Some(Toggle::Muted),
+            "wifi" => Some(Toggle::Wifi),
+            "bluetooth" => Some(Toggle::Bluetooth),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    To(u8),
+    By(i8),
+}
+
+impl Level {
+    pub fn parse(s: &str) -> Option<Level> {
+        let n = |s: &str| s.parse::<u8>().ok().filter(|n| *n <= 100);
+        match (s.strip_prefix('+'), s.strip_prefix('-')) {
+            (Some(up), _) => Some(Level::By(n(up)? as i8)),
+            (_, Some(down)) => Some(Level::By(-(n(down)? as i8))),
+            _ => Some(Level::To(n(s)?)),
+        }
+    }
+    pub fn from(self, now: u8) -> u8 {
+        match self {
+            Level::To(n) => n,
+            Level::By(n) => (now as i16 + n as i16).clamp(0, 100) as u8,
+        }
+    }
+}
+
+/// Pages of Windows Settings, by the name a skin uses. Nothing outside this list can be opened.
+pub const PAGES: [(&str, &str); 7] = [
+    ("network", "ms-settings:network-status"),
+    ("wifi", "ms-settings:network-wifi"),
+    ("bluetooth", "ms-settings:bluetooth"),
+    ("sound", "ms-settings:sound"),
+    ("display", "ms-settings:display"),
+    ("power", "ms-settings:powersleep"),
+    ("notifications", "ms-settings:notifications"),
+];
+
+/// Something to change on the computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    Turn(Dial, Level),
+    Flip(Toggle, Switch),
+    /// The address of a page from [`PAGES`].
+    Page(&'static str),
+}
+
+impl Order {
+    pub fn control(self) -> Control {
+        match self {
+            Order::Turn(d, _) => d.control(),
+            Order::Flip(Toggle::Muted, _) => Control::Volume,
+            Order::Flip(Toggle::Wifi, _) => Control::Wifi,
+            Order::Flip(Toggle::Bluetooth, _) => Control::Bluetooth,
+            Order::Page(_) => Control::Settings,
+        }
+    }
+}
+
+/// What the computer says about all this. `None`: not known yet, or this computer has none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Controls {
+    /// In per cent.
+    pub volume: Option<u8>,
+    pub muted: Option<bool>,
+    pub brightness: Option<u8>,
+    pub network: Option<Network>,
+    pub wifi: Option<bool>,
+    pub bluetooth: Option<bool>,
+}
+
+/// The connection to the internet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Network {
+    /// Empty without a connection.
+    pub name: String,
+    /// "wifi", "cable", "mobile", "other" or "none".
+    pub kind: &'static str,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn levels() {
+        assert_eq!(Level::parse("50"), Some(Level::To(50)));
+        assert_eq!(Level::parse("+5").map(|l| l.from(98)), Some(100));
+        assert_eq!(Level::parse("-5").map(|l| l.from(3)), Some(0));
+        for wrong in ["", "+", "101", "+-5", "5%", "loud", "-101"] {
+            assert_eq!(Level::parse(wrong), None, "{wrong}");
+        }
+    }
+}

@@ -21,12 +21,19 @@ const REMOVED: [&str; 7] =
     ["loadstring", "require", "collectgarbage", "gcinfo", "getfenv", "setfenv", "newproxy"];
 
 /// The names `data` knows.
-const DATA: [&str; 14] = [
+const DATA: [&str; 21] = [
     "cpu",
     "memory",
     "memory_used",
     "memory_free",
     "memory_total",
+    "volume",
+    "muted",
+    "brightness",
+    "network",
+    "network_kind",
+    "wifi",
+    "bluetooth",
     "apps",
     "year",
     "month",
@@ -184,6 +191,14 @@ pub fn set_data(lua: &Lua, given: &Given) -> Result<()> {
         data.raw_set("memory_free", gb(m.total.saturating_sub(m.used)))?;
         data.raw_set("memory_total", gb(m.total))?;
     }
+    let c = &d.controls;
+    data.raw_set("volume", c.volume)?;
+    data.raw_set("muted", c.muted)?;
+    data.raw_set("brightness", c.brightness)?;
+    data.raw_set("network", c.network.as_ref().map(|n| n.name.as_str()))?;
+    data.raw_set("network_kind", c.network.as_ref().map(|n| n.kind))?;
+    data.raw_set("wifi", c.wifi)?;
+    data.raw_set("bluetooth", c.bluetooth)?;
     let clock = [
         ("year", t.year),
         ("month", t.month),

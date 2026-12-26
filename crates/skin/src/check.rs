@@ -1,6 +1,7 @@
 //! Mistakes that only show when the whole file has been read: parts that hold themselves, states that
 //! nobody switches, values that nobody sets.
 use crate::condition::BUILT_IN;
+use crate::control::{Control, Dial};
 use crate::props::Place;
 use crate::read::Seen;
 use crate::reader::{Reader, did_you_mean};
@@ -209,7 +210,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::Slider(n) | Kind::Field(n) => Some(n.as_str()),
+        Kind::Slider(Name::My(n)) | Kind::Field(n) => Some(n.as_str()),
         _ => None,
     });
     let own: BTreeSet<&str> = skin.my.keys().map(String::as_str).chain(by_hand).collect();
@@ -240,6 +241,13 @@ fn values(rd: &Reader, src: &str, skin: &Skin) {
     }
 }
 
+fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
+    if !skin.asks.controls.contains(&c) {
+        let n = c.name();
+        rd.report(at, format!("this needs permission: add control = [\"{n}\"] under [permissions]"));
+    }
+}
+
 fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps, .. }));
@@ -251,16 +259,24 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     format!("\"run {f}\" needs a panel with script = and the name of a .luau file"),
                 );
             }
-            Action::Start(p) if !skin.programs.contains(p) => {
+            Action::Start(p) if !skin.asks.programs.contains(p) => {
                 rd.report(
                     *at,
                     format!("\"{p}\" needs permission: add programs = [\"{p}\"] under [permissions]"),
                 );
             }
+            Action::Control(o) => controls(rd, skin, *at, o.control()),
             Action::SwitchItem if !windows => {
                 rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
             }
             _ => {}
+        }
+    }
+    for (p, at) in skin.parts.iter().zip(&seen.parts) {
+        if let Kind::Slider(n) = &p.kind
+            && let Some(d) = Dial::of(n)
+        {
+            controls(rd, skin, *at, d.control());
         }
     }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {

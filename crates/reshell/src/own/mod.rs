@@ -10,7 +10,7 @@ mod shelf;
 use crate::app::App;
 use crate::desk::Desk;
 use crate::menu;
-use reshell_skin::{Action, Problems, Record, Size, Skin, Switch, Val, Who};
+use reshell_skin::{Action, Asks, Problems, Record, Size, Skin, Switch, Val, Who};
 use shelf::Found;
 use std::path::{Path, PathBuf};
 use windows::core::Result;
@@ -31,7 +31,7 @@ struct Facts<'a> {
     /// A script that was stopped, as a sentence.
     stopped: Option<String>,
     name: &'a str,
-    programs: &'a [String],
+    asks: &'a Asks,
     answer: Option<bool>,
     hidden: bool,
 }
@@ -86,8 +86,8 @@ fn values(f: &Facts) -> Record {
             "mistakes".into(),
             Val::List(lines.into_iter().map(|l| Record::from([("text".into(), text(l))])).collect()),
         ),
-        ("asks".into(), Val::Flag(f.ever && !f.programs.is_empty())),
-        ("programs".into(), text(f.programs.join(", "))),
+        ("asks".into(), Val::Flag(f.ever && !f.asks.nothing())),
+        ("wants".into(), text(f.asks.lines().join("\n"))),
         ("answer".into(), text(answer)),
         ("hidden".into(), Val::Flag(f.hidden)),
     ])
@@ -153,8 +153,8 @@ impl App {
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
             name: &skin.name,
-            programs: &skin.programs,
-            answer: self.desk.permits.answer(&skin.programs).unwrap_or_default(),
+            asks: &skin.asks,
+            answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             hidden: self.takeover.on(),
         };
         p.session.my.extend(values(&facts));
@@ -214,7 +214,7 @@ impl App {
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
             "allow" | "refuse" => {
-                return Ok(self.desk.permits.set(&self.desk.live.skin().programs, order == "allow"));
+                return Ok(self.desk.permits.set(&self.desk.live.skin().asks, order == "allow"));
             }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
             "quit" => self.quit_now(),
@@ -230,6 +230,8 @@ mod tests {
 
     const ORDERS: [&str; 7] = ["pick", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
 
+    static NOTHING: Asks = Asks { programs: vec![], controls: vec![] };
+
     fn facts<'a>(skins: &'a [Found], problems: Option<&'a Problems>) -> Facts<'a> {
         Facts {
             skins,
@@ -238,7 +240,7 @@ mod tests {
             ever: false,
             stopped: None,
             name: "Built in",
-            programs: &[],
+            asks: &NOTHING,
             answer: None,
             hidden: false,
         }

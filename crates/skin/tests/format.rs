@@ -26,7 +26,10 @@ fn the_examples_are_valid() {
     let s = parse(BAR).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!((s.name.as_str(), s.panels.len()), ("Starter", 1));
     assert!(s.panels[0].reserve);
-    assert_eq!(s.needs(), Needs { clock: Some(ClockStep::Minute), cpu: true, memory: true });
+    assert_eq!(
+        s.needs(),
+        Needs { clock: Some(ClockStep::Minute), cpu: true, memory: true, ..Default::default() }
+    );
     let s = parse(BUBBLE).unwrap_or_else(|e| panic!("{e}"));
     assert!(!s.panels[s.panel("today").unwrap()].open);
     let s = parse(TOSS).unwrap_or_else(|e| panic!("{e}"));
@@ -120,7 +123,7 @@ fn nothing_can_hold_itself() {
 fn programs_need_permission() {
     says("[panel.a]\non.click='start notepad'\n", "permissions");
     let s = parse("[permissions]\nprograms=['notepad']\n[panel.a]\non.click='start notepad'\n").unwrap();
-    assert_eq!(s.programs, ["notepad"]);
+    assert_eq!(s.asks.programs, ["notepad"]);
     for odd in ["", " x", "a\\nb", "\\u202e", "a\\\"b", "\\\\\\\\pc\\\\x.exe"] {
         says(&format!("[permissions]\nprograms=[\"{odd}\"]\n"), "plain name");
     }
@@ -253,7 +256,7 @@ fn the_guide_explains_every_setting() {
 #[test]
 fn the_examples_in_the_guide_work() {
     let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
-    assert_eq!(all.len(), 3);
+    assert_eq!(all.len(), 4);
     for t in all {
         parse(t).unwrap_or_else(|e| panic!("{e}\n{t}"));
     }

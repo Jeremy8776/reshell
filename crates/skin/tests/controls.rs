@@ -1,0 +1,92 @@
+//! Volume, brightness, network, Wi-Fi and Bluetooth in a skin: values, sliders, actions and permission.
+mod common;
+use common::Desk;
+use reshell_skin::*;
+use std::time::Instant;
+
+const QUICK: &str = include_str!("../../../skins/quick/skin.toml");
+
+fn wrong(src: &str) -> String {
+    parse(src).expect_err(src).to_string()
+}
+
+#[test]
+fn the_example_reads_what_its_open_panels_show() {
+    let mut d = Desk::new(QUICK);
+    let (bar, quick) = (d.skin.panel("bar").unwrap(), d.skin.panel("quick").unwrap());
+    let closed = d.skin.needs_of([bar].into_iter());
+    assert!(closed.sound && closed.network && !closed.brightness && !closed.radios);
+    let open = d.skin.needs_of([bar, quick].into_iter());
+    assert!(open.sound && open.network && open.brightness && open.radios);
+    assert_eq!(d.skin.asks.controls.len(), 5);
+
+    // Nothing is known at first, and that does not look like an answer.
+    let dim = |d: &Desk| d.node("quick@7/tiles/wifi").look.opacity < 1.0;
+    d.session.run(&d.skin, &[Action::Panel(Switch::On, quick)], &who(quick), Instant::now());
+    assert!(dim(&d));
+    assert_eq!(d.node("quick@7/sound/volume").says, Some((Role::Slider(0.0), "Volume".into())));
+    d.data.controls = Controls { volume: Some(30), wifi: Some(false), ..Default::default() };
+    assert!(!dim(&d));
+    assert_eq!(d.node("quick@7/sound/volume").says, Some((Role::Slider(0.3), "Volume".into())));
+}
+
+fn who(panel: usize) -> Who {
+    Who { panel, screen: 7, key: "quick@7".into(), app: None, event: Record::new() }
+}
+
+#[test]
+fn actions_become_orders() {
+    let all = "control=['volume','brightness','wifi','bluetooth','settings']";
+    for (action, order) in [
+        ("volume 50", Order::Turn(Dial::Volume, Level::To(50))),
+        ("brightness -10", Order::Turn(Dial::Brightness, Level::By(-10))),
+        ("flip muted", Order::Flip(Toggle::Muted, Switch::Flip)),
+        ("set wifi", Order::Flip(Toggle::Wifi, Switch::On)),
+        ("clear bluetooth", Order::Flip(Toggle::Bluetooth, Switch::Off)),
+        ("settings sound", Order::Page("ms-settings:sound")),
+    ] {
+        let panel = format!("[panel.quick]\ncontent=['b']\n[part.b]\ntext='x'\non.click='{action}'\n");
+        let mut d = Desk::new(&format!("[permissions]\n{all}\n{panel}"));
+        assert!(d.trigger("quick@7/b", Trigger::Click, Instant::now()));
+        assert_eq!(d.session.effects(), [Effect::Control(order)], "{action}");
+        let name = order.control().name();
+        let e = wrong(&panel);
+        assert!(e.contains(&format!("control = [\"{name}\"]")), "{e}");
+        // Permission for something else is not enough.
+        let other = if name == "wifi" { "volume" } else { "wifi" };
+        assert!(wrong(&format!("[permissions]\ncontrol=['{other}']\n{panel}")).contains(name));
+    }
+}
+
+#[test]
+fn a_slider_needs_permission_and_a_meter_does_not() {
+    let e = wrong("[part.a]\ntype='slider'\nvalue='volume'\n");
+    assert!(e.contains("line 1") && e.contains("control = [\"volume\"]"), "{e}");
+    parse("[permissions]\ncontrol='volume'\n[part.a]\ntype='slider'\nvalue='volume'\n").unwrap();
+    parse("[part.a]\ntype='meter'\nvalue='volume'\n[part.b]\ntext='{network} {network.kind}'\n").unwrap();
+}
+
+#[test]
+fn mistakes_are_explained() {
+    for (src, part) in [
+        ("[permissions]\ncontrol=['volum']\n", "Did you mean \"volume\""),
+        ("[permissions]\ncontrol=['taskbar']\n", "nothing to control"),
+        ("[panel.a]\non.click='volume loud'\n", "volume +5"),
+        ("[panel.a]\non.click='volume 101'\n", "up to 100"),
+        ("[panel.a]\non.click='settings taskbar'\n", "settings needs one of"),
+        ("[panel.a]\non.click='settings'\n", "settings needs one of"),
+    ] {
+        let e = wrong(src);
+        assert!(e.contains(part), "{src}\n{e}");
+    }
+}
+
+#[test]
+fn the_question_names_everything() {
+    let s = parse("[permissions]\nprograms=['notepad']\ncontrol=['wifi','volume','wifi']\n").unwrap();
+    assert_eq!(
+        s.asks.lines(),
+        ["change the volume and mute the sound", "switch Wi-Fi on and off", "start notepad"]
+    );
+    assert!(parse("").unwrap().asks.nothing());
+}

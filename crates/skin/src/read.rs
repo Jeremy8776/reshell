@@ -2,11 +2,12 @@
 //! triggers and actions in `read_on`, the kinds of parts in `read_part`; `check` looks at how everything fits together.
 use crate::check;
 use crate::condition::Cond;
+use crate::control::{Asks, Control};
 use crate::props::Props;
 use crate::read_on;
 use crate::read_part::read_part;
 use crate::read_props::{self, Names, Sort, spring};
-use crate::reader::{Problems, Reader, Section};
+use crate::reader::{Problems, Reader, Section, did_you_mean};
 use crate::skin::*;
 use crate::value::{Name, Record, Val};
 use smooth_shapes::color::Color;
@@ -139,7 +140,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     data.finish();
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
-    let programs = read_programs(&asks);
+    let wants = Asks { programs: read_programs(&asks), controls: read_controls(&asks) };
     asks.finish();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));
@@ -170,7 +171,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         panels: panels.into_iter().map(|(n, s)| read_panel(n, s, &names, &mut seen)).collect(),
         parts: parts.into_iter().filter_map(|(n, s)| read_part(n, s, &names, &mut seen)).collect(),
         my,
-        programs,
+        asks: wants,
     };
     top.finish();
     (skin, seen)
@@ -241,6 +242,23 @@ fn read_programs(s: &Section) -> Vec<String> {
         }
     }
     all.into_iter().map(|p| p.0.to_string()).collect()
+}
+
+fn read_controls(s: &Section) -> Vec<Control> {
+    let mut out = vec![];
+    for (name, at) in s.texts("control").unwrap_or_default() {
+        match Control::ALL.iter().find(|c| c.0 == name) {
+            Some(c) => out.push(c.1),
+            None => {
+                let all = Control::ALL.map(|c| c.0);
+                let hint = did_you_mean(name, all.into_iter());
+                s.rd.report(at, format!("\"{name}\" is nothing to control. Use {}{hint}", all.join(", ")));
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// The settings for each condition, in the order of the file.

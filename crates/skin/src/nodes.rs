@@ -153,11 +153,6 @@ impl Nodes<'_, '_> {
         let (p, s) = (&k.props, &k.scope);
         let (w, h) = k.size;
         let fill = self.paint(&p.fill, s).unwrap_or(ACCENT);
-        let share = |name: &Name| {
-            let v = name.get(s).number().unwrap_or(0.0) as f32;
-            // Load is in per cent, values of the skin's own go from 0 to 1.
-            if matches!(name, Name::My(_) | Name::Item(_)) { v } else { v / 100.0 }.clamp(0.0, 1.0)
-        };
         match &k.part.kind {
             Kind::Text => n.art = self.text(k),
             Kind::Icon { window: true } => {
@@ -183,7 +178,7 @@ impl Nodes<'_, '_> {
                 let track = n.look.top;
                 n.look.ink = fill;
                 (n.look.top, n.look.bottom) = (NONE, NONE);
-                n.art = Art::Ring { width, value: share(value) };
+                n.art = Art::Ring { width, value: value.share(s) };
                 let look = Look { ink: track, ..still(n.look) };
                 let r = rect(0.0, 0.0, w, h);
                 let under = Node {
@@ -192,9 +187,9 @@ impl Nodes<'_, '_> {
                 };
                 n.kids.push(under);
             }
-            Kind::Meter { value, .. } => n.kids.push(self.filled(k, n, share(value), fill)),
+            Kind::Meter { value, .. } => n.kids.push(self.filled(k, n, value.share(s), fill)),
             Kind::Slider(name) => {
-                let v = share(&Name::My(name.clone()));
+                let v = name.share(s);
                 n.kids.push(self.filled(k, n, v, fill));
                 let d = p.knob.unwrap_or(16.0);
                 let look = Look { top: fill, bottom: fill, radius: d / 2.0, ..still(n.look) };
@@ -300,9 +295,7 @@ impl Nodes<'_, '_> {
         let label = p.label.as_ref().map(|l| l.show(s));
         let clicks = k.part.on.get(Trigger::Click).is_some();
         let role = match &k.part.kind {
-            Kind::Slider(n) => {
-                Role::Slider(s.my.get(n).and_then(Val::number).unwrap_or(0.0).clamp(0.0, 1.0) as f32)
-            }
+            Kind::Slider(n) => Role::Slider(n.share(s)),
             Kind::Field(n) => Role::Field(s.my.get(n).map(Val::show).unwrap_or_default()),
             _ if clicks => Role::Button,
             _ => Role::Text,
@@ -320,6 +313,8 @@ impl Nodes<'_, '_> {
                     None => format!("{what} not known yet"),
                 }
             }
+            Kind::Slider(Name::Volume) => "Volume".into(),
+            Kind::Slider(Name::Brightness) => "Brightness".into(),
             Kind::Field(_) => p.placeholder.as_ref().map(|t| t.show(s)).unwrap_or_default(),
             _ => String::new(),
         };

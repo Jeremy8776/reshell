@@ -34,6 +34,7 @@ impl Desk {
             cpu: Some(50),
             memory: Some(Memory { used: 1, total: 4 }),
             time: LocalTime { hour: 9, ..Default::default() },
+            ..Default::default()
         };
         Desk { skin, session, data, apps: vec![], active: None, area: AREA }
     }

@@ -1,6 +1,7 @@
-//! Starting programs for a skin. Reshell itself asks the person first, once for each skin and each list of
-//! programs. The answer is kept beside the settings of the program, out of reach of any skin.
+//! What a skin may do outside its own panels: start programs, and change things on the computer. Reshell
+//! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::settings::{self, quoted};
+use reshell_skin::{Asks, Control};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
@@ -10,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, w};
 
 const NAME: &str = "permissions.toml";
-/// A timer that starts programs must not bury the screen: this many in this time.
+/// A timer that starts programs or switches radios must not bury the screen: this many in this time.
 const MOST: usize = 5;
 const WITHIN: Duration = Duration::from_secs(10);
 
@@ -19,7 +20,7 @@ const WITHIN: Duration = Duration::from_secs(10);
 struct Answer {
     /// The folder of the skin. Its name would not do: any skin can call itself anything.
     folder: String,
-    programs: Vec<String>,
+    asks: Asks,
     allowed: bool,
 }
 
@@ -35,57 +36,58 @@ impl Permits {
         Permits { place: settings::folder(), folder: folder.display().to_string(), started: vec![] }
     }
 
-    /// Start a program that the skin has on its list, if the person has allowed or now allows it.
-    pub fn start(
-        &mut self,
-        owner: HWND,
-        skin: &str,
-        programs: &[String],
-        program: &str,
-    ) -> Result<(), String> {
-        let allowed = match self.answer(programs)? {
-            Some(a) => a,
-            None => self.ask(owner, skin, programs)?,
-        };
-        // The skin was checked for this, but it costs nothing to be sure.
-        if !allowed || !programs.iter().any(|p| p == program) {
-            return Ok(());
+    /// Whether the person allows all of this. Asks when they have not said yet.
+    pub fn allowed(&self, owner: HWND, skin: &str, asks: &Asks) -> Result<bool, String> {
+        match self.answer(asks)? {
+            Some(a) => Ok(a),
+            None => self.ask(owner, skin, asks),
         }
+    }
+
+    /// Start a program, or open a page of Windows Settings.
+    pub fn start(&mut self, what: &str) {
+        if self.not_too_often() {
+            launch(what.into());
+        }
+    }
+
+    /// False when the skin has done too much in a short time already. This counts as one more.
+    pub fn not_too_often(&mut self) -> bool {
         self.started.retain(|t| t.elapsed() < WITHIN);
-        if self.started.len() < MOST {
+        let fine = self.started.len() < MOST;
+        if fine {
             self.started.push(Instant::now());
-            launch(program.into());
         }
-        Ok(())
+        fine
     }
 
     /// What the person has said about this list. `None`: nobody has asked yet.
-    pub fn answer(&self, programs: &[String]) -> Result<Option<bool>, String> {
+    pub fn answer(&self, asks: &Asks) -> Result<Option<bool>, String> {
         let known = answers(&self.place)?;
-        Ok(known.iter().find(|a| a.folder == self.folder && a.programs == programs).map(|a| a.allowed))
+        Ok(known.iter().find(|a| a.folder == self.folder && a.asks == *asks).map(|a| a.allowed))
     }
 
     /// Remember an answer in place of any earlier one for this skin.
-    pub fn set(&self, programs: &[String], allowed: bool) -> Result<(), String> {
+    pub fn set(&self, asks: &Asks, allowed: bool) -> Result<(), String> {
         let mut all = answers(&self.place).unwrap_or_default();
         all.retain(|a| a.folder != self.folder);
-        all.push(Answer { folder: self.folder.clone(), programs: programs.to_vec(), allowed });
+        all.push(Answer { folder: self.folder.clone(), asks: asks.clone(), allowed });
         write(&self.place, &all)
     }
 
     /// Ask, and remember the answer.
-    pub fn ask(&self, owner: HWND, skin: &str, programs: &[String]) -> Result<bool, String> {
+    fn ask(&self, owner: HWND, skin: &str, asks: &Asks) -> Result<bool, String> {
         let text = format!(
-            "The skin \"{skin}\" wants to start programs on this computer:\n\n    {}\n\n\
-             It is in the folder {}.\n\nIf you allow it, it can start them at any time without asking again. \
+            "The skin \"{skin}\" wants to do this on your computer:\n\n    {}\n\n\
+             It is in the folder {}.\n\nIf you allow it, it can do so at any time without asking again. \
              To change your answer, open Reshell's control panel.\n\nAllow it?",
-            programs.join("\n    "),
+            asks.lines().join("\n    "),
             self.folder
         );
         let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
-        let title = w!("Reshell: may this skin start programs?");
+        let title = w!("Reshell: may this skin do this?");
         let allowed = unsafe { MessageBoxW(Some(owner), &HSTRING::from(text), title, kind) } == IDYES;
-        self.set(programs, allowed)?;
+        self.set(asks, allowed)?;
         Ok(allowed)
     }
 }
@@ -116,10 +118,19 @@ fn parse(text: &str) -> Option<Vec<Answer>> {
     let Some(list) = all.get_ref().get("skin") else { return Some(vec![]) };
     let one = |v: &toml::de::DeValue| {
         let t = v.as_table()?;
-        let programs = t.get("programs")?.get_ref().as_array()?.iter();
+        let texts = |v: &toml::de::DeValue| -> Option<Vec<String>> {
+            v.as_array()?.iter().map(|p| Some(p.get_ref().as_str()?.to_string())).collect()
+        };
+        // Answers from before there was anything to control have only programs.
+        let controls = t.get("control").map_or(Some(vec![]), |c| texts(c.get_ref()))?;
+        let known = |n: &String| Control::ALL.iter().find(|c| c.0 == n).map(|c| c.1);
+        let asks = Asks {
+            programs: texts(t.get("programs")?.get_ref())?,
+            controls: controls.iter().map(known).collect::<Option<_>>()?,
+        };
         Some(Answer {
             folder: t.get("folder")?.get_ref().as_str()?.into(),
-            programs: programs.map(|p| Some(p.get_ref().as_str()?.to_string())).collect::<Option<_>>()?,
+            asks,
             allowed: t.get("allowed")?.get_ref().as_bool()?,
         })
     };
@@ -127,14 +138,15 @@ fn parse(text: &str) -> Option<Vec<Answer>> {
 }
 
 fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
-    let mut text =
-        String::from("# Which skins may start which programs. Reshell writes this file when you answer.\n");
+    let mut text = String::from("# What each skin may do. Reshell writes this file when you answer.\n");
     for a in all {
-        let programs: Vec<String> = a.programs.iter().map(|p| quoted(p)).collect();
+        let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
+        let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
+            controls.join(", "),
             a.allowed
         );
     }
@@ -155,7 +167,10 @@ mod tests {
         assert_eq!(answers(&place), Ok(vec![]));
         let one = |folder: &str, allowed| Answer {
             folder: folder.into(),
-            programs: vec!["notepad".into(), r"C:\Program Files\a b.exe".into()],
+            asks: Asks {
+                programs: vec!["notepad".into(), r"C:\Program Files\a b.exe".into()],
+                controls: vec![Control::Volume, Control::Wifi],
+            },
             allowed,
         };
         let all = vec![one(r"E:\skins\it's", true), one(r"\\?\C:\new", false)];
@@ -166,11 +181,17 @@ mod tests {
 
     #[test]
     fn a_broken_file_allows_nothing() {
-        for text in
-            ["x", "skin = 1", "[[skin]]\nfolder = 'a'", "[[skin]]\nfolder='a'\nprograms=[1]\nallowed=true"]
-        {
+        for text in [
+            "x",
+            "skin = 1",
+            "[[skin]]\nfolder = 'a'",
+            "[[skin]]\nfolder='a'\nprograms=[1]\nallowed=true",
+            "[[skin]]\nfolder='a'\nprograms=[]\ncontrol=['all']\nallowed=true",
+        ] {
             assert_eq!(parse(text), None, "{text}");
         }
         assert_eq!(parse(""), Some(vec![]));
+        let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").unwrap();
+        assert_eq!(old[0].asks, Asks { programs: vec!["b".into()], controls: vec![] });
     }
 }

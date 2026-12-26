@@ -1,0 +1,283 @@
+# Quick settings: click the right end of the bar for volume, brightness, network and Bluetooth. No script.
+# Shows: values of the computer, sliders that change them, switches, and permissions.
+
+format = 2
+name = "Quick settings"
+
+# What this skin may change. Reshell asks you once, the first time you use one of them.
+# Showing the values needs no permission.
+[permissions]
+control = ["volume", "brightness", "wifi", "bluetooth", "settings"]
+
+[colors]
+paper = "#14181fe6"
+raised = "#ffffff12"
+lit = "#ffffff22"
+ink = "#f2f5fa"
+quiet = "#f2f5fa99"
+on = "#ffc46b"
+on_ink = "#2a1c05"
+
+[springs]
+pop = { speed = 17, damping = 0.68 }
+calm = { speed = 24, damping = 1 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+padding = [0, 8, 0, 16]
+gap = 14
+radius = 22
+background = "paper"
+text_color = "ink"
+content = ["day", "status"]
+
+[part.day]
+text = "{time:dddd d MMMM}"
+color = "quiet"
+
+[part.status]
+type = "row"
+padding = [6, 12]
+gap = 12
+radius = 15
+border = "none"
+move = "calm"
+label = "Quick settings"
+content = ["net_icon", "sound_icon", "clock"]
+on.click = "toggle quick"
+on.scroll_up = "volume +2"                  # the mouse wheel on it changes the volume
+on.scroll_down = "volume -2"
+
+[part.status.when.hover]
+background = "raised"
+[part.status.when."quick.open"]
+background = "lit"
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 14
+text_weight = 600
+
+[part.net_icon]
+type = "icon"
+symbol = "F384"                             # no connection
+size = 15
+[part.net_icon.when."network.kind == 'wifi'"]
+symbol = "E701"
+[part.net_icon.when."network.kind == 'mobile'"]
+symbol = "EC3B"
+[part.net_icon.when."network.kind == 'cable' or network.kind == 'other'"]
+symbol = "E839"
+
+[part.sound_icon]
+type = "icon"
+symbol = "E767"
+size = 15
+[part.sound_icon.when."volume < 50"]
+symbol = "E994"
+[part.sound_icon.when."volume < 20"]
+symbol = "E993"
+[part.sound_icon.when."muted or volume == 0"]
+symbol = "E74F"
+
+# The panel that opens from it
+
+[panel.quick]
+place = "beside bar.status"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+width = 324
+margin = 12
+padding = 16
+gap = 14
+radius = 24
+background = "paper"
+border = "#ffffff1c"
+text_color = "ink"
+move = "pop"
+content = ["tiles", "sound", "light", "foot"]
+on.click_outside = "close quick"
+
+[panel.quick.when.closed]
+y = 40
+scale = 0.9
+opacity = 0
+move = "calm"
+
+# Two switches
+
+[part.tiles]
+type = "row"
+width = "fill"
+gap = 10
+content = ["wifi", "bluetooth"]
+
+[part.wifi]
+type = "row"
+width = "fill"
+padding = [12, 14]
+gap = 10
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Wi-Fi, off"
+content = ["wifi_icon", "wifi_text", "flex"]
+on.click = "flip wifi"
+on.right_click = "settings wifi"
+when.hover = { background = "lit" }
+when.wifi = { background = "on", color = "on_ink", label = "Wi-Fi, on" }
+when."not wifi >= 0" = { opacity = 0.45, label = "No Wi-Fi in this computer" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "ink" }
+
+[part.wifi_icon]
+type = "icon"
+symbol = "E701"
+size = 16
+
+[part.wifi_text]
+text = "Wi-Fi"
+text_weight = 600
+
+[part.bluetooth]
+type = "row"
+width = "fill"
+padding = [12, 14]
+gap = 10
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Bluetooth, off"
+content = ["bluetooth_icon", "bluetooth_text", "flex"]
+on.click = "flip bluetooth"
+on.right_click = "settings bluetooth"
+when.hover = { background = "lit" }
+when.bluetooth = { background = "on", color = "on_ink", label = "Bluetooth, on" }
+when."not bluetooth >= 0" = { opacity = 0.45, label = "No Bluetooth in this computer" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "ink" }
+
+[part.bluetooth_icon]
+type = "icon"
+symbol = "E702"
+size = 16
+
+[part.bluetooth_text]
+text = "Bluetooth"
+text_weight = 600
+
+[part.flex]
+type = "space"
+size = "flex"
+
+# Two sliders
+
+[part.sound]
+type = "row"
+width = "fill"
+gap = 12
+content = ["mute", "volume", "volume_number"]
+
+[part.mute]
+type = "stack"
+width = 34
+height = 34
+radius = 17
+background = "raised"
+border = "none"
+move = "calm"
+label = "Mute"
+content = ["sound_icon"]
+on.click = "flip muted"
+when.hover = { background = "lit" }
+when.muted = { background = "on", color = "on_ink", label = "Muted. Click for sound" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.volume]
+type = "slider"
+value = "volume"
+fill = "on"
+height = 10
+knob = 20
+when.muted = { opacity = 0.45 }
+when.focus = { border = "ink" }
+
+[part.volume_number]
+text = "{volume}"
+width = 28
+text_align = "right"
+color = "quiet"
+
+[part.light]
+type = "row"
+width = "fill"
+gap = 12
+content = ["light_icon", "brightness", "light_number"]
+when."not brightness >= 0" = { opacity = 0.45 }
+
+[part.light_icon]
+type = "stack"
+width = 34
+height = 34
+content = ["sun"]
+
+[part.sun]
+type = "icon"
+symbol = "E706"
+size = 17
+
+[part.brightness]
+type = "slider"
+value = "brightness"
+fill = "on"
+height = 10
+knob = 20
+when.focus = { border = "ink" }
+
+[part.light_number]
+text = "{brightness}"
+width = 28
+text_align = "right"
+color = "quiet"
+
+# What it is connected to
+
+[part.foot]
+type = "row"
+width = "fill"
+gap = 10
+padding = [2, 0, 0, 9]
+content = ["net_icon", "net_name", "flex", "more"]
+
+[part.net_name]
+text = "{network}"
+width = 200
+text_align = "left"
+wrap = false
+color = "quiet"
+when."network.kind == 'none'" = { text = "Not connected" }
+
+[part.more]
+type = "stack"
+width = 34
+height = 34
+radius = 17
+border = "none"
+move = "calm"
+label = "Network in Windows Settings"
+content = ["gear"]
+on.click = ["settings network", "close quick"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.gear]
+type = "icon"
+symbol = "E713"
+size = 15

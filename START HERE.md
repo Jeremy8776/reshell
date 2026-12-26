@@ -3,7 +3,7 @@
 A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 26/12/2026: steps 1 to 3 are done: the bar, hiding the taskbar, and the panel engine. Step 4, everything you
-need to use it daily without a terminal, is under way: the control panel is done. Everything on screen is a
+need to use it daily without a terminal, is under way: the control panel and quick settings are done. Everything on screen is a
 panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys and does not start with Windows.
 
@@ -17,7 +17,7 @@ In this folder:
     cargo run -p reshell
 
 Then click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
-choose a skin with a click, open its file, read its mistakes, change your answer about programs it may start, hide or show
+choose a skin with a click, open its file, read its mistakes, change your answer about what it may do, hide or show
 the Windows taskbar, and quit. It is not part of any skin, so it also works when a skin is broken. Shift and right
 click on a panel, or a right click on the icon, opens a short menu with the same way in.
 
@@ -29,6 +29,7 @@ Open a skin file from there, change something and save: the panels change at onc
 | `bubble` | Click the clock, and a panel bubbles out of the bar |
 | `toss` | Take the widget on the desktop and throw it |
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
+| `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 
 - Another skin: copy `skins/starter` to `skins/mine`. It is in the control panel the next time you open it
 - Open with the control panel: `cargo run -p reshell -- --panel`. With a certain skin: `cargo run -p reshell -- dock`
@@ -37,7 +38,7 @@ Open a skin file from there, change something and save: the panels change at onc
 - Give the taskbar back: `target\debug\reshell.exe --restore`
 - Tests: `cargo test`
 
-Reshell remembers the skin you chose last. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about programs that skins may start
+Reshell remembers the skin you chose last. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. A skin cannot change them.
 
 ## Read
@@ -83,4 +84,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 4 in `BRIEF.md`: launcher and quick settings.
+Step 4 in `BRIEF.md`: the launcher, then the skin editor.

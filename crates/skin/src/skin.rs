@@ -1,6 +1,7 @@
 //! What a valid skin is. Every value here has passed validation, so the rest of the program never has to
 //! ask whether a number makes sense or a name exists. Sizes are device-independent pixels.
 use crate::condition::Cond;
+use crate::control::{Asks, Order};
 use crate::props::{Place, Props};
 use crate::reader;
 use crate::value::{Name, Needs, Record};
@@ -19,8 +20,8 @@ pub struct Skin {
     pub parts: Vec<Part>,
     /// The values the skin starts with.
     pub my: Record,
-    /// Programs it asks to start.
-    pub programs: Vec<String>,
+    /// What it needs the permission of the person for.
+    pub asks: Asks,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,8 +80,8 @@ pub enum Kind {
         value: Name,
         ring: bool,
     },
-    /// Sets the value of this name.
-    Slider(String),
+    /// Sets this value: one of the skin's own, the volume or the brightness.
+    Slider(Name),
     Field(String),
     Space,
 }
@@ -183,6 +184,8 @@ pub enum Action {
     State(Switch, Option<String>, String),
     SwitchItem,
     Start(String),
+    /// Change something on the computer.
+    Control(Order),
     Run(String),
     Wait(f32),
 }
@@ -197,18 +200,8 @@ impl Skin {
         reader::color(s, &self.colors).ok()
     }
 
-    /// Every set of settings with its conditions.
     fn every(&self) -> impl Iterator<Item = (&Props, Option<&Cond>)> {
-        let panels = self.panels.iter().flat_map(|p| {
-            let more = p.when.iter().chain(&p.glide).map(|w| (&w.1, Some(&w.0)));
-            std::iter::once((&p.base, None)).chain(more)
-        });
-        let parts = self.parts.iter().flat_map(|p| {
-            let more = p.when.iter().chain(&p.glide).map(|w| (&w.1, Some(&w.0)));
-            let ends = p.new.iter().chain(&p.gone).map(|p| (p, None));
-            std::iter::once((&p.base, None)).chain(more).chain(ends)
-        });
-        panels.chain(parts)
+        self.panels.iter().flat_map(Panel::every).chain(self.parts.iter().flat_map(Part::every))
     }
 
     pub fn ons(&self) -> impl Iterator<Item = &On> {
@@ -218,17 +211,8 @@ impl Skin {
     /// Every value the skin mentions, except in scripts.
     pub fn names(&self) -> Vec<&Name> {
         let mut out = vec![];
-        for (props, cond) in self.every() {
-            out.extend(props.names());
-            if let Some(c) = cond {
-                c.visit(&mut |s| out.extend(s.err()));
-            }
-        }
-        out.extend(self.parts.iter().filter_map(|p| match &p.kind {
-            Kind::Meter { value, .. } => Some(value),
-            _ => None,
-        }));
-        out.extend(self.ons().filter_map(|o| o.change.as_ref().map(|c| &c.0)));
+        self.panels.iter().for_each(|p| p.names(&mut out));
+        self.parts.iter().for_each(|p| p.names(&mut out));
         out
     }
 
@@ -241,6 +225,18 @@ impl Skin {
     pub fn needs(&self) -> Needs {
         let mut n = Needs::default();
         self.names().into_iter().for_each(|v| n.add(v.needs()));
+        n
+    }
+
+    /// The same for what is in these panels only.
+    pub fn needs_of(&self, panels: impl Iterator<Item = usize>) -> Needs {
+        let mut names = vec![];
+        for i in panels {
+            self.panels[i].names(&mut names);
+            crate::check::parts_of(self, i).into_iter().for_each(|p| self.parts[p].names(&mut names));
+        }
+        let mut n = Needs::default();
+        names.into_iter().for_each(|v| n.add(v.needs()));
         n
     }
 
@@ -260,6 +256,45 @@ impl Skin {
         match self.panels[panel].base.place {
             Some(Place::Edge(e)) => Some(e),
             _ => None,
+        }
+    }
+}
+
+fn names_in<'a>(
+    sets: impl Iterator<Item = (&'a Props, Option<&'a Cond>)>,
+    on: &'a On,
+    out: &mut Vec<&'a Name>,
+) {
+    for (props, cond) in sets {
+        out.extend(props.names());
+        if let Some(c) = cond {
+            c.visit(&mut |s| out.extend(s.err()));
+        }
+    }
+    out.extend(on.change.as_ref().map(|c| &c.0));
+}
+
+impl Panel {
+    /// Every set of settings with its condition.
+    fn every(&self) -> impl Iterator<Item = (&Props, Option<&Cond>)> {
+        let more = self.when.iter().chain(&self.glide).map(|w| (&w.1, Some(&w.0)));
+        std::iter::once((&self.base, None)).chain(more)
+    }
+    fn names<'a>(&'a self, out: &mut Vec<&'a Name>) {
+        names_in(self.every(), &self.on, out);
+    }
+}
+
+impl Part {
+    fn every(&self) -> impl Iterator<Item = (&Props, Option<&Cond>)> {
+        let more = self.when.iter().chain(&self.glide).map(|w| (&w.1, Some(&w.0)));
+        let ends = self.new.iter().chain(&self.gone).map(|p| (p, None));
+        std::iter::once((&self.base, None)).chain(more).chain(ends)
+    }
+    fn names<'a>(&'a self, out: &mut Vec<&'a Name>) {
+        names_in(self.every(), &self.on, out);
+        if let Kind::Meter { value, .. } | Kind::Slider(value) = &self.kind {
+            out.push(value);
         }
     }
 }

@@ -118,15 +118,14 @@ impl App {
         }
         let typing = self.desk.session.focus.is_some();
         let at = self.desk.session.at.clone();
-        let slider = at.as_ref().and_then(|k| Some((k.clone(), self.slider(k)?)));
+        let slider = at.as_ref().and_then(|k| Some((k.clone(), self.slider_at(k)?)));
         match (VIRTUAL_KEY(key), slider) {
             (VK_TAB, _) => self.go(i, shift),
             // A field that was gone to by hand is left first.
             (VK_ESCAPE, _) if typing && !self.desk.typing.with_panel => return false,
             (VK_ESCAPE, _) => self.close_view(i),
             _ if typing => return false,
-            (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP, Some((key_of, name))) => {
-                let v = self.desk.session.my.get(&name).and_then(|v| v.number()).unwrap_or(0.0);
+            (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP, Some((key_of, v))) => {
                 let less = matches!(VIRTUAL_KEY(key), VK_LEFT | VK_DOWN);
                 self.slide(&key_of, v + if less { -STEP } else { STEP });
             }

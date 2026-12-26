@@ -1,0 +1,237 @@
+//! Volume, brightness, network, Wi-Fi and Bluetooth: watching them while an open panel shows them, and changing
+//! them when the person has allowed the skin to.
+//!
+//! Each has a thread of its own that starts with the first question, because a screen or a radio can take
+//! long to answer. They send [`News`]. A change is shown at once, before the computer has carried it out.
+mod light;
+mod net;
+mod sound;
+
+use crate::app::App;
+use crate::desk::Desk;
+use crate::events::{Event, post};
+use crate::menu;
+use reshell_skin::{Dial, Level, Needs, Network, Order, Toggle};
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// What the computer says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum News {
+    Sound { volume: Option<u8>, muted: Option<bool> },
+    Light(Option<u8>),
+    Network(Network),
+    Radios { wifi: Option<bool>, bluetooth: Option<bool> },
+}
+
+fn tell(n: News) {
+    post(Event::Control(n));
+}
+
+/// A thread that starts with the first thing there is to do.
+struct Worker<T: 'static> {
+    name: &'static str,
+    /// Gets a way to leave messages for itself, for the callbacks of Windows.
+    work: fn(Receiver<T>, Sender<T>),
+    line: Option<Sender<T>>,
+}
+
+impl<T: Send + 'static> Worker<T> {
+    fn new(name: &'static str, work: fn(Receiver<T>, Sender<T>)) -> Worker<T> {
+        Worker { name, work, line: None }
+    }
+    fn send(&mut self, what: T) {
+        if self.line.is_none() {
+            let ((tx, rx), work) = (channel(), self.work);
+            let own = tx.clone();
+            let made = std::thread::Builder::new().name(self.name.into()).spawn(move || work(rx, own));
+            self.line = made.ok().map(|_| tx);
+        }
+        if let Some(l) = &self.line {
+            let _ = l.send(what);
+        }
+    }
+}
+
+pub struct Hub {
+    /// What is being watched.
+    now: Needs,
+    sound: Worker<sound::Todo>,
+    light: Worker<light::Todo>,
+    net: Worker<net::Todo>,
+}
+
+impl Default for Hub {
+    fn default() -> Hub {
+        Hub {
+            now: Needs::default(),
+            sound: Worker::new("sound", sound::work),
+            light: Worker::new("light", light::work),
+            net: Worker::new("net", net::work),
+        }
+    }
+}
+
+impl Hub {
+    fn watch(&mut self, n: Needs) {
+        if n.sound != self.now.sound {
+            self.sound.send(sound::Todo::Watch(n.sound));
+        }
+        // Screens do not say when someone uses their own buttons, so they are asked each time a panel opens.
+        if n.brightness && !self.now.brightness {
+            self.light.send(light::Todo::Read);
+        }
+        if (n.network, n.radios) != (self.now.network, self.now.radios) {
+            self.net.send(net::Todo::Watch { network: n.network, radios: n.radios });
+        }
+        self.now = n;
+    }
+}
+
+impl Desk {
+    /// What its open panels want to know. Scripts can look at any time.
+    fn watches(&self) -> Needs {
+        if !self.visible() {
+            return Needs::default();
+        }
+        let skin = self.live.skin();
+        let open = (0..skin.panels.len()).filter(|p| self.session.is_open(skin, *p));
+        let mut n = skin.needs_of(open);
+        self.live.scripts().values().for_each(|s| n.add(reshell_script::needs(s)));
+        n
+    }
+}
+
+impl App {
+    /// Watch what the open panels show, and nothing else.
+    pub fn follow_controls(&mut self) {
+        // The control panel shows none of this.
+        if !self.desk.own {
+            self.hub.watch(self.desk.watches());
+        }
+    }
+
+    pub fn control_news(&mut self, n: News) {
+        let mut c = self.data.controls.clone();
+        match n {
+            News::Sound { volume, muted } => (c.volume, c.muted) = (volume, muted),
+            News::Light(b) => c.brightness = b,
+            News::Network(n) => c.network = Some(n),
+            News::Radios { wifi, bluetooth } => (c.wifi, c.bluetooth) = (wifi, bluetooth),
+        }
+        if c != self.data.controls {
+            self.data.controls = c;
+            self.look_again();
+        }
+    }
+
+    /// Whether the person allows what the skin asks for. The first time that is a question.
+    pub fn allowed(&mut self) -> bool {
+        let skin = self.desk.live.skin();
+        let answer = self.desk.permits.allowed(self.control.0, &skin.name, &skin.asks);
+        answer.unwrap_or_else(|e| {
+            menu::tell(self.control.0, &e);
+            false
+        })
+    }
+
+    /// Whether they have allowed it already.
+    pub fn has_leave(&self) -> bool {
+        self.desk.permits.answer(&self.desk.live.skin().asks) == Ok(Some(true))
+    }
+
+    /// Do it, if the person allows it.
+    pub fn control(&mut self, o: Order) {
+        // The file was checked for this. It costs nothing to be sure.
+        if self.desk.live.skin().asks.controls.contains(&o.control()) && self.allowed() {
+            self.do_order(o);
+        }
+    }
+
+    /// The same without asking. A slider that is being pulled has asked already.
+    pub fn do_order(&mut self, o: Order) {
+        let c = &mut self.data.controls;
+        match o {
+            Order::Turn(Dial::Volume, to) => {
+                let Some(now) = c.volume.map(|v| to.from(v)) else { return };
+                c.volume = Some(now);
+                self.hub.sound.send(sound::Todo::Volume(now));
+                // As the volume keys of Windows do it: whoever turns it up wants to hear something.
+                if c.muted == Some(true) && now > 0 {
+                    c.muted = Some(false);
+                    self.hub.sound.send(sound::Todo::Mute(false));
+                }
+            }
+            Order::Turn(Dial::Brightness, to) => {
+                let Some(now) = c.brightness.map(|v| to.from(v)) else { return };
+                c.brightness = Some(now);
+                self.hub.light.send(light::Todo::Set(now));
+            }
+            Order::Flip(t, s) => {
+                let is = match t {
+                    Toggle::Muted => &mut c.muted,
+                    Toggle::Wifi => &mut c.wifi,
+                    Toggle::Bluetooth => &mut c.bluetooth,
+                };
+                // What is not there cannot be switched.
+                let Some(was) = *is else { return };
+                let on = s.apply(was);
+                if on == was || !self.desk.permits.not_too_often() {
+                    return;
+                }
+                *is = Some(on);
+                match t {
+                    Toggle::Muted => self.hub.sound.send(sound::Todo::Mute(on)),
+                    Toggle::Wifi => self.hub.net.send(net::Todo::Switch { wifi: true, on }),
+                    Toggle::Bluetooth => self.hub.net.send(net::Todo::Switch { wifi: false, on }),
+                }
+            }
+            Order::Page(address) => self.desk.permits.start(address),
+        }
+        self.look_again();
+    }
+
+    /// A slider that turns something on the computer was moved. `to` is from 0 to 1.
+    pub fn turn(&mut self, d: Dial, to: f64) -> bool {
+        let to = (to.clamp(0.0, 1.0) * 100.0).round() as u8;
+        let c = &self.data.controls;
+        let now = match d {
+            Dial::Volume => c.volume,
+            Dial::Brightness => c.brightness,
+        };
+        if now.is_none_or(|n| n == to) {
+            return false;
+        }
+        self.do_order(Order::Turn(d, Level::To(to)));
+        true
+    }
+}
+
+/// The last of these in a row that has been waiting. A slider sends many, and only the last one counts.
+fn latest<T: Same>(first: T, line: &Receiver<T>) -> Vec<T> {
+    let mut out = vec![first];
+    for t in line.try_iter() {
+        match out.last_mut() {
+            Some(l) if l.same(&t) => *l = t,
+            _ => out.push(t),
+        }
+    }
+    out
+}
+
+/// Whether a later message makes an earlier one pointless.
+trait Same {
+    fn same(&self, later: &Self) -> bool;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_last_place_of_a_slider_counts() {
+        use light::Todo::{Read, Set};
+        let (tx, rx) = channel();
+        [Set(2), Set(3), Read, Set(4), Set(5)].into_iter().for_each(|t| tx.send(t).unwrap());
+        assert_eq!(latest(Set(1), &rx), [Set(3), Read, Set(5)]);
+    }
+}

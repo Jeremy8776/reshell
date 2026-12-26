@@ -14,6 +14,7 @@ To start your own, copy a folder in `skins` and change it. What each one shows:
 | [dock](../skins/dock/skin.toml) | Buttons that swell under the mouse, and windows that drop in |
 | [toss](../skins/toss/skin.toml) | A widget you throw across the desktop, with a script |
 | [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
+| [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
 
 - Sizes are pixels at 100% display scale. Windows scaling is applied for you.
 - Text goes in quotes. Numbers and true/false do not.
@@ -62,7 +63,7 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
 
@@ -192,6 +193,9 @@ A bar is 48 by 4 and a ring 20 by 20 unless you give a size.
 `value = "my.volume"` is the value it sets, 0 to 1. `knob` is the size of the button (default 16), `fill` its
 colour. It takes all the width there is. The mouse wheel moves it as well.
 
+`value = "volume"` or `value = "brightness"` sets the one of the computer. That needs permission, see
+[below](#the-computer-itself).
+
 ### Text field: `"field"`
 
 `value = "my.name"` is the text that is typed. `placeholder` is a faint hint while it is empty. Click it to
@@ -285,9 +289,44 @@ An action is one of these. A list of them is done one after the other.
 | `"start notepad"` | Starts a program from `programs`. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
+| `"volume 50"`, `"volume +5"`, `"flip muted"` and others | Changes something on the computer, see below. |
 
-The first time a skin wants to start a program, Reshell asks you once for the whole list. Another list means
-another question. To change your answer, open Reshell's control panel: click its icon beside the clock.
+The first time a skin wants to start a program or change something on the computer, Reshell asks you once for
+everything in `permissions`. Another list means another question. To change your answer, open Reshell's control panel: click its icon beside the clock.
+
+## The computer itself
+
+```toml
+[permissions]
+control = ["volume", "wifi"]
+
+[panel.sound]
+content = ["loud", "wifi"]
+
+[part.loud]
+type = "slider"
+value = "volume"
+width = 200
+
+[part.wifi]
+text = "Wi-Fi"
+on.click = "flip wifi"
+when."not wifi" = { opacity = 0.5 }
+```
+
+| In `control` | Allows |
+|---|---|
+| `"volume"` | `"volume 50"`, `"volume +5"`, `"volume -5"`, `"flip muted"`, and a slider with `value = "volume"` |
+| `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
+| `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
+| `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
+| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications` |
+
+- Showing a value needs no permission.
+- `brightness` shows the one of the main screen and sets it on every screen that listens. Screens do that over their
+  cable. Some do not, and the built-in screen of a laptop does not yet.
+- What the computer does not have, or does not say, shows as a dash. `wifi >= 0` is true when there is Wi-Fi, on or off.
+- Turning the volume up ends muting. Switching things on and off and opening pages works 5 times in 10 seconds at most.
 
 ## Live values
 
@@ -295,6 +334,10 @@ another question. To change your answer, open Reshell's control panel: click its
 |---|---|
 | `{cpu}`, `{memory}` | Processor load and memory in use, in per cent |
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
+| `{volume}`, `{muted}` | Volume in per cent, and whether the sound is off |
+| `{brightness}` | Brightness of the main screen in per cent |
+| `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none" |
+| `{wifi}`, `{bluetooth}` | Whether it is switched on |
 | `{time:HH:mm}` | The time or date in a format of your choice |
 | `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |
 | `{apps}` | How many windows are open |
@@ -308,5 +351,6 @@ Only what the skin shows is read. Showing seconds costs a little work every seco
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys, start programs you did not allow, or read your files.
+It cannot hide the Windows taskbar, take over keys, start programs or change the volume and the like without
+your permission, or read your files.
 Hiding the taskbar is in Reshell's own control panel, which no skin can change or use.

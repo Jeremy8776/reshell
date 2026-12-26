@@ -141,7 +141,7 @@ impl App {
         // A stopped script stays silent.
         let Some(m) = self.desk.scripts.running.get_mut(panel) else { return false };
         // The clock on the panels only moves when they show it, but a script may ask at any time.
-        let data = Data { time: load::time(), ..self.data };
+        let data = Data { time: load::time(), ..self.data.clone() };
         let world = World { data: &data, apps: &self.buttons, active: self.active.map(|a| a as u64) };
         let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
         let given = Given { world: &world, my: &self.desk.session.my, seconds };

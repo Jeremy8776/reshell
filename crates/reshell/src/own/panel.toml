@@ -241,12 +241,12 @@ content = []
 when."my.asks" = { content = ["asks_title", "asks_list", "asks_row"], background = "raised", radius = 10, padding = 12 }
 
 [part.asks_title]
-text = "This skin wants to start programs"
+text = "This skin wants to"
 align = "left"
 text_weight = 600
 
 [part.asks_list]
-text = "{my.programs}"
+text = "{my.wants}"
 align = "left"
 text_align = "left"
 color = "quiet"

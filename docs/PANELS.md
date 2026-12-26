@@ -85,13 +85,14 @@ Each does one action or a list of them, one after the other: `["set shaking", "w
 | `start notepad` | Starts a program. Needs permission, see below |
 | `run name` | Calls that function of the panel's script |
 | `wait 200` | Waits that many milliseconds |
+| `volume +5`, `flip wifi`, `settings sound` | Changes something on the computer. Needs permission |
 
 Shift and right click always opens Reshell's own menu, whatever a skin does with the right button. The control panel is
 Reshell's own as well: a skin can neither open nor change it.
 
 ## Data
 
-`{cpu}`, `{memory}`, `{time:HH:mm}`, the list `apps`, and `item.` for the entry of a list. `my.` values belong to
+`{cpu}`, `{memory}`, `{time:HH:mm}`, `{volume}`, `{network}`, the list `apps`, and `item.` for the entry of a list. `my.` values belong to
 the skin: sliders, fields and scripts write them. A value can be used in text, in conditions, and for any number
 or colour that glides: `rotate = "{my.angle}"`. Only what a skin uses is read from the system.
 

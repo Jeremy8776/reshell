@@ -116,9 +116,29 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - Data goes in as a copy and a list of orders comes out. A script never holds anything of the program.
 - A script that breaks a limit or makes a mistake is stopped until the next save, and nothing of that call counts.
 
+## Quick settings
+
+- **Volume, brightness, network, Wi-Fi and Bluetooth are ordinary values**, such as `{volume}`. Sliders can set the
+  first two, and `set`, `clear` and `flip` work on the switches as they do on states.
+- **Changing them needs permission, showing them does not.** The person is asked once, together with the
+  programs. A script cannot change them at all.
+- Windows Settings opens on pages from a fixed list only, so a skin cannot hand Windows an address of its own.
+- They are read only while an open panel shows them. Sound, network and radios tell us when they change. Screens do
+  not, so they are asked each time such a panel opens.
+- Sound, screens and radios each have a thread, because a screen took 0.1 seconds to answer here. Of the many places
+  of a slider only the last one is sent.
+- One brightness for all screens: a panel on one screen that dims only that one would surprise people more.
+- News about our own changes to the volume is left out. It would come late and pull the slider back.
+
+## Permission
+
+- One list for each skin with its programs and what it controls, one question, one answer.
+- Switching radios and opening pages counts with starting programs: at most 5 in 10 seconds. So a skin with a timer
+  cannot flicker Bluetooth.
+
 ## Programs that a skin starts
 
-- The skin lists them, and Reshell asks once for the whole list, with its own dialog and in its own words.
+- The skin lists them, and Reshell asks with its own dialog and in its own words.
 - The answer counts for this folder with this list. A changed list means a new question.
 - Programs start without arguments, at most 5 in 10 seconds. A program on another computer is refused.
 
@@ -145,6 +165,7 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 ## Known limits
 
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
+- The brightness of built-in laptop screens cannot be read or set yet: they have another way than DDC/CI.
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
 - Only a panel with `keys = true` can be used with the keyboard, and it has to be opened first.
 - The place of a dragged widget is forgotten when Reshell restarts.
