@@ -1,0 +1,105 @@
+# The starter skin. Change something, save, and watch the bar.
+# Every setting is explained in docs/SKIN-SETTINGS.md. Sizes are in pixels at 100% display scale.
+
+format = 1
+name = "Starter"
+
+# Name a colour once, then use the name anywhere below.
+# "#rrggbb", or "#rrggbbaa" where the last two digits are the opacity (00 clear, ff solid).
+[colors]
+paper = "#16161ccc"
+ink = "#f4f4f6"
+quiet = "#f4f4f6a0"
+accent = "#7aa2f7"
+line = "#ffffff28"
+
+[bar]
+edge = "bottom"        # top, bottom, left or right
+screens = "primary"    # primary or all
+length = "fit"         # fit, fill or a number
+align = "center"       # start, center or end
+thickness = 44
+margin = 8             # space between the bar and the edge of the screen
+padding = 12           # space inside the bar, before the first and after the last item
+gap = 12               # space between items
+radius = 14            # roundness of the corners
+background = "paper"   # one colour, or two: ["#26263acc", "paper"]
+backdrop = "blur"      # blur or none
+border = "line"
+shadow = 0.5           # 0 to 1
+font = ""              # empty for the Windows font, or a name such as "Georgia"
+text_size = 13
+text_weight = 400      # 400 normal, 600 semibold, 700 bold
+text_color = "ink"
+
+# Movement. A higher speed arrives sooner. Damping 1 stops cleanly, lower values bounce.
+[springs]
+bar = { speed = 15, damping = 0.78 }
+items = { speed = 18, damping = 0.8 }
+highlight = { speed = 22, damping = 0.82 }
+press = { speed = 32, damping = 0.6 }
+
+[data]
+load_every = 2         # seconds between two readings of processor and memory load
+
+# What is on the bar, in this order. Move a whole [[items]] block to move the item.
+
+[[items]]
+type = "apps"
+icon_size = 24
+padding = 6
+gap = 2
+radius = 8
+labels = false         # true shows window titles
+label_width = 120
+hover = "#ffffff1a"
+active = "#ffffff24"
+indicator = "accent"
+minimised_opacity = 0.5
+
+[[items]]
+type = "line"
+length = 18
+thickness = 1
+color = "line"
+
+[[items]]
+type = "meter"
+value = "cpu"
+shape = "bar"          # bar or ring
+label = "CPU {cpu}%"
+label_width = 58       # keeps the bar still while the number changes
+length = 40
+thickness = 4
+fill = "accent"
+track = "line"
+text_color = "quiet"
+
+[[items]]
+type = "meter"
+value = "memory"
+shape = "bar"
+label = "RAM {memory}%"
+label_width = 60
+length = 40
+thickness = 4
+fill = "accent"
+track = "line"
+text_color = "quiet"
+
+[[items]]
+type = "line"
+length = 18
+color = "line"
+
+[[items]]
+type = "text"
+text = "{time:ddd d MMM}"
+text_color = "quiet"
+
+[[items]]
+type = "text"
+text = "{time:HH:mm}"
+text_size = 15
+text_weight = 600
+min_width = 42
