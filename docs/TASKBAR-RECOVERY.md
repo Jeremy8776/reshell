@@ -78,6 +78,9 @@ run with `cargo test`. Then on Jeremy's PC with the real taskbar on three screen
 | Windows key while hidden | Taskbar out, and in again. The edge stays quiet afterwards |
 | A skin that changes edge, size or screens while hiding | The right room on each screen each time |
 
+Again on the same day with the finished panel engine: hidden 0.1 s after the start, with room for the starter bar and
+for the dock. Back in 0.6 s or less after quitting and in 0.1 s after an end by force, with no process and no note left.
+
 Hiding costs nothing while idle: in 15 seconds the guard used no measurable processor time.
 
 Not tested: a real quarantine by Defender (imitated by ending both processes and deleting the file), and a real

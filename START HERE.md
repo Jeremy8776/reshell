@@ -2,7 +2,7 @@
 
 A whole desktop for Windows 11 that you can shape in any way. Working name.
 
-Status on 26/12/2026: steps 1 and 2 are built, and step 3, the panel engine, is nearly done. Everything on screen is a
+Status on 26/12/2026: steps 1 to 3 are done: the bar, hiding the taskbar, and the panel engine. Everything on screen is a
 panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys and does not start with Windows.
 
@@ -59,9 +59,23 @@ These need Jeremy, each with hiding switched on and again with it off:
 - Sleep and wake. The clock should be right at once.
 - Sign out and in while hiding. The taskbar should be back.
 
-Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the bar and the strips hide and come
-back), and a program running as administrator (its button brings it to the front, but cannot minimise it).
+And two quick ones, with any setting:
+
+- Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
+- Reshell's icon in the notification area. Windows puts it behind the arrow at first; drag it out to keep it in
+  sight. A click opens the menu.
+
+Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
+back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click
+beside an open panel, dragging a widget to every screen, and marking text with the mouse.
+
+## Known limits
+
+- The place of a dragged widget is forgotten when Reshell restarts.
+- Win+D may cover or hide panels on the desktop layer.
+
+More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Finish step 3 in `BRIEF.md`. What is left is in [the build note](docs/PANELS-BUILD.md).
+Step 4 in `BRIEF.md`: launcher and quick settings.

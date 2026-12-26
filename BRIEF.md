@@ -52,9 +52,9 @@ People download skins, so these hold for every skin and script:
 
 ## Build order
 
-Done: **1. Bar and live skin file. 2. Hiding the taskbar and always giving it back.**
+Done: **1. Bar and live skin file. 2. Hiding the taskbar and always giving it back. 3. Panel engine**, with the
+acceptance list below.
 
-3. **Panel engine.** See the acceptance list below. Nothing else starts before this is right.
 4. **Launcher and quick settings.** Search and start programs; volume, brightness, network, Bluetooth.
 5. **Tray and notifications.** After this, daily use without the Windows taskbar is possible.
 6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview.
@@ -66,6 +66,8 @@ Done: **1. Bar and live skin file. 2. Hiding the taskbar and always giving it ba
 Each step ends with something Jeremy uses daily, made of skin files he can open and change.
 
 ### Step 3 is done when
+
+Gone through point by point on 26/12/2026: every point holds. What only Jeremy can test is in `START HERE.md`.
 
 - A skin holds any number of panels. Each has a shape, a place (screen edge, corner, free, next to another
   panel, at the mouse), a layer (desktop, normal, on top) and a choice of screens.

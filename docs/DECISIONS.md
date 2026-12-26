@@ -106,6 +106,16 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   toss less than 0.01. What is left in the starter and the bubble is the load reading that they show. Each needs 30
   to 35 MB of memory.
 
+## Trying things out
+
+- `RESHELL_HOME` moves the settings to another folder, by its absolute path. Use a scratch folder.
+- Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window of class `Reshell.Input` to use a panel without
+  the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
+- `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.
+  Build without it afterwards.
+- A closed panel keeps an input window without a size for about a second. Do not count it as open.
+- Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
+
 ## Known limits
 
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
