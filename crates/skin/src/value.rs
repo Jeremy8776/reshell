@@ -112,6 +112,8 @@ pub struct Needs {
     pub radios: bool,
     /// The list of installed programs.
     pub programs: bool,
+    /// The open windows. Everybody knows them, so nothing is read for this: it only says who shows them.
+    pub apps: bool,
 }
 
 impl Needs {
@@ -124,6 +126,7 @@ impl Needs {
         self.network |= o.network;
         self.radios |= o.radios;
         self.programs |= o.programs;
+        self.apps |= o.apps;
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
@@ -282,6 +285,7 @@ impl Name {
             Name::Memory | Name::MemoryUsed | Name::MemoryFree | Name::MemoryTotal => {
                 Needs { memory: true, ..Default::default() }
             }
+            Name::Apps => Needs { apps: true, ..Default::default() },
             Name::Volume | Name::Muted => Needs { sound: true, ..Default::default() },
             Name::Brightness => Needs { brightness: true, ..Default::default() },
             Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },

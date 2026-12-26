@@ -1,6 +1,7 @@
 //! The skins there are: every folder with a skin.toml in the folders called `skins` that are within reach,
-//! and beside the skin in use. And how to tell them apart: by their place, and by their colours.
-use crate::{args, watch};
+//! and beside the chosen skin and those that are on. And how to tell them apart: by their place, and by their colours.
+use crate::args;
+use crate::watch::{self, plain};
 use reshell_skin::{Color, LiveSkin, PAPER, Paint, Skin};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -57,45 +58,46 @@ impl Tile {
     }
 }
 
-/// Place after place, each in the order of its folders. `used` is the skin file in use; it is there even
-/// when it stands elsewhere. `places` are those from before: nothing may move or go because of a click.
-pub fn list(places: &mut Vec<PathBuf>, used: &Path) -> Vec<Found> {
+/// Place after place, each in the order of its folders. `chosen` is the file of the skin the control panel is
+/// about, `on` those of the skins that are on; they are there even when they stand elsewhere. `places` are those
+/// from before: nothing may move or go because of a click.
+pub fn list(places: &mut Vec<PathBuf>, chosen: &Path, on: &[PathBuf]) -> Vec<Found> {
+    let used: Vec<&Path> = on.iter().map(PathBuf::as_path).chain([chosen]).collect();
     let near = args::places().into_iter().take(1);
-    for p in std::iter::once(place_of(used).to_path_buf()).chain(near) {
+    for p in used.iter().map(|u| place_of(u).to_path_buf()).chain(near) {
         if !places.iter().any(|known| plain(known) == plain(&p)) {
             places.push(p);
         }
     }
-    from(places, used)
+    from(places, &used)
 }
 
 fn place_of(file: &Path) -> &Path {
     file.parent().and_then(Path::parent).unwrap_or(Path::new(""))
 }
 
-/// Windows does not mind how a path is written, and neither may we, or a skin would be there twice.
-fn plain(p: &Path) -> String {
-    p.display().to_string().to_lowercase().replace('/', "\\")
-}
-
-fn from(places: &[PathBuf], used: &Path) -> Vec<Found> {
+fn from(places: &[PathBuf], used: &[&Path]) -> Vec<Found> {
     let mut been = HashSet::new();
     let mut files: Vec<PathBuf> = vec![];
     for p in places {
         let all = std::fs::read_dir(p).into_iter().flatten().flatten().take(MOST);
         let its = all.map(|e| e.path().join("skin.toml")).filter(|f| f.is_file());
-        // The one in use under the name by which it is in use.
-        let its = (plain(p) == plain(place_of(used))).then(|| used.to_path_buf()).into_iter().chain(its);
+        // Those in use under the names by which they are in use.
+        let named = used.iter().filter(|u| plain(p) == plain(place_of(u))).map(|u| u.to_path_buf());
+        let its = named.chain(its);
         let mut its: Vec<PathBuf> = its.filter(|f| been.insert(plain(f))).collect();
         its.sort_by_key(|f| folder_of(f).to_lowercase());
         files.extend(its);
     }
-    // The one in use may be anywhere in the order, and it has to stay.
-    let at = files.iter().position(|f| f == used).unwrap_or(0);
-    if at >= MOST {
-        files.swap(at, MOST - 1);
-    }
-    files.truncate(MOST);
+    // Those in use may be anywhere in the order, and they have to stay.
+    let mut room = MOST.saturating_sub(files.iter().filter(|f| used.contains(&f.as_path())).count());
+    files.retain(|f| {
+        let stays = used.contains(&f.as_path()) || room > 0;
+        if !used.contains(&f.as_path()) {
+            room = room.saturating_sub(1);
+        }
+        stays
+    });
     files.into_iter().map(look).collect()
 }
 
@@ -176,16 +178,16 @@ mod tests {
         let (near, far) = (place.join("near"), place.join("far"));
         // The same place, written in another way.
         let again = PathBuf::from(near.display().to_string().to_uppercase());
-        let got = from(&[near.clone(), again, far], &good);
+        let got = from(&[near.clone(), again, far], &[&good]);
         let brief: Vec<_> = got.iter().map(|f| (&f.folder[..], &f.name[..], f.mistakes)).collect();
         assert_eq!(brief, [("b", "Good", 0), ("C", "", 2), ("A", "Far", 0)]);
         assert_eq!((&got[0].about[..], got[0].place()), ("Does it", near.as_path()));
         assert_eq!((got[0].tile.is_some(), got[1].tile), (true, None));
         // Another one is chosen: everything stays where it is.
         let mut places = vec![near.clone()];
-        let before = list(&mut places, &good);
+        let before = list(&mut places, &good, &[]);
         places.push(place.join("far"));
-        let after = list(&mut places, &place.join("far/A/skin.toml"));
+        let after = list(&mut places, &place.join("far/A/skin.toml"), std::slice::from_ref(&good));
         assert_eq!(after[..before.len()], before);
         assert_eq!(after.last().unwrap().name, "Far");
         std::fs::remove_dir_all(place).unwrap();

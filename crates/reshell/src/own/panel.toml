@@ -2,7 +2,7 @@
 # The program answers the "run" actions itself and fills in the values under my. See own/mod.rs and own/facts.rs.
 #
 # This is the first of four files that are read as one: the frame and what is on the left. Then come page.toml, the
-# page about the skin in use, settings.toml, the settings of Reshell itself, and editor.toml, the skin editor.
+# page about the chosen skin, settings.toml, the settings of Reshell itself, and editor.toml, the skin editor.
 #
 # What goes where: the left has the skins, and Reshell's own settings apart from them at the bottom. The right has
 # one page for one thing, and there each row answers one question, the most usual one first.
@@ -80,11 +80,12 @@ type = "icon"
 symbol = "E711"
 size = 12
 
-# On the left: the skins, and Reshell's own settings.
+# On the left: the skins, and Reshell's own settings. A click on a skin only chooses the page. What is on the
+# screens is up to the switch beside it, and any number of them can be on.
 
 [part.side]
 type = "column"
-width = 248
+width = 272
 height = "fill"
 padding = [16, 8, 10, 10]
 gap = 6
@@ -113,8 +114,9 @@ align = "top"
 [part.shelf_row]
 type = "row"
 width = "fill"
+gap = 6
 padding = [0, 6, 0, 0]
-content = ["skin"]
+content = ["skin", "switch"]
 when."item.heading" = { content = ["shelf_heading", "flex"], padding = [8, 10, 4, 10] }
 
 [part.shelf_heading]
@@ -132,10 +134,10 @@ radius = 9
 border = "none"
 move = "calm"
 label = "{item.label}"
-content = ["tile", "skin_text", "flex", "skin_mark"]
+content = ["tile", "skin_text", "flex"]
 on.click = ["clear middle.settings", "run pick"]
 when.hover = { background = "raised" }
-when."item.active" = { background = "raised", label = "{item.label}, in use" }
+when."item.active" = { background = "raised", label = "{item.label}, chosen" }
 when."item.active and not middle.settings" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
@@ -184,26 +186,42 @@ when."item.says" = { content = ["skin_name", "skin_says"] }
 text = "{item.name}"
 align = "left"
 text_align = "left"
-width = 146
+width = 140
 wrap = false
 
 [part.skin_says]
 text = "{item.says}"
 align = "left"
 text_align = "left"
-width = 146
+width = 140
 wrap = false
 text_size = 11.5
 color = "quiet"
 when."item.broken" = { color = "bad" }
 
-[part.skin_mark]
+[part.switch]
+type = "row"
+width = 34
+height = 20
+padding = [3, 17, 3, 3]
+radius = 10
+background = "raised"
+border = "line"
+move = "calm"
+label = "{item.switch}"
+content = ["switch_knob"]
+on.click = "run switch"
+when.hover = { background = "lit" }
+when."item.on" = { background = "accent", padding = [3, 3, 3, 17] }
+when.focus = { border = "ink" }
+
+[part.switch_knob]
 type = "shape"
 shape = "circle"
-size = 7
-opacity = 0
-background = "accent"
-when."item.active" = { opacity = 1 }
+size = 14
+background = "quiet"
+move = "calm"
+when."item.on" = { background = "on_accent" }
 
 [part.to_settings]
 type = "row"

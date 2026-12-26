@@ -8,6 +8,7 @@ use smooth_compose::{Align, Gfx, Layer, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use std::rc::Rc;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::WindowsAndMessaging::SetWindowTextW;
 use windows::core::*;
 
@@ -23,23 +24,22 @@ pub struct Message {
 }
 
 impl Message {
-    /// `file` is how the person knows the file; `ever` says whether a version of it was in use before.
-    pub fn refused(file: &str, p: &Problems, ever: bool) -> Message {
+    /// `file` is how the person knows the file; `instead` is a sentence about what is shown now.
+    pub fn refused(file: &str, p: &Problems, instead: &str) -> Message {
         let mut lines: Vec<String> = p.0.iter().take(MOST).map(|p| p.to_string()).collect();
         if p.0.len() > MOST {
             lines.push(format!("and {} more", p.0.len() - MOST));
         }
-        let shown = if ever { "the last good version" } else { "the built-in skin" };
         Message {
             title: format!("{file} was not applied"),
-            help: format!("Still showing {shown}. Fix this and save again:"),
+            help: format!("{instead} Fix this and save again:"),
             lines,
         }
     }
     /// A script that was stopped. The rest goes on.
-    pub fn stopped(panel: &str, p: &Problem) -> Message {
+    pub fn stopped(file: &str, panel: &str, p: &Problem) -> Message {
         Message {
-            title: format!("The script of \"{panel}\" was stopped"),
+            title: format!("The script of \"{panel}\" in {file} was stopped"),
             help: format!("The panel keeps its last content, all others go on. Change {} and save:", p.file),
             lines: vec![p.to_string()],
         }
@@ -65,21 +65,44 @@ pub struct Notice {
     window: Window,
     layer: Layer,
     _target: DesktopWindowTarget,
+    /// Where it is, in pixels of the desktop.
+    at: RECT,
 }
 
 impl Notice {
     /// `beside` is a panel at an edge of that screen, in device-independent pixels of its usable part.
-    pub fn show(gfx: &Rc<Gfx>, m: &Message, screen: &Screen, beside: Option<Rect>) -> Result<Notice> {
+    /// `others` are the messages about other skins, as [`Notice::place`] gives them.
+    pub fn show(
+        gfx: &Rc<Gfx>,
+        m: &Message,
+        screen: &Screen,
+        beside: Option<Rect>,
+        others: &[Rect],
+    ) -> Result<Notice> {
         let window = window::glass_window(Pile::Top)?;
         let layer = gfx.layer()?;
         let target = attach(gfx, &window, &layer.visual.cast()?, false)?;
-        let n = Notice { window, layer, _target: target };
-        n.fill(gfx, m, screen, beside)?;
+        let mut n = Notice { window, layer, _target: target, at: RECT::default() };
+        n.fill(gfx, m, screen, beside, others)?;
         window::show(&n.window, true);
         Ok(n)
     }
 
-    pub fn fill(&self, gfx: &Rc<Gfx>, m: &Message, screen: &Screen, beside: Option<Rect>) -> Result<()> {
+    /// Where it is on this screen, in device-independent pixels of the usable part.
+    pub fn place(&self, screen: &Screen) -> Rect {
+        let ((x, y), (r, b)) =
+            (screen.to_scene(self.at.left, self.at.top), screen.to_scene(self.at.right, self.at.bottom));
+        rect(x, y, r - x, b - y)
+    }
+
+    pub fn fill(
+        &mut self,
+        gfx: &Rc<Gfx>,
+        m: &Message,
+        screen: &Screen,
+        beside: Option<Rect>,
+        others: &[Rect],
+    ) -> Result<()> {
         let area = screen.area();
         let w = WIDTH.min(area.0 - 16.0);
         let style = |size, weight, color| TextStyle { size, weight, align: Align::Left, color, wrap: true };
@@ -107,10 +130,12 @@ impl Notice {
                 p.text(t, r, s);
             }
         })?;
-        let (x, y) = spot(area, (w, h), beside);
+        let (x, y) = clear_of(spot(area, (w, h), beside), (w, h), area, others);
         let px = |v: f32| (v * screen.scale).round() as i32;
         let at = (screen.work.left + px(x), screen.work.top + px(y));
-        window::place(&self.window, Pile::Top, at.0, at.1, px(w) + 1, px(h) + 1)?;
+        self.at = RECT { left: at.0, top: at.1, right: at.0 + px(w) + 1, bottom: at.1 + px(h) + 1 };
+        window::place(&self.window, at.0, at.1, px(w) + 1, px(h) + 1)?;
+        window::lift(&self.window, Pile::Top);
         let _ = unsafe { SetWindowTextW(self.window.0, &HSTRING::from(m.text())) };
         Ok(())
     }
@@ -134,6 +159,26 @@ fn spot(area: (f32, f32), size: (f32, f32), beside: Option<Rect>) -> (f32, f32) 
         (x, b.cy() - size.1 / 2.0)
     };
     (inside(x, size.0, area.0), inside(y, size.1, area.1))
+}
+
+/// Between two messages.
+const APART: f32 = 8.0;
+
+/// The same place, or the next one above or below where no other message is. Towards the middle of the screen,
+/// because that is where the room is. When there is none they lie on each other.
+fn clear_of(at: (f32, f32), size: (f32, f32), area: (f32, f32), others: &[Rect]) -> (f32, f32) {
+    let up = at.1 + size.1 / 2.0 > area.1 / 2.0;
+    let mut y = at.1;
+    // Each step gets past one of them.
+    for _ in others {
+        let hit = others.iter().find(|o| {
+            at.0 < o.right() && o.x < at.0 + size.0 && y < o.bottom() + APART && o.y < y + size.1 + APART
+        });
+        let Some(o) = hit else { break };
+        y = if up { o.y - APART - size.1 } else { o.bottom() + APART };
+    }
+    let fits = y >= 0.0 && y + size.1 <= area.1;
+    (at.0, if fits { y } else { at.1 })
 }
 
 #[cfg(test)]
@@ -160,11 +205,26 @@ mod tests {
     }
 
     #[test]
+    fn messages_about_several_skins_do_not_hide_each_other() {
+        let (area, size) = ((1000.0, 600.0), (400.0, 100.0));
+        let mut there = vec![];
+        for y in [440.0, 332.0, 224.0, 116.0, 8.0] {
+            let at = clear_of((300.0, 440.0), size, area, &there);
+            assert_eq!(at, (300.0, y));
+            there.push(rect(at.0, at.1, size.0, size.1));
+        }
+        assert_eq!(clear_of((300.0, 440.0), size, area, &there), (300.0, 440.0), "no room is left");
+        // From the upper half downwards, and beside each other they do not mind.
+        assert_eq!(clear_of((300.0, 20.0), size, area, &[rect(300.0, 20.0, 400.0, 80.0)]), (300.0, 108.0));
+        assert_eq!(clear_of((300.0, 20.0), size, area, &[rect(700.0, 20.0, 300.0, 80.0)]), (300.0, 20.0));
+    }
+
+    #[test]
     fn it_names_file_and_line() {
         let p = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
-        let t = Message::refused("starter/skin.toml", &p, true).text();
+        let t = Message::refused("starter/skin.toml", &p, "Still showing the last good version.").text();
         assert!(t.contains("starter/skin.toml") && t.contains("line 2") && t.contains("last good"), "{t}");
         let many = parse(&(0..9).map(|i| format!("x{i} = 1\n")).collect::<String>()).unwrap_err();
-        assert!(Message::refused("f", &many, false).text().ends_with("and 4 more"));
+        assert!(Message::refused("f", &many, "").text().ends_with("and 4 more"));
     }
 }

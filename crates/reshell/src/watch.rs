@@ -13,6 +13,11 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::HSTRING;
 
+/// Windows does not mind how a path is written, and neither may we, or a skin would be there twice.
+pub fn plain(p: &Path) -> String {
+    p.display().to_string().to_lowercase().replace('/', "\\")
+}
+
 /// Editors write in several steps. Read when it has been quiet for this long.
 const QUIET_MS: u32 = 60;
 

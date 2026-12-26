@@ -69,11 +69,11 @@ gap = 10
 content = ["choice_text", "choices"]
 
 [part.choice_text]
-text = "These keys open the panel that a skin has for them, such as a launcher. The skin in use has none."
+text = "These keys open the panel that a skin has for them, such as a launcher. No skin that is on has one."
 width = "fill"
 text_align = "left"
 wrap = true
-when."my.opens" = { text = "These keys open the panel that the skin in use has for them." }
+when."my.opener" = { text = "These keys open the panel that {my.opener} has for them." }
 
 [part.choices]
 type = "list"
@@ -87,7 +87,7 @@ gap = 6
 [part.choice]
 text = "{item.name}"
 text_size = 12.5
-padding = [7, 8]
+padding = [7, 4]
 radius = 8
 border = "none"
 background = "raised"
@@ -180,11 +180,11 @@ gap = 10
 content = ["quit_text", "quit"]
 
 [part.quit_text]
-text = "All panels of the skin go away."
+text = "All panels go away. The same skins are on when Reshell starts again."
 width = "fill"
 text_align = "left"
 wrap = true
-when."my.hidden" = { text = "All panels of the skin go away, and the Windows taskbar comes back." }
+when."my.hidden" = { text = "All panels go away, and the Windows taskbar comes back. The same skins are on when Reshell starts again." }
 
 [part.quit]
 text = "Quit Reshell"

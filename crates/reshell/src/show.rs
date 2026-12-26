@@ -2,13 +2,13 @@
 //! windows. A panel that is closed and gone is not worked on.
 use crate::app::App;
 use crate::draw::Ctx;
+use crate::edges;
 use crate::menu;
 use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
 use crate::screens;
-use crate::takeover::Reserve;
 use crate::view::View;
-use reshell_skin::{Area, Edge, Place, Scene, Seat, Session, Skin, Stage, World, seats, within};
+use reshell_skin::{Area, Edge, Layer, Place, Rect, Scene, Seat, Session, Skin, Stage, World, seats, within};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 use windows::core::Result;
@@ -20,32 +20,52 @@ impl App {
     /// Bring the panels up to date. Paints and moves nothing when nothing they show has changed.
     pub fn refresh(&mut self) -> Result<()> {
         self.obey_orders()?;
-        self.refresh_desk()?;
-        self.refresh_panel()
+        if std::mem::take(&mut self.settle) {
+            self.settle_skins()?;
+        }
+        self.follow_edges()?;
+        self.at_skins(App::refresh_desk)?;
+        // What one skin has just done can move the bar of another.
+        if self.skins().any(|d| d.shown && !d.measured) && self.follow_edges()? {
+            self.at_skins(App::refresh_desk)?;
+        }
+        if self.follow_readings() {
+            self.at_skins(App::refresh_desk)?;
+        }
+        let listen = self.skins().any(|d| d.listens);
+        self.clicks.listen(listen, &self.control);
+        self.refresh_panel()?;
+        self.pile_up();
+        Ok(())
     }
 
     pub fn refresh_desk(&mut self) -> Result<()> {
-        for _ in 0..MOST_ROUNDS {
-            if !std::mem::take(&mut self.desk.changed) {
-                break;
+        if self.desk.shown {
+            for round in 0..MOST_ROUNDS {
+                if !std::mem::take(&mut self.desk.changed) {
+                    break;
+                }
+                self.desk.measured &= round == 0;
+                self.build()?;
+                self.hover_again();
+                self.follow_triggers();
+                self.follow_keys();
+                self.follow_text();
+                self.follow_controls();
             }
-            if !self.desk.own {
-                self.keep_room()?;
-            }
-            self.build()?;
-            self.hover_again();
-            self.follow_triggers();
-            self.follow_keys();
-            self.follow_text();
-            self.follow_controls();
+            self.schedule()?;
         }
         if std::mem::take(&mut self.desk.scripts.news) {
+            // The page about it has to say so as well.
+            (self.desk.untold, self.news_for_panel) = (true, true);
+        }
+        if std::mem::take(&mut self.desk.untold) {
             self.tell()?;
         }
-        self.schedule()
+        Ok(())
     }
 
-    fn places(&self) -> Vec<(usize, isize)> {
+    pub fn places(&self) -> Vec<(usize, isize)> {
         let all: Vec<Seat> = self.screens.iter().map(|s| Seat { id: s.id, primary: s.primary }).collect();
         seats(self.desk.live.skin(), &self.desk.session, &all)
     }
@@ -120,6 +140,7 @@ impl App {
                         self.desk.views.len() - 1
                     }
                 };
+                let taken = skin.edge(p).map_or(0.0, |e| self.desk.session.taken_at(id, e));
                 let view = &mut self.desk.views[i];
                 view.panel = p;
                 if self.desk.repaint {
@@ -127,15 +148,18 @@ impl App {
                 }
                 if !view.shown() {
                     self.risen = true;
+                    self.uses += 1;
+                    self.desk.used = self.uses;
+                    self.pile |= panel.layer == Layer::Desktop;
                     c.first = true;
                     if !self.desk.starting {
                         // It opens: from what it looks like closed.
                         let closed = self.desk.session.while_closed(&panel.name, make);
-                        view.apply(closed, panel, &c)?;
+                        view.apply(closed, panel, taken, &c)?;
                         c.first = false;
                     }
                 }
-                view.apply(scene.clone(), panel, &c)?;
+                view.apply(scene.clone(), panel, taken, &c)?;
             }
             others.push(scene);
         }
@@ -157,59 +181,27 @@ impl App {
         self.hover(to);
     }
 
-    /// The panels that want room of their own, in the size they have at rest.
-    fn reserves(&mut self) -> Vec<Reserve> {
-        self.use_font(&self.desk.live.skin().font.clone());
-        let skin = self.desk.live.skin();
-        let session = self.desk.session.at_rest();
-        let world =
-            World { data: &self.data, apps: &self.buttons, programs: &self.programs.list, active: None };
-        let fonts = Fonts(&self.gfx);
-        let stage = Stage { skin, session: &session, world: &world, m: &fonts };
-        let mut out = vec![];
-        for (p, id) in self.places() {
-            let Some(edge) = skin.edge(p).filter(|_| skin.panels[p].reserve && session.is_open(skin, p))
-            else {
-                continue;
-            };
-            let Some(s) = self.screens.iter().find(|s| s.id == id) else { continue };
-            let r = stage.build(p, Area { id, size: s.area() }, &[]).body.rect;
-            let thick = if edge.vertical() { r.w } else { r.h };
-            out.push(Reserve { screen: id, edge, thick, margin: skin.panels[p].base.margin.unwrap_or(8.0) });
-        }
-        out
-    }
-
-    fn keep_room(&mut self) -> Result<()> {
-        if !self.takeover.on()
-            || self.desk.live.skin().panels.iter().all(|p| !p.reserve) && self.reserved.is_empty()
-        {
-            return Ok(());
-        }
-        let now = self.reserves();
-        if now != self.reserved {
-            self.look_at_screens()?;
-        }
-        Ok(())
-    }
-
     /// Screens, room at their edges, and how Windows is set to look may have changed.
     pub fn look_at_screens(&mut self) -> Result<()> {
-        self.reserved = if self.takeover.on() { self.reserves() } else { vec![] };
+        self.reserved = if self.takeover.on() {
+            self.measure_all()?;
+            edges::rooms(&self.rows())
+        } else {
+            vec![]
+        };
         let screens = self.takeover.arrange(&self.reserved, screens::list())?;
         let effects = screens::effects();
         let repaint = self.gfx.recover();
         if screens != self.screens || effects != self.effects || repaint {
             (self.screens, self.effects) = (screens, effects);
-            self.at_each(|a| {
-                a.desk.hold = Default::default();
-                let s = &mut a.desk.session;
+            for d in self.desks_mut().filter(|d| d.shown) {
+                d.hold = Default::default();
+                let s = &mut d.session;
                 (s.hover, s.pressed, s.dragged) = (None, None, None);
-                (a.desk.repaint, a.desk.starting, a.desk.changed) = (true, true, true);
-                Ok(())
-            })?;
+                (d.repaint, d.starting, d.changed) = (true, true, true);
+                (d.measured, d.untold) = (false, true);
+            }
             self.look_at_windows();
-            self.tell()?;
         } else if self.takeover.on() {
             // There may be new covers.
             self.look_at_windows();
@@ -226,15 +218,12 @@ impl App {
         Ok(())
     }
 
-    /// Show, change or take away the message about the skin.
-    pub fn tell(&mut self) -> Result<()> {
-        let Some(message) = self.message() else {
+    /// Show, change or take away the message about the skin at hand.
+    fn tell(&mut self) -> Result<()> {
+        let Some(message) = self.message().filter(|_| self.desk.on || self.desk.own) else {
             self.desk.notice = None;
             return Ok(());
         };
-        if self.desk.notice.as_ref().is_some_and(|n| n.0 == message) && !self.desk.starting {
-            return Ok(());
-        }
         // A stopped script is told beside its panel, everything else beside the bar.
         let stopped =
             self.desk.live.problems().is_none().then(|| self.desk.scripts.stopped.first()).flatten();
@@ -250,9 +239,13 @@ impl App {
             near.and_then(|b| b.scene.as_ref()).map(|s| s.body.rect.offset(s.body.look.x, s.body.look.y));
         // Readable whatever font the skin has chosen.
         self.use_font("");
-        let done = match self.desk.notice.take() {
-            Some((_, n)) => n.fill(&self.gfx, &message, &screen, beside).map(|_| n),
-            None => Notice::show(&self.gfx, &message, &screen, beside),
+        let old = self.desk.notice.take();
+        // Those of other skins stay where they are.
+        let others: Vec<Rect> =
+            self.desks().filter_map(|d| d.notice.as_ref()).map(|n| n.1.place(&screen)).collect();
+        let done = match old {
+            Some((_, mut n)) => n.fill(&self.gfx, &message, &screen, beside, &others).map(|_| n),
+            None => Notice::show(&self.gfx, &message, &screen, beside, &others),
         };
         self.desk.notice = Some((message, done?));
         Ok(())
@@ -262,8 +255,17 @@ impl App {
         let font = &self.desk.live.skin().font;
         let stopped = self.desk.scripts.stopped.first();
         match self.desk.live.problems() {
-            Some(p) => Some(Message::refused(&self.desk.file_name, p, self.desk.ever)),
-            None if stopped.is_some() => stopped.map(|(panel, p)| Message::stopped(panel, p)),
+            Some(p) => {
+                let instead = match (self.desk.ever, self.desk.shown) {
+                    (true, _) => "Still showing the last good version.",
+                    (_, true) => "The built-in skin is shown instead.",
+                    _ => "It is not shown.",
+                };
+                Some(Message::refused(&self.desk.file_name, p, instead))
+            }
+            None if stopped.is_some() => {
+                stopped.map(|(panel, p)| Message::stopped(&self.desk.file_name, panel, p))
+            }
             None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
                 Some(Message::font_missing(&self.desk.file_name, font))
             }

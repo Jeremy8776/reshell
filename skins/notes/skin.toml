@@ -1,6 +1,6 @@
 # Notes: write a line and press Enter, and it falls into the list. Click a note and it drops out.
 # Shows: a list of your own, parts that come and go, a text field, and a script that keeps the list.
-# The notes stay as long as Reshell runs. A script cannot write files.
+# The notes stay as long as this skin is on. A script cannot write files.
 
 format = 2
 name = "Notes"

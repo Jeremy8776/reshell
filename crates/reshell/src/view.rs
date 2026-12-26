@@ -44,6 +44,8 @@ pub struct View {
     /// Something of it is to be seen, unless a full-screen program covers the screen.
     shown: bool,
     covered: bool,
+    /// When it came up the last time.
+    pub since: Instant,
     /// When the next part that leaves is gone.
     sweep: Option<Instant>,
     tree: Tree,
@@ -82,6 +84,7 @@ impl View {
             behind: false,
             shown: false,
             covered: false,
+            since: c.now,
             sweep: None,
             tree,
         })
@@ -138,8 +141,9 @@ impl View {
         self.screen.to_scene(x, y)
     }
 
-    /// Show a scene. `panel` is what the skin says about it. Does nothing when nothing has changed.
-    pub fn apply(&mut self, scene: Scene, panel: &Panel, c: &Ctx) -> Result<()> {
+    /// Show a scene. `panel` is what the skin says about it, `taken` how far from its edge it has to stay for other
+    /// skins. Does nothing when nothing has changed.
+    pub fn apply(&mut self, scene: Scene, panel: &Panel, taken: f32, c: &Ctx) -> Result<()> {
         if !c.repaint && self.shown && !self.behind && self.scene.as_ref() == Some(&scene) {
             return Ok(());
         }
@@ -147,7 +151,7 @@ impl View {
             Some(reshell_skin::Place::Edge(e)) => Some(e),
             _ => None,
         };
-        let size = self.make_room(edge, panel, &scene)?;
+        let size = self.make_room(edge, panel, taken, &scene)?;
         self.sheet.update(self.scene.as_ref(), &scene, size, c)?;
         self.sweep = self.sheet.sweep(c.now)?;
         self.behind = c.held;
@@ -161,7 +165,7 @@ impl View {
         });
         self.scene = Some(scene);
         if !self.shown {
-            self.shown = true;
+            (self.shown, self.since) = (true, c.now);
             self.windows(!self.covered);
         }
         Ok(())
@@ -173,9 +177,15 @@ impl View {
     }
 
     /// Give the window its strip. Returns its size.
-    fn make_room(&mut self, edge: Option<Edge>, panel: &Panel, scene: &Scene) -> Result<(f32, f32)> {
+    fn make_room(
+        &mut self,
+        edge: Option<Edge>,
+        panel: &Panel,
+        taken: f32,
+        scene: &Scene,
+    ) -> Result<(f32, f32)> {
         if let Some(e) = edge {
-            let need = strip::depth(e, panel, scene, self.screen.area());
+            let need = strip::depth(e, panel, taken, scene, self.screen.area());
             if need > self.depth {
                 self.depth = need + SPARE;
             }
@@ -184,7 +194,7 @@ impl View {
         let (w, h) = (r.right - r.left, r.bottom - r.top);
         if self.strip != Some(r) {
             self.strip = Some(r);
-            window::place(&self.show, self.layer, r.left, r.top, w, h)?;
+            window::place(&self.show, r.left, r.top, w, h)?;
             let work = self.screen.work;
             let at = Vector3 { X: (work.left - r.left) as f32, Y: (work.top - r.top) as f32, Z: 0.0 };
             self.origin.SetOffset(at)?;
@@ -208,12 +218,12 @@ impl View {
         let Some(all) = shape.iter().map(|s| s.0).reduce(reshell_skin::joined) else {
             // Closed: nothing to click any more, also while it is still fading.
             self.shape.clear();
-            return window::place(&self.input, self.layer, 0, 0, 0, 0);
+            return window::place(&self.input, 0, 0, 0, 0);
         };
         let (left, top) = (all.x.floor(), all.y.floor());
         let (w, h) = ((all.right() - left).ceil() as i32, (all.bottom() - top).ceil() as i32);
         let work = self.screen.work;
-        window::place(&self.input, self.layer, work.left + left as i32, work.top + top as i32, w, h)?;
+        window::place(&self.input, work.left + left as i32, work.top + top as i32, w, h)?;
         unsafe {
             let region = CreateRectRgn(0, 0, 0, 0);
             for (r, q) in &shape {

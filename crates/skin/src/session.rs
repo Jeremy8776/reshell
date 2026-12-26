@@ -2,6 +2,7 @@
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
 use crate::control::Order;
+use crate::props::Edge;
 use crate::scene::within;
 use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
 use crate::value::{Name, Record, Val};
@@ -65,6 +66,8 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
+    /// How much of an edge of a screen other skins have taken, for those edges where they have.
+    pub taken: Vec<(isize, Edge, f32)>,
     waiting: Vec<Waiting>,
     effects: Vec<Effect>,
 }
@@ -102,6 +105,11 @@ impl Session {
     /// for a panel comes from this, or windows would change size whenever it does.
     pub fn at_rest(&self) -> Session {
         Session { open: self.open.clone(), my: self.my.clone(), ..Default::default() }
+    }
+
+    /// How far from this edge a panel starts, because of other skins.
+    pub fn taken_at(&self, screen: isize, edge: Edge) -> f32 {
+        self.taken.iter().find(|t| (t.0, t.1) == (screen, edge)).map_or(0.0, |t| t.2)
     }
 
     /// Whether a state is on for the thing with this key, name and panel.

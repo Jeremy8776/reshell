@@ -53,6 +53,10 @@ impl App {
         if self.desk.live.problems().is_some() || !self.desk.ever {
             return;
         }
+        // To change its look, one has to see it.
+        if let Err(e) = self.switch_skin(&self.desk.file.clone(), true) {
+            return menu::tell(self.control.0, &e);
+        }
         let area = self.screens.iter().find(|s| s.primary).or(self.screens.first()).map(|s| s.area());
         match save::read(&self.desk.file) {
             Ok(b) => self.editor = Editor::new(b, area.unwrap_or((1920.0, 1080.0))),
@@ -172,14 +176,11 @@ impl App {
     /// Put this text on the screen, in place of the file. When it is no good, nothing happens.
     fn show_text(&mut self, text: &str) -> Done {
         let Some(e) = &self.editor else { return Ok(()) };
-        let needs = self.desk.needs();
         let done = self.desk.live.offer_text(e.marked_bytes(text), &reshell_script::check);
         done.map_err(|p| p.0.first().map(|p| p.message.clone()).unwrap_or_default())?;
         // Only the look is different: scripts, states and what is open go on.
         self.desk.changed = true;
-        if self.desk.needs() != needs {
-            self.start_readings();
-        }
+        self.desk.look_up_needs();
         Ok(())
     }
 
@@ -326,7 +327,7 @@ impl App {
 
     fn copy_skin(&mut self) -> bool {
         self.save_edits(true);
-        let done = save::copy(&self.desk.file).and_then(|f| self.change_skin(f));
+        let done = save::copy(&self.desk.file).and_then(|f| self.put_in_place(f));
         if let Err(e) = done {
             menu::tell(self.control.0, &e);
         }

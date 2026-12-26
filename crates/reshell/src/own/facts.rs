@@ -1,8 +1,8 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
 use super::shelf::{self, Found, Tile};
 use crate::shortcut;
-use reshell_skin::{Asks, Problems, Record, Val};
-use std::path::Path;
+use reshell_skin::{Asks, Edge, Problems, Record, Val};
+use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
 const MOST: usize = 50;
@@ -12,7 +12,14 @@ const PATH: usize = 56;
 /// Everything in it is read when something may have changed, not all the time.
 pub struct Facts<'a> {
     pub skins: &'a [Found],
-    pub used: &'a Path,
+    /// The files of those that are on.
+    pub on: &'a [PathBuf],
+    /// The skin that the page is about.
+    pub chosen: &'a Path,
+    /// Its panels are on the screens.
+    pub shown: bool,
+    /// Its bar stands further in than its file says: at which edge, and for which skins.
+    pub row: Option<(Edge, Vec<String>)>,
     pub problems: Option<&'a Problems>,
     /// A version of the file has worked.
     pub ever: bool,
@@ -23,8 +30,10 @@ pub struct Facts<'a> {
     pub asks: &'a Asks,
     pub answer: Option<bool>,
     pub hidden: bool,
-    /// The skin has a panel that the shortcut opens.
+    /// The skin has a panel for the shortcut.
     pub opens: bool,
+    /// The name of the skin that answers to the shortcut now, and whether that is this one.
+    pub opener: Option<(String, bool)>,
     /// The shortcut that was chosen.
     pub shortcut: Option<&'a str>,
 }
@@ -47,8 +56,55 @@ fn tile(t: Option<Tile>) -> Record {
     ])
 }
 
+/// Names as a sentence has them.
+fn and(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [all @ .., last] => format!("{} and {last}", all.join(", ")),
+    }
+}
+
+/// A sentence or two about whether the skin is there, and where.
+fn place(f: &Facts) -> String {
+    if !f.on.iter().any(|o| o == f.chosen) {
+        return "It is off. Skins can be on together, so none of the others has to go for it.".into();
+    }
+    if !f.shown {
+        return "It is on, but there is nothing to show until its mistakes are gone.".into();
+    }
+    let mut out = match f.on.len() - 1 {
+        0 => "It is on.".to_string(),
+        1 => "It is on, together with one other skin.".into(),
+        n => format!("It is on, together with {n} others."),
+    };
+    if let Some((edge, before)) = &f.row {
+        let edge = match edge {
+            Edge::Top => "at the top",
+            Edge::Bottom => "at the bottom",
+            Edge::Left => "on the left",
+            Edge::Right => "on the right",
+        };
+        let were = if before.len() == 1 { "was" } else { "were" };
+        let row = before.len() + 1;
+        out += &format!(" Its bar {edge} stands in row {row}, because {} {were} on first.", and(before));
+    }
+    out
+}
+
+/// What the shortcut does for this skin.
+fn keys(f: &Facts) -> String {
+    let chosen = shortcut::ALL.iter().find(|s| f.shortcut == Some(s.0)).map(|s| s.1);
+    match (chosen, &f.opener) {
+        (None, _) => "No shortcut is chosen".into(),
+        (Some(c), Some((_, true))) => format!("{c} opens it"),
+        (Some(c), Some((other, _))) => format!("{c} opens {other}, which was on first"),
+        (Some(c), None) => format!("{c} opens it when it is on"),
+    }
+}
+
 /// The skins under the names of their places. Two that look the same get the names of their folders.
-fn shelf(skins: &[Found], used: &Path) -> Vec<Record> {
+fn shelf(skins: &[Found], on: &[PathBuf], chosen: &Path) -> Vec<Record> {
     let mut places: Vec<&Path> = skins.iter().map(Found::place).collect();
     places.dedup();
     let names = shelf::names(&places);
@@ -72,13 +128,19 @@ fn shelf(skins: &[Found], used: &Path) -> Vec<Record> {
             let label = [&named[..], &says[..], if many { called } else { "" }];
             let label: Vec<&str> = label.into_iter().filter(|l| !l.is_empty()).collect();
             let label = label.join(", ");
+            let is_on = on.contains(&s.file);
+            // Two with one name need more than that name.
+            let which = if twice { format!("{named} in {}", s.folder) } else { named.clone() };
+            let switch = format!("Switch {which} {}", if is_on { "off" } else { "on" });
             let mut row = Record::from([
                 ("id".into(), text(s.file.display().to_string())),
                 ("name".into(), text(named)),
                 ("says".into(), text(says)),
                 ("label".into(), text(label)),
                 ("broken".into(), Val::Flag(s.mistakes > 0)),
-                ("active".into(), Val::Flag(s.file == used)),
+                ("active".into(), Val::Flag(s.file == chosen)),
+                ("on".into(), Val::Flag(is_on)),
+                ("switch".into(), text(switch)),
             ]);
             row.extend(tile(s.tile));
             out.push(row);
@@ -92,8 +154,12 @@ pub fn values(f: &Facts) -> Record {
         f.problems.iter().flat_map(|p| &p.0).take(MOST).map(|p| p.to_string()).collect();
     let state = match f.problems {
         Some(p) => {
-            let still = if f.ever { "the last good version is shown" } else { "the built-in skin is shown" };
-            format!("{}, so {still}", count(p.0.len()))
+            let still = match (f.ever, f.shown) {
+                (true, true) => ", so the last good version is shown",
+                (false, true) => ", so the built-in skin is shown",
+                _ => "",
+            };
+            format!("{}{still}", count(p.0.len()))
         }
         None if f.stopped.is_some() => "A script was stopped".into(),
         None => "No mistakes".into(),
@@ -113,16 +179,15 @@ pub fn values(f: &Facts) -> Record {
     };
     let mut choices = vec![choice("", "Off")];
     choices.extend(shortcut::ALL.iter().map(|s| choice(s.0, s.1)));
-    let chosen = shortcut::ALL.iter().find(|s| f.shortcut == Some(s.0)).map(|s| s.1);
     let broken = !lines.is_empty();
     // Of a skin that never worked only the folder is known.
-    let folder = shelf::folder_of(f.used);
+    let folder = shelf::folder_of(f.chosen);
     let mut out = Record::from([
-        ("skins".into(), Val::List(shelf(f.skins, f.used))),
+        ("skins".into(), Val::List(shelf(f.skins, f.on, f.chosen))),
         ("name".into(), text(if f.ever { f.name } else { &folder })),
         ("about".into(), text(if f.ever { f.about } else { "" })),
-        ("path".into(), text(f.used.display().to_string())),
-        ("file".into(), text(shelf::short(f.used, PATH))),
+        ("path".into(), text(f.chosen.display().to_string())),
+        ("file".into(), text(shelf::short(f.chosen, PATH))),
         ("state".into(), text(state)),
         ("broken".into(), Val::Flag(broken)),
         (
@@ -136,24 +201,32 @@ pub fn values(f: &Facts) -> Record {
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
         ("opens".into(), Val::Flag(f.opens)),
-        ("keys".into(), text(chosen.map_or("No shortcut is chosen".into(), |c| format!("{c} opens it")))),
+        ("opener".into(), text(f.opener.as_ref().map_or("", |o| &o.0))),
+        ("keys".into(), text(keys(f))),
+        ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
+        ("where".into(), text(place(f))),
         ("shortcuts".into(), Val::List(choices)),
     ]);
-    out.extend(tile(f.skins.iter().find(|s| s.file == f.used).and_then(|s| s.tile)));
+    out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
     out
 }
 
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use std::sync::LazyLock;
 
     static NOTHING: Asks = Asks { programs: vec![], controls: vec![], launch: false };
+
+    static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
 
     pub fn facts<'a>(skins: &'a [Found], problems: Option<&'a Problems>) -> Facts<'a> {
         Facts {
             skins,
-            used: Path::new("skins/mine/skin.toml"),
+            on: &*ON,
+            chosen: Path::new("skins/mine/skin.toml"),
+            shown: true,
+            row: None,
             problems,
             ever: false,
             stopped: None,
@@ -163,6 +236,7 @@ pub mod tests {
             answer: None,
             hidden: false,
             opens: true,
+            opener: Some(("Mine".into(), true)),
             shortcut: Some("alt+space"),
         }
     }
@@ -180,6 +254,35 @@ pub mod tests {
         assert_eq!(v["state"].show(), "1 mistake, so the built-in skin is shown");
         let all = list(&v, "mistakes");
         assert!(all[0]["text"].show().starts_with("line 2"), "{all:?}");
+    }
+
+    #[test]
+    fn the_page_says_whether_it_is_there_and_why_it_stands_where_it_does() {
+        let of = |f: Facts| {
+            let v = values(&f);
+            (v["on"].holds(), v["where"].show())
+        };
+        assert_eq!(of(facts(&[], None)), (true, "It is on.".into()));
+        assert!(!of(Facts { on: &[], ..facts(&[], None) }).0);
+        let on = ["a/skin.toml", "skins/mine/skin.toml", "b/skin.toml"].map(PathBuf::from);
+        let row = Some((Edge::Bottom, vec!["Starter".to_string(), "Dock".into()]));
+        let said = of(Facts { on: &on, row, ..facts(&[], None) }).1;
+        let wanted = "It is on, together with 2 others. Its bar at the bottom stands in row 3, because Starter and \
+                      Dock were on first.";
+        assert_eq!(said, wanted);
+        // On, and yet not there.
+        let p = reshell_skin::parse("[panel.a]\nplace = 'up'\n").unwrap_err();
+        let f = Facts { shown: false, ..facts(&[], Some(&p)) };
+        assert_eq!(values(&f)["state"].show(), "1 mistake");
+        assert!(of(f).1.contains("until its mistakes are gone"));
+    }
+
+    #[test]
+    fn the_page_says_who_has_the_shortcut() {
+        let of = |opener| values(&Facts { opener, ..facts(&[], None) })["keys"].show();
+        assert_eq!(of(Some(("Mine".into(), true))), "Alt + Space opens it");
+        assert_eq!(of(Some(("Launcher".into(), false))), "Alt + Space opens Launcher, which was on first");
+        assert_eq!(of(None), "Alt + Space opens it when it is on");
     }
 
     #[test]
@@ -213,6 +316,7 @@ pub mod tests {
             found("a/skins/worse/skin.toml", "", 3),
         ];
         let used = PathBuf::from("a/skins/quick/skin.toml");
+        let shelf = |all: &[Found], used: &Path| shelf(all, &[all[1].file.clone()], used);
         let labels = |all: &[Found]| -> Vec<String> {
             let row = |r: &Record| r.get("heading").or(r.get("label")).unwrap().show();
             shelf(all, &used).iter().map(row).collect()
@@ -226,5 +330,10 @@ pub mod tests {
         let rows = shelf(&all, &used);
         let active: Vec<_> = rows.iter().filter(|r| r.get("active").is_some_and(Val::holds)).collect();
         assert_eq!((active.len(), active[0]["says"].show()), (1, "quick".into()));
+        let switches: Vec<String> = rows.iter().filter_map(|r| Some(r.get("switch")?.show())).collect();
+        assert_eq!(
+            switches[..3],
+            ["Switch Bar on", "Switch Quick in quick off", "Switch Quick in quick-mine on"]
+        );
     }
 }

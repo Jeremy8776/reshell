@@ -145,7 +145,7 @@ fn remember(place: &Path, id: &str) {
 impl App {
     pub fn programs_found(&mut self, found: Vec<Installed>) {
         self.programs.take(found);
-        self.look_again();
+        self.look_again(|n| n.programs);
     }
 
     /// Start one from the list, if the person allows the skin to.
@@ -177,7 +177,7 @@ impl App {
         let (Some(i), Some(p)) = (image, self.programs.list.iter_mut().find(|p| p.id == id)) else { return };
         p.icon = Some(0);
         self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
-        self.look_again();
+        self.look_again(|n| n.programs);
     }
 }
 

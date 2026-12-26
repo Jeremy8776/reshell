@@ -23,6 +23,9 @@ pub enum News {
     Radios { wifi: Option<bool>, bluetooth: Option<bool> },
 }
 
+/// Who shows any of it.
+const CONCERNS: fn(&Needs) -> bool = |n| n.sound || n.brightness || n.network || n.radios;
+
 fn tell(n: News) {
     post(Event::Control(n));
 }
@@ -72,18 +75,19 @@ impl Default for Hub {
 }
 
 impl Hub {
-    fn watch(&mut self, n: Needs) {
+    /// Watch this for all skins together, and nothing else.
+    pub fn watch(&mut self, n: Needs) {
         if n.sound != self.now.sound {
             self.sound.send(sound::Todo::Watch(n.sound));
-        }
-        // Screens do not say when someone uses their own buttons, so they are asked each time a panel opens.
-        if n.brightness && !self.now.brightness {
-            self.light.send(light::Todo::Read);
         }
         if (n.network, n.radios) != (self.now.network, self.now.radios) {
             self.net.send(net::Todo::Watch { network: n.network, radios: n.radios });
         }
         self.now = n;
+    }
+    /// Screens do not say when someone uses their own buttons, so they are asked each time a panel opens.
+    fn look_at_light(&mut self) {
+        self.light.send(light::Todo::Read);
     }
 }
 
@@ -102,18 +106,22 @@ impl Desk {
 }
 
 impl App {
-    /// Watch what the open panels show, and nothing else.
+    /// What the open panels of the desk at hand show now. All desks together are watched, in `readings.rs`.
     pub fn follow_controls(&mut self) {
         // The control panel shows none of this.
-        if !self.desk.own {
-            let n = self.desk.watches();
-            if n.programs && !self.hub.now.programs {
-                self.programs.read();
-            }
-            self.hub.watch(n);
-            if n.programs {
-                self.ask_icons();
-            }
+        if self.desk.own {
+            return;
+        }
+        let n = self.desk.watches();
+        let was = std::mem::replace(&mut self.desk.watched, n);
+        if n.programs && !was.programs {
+            self.programs.read();
+        }
+        if n.brightness && !was.brightness {
+            self.hub.look_at_light();
+        }
+        if n.programs {
+            self.ask_icons();
         }
     }
 
@@ -127,7 +135,7 @@ impl App {
         }
         if c != self.data.controls {
             self.data.controls = c;
-            self.look_again();
+            self.look_again(CONCERNS);
         }
     }
 
@@ -194,7 +202,7 @@ impl App {
             }
             Order::Page(address) => self.desk.permits.start(address),
         }
-        self.look_again();
+        self.look_again(CONCERNS);
     }
 
     /// A slider that turns something on the computer was moved. `to` is from 0 to 1.

@@ -4,20 +4,21 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "\
 Reshell shows panels on the screen. A skin file decides what they are.
 
-  reshell [skin]            show a skin; without a name, the one that was chosen last
-  reshell --panel [skin]    the same with the control panel open, also when Reshell is running already
+  reshell [skins]           show these skins and no others, such as: reshell dock notes
+                            without a name, all that were on the last time
+  reshell --panel [skins]   the same with the control panel open, also when Reshell is running already
   reshell --check [skin]    look for mistakes in a skin without showing it
   reshell --restore         give the Windows taskbar back and stop hiding it
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
-The control panel changes skins, shows mistakes, hides or shows the taskbar, and quits. Click the icon
-beside the clock, or Shift and right-click a panel.";
+The control panel switches skins on and off, shows mistakes, hides or shows the taskbar, and quits. Click
+the icon beside the clock, or Shift and right-click a panel.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Todo {
     Show {
-        /// `None`: the one that was chosen last.
-        skin: Option<String>,
+        /// None: all that were on the last time.
+        skins: Vec<String>,
         /// With the control panel open.
         panel: bool,
     },
@@ -29,7 +30,7 @@ pub enum Todo {
 }
 
 pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
-    let (mut check, mut panel, mut skin) = (false, false, None);
+    let (mut check, mut panel, mut skins) = (false, false, vec![]);
     for a in args {
         match a.as_str() {
             "--check" => check = true,
@@ -38,11 +39,17 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--restore" => return Ok(Todo::Restore),
             "--guard" => return Ok(Todo::Guard),
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),
-            _ if skin.is_some() => return Err("Name only one skin".into()),
-            _ => skin = Some(a),
+            _ => skins.push(a),
         }
     }
-    Ok(if check { Todo::Check(skin.unwrap_or_else(|| "starter".into())) } else { Todo::Show { skin, panel } })
+    if !check {
+        return Ok(Todo::Show { skins, panel });
+    }
+    match &skins[..] {
+        [] => Ok(Todo::Check("starter".into())),
+        [one] => Ok(Todo::Check(one.clone())),
+        _ => Err("--check looks at one skin at a time".into()),
+    }
 }
 
 /// The folders called `skins`, the nearest first.
@@ -77,13 +84,17 @@ mod tests {
 
     #[test]
     fn arguments() {
-        assert_eq!(p(""), Ok(Todo::Show { skin: None, panel: false }));
-        assert_eq!(p("--panel"), Ok(Todo::Show { skin: None, panel: true }));
-        assert_eq!(p("mine"), Ok(Todo::Show { skin: Some("mine".into()), panel: false }));
+        let show = |all: &[&str], panel| {
+            Ok(Todo::Show { skins: all.iter().map(|s| s.to_string()).collect(), panel })
+        };
+        assert_eq!(p(""), show(&[], false));
+        assert_eq!(p("--panel"), show(&[], true));
+        assert_eq!(p("mine"), show(&["mine"], false));
+        assert_eq!(p("dock --panel notes"), show(&["dock", "notes"], true));
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
-        assert!(p("--hide-taskbar").is_err() && p("a b").is_err());
+        assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());
     }
 
     #[test]

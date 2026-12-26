@@ -8,8 +8,9 @@ const NAME: &str = "settings.toml";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub hide_taskbar: bool,
-    /// The skin file that was chosen last. `None`: the starter skin.
-    pub skin: Option<PathBuf>,
+    /// The files of the skins that are on, in the order in which they were switched on. `None`: nobody has said
+    /// anything yet, so the starter skin. An empty list means that all were switched off.
+    pub skins: Option<Vec<PathBuf>>,
     /// The keys that open a panel of the skin, by their name in `shortcut.rs`.
     pub shortcut: Option<String>,
 }
@@ -47,7 +48,17 @@ impl Settings {
                 "hide_taskbar" => {
                     out.hide_taskbar = value.as_bool().ok_or("hide_taskbar must be true or false")?;
                 }
-                "skin" => out.skin = Some(value.as_str().ok_or("skin must be the path of a file")?.into()),
+                "skins" => {
+                    let wrong = "skins must be a list of paths, such as [\"C:/skins/dock/skin.toml\"]";
+                    let all = value.as_array().ok_or(wrong)?.iter();
+                    let all = all.map(|v| v.get_ref().as_str().map(PathBuf::from));
+                    out.skins = Some(all.collect::<Option<_>>().ok_or(wrong)?);
+                }
+                // From the time when only one could be on. The next change writes a list.
+                "skin" => {
+                    let one = value.as_str().ok_or("skin must be the path of a file")?;
+                    out.skins.get_or_insert(vec![one.into()]);
+                }
                 "shortcut" => {
                     let all = || shortcut::ALL.iter().map(|s| s.0);
                     let known = value.as_str().filter(|v| all().any(|a| a == *v));
@@ -69,9 +80,11 @@ impl Settings {
              hide_taskbar = {}\n",
             self.hide_taskbar
         );
-        if let Some(s) = &self.skin {
-            text += "\n# The skin file to show when Reshell starts without the name of one.\n";
-            text += &format!("skin = {}\n", quoted(&s.display().to_string()));
+        if let Some(all) = &self.skins {
+            text += "\n# The skins that are on, by their files. The first has the first right to an edge and the shortcut.\n";
+            let lines = all.iter().map(|s| format!("    {},\n", quoted(&s.display().to_string())));
+            let lines = lines.collect::<String>();
+            text += &if all.is_empty() { "skins = []\n".into() } else { format!("skins = [\n{lines}]\n") };
         }
         if let Some(s) = &self.shortcut {
             text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher.\n";
@@ -93,11 +106,11 @@ mod tests {
     fn hiding_is_off_unless_it_is_switched_on() {
         let folder = std::env::temp_dir().join(format!("reshell-settings-{}", std::process::id()));
         assert_eq!(Settings::read(&folder), Ok(Settings::default()));
-        assert_eq!(Settings::parse(""), Ok(Settings { hide_taskbar: false, skin: None, shortcut: None }));
-        for hide_taskbar in [true, false] {
-            let skin = hide_taskbar.then(|| PathBuf::from(r"E:\it's\\new\skin.toml"));
+        assert_eq!(Settings::parse(""), Ok(Settings { hide_taskbar: false, skins: None, shortcut: None }));
+        let two = [r"E:\it's\\new\skin.toml", "b/\"quoted\"/skin.toml"].map(PathBuf::from).to_vec();
+        for (hide_taskbar, skins) in [(true, Some(two)), (false, Some(vec![])), (false, None)] {
             let shortcut = hide_taskbar.then(|| "alt+space".to_string());
-            let s = Settings { hide_taskbar, skin, shortcut };
+            let s = Settings { hide_taskbar, skins, shortcut };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
         }
@@ -105,10 +118,22 @@ mod tests {
     }
 
     #[test]
+    fn a_file_with_one_skin_from_before_still_counts() {
+        let of = |text| Settings::parse(text).unwrap().skins.unwrap();
+        assert_eq!(of("skin = 'a/skin.toml'"), [PathBuf::from("a/skin.toml")]);
+        // A list is newer, wherever it stands.
+        for text in ["skin = 'a'\nskins = ['b', 'c']", "skins = ['b', 'c']\nskin = 'a'"] {
+            assert_eq!(of(text), [PathBuf::from("b"), PathBuf::from("c")]);
+        }
+    }
+
+    #[test]
     fn mistakes_are_reported() {
         for (text, part) in [
             ("hide_taskbar = 1", "true or false"),
             ("skin = 1", "path"),
+            ("skins = 'a'", "list"),
+            ("skins = ['a', 1]", "list"),
             ("shortcut = 'win'", "alt+space"),
             ("hide = true", "hide"),
             ("x", ""),

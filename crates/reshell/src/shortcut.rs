@@ -1,7 +1,8 @@
-//! One shortcut that opens a panel of the skin, such as a launcher. It is off until the person chooses one in
+//! One shortcut that opens a panel of a skin, such as a launcher. It is off until the person chooses one in
 //! the settings in the control panel, from a short list. It is registered with Windows in the ordinary way: no hook, and only
 //! these keys come here. A skin can only say which of its panels answers.
 use crate::app::App;
+use crate::desk::Seat;
 use crate::hand::cursor;
 use reshell_skin::{Action, Record, Skin, Switch, Who};
 use windows::Win32::Foundation::HWND;
@@ -46,9 +47,14 @@ pub fn panel(skin: &Skin) -> Option<usize> {
 }
 
 impl App {
-    /// Have the chosen shortcut only while the skin has a use for it.
+    /// The skin that answers to the shortcut. When several have a panel for it, the one that was on first does.
+    pub fn answers(&self) -> Option<Seat> {
+        self.seat(|d| d.shown && !d.own && panel(d.live.skin()).is_some())
+    }
+
+    /// Have the chosen shortcut only while a skin has a use for it.
     pub fn follow_shortcut(&mut self) -> Result<(), String> {
-        let wanted = panel(self.desk.live.skin()).and(self.chosen.clone());
+        let wanted = self.answers().and(self.chosen.clone());
         self.shortcut.set(self.control.0, wanted.as_deref())
     }
 
@@ -66,7 +72,14 @@ impl App {
     }
 
     /// The shortcut was pressed.
-    pub fn shortcut_pressed(&mut self) {
+    pub fn shortcut_pressed(&mut self) -> windows::core::Result<()> {
+        let Some(seat) = self.answers() else { return Ok(()) };
+        self.at(seat, |a| {
+            a.answer_shortcut();
+            Ok(())
+        })
+    }
+    fn answer_shortcut(&mut self) {
         let Some(p) = panel(self.desk.live.skin()) else { return };
         let (x, y) = cursor();
         let here = self.screens.iter().find(|s| s.holds(x, y)).or(self.screens.first());

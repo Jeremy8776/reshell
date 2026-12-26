@@ -90,7 +90,11 @@ impl Stage<'_> {
         let anchor = self.anchor(&place, others);
         let mouse = self.session.home.get(&def.name).map_or(self.session.mouse, |h| h.1);
         let spot = |place: &Place, size: (f32, f32)| {
-            place::spot(place, size, margin, area.size, anchor.as_ref(), mouse)
+            let at = place::spot(place, size, margin, area.size, anchor.as_ref(), mouse);
+            match place {
+                Place::Edge(e) => place::inward(*e, at, size, area.size, self.session.taken_at(area.id, *e)),
+                _ => at,
+            }
         };
         let mut at = spot(&place, open_size);
         if self.session.hover.as_ref().is_some_and(|h| within(h, &root.key)) {

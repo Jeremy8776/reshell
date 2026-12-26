@@ -28,7 +28,7 @@ fn the_examples_are_valid() {
     assert!(s.panels[0].reserve);
     assert_eq!(
         s.needs(),
-        Needs { clock: Some(ClockStep::Minute), cpu: true, memory: true, ..Default::default() }
+        Needs { clock: Some(ClockStep::Minute), cpu: true, memory: true, apps: true, ..Default::default() }
     );
     let s = parse(BUBBLE).unwrap_or_else(|e| panic!("{e}"));
     assert!(!s.panels[s.panel("today").unwrap()].open);
@@ -37,6 +37,7 @@ fn the_examples_are_valid() {
     assert_eq!(ball.throw, Some(Throw { friction: 1.6, bounce: 0.7 }));
     assert_eq!((ball.layer, ball.script.as_deref()), (Layer::Desktop, Some("toss.luau")));
     assert_eq!(s.needs(), Needs::default());
+    assert!(parse(NOTES).unwrap().needs() == Needs::default(), "open windows are no news for it");
     for t in [DOCK, NOTES] {
         parse(t).unwrap_or_else(|e| panic!("{e}"));
     }

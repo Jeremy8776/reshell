@@ -136,15 +136,10 @@ pub fn cover_window() -> Result<Window> {
     create(COVER, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
 }
 
-pub fn place(w: &Window, layer: Layer, x: i32, y: i32, wide: i32, high: i32) -> Result<()> {
-    // Among other windows its place in the pile is up to the person.
-    let (after, keep) = match layer {
-        Layer::Top => (HWND_TOPMOST, SET_WINDOW_POS_FLAGS(0)),
-        Layer::Normal => (HWND_TOP, SWP_NOZORDER),
-        Layer::Desktop => (HWND_BOTTOM, SET_WINDOW_POS_FLAGS(0)),
-    };
-    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | keep;
-    unsafe { SetWindowPos(w.0, Some(after), x, y, wide, high, flags) }
+/// Its place in the pile stays: moving a panel must not bring it above those of other skins.
+pub fn place(w: &Window, x: i32, y: i32, wide: i32, high: i32) -> Result<()> {
+    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
+    unsafe { SetWindowPos(w.0, None, x, y, wide, high, flags) }
 }
 
 /// To the top of its layer, without a new place. On the desktop that is below all other windows.
@@ -171,7 +166,7 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
         TRAY_NEWS if lp.0 as u32 == WM_LBUTTONUP => post(Event::Icon),
         PANEL_WANTED => post(Event::Icon),
-        TRAY_NEWS if lp.0 as u32 == WM_RBUTTONUP => post(Event::Menu),
+        TRAY_NEWS if lp.0 as u32 == WM_RBUTTONUP => post(Event::Menu(None)),
         // Raw mouse input, only while a panel wants to know about clicks beside it.
         WM_INPUT => {
             if clicks::pressed(lp) {

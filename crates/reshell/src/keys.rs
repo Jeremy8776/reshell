@@ -5,7 +5,7 @@
 //! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel.
 use crate::app::App;
 use crate::view::View;
-use reshell_skin::{Action, Kind, Name, Node, Record, Role, Scene, Switch, Who, within};
+use reshell_skin::{Action, Kind, Layer, Name, Node, Record, Role, Scene, Switch, Who, within};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
@@ -64,16 +64,69 @@ impl App {
         if !self.wants_keys(v) || in_front(v) {
             return;
         }
-        let front = unsafe { GetForegroundWindow() };
-        if !self.desks().flat_map(|d| &d.views).any(in_front) {
-            self.desk.typing.before = (!front.is_invalid()).then_some(front.0 as isize);
+        self.keep_before();
+        self.front(view);
+    }
+
+    /// Remember which window has the keyboard, to give it back later. When it is one of another skin, that has
+    /// remembered one itself, and this is the one that counts: the keyboard goes back to the person's program.
+    pub fn keep_before(&mut self) {
+        let front = unsafe { GetForegroundWindow() }.0 as isize;
+        if self.desk.has(front) {
+            return;
         }
+        let other = self.desks_mut().find(|d| d.has(front));
+        let before = match other {
+            Some(d) => d.typing.before.take(),
+            None => (front != 0).then_some(front),
+        };
+        self.desk.typing.before = before;
+    }
+
+    /// Give the keyboard to this panel.
+    pub fn front(&mut self, view: usize) {
         let v = &self.desk.views[view];
         unsafe {
             let _ = SetForegroundWindow(v.input().0);
             let _ = SetFocus(Some(v.input().0));
         }
         v.settle_down();
+        self.pile |= v.layer() == Layer::Desktop;
+    }
+
+    /// A panel of this skin is in use. When another skin was used last, this one comes above it, as far as the
+    /// layers allow. Within a skin nothing changes places.
+    pub fn come_up(&mut self, view: usize) {
+        let newest = self.skins().all(|d| d.used <= self.desk.used);
+        if self.desk.own || newest {
+            return;
+        }
+        self.uses += 1;
+        self.desk.used = self.uses;
+        match self.desk.views[view].layer() {
+            Layer::Desktop => self.pile = true,
+            Layer::Normal => self.desk.views[view].raise(),
+            Layer::Top => {
+                let mut its: Vec<&View> =
+                    self.desk.views.iter().filter(|v| v.layer() == Layer::Top).collect();
+                its.sort_by_key(|v| v.since);
+                its.iter().for_each(|v| v.raise());
+            }
+        }
+        self.risen = true;
+    }
+
+    /// Put the panels on the desktop in order, below all other windows: the skin used last on top of the others.
+    pub fn pile_up(&mut self) {
+        if !std::mem::take(&mut self.pile) {
+            return;
+        }
+        let mut all: Vec<(u64, &View)> =
+            self.skins().flat_map(|d| d.views.iter().map(|v| (d.used, v))).collect();
+        all.retain(|(_, v)| v.layer() == Layer::Desktop && v.shown());
+        all.sort_by_key(|(used, v)| std::cmp::Reverse((*used, v.since)));
+        // Each goes below everything that is there, so the last one ends at the bottom.
+        all.iter().for_each(|(_, v)| v.settle_down());
     }
 
     /// A panel that takes the keyboard is in use, so nobody else gets it yet.

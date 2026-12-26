@@ -85,8 +85,9 @@ pub enum Event {
     },
     /// A mouse button went down somewhere on the desktop. Only heard while a panel wants to know.
     ClickAnywhere,
-    /// Reshell's own menu is wanted: Shift and right click, or a right click on our icon.
-    Menu,
+    /// Reshell's own menu is wanted: Shift and right click on a panel, which has this input window, or a right
+    /// click on our icon.
+    Menu(Option<isize>),
     /// Our icon in the notification area was clicked.
     Icon,
     Timer(usize),

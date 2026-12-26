@@ -1,18 +1,22 @@
 //! One skin with everything that is going on in it: its panels on the screens, what is open, what the mouse
-//! holds, what is typed, and its scripts. There are two at most: the desk of the person's skin, and the one
-//! of the control panel, whose skin is part of the program.
+//! holds, what is typed, its scripts, and who watches its files. Each skin that is on has a desk, and so has the
+//! control panel, whose skin is part of the program. `skins.rs` says which there are.
 //!
-//! The methods of [`App`] work on the desk at hand, `self.desk`. [`App::aside`] puts the control panel there
-//! for a moment. So both are drawn, clicked and typed in by the same code, and neither can reach the other.
+//! The methods of [`App`] work on the desk at hand, `self.desk`. That is the one of the chosen skin, which the
+//! control panel is about. [`App::at`] puts another one there for a moment, and the chosen one waits in its place.
+//! So all are drawn, clicked and typed in by the same code, none can reach another, and a list of all desks is
+//! complete at any time.
 use crate::act::Clock;
-use crate::app::{App, OWN_WAKE, WAKE};
+use crate::app::{App, FIRST_WAKE, OWN_WAKE};
 use crate::draw::Images;
+use crate::edges::Row;
 use crate::hand::Hold;
 use crate::notice::{Message, Notice};
 use crate::permit::Permits;
 use crate::scripts::Scripts;
 use crate::typing::Typing;
 use crate::view::View;
+use crate::watch::Watch;
 use reshell_skin::{LiveSkin, Needs, Session, Skin};
 use std::path::PathBuf;
 use windows::core::Result;
@@ -20,13 +24,24 @@ use windows::core::Result;
 pub struct Desk {
     /// The desk of the control panel. The program answers in place of a script.
     pub own: bool,
+    /// Tells desks apart. A skin gets the next number when it is switched on, so this is also their order.
+    pub number: usize,
     pub file: PathBuf,
     /// How messages name the file.
     pub file_name: String,
     pub live: LiveSkin,
+    /// Its files have been read.
+    pub read: bool,
     /// A version of the file has been accepted.
     pub ever: bool,
+    /// The person has switched it on. The chosen skin may be off: then only its files are read.
+    pub on: bool,
+    /// Its panels are there. One that is on and has never worked has none.
+    pub shown: bool,
+    pub watch: Option<Watch>,
     pub notice: Option<(Message, Notice)>,
+    /// The message may have to be another one.
+    pub untold: bool,
     pub views: Vec<View>,
     /// What is going on in the skin.
     pub session: Session,
@@ -42,42 +57,79 @@ pub struct Desk {
     pub starting: bool,
     /// The same content has to be painted again.
     pub repaint: bool,
+    /// All that the skin and its scripts want to know about the system.
+    pub needs: Needs,
+    /// The part of it that open panels show and somebody has to watch.
+    pub watched: Needs,
+    /// An open panel wants to hear about clicks beside it.
+    pub listens: bool,
+    /// Its bars, in the size they have at rest, and whether that is still right.
+    pub rows: Vec<Row>,
+    pub measured: bool,
+    /// Higher than that of every desk whose panels were used or came up before.
+    pub used: u64,
 }
 
 impl Desk {
-    /// `file` is the skin file, `first` what is shown until it has been read.
-    pub fn new(file: PathBuf, first: Skin) -> Desk {
+    /// `file` is the skin file, `first` what is there until it has been read.
+    pub fn new(file: PathBuf, first: Skin, number: usize) -> Desk {
         let folder = file.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy() + "/");
         let name = file.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         let file_name = format!("{}{name}", folder.unwrap_or_default());
-        let mut session = Session::default();
-        session.adopt(&first);
         let place = file.parent().map(PathBuf::from).unwrap_or_default();
-        Desk {
+        let mut desk = Desk {
             own: false,
+            number,
             permits: Permits::new(&place),
             scripts: Scripts::default(),
             images: Images::new(place),
             file,
             file_name,
             live: LiveSkin::new(first),
+            read: false,
             ever: false,
+            on: false,
+            shown: false,
+            watch: None,
             notice: None,
+            untold: false,
             views: vec![],
-            session,
+            session: Session::default(),
             hold: Hold::default(),
             typing: Typing::default(),
             clock: Clock::default(),
-            // Nothing is shown before the file has been read.
             changed: false,
-            starting: true,
+            starting: false,
             repaint: false,
-        }
+            needs: Needs::default(),
+            watched: Needs::default(),
+            listens: false,
+            rows: vec![],
+            measured: false,
+            used: 0,
+        };
+        desk.session.adopt(desk.live.skin());
+        desk.look_up_needs();
+        desk
+    }
+
+    /// Take everything off the screens, and forget what was going on. The skin itself stays known.
+    pub fn clear(&mut self) {
+        self.shown = false;
+        self.views.clear();
+        (self.notice, self.untold) = (None, true);
+        self.session = Session::default();
+        self.session.adopt(self.live.skin());
+        (self.hold, self.typing, self.clock) = Default::default();
+        self.scripts = Scripts::default();
+        (self.changed, self.starting, self.repaint) = (false, false, false);
+        (self.watched, self.listens) = (Needs::default(), false);
+        (self.rows, self.measured) = (vec![], false);
     }
 
     /// Something of it can be seen.
     pub fn visible(&self) -> bool {
-        self.starting || self.views.iter().any(|v| v.shown() && !v.covered())
+        self.shown && (self.starting || self.views.iter().any(|v| v.shown() && !v.covered()))
     }
 
     /// Whether this input window is one of its own.
@@ -85,50 +137,105 @@ impl Desk {
         self.hold.keeps(window) || self.views.iter().any(|v| v.is_input(window))
     }
 
-    /// All that the skin and its scripts want to know about the system.
-    pub fn needs(&self) -> Needs {
-        let mut n = self.live.skin().needs();
-        self.live.scripts().values().for_each(|s| n.add(reshell_script::needs(s)));
-        n
+    /// After each change of the skin.
+    pub fn look_up_needs(&mut self) {
+        self.needs = self.live.skin().needs();
+        self.live.scripts().values().for_each(|s| self.needs.add(reshell_script::needs(s)));
     }
 
     /// The timer for everything in it that waits.
     pub fn timer(&self) -> usize {
-        if self.own { OWN_WAKE } else { WAKE }
+        if self.own { OWN_WAKE } else { FIRST_WAKE + self.number }
     }
 }
 
+/// Where a desk is kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seat {
+    Chosen,
+    /// Another skin that is on.
+    Rest(usize),
+    Panel,
+}
+
 impl App {
+    /// All of them, wherever they are at the moment.
     pub fn desks(&self) -> impl Iterator<Item = &Desk> {
-        std::iter::once(&self.desk).chain(self.panel.as_deref())
+        std::iter::once(&self.desk).chain(&self.rest).chain(self.panel.as_deref())
+    }
+    pub fn desks_mut(&mut self) -> impl Iterator<Item = &mut Desk> {
+        std::iter::once(&mut self.desk).chain(&mut self.rest).chain(self.panel.as_deref_mut())
+    }
+    /// Those of skins.
+    pub fn skins(&self) -> impl Iterator<Item = &Desk> {
+        self.desks().filter(|d| !d.own)
     }
 
-    /// Both desks may show something that is different now.
-    pub fn look_again(&mut self) {
-        self.desk.changed = true;
-        self.panel.iter_mut().for_each(|p| p.changed = true);
+    /// The seats of the skins, in the order in which these were switched on.
+    pub fn seats(&self) -> Vec<Seat> {
+        let mut all: Vec<Seat> =
+            std::iter::once(Seat::Chosen).chain((0..self.rest.len()).map(Seat::Rest)).collect();
+        all.sort_by_key(|s| self.desk_at(*s).map(|d| d.number));
+        all
+    }
+    pub fn desk_at(&self, s: Seat) -> Option<&Desk> {
+        match s {
+            Seat::Chosen => Some(&self.desk),
+            Seat::Rest(i) => self.rest.get(i),
+            Seat::Panel => self.panel.as_deref(),
+        }
+    }
+    pub fn seat(&self, is: impl Fn(&Desk) -> bool) -> Option<Seat> {
+        let all = self.seats().into_iter().chain([Seat::Panel]);
+        all.into_iter().find(|s| self.desk_at(*s).is_some_and(&is))
+    }
+
+    fn swap(&mut self, s: Seat) {
+        let other = match s {
+            Seat::Chosen => None,
+            Seat::Rest(i) => self.rest.get_mut(i),
+            Seat::Panel => self.panel.as_deref_mut(),
+        };
+        if let Some(d) = other {
+            std::mem::swap(&mut self.desk, d);
+        }
+    }
+
+    /// Do this for the desk in that seat. It must not ask for yet another one.
+    pub fn at(&mut self, s: Seat, f: impl FnOnce(&mut App) -> Result<()>) -> Result<()> {
+        debug_assert!(!self.away);
+        if self.away || self.desk_at(s).is_none() {
+            return Ok(());
+        }
+        self.swap(s);
+        self.away = s != Seat::Chosen;
+        let done = f(self);
+        self.away = false;
+        self.swap(s);
+        done
     }
 
     /// Do this for the control panel, if there is one.
     pub fn aside(&mut self, f: impl FnOnce(&mut App) -> Result<()>) -> Result<()> {
-        let Some(mut other) = self.panel.take() else { return Ok(()) };
-        std::mem::swap(&mut self.desk, &mut other);
-        // For as long as this lasts, `panel` is empty.
-        let done = f(self);
-        std::mem::swap(&mut self.desk, &mut other);
-        self.panel = Some(other);
-        done
+        self.at(Seat::Panel, f)
     }
 
-    /// Do this for the desk that the window belongs to.
+    /// Do this for the desk that the window belongs to. The window may be gone by now.
     pub fn at_window(&mut self, window: isize, f: impl FnOnce(&mut App) -> Result<()>) -> Result<()> {
-        if self.panel.as_ref().is_some_and(|p| p.has(window)) { self.aside(f) } else { f(self) }
+        match self.seat(|d| d.has(window)) {
+            Some(s) => self.at(s, f),
+            None => Ok(()),
+        }
     }
 
-    /// Do this for the one and then for the other.
-    pub fn at_each(&mut self, f: impl Fn(&mut App) -> Result<()>) -> Result<()> {
-        f(self)?;
-        self.aside(f)
+    /// Do this for each skin, one after the other.
+    pub fn at_skins(&mut self, f: impl Fn(&mut App) -> Result<()>) -> Result<()> {
+        self.seats().into_iter().try_for_each(|s| self.at(s, &f))
+    }
+
+    /// Something is different now. It concerns the desks with these needs.
+    pub fn look_again(&mut self, concerns: impl Fn(&Needs) -> bool) {
+        self.desks_mut().filter(|d| concerns(&d.needs)).for_each(|d| d.changed = true);
     }
 
     /// Letters are measured and painted in the font of the desk at hand. Changing it forgets all sizes, so

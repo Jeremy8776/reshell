@@ -109,13 +109,18 @@ fn skins(n: usize) -> Vec<super::shelf::Found> {
 /// A skin that wants a lot.
 fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let about = "Something about it that is so long that it needs more than one line on the page.";
-    Facts { ever: true, asks: &ASKS, about, ..facts(skins, None) }
+    let names =
+        ["The same very long name", "Another long name of a skin", "A third"].map(String::from).to_vec();
+    let opener = Some((names[1].clone(), false));
+    Facts { ever: true, asks: &ASKS, about, row: Some((Edge::Bottom, names)), opener, ..facts(skins, None) }
 }
 
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
-    let skin = ["to_settings", "close", "look", "copy", "refuse", "allow", "keys_change", "edit", "folder"];
+    let skin =
+        ["to_settings", "close", "screen_switch", "look", "copy", "refuse", "allow", "keys_change", "edit"];
+    let skin: Vec<&str> = skin.into_iter().chain(["folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["choice"; 5]).chain(["taskbar", "quit"]);
     let settings: Vec<&str> = settings.collect();
@@ -126,20 +131,24 @@ fn each_page_has_what_belongs_to_it() {
     for way in ["to_settings", "keys_change"] {
         let mut p = Page::new(&full(&all), LARGE);
         p.click(way);
-        assert_eq!(p.stops()[1..], settings, "{way}");
+        // In the list, a skin has two things to use: its page and its switch.
+        assert_eq!(p.stops()[..2], ["skin", "switch"]);
+        assert_eq!(p.stops()[2..], settings, "{way}");
+        p.click("switch");
+        assert_eq!(p.stops()[2..], settings, "switching leads nowhere");
         p.click("skin");
-        assert_eq!(p.stops()[1..], skin, "{way}");
+        assert_eq!(p.stops()[2..], skin, "{way}");
     }
 }
 
 #[test]
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops(), ["to_settings", "close", "look", "copy", "edit", "folder"]);
+    assert_eq!(p.stops(), ["to_settings", "close", "screen_switch", "look", "copy", "edit", "folder"]);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);
-    assert_eq!(p.stops(), ["to_settings", "close", "edit", "folder", "look", "copy"]);
+    assert_eq!(p.stops(), ["to_settings", "close", "edit", "folder", "screen_switch", "look", "copy"]);
 }
 
 #[test]

@@ -97,7 +97,8 @@ impl App {
     }
 
     /// A button went down somewhere. Panels that want to know hear about it, unless it was on them or on
-    /// something whose own click is about them: that would open again what this closes.
+    /// something whose own click is about them: that would open again what this closes. A panel of another skin
+    /// is somewhere else.
     pub fn click_anywhere(&mut self) {
         let mut p = POINT::default();
         let _ = unsafe { GetCursorPos(&mut p) };
@@ -115,7 +116,7 @@ impl App {
     /// Tell the open panels that something else is in use now.
     pub fn outside(&mut self, hit: Option<&str>, about: &[Action]) {
         // Whoever changes a panel in the editor wants to see it, and has to click beside it.
-        if self.editor.is_some() {
+        if self.editor.is_some() && !self.away {
             return;
         }
         let skin = self.desk.live.skin();
@@ -141,10 +142,7 @@ impl App {
         let skin = self.desk.live.skin();
         let open = |p: usize| self.desk.session.is_open(skin, p);
         let outside = |v: &crate::view::View| skin.panels[v.panel].on.get(Trigger::ClickOutside).is_some();
-        let listen = self.desk.views.iter().any(|v| open(v.panel) && outside(v));
-        if !self.desk.own {
-            self.clicks.listen(listen, &self.control);
-        }
+        self.desk.listens = self.desk.views.iter().any(|v| open(v.panel) && outside(v));
         if skin.ons().all(|o| o.timer.is_none() && o.change.is_none()) {
             self.desk.clock.timers.clear();
             self.desk.clock.values.clear();

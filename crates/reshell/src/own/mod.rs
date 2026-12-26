@@ -1,9 +1,9 @@
-//! The control panel: Reshell's own window. It has a list of the skins, a page about the one in use (its look,
-//! what it may do, its file and its mistakes), a page with Reshell's own settings (shortcut, Windows taskbar,
-//! quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
+//! The control panel: Reshell's own window. It has a list of the skins with a switch for each, a page about the
+//! chosen one (whether it is there, its look, what it may do, its file and its mistakes), a page with Reshell's
+//! own settings (shortcut, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
 //! there is one way of drawing. `facts.rs` says what is on the pages, `shelf.rs` finds the skins.
 //!
-//! It has a desk of its own, which knows nothing of the skin in use and works when that one is broken. Its
+//! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
 pub mod editor;
@@ -16,11 +16,12 @@ mod shelf;
 
 use crate::app::App;
 use crate::desk::Desk;
+use crate::edges;
 use crate::menu;
 use crate::shortcut;
 use facts::{Facts, values};
 use reshell_skin::{Action, Record, Role, Size, Skin, Switch, Who};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::core::Result;
 
 const SKIN: &str = concat!(
@@ -47,8 +48,8 @@ impl App {
                 }
             };
             // The name is only for messages. There is no such file.
-            let mut desk = Desk::new(PathBuf::from("control panel"), skin);
-            (desk.own, desk.ever, desk.starting) = (true, true, false);
+            let mut desk = Desk::new(PathBuf::from("control panel"), skin, 0);
+            (desk.own, desk.ever, desk.shown) = (true, true, true);
             desk.typing.had = Some(vec![]);
             self.panel = Some(Box::new(desk));
         }
@@ -83,11 +84,25 @@ impl App {
     /// Tell the control panel how things are.
     fn show_facts(&mut self) {
         self.news_for_panel = false;
-        let Some(p) = &mut self.panel else { return };
+        if self.panel.is_none() {
+            return;
+        }
+        let on = self.switched_on();
+        let skins = shelf::list(&mut self.places, &self.desk.file, &on);
+        let name = |d: &Desk| d.live.skin().name.clone();
+        let there: Vec<&Desk> = self.seats().into_iter().filter_map(|s| self.desk_at(s)).collect();
+        let there: Vec<&Desk> = there.into_iter().filter(|d| d.shown).collect();
+        let mine = there.iter().position(|d| d.number == self.desk.number);
+        let row = mine.and_then(|i| edges::row_of(&self.rows(), i));
+        let row = row.map(|(edge, before)| (edge, before.into_iter().map(|i| name(there[i])).collect()));
+        let opener = self.answers().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
         let facts = Facts {
-            skins: &shelf::list(&mut self.places, &self.desk.file),
-            used: &self.desk.file,
+            skins: &skins,
+            on: &on,
+            chosen: &self.desk.file,
+            shown: self.desk.shown,
+            row,
             problems: self.desk.live.problems(),
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
@@ -97,9 +112,12 @@ impl App {
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             hidden: self.takeover.on(),
             opens: shortcut::panel(skin).is_some(),
+            opener: opener.map(|d| (name(d), d.number == self.desk.number)),
             shortcut: self.chosen.as_deref(),
         };
-        p.session.my.extend(values(&facts));
+        let values = values(&facts);
+        let Some(p) = &mut self.panel else { return };
+        p.session.my.extend(values);
         p.changed = true;
     }
 
@@ -130,12 +148,12 @@ impl App {
             self.end_editor();
             (self.panel, self.listed) = (None, None);
             self.stop(crate::app::OWN_WAKE);
-            self.start_readings();
+            self.forget_skin_that_is_off();
         }
         Ok(())
     }
 
-    /// The skin in use has to be in sight in the list, after opening and after it was copied.
+    /// The chosen skin has to be in sight in the list, after opening and after it was copied.
     fn reveal_used(&mut self) -> Result<()> {
         if self.listed.as_ref() == Some(&self.desk.file) || self.editor.is_some() {
             return Ok(());
@@ -190,9 +208,15 @@ impl App {
                 if let Some(p) = &mut self.panel {
                     p.session.scrolls.retain(|k, _| !k.ends_with("/page_body"));
                 }
-                if let Some(file) = self.entry_id(who).map(PathBuf::from).filter(|f| *f != self.desk.file) {
-                    return Ok(self.change_skin(file));
+                if let Some(file) = self.entry_id(who) {
+                    self.choose_skin(Path::new(&file));
                 }
+            }
+            "switch" => {
+                // From the list, or from the page of the chosen one.
+                let file = self.entry_id(who).map_or(self.desk.file.clone(), PathBuf::from);
+                let on = self.switched_on().contains(&file);
+                return Ok(self.switch_skin(&file, !on));
             }
             "shortcut" => {
                 let id = self.entry_id(who).unwrap_or_default();
@@ -216,7 +240,8 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 8] = ["pick", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
+    const ORDERS: [&str; 9] =
+        ["pick", "switch", "shortcut", "edit", "folder", "allow", "refuse", "taskbar", "quit"];
 
     #[test]
     fn its_skin_works_and_every_button_has_an_answer() {

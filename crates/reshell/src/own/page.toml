@@ -1,4 +1,4 @@
-# ---- The page about the skin in use. This file goes on where panel.toml ends. ----
+# ---- The page about the chosen skin. This file goes on where panel.toml ends. ----
 # A page is a head that stays and a body that scrolls. The body has rows: what it is about on the left, and on the
 # right how it is and what can be done.
 
@@ -66,7 +66,7 @@ text_align = "left"
 
 [part.page_about]
 text = "{my.about}"
-width = 400
+width = 380
 align = "left"
 text_align = "left"
 wrap = true
@@ -81,8 +81,8 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["look_part", "asks_part", "keys_part", "file_part"]
-when."my.broken" = { content = ["problem_part", "file_part", "look_part", "asks_part", "keys_part"] }
+content = ["screen_part", "look_part", "asks_part", "keys_part", "file_part"]
+when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "look_part", "asks_part", "keys_part"] }
 
 [part.rule]
 type = "shape"
@@ -131,6 +131,58 @@ text = "Change it in the file and save. The screen follows at once."
 align = "left"
 text_align = "left"
 color = "quiet"
+
+# Whether it is there, and why it may stand elsewhere than its file says.
+
+[part.screen_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "screen_row"]
+
+[part.screen_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["screen_label", "screen_side"]
+
+[part.screen_label]
+text = "On screen"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.screen_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["screen_text", "screen_switch"]
+
+[part.screen_text]
+text = "{my.where}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.screen_switch]
+text = "Switch it on"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run switch"
+when.hover = { background = "#a9c8fb" }
+when."my.on" = { text = "Switch it off", background = "raised", color = "ink", text_weight = 400 }
+when."my.on and hover" = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
 
 # What most people come for: another look.
 
@@ -298,6 +350,7 @@ content = ["keys_label", "keys_side"]
 [part.keys_label]
 text = "Shortcut"
 width = 88
+align = "top"
 text_align = "left"
 color = "quiet"
 
@@ -306,20 +359,18 @@ type = "column"
 width = "fill"
 align = "top"
 gap = 10
-content = ["keys_line"]
-
-[part.keys_line]
-type = "row"
-align = "left"
-gap = 12
 content = ["keys_text", "keys_change"]
 
 [part.keys_text]
 text = "{my.keys}"
+width = "fill"
+text_align = "left"
+wrap = true
 
 [part.keys_change]
 text = "Choose..."
 label = "Choose the shortcut, in the settings"
+align = "left"
 padding = [8, 13]
 radius = 9
 background = "raised"

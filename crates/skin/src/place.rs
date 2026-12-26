@@ -61,6 +61,18 @@ pub fn spot(
     }
 }
 
+/// The same for a panel at an edge that other skins have taken some of: it stands further in by this much, as
+/// far as the screen goes.
+pub fn inward(edge: Edge, at: (f32, f32), size: (f32, f32), area: (f32, f32), taken: f32) -> (f32, f32) {
+    let (right, bottom) = ((area.0 - size.0).max(0.0), (area.1 - size.1).max(0.0));
+    match edge {
+        Edge::Top => (at.0, (at.1 + taken).min(bottom)),
+        Edge::Left => ((at.0 + taken).min(right), at.1),
+        Edge::Bottom => (at.0, (at.1 - taken).max(0.0)),
+        Edge::Right => ((at.0 - taken).max(0.0), at.1),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -79,6 +91,18 @@ mod tests {
         assert_eq!(at(Place::Spot(1.0, 0.0)), (790.0, 10.0));
         assert_eq!(at(Place::Spot(0.5, 0.5)), (400.0, 250.0));
         assert_eq!(at(Place::Mouse), (792.0, 30.0), "stays on the screen");
+    }
+
+    #[test]
+    fn what_others_have_taken_of_an_edge_moves_a_panel_inwards() {
+        let of = |e, taken| inward(e, at(Place::Edge(e)), (200.0, 100.0), AREA, taken);
+        assert_eq!(of(Edge::Bottom, 0.0), at(Place::Edge(Edge::Bottom)));
+        assert_eq!(
+            [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right].map(|e| of(e, 52.0)),
+            [(400.0, 438.0), (400.0, 62.0), (62.0, 250.0), (738.0, 250.0)]
+        );
+        // Never off the screen on the other side.
+        assert_eq!([of(Edge::Bottom, 9e3), of(Edge::Top, 9e3)], [(400.0, 0.0), (400.0, 500.0)]);
     }
 
     #[test]

@@ -257,7 +257,10 @@ impl Skin {
             self.panels[i].names(&mut names);
             for p in crate::check::parts_of(self, i) {
                 self.parts[p].names(&mut names);
-                n.programs |= matches!(self.parts[p].kind, Kind::List { of: Source::Programs, .. });
+                if let Kind::List { of, .. } = &self.parts[p].kind {
+                    n.programs |= matches!(of, Source::Programs);
+                    n.apps |= matches!(of, Source::Apps);
+                }
             }
         }
         names.into_iter().for_each(|v| n.add(v.needs()));

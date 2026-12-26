@@ -32,17 +32,10 @@ impl App {
         if self.desk.session.focus.as_ref().is_some_and(|f| f.key == key) {
             return;
         }
-        let Some(v) = self.desk.views.iter().find(|v| within(key, &v.key)) else { return };
+        let Some(view) = self.desk.views.iter().position(|v| within(key, &v.key)) else { return };
         let text = self.typed_in(key, &name);
-        let front = unsafe { GetForegroundWindow() };
-        if !self.desk.views.iter().any(|v| v.is_input(front.0 as isize)) {
-            self.desk.typing.before = (!front.is_invalid()).then_some(front.0 as isize);
-        }
-        unsafe {
-            let _ = SetForegroundWindow(v.input().0);
-            let _ = SetFocus(Some(v.input().0));
-        }
-        v.settle_down();
+        self.keep_before();
+        self.front(view);
         self.desk.typing.half = None;
         self.desk.typing.with_panel = false;
         self.desk.session.at = None;

@@ -108,7 +108,7 @@ impl App {
             Mouse::Right { shift } => {
                 if shift || !hit.is_some_and(|k| self.fire(&k, Trigger::RightClick, Record::new())) {
                     // Not from here: the panel may be one of the control panel's own.
-                    post(Event::Menu);
+                    post(Event::Menu(Some(window)));
                 }
             }
             Mouse::Wheel { up, by } => {
@@ -198,6 +198,7 @@ impl App {
     }
 
     fn press(&mut self, i: usize, key: String, x: i32, y: i32) -> Result<()> {
+        self.come_up(i);
         self.take_keys(i);
         self.desk.session.pressed = Some(key.clone());
         self.desk.session.at = None;

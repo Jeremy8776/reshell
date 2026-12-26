@@ -17,6 +17,9 @@ What each one shows:
 | [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
 
+Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
+panel. See [Beside other skins](#beside-other-skins).
+
 - Sizes are pixels at 100% display scale. Windows scaling is applied for you.
 - Text goes in quotes. Numbers and true/false do not.
 - Almost every setting is optional. The value in the Default column is used when you leave it out.
@@ -91,7 +94,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `place` | "top", "bottom", "left", "right", "center", a corner such as "top left", "mouse", "free", or "beside bar.clock" for a place next to a panel or a part in it. | "center" |
 | `x`, `y` | With "free": where it is. Otherwise: how far it is moved from its place. | 0 |
 | `width`, `height` | A number, "fit" for the size of the content, or "fill" for all there is. | "fit" |
-| `margin` | Space to the screen edge, or to what it is beside. | 8 |
+| `margin` | Space to the screen edge, to the bar of a skin that is nearer to the edge, or to what it is beside. | 8 |
 | `padding` | Space inside. One number, two (above and below, left and right) or four (clockwise from the top). | 12 |
 | `gap` | Space between the parts. | 10 |
 | `direction` | "row", "column", "grid" or "stack". | "row" at the top or bottom edge, else "column" |
@@ -111,6 +114,20 @@ solid), `"none"`, or a name from `[colors]`.
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
 
 A panel has a dark see-through `background` and a `radius` of 14 unless you say otherwise.
+
+### Beside other skins
+
+A skin knows nothing of others and needs nothing for them. When two want the same thing, **the one that was switched on
+first keeps its place**:
+
+- **An edge**: a bar at an edge that is taken stands in the next row, further in. That holds for panels at "top",
+  "bottom", "left" and "right" that are open from the start. To have two bars beside each other in one row, put both in
+  one skin. Panels of one skin are never moved for each other.
+- **`shortcut`**: the first skin with such a panel gets the keys.
+- **`reserve`**: windows leave room as far as the last bar that asks for it.
+
+Which panel lies on top is another matter: the skin that was used last, within its `layer`. A switched-off skin forgets
+its values under `my`, its states and where its panels were dragged to.
 
 ## Settings that all parts have
 

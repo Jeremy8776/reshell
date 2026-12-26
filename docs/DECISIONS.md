@@ -19,6 +19,36 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
 - Limits: 32 panels and 400 parts for each skin, one font for all of it.
 
+## Several skins at once
+
+Any number of skins can be on together, up to 12. Each has a desk of its own: its files, mistakes, scripts, values,
+answers, panels and timer. So a skin that breaks takes nothing else with it, and one skin cannot reach another.
+
+- **Switching on is not the same as choosing.** The switch beside a skin decides what is on the screens. A click on the
+  skin only turns the page of the control panel to it. The page can be about a skin that is off.
+- **One rule for everything that two skins can fight about: the skin that was switched on first keeps its place.** The
+  page of a skin says when it had to give way, and to which one. To change who is first, switch the first one off and on.
+  - **Bars at one edge stand in rows.** The first is at the edge, the next one further in. Only bars that are open from the
+    start count, in their size at rest. A popup at an edge pushes nobody away. The bars of one skin are its own affair.
+  - **Room in place of the taskbar** reaches from the edge as far as the last bar that asks for it.
+  - **The shortcut** opens the panel of the first skin that has one for it.
+- **What lies on top is the skin that was used last**, by a click or because a panel of it came up, within the layers that
+  the skins ask for. A panel that only moves or grows stays where it is in the pile. The control panel stays above them.
+- **The keyboard** is with the panel that was opened or clicked last, as with ordinary windows. When it closes, the
+  keyboard goes back to the program the person was in, also when it went from one skin to another in between.
+- **A click on another skin** is a click beside, so an open panel closes.
+- Two widgets that are dragged by hand can lie on each other. They can be dragged apart, so nothing is moved for them.
+- **When nothing works**, and only then, the starter skin that is built in is shown. Otherwise a skin that has never
+  worked shows nothing but its message. Messages about several skins stand one above the other.
+- **Readings are shared.** The clock, the load, the volume and so on are read once for all skins, and only what an open
+  panel shows. The load is read as often as the skin wants it that asks most often. News is drawn only by skins that
+  show it.
+- The limit of 12 is there so that a slip cannot fill the screens. It is no technical bound.
+- The skins that are on are kept in `settings.toml` as `skins`, in their order. A file from before, with one `skin`, still
+  counts. The next change writes the list.
+- `reshell dock notes` shows these two and no others. That is remembered only when something is switched after that.
+- "Make a copy" puts the copy in the place of the original, or there would be two that look the same.
+
 ## Live reload
 
 - The rule "accept completely or change nothing" and the check for unchanged bytes follow `LiveFile` in
@@ -27,18 +57,17 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - Windows wakes our thread when the folder changes. The file is read after 60 ms of quiet.
 - A mistake in the grammar of a script refuses the save like a mistake in the skin.
 - The error message is drawn by the program with its own font and colours. A skin cannot hide it.
-- If the file is broken from the start, the starter skin built into the program is shown.
 
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
   (`panel.toml`, `page.toml`, `settings.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
-- **Two desks.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`. The
-  person's skin has one, the control panel another. A broken skin cannot take the control panel with it.
-- **What belongs together stands together.** On the left the skins. On the right one page about the skin in use, with a
-  row for each question: how do I change it, what may it do, which keys open it, where is its file. The first is what
-  most people come for, so it has the only coloured button. A row that has nothing to say is not there.
+- **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
+  and the control panel has one as well. A broken skin cannot take the control panel with it.
+- **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
+  chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
+  where is its file. A row that has nothing to say is not there.
 - **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows taskbar and
   quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
@@ -52,11 +81,12 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
   Only the desk of the control panel can leave one. In a skin the same words call a function of its own script, no more.
 - A skin can draw something that looks like the control panel. It can do nothing with it that a skin cannot do anyway.
 - **It is made when it opens and thrown away when it closes**, so it costs nothing while nobody uses it.
-- The list has the skins beside the one in use and those in the nearest `skins` folder. A place stays in the list until
+- The list has the skins beside those that are on, and those in the nearest `skins` folder. A place stays in the list until
   Reshell ends, also when a skin of another place is chosen, so nothing moves under the mouse. All of
   the skins are read when the panel opens, which is how it knows about their mistakes.
 - A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
-- The skin that was chosen last is kept in `settings.toml` and shown at the next start, unless one is named.
+- When it closes while a skin is chosen that is off, that choice is forgotten.
+- The menu names the skin whose panel was clicked, and can open its file or switch it off.
 
 ## Skin editor
 
@@ -69,6 +99,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - **Another program's version counts.** If the file is not what we wrote last, nothing is written over it. The page says
   that the last change was not saved, and the steps back are forgotten.
 - **Scripts, states and open panels go on** while the look changes. Saving the file by hand starts them again.
+- "Change its look" switches the skin on when it is off. Nobody can change a look that cannot be seen.
 - Which settings a kind of part has, the editor asks the reader itself, so it never offers one that is refused. A test turns
   every one of them in every skin of this folder.
 - One pull of a slider is one step back. There are 100 of them, until the editor closes.
@@ -182,7 +213,7 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - An icon is read when its entry is shown for the first time.
 - **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the settings of
   the control panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
-  while the skin in use has such a panel. A taken shortcut is reported and the one before stays.
+  while a skin that is on has such a panel. A taken shortcut is reported and the one before stays.
 
 ## Permission
 
@@ -236,5 +267,6 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - If the skin's folder is deleted, the program looks for it once a second until it is back.
 - Only a panel with `keys = true` can be used with the keyboard, and it has to be opened first.
 - The place of a dragged widget is forgotten when Reshell restarts.
+- A popup beside a bar covers the bar of another skin in the next row for as long as it is open.
 - Win+D may cover or hide panels on the desktop layer.
 - `on.change` can watch `item.` values of windows, not those of your own lists.

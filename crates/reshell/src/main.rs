@@ -11,6 +11,7 @@ mod clipboard;
 mod controls;
 mod desk;
 mod draw;
+mod edges;
 mod events;
 mod hand;
 mod icons;
@@ -22,11 +23,13 @@ mod own;
 mod paint;
 mod permit;
 mod programs;
+mod readings;
 mod screens;
 mod scripts;
 mod settings;
 mod shortcut;
 mod show;
+mod skins;
 mod strip;
 mod takeover;
 mod tray;
@@ -49,7 +52,7 @@ use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, Owned};
 
-/// Shown when the skin file is unusable from the start.
+/// Shown when no skin that is on can be used from the start.
 const BUILT_IN: &str = include_str!("../../../skins/starter/skin.toml");
 
 fn main() -> ExitCode {
@@ -61,7 +64,7 @@ fn main() -> ExitCode {
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::Restore) => takeover::restore().map(|_| println!("The Windows taskbar is back.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
-        Ok(Todo::Show { skin, panel }) => which(skin.as_deref()).and_then(|f| show(f, skin.is_some(), panel)),
+        Ok(Todo::Show { skins, panel }) => which(&skins).and_then(|f| show(f, !skins.is_empty(), panel)),
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
     };
     match done {
@@ -89,21 +92,39 @@ fn check(file: PathBuf) -> Result<(), String> {
     }
 }
 
-/// The skin that was named, or the one that was chosen last, or the starter.
-fn which(named: Option<&str>) -> Result<PathBuf, String> {
-    // What is wrong with the settings is said when the program has started.
-    let last = || settings::Settings::read(&settings::folder()).ok()?.skin.filter(|f| f.is_file());
-    match named {
-        Some(n) => args::find(n),
-        None => last().map_or_else(|| args::find("starter"), Ok),
+/// The skins that were named, or those that were on the last time, or the starter. None of them when all were
+/// switched off.
+fn which(named: &[String]) -> Result<Vec<PathBuf>, String> {
+    let mut all = named.iter().map(|n| args::find(n)).collect::<Result<Vec<_>, _>>()?;
+    if named.is_empty() {
+        // What is wrong with the settings is said when the program has started.
+        let last = settings::Settings::read(&settings::folder()).ok().and_then(|s| s.skins);
+        let off = last.as_ref().is_some_and(Vec::is_empty);
+        all = last.unwrap_or_default();
+        all.retain(|f| f.is_file());
+        if all.is_empty() && !off {
+            all.push(args::find("starter")?);
+        }
     }
+    let mut been = vec![];
+    all.retain(|f| {
+        let plain = watch::plain(f);
+        let new = !been.contains(&plain);
+        been.push(plain);
+        new
+    });
+    if all.len() > skins::MOST {
+        return Err(skins::too_many());
+    }
+    Ok(all)
 }
 
-/// `named`: the skin was asked for by name. `panel`: open the control panel.
-fn show(file: PathBuf, named: bool, panel: bool) -> Result<(), String> {
+/// `named`: the skins were asked for by name. `panel`: open the control panel.
+fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
     if window::ask_running() {
         return if named {
-            Err("Reshell is running already. Choose the skin in its control panel, which is open now.".into())
+            Err("Reshell is running already. Switch the skins on in its control panel, which is open now."
+                .into())
         } else {
             println!("Reshell is running already. Its control panel is open now.");
             Ok(())
@@ -111,14 +132,12 @@ fn show(file: PathBuf, named: bool, panel: bool) -> Result<(), String> {
     }
     let _one = only_one()?;
     let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
-    println!(
-        "Showing {}\nClick the icon beside the clock for the control panel, or press Ctrl+C here to quit.",
-        file.display()
-    );
+    files.iter().for_each(|f| println!("Showing {}", f.display()));
+    println!("Click the icon beside the clock for the control panel, or press Ctrl+C here to quit.");
     // Programs that a skin starts are not looked for in the folder Reshell was started from.
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let _ = home.map(std::env::set_current_dir);
-    run(file, fallback, panel).map_err(|e| format!("Reshell stopped: {e}"))
+    run(files, fallback, panel).map_err(|e| format!("Reshell stopped: {e}"))
 }
 
 fn only_one() -> Result<Owned<HANDLE>, String> {
@@ -132,7 +151,7 @@ fn only_one() -> Result<Owned<HANDLE>, String> {
     Err("Reshell is already running. Click its icon beside the clock to quit it first.".into())
 }
 
-fn run(file: PathBuf, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
+fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     // Screen readers reach us through COM, on this thread.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };
@@ -147,8 +166,10 @@ fn run(file: PathBuf, fallback: reshell_skin::Skin, panel: bool) -> windows::cor
     let events = events::open();
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
-    // The first event is the content of the file; the panels appear with it.
-    let mut app = app::App::new(file, fallback)?;
+    // Without any skin there is nothing to be seen, so the control panel is the way in.
+    let panel = panel || files.is_empty();
+    // The first events are the contents of the files; the panels appear with them.
+    let mut app = app::App::new(files, fallback)?;
     if panel {
         events::post(events::Event::Icon);
     }

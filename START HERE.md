@@ -3,7 +3,8 @@
 A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 26/12/2026: steps 1 to 4 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
-daily without a terminal: the control panel, quick settings, the launcher and the skin editor.
+daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
+at the same time.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut
 if you choose one, and does not start with Windows.
@@ -18,11 +19,16 @@ In this folder:
     cargo run -p reshell
 
 Then click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
-choose a skin on the left with a click, and the page beside it is about that one: change its look, copy it, answer for
-what it may do, open its file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
+the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
+together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
+file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
 the shortcut, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
-same way in.
+same way in. On a panel it can also switch that skin off.
+
+**When two skins want the same thing, the one that was switched on first keeps its place.** The bar of the second stands
+in a row further in, and its page says so. The same holds for the shortcut. To change who is first, switch the first one
+off and on again.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
@@ -40,7 +46,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 
 - Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
-- Open with the control panel: `cargo run -p reshell -- --panel`. With a certain skin: `cargo run -p reshell -- dock`
+- Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:
+  `cargo run -p reshell -- dock notes`
 - Check a skin without showing it: `cargo run -p reshell -- --check mine`
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
 - Give the taskbar back: `target\debug\reshell.exe --restore`
@@ -49,7 +56,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel. It
 is off until then.
 
-Reshell remembers the skin you chose last. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
+Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. A skin cannot change them.
 
 ## Read
@@ -92,7 +99,8 @@ sliders with pulls and the wheel. One of the three screens, the MSI, does not ta
 
 ## Known limits
 
-- The place of a dragged widget is forgotten when Reshell restarts.
+- The place of a dragged widget is forgotten when Reshell restarts. So are the notes of the `notes` skin, also when it is
+  switched off.
 - Win+D may cover or hide panels on the desktop layer.
 
 More of them are in [the decisions](docs/DECISIONS.md).

@@ -9,18 +9,26 @@ use windows::core::*;
 pub enum Choice {
     /// Open the control panel.
     Panel,
+    /// Two for the skin that was clicked: open its file, and switch it off.
     Edit,
+    Off,
     HideTaskbar(bool),
     Quit,
 }
 
-/// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment. `owner` must be one of our
-/// windows.
-pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
+/// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment, `skin` is the name of the one
+/// whose panel was clicked. `owner` must be one of our windows.
+pub fn ask(owner: HWND, hiding: bool, skin: Option<&str>) -> Option<Choice> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         let _ = AppendMenuW(menu, MF_STRING, 4, w!("&Control panel"));
-        let _ = AppendMenuW(menu, MF_STRING, 1, w!("&Edit this skin"));
+        if let Some(name) = skin {
+            // A single & would underline the next letter instead of being shown.
+            let name = name.replace('&', "&&");
+            let _ = AppendMenuW(menu, MF_STRING, 1, &HSTRING::from(format!("&Edit the file of \"{name}\"")));
+            let _ = AppendMenuW(menu, MF_STRING, 5, &HSTRING::from(format!("Switch \"{name}\" &off")));
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        }
         let taskbar = if hiding { w!("Show the &Windows taskbar") } else { w!("Hide the &Windows taskbar") };
         let _ = AppendMenuW(menu, MF_STRING, 3, taskbar);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
@@ -40,6 +48,7 @@ pub fn ask(owner: HWND, hiding: bool) -> Option<Choice> {
             1 => Some(Choice::Edit),
             2 => Some(Choice::Quit),
             4 => Some(Choice::Panel),
+            5 => Some(Choice::Off),
             3 => Some(Choice::HideTaskbar(!hiding)),
             _ => None,
         }
