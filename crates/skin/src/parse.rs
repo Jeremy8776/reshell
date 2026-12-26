@@ -116,7 +116,11 @@ fn read_bar(s: Section) -> (Bar, TextLook) {
     };
     let bar = Bar {
         edge: s.choice("edge", Edge::Bottom, &edges),
-        screens: s.choice("screens", Screens::Primary, &[("primary", Screens::Primary), ("all", Screens::All)]),
+        screens: s.choice(
+            "screens",
+            Screens::Primary,
+            &[("primary", Screens::Primary), ("all", Screens::All)],
+        ),
         length,
         align: s.choice("align", Align::Center, &align),
         thickness: s.number("thickness", 44.0, 16.0..=400.0),
@@ -137,7 +141,8 @@ fn read_bar(s: Section) -> (Bar, TextLook) {
 fn read_springs(s: Section) -> Springs {
     let one = |key: &'static str, speed: f32, damping: f32| {
         let s = s.sub(key);
-        let spring = Spring::new(s.number("speed", speed, 1.0..=200.0), s.number("damping", damping, 0.1..=4.0));
+        let spring =
+            Spring::new(s.number("speed", speed, 1.0..=200.0), s.number("damping", damping, 0.1..=4.0));
         s.finish();
         spring
     };
@@ -199,7 +204,9 @@ fn read_items<'s>(rd: &Reader<'s>, top: &Section<'_, 's>, look: TextLook) -> Vec
             other => {
                 match had_type {
                     Some((_, at)) => rd.report(at, format!("type must be {TYPES}, not \"{other}\"")),
-                    None if t.get("type").is_none() => rd.report(at, format!("this item needs a type: {TYPES}")),
+                    None if t.get("type").is_none() => {
+                        rd.report(at, format!("this item needs a type: {TYPES}"))
+                    }
                     None => {}
                 }
                 continue;
@@ -246,7 +253,8 @@ fn read_text(s: &Section, look: TextLook) -> ItemKind {
 }
 
 fn read_meter(s: &Section, look: TextLook) -> ItemKind {
-    let value = s.choice("value", MeterValue::Cpu, &[("cpu", MeterValue::Cpu), ("memory", MeterValue::Memory)]);
+    let value =
+        s.choice("value", MeterValue::Cpu, &[("cpu", MeterValue::Cpu), ("memory", MeterValue::Memory)]);
     let shape = s.choice("shape", MeterShape::Bar, &[("bar", MeterShape::Bar), ("ring", MeterShape::Ring)]);
     let ring = shape == MeterShape::Ring;
     ItemKind::Meter(MeterItem {

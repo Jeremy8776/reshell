@@ -124,14 +124,21 @@ fn measure_item(item: &Item, data: &Data, axis: Axis, thick: f32, m: &dyn Measur
             one(len, across, shown.replace('\n', " "), lines.parts(&t.look, rect(0.0, 0.0, w, h), t.align))
         }
         ItemKind::Meter(i) => meter(i, data, axis, thick, m, one),
-        ItemKind::Apps(a) => {
-            Block { len: 0.0, thick: (a.icon_size + 2.0 * a.padding).min(thick), flex: false, make: Make::Apps }
-        }
+        ItemKind::Apps(a) => Block {
+            len: 0.0,
+            thick: (a.icon_size + 2.0 * a.padding).min(thick),
+            flex: false,
+            make: Make::Apps,
+        },
     }
 }
 
 fn meter(
-    i: &MeterItem, data: &Data, axis: Axis, thick: f32, m: &dyn Measure,
+    i: &MeterItem,
+    data: &Data,
+    axis: Axis,
+    thick: f32,
+    m: &dyn Measure,
     one: impl Fn(f32, f32, String, Vec<Part>) -> Block,
 ) -> Block {
     let percent = match i.value {
@@ -240,7 +247,11 @@ impl Lines {
 
 /// `place` gives the rectangle for a stretch of the item, measured from its start.
 fn app_buttons(
-    a: &AppsItem, f: &layout_apps::Fit, world: &World, scene: &mut Scene, place: impl Fn(f32, f32) -> Rect,
+    a: &AppsItem,
+    f: &layout_apps::Fit,
+    world: &World,
+    scene: &mut Scene,
+    place: impl Fn(f32, f32) -> Rect,
 ) {
     let button = a.icon_size + 2.0 * a.padding;
     let len = button + f.label.map_or(0.0, |l| l + LABEL_GAP);

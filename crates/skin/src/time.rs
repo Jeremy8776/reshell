@@ -2,8 +2,18 @@
 
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-    "November", "December",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -139,7 +149,14 @@ mod tests {
     use super::*;
 
     const T: LocalTime = LocalTime {
-        year: 2026, month: 12, day: 6, weekday: 0, hour: 15, minute: 4, second: 9, millisecond: 250,
+        year: 2026,
+        month: 12,
+        day: 6,
+        weekday: 0,
+        hour: 15,
+        minute: 4,
+        second: 9,
+        millisecond: 250,
     };
     fn show(f: &str, t: &LocalTime) -> String {
         let mut s = String::new();

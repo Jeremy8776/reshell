@@ -86,7 +86,9 @@ fn items_are_checked_as_a_whole() {
     assert!(only("[[items]]\ntext = 'x'\n").1.contains("needs a type"));
     assert!(only("[[items]]\ntype = 'text'\n").1.contains("needs text"));
     assert!(only("[[items]]\ntype='apps'\n[[items]]\ntype='apps'\n").1.contains("only one"));
-    assert!(only("[[items]]\ntype='line'\nid='a'\n[[items]]\ntype='space'\nid='a'\n").1.contains("used once"));
+    assert!(
+        only("[[items]]\ntype='line'\nid='a'\n[[items]]\ntype='space'\nid='a'\n").1.contains("used once")
+    );
     assert!(only(&"[[items]]\ntype='line'\n".repeat(65)).1.contains("at most 64"));
     assert!(only("[items]\ntype='line'\n").1.contains("[[items]]"));
     assert!(only("bar = 3\n").1.contains("[bar]"));
@@ -95,7 +97,8 @@ fn items_are_checked_as_a_whole() {
 #[test]
 fn hostile_files_do_not_crash() {
     let deep = format!("a = {}{}", "[".repeat(5000), "]".repeat(5000));
-    for s in ["\0", "[[items]]\ntype=1", "é = 1", "[bar]\nfont = 'é\u{202e}'", "\u{feff}", &deep, "items=[1]"] {
+    for s in ["\0", "[[items]]\ntype=1", "é = 1", "[bar]\nfont = 'é\u{202e}'", "\u{feff}", &deep, "items=[1]"]
+    {
         let _ = parse(s);
     }
     // Every way of cutting the starter skin short.

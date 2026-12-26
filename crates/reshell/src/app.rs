@@ -284,8 +284,9 @@ impl App {
         Look { skin: self.live.skin(), effects: self.effects, pictures: &self.pictures }
     }
     fn restyle(&mut self) -> Result<()> {
-        for b in &self.bars {
-            b.style(&self.look())?;
+        let look = Look { skin: self.live.skin(), effects: self.effects, pictures: &self.pictures };
+        for b in &mut self.bars {
+            b.style(&look)?;
         }
         self.changed = true;
         Ok(())

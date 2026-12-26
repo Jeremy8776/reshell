@@ -107,9 +107,10 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
         _ if m == SHELL_HOOK.load(Relaxed) && m != 0 => match wp.0 as u32 & 0x7fff {
             HSHELL_REDRAW => post(Event::Renamed(lp.0)),
-            HSHELL_WINDOWCREATED | HSHELL_WINDOWDESTROYED | HSHELL_WINDOWACTIVATED | HSHELL_WINDOWREPLACED => {
-                post(Event::Apps)
-            }
+            HSHELL_WINDOWCREATED
+            | HSHELL_WINDOWDESTROYED
+            | HSHELL_WINDOWACTIVATED
+            | HSHELL_WINDOWREPLACED => post(Event::Apps),
             _ => {}
         },
         _ => {}

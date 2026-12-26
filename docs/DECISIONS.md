@@ -1,0 +1,58 @@
+# Technical decisions
+
+Choices made while building slice 1 on 26/12/2026. The goal and Jeremy's own decisions are in `BRIEF.md`.
+
+## Structure
+
+- `crates/skin`: the format, validation, bindings and layout. No Windows code. Text sizes come in through
+  a trait, so tests need no window.
+- `crates/reshell`: windows, drawing, system readings and input.
+- `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
+
+## Skin format
+
+- One folder per skin with one `skin.toml`. Order in the file is order on the bar.
+- Settings are read by hand from the parsed file, not with derived code. That way every mistake is
+  reported at once with its line, and a typo gets a suggestion.
+- Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
+- Limits in slice 1: one bar per skin, one font per bar, one apps item, one button per window.
+
+## Live reload
+
+- The rule "accept completely or change nothing" and the check for unchanged bytes follow `LiveFile` in
+  Rust UI Live. No code was taken: that project checks its file ten times a second, reads JSON with a fixed
+  schema and includes a network endpoint, none of which fits here.
+- Windows wakes our thread when the folder changes. The file is read after 60 ms of quiet.
+- The error message is drawn by the program with its own font and colours. A skin cannot hide it.
+- If the file is broken from the start, the starter skin built into the program is shown.
+
+## Windows side
+
+- Two windows per screen, as proposed in the brief. They cover only a strip along the edge, not the whole
+  screen, to stay out of the way of games. When the edge changes, the bar jumps instead of gliding.
+- The bar keeps to the usable part of the screen, so it never lies over the taskbar. It does not reserve
+  room, so maximised windows go under it.
+- News about windows comes from the shell message Windows sends to registered windows, and from
+  out-of-process window events. Neither is a hook in other programs. Neither sees keys.
+- The bar hides on a screen whose topmost window fills it. While every bar is hidden, the clock and load
+  readings stop.
+- Load is shown in whole per cent. Smaller changes are not painted.
+- Processor load is busy time as Windows counts it. Task Manager also weighs clock speed, so its number can
+  differ.
+- Windows settings for animation effects and transparency are followed.
+- Screen readers get a toolbar with a button for each window. It is made from the same record as painting
+  and clicking.
+
+## Checked by measurement
+
+- **Spring `Period`.** Smooth's claim holds: it behaves as 1/ω, not as the time of one oscillation. The bar's
+  edge was sampled on screen and compared with the exact spring. At speed 8 and damping 0.5 the difference
+  was 1.6 pixels over a move of 730. At speed 12 and damping 1 it was 1.5 pixels.
+- **Idle.** With only fixed text, 8 seconds used no measurable processor time. With the starter skin, 20
+  seconds held 11 paints, all of them load readings that had changed.
+
+## Known limits
+
+- A window that runs as administrator can be brought to the front but may refuse to be minimised.
+- If the skin's folder is deleted, the program looks for it once a second until it is back.
+- The bar cannot be reached with the keyboard yet. That needs keys, which come in slice 3.

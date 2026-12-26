@@ -72,7 +72,12 @@ fn of_window(h: HWND) -> Option<Image> {
             out
         };
         // These handles belong to the other program and must not be destroyed.
-        let found = [ask(ICON_BIG), GetClassLongPtrW(h, GCLP_HICON), ask(ICON_SMALL2), GetClassLongPtrW(h, GCLP_HICONSM)];
+        let found = [
+            ask(ICON_BIG),
+            GetClassLongPtrW(h, GCLP_HICON),
+            ask(ICON_SMALL2),
+            GetClassLongPtrW(h, GCLP_HICONSM),
+        ];
         found.into_iter().filter(|i| *i != 0).find_map(|i| from_icon(HICON(i as _)))
     }
 }
@@ -136,8 +141,7 @@ fn pixels(b: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
         if !(1..=1024).contains(&w) || !(1..=1024).contains(&h) {
             return None;
         }
-        let mut info = BITMAPINFO::default();
-        info.bmiHeader = BITMAPINFOHEADER {
+        let head = BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: w,
             biHeight: -h,
@@ -145,6 +149,7 @@ fn pixels(b: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
             biBitCount: 32,
             ..Default::default()
         };
+        let mut info = BITMAPINFO { bmiHeader: head, ..Default::default() };
         let mut out = vec![0u8; (w * h * 4) as usize];
         let dc = GetDC(None);
         let rows = GetDIBits(dc, b, 0, h as u32, Some(out.as_mut_ptr() as _), &mut info, DIB_RGB_COLORS);

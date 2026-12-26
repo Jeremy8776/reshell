@@ -69,7 +69,12 @@ impl Tree {
         if !same && unsafe { UiaClientsAreListening() }.as_bool() {
             let root: IRawElementProviderSimple = self.root().into();
             let _ = unsafe {
-                UiaRaiseStructureChangedEvent(&root, StructureChangeType_ChildrenInvalidated, std::ptr::null_mut(), 0)
+                UiaRaiseStructureChangedEvent(
+                    &root,
+                    StructureChangeType_ChildrenInvalidated,
+                    std::ptr::null_mut(),
+                    0,
+                )
             };
         }
     }

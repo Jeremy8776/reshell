@@ -62,11 +62,33 @@ pub enum Action {
 /// One thing to paint. Places are relative to the element.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Part {
-    Text { text: String, rect: Rect, size: f32, weight: u16, color: Color, align: crate::Align },
-    Fill { rect: Rect, radius: f32, color: Color },
+    Text {
+        text: String,
+        rect: Rect,
+        size: f32,
+        weight: u16,
+        color: Color,
+        align: crate::Align,
+    },
+    Fill {
+        rect: Rect,
+        radius: f32,
+        color: Color,
+    },
     /// `value` is 0 to 1.
-    Ring { rect: Rect, width: f32, value: f32, color: Color, track: Color },
-    Icon { app: u64, version: u32, rect: Rect, opacity: f32 },
+    Ring {
+        rect: Rect,
+        width: f32,
+        value: f32,
+        color: Color,
+        track: Color,
+    },
+    Icon {
+        app: u64,
+        version: u32,
+        rect: Rect,
+        opacity: f32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

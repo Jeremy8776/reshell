@@ -100,7 +100,8 @@ impl Template {
     /// A value that has not been read yet shows as a dash.
     pub fn show(&self, d: &Data) -> String {
         let mut out = String::new();
-        let gb = |v: Option<u64>| v.map_or("–".into(), |b| format!("{:.1}", b as f64 / (1u64 << 30) as f64));
+        let gb =
+            |v: Option<u64>| v.map_or("–".into(), |b| format!("{:.1}", b as f64 / (1u64 << 30) as f64));
         for p in &self.0 {
             match p {
                 Piece::Text(s) => out.push_str(s),

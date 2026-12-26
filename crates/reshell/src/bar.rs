@@ -42,6 +42,8 @@ pub struct Bar {
     strip: RECT,
     hidden: bool,
     placed: bool,
+    /// The skin changed in ways a scene does not show, such as the roundness of the bar.
+    restyled: bool,
     tree: Tree,
 }
 
@@ -70,7 +72,8 @@ impl Look<'_> {
 
 /// Connect a window to a visual, so the compositor shows it there.
 pub fn attach(gfx: &Gfx, w: &Window, root: &Visual) -> Result<DesktopWindowTarget> {
-    let t = unsafe { gfx.compositor.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(w.0, false)? };
+    let t =
+        unsafe { gfx.compositor.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(w.0, false)? };
     t.SetRoot(root)?;
     Ok(t)
 }
@@ -101,6 +104,7 @@ impl Bar {
             strip: RECT::default(),
             hidden: false,
             placed: false,
+            restyled: true,
             tree,
         })
     }
@@ -126,7 +130,8 @@ impl Bar {
     }
 
     /// The colours and materials of the skin.
-    pub fn style(&self, look: &Look) -> Result<()> {
+    pub fn style(&mut self, look: &Look) -> Result<()> {
+        self.restyled = true;
         let b = &look.skin.bar;
         let (top, bottom) = b.background;
         let mut p = Palette::new(top.luminance() < 0.4, top.alpha(1.0), 0.7);
@@ -154,6 +159,9 @@ impl Bar {
 
     /// Show a scene. Paints what has new content, moves what has a new place and leaves the rest.
     pub fn apply(&mut self, scene: Scene, look: &Look) -> Result<()> {
+        if !std::mem::take(&mut self.restyled) && scene == self.scene {
+            return Ok(());
+        }
         let jumped = self.make_room(&scene, look.skin.bar.edge)?;
         let springs = &look.skin.springs;
         let first = !self.placed;
@@ -303,7 +311,12 @@ impl Bar {
     fn px(&self, r: Rect) -> Rect {
         let k = self.screen.scale;
         let (dx, dy) = (self.screen.work.left - self.strip.left, self.screen.work.top - self.strip.top);
-        rect((r.x * k).round() + dx as f32, (r.y * k).round() + dy as f32, (r.w * k).round(), (r.h * k).round())
+        rect(
+            (r.x * k).round() + dx as f32,
+            (r.y * k).round() + dy as f32,
+            (r.w * k).round(),
+            (r.h * k).round(),
+        )
     }
     fn on_screen(&self, r: Rect) -> Rect {
         self.px(r).offset(self.strip.left as f32, self.strip.top as f32)

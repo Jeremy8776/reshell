@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use windows::System::DispatcherQueueController;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::HiDpi::*;
@@ -82,12 +83,14 @@ fn only_one() -> Result<windows::core::Owned<windows::Win32::Foundation::HANDLE>
 
 fn run(file: PathBuf, fallback: reshell_skin::Skin) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
-    // The compositor needs this queue on its thread. It also sets up COM for it.
+    // Screen readers reach us through COM, on this thread.
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };
+    // The compositor needs this queue on its thread.
     let _queue: DispatcherQueueController = unsafe {
         CreateDispatcherQueueController(DispatcherQueueOptions {
             dwSize: size_of::<DispatcherQueueOptions>() as u32,
             threadType: DQTYPE_THREAD_CURRENT,
-            apartmentType: DQTAT_COM_STA,
+            apartmentType: DQTAT_COM_NONE,
         })?
     };
     let events = events::open();

@@ -70,7 +70,8 @@ fn flexible_spaces_share_what_is_left() {
 
 #[test]
 fn a_side_bar_stacks_and_wraps() {
-    let src = bar("edge='left'").replace("thickness=40", "thickness=64") + "[[items]]\ntype='text'\ntext='Sat 26 Dec'\n"
+    let src = bar("edge='left'").replace("thickness=40", "thickness=64")
+        + "[[items]]\ntype='text'\ntext='Sat 26 Dec'\n"
         + "[[items]]\ntype='meter'\nlabel='CPU'\n";
     let s = build(&src, &apps(0), None);
     // 60 wide: "Sat 26" fits, "Sat 26 Dec" does not.
@@ -120,7 +121,8 @@ fn no_open_windows_leave_no_hole() {
 
 #[test]
 fn meters_show_the_load() {
-    let src = bar("") + "[[items]]\ntype='meter'\nvalue='memory'\nlength=40\n[[items]]\ntype='meter'\nshape='ring'\n";
+    let src = bar("")
+        + "[[items]]\ntype='meter'\nvalue='memory'\nlength=40\n[[items]]\ntype='meter'\nshape='ring'\n";
     let s = build(&src, &[], None);
     let Part::Fill { rect: full, .. } = s.elements[0].parts[1] else { panic!() };
     assert_eq!(full.w, 10.0);

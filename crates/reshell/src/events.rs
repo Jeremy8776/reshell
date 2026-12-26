@@ -37,7 +37,12 @@ pub enum Event {
     /// The window with the focus moved or changed size.
     Moved(isize),
     /// On one of our input windows, in its own physical pixels.
-    Mouse { window: isize, what: Mouse, x: i32, y: i32 },
+    Mouse {
+        window: isize,
+        what: Mouse,
+        x: i32,
+        y: i32,
+    },
     /// A screen reader pressed a button.
     Invoke(u64),
     Timer(usize),
@@ -47,7 +52,10 @@ pub enum Event {
     ClockSet,
     /// What reading the skin file gave.
     File(Result<Vec<u8>, String>),
-    Icon { window: isize, image: Option<Image> },
+    Icon {
+        window: isize,
+        image: Option<Image>,
+    },
     Quit,
 }
 

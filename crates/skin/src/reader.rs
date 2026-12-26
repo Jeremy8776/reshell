@@ -249,7 +249,10 @@ impl<'r, 's> Section<'r, 's> {
             }
         }
         if list.len() != 2 {
-            self.rd.report(v.span().start, format!("{key} must be one colour, or a list of two: top and bottom"));
+            self.rd.report(
+                v.span().start,
+                format!("{key} must be one colour, or a list of two: top and bottom"),
+            );
         }
         if let [a, b] = out[..] { (a, b) } else { default }
     }
@@ -263,7 +266,9 @@ impl<'r, 's> Section<'r, 's> {
             }
             let place = if self.name.is_empty() { "a skin".into() } else { format!("[{}]", self.name) };
             let hint = nearest(k, known.iter().copied())
-                .map_or(format!(". Known here: {}", known.join(", ")), |n| format!(". Did you mean \"{n}\"?"));
+                .map_or(format!(". Known here: {}", known.join(", ")), |n| {
+                    format!(". Did you mean \"{n}\"?")
+                });
             self.rd.report(span.start, format!("{place} has no setting \"{k}\"{hint}"));
         }
     }

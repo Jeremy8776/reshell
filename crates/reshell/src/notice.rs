@@ -112,7 +112,10 @@ impl Notice {
 fn spot(area: (f32, f32), size: (f32, f32), beside: Option<Rect>) -> (f32, f32) {
     let inside = |v: f32, len: f32, most: f32| v.clamp(8.0, (most - len - 8.0).max(8.0));
     let Some(b) = beside else {
-        return (inside((area.0 - size.0) / 2.0, size.0, area.0), inside((area.1 - size.1) / 2.0, size.1, area.1));
+        return (
+            inside((area.0 - size.0) / 2.0, size.0, area.0),
+            inside((area.1 - size.1) / 2.0, size.1, area.1),
+        );
     };
     let gap = 12.0;
     let (x, y) = if b.w >= b.h {
@@ -133,7 +136,12 @@ mod tests {
     #[test]
     fn it_stays_clear_of_the_bar_and_on_the_screen() {
         let (area, size) = ((1000.0, 600.0), (400.0, 100.0));
-        let bars = [(300.0, 550.0, 400.0, 40.0), (300.0, 10.0, 400.0, 40.0), (10.0, 100.0, 40.0, 400.0), (950.0, 100.0, 40.0, 400.0)];
+        let bars = [
+            (300.0, 550.0, 400.0, 40.0),
+            (300.0, 10.0, 400.0, 40.0),
+            (10.0, 100.0, 40.0, 400.0),
+            (950.0, 100.0, 40.0, 400.0),
+        ];
         for (x, y, w, h) in bars {
             let b = rect(x, y, w, h);
             let (x, y) = spot(area, size, Some(b));
