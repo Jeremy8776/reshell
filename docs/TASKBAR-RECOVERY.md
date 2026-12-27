@@ -136,6 +136,7 @@ Then on Jeremy's PC on 26/12/2026 with the real key, sent by a script, and a sep
 | "Windows Start" in the panel while the taskbar is hidden | Start and the taskbar come out |
 | Reshell frozen, or ended by force | The key opens Windows' own Start |
 | The key while Windows' own Start is open, by Jeremy's hand on 27/12/2026 | Start closes, our panel stays shut. The next press opens our panel, with the keyboard |
+| The key while "note" is typed in the search of Start, by a script on 27/12/2026, six times without Reshell and six with it | The same each time: the first press leaves the search open, the second closes it. So that is Windows' own way. Our panel stays shut. With nothing typed, one press closes Start |
 
 Limits: while a program that runs as administrator is in front, Windows shows us no keys, so the key opens Windows' own Start. And
 an unsigned program that hides the taskbar and has a keyboard hook is more likely to be stopped by Defender. Both the

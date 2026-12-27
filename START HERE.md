@@ -125,8 +125,7 @@ And quick ones, with any setting:
 - Answer a question of Reshell with Yes, and start nothing with it: the program from before should have the keyboard again.
 - The `tuck` skin with the real mouse, also while the Windows taskbar is hidden. Its buttons for the desktop and for the next
   language (this PC has one keyboard layout, so there was no next one).
-- The Windows key while a real game is in front, after sleep and wake, on another keyboard layout, and while someone types in the search of
-  Windows' own Start. It should close that search.
+- The Windows key while a real game is in front, after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
@@ -155,6 +154,8 @@ A window that asks for attention while the taskbar is hidden: the taskbar stays 
 for flashing is given back after quitting and after an end by force (it brought the taskbar out over our bars at first, which is mended).
 The question whether a skin may start programs, with real keys from a script: it is there 0.03 s after Enter, with the keyboard. After a No the program
 from before has the keyboard again within 0.02 s (it stayed with a window that nobody can see at first, which is mended).
+The Windows key while something is typed in the search of Windows' own Start: the first press leaves the search open, the second closes it. That is
+Windows itself: it was the same six times of six without Reshell and with it. Our panel stays shut.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
