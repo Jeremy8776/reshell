@@ -106,8 +106,8 @@ These need Jeremy, each with hiding switched on and again with it off:
   screen, but cannot see what a monitor really shows.
 - Sleep and wake. The clock should be right at once.
 - Sign out and in while hiding. The taskbar should be back.
-- Hide and show the taskbar again, quit, and end Reshell with "End process tree" in Task Manager. Hiding now works on a thread
-  of its own, and so far only with a stand-in for the taskbar.
+- Show the taskbar again while Reshell runs, and a restart of Explorer. Hiding now works on a thread of its own, and these two
+  were not tried since then.
 
 And quick ones, with any setting:
 
@@ -139,7 +139,9 @@ bar along the edge, to the top and to another screen while it is hidden, "Put it
 By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
 right places), and, both hidden and showing, a full-screen video on each screen and the Windows key with such a video in front (Windows' own Start opens).
 Also by a script on that day: the control panel while the scale goes to 150% and back, where it stays in the middle, and
-maximised windows on each screen, which leave room for the bar while the Windows taskbar shows. While it is hidden that has to be tried again.
+maximised windows on each screen, which leave room for the bar while the Windows taskbar shows. With the taskbar really hidden:
+the same on all three screens (the side screens lost 48 pixels too many at first, which is mended), a second copy that is refused, quitting, and an end
+of Reshell with every process below it. The taskbar and the room were back within two seconds each time.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.

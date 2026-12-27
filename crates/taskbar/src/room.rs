@@ -20,7 +20,8 @@ pub enum Edge {
 
 /// A strip of the screen that windows leave free. Dropping it gives the room back.
 pub trait Strip: Send {
-    /// Ask for a strip along the edge. Windows may put it further in, when another bar lies there.
+    /// Ask for a strip along the edge. Windows may put it further in, when another bar lies there. Asking again moves it
+    /// when that bar has gone, and does nothing otherwise.
     fn keep(&mut self, screen: RECT, edge: Edge, thick: i32);
     /// What Windows gave us.
     fn strip(&self) -> RECT;
@@ -31,6 +32,8 @@ pub struct Room {
     window: isize,
     /// What Windows gave us.
     strip: RECT,
+    /// The place it offered then. Taking the same one again would be news for all other bars, and theirs for us.
+    offered: Option<RECT>,
 }
 
 impl Room {
@@ -40,7 +43,7 @@ impl Room {
         m.uCallbackMessage = BAR_NEWS;
         let done = unsafe { SHAppBarMessage(ABM_NEW, &mut m) } != 0;
         let none = RECT::default();
-        done.then_some(Room { window: window.0 as isize, strip: none })
+        done.then_some(Room { window: window.0 as isize, strip: none, offered: None })
     }
 }
 
@@ -58,6 +61,9 @@ impl Strip for Room {
             SHAppBarMessage(ABM_QUERYPOS, &mut m);
             // Windows moved the outer side where it had to. The strip has to be as thick as before.
             m.rc = strip(m.rc, edge, thick);
+            if self.offered.replace(m.rc) == Some(m.rc) {
+                return;
+            }
             SHAppBarMessage(ABM_SETPOS, &mut m);
         }
         self.strip = m.rc;

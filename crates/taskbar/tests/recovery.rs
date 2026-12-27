@@ -13,13 +13,17 @@ use windows::Win32::Foundation::RECT;
 
 struct StandIn(PathBuf);
 
-/// A strip at the bottom of a screen that is 1000 high, above a taskbar of 48 while that shows. It is a file with its upper
-/// and lower side.
+/// A strip at the bottom of a screen that is 1000 high, above a taskbar of 48 while that shows, or while the file `late` says
+/// that it has not left this screen yet. It is a file with its upper and lower side.
 struct Strip48(StandIn, PathBuf, RECT);
 
 impl Strip for Strip48 {
     fn keep(&mut self, screen: RECT, _: Edge, thick: i32) {
-        let bottom = screen.bottom - if self.0.has("hidden") { 0 } else { 48 };
+        let gone = self.0.has("hidden") && !self.0.has("late");
+        let bottom = screen.bottom - if gone { 0 } else { 48 };
+        if self.2.bottom == bottom && self.2.top == bottom - thick {
+            return;
+        }
         self.2 = RECT { top: bottom - thick, bottom, ..screen };
         fs::write(&self.1, format!("{} {bottom}", bottom - thick)).unwrap();
     }
@@ -367,6 +371,21 @@ fn keeps_room_beside_the_taskbar_and_in_its_place(bar: StandIn) {
     bar.take("hidden");
     k.check();
     assert_eq!((is().as_str(), k.state().on), ("892 952", false));
+    // On some screens the taskbar leaves only after hiding is done, and Windows then says that something moved.
+    bar.put("late");
+    k.hide();
+    soon("above the late one", || is() == "892 952" && k.state().on);
+    bar.take("late");
+    k.check();
+    assert_eq!((is().as_str(), k.state().rooms[0].with(full)), ("940 1000", full));
+    k.show();
+    // Windows does not always say so.
+    bar.put("late");
+    k.hide();
+    soon("above the late one again", || is() == "892 952" && k.state().on);
+    bar.take("late");
+    soon("in its place without news", || is() == "940 1000");
+    k.show();
     // A new Explorer has to be told again, also when nothing is hidden.
     bar.take("room 5");
     k.check();

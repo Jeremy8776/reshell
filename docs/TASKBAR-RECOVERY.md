@@ -154,8 +154,17 @@ Hiding costs nothing while idle: in 15 seconds the guard used no measurable proc
 Not tested: a real quarantine by Defender (imitated by ending both processes and deleting the file), and a real
 sign-out or power cut.
 
-The thread of its own and the guard outside the process tree are newer than this table. With the real taskbar they still have
-to be tried. Only this was: Windows takes orders about room at a screen edge from another thread than that of the window.
+The thread of its own and the guard outside the process tree are newer than this table. Tried with them on 27/12/2026, with the
+real taskbar on three screens:
+
+| Case | Result |
+|---|---|
+| Hiding, with a bar that asks for room | Hidden in 0.1 s. After about 2 s maximised windows end 60 pixels above the edge on every screen |
+| A second copy that wants to hide it too | Refused with a message. Nothing changes, and it leaves no note |
+| Asked to close | Taskbar and room are back in 1.2 s |
+| Ended with every process below it (`taskkill /T /F`) | Back in 1.5 s, by the guard. No process and no note left |
+
+Showing it again while Reshell runs and a restart of Explorer have still to be tried that way.
 
 ## Known limits
 
@@ -165,4 +174,6 @@ to be tried. Only this was: Windows takes orders about room at a screen edge fro
   until the next start. Someone who switches automatic hiding on for themselves before that start will find it
   off again, once.
 - Notifications are only within reach through Ctrl and Esc until the rest of step 5 brings them to the bar.
+- If a bar of another program leaves the edge, Windows does not always say so. Then our room moves out to the edge only with the next
+  change of the settings or the screens.
 - The strip that keeps the taskbar from sliding out covers the lowest 2 pixels of each screen.

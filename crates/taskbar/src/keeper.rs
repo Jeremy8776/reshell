@@ -12,7 +12,7 @@ use crate::{Claim, Guard, Hidden, Note, Taskbar, give_back, hide};
 use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use windows::Win32::Foundation::RECT;
 
 /// Nobody notices this much. Explorer usually takes a few thousandths of a second.
@@ -21,6 +21,9 @@ const SHORT: Duration = Duration::from_millis(300);
 const LONG: Duration = Duration::from_secs(3);
 /// A guard that ends sooner than this will not do better the next time.
 const SOUND: Duration = Duration::from_secs(10);
+
+/// The taskbars of other screens come and go up to a second after the main one, and Windows does not always say so.
+const LATER: Duration = Duration::from_secs(2);
 
 /// Room for panels at one edge of one screen, in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,6 +80,8 @@ enum Todo {
     Repair,
     /// Something about the taskbar may have changed.
     Check,
+    /// The same, some time after new rooms. Nobody waits for it, so it must not take the place of one that has a number.
+    LookLater,
     Rooms(Vec<Want>),
     /// Of the guard with this number.
     GuardGone(usize),
@@ -295,7 +300,7 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
                 decided(false, done)
             }
             Todo::Repair => told(give_back(&self.bar, &self.note).map(|_| ())),
-            Todo::Check => match self.check() {
+            Todo::Check | Todo::LookLater => match self.check() {
                 Ok(true) => News::default(),
                 Ok(false) => decided(false, Ok(())),
                 Err(e) => told(Err(e)),
@@ -409,6 +414,8 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         }
         let goes_on = self.still_hidden(now)?;
         self.arrange();
+        // Another bar may have gone, such as the taskbar of a second screen.
+        self.rooms.iter_mut().for_each(|(w, room)| room.keep(w.full, w.edge, w.thick));
         Ok(goes_on)
     }
 
@@ -435,6 +442,13 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         rooms.retain(|(r, _)| wanted.iter().any(|w| w.window == r.window));
         if rooms.is_empty() && !wanted.is_empty() {
             self.seen = self.bar.window();
+            // New rooms: they may lie above a taskbar that is about to leave.
+            let me = self.me.clone();
+            let look = move || {
+                std::thread::sleep(LATER);
+                let _ = me.send((0, Todo::LookLater));
+            };
+            let _ = std::thread::Builder::new().name("look later".into()).spawn(look);
         }
         for w in wanted {
             let i = match rooms.iter().position(|(r, _)| r.window == w.window) {
@@ -449,23 +463,6 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
             rooms[i].0 = *w;
             rooms[i].1.keep(w.full, w.edge, w.thick);
         }
-    }
-}
-
-/// Do this, but do not wait longer than that for it. For the end of the session, when Windows waits for us.
-pub fn within(most: Duration, work: impl FnOnce() + Send + 'static) {
-    let Ok(bell) = Bell::new().map(Arc::new) else { return work() };
-    let (theirs, start) = (bell.clone(), Instant::now());
-    let done = Arc::new(Mutex::new(false));
-    let is = done.clone();
-    let run = move || {
-        work();
-        *is.lock().unwrap_or_else(PoisonError::into_inner) = true;
-        theirs.ring();
-    };
-    if std::thread::Builder::new().name("last".into()).spawn(run).is_ok() {
-        let done = || *done.lock().unwrap_or_else(PoisonError::into_inner);
-        bell.wait(most.saturating_sub(start.elapsed()), done);
     }
 }
 

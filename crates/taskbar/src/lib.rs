@@ -19,8 +19,9 @@ pub use claim::Claim;
 pub use explorer::Explorer;
 pub use guard::{Guard, step_out, wait_and_give_back};
 pub use hold::{Hidden, Note, give_back, hide, show};
-pub use keeper::{Keeper, Kept, News, State, Want, within};
+pub use keeper::{Keeper, Kept, News, State, Want};
 pub use room::{BAR_NEWS, Edge, Strip, thickness};
+pub use wait::within;
 
 /// The taskbar as far as we touch it. Tests use a stand-in.
 pub trait Taskbar {

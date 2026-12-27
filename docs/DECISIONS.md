@@ -192,6 +192,9 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
   [the recovery page](TASKBAR-RECOVERY.md#when-explorer-hangs).
 - **Room comes from Windows' application bars.** Measured: Windows gives the room back as soon as the process
   that holds it is ended by force.
+  A room taken next to another bar does not follow when that one leaves, and the taskbars of side screens leave up to a second
+  after the main one. So Reshell asks for the place again with every news from Windows, and once more 2 s after making rooms.
+  It takes only a place that differs from the last, or two copies would answer each other for ever.
 - **Reserved room** is the bar with its margin on both sides, and never more than a quarter of the screen.
 - **The switch is in the program**, in its menu, its control panel and its own `settings.toml`. Switching it on asks first.
 

@@ -1,5 +1,6 @@
 //! Waiting on the main thread without standing in anybody's way. While Explorer works on our order it may send
 //! something to our windows and wait for the answer. If we did not answer then, both would wait for each other.
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Threading::{CreateEventW, SetEvent};
@@ -39,5 +40,22 @@ impl Bell {
             }
         }
         true
+    }
+}
+
+/// Do this, but do not wait longer than that for it. For the end of the session, when Windows waits for us.
+pub fn within(most: Duration, work: impl FnOnce() + Send + 'static) {
+    let Ok(bell) = Bell::new().map(Arc::new) else { return work() };
+    let (theirs, start) = (bell.clone(), Instant::now());
+    let done = Arc::new(Mutex::new(false));
+    let is = done.clone();
+    let run = move || {
+        work();
+        *is.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        theirs.ring();
+    };
+    if std::thread::Builder::new().name("last".into()).spawn(run).is_ok() {
+        let done = || *done.lock().unwrap_or_else(PoisonError::into_inner);
+        bell.wait(most.saturating_sub(start.elapsed()), done);
     }
 }
