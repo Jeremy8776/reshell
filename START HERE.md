@@ -138,11 +138,11 @@ By Jeremy's own hand on the same day: the Windows key alone and with E, D, L and
 bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock.
 By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
 right places), and, both hidden and showing, a full-screen video on each screen and the Windows key with such a video in front (Windows' own Start opens).
+Also by a script on that day: the control panel while the scale goes to 150% and back. It stays in the middle.
 
 Failed on 27/12/2026, not mended yet:
 
 - A bar sometimes stays on top of a full-screen video. Seen only with the first video window after Reshell started, on the two side screens.
-- When the scale of a screen goes up to 150%, an open control panel moves and can hang over the bottom edge.
 
 ## Known limits
 

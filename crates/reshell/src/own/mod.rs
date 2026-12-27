@@ -18,10 +18,11 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::edges;
 use crate::menu;
+use crate::screens::Screen;
 use crate::shortcut;
 use crate::winkey;
 use facts::{Facts, values};
-use reshell_skin::{Action, Record, Role, Size, Skin, Switch, Who};
+use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Who};
 use std::path::{Path, PathBuf};
 use windows::core::Result;
 
@@ -35,6 +36,25 @@ const SKIN: &str = concat!(
 const MAIN: usize = 0;
 fn own_skin() -> std::result::Result<Skin, String> {
     reshell_skin::parse(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
+}
+
+/// The size that the skin of the control panel gives it.
+fn size(panel: &Panel) -> (f32, f32) {
+    let is = |s: &Option<Size>| match s {
+        Some(Size::Is(Num::Is(n))) => *n,
+        _ => 0.0,
+    };
+    (is(&panel.base.width), is(&panel.base.height))
+}
+
+/// Where a panel of this size goes in a room of another size, with the same share of the free room on each side.
+fn same_share(spot: (f32, f32), size: (f32, f32), old: (f32, f32), new: (f32, f32)) -> (f32, f32) {
+    let one = |at: f32, len: f32, old: f32, new: f32| {
+        let (had, has) = ((old - len).max(0.0), (new - len).max(0.0));
+        let share = if had > 0.0 { (at / had).clamp(0.0, 1.0) } else { 0.5 };
+        share * has
+    };
+    (one(spot.0, size.0, old.0, new.0), one(spot.1, size.1, old.1, new.1))
 }
 
 impl App {
@@ -62,12 +82,7 @@ impl App {
             let panel = &a.desk.live.skin().panels[MAIN];
             let name = panel.name.clone();
             if !a.desk.session.spots.contains_key(&name) {
-                let is = |s: &Option<Size>| match s {
-                    Some(Size::Is(reshell_skin::Num::Is(n))) => *n,
-                    _ => 0.0,
-                };
-                let (w, h) = (is(&panel.base.width), is(&panel.base.height));
-                let area = screen.area();
+                let ((w, h), area) = (size(panel), screen.area());
                 let spot = (((area.0 - w) / 2.0).max(0.0), ((area.1 - h) / 2.0).max(0.0));
                 a.desk.session.spots.insert(name.clone(), spot);
             }
@@ -80,6 +95,24 @@ impl App {
             }
             Ok(())
         })
+    }
+
+    /// The scale of its screen may be another one, and then its place in pixels of the skin means something else. So
+    /// the control panel keeps its share of the room: in the middle it stays in the middle. `before`: the screens as they were.
+    pub fn keep_panel_in_place(&mut self, before: &[Screen]) {
+        let Some(p) = self.panel.as_deref_mut() else { return };
+        let Some(old) = p.views.first().and_then(|v| before.iter().find(|s| s.id == v.screen.id)) else {
+            return;
+        };
+        let same = self.screens.iter().find(|s| s.name == old.name);
+        let Some(new) = same.or(self.screens.iter().find(|s| s.primary)) else { return };
+        if new.scale == old.scale {
+            return;
+        }
+        let panel = &p.live.skin().panels[MAIN];
+        if let Some(spot) = p.session.spots.get_mut(&panel.name) {
+            *spot = same_share(*spot, size(panel), old.area(), new.area());
+        }
     }
 
     /// Tell the control panel how things are.
@@ -278,6 +311,18 @@ mod tests {
                 assert!(given.contains_key(n), "{n}");
             }
         }
+    }
+
+    #[test]
+    fn it_keeps_its_place_when_the_scale_changes() {
+        let (size, small) = ((820.0, 580.0), (2560.0 / 1.5, 1440.0 / 1.5));
+        let there = same_share((870.0, 430.0), size, (2560.0, 1440.0), small);
+        assert_eq!(there, ((small.0 - size.0) / 2.0, (small.1 - size.1) / 2.0));
+        let back = same_share(there, size, small, (2560.0, 1440.0));
+        assert!((back.0 - 870.0).abs() < 0.01 && (back.1 - 430.0).abs() < 0.01);
+        // In a corner it stays in the corner, and a screen that is too small for it shows its beginning.
+        assert_eq!(same_share((1740.0, 0.0), size, (2560.0, 1440.0), small), (small.0 - size.0, 0.0));
+        assert_eq!(same_share((870.0, 430.0), size, (2560.0, 1440.0), (640.0, 400.0)), (0.0, 0.0));
     }
 
     #[test]

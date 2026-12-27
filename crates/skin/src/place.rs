@@ -15,6 +15,16 @@ pub struct Anchor {
 /// Least room to the edge of the screen for panels that follow something.
 const AIR: f32 = 8.0;
 
+/// Where a free panel that was left at `spot` is, so that all of it can be seen. One that is too large shows its
+/// upper left corner. Up to a pixel over the edge is fine: a panel that was thrown lands on a whole physical pixel.
+pub fn on_screen(spot: (f32, f32), size: (f32, f32), area: (f32, f32)) -> (f32, f32) {
+    let one = |at: f32, len: f32, all: f32| {
+        let most = (all - len).max(0.0);
+        if at < -1.0 || at > most + 1.0 { at.clamp(0.0, most) } else { at }
+    };
+    (one(spot.0, size.0, area.0), one(spot.1, size.1, area.1))
+}
+
 /// The upper left corner. `margin` is the room to the edge, or to what the panel stands beside.
 pub fn spot(
     place: &Place,

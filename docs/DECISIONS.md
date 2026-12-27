@@ -348,6 +348,13 @@ about 1 second.
 - `SetTimer` goes off again and again until it is stopped. Forgetting that cost 2.7 ms for each second after a panel
   had closed. When idle use goes up, count the messages first.
 
+## Free panels when a screen changes
+
+- A place is kept in pixels of the skin, so at a higher scale it lies further to the right and further down. `place::on_screen` keeps
+  a panel that was left somewhere on the screen each time it is drawn. The place itself is not changed, so the panel is back
+  where it was when the screen is as before. It does not count while the panel is in the hand or where the skin put it.
+- The control panel also keeps its share of the free room, so in the middle it stays in the middle.
+
 ## When something goes wrong
 
 - A panic, a fault such as a wrong address, and an error of Windows that ends the main loop are written to `crash.txt` beside

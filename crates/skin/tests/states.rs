@@ -126,6 +126,26 @@ fn a_free_panel_stays_where_it_was_put() {
 }
 
 #[test]
+fn a_free_panel_stays_on_the_screen_when_that_gets_smaller() {
+    let mut d = Desk::new(TOSS);
+    let at = |d: &Desk| (d.scene("ball").body.look.x, d.scene("ball").body.look.y);
+    let size = d.scene("ball").body.rect;
+    d.session.spots.insert("ball".into(), (700.0, 500.0));
+    d.area.size = (1000.0 / 1.5, 600.0 / 1.5);
+    assert_eq!(at(&d), (d.area.size.0 - size.w, d.area.size.1 - size.h));
+    // In the hand it goes wherever the hand goes.
+    d.session.dragged = Some("ball@7".into());
+    assert_eq!(at(&d), (700.0, 500.0));
+    d.session.dragged = None;
+    // The place itself is not forgotten.
+    d.area = AREA;
+    assert_eq!(at(&d), (700.0, 500.0));
+    // Dragged beyond the upper left corner by an older version.
+    d.session.spots.insert("ball".into(), (-90.0, -90.0));
+    assert_eq!(at(&d), (0.0, 0.0));
+}
+
+#[test]
 fn typing_shows_in_the_field() {
     let mut d = Desk::new(TOSS);
     d.session.focus =

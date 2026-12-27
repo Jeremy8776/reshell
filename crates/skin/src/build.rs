@@ -105,7 +105,12 @@ impl Stage<'_> {
                 let to = place::stand(e, at, open_size, area.size, self.session.stand(&def.name, area.id));
                 (to.0 - at.0, to.1 - at.1)
             }
-            None if free => self.session.spots.get(&def.name).copied().unwrap_or((rx, ry)),
+            None if free => match self.session.spots.get(&def.name) {
+                Some(s) if self.session.dragged.as_ref() == Some(&root.key) => *s,
+                // The screen may have become smaller since, or its scale higher.
+                Some(s) => place::on_screen(*s, open_size, area.size),
+                None => (rx, ry),
+            },
             None => (0.0, 0.0),
         };
         if self.session.hover.as_ref().is_some_and(|h| within(h, &root.key)) {

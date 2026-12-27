@@ -195,7 +195,9 @@ impl App {
         let effects = screens::effects();
         let repaint = self.gfx.recover();
         if screens != self.screens || effects != self.effects || repaint {
-            (self.screens, self.effects) = (screens, effects);
+            let before = std::mem::replace(&mut self.screens, screens);
+            self.effects = effects;
+            self.keep_panel_in_place(&before);
             // Some may be gone, and others back.
             self.recall_all();
             for d in self.desks_mut().filter(|d| d.shown) {
