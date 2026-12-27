@@ -1,0 +1,18 @@
+[package]
+name = "reshell-sources"
+description = "Reads performance counters and what is playing, for the data sources of skins."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Part of `windows`. Named here for the type of a question that is answered later.
+windows-future = "0.3.2"
+
+[dependencies.windows]
+workspace = true
+features = [
+  "Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams", "Win32_Foundation", "Win32_System_Com", "Win32_System_Performance",
+  "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+]

@@ -270,6 +270,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "reshell-sources"
+version = "0.1.0"
+dependencies = [
+ "windows",
+ "windows-future",
+]
+
+[[package]]
 name = "reshell-taskbar"
 version = "0.1.0"
 dependencies = [

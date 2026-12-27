@@ -1,0 +1,58 @@
+//! Asks Windows for what the data sources of skins show: performance counters, and what is playing.
+//!
+//! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
+//! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
+//!
+//! Invariants:
+//! - Nothing here goes online, writes to the disk or changes anything on the computer, apart from the buttons of a
+//!   player in [`Media::press`].
+//! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
+//! - What is playing is told to whoever asked and to nobody else. It is in no message about an error.
+mod counters;
+mod media;
+mod pdh;
+mod players;
+mod wait;
+
+pub use counters::{Counter, Counters, Join, Reading};
+pub use media::{Button, Media, Player, Playing};
+
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// What came of a question, or why nothing did, in a sentence for people.
+pub type Answer<T> = Result<T, String>;
+
+/// How long to leave something alone that did not work.
+const TRY_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
+
+type Tell<N> = Box<dyn Fn(N) + Send>;
+
+/// A thread that starts with the first message.
+struct Worker<T, N> {
+    line: Option<Sender<T>>,
+    /// Until it has started.
+    begin: Option<(&'static str, Work<T, N>, Tell<N>)>,
+}
+
+/// Gets a way to leave messages for itself, for the callbacks of Windows.
+type Work<T, N> = fn(Receiver<T>, Sender<T>, Tell<N>);
+
+impl<T: Send + 'static, N: 'static> Worker<T, N> {
+    fn new(name: &'static str, work: Work<T, N>, tell: Tell<N>) -> Worker<T, N> {
+        Worker { line: None, begin: Some((name, work, tell)) }
+    }
+    fn send(&mut self, what: T) {
+        if let Some((name, work, tell)) = self.begin.take() {
+            let (tx, rx) = channel();
+            let own = tx.clone();
+            let made = std::thread::Builder::new().name(name.into()).spawn(move || work(rx, own, tell));
+            self.line = made.ok().map(|_| tx);
+        }
+        if let Some(l) = &self.line {
+            let _ = l.send(what);
+        }
+    }
+    fn started(&self) -> bool {
+        self.line.is_some()
+    }
+}
