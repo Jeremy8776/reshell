@@ -6,6 +6,7 @@ use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, TRAY_FIELDS};
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
+use crate::read_tiles;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
 use crate::value::Name;
@@ -21,6 +22,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         places(rd, skin, seen);
     }
     read_feed::check(rd, src, skin, seen);
+    read_tiles::check(rd, skin, &seen.windows);
     states(rd, skin, seen);
     values(rd, src, skin, seen);
     actions(rd, skin, seen);

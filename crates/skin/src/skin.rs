@@ -5,6 +5,7 @@ use crate::control::{Asks, Order};
 use crate::feed::Feed;
 use crate::props::{Place, Props};
 use crate::reader;
+use crate::tiles::Arrangement;
 use crate::value::{Name, Needs, Record};
 use smooth_shapes::color::Color;
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,6 +24,8 @@ pub struct Skin {
     pub colors: BTreeMap<String, Color>,
     pub panels: Vec<Panel>,
     pub parts: Vec<Part>,
+    /// How it arranges the windows of other programs, if it does.
+    pub windows: Vec<Arrangement>,
     /// The values the skin starts with.
     pub my: Record,
     /// What it needs the permission of the person for.
@@ -174,6 +177,18 @@ pub enum Screens {
     Others,
     /// Counted from 1, from left to right.
     Numbers(Vec<usize>),
+}
+
+impl Screens {
+    /// Whether this screen is one of them. `number` counts from 1.
+    pub fn holds(&self, number: usize, primary: bool) -> bool {
+        match self {
+            Screens::All => true,
+            Screens::Others => !primary,
+            Screens::Primary => primary,
+            Screens::Numbers(n) => n.contains(&number),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

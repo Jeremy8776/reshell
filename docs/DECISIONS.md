@@ -173,6 +173,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A click beside an open panel is heard through raw mouse input, only while such a panel is open. It is no hook.
 - News about windows comes from the shell message Windows sends to registered windows, and from
   out-of-process window events. Neither is a hook in other programs. Neither sees keys.
+- **Windows of other programs are moved with `SetWindowPos`, without waiting for them**, so one that hangs holds nobody up. Windows refuses at
+  once when a program runs as administrator. A drag is heard as a window event, and only while it lasts Reshell looks about 60 times a second
+  where the mouse is and whether the key is held (`tiling/`). More in [WINDOWS.md](WINDOWS.md#2-tiling).
 - The one real hook is the one for the Windows key, only while that is switched on. How and why is in
   [the recovery page](TASKBAR-RECOVERY.md#the-windows-key).
 - Panels hide on a screen whose topmost window fills it. While all are hidden, the clock and load

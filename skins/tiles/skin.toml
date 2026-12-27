@@ -1,0 +1,23 @@
+# Windows that arrange themselves: a large one, and the others beside it. Drag a window onto another, and the two change
+# places. Hold Shift while you drag, and the window stays where you drop it. Drag it once more without Shift to bring it back.
+# Change something and save: the windows move at once.
+
+format = 2
+name = "Tiles"
+about = "Your windows on the main screen arrange themselves. Drag one onto another to change their places, or hold Shift to leave it out."
+
+[permissions]
+windows = true                              # Reshell asks you once before it moves any window
+
+[colors]
+accent = "#f2b872"
+
+[windows.main]
+screens = "primary"                         # "all" does the same on every screen
+layout = "main"                             # or "columns", "rows", "grid"
+share = 0.6                                 # how much of the screen the large one gets
+most = 4                                    # places. More windows than that lie on each other in the last one
+gap = 10
+margin = 10
+color = "accent"
+radius = 10

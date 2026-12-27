@@ -4,7 +4,7 @@ A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has begun with the overview.
+at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview and tiling so far.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut and the Windows key
 if you choose so, and does not start with Windows.
@@ -53,6 +53,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings |
+| `zones` | Allow it once. Drag a window, hold Shift, and let go over one of the places that light up |
+| `tiles` | Allow it once: **the windows on the main screen arrange themselves at once.** Drag one onto another to change their places. Hold Shift to leave it out. Switch the skin off, and they go back |
 | `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
@@ -94,7 +96,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
-- [Windows](docs/WINDOWS.md): the overview is built. Tiling, gaps and Alt+Tab are agreed, not built.
+- [Windows](docs/WINDOWS.md): the overview and tiling with gaps are built. Alt+Tab is agreed, not built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -123,6 +125,8 @@ And quick ones, with any setting:
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
 - **The `overview` skin** (new on 27/12/2026) with your own windows: whether the pictures keep to the panel as it opens and closes, many windows so that
   the list scrolls, and each of your screens. By a script only two windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
+  expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
@@ -201,6 +205,9 @@ and closes the panel, and the program from before has the keyboard again, three 
 right after the first question, and gets what is typed next. It loses the first digit, and it does so without Reshell too.
 The `notes` skin in the same way: Ctrl+C, Ctrl+X and Ctrl+V, also with text of another program. Several lines become one, with a space between them (their words
 were joined at first, which is mended). On this PC the End key does nothing in any program, because one of them has taken it for itself.
+The `zones` and `tiles` skins, with the real mouse and keys from a script on windows made for the test, on a side screen and with Ctrl in place of Shift: dropping into zones, pulling an
+edge, changing the gap, windows that come, go, change places and are left out, switching off and quitting. All go back where they were (one that was left out and put in again did not at
+first, which is mended). More in [Windows](docs/WINDOWS.md).
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
@@ -216,4 +223,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 6 in `BRIEF.md`: tiling and gaps, as agreed in [Windows](docs/WINDOWS.md).
+Step 6 in `BRIEF.md`: our own Alt+Tab, off by default, as agreed in [Windows](docs/WINDOWS.md).

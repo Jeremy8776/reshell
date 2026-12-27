@@ -5,7 +5,8 @@
 //! What is behind a panel is a plain wallpaper, so a blurred backdrop is that wallpaper again.
 use crate::draw::{Images, figure};
 use crate::paint;
-use reshell_skin::{Art, Backdrop, Node, Scene};
+use crate::tiling::{EDGE, INSIDE};
+use reshell_skin::{Arrangement, Art, Backdrop, Node, Scene};
 use smooth_compose::{Align, Gfx, Painter, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use smooth_shapes::{Rect, rect};
@@ -46,6 +47,7 @@ fn round(r: Rect, radius: f32) -> D2D1_ROUNDED_RECT {
 pub fn paint(
     gfx: &Rc<Gfx>,
     scenes: &[Scene],
+    places: Option<(&Arrangement, Vec<Rect>)>,
     size: (f32, f32),
     scale: f32,
     images: &Images,
@@ -64,6 +66,7 @@ pub fn paint(
         let flat = Flat { to, gfx, images, letter, wallpaper, scale };
         flat.to.BeginDraw();
         flat.to.FillRectangle(&edges(rect(0.0, 0.0, w, h)), &flat.wallpaper);
+        places.iter().try_for_each(|(how, all)| flat.places(how, all))?;
         let done = scenes.iter().try_for_each(|s| flat.panel(s));
         flat.to.EndDraw(None, None)?;
         done?;
@@ -109,6 +112,20 @@ unsafe fn gradient(
 impl Flat<'_> {
     fn px(&self, v: f32) -> f32 {
         (v * self.scale).round()
+    }
+
+    /// Where windows can go, with the first place lit up as if one were dragged there.
+    fn places(&self, how: &Arrangement, all: &[Rect]) -> Result<()> {
+        for (i, r) in all.iter().enumerate() {
+            let strong = usize::from(i == 0);
+            let at = rect(self.px(r.x), self.px(r.y), self.px(r.w), self.px(r.h));
+            let tone = |a: f32| [how.color.alpha(how.color.a * a); 2];
+            unsafe {
+                self.fill(at, how.radius * self.scale, tone(INSIDE[strong]))?;
+                self.line(at, how.radius * self.scale, 1.5 * self.scale, tone(EDGE[strong]))?;
+            }
+        }
+        Ok(())
     }
 
     fn panel(&self, s: &Scene) -> Result<()> {

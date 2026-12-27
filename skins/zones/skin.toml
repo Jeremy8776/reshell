@@ -1,0 +1,37 @@
+# Zones to drop windows into. Drag a window, hold Shift, and the zones light up. Let go over one, and the window fills it.
+# Change something and save: windows that are in a zone move along at once.
+
+format = 2
+name = "Zones"
+about = "Places for your windows. Hold Shift while you drag a window, and drop it into one of the zones that light up."
+
+[permissions]
+windows = true                              # Reshell asks you once before it moves any window
+
+[colors]
+accent = "#8fd3b6"
+
+# The main screen, drawn with the names of the zones. The one in the middle is as high as the screen.
+[windows.main]
+screens = "primary"
+zones = [
+    "left  middle  up",
+    "left  middle  down",
+]
+wide = [1, 2, 1]                            # the column in the middle is twice as wide
+gap = 10
+margin = 10
+color = "accent"
+radius = 10
+
+# All other screens: one half above the other. That suits upright ones too.
+[windows.side]
+screens = "others"
+zones = [
+    "above",
+    "below",
+]
+gap = 10
+margin = 10
+color = "accent"
+radius = 10

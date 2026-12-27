@@ -57,6 +57,10 @@ pub enum Event {
     Attention(isize),
     /// This window of another program came to the front.
     Focus(isize),
+    /// The person takes hold of this window with the mouse or the keyboard, to move it or to change its size.
+    Grabbed(isize),
+    /// And lets it go.
+    LetGo(isize),
     /// The window with the focus moved or changed size.
     Moved(isize),
     /// On one of our input windows. The place is in physical pixels of the desktop.

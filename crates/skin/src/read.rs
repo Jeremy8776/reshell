@@ -8,6 +8,7 @@ use crate::read_feed;
 use crate::read_on;
 use crate::read_part::read_part;
 use crate::read_props::{self, Names, Sort, spring};
+use crate::read_tiles;
 use crate::reader::{Problems, Reader, Section, did_you_mean};
 use crate::skin::*;
 use crate::value::{Name, Record, Val};
@@ -29,6 +30,7 @@ pub struct Seen {
     pub panels: Vec<usize>,
     pub parts: Vec<usize>,
     pub feeds: Vec<usize>,
+    pub windows: Vec<usize>,
     pub conditions: RefCell<Vec<(usize, Cond)>>,
     pub actions: RefCell<Vec<(usize, Action)>>,
 }
@@ -72,7 +74,7 @@ pub fn parse(src: &str) -> Result<Skin, Problems> {
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
     let mut src = String::from(
-        "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
@@ -153,8 +155,10 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         tray: asks.flag("tray").unwrap_or(false),
         folders: read_feed::folders(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
+        windows: asks.flag("windows").unwrap_or(false),
     };
     asks.finish();
+    let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens).into_iter().unzip();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));
     let panels = tables(&panels, "a panel, written as [panel.name]");
@@ -175,6 +179,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         panels: panels.iter().map(|p| p.1.at).collect(),
         parts: parts.iter().map(|p| p.1.at).collect(),
         feeds: feeds_at,
+        windows: windows_at,
         ..Default::default()
     };
     let skin = Skin {
@@ -186,6 +191,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         colors: rd.colors.clone(),
         panels: panels.into_iter().map(|(n, s)| read_panel(n, s, &names, &mut seen)).collect(),
         parts: parts.into_iter().filter_map(|(n, s)| read_part(n, s, &names, &mut seen)).collect(),
+        windows,
         my,
         asks: wants,
     };

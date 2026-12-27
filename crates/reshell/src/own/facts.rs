@@ -25,6 +25,8 @@ pub struct Facts<'a> {
     pub row: Option<(Edge, usize)>,
     /// The person has dragged a panel of it.
     pub moved: bool,
+    /// Another skin arranges the windows on a screen where this one would.
+    pub instead: Option<String>,
     pub problems: Option<&'a Problems>,
     /// A version of the file has worked.
     pub ever: bool,
@@ -93,6 +95,9 @@ fn place(f: &Facts) -> String {
             " Its bar {edge} stands in row {}, because there is no more room beside the others.",
             line + 1
         );
+    }
+    if let Some(name) = &f.instead {
+        out += &format!(" {name} arranges the windows, because it was on first.");
     }
     if f.moved {
         out += " You have moved it.";
@@ -306,6 +311,7 @@ pub mod tests {
         tray: false,
         folders: vec![],
         notifications: false,
+        windows: false,
     };
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
@@ -318,6 +324,7 @@ pub mod tests {
             shown: true,
             row: None,
             moved: false,
+            instead: None,
             problems,
             ever: false,
             stopped: None,

@@ -53,6 +53,7 @@ mod sources;
 mod store;
 mod strip;
 mod takeover;
+mod tiling;
 mod tray;
 mod tray_icons;
 mod typing;
@@ -240,6 +241,7 @@ fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> window
         }
         if app.quit() {
             app.save_edits(true);
+            app.put_windows_back();
             break;
         }
         app.refresh()?;

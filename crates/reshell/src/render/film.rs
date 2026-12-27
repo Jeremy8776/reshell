@@ -360,7 +360,7 @@ impl Studio {
         let images = &self.cast[0].images;
         let title = |id: u64| self.windows.iter().find(|w| w.id == id).map(|w| w.title.as_str());
         let letter = |id| title(id).and_then(|t| t.chars().next()).unwrap_or('?');
-        let made = flat::paint(&self.gfx, &scenes, SCREEN, 1.0, images, &letter).unwrap();
+        let made = flat::paint(&self.gfx, &scenes, None, SCREEN, 1.0, images, &letter).unwrap();
         flat::save(&made, &self.to.join(format!("{:04}.png", self.frame))).unwrap();
         writeln!(self.way, "{} {} {}", self.mouse.0, self.mouse.1, self.down as u8).unwrap();
     }

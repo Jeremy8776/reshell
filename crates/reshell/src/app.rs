@@ -23,6 +23,7 @@ use crate::readings::Reads;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::takeover::{Reserve, Takeover};
+use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
 use crate::window::{self, Window};
@@ -126,6 +127,8 @@ pub struct App {
     pub chosen: Option<Combo>,
     pub windows_key: WindowsKey,
     pub pictures: Pictures,
+    /// The windows of other programs that a skin arranges.
+    pub tiling: Tiling,
     quit: bool,
 }
 
@@ -183,6 +186,7 @@ impl App {
             chosen: None,
             windows_key: WindowsKey::default(),
             pictures: HashMap::new(),
+            tiling: Tiling::default(),
             quit: false,
         };
         app.look_at_windows();
@@ -214,6 +218,12 @@ impl App {
         match e {
             Event::Apps => self.gather(),
             Event::Renamed(id) => self.renamed(id),
+            Event::Grabbed(id) => self.window_grabbed(id),
+            Event::LetGo(id) => {
+                self.window_let_go(id);
+                // It may be on another screen now.
+                self.gather();
+            }
             Event::Attention(id) => self.asks_for_attention(id),
             Event::Focus(window) => {
                 self.other_in_front()?;
@@ -224,7 +234,9 @@ impl App {
             }
             Event::Moved(id) => {
                 let fills = apps::fills(apps::hwnd(id), &self.screens);
-                if apps::fills_anew(self.windows.iter().map(|w| &w.window), id, fills) {
+                if apps::fills_anew(self.windows.iter().map(|w| &w.window), id, fills)
+                    || self.maximised_anew(id)
+                {
                     self.gather();
                 }
             }
@@ -313,6 +325,8 @@ impl App {
             CLOCK => self.start_clock(),
             LOAD => self.load_again(),
             LANGUAGE => self.look_at_language(),
+            tiling::DRAG => self.follow_drag(),
+            tiling::SETTLE => self.settle_windows(),
             APPS => {
                 self.stop(APPS);
                 self.gathering.end();

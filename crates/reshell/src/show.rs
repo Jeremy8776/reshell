@@ -39,6 +39,7 @@ impl App {
         self.clicks.listen(listen, &self.control);
         self.refresh_panel()?;
         self.pile_up();
+        self.follow_tiling();
         self.at_skins(|a| {
             a.ask_by_itself();
             Ok(())

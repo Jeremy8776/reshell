@@ -63,6 +63,8 @@ pub struct Asks {
     pub folders: Vec<String>,
     /// The notifications of Windows, with all they say.
     pub notifications: bool,
+    /// The windows of all programs, which it moves and gives another size.
+    pub windows: bool,
 }
 
 impl Asks {
@@ -91,8 +93,11 @@ impl Asks {
              and open the program of one you click"
                 .to_string()
         });
+        let windows =
+            self.windows.then(|| "move the windows of your programs and change their size".to_string());
         notices
             .into_iter()
+            .chain(windows)
             .chain(controls)
             .chain(folders)
             .chain(self.programs.iter().map(|p| format!("start {p}")))

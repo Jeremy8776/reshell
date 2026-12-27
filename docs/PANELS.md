@@ -30,6 +30,9 @@ Every name is written flat, so nesting never makes the file harder to read. The 
 `reserve = true` keeps room for a panel at an edge, whether the Windows taskbar is hidden or not.
 Hiding it is no setting of a skin, and no script can ask for it.
 
+`[windows.name]` is not about panels but about the windows of your programs: zones to drop them into, or a layout that arranges
+them. The design is in [WINDOWS.md](WINDOWS.md).
+
 `slide_away = true` is for a bar that keeps no room: it slides out when nobody needs it, and the edge calls it back.
 
 ## Parts

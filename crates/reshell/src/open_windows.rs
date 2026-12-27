@@ -16,7 +16,7 @@ pub struct Known {
     pub window: Found,
     since: Instant,
     /// Larger for one that was used later.
-    used: u64,
+    pub used: u64,
 }
 
 impl App {
@@ -49,6 +49,7 @@ impl App {
             Known { window, since, used }
         };
         self.windows = found.into_iter().map(&mut one).collect();
+        self.tiling.due = true;
         let new = self.windows.iter().map(|w| w.window.id).filter(|id| !known.contains_key(id));
         let new: Vec<isize> = new.collect();
         new.iter().for_each(|id| self.icons.ask(*id));

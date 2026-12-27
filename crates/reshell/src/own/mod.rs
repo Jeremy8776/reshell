@@ -139,6 +139,7 @@ impl App {
             shown: self.desk.shown,
             row,
             moved: self.was_moved(),
+            instead: self.arranges_instead(),
             problems: self.desk.live.problems(),
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),

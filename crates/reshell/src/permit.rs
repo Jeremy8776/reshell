@@ -1,4 +1,4 @@
-//! What a skin may do outside its own panels: start programs, show the names of files and notifications, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files and notifications, move windows, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::home;
 use crate::question;
@@ -162,6 +162,7 @@ fn parse(text: &str) -> (Vec<Answer>, bool) {
             tray: t.get("tray").map_or(Some(false), |l| l.get_ref().as_bool())?,
             folders: t.get("folders").map_or(Some(vec![]), |f| texts(f.get_ref()))?,
             notifications: t.get("notifications").map_or(Some(false), |n| n.get_ref().as_bool())?,
+            windows: t.get("windows").map_or(Some(false), |w| w.get_ref().as_bool())?,
         };
         Some(Answer {
             folder: t.get("folder")?.get_ref().as_str()?.into(),
@@ -182,7 +183,7 @@ fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
         let folders: Vec<String> = a.asks.folders.iter().map(|f| quoted(f)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
             controls.join(", "),
@@ -190,6 +191,7 @@ fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
             a.asks.tray,
             folders.join(", "),
             a.asks.notifications,
+            a.asks.windows,
             a.allowed
         );
     }
@@ -213,6 +215,7 @@ mod tests {
                 tray: !allowed,
                 folders: vec!["Desktop".into(), r"D:\it's".into()],
                 notifications: allowed,
+                windows: !allowed,
             },
             allowed,
         };

@@ -127,18 +127,20 @@ impl Desk {
             self.changed |= self.shown;
         }
     }
-    /// Whether to ask the person about its folders or notifications without a click.
+    /// Whether to ask the person about its folders, notifications or windows without a click.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
-        self.leave.is_none() && !self.vain && (!asks.folders.is_empty() || asks.notifications)
+        self.leave.is_none() && !self.vain && (!asks.folders.is_empty() || asks.notifications || asks.windows)
     }
 }
 
 impl App {
-    /// A skin that shows files or notifications asks for the leave of the person as soon as it is there. Everything else that it wants to
+    /// A skin that shows files or notifications, or arranges windows, asks for the leave of the person as soon as it is there. Everything else that it wants to
     /// do waits for a click.
     pub fn ask_by_itself(&mut self) {
-        if self.desk.asks_by_itself() && self.desk.visible() {
+        // To arrange windows it needs no panel of its own.
+        let there = self.desk.visible() || self.desk.shown && self.desk.live.skin().asks.windows;
+        if self.desk.asks_by_itself() && there {
             self.allowed();
         }
     }

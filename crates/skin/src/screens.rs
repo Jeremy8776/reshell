@@ -2,7 +2,7 @@
 use crate::check::before;
 use crate::props::Place;
 use crate::session::Session;
-use crate::skin::{Screens, Skin};
+use crate::skin::Skin;
 
 /// A screen, as far as choosing one goes. From left to right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,13 +21,7 @@ pub fn seats(skin: &Skin, session: &Session, all: &[Seat]) -> Vec<(usize, isize)
             all.iter().enumerate().filter(|(i, s)| f(*i, s)).map(|(_, s)| s.id).collect()
         };
         let panel = &skin.panels[p];
-        let mut ids = match &panel.screens {
-            Some(Screens::All) => on(&|_, _| true),
-            Some(Screens::Others) => on(&|_, s| !s.primary),
-            Some(Screens::Numbers(n)) => on(&|i, _| n.contains(&(i + 1))),
-            Some(Screens::Primary) => on(&|_, s| s.primary),
-            None => vec![],
-        };
+        let mut ids = panel.screens.as_ref().map_or(vec![], |w| on(&|i, s| w.holds(i + 1, s.primary)));
         if panel.screens.is_none() {
             // Where it was opened or left, else where the panel is that it stands beside.
             let home = session.home.get(&panel.name).map(|h| h.0);

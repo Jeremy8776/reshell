@@ -25,6 +25,8 @@ What each one shows:
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
+| [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
+| [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
 | [tuck](../skins/tuck/skin.toml) | A bar on every screen that hides itself, with the windows of that screen, the keyboard language and a button for the desktop |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
@@ -89,7 +91,8 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
 
@@ -759,8 +762,64 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
 - For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
   until you switch them off in Windows.
 
+## The windows of your programs
+
+A skin can say where the windows of your programs go on a screen. There are two ways, one for each `[windows.name]`:
+
+- **Zones**, for your own hand: drag a window, hold Shift, and the zones light up. Let go over one, and the window fills it.
+  Without Shift nothing is different from before.
+- **A layout**, which places the windows by itself, also when one opens or closes.
+
+```toml
+[permissions]
+windows = true
+
+[windows.wide]
+screens = "primary"
+zones = [
+    "list  work  work",
+    "list  work  work",
+    "list  chat  .",
+]
+wide = [1, 2, 1]
+gap = 10
+
+[windows.side]
+screens = "others"
+layout = "main"
+share = 0.65
+```
+
+`zones` is a small drawing of the screen: a text for each row, with the names of the zones in it. A zone whose name stands in
+several places covers all of them, and they have to make one box. A point is an empty place.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `screens` | "primary", "all", "others" or numbers such as `[1, 3]`, from left to right. When two are for one screen, the first in the file counts. | "primary" |
+| `zones` | The drawing. At most 12 columns and 12 rows. | |
+| `wide`, `high` | With zones: how wide the columns and how high the rows are, as shares, such as `[1, 2, 1]`. | all the same |
+| `layout` | "columns", "rows", "grid", or "main" for a large window with the others beside it. On an upright screen "main" has them below it. | |
+| `share` | With "main": how much of the screen the large window gets (0.1 to 0.9). | 0.6 |
+| `most` | With a layout: how many places there are (1 to 16). More windows than that lie on each other in the last one. | 4 |
+| `gap` | Space between two windows. | 8 |
+| `margin` | Space to the edges of the screen and to bars that keep room for themselves. | 8 |
+| `hold` | "shift", "ctrl" or "none". With zones: the key to hold to drop a window into one. With "none" they take every window that you drag. With a layout: the key to leave a window out. | "shift" |
+| `color`, `radius` | How the places look while you drag a window. | "#7aa2f7", 8 |
+
+- **Reshell asks you once** before the skin may move windows. Until then, and after a No, nothing moves.
+- **The first skin that was switched on arranges a screen.** The page of another one says so.
+- **Switched off, and when Reshell quits, the windows go back** to where they were. One that you have moved since stays.
+- Drag a window of a layout onto another, and the two change places. On another screen with a layout it joins the windows there.
+  With the key held it stays where you drop it. Drag it again without the key, and it is back in the layout.
+- A layout leaves alone what is minimised, maximised, full screen or always on top, and windows that have only one size. A zone
+  takes those as well, in the size they have.
+- Pulling the edge of a window in a layout does not last. Change `share` instead.
+- Windows of programs that run as administrator stay where they are. Windows does not let us move them.
+- FancyZones of PowerToys also places windows that are dragged with Shift. Use `hold = "ctrl"` beside it, or switch it off.
+- "Change its look" does not have these settings yet. Change them in the file.
+
 ## What a skin cannot do
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot move, rename or delete them either. Without your permission it cannot see
-their names, see your notifications, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+their names, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

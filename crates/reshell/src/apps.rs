@@ -17,6 +17,9 @@ pub struct Found {
     pub id: isize,
     pub title: String,
     pub minimised: bool,
+    pub maximised: bool,
+    /// It has one size, or it is always on top of the others.
+    pub floats: bool,
     /// The screen it fills completely, as games and full-screen video do.
     pub fills: Option<isize>,
     pub screen: isize,
@@ -46,7 +49,8 @@ pub fn list(screens: &[Screen]) -> Vec<Found> {
             let title = Some(title(h)).filter(|t| !t.is_empty())?;
             let screen = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) }.0 as isize;
             let minimised = unsafe { IsIconic(h) }.as_bool();
-            Some(Found { id: h.0 as isize, title, minimised, fills: fills(h, screens), screen })
+            let (id, maximised, floats) = (h.0 as isize, maximised(h.0 as isize), floats(h));
+            Some(Found { id, title, minimised, maximised, floats, fills: fills(h, screens), screen })
         })
         .collect()
 }
@@ -68,6 +72,15 @@ fn wants_button(h: HWND) -> bool {
         let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &raw mut cloaked as _, 4);
         cloaked == 0
     }
+}
+
+pub fn maximised(id: isize) -> bool {
+    unsafe { IsZoomed(hwnd(id)) }.as_bool()
+}
+
+fn floats(h: HWND) -> bool {
+    let long = |which| unsafe { GetWindowLongPtrW(h, which) } as u32;
+    long(GWL_STYLE) & WS_THICKFRAME.0 == 0 || long(GWL_EXSTYLE) & WS_EX_TOPMOST.0 != 0
 }
 
 pub fn title(h: HWND) -> String {
@@ -246,6 +259,8 @@ extern "system" fn heard(_: HWINEVENTHOOK, e: u32, h: HWND, object: i32, child: 
     match e {
         EVENT_SYSTEM_FOREGROUND => post(Event::Focus(h.0 as isize)),
         EVENT_OBJECT_LOCATIONCHANGE => post(Event::Moved(h.0 as isize)),
+        EVENT_SYSTEM_MOVESIZESTART => post(Event::Grabbed(h.0 as isize)),
+        EVENT_SYSTEM_MOVESIZEEND => post(Event::LetGo(h.0 as isize)),
         // Every small part of every program is cloaked at times; only whole windows matter.
         EVENT_OBJECT_CLOAKED | EVENT_OBJECT_UNCLOAKED if unsafe { GetAncestor(h, GA_ROOT) } != h => {}
         _ => post(Event::Apps),
@@ -262,8 +277,7 @@ impl News {
         let all = vec![
             subscribe(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, 0),
             subscribe(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, 0, 0),
-            // It may be on another screen now.
-            subscribe(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, 0, 0),
+            subscribe(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, 0, 0),
             subscribe(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, 0, 0),
         ];
         News { all, moving: Cell::new(None), pile: Cell::new(None) }
@@ -313,7 +327,8 @@ mod tests {
     use super::*;
 
     fn w(id: isize, screen: isize, fills: bool, minimised: bool) -> Found {
-        Found { id, title: "x".into(), minimised, fills: fills.then_some(screen), screen }
+        let fills = fills.then_some(screen);
+        Found { id, title: "x".into(), minimised, maximised: false, floats: false, fills, screen }
     }
 
     #[test]

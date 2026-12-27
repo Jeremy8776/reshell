@@ -161,7 +161,10 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool) -> Result<IWICBitmap
         Layer::Top => 2,
     });
     let images = Images::new(file.parent().unwrap_or(Path::new("")).into());
-    flat::paint(gfx, &scenes, SCREEN, 1.0, &images, &|id| sample.letter(id))
+    // One place for each of the windows that are made up.
+    let how = skin.windows.iter().find(|a| a.screens.holds(1, true)).filter(|_| open);
+    let places = how.map(|a| (a, a.places(SCREEN, sample.apps.len())));
+    flat::paint(gfx, &scenes, places, SCREEN, 1.0, &images, &|id| sample.letter(id))
         .map_err(|e| format!("Windows cannot paint this skin: {e}"))
 }
 

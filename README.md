@@ -68,7 +68,8 @@ To quit, use the control panel or right-click that icon.
 </table>
 
 There are also `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
-`stack`, a dock with your newest downloads, `notices` with your notifications, and `overview` with live pictures of your open windows.
+`stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
+`zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
 
 ## Make it yours
 
