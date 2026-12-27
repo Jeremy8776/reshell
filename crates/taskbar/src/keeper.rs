@@ -6,6 +6,7 @@
 //!
 //! Invariant: whenever automatic hiding is on because of us, a guard is waiting. When giving the taskbar back fails, the
 //! guard stays, and it goes on trying as soon as this process has ended.
+use crate::orders::{Todo, without_old};
 use crate::room::{Edge, Strip};
 use crate::wait::Bell;
 use crate::{Claim, Guard, Hidden, Note, Taskbar, give_back, hide};
@@ -70,24 +71,6 @@ pub struct News {
     pub problem: Option<String>,
 }
 
-enum Todo {
-    /// Whether the person has just decided this. Otherwise it is an earlier decision, from the settings.
-    Hide {
-        now: bool,
-    },
-    Show,
-    /// Give back what an earlier run may have left.
-    Repair,
-    /// Something about the taskbar may have changed.
-    Check,
-    /// The same, some time after new rooms. Nobody waits for it, so it must not take the place of one that has a number.
-    LookLater,
-    Rooms(Vec<Want>),
-    /// Of the guard with this number.
-    GuardGone(usize),
-    End,
-}
-
 #[derive(Default)]
 struct Board {
     /// The number of the last order that is done.
@@ -132,6 +115,7 @@ impl Keeper {
             held: None,
             left: None,
             claim: None,
+            waits: None,
             wanted: vec![],
             rooms: vec![],
             seen: None,
@@ -213,6 +197,8 @@ struct Work<B, G> {
     left: Option<Guard>,
     /// Another copy of Reshell cannot hide the taskbar while we do, or while it still has to be given back.
     claim: Option<Claim>,
+    /// At sign-in we may be there before the taskbar. What to do once it comes: hide it, or only repair.
+    waits: Option<bool>,
     /// Room is kept beside the taskbar as well as in its place.
     wanted: Vec<Want>,
     rooms: Vec<(Want, Box<dyn Strip>)>,
@@ -220,21 +206,6 @@ struct Work<B, G> {
     seen: Option<isize>,
     guards: usize,
     me: Sender<(u64, Todo)>,
-}
-
-/// Of what has come together while Explorer was busy, only the last look and the last list of rooms count.
-fn without_old(mut all: Vec<(u64, Todo)>) -> Vec<(u64, Todo)> {
-    let last = |all: &[(u64, Todo)], is: fn(&Todo) -> bool| all.iter().rposition(|t| is(&t.1));
-    let kinds: [fn(&Todo) -> bool; 2] = [|t| matches!(t, Todo::Check), |t| matches!(t, Todo::Rooms(_))];
-    for is in kinds {
-        let keep = last(&all, is);
-        let mut at = 0;
-        all.retain(|t| {
-            at += 1;
-            !is(&t.1) || Some(at - 1) == keep
-        });
-    }
-    all
 }
 
 impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
@@ -289,17 +260,19 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         let told = |done: Result<(), String>| News { problem: done.err(), ..News::default() };
         let decided = |on: bool, done: Result<(), String>| News { remember: Some(on), problem: done.err() };
         match todo {
-            Todo::Hide { now: false } => told(self.hide()),
+            Todo::Hide { now: false } => told(self.begin(true)),
             Todo::Hide { now: true } => {
+                self.waits = None;
                 let done = self.hide();
                 decided(self.held.is_some(), done)
             }
             Todo::Show => {
+                self.waits = None;
                 let done = self.release();
                 self.arrange();
                 decided(false, done)
             }
-            Todo::Repair => told(give_back(&self.bar, &self.note).map(|_| ())),
+            Todo::Repair => told(self.begin(false)),
             Todo::Check | Todo::LookLater => match self.check() {
                 Ok(true) => News::default(),
                 Ok(false) => decided(false, Ok(())),
@@ -318,6 +291,17 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
                 told(if self.held.is_some() || self.left.is_some() { self.release() } else { Ok(()) })
             }
         }
+    }
+
+    /// What the settings ask for. Without a taskbar it waits for one: every check tries again.
+    fn begin(&mut self, hide: bool) -> Result<(), String> {
+        self.waits = (!self.bar.present()).then_some(hide);
+        if self.waits.is_some() {
+            // It may come before anybody can tell us.
+            self.look_later();
+            return Ok(());
+        }
+        if hide { self.hide() } else { give_back(&self.bar, &self.note).map(|_| ()) }
     }
 
     fn hide(&mut self) -> Result<(), String> {
@@ -408,6 +392,9 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         if now.is_none() {
             return Ok(true);
         }
+        if let Some(hide) = self.waits.take() {
+            self.begin(hide)?;
+        }
         if now != self.seen {
             // A new Explorer knows nothing of our rooms.
             self.rooms.clear();
@@ -437,19 +424,23 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         Ok(true)
     }
 
+    fn look_later(&self) {
+        let me = self.me.clone();
+        let look = move || {
+            std::thread::sleep(LATER);
+            let _ = me.send((0, Todo::LookLater));
+        };
+        let _ = std::thread::Builder::new().name("look later".into()).spawn(look);
+    }
+
     fn arrange(&mut self) {
-        let (wanted, rooms) = (&self.wanted, &mut self.rooms);
-        rooms.retain(|(r, _)| wanted.iter().any(|w| w.window == r.window));
-        if rooms.is_empty() && !wanted.is_empty() {
+        self.rooms.retain(|(r, _)| self.wanted.iter().any(|w| w.window == r.window));
+        if self.rooms.is_empty() && !self.wanted.is_empty() {
             self.seen = self.bar.window();
             // New rooms: they may lie above a taskbar that is about to leave.
-            let me = self.me.clone();
-            let look = move || {
-                std::thread::sleep(LATER);
-                let _ = me.send((0, Todo::LookLater));
-            };
-            let _ = std::thread::Builder::new().name("look later".into()).spawn(look);
+            self.look_later();
         }
+        let (wanted, rooms) = (&self.wanted, &mut self.rooms);
         for w in wanted {
             let i = match rooms.iter().position(|(r, _)| r.window == w.window) {
                 Some(i) if rooms[i].0 == *w => continue,
@@ -463,24 +454,5 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
             rooms[i].0 = *w;
             rooms[i].1.keep(w.full, w.edge, w.thick);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_the_last_look_and_the_last_rooms_count() {
-        let all = vec![
-            (1, Todo::Check),
-            (2, Todo::Rooms(vec![])),
-            (3, Todo::Hide { now: true }),
-            (4, Todo::Check),
-            (5, Todo::Rooms(vec![])),
-            (6, Todo::Show),
-        ];
-        let left: Vec<u64> = without_old(all).iter().map(|t| t.0).collect();
-        assert_eq!(left, [3, 4, 5, 6]);
     }
 }

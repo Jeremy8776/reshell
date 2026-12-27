@@ -142,6 +142,46 @@ fn quits_while_explorer_hangs(bar: StandIn) {
     is_back(&bar);
 }
 
+fn starts_before_the_taskbar_is_there(bar: StandIn) {
+    bar.put("absent");
+    // After signing in nobody has done anything wrong, so there is no message and the setting stays.
+    let mut k = bar.keeper();
+    k.begin(true);
+    k.check();
+    assert_eq!((k.state().on, k.news()), (false, None));
+    assert!(!bar.note().exists());
+    bar.take("absent");
+    k.check();
+    soon("hidden", || k.state().on && bar.has("hidden") && bar.note().exists());
+    assert_eq!(k.news().and_then(|n| n.problem), None);
+    drop(k);
+    is_back(&bar);
+    // Nobody says that it has come.
+    bar.put("absent");
+    let mut k = bar.keeper();
+    k.begin(true);
+    bar.take("absent");
+    soon("hidden without news", || k.state().on && bar.has("hidden"));
+    drop(k);
+    is_back(&bar);
+    // The computer lost its power while the taskbar was hidden, and hiding has been switched off since.
+    hide(&bar, &bar.note()).unwrap();
+    bar.put("absent");
+    let mut k = bar.keeper();
+    k.begin(false);
+    assert_eq!(k.news(), None);
+    bar.take("absent");
+    k.check();
+    is_back(&bar);
+    // The person changes their mind before it comes.
+    bar.put("absent");
+    k.begin(true);
+    k.show();
+    bar.take("absent");
+    k.check();
+    assert!(!k.state().on && !bar.has("hidden"));
+}
+
 fn sees_someone_else_switch_hiding_off(bar: StandIn) {
     let mut k = bar.keeper();
     k.hide();
@@ -392,7 +432,7 @@ fn main() {
         is_ended_with_every_process_below_it goes_on_while_explorer_hangs quits_while_explorer_hangs
         sees_someone_else_switch_hiding_off keeps_a_guard_when_giving_back_fails
         lets_a_new_start_through_while_explorer_is_away shares_the_taskbar_with_no_other_copy
-        keeps_room_beside_the_taskbar_and_in_its_place
+        keeps_room_beside_the_taskbar_and_in_its_place starts_before_the_taskbar_is_there
     ];
     let root = std::env::temp_dir().join(format!("reshell-recovery-{}", std::process::id()));
     // A run that failed leaves its folder, and Windows gives the same number to a process again.

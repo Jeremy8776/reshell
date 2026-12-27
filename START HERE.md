@@ -7,7 +7,7 @@ daily without a terminal: the control panel, quick settings, the launcher and th
 at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling and Alt+Tab so far.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut, the Windows key and Alt+Tab
-if you choose so, and does not start with Windows.
+if you choose so, and starts with Windows only if you switch that on.
 
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
 hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [recovery](docs/TASKBAR-RECOVERY.md).
@@ -22,7 +22,7 @@ Then click Reshell's icon beside the clock. Windows puts it behind the arrow at 
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
+the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar, starting with Windows, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -87,6 +87,11 @@ stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows S
 quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "Power" button locks, sleeps, signs out, restarts
 and shuts down, and Reshell asks before each of them.
 
+**Reshell can start with Windows.** Click "Start with Windows" in the settings of the control panel. Reshell then starts each time you
+sign in, with the skins and settings it had last, also with a hidden taskbar and the Windows key if those are on. It opens no
+terminal and no control panel. You can switch it off there or in Windows Settings, Apps, Startup. What you switch off in Windows can only
+be switched on again in Windows. If you move the folder, start Reshell once by hand and it puts the entry right.
+
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
 left out, and your version is kept as `settings.toml.broken` when Reshell writes the file again.
@@ -123,6 +128,8 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
+- "Start with Windows": the button, the entry in Windows Settings, signing out and in, and switching it off in Windows. The steps are in
+  [recovery](docs/TASKBAR-RECOVERY.md#try-it-by-hand). So far only tests with a stand-in for the registry.
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.

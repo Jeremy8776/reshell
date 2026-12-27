@@ -823,4 +823,4 @@ several places covers all of them, and they have to make one box. A point is an 
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot move, rename or delete them either. Without your permission it cannot see
 their names, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
-Hiding the taskbar and giving the Windows key or Alt+Tab to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.
+Hiding the taskbar, giving the Windows key or Alt+Tab to Reshell and starting with Windows are in the settings of Reshell's own control panel, which no skin can change or use.

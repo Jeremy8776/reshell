@@ -1,7 +1,7 @@
 //! Reshell: a desktop for Windows 11 made of panels that skin files describe.
 //!
-//! It takes no keys, apart from a shortcut and the Windows key alone if the person wants that, and does not start with
-//! Windows. It leaves the taskbar alone unless it is told to hide it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
+//! It takes no keys, apart from a shortcut and the Windows key alone if the person wants that. It starts with
+//! Windows only when that is switched on. It leaves the taskbar alone unless it is told to hide it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod act;
 mod alt_tab;
 mod app;
@@ -51,6 +51,7 @@ mod shortcut;
 mod show;
 mod skins;
 mod sources;
+mod startup;
 mod store;
 mod strip;
 mod takeover;
@@ -69,8 +70,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 use windows::System::DispatcherQueueController;
+use windows::Win32::Foundation::{HANDLE, HWND};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
-use windows::Win32::System::Console::SetConsoleCtrlHandler;
+use windows::Win32::System::Console::*;
 use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories};
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::HiDpi::*;
@@ -102,6 +104,7 @@ fn main() -> ExitCode {
             println!("{}", std::path::absolute(&to).unwrap_or(to).display());
             Ok(())
         }),
+        Ok(Todo::SignIn) => sign_in(),
         Ok(Todo::Show { skins, panel }) => which(&skins).and_then(|f| show(f, !skins.is_empty(), panel)),
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
     };
@@ -180,7 +183,34 @@ fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
             Ok(())
         };
     }
+    // Without any skin there is nothing to be seen, so the control panel is the way in.
+    let panel = panel || files.is_empty();
+    start(files, panel)
+}
+
+/// Windows has started us after signing in. Nobody looks at a terminal, and nobody has asked for the control panel.
+fn sign_in() -> Result<(), String> {
+    leave_console();
+    if window::running() {
+        return Ok(());
+    }
+    let done = which(&[]).and_then(|files| start(files, false));
+    done.inspect_err(|e| menu::tell(HWND::default(), e))
+}
+
+/// Windows before 11 24H2 does not know the setting in `reshell.manifest`, and has opened a window for our text.
+fn leave_console() {
+    unsafe {
+        let _ = FreeConsole();
+        for one in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+            let _ = SetStdHandle(one, HANDLE::default());
+        }
+    }
+}
+
+fn start(files: Vec<PathBuf>, panel: bool) -> Result<(), String> {
     let _one = only_one()?;
+    startup::repair();
     let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
     files.iter().for_each(|f| println!("Showing {}", f.display()));
     println!("Click the icon beside the clock for the control panel, or press Ctrl+C here to quit.");
@@ -224,8 +254,6 @@ fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> window
     let events = events::open();
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
-    // Without any skin there is nothing to be seen, so the control panel is the way in.
-    let panel = panel || files.is_empty();
     // The first events are the contents of the files; the panels appear with them.
     let mut app = app::App::new(files, fallback)?;
     if panel {

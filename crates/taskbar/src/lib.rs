@@ -14,6 +14,7 @@ mod flashing;
 mod guard;
 mod hold;
 mod keeper;
+mod orders;
 mod room;
 mod wait;
 

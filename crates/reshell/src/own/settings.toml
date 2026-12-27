@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["choice_part", "key_part", "tab_part", "bar_part", "quit_part"]
+content = ["choice_part", "key_part", "tab_part", "bar_part", "startup_part", "quit_part"]
 
 [part.choice_part]
 type = "column"
@@ -245,6 +245,56 @@ border = "none"
 move = "calm"
 on.click = "run taskbar"
 when."my.hidden" = { text = "Show it", label = "Show the Windows taskbar" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Windows has a switch for this as well. What the person says there holds.
+
+[part.startup_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "startup_row"]
+
+[part.startup_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["startup_label", "startup_side"]
+
+[part.startup_label]
+text = "Signing in"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.startup_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["startup_text"]
+when."my.startup" = { content = ["startup_text", "startup"] }
+
+[part.startup_text]
+text = "{my.startup_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.startup]
+text = "{my.startup_does}"
+label = "{my.startup_does}"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run startup"
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

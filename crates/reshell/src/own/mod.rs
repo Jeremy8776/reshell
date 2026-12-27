@@ -1,6 +1,6 @@
 //! The control panel: Reshell's own window. It has a list of the skins with a switch for each, a page about the
 //! chosen one (whether it is there, its look, what it may do, its file and its mistakes), a page with Reshell's
-//! own settings (shortcut, Windows key, Alt+Tab, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
+//! own settings (shortcut, Windows key, Alt+Tab, Windows taskbar, starting with Windows, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
 //! there is one way of drawing. `facts.rs` says what is on the pages, `shelf.rs` finds the skins.
 //!
 //! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
@@ -23,6 +23,7 @@ use crate::edges;
 use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
+use crate::startup;
 use crate::winkey;
 use facts::{Facts, values};
 use key_facts::OWN;
@@ -125,6 +126,7 @@ impl App {
         if self.panel.is_none() {
             return;
         }
+        self.startup = startup::state();
         let on = self.switched_on();
         let skins = shelf::list(&mut self.places, &self.desk.file, &on);
         let name = |d: &Desk| d.live.skin().name.clone();
@@ -163,6 +165,7 @@ impl App {
             alt_tab: self.alt_tab.wanted,
             shortcut: self.chosen,
             hint: self.shortcut.hint.as_deref(),
+            startup: &self.startup,
         };
         let values = values(&facts);
         let Some(p) = &mut self.panel else { return };
@@ -285,6 +288,7 @@ impl App {
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
+            "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
@@ -308,13 +312,14 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 12] = [
+    const ORDERS: [&str; 13] = [
         "pick",
         "switch",
         "put_back",
         "shortcut",
         "windows_key",
         "alt_tab",
+        "startup",
         "edit",
         "folder",
         "allow",
@@ -357,9 +362,17 @@ mod tests {
     #[test]
     fn a_skin_does_not_reach_what_the_control_panel_does() {
         // Without a script of its own the words mean nothing, and there is no other action like them.
-        for a in
-            ["run taskbar", "run windows_key", "run quit", "run allow", "taskbar", "quit", "hide taskbar"]
-        {
+        for a in [
+            "run taskbar",
+            "run windows_key",
+            "run startup",
+            "run quit",
+            "run allow",
+            "taskbar",
+            "startup",
+            "quit",
+            "hide taskbar",
+        ] {
             let skin = format!("[panel.a]\ncontent=['b']\n[part.b]\ntext='x'\non.click='{a}'\n");
             assert!(reshell_skin::parse(&skin).is_err(), "{a}");
         }

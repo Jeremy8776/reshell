@@ -95,8 +95,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar and
-  quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
+- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar,
+  starting with Windows and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
@@ -519,6 +519,7 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
   With the usual folder there is no mark. See `home.rs`.
 - Only one copy can hide the taskbar. Another one says so and leaves it alone. The Windows key is not shared either, so use it
   in one copy only. Two that read the icons beside the clock in the same second may each miss some.
+- A copy with its own `RESHELL_HOME` cannot start with Windows and leaves the entry of the real one alone.
 - Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window whose class begins with `Reshell.Input` to use a panel
   without the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
 - `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.

@@ -2,6 +2,7 @@
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, tab_text, windows_key};
 use super::shelf::{self, Found, Tile};
 use crate::combo::Combo;
+use crate::startup;
 use reshell_skin::{Asks, Edge, Problems, Record, Val};
 use std::path::{Path, PathBuf};
 
@@ -53,6 +54,7 @@ pub struct Facts<'a> {
     pub opens_tab: bool,
     pub tab_opener: Option<(String, bool)>,
     pub alt_tab: bool,
+    pub startup: &'a startup::State,
 }
 
 pub fn text(s: impl Into<String>) -> Val {
@@ -180,6 +182,7 @@ pub fn values(f: &Facts) -> Record {
     let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
     all_keys.extend(f.opens_key.then(|| windows_key(f).into()));
     all_keys.extend(f.opens_tab.then(|| alt_tab(f).into()));
+    let (startup, startup_does) = startup::words(f.startup, |p| shelf::short(p, PATH));
     // Of a skin that never worked only the folder is known.
     let folder = shelf::folder_of(f.chosen);
     let mut out = Record::from([
@@ -206,6 +209,9 @@ pub fn values(f: &Facts) -> Record {
         ("tab_text".into(), text(tab_text(f))),
         ("alt_tab".into(), Val::Flag(f.alt_tab)),
         ("choice_text".into(), text(choice_text(f))),
+        ("startup_text".into(), text(startup)),
+        ("startup_does".into(), text(startup_does)),
+        ("startup".into(), Val::Flag(!startup_does.is_empty())),
         ("keys".into(), text(all_keys.join("\n"))),
         ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
         ("where".into(), text(place(f))),
@@ -261,6 +267,7 @@ pub mod tests {
             opens_tab: false,
             tab_opener: None,
             alt_tab: false,
+            startup: &startup::State::Off,
         }
     }
 
