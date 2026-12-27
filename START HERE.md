@@ -119,7 +119,7 @@ And quick ones, with any setting:
 - Start a program from the launcher or the Start panel and type at once: its window should be in front and get the letters.
 - The `tuck` skin with the real mouse, also while the Windows taskbar is hidden. Its buttons for the desktop and for the next
   language (this PC has one keyboard layout, so there was no next one).
-- The Windows key while a real game or a program running as administrator is in front, and on another keyboard layout.
+- The Windows key while a real game is in front, after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
@@ -131,7 +131,8 @@ mouse, and the volume and brightness sliders with pulls and the wheel. One of th
 The `tray` skin: the icons of 17 programs, right clicks on seven programs, all kinds of clicks on an icon made for the test, and once
 with the Windows taskbar hidden.
 By Jeremy's own hand on 27/12/2026: "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
-setting says so afterwards.
+setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
+Start opens), and as ever after that.
 By Jeremy's own hand on 26/12/2026: the Windows key alone and with E, D, L and Shift+S, "Hide it..." in the settings, Ctrl+Esc ten times and "Windows Start" while the taskbar is hidden, dragging a
 bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock.
 By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
@@ -148,6 +149,7 @@ which programs were open on the other screens.
 
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
+- While Windows' own Start is open, the Windows key opens our panel as well instead of closing Start (seen on 27/12/2026, to be mended).
 - Win+D may cover or hide panels on the desktop layer.
 
 More of them are in [the decisions](docs/DECISIONS.md).
