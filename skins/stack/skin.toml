@@ -165,6 +165,7 @@ most = 10
 direction = "column"
 gap = 2
 width = "fill"
+when."data.new.failed" = { opacity = 0.4 }    # the names from before
 
 [part.file]
 type = "row"
@@ -198,8 +199,9 @@ content = ["name", "facts"]
 [part.name]
 text = "{item.name}"
 width = "fill"
+height = 18                                 # one line, and dots when it is too long
 text_align = "left"
-wrap = false
+wrap = true
 
 [part.facts]
 text = "{item.changed:d MMM HH:mm}, {item.size:size}"
@@ -216,7 +218,6 @@ width = "fill"
 height = 44
 color = "quiet"
 when."data.new.waiting" = { text = "Waiting for your permission" }
-when."data.new.failed" = { text = "This folder cannot be read now" }
 
 [part.head]
 type = "row"
@@ -254,3 +255,4 @@ text_align = "left"
 wrap = false
 color = "quiet"
 when."data.new.waiting" = { text = "Downloads" }
+when."data.new.failed" = { text = "This folder cannot be read now" }

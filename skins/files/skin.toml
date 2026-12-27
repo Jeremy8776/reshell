@@ -85,6 +85,7 @@ text_weight = 600
 text_align = "left"
 wrap = false
 when."data.desk.waiting" = { text = "Desktop" }
+when."data.desk.failed" = { text = "This folder cannot be read now" }
 
 # The files
 
@@ -97,9 +98,10 @@ most = 300
 direction = "grid"
 columns = 5
 gap = 4
-width = "fill"
+align = "left"                              # also when they do not fill a row
 height = "fill"
 scroll = true
+when."data.desk.failed" = { opacity = 0.4 }   # the names from before
 
 [part.file]
 type = "column"
@@ -137,7 +139,6 @@ text = "Nothing in here"
 width = "fill"
 color = "quiet"
 when."data.desk.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
-when."data.desk.failed" = { text = "This folder cannot be read now." }
 
 [part.left_out]                             # only for a folder with more than 2,000 files
 text = "{data.desk.more} more are not shown"
