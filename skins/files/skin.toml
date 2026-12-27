@@ -55,10 +55,11 @@ width = "fill"
 gap = 8
 content = ["back", "here"]
 
-[part.back]
+[part.back]                                 # only there when there is a way back
 type = "stack"
-width = 32
+width = 0
 height = 32
+opacity = 0
 radius = 16
 background = "raised"
 border = "none"
@@ -66,6 +67,7 @@ move = "calm"
 label = "Back"
 content = ["arrow"]
 on.click = "up desk"                        # never above the folder that you allowed
+when."data.desk.depth > 0" = { width = 32, opacity = 1 }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
@@ -102,7 +104,7 @@ scroll = true
 [part.file]
 type = "column"
 width = 92
-height = 92
+height = 98
 padding = [10, 4, 4, 4]
 gap = 6
 radius = 12
@@ -125,9 +127,10 @@ size = 40
 [part.name]
 text = "{item.name}"
 width = 84
+height = 34                                 # two lines
 text_size = 12
 text_align = "center"
-wrap = false
+wrap = true
 
 [part.nothing]
 text = "Nothing in here"

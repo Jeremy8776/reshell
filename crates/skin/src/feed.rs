@@ -47,7 +47,7 @@ pub const SCRIPT_DATA: [&str; 23] = [
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
-const FOLDER_VALUES: [&str; 2] = ["here", "more"];
+const FOLDER_VALUES: [&str; 3] = ["here", "depth", "more"];
 const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
 /// The folders of Windows that go by their name.
 pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];

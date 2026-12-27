@@ -92,7 +92,7 @@ impl<'a> Layout<'_, 'a> {
                 n.size = turn(around, (len, 0.0));
                 return n.size;
             }
-            Kind::Text => self.text(n, room, w, around),
+            Kind::Text => self.text(n, room, w, h.map(|_| room.1), around),
             Kind::Field(_) => {
                 let l = n.letters;
                 (LEAST_FILL, self.m.line("Ag", l.size, l.weight).1.ceil())
@@ -215,7 +215,8 @@ impl<'a> Layout<'_, 'a> {
         (w * k.zoom, h * k.zoom)
     }
 
-    fn text(&self, n: &mut Inst, room: Pair, width: Option<f32>, around: Flow) -> Pair {
+    /// `width` and `high`: the ones that the skin gives it.
+    fn text(&self, n: &mut Inst, room: Pair, width: Option<f32>, high: Option<f32>, around: Flow) -> Pair {
         let shown = n.props.text.as_ref().map(|t| t.show(&n.scope)).unwrap_or_default();
         let l = n.letters;
         let wrap = wraps(n, around);
@@ -224,6 +225,15 @@ impl<'a> Layout<'_, 'a> {
             most = most.min(cap);
         }
         n.lines = lines(&shown, l.size, l.weight, wrap.then_some(most), self.m);
+        if let (true, Some(high), Some(one)) = (wrap, high, n.lines.first().map(|x| x.1)) {
+            // Lines without room would lie over other parts. The last one gets the rest, and ends with dots.
+            let fits = ((high / one.max(1.0)) as usize).max(1);
+            if n.lines.len() > fits {
+                let rest = n.lines.split_off(fits - 1);
+                let rest: Vec<String> = rest.into_iter().map(|x| x.0).collect();
+                n.lines.push((rest.join(" "), one));
+            }
+        }
         let w =
             n.lines.iter().map(|x| self.m.line(&x.0, l.size, l.weight).0.ceil() + 1.0).fold(0.0, f32::max);
         let h = n.lines.iter().map(|x| x.1).sum();

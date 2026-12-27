@@ -176,7 +176,7 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `text_weight` | 100 to 900. 400 is normal, 700 bold. | 400 |
 | `color` | Colour of the text. | the panel's `text_color` |
 | `text_align` | "left", "center" or "right". | "center" |
-| `wrap` | true breaks long text into lines. | true in a column |
+| `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. | true in a column |
 | `shrink` | true shortens the text when a list runs out of room. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
@@ -644,6 +644,8 @@ text = "{item.name}"
 - A skin sees names and never paths. Files that are hidden are left out.
 - `{data.desk.here}` is the name of the folder that is shown. Each panel has a place of its own, so two panels can show two folders. A panel
   that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
+- `{data.desk.depth}` is how many folders below that one it is, so 0 for the first. It is good for a button that goes back:
+  `opacity = 0` and `when."data.desk.depth > 0" = { opacity = 1 }`.
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
 - At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
 - **Files that are only online stay there**, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.

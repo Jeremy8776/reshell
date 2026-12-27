@@ -225,16 +225,18 @@ padding = [4, 4, 0, 4]
 gap = 8
 content = ["back", "here"]
 
-[part.back]
+[part.back]                                 # only there when there is a way back
 type = "stack"
-width = 28
+width = 0
 height = 28
+opacity = 0
 radius = 14
 border = "none"
 move = "calm"
 label = "Back"
 content = ["arrow"]
 on.click = "up new"
+when."data.new.depth > 0" = { width = 28, opacity = 1 }
 when.hover = { background = "raised" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "quiet" }

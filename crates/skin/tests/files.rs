@@ -141,7 +141,7 @@ fn mistakes_about_folders_are_explained() {
         (&list("on.hover='enter item'"), "only works in on.click"),
         (&list("on.timer={every=1,do='open item'}"), "only works in on.click"),
         (&list("").replace("item.name", "item.path"), "item.path"),
-        (&list("").replace("item.name", "data.d.path"), "It has here, more"),
+        (&list("").replace("item.name", "data.d.path"), "It has here, depth, more"),
     ] {
         wrong(src, what);
     }

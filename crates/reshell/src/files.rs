@@ -103,7 +103,11 @@ impl Files {
         // Of a path only the last name. A whole disk is called after its letter.
         let root = l.root.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
         let here = l.inside.last().map_or(root, String::as_str);
-        let values = [("here".into(), text(here)), ("more".into(), Val::Num(got.more as f64))];
+        let values = [
+            ("here".into(), text(here)),
+            ("depth".into(), Val::Num(l.inside.len() as f64)),
+            ("more".into(), Val::Num(got.more as f64)),
+        ];
         (Record::from(values), list, cards)
     }
 }
@@ -209,6 +213,7 @@ mod tests {
         let f = Files::default();
         let (values, list, cards) = f.seen(&look(&["2026"]), Listing { items: all.clone(), more: 7 });
         assert_eq!((&values["here"], &values["more"]), (&Val::Text("2026".into()), &Val::Num(7.0)));
+        assert_eq!(values["depth"], Val::Num(1.0));
         let name = |i: usize| list[i]["name"].show();
         assert_eq!([name(0), name(1), name(2)], ["in", "a.txt", "Game"]);
         assert_eq!((&list[0]["size"], &list[0]["kind"]), (&Val::Nothing, &Val::Text("folder".into())));

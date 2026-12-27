@@ -98,6 +98,7 @@ fn answer(from: &Origin) -> Answer {
         Origin::Folder { folder, sort, only } => {
             let here = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
             values.insert("here".into(), Val::Text(here.into()));
+            values.insert("depth".into(), Val::Num(0.0));
             values.insert("more".into(), Val::Num(0.0));
             (list, marks) = files(*sort, only);
         }
