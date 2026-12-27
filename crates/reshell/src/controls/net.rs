@@ -4,7 +4,9 @@ use reshell_skin::Network;
 use std::sync::mpsc::{Receiver, Sender};
 use windows::Devices::Radios::{Radio, RadioKind, RadioState};
 use windows::Foundation::TypedEventHandler;
-use windows::Networking::Connectivity::{NetworkInformation, NetworkStatusChangedEventHandler};
+use windows::Networking::Connectivity::{
+    NetworkConnectivityLevel, NetworkInformation, NetworkStatusChangedEventHandler,
+};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::Result;
 
@@ -22,23 +24,31 @@ impl Same for Todo {
     }
 }
 
+/// What kind of connection it is. `adapter` is its number in the list of the internet's own authority for numbers.
+///
+/// Without any connection Windows names one that reaches only this computer, such as Tailscale or the switch of
+/// Hyper-V. So all but Wi-Fi and mobile, which are never made up, need the internet behind them.
+fn kind(wifi: bool, mobile: bool, adapter: Option<u32>, internet: bool) -> &'static str {
+    match (wifi, mobile, adapter) {
+        (true, ..) => "wifi",
+        (_, true, _) => "mobile",
+        _ if !internet => "none",
+        // Ethernet.
+        (.., Some(6)) => "cable",
+        _ => "other",
+    }
+}
+
 fn network() -> Network {
     let none = || Network { name: String::new(), kind: "none" };
     let read = || -> Result<Network> {
         // An error as well when there is no connection.
         let p = NetworkInformation::GetInternetConnectionProfile()?;
-        let kind = if p.IsWlanConnectionProfile()? {
-            "wifi"
-        } else if p.IsWwanConnectionProfile()? {
-            "mobile"
-        } else {
-            // 6 is Ethernet in the list of the internet's own authority for numbers.
-            match p.NetworkAdapter().and_then(|a| a.IanaInterfaceType()) {
-                Ok(6) => "cable",
-                _ => "other",
-            }
-        };
-        Ok(Network { name: p.ProfileName()?.to_string(), kind })
+        let adapter = p.NetworkAdapter().and_then(|a| a.IanaInterfaceType()).ok();
+        let level = p.GetNetworkConnectivityLevel()?;
+        let internet = level.0 >= NetworkConnectivityLevel::ConstrainedInternetAccess.0;
+        let kind = kind(p.IsWlanConnectionProfile()?, p.IsWwanConnectionProfile()?, adapter, internet);
+        Ok(if kind == "none" { none() } else { Network { name: p.ProfileName()?.to_string(), kind } })
     };
     read().unwrap_or_else(|_| none())
 }
@@ -130,6 +140,17 @@ pub fn work(line: Receiver<Todo>, own: Sender<Todo>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_connection_that_ends_in_this_computer_is_none() {
+        // Tailscale and the switch of Hyper-V while the Wi-Fi is off, as Windows says it.
+        assert_eq!([kind(false, false, Some(53), false), kind(false, false, Some(6), false)], ["none"; 2]);
+        assert_eq!(kind(false, false, Some(6), true), "cable");
+        assert_eq!([kind(false, false, Some(53), true), kind(false, false, None, true)], ["other"; 2]);
+        // Wi-Fi is Wi-Fi, also while the router has no internet.
+        assert_eq!([kind(true, false, Some(71), false), kind(true, false, Some(71), true)], ["wifi"; 2]);
+        assert_eq!(kind(false, true, Some(243), false), "mobile");
+    }
 
     /// Needs a radio. Switches those on that are on already, and none off.
     #[test]

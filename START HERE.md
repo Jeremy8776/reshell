@@ -114,19 +114,17 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
-- A panel on the desktop, such as `notes`, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - The same with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
 - The `player` skin after sleep and wake.
-- The skin editor with display scaling.
 - The launcher with a program that asks for administrator rights.
 - The button of the `tuck` skin for the next language (this PC has one keyboard layout, so there was no next one).
 - The Windows key after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
-- Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
+- Quick settings: the pages of Windows Settings.
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
 back), a program running as administrator (its button brings it to the front, but cannot minimise it), a click
@@ -139,7 +137,13 @@ By a script on 27/12/2026, with Windows' Media Player and messages in place of t
 middle button pauses.
 Then with the real mouse from a script, on a film that Jeremy watched in Chrome and two silent players made for the test: the middle button paused the film and let it go on. The skin shows
 the player that began last. When that one pauses, it shows one that still plays, and the button is always for the one that is shown. With two windows of
-one program the title of the first was shown while the button paused the second, which is mended. "Next" and "Previous" were not pressed there.
+one program the title of the first was shown while the button paused the second, which is mended. "Next" and "Previous" were pressed on the two silent players only, and went to the one that is shown.
+The `quick` skin, with the real mouse from a script: mute, Bluetooth and Wi-Fi go off and on, really and in the skin, and a change from elsewhere is seen within 0.1 s. With
+another sound output the volume and mute are those of the new one, and the first one is left alone. While the Wi-Fi was off the skin showed the name of
+Tailscale, which is mended: it says "Not connected". The Wi-Fi was connected again 1 to 2 s after it was switched on.
+"Show the desktop" with the `notes` skin: five of six windows went down, and all six were up again after the second click. Which one stayed, and why, is not known. The notes stay in sight,
+and a note can be written, shuffled and dropped meanwhile without a window coming back.
+The skin editor while the main screen goes to 150% and back: it stays sharp and in the middle, and a value that is typed and the slider of a colour change the file as they do at 100%.
 Also by a script on that day, with a made-up folder and orders in place of the mouse: the `files` and `stack` skins. The question comes once, a No is remembered, and
 the control panel changes the answer at once. New files come and go by themselves. The way into folders and back works, and out of one that is deleted. When the
 first folder gets another name the skin says so, and it comes back with it. A double click opens a file once.

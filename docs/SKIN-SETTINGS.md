@@ -486,7 +486,7 @@ when."not wifi" = { opacity = 0.5 }
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
 | `{volume}`, `{muted}` | Volume in per cent, and whether the sound is off |
 | `{brightness}` | Brightness in per cent, of the main screen if it answers |
-| `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none" |
+| `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none". Without the internet behind it, only "wifi" and "mobile" count as a connection |
 | `{wifi}`, `{bluetooth}` | Whether it is switched on |
 | `{time:HH:mm}` | The time or date in a format of your choice |
 | `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |

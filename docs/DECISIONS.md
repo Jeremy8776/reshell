@@ -242,6 +242,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - **Changing them needs permission, showing them does not.** The person is asked once, together with the
   programs. A script cannot change them at all.
 - Windows Settings opens on pages from a fixed list only, so a skin cannot hand Windows an address of its own.
+- **A connection counts only with the internet behind it**, except Wi-Fi and mobile. Without any, Windows names one that reaches only this computer, such as
+  Tailscale or the switch of Hyper-V. A cable to a router without internet says "none" as well.
 - They are read only while an open panel shows them. Sound, network and radios tell us when they change. Screens do
   not, so they are asked each time such a panel opens.
 - Sound, screens and radios each have a thread, because a screen took 0.1 seconds to answer here. Of the many places
