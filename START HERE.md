@@ -121,10 +121,9 @@ And quick ones, with any setting:
 - The same with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
 - The `player` skin with two players open at once, and after sleep and wake.
-- "Switch ... off" in the menu of a panel, with several skins on.
-- "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
+- The skin editor with display scaling.
 - The launcher with a program that asks for administrator rights.
-- The buttons of the `tuck` skin for a window and for the next language (this PC has one keyboard layout, so there was no next one).
+- The button of the `tuck` skin for the next language (this PC has one keyboard layout, so there was no next one).
 - The Windows key after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
@@ -144,6 +143,12 @@ first folder gets another name the skin says so, and it comes back with it. A do
 Then with the real mouse and real keys from a script, on a made-up folder too: the question of both skins is in front, Alt+Y answers it. A click goes into a folder
 and "Back" out of it. One click opens a file, two quick ones open it once, and its window is in front. The wheel scrolls to the last file and back. Pulling the panel by a file
 moves the panel and opens nothing. In the `stack` skin Tab, the arrows and Enter open a file, and the panel closes. Esc closes it as well, and the program from before has the keyboard.
+In the same way with `dock`, `bubble` and `notes` on together, all of them copies made for the test: "Switch ... off" in the menu of a panel takes away that skin alone, with the mouse
+and with its letter, down to the last one. Esc changes nothing, and the switches in the control panel bring them back. "Make a copy" puts the copy in the place of its
+original, also where that had been dragged to, and leaves the files of the original as they were. The skin editor on such a copy: sliders, one step back and forth, values typed as text,
+a wrong one that is refused with a reason, and a colour from the picker. All are saved in the copy alone. A slider also works with the control panel on a side screen.
+The window buttons of the `tuck` skin, on two windows made for the test on a side screen: a click brings a window to the front, the next one minimises it, and another brings it back.
+The button goes when its window is closed.
 By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at
