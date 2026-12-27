@@ -195,7 +195,7 @@ impl Held {
     pub fn player(&self, position: bool, clock: i64) -> Player {
         // A stream has no length, and some players say nothing about time at all.
         let timed = self.line.long > 0 || self.line.at > 0;
-        let at = (position && timed).then(|| (self.line.now(self.playing, clock) / SECOND) as u32);
+        let at = (position && timed).then_some((self.line.now(self.playing, clock) / SECOND) as u32);
         Player {
             id: self.id.clone(),
             app: self.app.clone(),
