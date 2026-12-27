@@ -145,6 +145,36 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
   memory only and encrypt history for the current user.
 - Apps that ask Explorer's taskbar window for things can break when another window poses as it.
 
+## Second reference: GoliDeck
+
+https://github.com/enegoli/GoliDeck, a dock in Rust, read at commit `4fc6d75` (v0.2.1) on 27/12/2026. All of it is **MIT**, so code may be
+taken if its licence file and the source commit are kept. It uses `windows` 0.101 and we are pinned to 0.62.2, so calls may need changes.
+It draws with the processor and has one fixed design, so its drawing is no model for us. Nothing has been taken yet.
+
+Worth taking, the first two before a release:
+
+- **Run on any PC.** It links the C runtime into the program (`crt-static` in `.cargo/config.toml`). Ours needs `MSVCP140.dll` and
+  `VCRUNTIME140.dll` (checked in the debug build), so it does not start where the Visual C++ runtime is missing.
+- **Load DLLs from System32 only**: `/DEPENDENTLOADFLAG:0x800` in `build.rs`, and `SetDefaultDllDirectories` as the first thing in `main`.
+  Ours has neither, so a false `dwmapi.dll` beside `reshell.exe`, for example in Downloads, could be loaded. Their price: shell extensions
+  that need a DLL found only through `PATH` do not work inside the program.
+- **Win+D** (`src/dock/desktop.rs`), one of our known limits. A hidden window lies at the very bottom, just above the desktop. When the desktop
+  is above it, Windows is showing the desktop, and the dock comes to the front until that ends. Tried on build 26300: at rest the
+  hidden window lies directly above `Progman`. Not tried: Win+D itself.
+- **Brightness of a built-in screen** (`src/live/display.rs`), another known limit: `\\.\LCD` with the documented brightness IOCTLs. Needs a
+  laptop to test.
+- **A list of the Windows functions the program may import** (`security/allowed-imports.txt`), checked by a test, with a few such as
+  `CreateRemoteThread` always refused. It would show at once when a library brings in something that may upset Defender. Our list
+  must allow the hook for the Windows key.
+- For quick settings: what is playing (`src/live/media.rs`), and volume by program and choice of output (`src/live/audio.rs`). Windows has no
+  documented call for choosing the output. They use `IPolicyConfig`, as other tools do.
+- For step 6: live pictures of windows with `DwmRegisterThumbnail` (`src/dock/window_list.rs`), never copied or saved.
+- For step 7: folders read in the background with a limit on threads, late answers dropped (`src/dock/stack`), and their test points for OneDrive
+  files that are only online: looking at a folder must not download them.
+
+Not for us: glass that bends what is behind it. Windows' compositor refuses to bend a backdrop, so they read the screen about 20 times a
+second, which breaks "idle costs nothing", and the dock is then missing from screenshots and screen sharing.
+
 ## Jeremy's PC
 
 - Windows 11 build 26300. Rust 1.98.1 (MSVC). Visual Studio 2022 and 2019 folders are present.
