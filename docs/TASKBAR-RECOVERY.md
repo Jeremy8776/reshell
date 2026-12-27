@@ -163,8 +163,13 @@ real taskbar on three screens:
 | A second copy that wants to hide it too | Refused with a message. Nothing changes, and it leaves no note |
 | Asked to close | Taskbar and room are back in 1.2 s |
 | Ended with every process below it (`taskkill /T /F`) | Back in 1.5 s, by the guard. No process and no note left |
+| Explorer ended and started again | Hidden again 3 s after the new taskbar came, with the right room on every screen |
 
-Showing it again while Reshell runs and a restart of Explorer have still to be tried that way.
+Showing it again while Reshell runs has still to be tried that way.
+
+For such tries: when Explorer is ended by force, Windows may not start it again. Never start it from a terminal or a
+script of another program then, because it hands the variables of that program on to everything that is started from it. Use Task Manager,
+or `Win32_Process.Create` of WMI.
 
 ## Known limits
 
