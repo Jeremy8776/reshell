@@ -1,5 +1,5 @@
-//! Taking the place of the taskbar while the program runs: hiding it, keeping room for panels, and
-//! giving everything back. The design is in `docs/TASKBAR-RECOVERY.md`.
+//! Taking the place of the taskbar while the program runs: hiding it, and giving everything back. Room for panels is
+//! kept in its place, or beside it while it shows. The design is in `docs/TASKBAR-RECOVERY.md`.
 use crate::events::{Event, post};
 use crate::home;
 use crate::screens::Screen;
@@ -121,9 +121,6 @@ impl Takeover {
             // The new taskbar would lie above the old ones.
             self.covers.clear();
         }
-        if !self.on() {
-            self.asked.clear();
-        }
         let kept = news.remember.map_or(Ok(()), |on| self.remember(on));
         Some(news.problem.map_or(kept, Err))
     }
@@ -146,38 +143,32 @@ impl Takeover {
         wanted: &[Reserve],
         mut screens: Vec<Screen>,
     ) -> windows::core::Result<Vec<Screen>> {
-        if self.on() {
-            let mut all: Vec<Want> = vec![];
-            for (screen, edge, thick) in strips(wanted, &screens) {
-                let Some(s) = screens.iter().find(|s| s.id == screen) else { continue };
-                let before = self.asked.iter().find(|w| (w.screen, w.edge) == (screen, edge));
-                let window = match before {
-                    Some(w) => w.window,
-                    None => {
-                        let new = window::news_window()?;
-                        let id = new.0.0 as isize;
-                        self.windows.push(new);
-                        id
-                    }
-                };
-                all.push(Want { screen, edge, full: s.full, thick, window });
-            }
-            if all != self.asked {
-                self.asked = all;
-                self.keeper.rooms(self.asked.clone());
-                // When this took too long, the rest follows with the event.
-                self.state = self.keeper.state();
-            }
+        let mut all: Vec<Want> = vec![];
+        for (screen, edge, thick) in strips(wanted, &screens) {
+            let Some(s) = screens.iter().find(|s| s.id == screen) else { continue };
+            let before = self.asked.iter().find(|w| (w.screen, w.edge) == (screen, edge));
+            let window = match before {
+                Some(w) => w.window,
+                None => {
+                    let new = window::news_window()?;
+                    let id = new.0.0 as isize;
+                    self.windows.push(new);
+                    id
+                }
+            };
+            all.push(Want { screen, edge, full: s.full, thick, window });
+        }
+        if all != self.asked {
+            self.asked = all;
+            self.keeper.rooms(self.asked.clone());
+            // When this took too long, the rest follows with the event.
+            self.state = self.keeper.state();
         }
         let used = |w: &Window| {
             let id = w.0.0 as isize;
             self.asked.iter().any(|a| a.window == id) || self.state.rooms.iter().any(|r| r.window == id)
         };
         self.windows.retain(used);
-        if !self.on() {
-            self.covers.clear();
-            return Ok(screens);
-        }
         // Windows has worked out the usable parts again.
         for s in &mut screens {
             s.update();
@@ -185,7 +176,11 @@ impl Takeover {
                 s.work = r.with(s.work);
             }
         }
-        self.cover(&screens)?;
+        if self.on() {
+            self.cover(&screens)?;
+        } else {
+            self.covers.clear();
+        }
         Ok(screens)
     }
 

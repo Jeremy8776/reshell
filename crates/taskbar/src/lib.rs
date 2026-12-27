@@ -20,7 +20,7 @@ pub use explorer::Explorer;
 pub use guard::{Guard, step_out, wait_and_give_back};
 pub use hold::{Hidden, Note, give_back, hide, show};
 pub use keeper::{Keeper, Kept, News, State, Want, within};
-pub use room::{BAR_NEWS, Edge, thickness};
+pub use room::{BAR_NEWS, Edge, Strip, thickness};
 
 /// The taskbar as far as we touch it. Tests use a stand-in.
 pub trait Taskbar {
@@ -33,6 +33,8 @@ pub trait Taskbar {
     /// Windows' setting to hide the taskbar automatically.
     fn auto_hide(&self) -> bool;
     fn set_auto_hide(&self, on: bool);
+    /// Room at a screen edge, which belongs to this window.
+    fn room(&self, window: isize) -> Option<Box<dyn Strip>>;
     /// The right to hide it. Nobody else may, for as long as it is held.
     fn claim(&self) -> Option<Claim>;
 }

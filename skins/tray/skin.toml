@@ -27,6 +27,7 @@ calm = { speed = 26, damping = 1 }
 [panel.bar]
 place = "bottom"
 height = 44
+reserve = true
 padding = [0, 16, 0, 8]
 gap = 10
 radius = 22

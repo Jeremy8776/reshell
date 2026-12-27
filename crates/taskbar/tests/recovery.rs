@@ -9,8 +9,30 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
+use windows::Win32::Foundation::RECT;
 
 struct StandIn(PathBuf);
+
+/// A strip at the bottom of a screen that is 1000 high, above a taskbar of 48 while that shows. It is a file with its upper
+/// and lower side.
+struct Strip48(StandIn, PathBuf, RECT);
+
+impl Strip for Strip48 {
+    fn keep(&mut self, screen: RECT, _: Edge, thick: i32) {
+        let bottom = screen.bottom - if self.0.has("hidden") { 0 } else { 48 };
+        self.2 = RECT { top: bottom - thick, bottom, ..screen };
+        fs::write(&self.1, format!("{} {bottom}", bottom - thick)).unwrap();
+    }
+    fn strip(&self) -> RECT {
+        self.2
+    }
+}
+
+impl Drop for Strip48 {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.1);
+    }
+}
 
 impl StandIn {
     fn has(&self, name: &str) -> bool {
@@ -43,7 +65,7 @@ impl StandIn {
 
 impl Taskbar for StandIn {
     fn window(&self) -> Option<isize> {
-        (!self.has("absent")).then_some(1)
+        (!self.has("absent")).then_some(if self.has("restarted") { 2 } else { 1 })
     }
     fn auto_hide(&self) -> bool {
         self.answers();
@@ -56,6 +78,10 @@ impl Taskbar for StandIn {
         }
         let file = self.0.join("hidden");
         let _ = if on { fs::write(file, "") } else { fs::remove_file(file) };
+    }
+    fn room(&self, window: isize) -> Option<Box<dyn Strip>> {
+        let file = self.0.join(format!("room {window}"));
+        self.present().then(|| Box::new(Strip48(StandIn(self.0.clone()), file, RECT::default())) as _)
     }
     fn claim(&self) -> Option<Claim> {
         // Each case has a taskbar of its own.
@@ -319,6 +345,44 @@ fn shares_the_taskbar_with_no_other_copy(bar: StandIn) {
     assert!(!bar.has("hidden") && !note().exists());
 }
 
+fn keeps_room_beside_the_taskbar_and_in_its_place(bar: StandIn) {
+    let mut k = bar.keeper();
+    k.begin(false);
+    let full = RECT { left: 0, top: 0, right: 2000, bottom: 1000 };
+    let want = Want { screen: 7, edge: Edge::Bottom, full, thick: 60, window: 5 };
+    let is = || fs::read_to_string(bar.0.join("room 5")).unwrap_or_default();
+    k.rooms(vec![want]);
+    // Beside the taskbar, which stays as it is: no note, and nothing hidden.
+    assert_eq!((is().as_str(), k.state().on, bar.has("hidden")), ("892 952", false, false));
+    assert!(!bar.note().exists());
+    // The part for the bar goes as far as the taskbar and no further.
+    assert_eq!(k.state().rooms[0].with(RECT { bottom: 892, ..full }).bottom, 952);
+    k.hide();
+    soon("in its place", || is() == "940 1000");
+    k.show();
+    soon("beside it again", || is() == "892 952");
+    // Someone else switches hiding off.
+    k.hide();
+    soon("hidden", || is() == "940 1000");
+    bar.take("hidden");
+    k.check();
+    assert_eq!((is().as_str(), k.state().on), ("892 952", false));
+    // A new Explorer has to be told again, also when nothing is hidden.
+    bar.take("room 5");
+    k.check();
+    assert_eq!(is(), "", "nothing is new");
+    bar.put("restarted");
+    k.check();
+    assert_eq!(is(), "892 952");
+    // No bar, or no Reshell, and the room is free.
+    k.rooms(vec![]);
+    assert_eq!((is().as_str(), k.state().rooms.len()), ("", 0));
+    k.rooms(vec![want]);
+    assert_eq!(is(), "892 952");
+    drop(k);
+    assert_eq!(is(), "");
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let [part, folder] = &args[..] {
@@ -345,6 +409,7 @@ fn main() {
         is_ended_with_every_process_below_it goes_on_while_explorer_hangs quits_while_explorer_hangs
         sees_someone_else_switch_hiding_off keeps_a_guard_when_giving_back_fails
         lets_a_new_start_through_while_explorer_is_away shares_the_taskbar_with_no_other_copy
+        keeps_room_beside_the_taskbar_and_in_its_place
     ];
     let root = std::env::temp_dir().join(format!("reshell-recovery-{}", std::process::id()));
     println!("\nReshell ...");

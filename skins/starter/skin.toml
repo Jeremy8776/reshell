@@ -35,7 +35,7 @@ background = "paper"
 backdrop = "blur"
 border = "line"
 shadow = 0.5
-reserve = true              # keep room for it while the Windows taskbar is hidden
+reserve = true              # other windows leave room for it
 content = ["apps", "divider", "cpu", "memory", "divider", "date", "clock"]
 
 # ---- Its parts. Each has a name. The line above decides the order. ----

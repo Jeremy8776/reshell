@@ -27,7 +27,7 @@ Every name is written flat, so nesting never makes the file harder to read. The 
 | Open | `open = false` starts closed. The look of `when.closed` is where it comes from and goes to |
 | Free | `drag = true` lets the mouse move it (a bar at an edge can be dragged without it), `throw` lets it fly on and bounce off the screen edges |
 
-`reserve = true` keeps room for a panel at an edge, but only while the person has the Windows taskbar hidden.
+`reserve = true` keeps room for a panel at an edge, whether the Windows taskbar is hidden or not.
 Hiding it is no setting of a skin, and no script can ask for it.
 
 `slide_away = true` is for a bar that keeps no room: it slides out when nobody needs it, and the edge calls it back.

@@ -6,14 +6,14 @@
 //!
 //! Invariant: whenever automatic hiding is on because of us, a guard is waiting. When giving the taskbar back fails, the
 //! guard stays, and it goes on trying as soon as this process has ended.
-use crate::room::{Edge, Room};
+use crate::room::{Edge, Strip};
 use crate::wait::Bell;
 use crate::{Claim, Guard, Hidden, Note, Taskbar, give_back, hide};
 use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::RECT;
 
 /// Nobody notices this much. Explorer usually takes a few thousandths of a second.
 const SHORT: Duration = Duration::from_millis(300);
@@ -128,6 +128,8 @@ impl Keeper {
             left: None,
             claim: None,
             wanted: vec![],
+            rooms: vec![],
+            seen: None,
             guards: 0,
             me: todo.clone(),
         };
@@ -194,7 +196,6 @@ struct Held {
     explorer: Option<isize>,
     /// Nothing to give back means nothing to guard.
     guard: Option<(usize, Guard)>,
-    rooms: Vec<(Want, Room)>,
 }
 
 /// The other end, on its own thread.
@@ -207,7 +208,11 @@ struct Work<B, G> {
     left: Option<Guard>,
     /// Another copy of Reshell cannot hide the taskbar while we do, or while it still has to be given back.
     claim: Option<Claim>,
+    /// Room is kept beside the taskbar as well as in its place.
     wanted: Vec<Want>,
+    rooms: Vec<(Want, Box<dyn Strip>)>,
+    /// The taskbar that knows of these rooms.
+    seen: Option<isize>,
     guards: usize,
     me: Sender<(u64, Todo)>,
 }
@@ -262,14 +267,17 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
     }
 
     fn state(&self) -> State {
-        let Some(h) = &self.held else { return State::default() };
-        let kept = |(w, r): &(Want, Room)| Kept {
+        let kept = |(w, r): &(Want, Box<dyn Strip>)| Kept {
             screen: w.screen,
             edge: w.edge,
             window: w.window,
             strip: r.strip(),
         };
-        State { on: true, explorer: h.explorer, rooms: h.rooms.iter().map(kept).collect() }
+        State {
+            on: self.held.is_some(),
+            explorer: self.held.as_ref().and_then(|h| h.explorer),
+            rooms: self.rooms.iter().map(kept).collect(),
+        }
     }
 
     fn obey(&mut self, todo: Todo) -> News {
@@ -283,6 +291,7 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
             }
             Todo::Show => {
                 let done = self.release();
+                self.arrange();
                 decided(false, done)
             }
             Todo::Repair => told(give_back(&self.bar, &self.note).map(|_| ())),
@@ -298,6 +307,9 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
             }
             Todo::GuardGone(number) => told(self.guard_gone(number)),
             Todo::End => {
+                // Their windows go as soon as this is done.
+                self.wanted.clear();
+                self.rooms.clear();
                 told(if self.held.is_some() || self.left.is_some() { self.release() } else { Ok(()) })
             }
         }
@@ -330,8 +342,10 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         match hide(&self.bar, &self.note) {
             Ok(hidden) => {
                 let guard = (hidden == Hidden::ByUs).then_some(guard);
-                self.held = Some(Held { hidden, explorer: self.bar.window(), guard, rooms: vec![] });
+                self.held = Some(Held { hidden, explorer: self.bar.window(), guard });
                 self.left = None;
+                // They stood beside the taskbar, and now go to the edge.
+                self.rooms.clear();
                 self.arrange();
                 Ok(())
             }
@@ -343,8 +357,9 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
     }
 
     fn release(&mut self) -> Result<(), String> {
-        // The rooms go first, whatever happens to the rest. Their windows may soon be gone.
-        self.wanted.clear();
+        // The rooms go first, whatever happens to the rest. They are at the edge, where the taskbar comes back.
+        // `arrange` makes new ones beside it.
+        self.rooms.clear();
         let guard = self.held.take().and_then(|h| h.guard).map(|g| g.1).or(self.left.take());
         let done = give_back(&self.bar, &self.note).map(|_| ());
         self.left = guard.filter(|_| done.is_err());
@@ -376,6 +391,7 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
             (next, _) => {
                 let why = next.err().unwrap_or_default();
                 self.release()?;
+                self.arrange();
                 Err(format!("{why}. So the taskbar is no longer hidden."))
             }
         }
@@ -383,9 +399,22 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
 
     /// False when hiding has ended because someone switched it off elsewhere.
     fn check(&mut self) -> Result<bool, String> {
-        let Some(h) = &mut self.held else { return Ok(true) };
         let now = self.bar.window();
-        if now.is_none() || (now == h.explorer && self.bar.auto_hide()) {
+        if now.is_none() {
+            return Ok(true);
+        }
+        if now != self.seen {
+            // A new Explorer knows nothing of our rooms.
+            self.rooms.clear();
+        }
+        let goes_on = self.still_hidden(now)?;
+        self.arrange();
+        Ok(goes_on)
+    }
+
+    fn still_hidden(&mut self, now: Option<isize>) -> Result<bool, String> {
+        let Some(h) = &mut self.held else { return Ok(true) };
+        if now == h.explorer && self.bar.auto_hide() {
             return Ok(true);
         }
         if now == h.explorer {
@@ -393,32 +422,32 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
             self.release()?;
             return Ok(false);
         }
-        // A new Explorer knows nothing of our rooms, and may have an old state of the setting.
+        // A new Explorer may have an old state of the setting.
         h.explorer = now;
-        h.rooms.clear();
         if h.hidden == Hidden::ByUs {
             hide(&self.bar, &self.note)?;
         }
-        self.arrange();
         Ok(true)
     }
 
     fn arrange(&mut self) {
-        let Some(h) = &mut self.held else { return };
-        let wanted = &self.wanted;
-        h.rooms.retain(|(r, _)| wanted.iter().any(|w| w.window == r.window));
+        let (wanted, rooms) = (&self.wanted, &mut self.rooms);
+        rooms.retain(|(r, _)| wanted.iter().any(|w| w.window == r.window));
+        if rooms.is_empty() && !wanted.is_empty() {
+            self.seen = self.bar.window();
+        }
         for w in wanted {
-            let i = match h.rooms.iter().position(|(r, _)| r.window == w.window) {
-                Some(i) if h.rooms[i].0 == *w => continue,
+            let i = match rooms.iter().position(|(r, _)| r.window == w.window) {
+                Some(i) if rooms[i].0 == *w => continue,
                 Some(i) => i,
                 None => {
-                    let Some(room) = Room::new(HWND(w.window as _)) else { continue };
-                    h.rooms.push((*w, room));
-                    h.rooms.len() - 1
+                    let Some(room) = self.bar.room(w.window) else { continue };
+                    rooms.push((*w, room));
+                    rooms.len() - 1
                 }
             };
-            h.rooms[i].0 = *w;
-            h.rooms[i].1.keep(w.full, w.edge, w.thick);
+            rooms[i].0 = *w;
+            rooms[i].1.keep(w.full, w.edge, w.thick);
         }
     }
 }

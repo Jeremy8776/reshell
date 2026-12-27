@@ -20,6 +20,7 @@ drop = { speed = 16, damping = 0.5 }
 [panel.bar]
 place = "bottom"
 height = 44
+reserve = true
 padding = [0, 16]
 gap = 14
 radius = 22

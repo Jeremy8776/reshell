@@ -151,8 +151,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 
 - Two windows for each panel and screen: one shows, one takes the mouse and is cut to the shape of the panel. A panel
   at an edge has a strip that is large enough for all its states. All others have the usable part of the screen.
-- Panels keep to the usable part of the screen, so they never lie over the taskbar. Beside the
-  taskbar they reserve no room, so maximised windows go under them. In place of the taskbar they do.
+- Panels keep to the usable part of the screen, so they never lie over the taskbar. A bar with
+  `reserve = true` has room of its own, beside the taskbar as well as in its place, so maximised windows end where it begins
+  (Jeremy, 27/12/2026). Before that it had room only while the taskbar was hidden, and lay over maximised windows.
 - **A bar that slides away** leaves a strip of 4 pixels in its input window, no wider than the bar. The mouse stays "on the
   bar" from the edge up to it, or it would lose the bar on the way. It also fades, because its window ends at the usable
   area. While Reshell hides the taskbar our cover lies on the last 2 pixels, so the cover passes on that the mouse is there.

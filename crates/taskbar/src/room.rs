@@ -18,6 +18,14 @@ pub enum Edge {
     Bottom,
 }
 
+/// A strip of the screen that windows leave free. Dropping it gives the room back.
+pub trait Strip: Send {
+    /// Ask for a strip along the edge. Windows may put it further in, when another bar lies there.
+    fn keep(&mut self, screen: RECT, edge: Edge, thick: i32);
+    /// What Windows gave us.
+    fn strip(&self) -> RECT;
+}
+
 pub struct Room {
     /// As a number, because it lives on another thread than the room.
     window: isize,
@@ -34,9 +42,10 @@ impl Room {
         let none = RECT::default();
         done.then_some(Room { window: window.0 as isize, strip: none })
     }
+}
 
-    /// Ask for a strip along the edge. Windows may put it further in, when another bar lies there.
-    pub fn keep(&mut self, screen: RECT, edge: Edge, thick: i32) {
+impl Strip for Room {
+    fn keep(&mut self, screen: RECT, edge: Edge, thick: i32) {
         let mut m = message(HWND(self.window as _));
         m.uEdge = match edge {
             Edge::Left => ABE_LEFT,
@@ -54,7 +63,7 @@ impl Room {
         self.strip = m.rc;
     }
 
-    pub fn strip(&self) -> RECT {
+    fn strip(&self) -> RECT {
         self.strip
     }
 }

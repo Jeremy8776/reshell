@@ -31,6 +31,9 @@ Reshell does not hide that window, move it, or change it in any other way. It do
 | It does not slide out by accident | A thin, invisible window of ours lies along that edge and catches the mouse | Windows removes it, so the edge works again |
 | The bar keeps its room | An application bar registered with Windows | Windows gives the room back at once |
 
+The room does not depend on hiding: a bar that asks for it has it beside the taskbar too. That needs no guard and no note,
+because Windows takes it back by itself (tried on 27/12/2026: after quitting, and after an end by force).
+
 So the worst case is a taskbar that hides itself. There is no moment without one.
 
 ## Putting the setting back
@@ -121,7 +124,7 @@ taskbar and the key are safe then, as above.
 ## Tested on 26/12/2026
 
 First with a stand-in for the taskbar: 11 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
-run with `cargo test`. Six more came with the thread of its own and the guard outside the process tree: Explorer hangs while Reshell runs
+run with `cargo test`. One is about room beside the taskbar and in its place. Six more came with the thread of its own and the guard outside the process tree: Explorer hangs while Reshell runs
 and while it quits, "End process tree", giving back fails, someone else switches hiding off, and a new start while Explorer is away. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
 
 | Case | Result |

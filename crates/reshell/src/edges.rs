@@ -26,7 +26,7 @@ pub struct Row {
     pub long: f32,
     /// Where its middle was dragged to, and when, as a number that counts up.
     pub moved: Option<(f32, u32)>,
-    /// Windows are to leave room for it when the taskbar is hidden.
+    /// Windows are to leave room for it.
     pub reserve: bool,
 }
 
@@ -137,12 +137,10 @@ impl App {
     /// Measure the bars that may have another size now. A skin that is alone has every edge to itself, so without
     /// need nothing is measured. True: some panel has to be drawn again.
     pub fn follow_edges(&mut self) -> Result<bool> {
-        let hides = self.takeover.on();
-        let reserve = |d: &crate::desk::Desk| d.shown && d.live.skin().panels.iter().any(|p| p.reserve);
         let crowd = self.skins().filter(|d| d.shown).count() > 1;
         let by_hand = |s: &reshell_skin::Session| !s.stands.is_empty() || !s.moved.is_empty();
         let left = !self.reserved.is_empty() || self.skins().any(|d| by_hand(&d.session));
-        if !crowd && !left && !(hides && self.skins().any(reserve)) {
+        if !crowd && !left && !self.wants_room() {
             self.desks_mut().filter(|d| d.changed).for_each(|d| d.measured = false);
             return Ok(false);
         }
@@ -162,7 +160,7 @@ impl App {
             })?;
         }
         // Not while a bar is in the hand: windows would jump about, and the screens change under it.
-        if hides && !self.carries_bar() && rooms(&self.rows()) != self.reserved {
+        if !self.carries_bar() && rooms(&self.rows()) != self.reserved {
             self.look_at_screens()?;
             moved = true;
         }
@@ -171,6 +169,11 @@ impl App {
             self.news_for_panel = true;
         }
         Ok(moved)
+    }
+
+    /// Whether some bar asks windows to leave room for it.
+    pub fn wants_room(&self) -> bool {
+        self.skins().any(|d| d.shown && d.live.skin().panels.iter().any(|p| p.reserve))
     }
 
     pub fn measure_all(&mut self) -> Result<()> {

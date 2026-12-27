@@ -185,7 +185,7 @@ impl App {
 
     /// Screens, room at their edges, and how Windows is set to look may have changed.
     pub fn look_at_screens(&mut self) -> Result<()> {
-        self.reserved = if self.takeover.on() {
+        self.reserved = if self.wants_room() {
             self.measure_all()?;
             edges::rooms(&self.rows())
         } else {
