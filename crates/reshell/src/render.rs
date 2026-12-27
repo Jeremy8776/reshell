@@ -10,6 +10,9 @@ use smooth_compose::Gfx;
 use std::path::Path;
 use windows::Win32::Graphics::Imaging::IWICBitmap;
 
+#[cfg(test)]
+mod film;
+
 /// In pixels. Most screens have this shape, and at this size a skin is easy to compare with what it says.
 const SCREEN: (f32, f32) = (1920.0, 1080.0);
 

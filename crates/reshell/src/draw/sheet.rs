@@ -17,7 +17,7 @@ use windows_numerics::Vector2;
 
 pub struct Sheet {
     pub root: ContainerVisual,
-    nums: Numbers,
+    pub(super) nums: Numbers,
     shadow: SpriteVisual,
     backdrop: SpriteVisual,
     /// Holds the parts, and cuts them off at the edge of the panel if the skin wants that.
@@ -25,7 +25,7 @@ pub struct Sheet {
     face: ShapeVisual,
     rim: ShapeVisual,
     edge: CompositionGeometricClip,
-    kids: Kids,
+    pub(super) kids: Kids,
     dressed: Option<Dress>,
 }
 

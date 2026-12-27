@@ -81,7 +81,7 @@ const SAME: f32 = 1e-3;
 pub struct Numbers {
     c: Compositor,
     set: CompositionPropertySet,
-    tracks: Vec<Track>,
+    pub(super) tracks: Vec<Track>,
     /// Those that an animation has touched. Only another animation surely sets them.
     moved: u32,
     flying: [bool; 2],
