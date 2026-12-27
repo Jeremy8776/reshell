@@ -86,7 +86,7 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
 
@@ -293,7 +293,7 @@ on.right_click = "press item"
 
 ### Icon: `"icon"`
 
-Write `of = "item"` for the icon of the window, program or tray icon in a list. Or give `symbol` a character of the Windows icon font by its
+Write `of = "item"` for the icon of the window, program, tray icon or file in a list. Or give `symbol` a character of the Windows icon font by its
 code, such as "E713". `size` sets width and height together, `color` the colour of a symbol. Default size: 24, a
 symbol 16.
 
@@ -424,6 +424,9 @@ An action is one of these. A list of them is done one after the other.
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
+| `"open item"` | Opens the file or folder of this list entry, as Explorer would. Only in `on.click`. |
+| `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
+| `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
@@ -541,6 +544,7 @@ text = "Graphics {data.gpu.value:0}%"
 |---|---|---|
 | "media" | What is playing | When it changes |
 | "counter" | A performance counter of Windows: graphics card, disks, network traffic | `every` so many seconds, 1 to 3600. Default 2 |
+| "folder" | The names in a folder, never what is in the files | When it changes |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -584,8 +588,71 @@ Every source also has these:
 - A counter for every process, `\Process(*)\...`, is slow to read. Give it an `every` of 5 or more.
 - Windows has no counter for temperatures that works on every computer.
 
+### Files: `from = "folder"`
+
+This shows the desktop, the newest first. A click goes into a folder, or opens a file:
+
+```toml
+[permissions]
+folders = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+sort = "changed"
+
+[panel.files]
+content = ["here", "list"]
+
+[part.here]
+text = "{data.desk.here}"
+on.click = "up desk"
+
+[part.list]
+type = "list"
+of = "data.desk"
+each = "file"
+
+[part.file]
+type = "row"
+content = ["icon", "name"]
+on.click = "enter item"
+
+[part.icon]
+type = "icon"
+of = "item"
+
+[part.name]
+text = "{item.name}"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. Write the same in `folders` under `permissions`. | required |
+| `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". | "name" |
+| `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
+
+| An entry has | |
+|---|---|
+| `item.name` | Its name. A shortcut has no ending, as in Explorer |
+| `item.kind` | "folder", "file" or "link". A link is a shortcut, or a folder that really is somewhere else |
+| `item.ending` | Such as "png", in small letters |
+| `item.size` | Bytes. Show it as `{item.size:size}`. A folder has none |
+| `item.changed` | When, for codes such as `{item.changed:dd/MM HH:mm}` |
+
+- **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
+- A skin sees names and never paths. Files that are hidden are left out.
+- `{data.desk.here}` is the name of the folder that is shown. Each panel has a place of its own, so two panels can show two folders. A panel
+  that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
+- `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
+- At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
+- **Files that are only online stay there**, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
+- Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
+- While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
+- What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`.
+
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys or read your files. Without your permission it cannot start
-programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot move, rename or delete them either. Without your permission it cannot see
+their names, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

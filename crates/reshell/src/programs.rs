@@ -47,9 +47,10 @@ pub fn is_program(id: u64) -> bool {
     id & MARK != 0
 }
 
-/// Windows have small numbers. The highest digits are for programs, the icons beside the clock and the covers of songs.
+/// Windows have small numbers. The highest digits are for programs, the icons beside the clock, the covers
+/// of songs and files.
 pub fn is_window(id: u64) -> bool {
-    id >> 61 == 0
+    id >> 60 == 0
 }
 
 pub struct Programs {

@@ -1,0 +1,145 @@
+# Files: what is on your desktop, in a panel that you can put anywhere. Click a folder to look into it.
+# Shows: a folder as a data source, a list of files with their icons, and the way into a folder and back. No script.
+
+format = 2
+name = "Desktop files"
+about = "The files of your desktop in a panel. Click a file to open it, or a folder to look into it."
+
+# Reshell asks you once, as soon as the panel is there. A skin sees the names in this folder and in those inside it,
+# and nothing else. It cannot move, rename or delete anything.
+[permissions]
+folders = ["Desktop"]
+
+# The name "desk" is our own. For another folder, write its name here and in the permission above:
+# "Downloads", "Documents", "Pictures", "Music", "Videos", or a path such as 'D:\Photos'.
+[data.desk]
+from = "folder"
+folder = "Desktop"
+sort = "kind"                               # or "name", "changed", "size"
+
+[colors]
+paper = "#181b22d9"
+raised = "#ffffff12"
+lit = "#ffffff22"
+ink = "#f4f6fa"
+quiet = "#f4f6fa99"
+line = "#ffffff1c"
+
+[springs]
+calm = { speed = 24, damping = 1 }
+glide = { speed = 16, damping = 0.85 }
+
+[panel.files]
+place = "free"
+x = 60
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+width = 500
+height = 560
+padding = 12
+gap = 8
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Desktop files"
+content = ["head", "all", "left_out"]
+
+# The head: the way back, and where we are
+
+[part.head]
+type = "row"
+width = "fill"
+gap = 8
+content = ["back", "here"]
+
+[part.back]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Back"
+content = ["arrow"]
+on.click = "up desk"                        # never above the folder that you allowed
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.arrow]
+type = "icon"
+symbol = "E72B"
+size = 13
+
+[part.here]
+text = "{data.desk.here}"
+width = "fill"
+text_size = 16
+text_weight = 600
+text_align = "left"
+wrap = false
+when."data.desk.waiting" = { text = "Desktop" }
+
+# The files
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+none = "nothing"
+most = 300
+direction = "grid"
+columns = 5
+gap = 4
+width = "fill"
+height = "fill"
+scroll = true
+
+[part.file]
+type = "column"
+width = 92
+height = 92
+padding = [10, 4, 4, 4]
+gap = 6
+radius = 12
+border = "none"
+move = "glide"                              # files glide to their new places
+label = "{item.name}"
+content = ["icon", "name"]
+on.click = "enter item"                     # goes into a folder, and opens anything else
+when.new = { opacity = 0, scale = 0.7 }
+when.gone = { opacity = 0, scale = 0.7 }
+when.hover = { background = "raised" }
+when.pressed = { background = "lit", scale = 0.96 }
+when.focus = { border = "quiet" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 40
+
+[part.name]
+text = "{item.name}"
+width = 84
+text_size = 12
+text_align = "center"
+wrap = false
+
+[part.nothing]
+text = "Nothing in here"
+width = "fill"
+color = "quiet"
+when."data.desk.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.desk.failed" = { text = "This folder cannot be read now." }
+
+[part.left_out]                             # only for a folder with more than 2,000 files
+text = "{data.desk.more} more are not shown"
+height = 0
+opacity = 0
+text_size = 12
+color = "quiet"
+when."data.desk.more > 0" = { height = 18, opacity = 1 }

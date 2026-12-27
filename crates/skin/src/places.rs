@@ -1,0 +1,136 @@
+//! Where each panel is in the folders of the sources that it shows. A panel begins at the folder that the skin names.
+//! `"enter item"` goes into a folder in it, and `"up name"` back out. The copies of a panel on several screens go together.
+//!
+//! Invariants:
+//! - A place is the names of folders from the allowed one down, so there is no name for anything above it.
+//! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
+//!   So a double click does the same as a click.
+use crate::entry::FileMark;
+use crate::feed::{Answer, Fed};
+use crate::session::{Effect, Session, Who};
+use crate::skin::{Skin, Source};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+/// Folders inside each other. The crate `sources` has the same limit.
+const DEEPEST: usize = 40;
+
+/// A panel that has gone into a folder.
+#[derive(Clone, Default)]
+pub(crate) struct Room {
+    /// Where it wants to be, by the name of the source.
+    at: BTreeMap<String, Vec<String>>,
+    /// What it shows: the answers for all, but its own for these sources.
+    fed: Fed,
+}
+
+impl Session {
+    /// The answers that a panel shows.
+    pub fn fed_of(&self, panel: &str) -> &Fed {
+        self.rooms.get(panel).map_or(&self.fed, |r| &r.fed)
+    }
+
+    /// The way from the folder of a source to the one that this panel wants to show.
+    pub fn place(&self, panel: &str, feed: &str) -> &[String] {
+        self.rooms.get(panel).and_then(|r| r.at.get(feed)).map_or(&[], |p| p)
+    }
+
+    /// A source has said something about the folder at the end of `answer.place`. Whether a panel shows
+    /// something else now.
+    pub fn hear(&mut self, feed: &str, answer: &Rc<Answer>) -> bool {
+        let mut new = false;
+        let mut left = vec![];
+        // A long list that is the very same needs no comparing.
+        let differs =
+            |fed: &Fed| fed.get(feed).is_none_or(|old| !Rc::ptr_eq(old, answer) && **old != **answer);
+        if answer.place.is_empty() && differs(&self.fed) {
+            self.fed.insert(feed.into(), answer.clone());
+            new = true;
+        }
+        for (panel, r) in &mut self.rooms {
+            let at = r.at.get(feed).map_or(&[][..], |p| p);
+            if at == answer.place && differs(&r.fed) {
+                if r.fed.get(feed).is_some_and(|old| old.place != answer.place) {
+                    left.push(panel.clone());
+                }
+                r.fed.insert(feed.into(), answer.clone());
+                new = true;
+            }
+        }
+        left.iter().for_each(|p| self.begin_at_top(p));
+        new
+    }
+
+    /// Another folder is shown from its beginning.
+    fn begin_at_top(&mut self, panel: &str) {
+        self.scrolls.retain(|k, _| !belongs(k, panel));
+        self.picks.retain(|k, _| !belongs(k, panel));
+    }
+
+    fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
+        let all = &self.fed;
+        let r =
+            self.rooms.entry(panel.into()).or_insert_with(|| Room { at: BTreeMap::new(), fed: all.clone() });
+        let top = to.is_empty();
+        r.at.insert(feed.into(), to);
+        // The top may be known, because others show it.
+        let known = all.get(feed).filter(|_| top).cloned();
+        known.iter().for_each(|a| {
+            self.hear(feed, a);
+        });
+    }
+
+    /// Out of the folder that is shown. Never above the first one.
+    pub(crate) fn go_up(&mut self, panel: &str, feed: &str) {
+        let Some(shown) = self.fed_of(panel).get(feed).map(|a| a.place.clone()) else { return };
+        // On the way into another one it only turns round.
+        let on_the_way = self.place(panel, feed).len() > shown.len();
+        let up = if on_the_way { &shown[..] } else { &shown[..shown.len().saturating_sub(1)] };
+        self.go(panel, feed, up.to_vec());
+    }
+
+    /// The folder at this place cannot be shown. Panels in it go to the one around it.
+    pub fn leave(&mut self, feed: &str, place: &[String]) {
+        let Some((_, up)) = place.split_last() else { return };
+        let inside = |r: &Room| r.at.get(feed).is_some_and(|p| p == place);
+        let all: Vec<String> = self.rooms.iter().filter(|r| inside(r.1)).map(|r| r.0.clone()).collect();
+        all.iter().for_each(|panel| self.go(panel, feed, up.to_vec()));
+    }
+
+    /// Everything that this source has said, as if it had never been asked.
+    pub fn forget(&mut self, feed: &str) {
+        self.fed.remove(feed);
+        for r in self.rooms.values_mut() {
+            r.at.remove(feed);
+            r.fed.remove(feed);
+        }
+    }
+
+    /// The file behind the part with this key: its source, where that was when it said so, and the file.
+    pub fn file(&self, skin: &Skin, key: &str) -> Option<(String, &[String], &FileMark)> {
+        let (Source::Data(feed), i) = self.entry_at(skin, key)? else { return None };
+        let a = self.fed_of(panel_of(key)).get(feed)?;
+        Some((feed.clone(), &a.place, a.files.get(i)?))
+    }
+
+    /// `"open item"` and `"enter item"`. What is no folder is opened by both.
+    pub(crate) fn use_file(&mut self, skin: &Skin, who: &Who, enter: bool) {
+        let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
+        let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
+        if !(enter && folder) {
+            self.effects.push(Effect::Open { feed, place, file });
+        } else if place.len() < DEEPEST {
+            place.push(file);
+            self.go(panel_of(&who.key), &feed, place);
+        }
+    }
+}
+
+/// The name of the panel that something with this key is in.
+pub(crate) fn panel_of(key: &str) -> &str {
+    key.split('@').next().unwrap_or(key)
+}
+
+pub(crate) fn belongs(key: &str, panel: &str) -> bool {
+    key.strip_prefix(panel).is_some_and(|r| r.starts_with('@'))
+}

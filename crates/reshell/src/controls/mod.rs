@@ -139,6 +139,9 @@ impl App {
         if n.programs {
             self.ask_icons();
         }
+        if self.desk.feeding.iter().any(|f| !f.places.is_empty()) {
+            self.ask_file_icons();
+        }
         if n.tray && !was.tray {
             self.learn_tray();
         }
@@ -162,10 +165,12 @@ impl App {
     pub fn allowed(&mut self) -> bool {
         let skin = self.desk.live.skin();
         let answer = self.desk.permits.allowed(self.control.0, &skin.name, &skin.asks);
-        answer.unwrap_or_else(|e| {
+        let allowed = answer.unwrap_or_else(|e| {
             menu::tell(self.control.0, &e);
             false
-        })
+        });
+        self.desk.answered(allowed);
+        allowed
     }
 
     /// Whether they have allowed it already.

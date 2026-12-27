@@ -2,12 +2,15 @@
 use crate::feed::*;
 use crate::read::{Seen, named};
 use crate::reader::{Reader, Section, did_you_mean};
-use crate::skin::{Kind, Skin, Source};
+use crate::skin::{Action, Kind, Part, Skin, Source};
 use crate::value::Name;
 use toml::de::DeValue;
 
-/// Everything in `[data]` that is a group is a source.
-pub fn read(data: &Section) -> Vec<Feed> {
+/// In `only`.
+const MOST_ENDINGS: usize = 50;
+
+/// Everything in `[data]` that is a group is a source. With the place of each in the file.
+pub fn read(data: &Section) -> Vec<(Feed, usize)> {
     let mut out = vec![];
     for (name, span, v) in data.in_order() {
         let DeValue::Table(t) = v.get_ref() else { continue };
@@ -26,7 +29,7 @@ pub fn read(data: &Section) -> Vec<Feed> {
             break;
         }
         let s = Section::new(data.rd, &format!("data.{name}"), span.start, Some(t));
-        out.extend(one(&s).map(|from| Feed { name: name.into(), from }));
+        out.extend(one(&s).map(|from| (Feed { name: name.into(), from }, span.start)));
         s.finish();
     }
     out
@@ -37,12 +40,24 @@ fn one(s: &Section) -> Option<Origin> {
     enum From {
         Counter,
         Media,
+        Folder,
     }
     if !s.has("from") {
-        s.rd.report(s.at, "a source needs from = \"counter\" or \"media\"");
+        s.rd.report(s.at, "a source needs from = \"counter\", \"media\" or \"folder\"");
     }
-    Some(match s.choice("from", &[("counter", From::Counter), ("media", From::Media)])? {
+    let all = [("counter", From::Counter), ("media", From::Media), ("folder", From::Folder)];
+    Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
+        From::Folder => {
+            let sort = s.choice("sort", &FileSort::ALL).unwrap_or(FileSort::Name);
+            let only = endings(s);
+            if !s.has("folder") {
+                s.rd.report(s.at, "a folder needs its name, such as folder = \"Desktop\"");
+            }
+            let (folder, at) = s.text("folder")?;
+            folder_name(folder).unwrap_or_else(|e| s.rd.report(at, e));
+            Origin::Folder { folder: folder.into(), sort, only }
+        }
         From::Counter => {
             let join = s.choice("join", &Join::ALL);
             let every = s.number("every", 1.0..=3600.0).unwrap_or(2.0);
@@ -56,6 +71,62 @@ fn one(s: &Section) -> Option<Origin> {
             Origin::Counter { path: path.into(), join, every }
         }
     })
+}
+
+fn endings(s: &Section) -> Vec<String> {
+    let all = s.texts("only").unwrap_or_default();
+    if let Some(e) = all.get(MOST_ENDINGS) {
+        s.rd.report(e.1, format!("only can have at most {MOST_ENDINGS} endings"));
+    }
+    for (e, at) in &all {
+        if e.is_empty()
+            || e.chars().count() > 20
+            || !e.chars().all(|c| c.is_alphanumeric() || "_-~+".contains(c))
+        {
+            s.rd.report(
+                *at,
+                format!("\"{e}\" is not an ending. Write it without the point, such as \"png\""),
+            );
+        }
+    }
+    all.into_iter().map(|e| e.0.to_lowercase()).collect()
+}
+
+/// What the skin wants to be allowed.
+pub fn folders(s: &Section) -> Vec<String> {
+    let all = s.texts("folders").unwrap_or_default();
+    if let Some(f) = all.get(MOST_FEEDS) {
+        s.rd.report(f.1, format!("a skin can ask for at most {MOST_FEEDS} folders"));
+    }
+    for (f, at) in &all {
+        folder_name(f).unwrap_or_else(|e| s.rd.report(*at, e));
+    }
+    all.into_iter().map(|f| f.0.to_string()).collect()
+}
+
+/// Whether this can be a folder of a source. The person is asked about exactly this text, so it has to say plainly which
+/// one is meant, and nothing in it may be hidden from sight.
+fn folder_name(f: &str) -> Result<(), String> {
+    if FOLDERS.contains(&f) {
+        return Ok(());
+    }
+    let odd =
+        |c: char| c.is_control() || (!c.is_ascii() && !c.is_alphanumeric()) || r#"/:*?"<>|"#.contains(c);
+    let rest = match f.as_bytes() {
+        [d, b':', b'\\', ..] if d.is_ascii_alphabetic() => &f[3..],
+        _ => {
+            let hint = did_you_mean(f, FOLDERS.into_iter());
+            let how = r"or a full path on this computer in 'single quotes', such as 'D:\Photos'";
+            return Err(format!("\"{f}\" is not a folder. Use {}, {how}{hint}", FOLDERS.join(", ")));
+        }
+    };
+    let good = |n: &str| !n.is_empty() && !n.contains(odd) && !n.ends_with(['.', ' ']) && !n.starts_with(' ');
+    if f.chars().count() > 200 || !(rest.is_empty() || rest.split('\\').all(good)) {
+        return Err(format!(
+            "\"{f}\" is not a plain path. Leave out \"..\", a \\ at the end and anything that no folder has in its name"
+        ));
+    }
+    Ok(())
 }
 
 /// Whether a counter is written as Windows wants it: `\Thing(which)\What`. `\\name\...` would be another computer.
@@ -87,7 +158,34 @@ fn counter(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// `"open item"`, `"enter item"` and `"up name"`.
+pub fn file_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
+    let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
+    let listed = |p: &Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if folder(n));
+    match a {
+        Action::Up(n) if !folder(n) => {
+            let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| folder(n));
+            let hint = did_you_mean(n, all);
+            rd.report(at, format!("\"up {n}\" needs a source called \"{n}\" with from = \"folder\"{hint}"));
+        }
+        Action::OpenItem | Action::EnterItem if !skin.parts.iter().any(listed) => {
+            let word = if *a == Action::OpenItem { "open" } else { "enter" };
+            rd.report(at, format!("\"{word} item\" only works in a list of a source with from = \"folder\""));
+        }
+        _ => {}
+    }
+}
+
 pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
+    for (f, at) in skin.feeds.iter().zip(&seen.feeds) {
+        let Origin::Folder { folder, .. } = &f.from else { continue };
+        if !skin.asks.folders.contains(folder) {
+            // Between double quotes a \ would have to stand twice.
+            let single = folder.contains('\\') && !folder.contains('\'');
+            let name = if single { format!("'{folder}'") } else { format!("{folder:?}") };
+            rd.report(*at, format!("this needs permission: add folders = [{name}] under [permissions]"));
+        }
+    }
     let hint = |n: &str| did_you_mean(n, skin.feeds.iter().map(|f| f.name.as_str()));
     let missing = |n: &str| format!("there is no source called \"{n}\". Write it as [data.{n}]{}", hint(n));
     for (p, at) in skin.panels.iter().map(|p| &p.name).zip(&seen.panels) {
@@ -151,7 +249,40 @@ fn reserved(rd: &Reader, name: &str, at: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::counter;
+    use super::{counter, folder_name};
+
+    #[test]
+    fn a_folder_says_plainly_which_one_it_is() {
+        for good in
+            ["Desktop", "Videos", r"C:\", r"d:\Photos", r"E:\Größe\a b\.git", r"C:\Program Files (x86)"]
+        {
+            assert_eq!(folder_name(good), Ok(()), "{good}");
+        }
+        for bad in [
+            "",
+            "desktop",
+            "Photos",
+            r"..\Photos",
+            r"\\server\photos",
+            r"\\?\C:\a",
+            "C:",
+            "C:a",
+            "C:/a",
+            r"C:\a\",
+            r"C:\a\..\b",
+            r"C:\a\.\b",
+            r"C:\a\\b",
+            r"C:\a:b",
+            r"C:\a.",
+            r"C:\%USERPROFILE%\..",
+            "C:\\a\u{202e}b",
+            "{ask.place}",
+            &format!(r"C:\{}", "a".repeat(200)),
+        ] {
+            assert!(folder_name(bad).is_err(), "{bad}");
+        }
+        assert!(folder_name("Desktp").unwrap_err().contains("Did you mean \"Desktop\""));
+    }
 
     #[test]
     fn counters_are_written_as_windows_wants_them() {

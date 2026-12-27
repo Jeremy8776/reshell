@@ -84,6 +84,8 @@ impl App {
         (d.changed, d.repaint) = (true, true);
         self.data.time = load::time();
         self.desk.feeding.clear();
+        // It may ask for something else now.
+        self.desk.leave = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
         self.hear(None);
         self.recall_places();
         self.start_scripts();

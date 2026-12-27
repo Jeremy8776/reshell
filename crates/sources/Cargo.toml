@@ -1,6 +1,6 @@
 [package]
 name = "reshell-sources"
-description = "Reads performance counters and what is playing, for the data sources of skins."
+description = "Reads performance counters, what is playing and the names in folders, for the data sources of skins."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,12 @@ windows-future = "0.3.2"
 [dependencies.windows]
 workspace = true
 features = [
-  "Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams", "Win32_Foundation", "Win32_System_Com", "Win32_System_Performance",
-  "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+  "Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams", "Win32_Foundation", "Win32_Security",
+  "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Performance", "Win32_System_SystemInformation", "Win32_System_Threading",
+  "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_Shell_Common",
 ]
+
+# Makes files that are only online, to see that they stay there.
+[dev-dependencies.windows]
+workspace = true
+features = ["Win32_Storage_CloudFilters", "Win32_System_CorrelationVector"]

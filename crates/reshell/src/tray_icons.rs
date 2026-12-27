@@ -62,20 +62,24 @@ pub fn entry(t: &TrayIcon) -> Record {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::{FILE, is_file};
     use crate::programs::{is_program, is_window};
-    use crate::sources::{COVER, is_cover};
+    use crate::said::{COVER, is_cover};
 
     #[test]
     fn numbers_tell_what_they_are_of() {
         for (id, all) in [
-            (0xffff_ffff, [true, false, false, false]),
-            (MARK | 5, [false, true, false, false]),
-            (MARK | COVER | 5, [false, true, false, false]),
-            (1 << 63 | MARK | 5, [false, false, true, false]),
-            (1 << 63 | 5, [false, false, true, false]),
-            (COVER | 5, [false, false, false, true]),
+            (0xffff_ffff, [true, false, false, false, false]),
+            (MARK | 5, [false, true, false, false, false]),
+            (MARK | COVER | 5, [false, true, false, false, false]),
+            (1 << 63 | MARK | 5, [false, false, true, false, false]),
+            (1 << 63 | 5, [false, false, true, false, false]),
+            (COVER | 5, [false, false, false, true, false]),
+            (COVER | FILE | 5, [false, false, false, true, false]),
+            (FILE | 5, [false, false, false, false, true]),
         ] {
-            assert_eq!([is_window(id), is_tray(id), is_program(id), is_cover(id)], all, "{id:x}");
+            let is = [is_window(id), is_tray(id), is_program(id), is_cover(id), is_file(id)];
+            assert_eq!(is, all, "{id:x}");
         }
     }
 }

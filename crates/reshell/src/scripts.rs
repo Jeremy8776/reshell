@@ -2,7 +2,7 @@
 //! A script with a fault is stopped until the next save. Its panel keeps what it shows, and all others go on.
 use crate::app::App;
 use crate::load;
-use crate::programs::{self, is_program};
+use crate::programs::{self, is_program, is_window};
 use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
 use reshell_skin::{
@@ -85,7 +85,7 @@ pub fn run_once(
     let mut wrong = vec![];
     for (i, p) in skin.panels.iter().enumerate() {
         let Some(source) = p.script.as_ref().and_then(|s| sources.get(s)) else { continue };
-        let given = Given { world, my: &session.my, fed: &session.fed, seconds: 0.0 };
+        let given = Given { world, my: &session.my, fed: session.fed_of(&p.name), seconds: 0.0 };
         match start(skin, i, source, &given, itself(skin, i, 0)) {
             Ok((_, out)) => session.my = out.my,
             Err(p) => wrong.push(p),
@@ -119,7 +119,7 @@ impl App {
             };
             let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
             let session = &self.desk.session;
-            let given = Given { world: &world, my: &session.my, fed: &session.fed, seconds };
+            let given = Given { world: &world, my: &session.my, fed: session.fed_of(&name), seconds };
             match start(skin, i, source, &given, who.clone()) {
                 Ok((m, out)) => {
                     self.desk.scripts.running.insert(name, m);
@@ -140,8 +140,11 @@ impl App {
             Some(id) if is_tray(id) => {
                 self.tray_icons.list.iter().find(|t| t.id == id).map(tray_icons::entry)
             }
-            Some(id) => self.buttons.iter().find(|b| b.id == id).map(|b| entry(b, self.active)),
-            None => self.desk.session.entry(skin, &who.key).cloned(),
+            Some(id) if is_window(id) => {
+                self.buttons.iter().find(|b| b.id == id).map(|b| entry(b, self.active))
+            }
+            // An entry of its own, or a file.
+            _ => self.desk.session.entry(skin, &who.key).cloned(),
         };
         self.with(&panel, |m, given, now| {
             let out = m.call(function, &who.event, item.as_ref(), given, now, who.clone());
@@ -176,7 +179,7 @@ impl App {
         };
         let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
         let session = &self.desk.session;
-        let given = Given { world: &world, my: &session.my, fed: &session.fed, seconds };
+        let given = Given { world: &world, my: &session.my, fed: session.fed_of(panel), seconds };
         match f(m, &given, Instant::now()) {
             None => return false,
             Some(Ok((who, out))) => self.obey(out, &who),
