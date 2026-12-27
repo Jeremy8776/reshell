@@ -49,6 +49,9 @@ static SHELL_HOOK: AtomicU32 = AtomicU32::new(0);
 const FULL_SCREEN: u32 = 53;
 const NO_FULL_SCREEN: u32 = 54;
 
+/// `HSHELL_FLASH`: a window asks for attention.
+const FLASH: u32 = HSHELL_REDRAW | 0x8000;
+
 /// The same for the message that Explorer has made a new taskbar.
 static NEW_TASKBAR: AtomicU32 = AtomicU32::new(0);
 
@@ -231,6 +234,7 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             return LRESULT(0);
         }
         _ if m == NEW_TASKBAR.load(Relaxed) && m != 0 => post(Event::Explorer),
+        _ if m == SHELL_HOOK.load(Relaxed) && m != 0 && wp.0 as u32 == FLASH => post(Event::Attention(lp.0)),
         _ if m == SHELL_HOOK.load(Relaxed) && m != 0 => match wp.0 as u32 & 0x7fff {
             HSHELL_REDRAW => post(Event::Renamed(lp.0)),
             HSHELL_WINDOWCREATED

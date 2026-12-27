@@ -204,7 +204,7 @@ One copy of a part for every entry.
 | `none` | The part to show when there are no entries. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
-A window has `item.title`, `item.minimised` and `item.active`. An entry of your own has the fields the script gives
+A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. An entry of your own has the fields the script gives
 it, or `item.text` when you write the list in `[my]`. A program has `item.name` and `item.pinned`, and an icon beside the clock `item.name` and `item.tip`. With a field `id` an entry glides when the order changes.
 
 The installed programs come in several lists:

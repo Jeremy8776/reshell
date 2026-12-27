@@ -12,6 +12,7 @@ ink = "#f2f4f5"
 quiet = "#f2f4f5a0"
 line = "#ffffff24"
 accent = "#8fd3b6"
+call = "#ff8a75"
 
 [springs]
 slide = { speed = 16, damping = 0.95 }      # out of the edge and back, without a bounce
@@ -72,6 +73,9 @@ y = 4
 background = "accent"
 [part.dot.when."item.active"]
 width = 14
+[part.dot.when."item.attention"]             # it asks for attention, until you look at it
+width = 22
+background = "call"
 
 [part.nothing]
 text = "No windows here"

@@ -1,97 +1,18 @@
 //! Every way in which Reshell can end, with real processes and a stand-in for the taskbar.
 //!
 //! The stand-in is a folder: a file `hidden` means that automatic hiding is on, `absent` that Explorer is
-//! not running. This program plays all parts itself, so it has its own `main` instead of the usual one.
+//! not running, and what is in `flashing` is Windows' number for that setting. This program plays all parts itself, so it has its own `main` instead of the usual one.
+mod stand_in;
+
 use reshell_taskbar::*;
+use stand_in::StandIn;
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
-
-struct StandIn(PathBuf);
-
-/// A strip at the bottom of a screen that is 1000 high, above a taskbar of 48 while that shows, or while the file `late` says
-/// that it has not left this screen yet. It is a file with its upper and lower side.
-struct Strip48(StandIn, PathBuf, RECT);
-
-impl Strip for Strip48 {
-    fn keep(&mut self, screen: RECT, _: Edge, thick: i32) {
-        let gone = self.0.has("hidden") && !self.0.has("late");
-        let bottom = screen.bottom - if gone { 0 } else { 48 };
-        if self.2.bottom == bottom && self.2.top == bottom - thick {
-            return;
-        }
-        self.2 = RECT { top: bottom - thick, bottom, ..screen };
-        fs::write(&self.1, format!("{} {bottom}", bottom - thick)).unwrap();
-    }
-    fn strip(&self) -> RECT {
-        self.2
-    }
-}
-
-impl Drop for Strip48 {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.1);
-    }
-}
-
-impl StandIn {
-    fn has(&self, name: &str) -> bool {
-        self.0.join(name).exists()
-    }
-    fn put(&self, name: &str) {
-        fs::write(self.0.join(name), "").unwrap();
-    }
-    fn take(&self, name: &str) {
-        fs::remove_file(self.0.join(name)).unwrap();
-    }
-    /// Explorer hangs for as long as the file `hung` is there, and so does everyone who asks it something.
-    fn answers(&self) {
-        while self.has("hung") {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    }
-    /// Reshell's way to everything, with a guard as it really is.
-    fn keeper(&self) -> Keeper {
-        self.keeper_with(self.note())
-    }
-    fn keeper_with(&self, note: Note) -> Keeper {
-        let (bar, folder) = (StandIn(self.0.clone()), self.0.clone());
-        Keeper::start(bar, note, move || play("guard", &folder), || {}).unwrap()
-    }
-    fn note(&self) -> Note {
-        Note(self.0.join("data").join("note.txt"))
-    }
-}
-
-impl Taskbar for StandIn {
-    fn window(&self) -> Option<isize> {
-        (!self.has("absent")).then_some(if self.has("restarted") { 2 } else { 1 })
-    }
-    fn auto_hide(&self) -> bool {
-        self.answers();
-        self.present() && self.has("hidden")
-    }
-    fn set_auto_hide(&self, on: bool) {
-        self.answers();
-        if self.has("stubborn") {
-            return;
-        }
-        let file = self.0.join("hidden");
-        let _ = if on { fs::write(file, "") } else { fs::remove_file(file) };
-    }
-    fn room(&self, window: isize) -> Option<Box<dyn Strip>> {
-        let file = self.0.join(format!("room {window}"));
-        self.present().then(|| Box::new(Strip48(StandIn(self.0.clone()), file, RECT::default())) as _)
-    }
-    fn claim(&self) -> Option<Claim> {
-        // Each case has a taskbar of its own.
-        Claim::new(&format!("Reshell.{}", self.0.display()).replace('\\', "/"))
-    }
-}
 
 fn play(part: &str, folder: &Path) -> Command {
     let mut c = Command::new(std::env::current_exe().unwrap());
@@ -148,6 +69,7 @@ fn soon(what: &str, is: impl Fn() -> bool) {
 
 fn is_back(bar: &StandIn) {
     soon("the taskbar is back", || !bar.has("hidden") && !bar.note().exists());
+    assert_eq!(bar.flashing(), None, "every case begins like this");
 }
 
 fn quits(bar: StandIn) {
@@ -164,7 +86,7 @@ fn crashes(bar: StandIn) {
 
 fn is_ended_by_force(bar: StandIn) {
     let (mut c, _) = start(&bar, "waits");
-    assert!(bar.has("hidden") && bar.note().exists());
+    assert!(bar.has("hidden") && bar.note().exists() && bar.flashing() == OFF);
     c.kill().unwrap();
     is_back(&bar);
 }
@@ -317,6 +239,47 @@ fn is_refused_by_windows(bar: StandIn) {
     assert!(give_back(&bar, &bar.note()).is_err() && bar.note().exists());
 }
 
+fn gives_the_flashing_back_as_it_was(bar: StandIn) {
+    for before in [None, Some(1), OFF] {
+        bar.set_flashing(before).unwrap_or_default();
+        assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByUs));
+        assert_eq!(bar.flashing(), OFF);
+        // A new Explorer that has forgotten the hiding. The note keeps what was there first.
+        bar.take("hidden");
+        assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByUs));
+        assert_eq!(give_back(&bar, &bar.note()), Ok(true));
+        assert_eq!((bar.flashing(), bar.has("hidden")), (before, false));
+    }
+    // Somebody switches it on while we hide, and that is a decision.
+    bar.set_flashing(None).unwrap();
+    hide(&bar, &bar.note()).unwrap();
+    bar.set_flashing(Some(1)).unwrap();
+    hide(&bar, &bar.note()).unwrap();
+    assert_eq!(bar.flashing(), Some(1));
+    give_back(&bar, &bar.note()).unwrap();
+    assert_eq!(bar.flashing(), Some(1));
+    // The note of an older Reshell, which knew nothing of it.
+    fs::write(bar.note().0, "Reshell switched on something.").unwrap();
+    bar.put("hidden");
+    assert_eq!(hide(&bar, &bar.note()), Ok(Hidden::ByUs));
+    assert_eq!(bar.flashing(), OFF);
+    give_back(&bar, &bar.note()).unwrap();
+    assert_eq!(bar.flashing(), Some(1));
+    // Whoever hides the taskbar for themselves keeps the flashing as well.
+    bar.put("hidden");
+    assert_eq!((hide(&bar, &bar.note()), bar.flashing()), (Ok(Hidden::ByChoice), Some(1)));
+    bar.take("hidden");
+    // What cannot be switched off is not half done, and what cannot be given back keeps its note.
+    bar.put("locked");
+    assert!(hide(&bar, &bar.note()).is_err() && !bar.has("hidden") && !bar.note().exists());
+    bar.take("locked");
+    hide(&bar, &bar.note()).unwrap();
+    bar.put("locked");
+    assert!(give_back(&bar, &bar.note()).is_err() && bar.note().exists());
+    bar.take("locked");
+    assert_eq!((give_back(&bar, &bar.note()), bar.flashing()), (Ok(true), Some(1)));
+}
+
 fn cannot_write_its_note(bar: StandIn) {
     bar.put("data");
     assert!(hide(&bar, &bar.note()).is_err() && !bar.has("hidden"));
@@ -424,7 +387,7 @@ fn main() {
     let all = cases![
         quits crashes is_ended_by_force is_ended_together_with_its_guard ends_while_explorer_is_away
         is_replaced_by_a_new_start loses_its_guard cannot_start_a_guard finds_automatic_hiding_on
-        is_refused_by_windows cannot_write_its_note
+        is_refused_by_windows cannot_write_its_note gives_the_flashing_back_as_it_was
         is_ended_with_every_process_below_it goes_on_while_explorer_hangs quits_while_explorer_hangs
         sees_someone_else_switch_hiding_off keeps_a_guard_when_giving_back_fails
         lets_a_new_start_through_while_explorer_is_away shares_the_taskbar_with_no_other_copy

@@ -332,6 +332,9 @@ impl Nodes<'_, '_> {
         if role == Role::Button && k.thing.is_some_and(|t| t.minimised) {
             name.push_str(", minimised");
         }
+        if role == Role::Button && k.thing.is_some_and(|t| t.attention) {
+            name.push_str(", asks for attention");
+        }
         (!name.is_empty()).then_some((role, name))
     }
 }

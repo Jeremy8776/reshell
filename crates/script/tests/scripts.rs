@@ -52,12 +52,12 @@ fn it_sees_the_readings() {
     d.data.memory = Some(Memory { used: 1 << 30, total: 4 << 30 });
     d.start(
         "my.hour = data.hour\nmy.free = data.memory_free\nmy.none = data.cpu == nil\nmy.time = data.seconds\n\
-         my.active = data.apps[1].active\nmy.low = data.apps[2].minimised\nmy.n = #data.apps\n\
+         my.active = data.apps[1].active\nmy.low = data.apps[2].minimised\nmy.asks = data.apps[2].attention\nmy.n = #data.apps\n\
          my.title = data.apps[2].title",
     )
     .unwrap();
     assert_eq!((d.num("hour"), d.num("free"), d.num("time"), d.num("n")), (9.0, 3.0, 1.5, 2.0));
-    assert_eq!((d.num("none"), d.num("active"), d.num("low")), (1.0, 1.0, 1.0));
+    assert_eq!((d.num("none"), d.num("active"), d.num("low"), d.num("asks")), (1.0, 1.0, 1.0, 1.0));
     assert_eq!(d.my["title"], Val::Text("Two".into()));
     let p = fault("my.x = 1\nmy.y = data.cpus");
     assert_eq!(p.to_string(), "a.luau, line 2: There is no data.cpus. Did you mean \"cpu\"?");

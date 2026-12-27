@@ -6,10 +6,10 @@ Your bar, dock, Start panel, launcher and widgets, made of text files that you c
 once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
 
 <p align="center">
-  <img src="docs/art/desktop.png" alt="A desktop with a Start panel, a dock, a bar with quick settings, a list of notes and a yellow widget." width="100%">
+  <img src="docs/art/film.gif" alt="Windows drop into a dock, and its buttons swell under the mouse. A click on a clock lets a panel bubble out of the bar. A yellow widget is thrown and comes back from the edge of the screen. A note drops out of a list." width="100%">
 </p>
 
-<p align="center"><sub>Five of the skins that come with it. Reshell painted each of them, with made-up programs. The picture puts them together.</sub></p>
+<p align="center"><sub>Four of the skins that come with it. Reshell painted every frame with its own springs. The programs and the mouse are made up.</sub></p>
 
 > [!NOTE]
 > **Early version.** It has been used on one Windows 11 computer with three screens. There is no download yet, so you build it yourself.
@@ -42,6 +42,12 @@ side. Later you find the control panel behind Reshell's icon beside the clock.
 To quit, use the control panel or right-click that icon.
 
 ## The skins
+
+<p align="center">
+  <img src="docs/art/desktop.png" alt="A desktop with a Start panel, a dock, a bar with quick settings, a list of notes and a yellow widget." width="100%">
+</p>
+
+<p align="center"><sub>Five of them together. Reshell painted each of them, with made-up programs. The picture puts them together.</sub></p>
 
 <table>
   <tr>
@@ -181,7 +187,8 @@ cargo run -p reshell -- --check skins/dock
 cargo run -p reshell -- --render dock dock.png --open
 ```
 
-The pictures on this page come from `python docs/art/pictures.py`, which needs Pillow and the free Figtree font.
+The pictures on this page come from `python docs/art/pictures.py`, which needs Pillow and the free Figtree font. The film comes from
+`python docs/art/film.py`, which needs Pillow and ffmpeg.
 
 </details>
 

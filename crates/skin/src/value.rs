@@ -87,6 +87,8 @@ pub struct App {
     pub id: u64,
     pub title: String,
     pub minimised: bool,
+    /// It asks for attention, and nobody has looked at it since.
+    pub attention: bool,
     /// Changes whenever there is a new icon; `None` while there is none yet.
     pub icon: Option<u32>,
     /// The one it is on, for the most part.
@@ -202,10 +204,17 @@ pub struct Thing<'a> {
     pub name: &'a str,
     pub icon: Option<u32>,
     pub minimised: bool,
+    pub attention: bool,
+}
+
+impl<'a> Thing<'a> {
+    fn plain(id: u64, name: &'a str, icon: Option<u32>) -> Thing<'a> {
+        Thing { id, name, icon, minimised: false, attention: false }
+    }
 }
 
 /// What the entries of `apps` know about themselves.
-pub const APP_FIELDS: [&str; 3] = ["title", "minimised", "active"];
+pub const APP_FIELDS: [&str; 4] = ["title", "minimised", "active", "attention"];
 
 /// And those of `programs`.
 pub const PROGRAM_FIELDS: [&str; 2] = ["name", "pinned"];
@@ -216,11 +225,15 @@ pub const TRAY_FIELDS: [&str; 2] = ["name", "tip"];
 impl<'a> Entry<'a> {
     pub fn thing(&self) -> Option<Thing<'a>> {
         match self {
-            Entry::App { app, .. } => {
-                Some(Thing { id: app.id, name: &app.title, icon: app.icon, minimised: app.minimised })
-            }
-            Entry::Program(p) => Some(Thing { id: p.id, name: &p.name, icon: p.icon, minimised: false }),
-            Entry::Tray(t) => Some(Thing { id: t.id, name: &t.name, icon: t.icon, minimised: false }),
+            Entry::App { app, .. } => Some(Thing {
+                id: app.id,
+                name: &app.title,
+                icon: app.icon,
+                minimised: app.minimised,
+                attention: app.attention,
+            }),
+            Entry::Program(p) => Some(Thing::plain(p.id, &p.name, p.icon)),
+            Entry::Tray(t) => Some(Thing::plain(t.id, &t.name, t.icon)),
             Entry::Own(_) => None,
         }
     }
@@ -241,6 +254,7 @@ impl<'a> Entry<'a> {
                 "title" => Val::Text(app.title.clone()),
                 "minimised" => Val::Flag(app.minimised),
                 "active" => Val::Flag(*active),
+                "attention" => Val::Flag(app.attention),
                 _ => Val::Nothing,
             },
             Entry::Program(p) => match field {

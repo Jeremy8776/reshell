@@ -10,6 +10,7 @@ paper = "#20242ccc"
 line = "#ffffff26"
 ink = "#ffffff"
 glow = "#ffd27a"
+call = "#ff6b5e"
 
 [springs]
 swell = { speed = 32, damping = 0.9 }       # follows the mouse closely
@@ -79,6 +80,9 @@ y = 5
 background = "glow"
 [part.dot.when."item.active"]
 size = 5
+[part.dot.when."item.attention"]             # it asks for attention, until you look at it
+size = 9
+background = "call"
 
 [part.more]
 text = "+{more}"
