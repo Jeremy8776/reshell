@@ -1,4 +1,4 @@
-"""Draws Reshell's icon: a snail's shell made of panels, each the size of the two before it together.
+"""Draws Reshell's icon, the coil: a shell in three half discs on one slanting line, with something soft inside.
 
 Writes reshell.ico and reshell.svg into crates/reshell/icon. Needs Pillow:
 
@@ -6,53 +6,51 @@ Writes reshell.ico and reshell.svg into crates/reshell/icon. Needs Pillow:
 
 With a name behind it, it also paints a sheet with every size on a light and a dark ground, to look at.
 
-Up to 24 pixels there is no tile behind the shell, because beside the clock each pixel counts. All straight
-edges fall on whole pixels, so they stay sharp.
+Up to 24 pixels the shell fills more of the tile and its soft part is larger, or that part would be lost beside
+the clock. The slanting line there also runs exactly through corners of pixels, so it stays sharp.
 """
 import io
+import math
 import struct
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "crates" / "reshell" / "icon"
 FINE = 16  # painted this many times larger, then made small
-TILE, LINE = "#17181d", "#34353b"  # paper and line of the control panel
 
-# x, y and side in units, the corner in the middle of its circle (right, bottom), colour.
-PANELS = [
-    (0, 0, 5, (1, 1), "#8ab4f8"),
-    (5, 0, 3, (0, 1), "#ff7a90"),
-    (6, 3, 2, (0, 0), "#ff9f6b"),
-    (5, 4, 1, (1, 0), "#ffc46b"),
-]
-# Size in pixels: unit, gap.
-SIZES = {16: (2, 1), 20: (2.4, 1), 24: (3, 1), 32: (3, 1), 40: (4, 1), 48: (4, 1), 64: (6, 2), 128: (12, 3), 256: (24, 6)}
+# All measures are for a picture of 256 by 256.
+TILE, CORNER = "#8fd3ff", 58
+MIDDLE = (132.9, 143.9)  # the point of the line that lies below the middle of the large disc
+BLUE, INK, CORAL = "#2149e8", "#1d2140", "#ff6b4a"
+START = -40  # on the line, where the dark disc and the soft one both begin
+SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+SMALL = {16: (1.1, 54), 20: (1.08, 50), 24: (1.06, 47)}  # how much larger the shell is, radius of the soft disc
 
 
-def panels(size):
-    """Left, top, side, centre of the circle, colour. The gap is taken off to the right and below."""
-    unit, gap = SIZES[size]
-    left, top = (int((size - n * unit + gap) / 2) for n in (8, 5))
-    for x, y, n, (right, bottom), colour in PANELS:
-        l, t, side = left + round(x * unit), top + round(y * unit), round(n * unit) - gap
-        yield l, t, side, (l + right * side, t + bottom * side), colour
+def halves(size):
+    """Middle, radius, whether it lies above the line, colour. The line rises to the right by 45 degrees."""
+    grow, soft = SMALL.get(size, (1, 42))
+    x, y = MIDDLE
+    if size in SMALL:
+        pixel = 256 / size
+        off = (round((x + y) / pixel) * pixel - x - y) / 2
+        x, y = x + off, y + off
+    for along, r, above, colour in ((0, 106, True, BLUE), (33, 73, False, INK), (START + soft, soft, True, CORAL)):
+        step = along * grow * math.sqrt(0.5)
+        yield x + step, y - step, r * grow, above, colour
 
 
 def paint(size):
     whole = size * FINE
     im = Image.new("RGBA", (whole, whole))
-    if size > 24:
-        d = ImageDraw.Draw(im)
-        d.rounded_rectangle((0, 0, whole - 1, whole - 1), whole * 0.22, TILE, LINE, max(FINE, whole // 128))
-    for l, t, side, (cx, cy), colour in panels(size):
-        l, t, side, cx, cy = (v * FINE for v in (l, t, side, cx, cy))
-        square, circle = Image.new("L", im.size), Image.new("L", im.size)
-        ImageDraw.Draw(square).rounded_rectangle((l, t, l + side - 1, t + side - 1), side * 0.1, 255)
-        ImageDraw.Draw(circle).ellipse((cx - side, cy - side, cx + side - 1, cy + side - 1), 255)
-        im.paste(colour, (0, 0), ImageChops.multiply(square, circle))
-    # BOX, because the others put a faint edge around what fits the pixels exactly.
+    d = ImageDraw.Draw(im)
+    unit = whole / 256
+    d.rounded_rectangle((0, 0, whole - 1, whole - 1), CORNER * unit, TILE)
+    for x, y, r, above, colour in halves(size):
+        box = [v * unit for v in (x - r, y - r, x + r, y + r)]
+        d.pieslice(box, *((135, 315) if above else (-45, 135)), fill=colour)
     return im.resize((size, size), Image.BOX)
 
 
@@ -77,10 +75,11 @@ def ico(pictures):
 
 def svg():
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">']
-    out.append(f'<rect x="1" y="1" width="254" height="254" rx="55" fill="{TILE}" stroke="{LINE}" stroke-width="2"/>')
-    for i, (l, t, side, (cx, cy), colour) in enumerate(panels(256)):
-        out.append(f'<clipPath id="p{i}"><rect x="{l}" y="{t}" width="{side}" height="{side}" rx="{side * 0.1:g}"/></clipPath>')
-        out.append(f'<circle cx="{cx}" cy="{cy}" r="{side}" fill="{colour}" clip-path="url(#p{i})"/>')
+    out.append(f'<rect width="256" height="256" rx="{CORNER}" fill="{TILE}"/>')
+    for x, y, r, above, colour in halves(256):
+        d = r * math.sqrt(0.5)
+        ends = f"M{x - d:.2f} {y + d:.2f}A{r:g} {r:g} 0 0 {int(above)} {x + d:.2f} {y - d:.2f}Z"
+        out.append(f'<path d="{ends}" fill="{colour}"/>')
     return "\n".join(out + ["</svg>", ""])
 
 
