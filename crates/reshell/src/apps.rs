@@ -134,9 +134,14 @@ pub fn in_order(before: &[isize], now: Vec<Found>) -> Vec<Found> {
     now
 }
 
+/// The window in front, whatever it is.
+pub fn in_front() -> Option<isize> {
+    Some(unsafe { GetForegroundWindow() }.0 as isize).filter(|h| *h != 0)
+}
+
 /// The window in use; for a dialogue, the window it belongs to.
 pub fn focused() -> Option<isize> {
-    belongs_to(unsafe { GetForegroundWindow() }.0 as isize)
+    in_front().and_then(belongs_to)
 }
 
 /// The window that this one belongs to, which is itself if it is no dialogue.

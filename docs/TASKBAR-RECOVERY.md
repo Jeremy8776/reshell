@@ -96,6 +96,8 @@ a thread of its own. Nothing goes into other programs.
   that means nothing (0xE8), and Start stays shut. That is all there is to it.
 - It does so only when the main loop has just said that a panel will open. It is asked as the key goes down, and
   the hook waits at most 0.1 seconds as it goes up. No answer, no panel, a full-screen game: Start opens as ever.
+- While Windows' own Start or its search is in front, the main loop says no. So the key closes Start, as it does without us. It is known by its
+  program, `StartMenuExperienceHost.exe` or `SearchHost.exe`.
 - **When Reshell ends in any way**, Windows removes the hook with it, and the key is Windows' own.
 - **When Reshell hangs**, there is no answer, so Start opens. When the thread of the hook hangs as well, Windows goes on without
   it after about 0.3 seconds for the press and again for the release.
@@ -116,6 +118,7 @@ Then on Jeremy's PC on 26/12/2026 with the real key, sent by a script, and a sep
 | Ctrl and Esc while the taskbar is hidden | Start and the taskbar came out 5 times of 5. In a try before that they did not, for no reason that was found. Later ten of ten by Jeremy's own hand |
 | "Windows Start" in the panel while the taskbar is hidden | Start and the taskbar come out |
 | Reshell frozen, or ended by force | The key opens Windows' own Start |
+| The key while Windows' own Start is open, by Jeremy's hand on 27/12/2026 | Start closes, our panel stays shut. The next press opens our panel, with the keyboard |
 
 Limits: while a program that runs as administrator is in front, Windows shows us no keys, so the key opens Windows' own Start. And
 an unsigned program that hides the taskbar and has a keyboard hook is more likely to be stopped by Defender. Both the

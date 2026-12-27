@@ -5,10 +5,12 @@
 //! For each press, Reshell is asked whether it will answer. While it hangs, or waits for an answer itself, it says
 //! nothing, and Windows opens Start as ever. The same when the panel could not be seen.
 use crate::app::App;
+use crate::apps;
 use crate::desk::Seat;
 use crate::events::{Event, post};
 use crate::hand::cursor;
 use reshell_skin::{Action, Place, Record, Skin, Switch, Who};
+use reshell_tray::program_of;
 use reshell_winkey::{Keys, Taken};
 use windows::core::Result as Done;
 
@@ -18,6 +20,20 @@ pub struct WindowsKey {
     pub wanted: bool,
     /// There only while a skin has a use for it.
     taken: Option<Taken>,
+}
+
+/// Whether a press of the key is for a panel of ours. `start`: Windows' own Start is open. `open`: the panel is.
+/// `seen`: it could be seen if it opened.
+///
+/// While Start is open the key has to close it, as it does without us. Our panel would not get the keyboard then.
+fn answers(start: bool, open: bool, seen: bool) -> bool {
+    !start && (open || seen)
+}
+
+/// Whether this program shows Windows' own Start, or the search that Start turns into when someone types in it.
+fn is_start(program: &str) -> bool {
+    let file = program.rsplit('\\').next().unwrap_or_default();
+    ["StartMenuExperienceHost.exe", "SearchHost.exe"].iter().any(|s| file.eq_ignore_ascii_case(s))
 }
 
 /// The panel that the Windows key opens.
@@ -68,14 +84,14 @@ impl App {
     /// The key is down. Say whether a panel of ours will open or close if it turns out to be alone.
     pub fn windows_key_down(&mut self, number: u32) -> Done<()> {
         let mut yes = false;
+        let start = apps::in_front().and_then(program_of).is_some_and(|p| is_start(&p));
         if let Some(seat) = self.answers_windows_key() {
             let covered = self.covered.clone();
             let yes = &mut yes;
             self.at(seat, |a| {
                 let Some(p) = panel(a.desk.live.skin()) else { return Ok(()) };
-                let home = a.home_of(p);
-                *yes = a.desk.session.is_open(a.desk.live.skin(), p)
-                    || home.is_some_and(|h| !covered.contains(&h));
+                let open = a.desk.session.is_open(a.desk.live.skin(), p);
+                *yes = answers(start, open, a.home_of(p).is_some_and(|h| !covered.contains(&h)));
                 Ok(())
             })?;
         }
@@ -121,6 +137,20 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn while_windows_own_start_is_open_the_key_closes_it() {
+        assert!(answers(false, false, true) && answers(false, true, false));
+        assert!(!answers(false, false, false), "a game fills the screen");
+        for (open, seen) in [(false, true), (true, true), (true, false)] {
+            assert!(!answers(true, open, seen), "open {open}, seen {seen}");
+        }
+        let apps = r"C:\Windows\SystemApps\";
+        let of = |rest: &str| is_start(&format!("{apps}{rest}"));
+        assert!(of(r"Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"));
+        assert!(of(r"MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"));
+        assert!(!is_start(r"C:\Windows\explorer.exe") && !is_start(r"D:\Tools\MySearchHost.exe"));
+    }
 
     #[test]
     fn a_skin_names_a_panel_and_no_more() {
