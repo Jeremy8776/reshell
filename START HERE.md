@@ -106,13 +106,10 @@ These need Jeremy, each with hiding switched on and again with it off:
   screen, but cannot see what a monitor really shows.
 - Sleep and wake. The clock should be right at once.
 - Sign out and in while hiding. The taskbar should be back.
-- Show the taskbar again while Reshell runs. Hiding now works on a thread of its own, and this was not tried since then.
 
 And quick ones, with any setting:
 
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
-- "Show the Windows taskbar" in the menu of Reshell's icon beside the clock. It was tried, but afterwards the setting still said
-  that the taskbar is to be hidden. It may have been hidden again by hand, so try it once more.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The `start` skin by hand: searching and starting a program with Enter, and pinning one.
@@ -133,7 +130,9 @@ along an edge, to the top and to both other screens (with messages in place of t
 mouse, and the volume and brightness sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
 The `tray` skin: the icons of 17 programs, right clicks on seven programs, all kinds of clicks on an icon made for the test, and once
 with the Windows taskbar hidden.
-By Jeremy's own hand on the same day: the Windows key alone and with E, D, L and Shift+S, "Hide it..." in the settings, Ctrl+Esc ten times and "Windows Start" while the taskbar is hidden, dragging a
+By Jeremy's own hand on 27/12/2026: "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
+setting says so afterwards.
+By Jeremy's own hand on 26/12/2026: the Windows key alone and with E, D, L and Shift+S, "Hide it..." in the settings, Ctrl+Esc ten times and "Windows Start" while the taskbar is hidden, dragging a
 bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock.
 By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
 right places), and, both hidden and showing, a full-screen video on each screen and the Windows key with such a video in front (Windows' own Start opens).
