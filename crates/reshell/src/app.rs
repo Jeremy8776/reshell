@@ -111,7 +111,7 @@ pub struct App {
     pub hub: Hub,
     pub reads: Reads,
     pub cpu: Cpu,
-    news: News,
+    pub news: News,
     /// News about windows has come, and they will be looked at soon.
     gathering: Gathering,
     windows: Vec<Known>,

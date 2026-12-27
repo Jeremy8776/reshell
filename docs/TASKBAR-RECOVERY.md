@@ -32,6 +32,10 @@ Reshell does not hide that window, move it, or change it in any other way. It do
 | No program brings it out | Windows' own setting "Show flashing on taskbar apps" is switched off meanwhile. Otherwise the taskbar comes out over our bars whenever a program asks for attention | Stays off. The taskbar works as ever, only without flashing buttons |
 | The bar keeps its room | An application bar registered with Windows | Windows gives the room back at once |
 
+The thin window has to lie above the taskbar. Explorer lifts the taskbar above everything about a second after hiding began, and may do so again.
+Windows then says that the order of the windows has changed (`EVENT_OBJECT_REORDER` of the desktop). Reshell listens to that from Explorer alone and only while it
+hides the taskbar, and lifts its own window again. This is a subscription like the ones for new windows: nothing of ours runs in other programs.
+
 The room does not depend on hiding: a bar that asks for it has it beside the taskbar too. That needs no guard and no note,
 because Windows takes it back by itself (tried on 27/12/2026: after quitting, and after an end by force).
 
@@ -186,6 +190,7 @@ real taskbar on three screens:
 | Ended with every process below it (`taskkill /T /F`) | Back in 1.5 s, by the guard. No process and no note left |
 | Explorer ended and started again | Hidden again 3 s after the new taskbar came, with the right room on every screen |
 | "Show the Windows taskbar" from the icon, by Jeremy's hand | Taskbar back in 0.5 s, the setting is off after 0.8 s, the bars stand beside the taskbar after 2 s |
+| Only the `tuck` skin, whose bar asks for no room, and the mouse at the edge of each screen | The bar comes, the taskbar stays away. Before the thin window was lifted again, the bar stayed away on all three screens and the taskbar came out on the main one |
 | A window asks for attention, twice | The taskbar stays away, and the dock marks the window with a red dot |
 | "Show flashing on taskbar apps" meanwhile | Off. After quitting, and after an end by force, it is as it was before, and so are the taskbar and its room, within 3.3 s |
 

@@ -122,8 +122,7 @@ And quick ones, with any setting:
 - The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
   the place of the mouse.
 - Start a program from the launcher and type at once: its window should be in front and get the letters.
-- The `tuck` skin with the real mouse, also while the Windows taskbar is hidden. Its buttons for the desktop and for the next
-  language (this PC has one keyboard layout, so there was no next one).
+- The buttons of the `tuck` skin for a window and for the next language (this PC has one keyboard layout, so there was no next one).
 - The Windows key while a real game is in front, after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
@@ -157,6 +156,9 @@ After a Yes that starts nothing, to the question of a permission and to "Lock th
 When the panel stays open, the panel has it.
 With the taskbar hidden and `start`, `dock` and `tray` on, the question is in front as fast. Once, in an earlier try, it seemed to come two seconds late. That
 did not happen again, and its cause is not known.
+The `tuck` skin with the mouse, moved by a script, on all three screens and with the Windows taskbar showing and hidden: the bar comes when the mouse is at the
+edge and goes half a second after it left. "Show the desktop" takes all windows down and brings them back, with the same one in front. (With the taskbar
+hidden the bar did not come at first, and Windows' taskbar came instead, which is mended.)
 The Windows key while something is typed in the search of Windows' own Start: the first press leaves the search open, the second closes it. That is
 Windows itself: it was the same six times of six without Reshell and with it. Our panel stays shut.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the

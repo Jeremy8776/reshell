@@ -1,5 +1,6 @@
 //! Taking the place of the taskbar while the program runs: hiding it, and giving everything back. Room for panels is
 //! kept in its place, or beside it while it shows. The design is in `docs/TASKBAR-RECOVERY.md`.
+use crate::apps;
 use crate::events::{Event, post};
 use crate::home;
 use crate::screens::Screen;
@@ -102,6 +103,11 @@ impl Takeover {
 
     pub fn on(&self) -> bool {
         self.state.on
+    }
+
+    /// Whose taskbar our covers have to stay above.
+    pub fn below_covers(&self) -> Option<u32> {
+        self.state.explorer.filter(|_| self.on()).and_then(apps::process)
     }
 
     /// The person's decision, from the menu. It is remembered for the next start.

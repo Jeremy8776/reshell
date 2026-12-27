@@ -170,6 +170,13 @@ fn click(minimised: bool, in_use: bool) -> Click {
     }
 }
 
+/// The process of a window. `None`: the window is gone.
+pub fn process(id: isize) -> Option<u32> {
+    let mut process = 0;
+    let thread = unsafe { GetWindowThreadProcessId(hwnd(id), Some(&mut process)) };
+    (thread != 0).then_some(process)
+}
+
 /// Whether the window in front is one of ours, such as our menu or a panel someone types in.
 pub fn ours_in_front() -> bool {
     let mut process = 0;
@@ -212,9 +219,19 @@ pub fn bring(id: isize) {
 pub struct News {
     all: Vec<HWINEVENTHOOK>,
     moving: Cell<Option<(isize, HWINEVENTHOOK)>>,
+    /// The process that may change the order of the windows without any other news.
+    pile: Cell<Option<(u32, HWINEVENTHOOK)>>,
+}
+
+/// The order of all windows has changed, and not only that of the parts of one program. Windows says so about the desktop.
+fn whole_pile(e: u32, h: HWND, object: i32, desktop: HWND) -> bool {
+    e == EVENT_OBJECT_REORDER && object == OBJID_CLIENT.0 && h == desktop
 }
 
 extern "system" fn heard(_: HWINEVENTHOOK, e: u32, h: HWND, object: i32, child: i32, _: u32, _: u32) {
+    if whole_pile(e, h, object, unsafe { GetDesktopWindow() }) {
+        return post(Event::Apps);
+    }
     if object != OBJID_WINDOW.0 || child != 0 || h.is_invalid() {
         return;
     }
@@ -241,7 +258,19 @@ impl News {
             subscribe(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, 0, 0),
             subscribe(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, 0, 0),
         ];
-        News { all, moving: Cell::new(None) }
+        News { all, moving: Cell::new(None), pile: Cell::new(None) }
+    }
+    /// Hear when this process puts a window above others. Explorer does that with the taskbar about a second after it is
+    /// hidden, and none of the other news tells us. When we do it ourselves, we do not hear it.
+    pub fn follow_pile(&self, process: Option<u32>) {
+        if self.pile.get().map(|p| p.0) == process {
+            return;
+        }
+        if let Some((_, h)) = self.pile.take() {
+            let _ = unsafe { UnhookWinEvent(h) };
+        }
+        let e = EVENT_OBJECT_REORDER;
+        self.pile.set(process.map(|p| (p, subscribe(e, e, p, 0))));
     }
     /// Hear when this window moves, and no other. Moves of all windows would wake us all the time.
     pub fn follow(&self, id: Option<isize>) {
@@ -264,6 +293,7 @@ impl News {
 impl Drop for News {
     fn drop(&mut self) {
         self.follow(None);
+        self.follow_pile(None);
         for h in &self.all {
             let _ = unsafe { UnhookWinEvent(*h) };
         }
@@ -312,6 +342,16 @@ mod tests {
         assert!(g.begin() && !g.begin() && !g.begin());
         g.end();
         assert!(g.begin());
+    }
+
+    #[test]
+    fn only_the_order_of_whole_windows_counts() {
+        let [desktop, other] = [1, 2].map(hwnd);
+        assert!(whole_pile(EVENT_OBJECT_REORDER, desktop, OBJID_CLIENT.0, desktop));
+        // The parts of a program, and other news.
+        assert!(!whole_pile(EVENT_OBJECT_REORDER, other, OBJID_CLIENT.0, desktop));
+        assert!(!whole_pile(EVENT_OBJECT_REORDER, desktop, OBJID_WINDOW.0, desktop));
+        assert!(!whole_pile(EVENT_OBJECT_CLOAKED, desktop, OBJID_CLIENT.0, desktop));
     }
 
     #[test]

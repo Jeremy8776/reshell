@@ -192,6 +192,7 @@ impl App {
             vec![]
         };
         let screens = self.takeover.arrange(&self.reserved, screens::list())?;
+        self.news.follow_pile(self.takeover.below_covers());
         let effects = screens::effects();
         let repaint = self.gfx.recover();
         if screens != self.screens || effects != self.effects || repaint {
