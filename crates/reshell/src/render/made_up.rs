@@ -1,15 +1,75 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
-//! person listens to never gets into one.
-use reshell_skin::{Answer, Fed, Origin, Record, Skin, Val};
+//! person listens to or keeps never gets into one.
+use reshell_skin::{Answer, Fed, FileMark, FileSort, Origin, Record, Skin, Val};
 use std::rc::Rc;
 
 /// The numbers of the covers. A picture shows the first letter of the song in their place.
 pub const COVERS: u64 = 300;
 /// Of which player, which song, by whom, and where it stands.
-pub const SONGS: [(&str, &str, &str, &str); 2] = [
+const SONGS: [(&str, &str, &str, &str); 2] = [
     ("Music", "Morning by the Lake", "The Paper Boats", "Small Maps"),
     ("Browser", "How to Fold a Map", "Travel Channel", ""),
 ];
+
+/// The numbers of the files.
+pub const FILES: u64 = 400;
+/// The name, the kind, the size and when it was changed.
+const NAMES: [(&str, &str, f64, &str); 10] = [
+    ("Garden", "folder", 0.0, "2026-06-14T09:12:00"),
+    ("Holiday", "folder", 0.0, "2026-06-02T18:40:00"),
+    ("Browser", "link", 2_100.0, "2026-03-21T10:05:00"),
+    ("Letter to Ada.docx", "file", 48_200.0, "2026-06-18T10:02:00"),
+    ("Lake at dawn.jpg", "file", 4_310_000.0, "2026-06-17T05:31:00"),
+    ("Map of the islands.pdf", "file", 1_870_000.0, "2026-06-16T14:20:00"),
+    ("Recipes.txt", "file", 3_400.0, "2026-06-11T20:15:00"),
+    ("Small maps.mp3", "file", 6_900_000.0, "2026-05-30T12:00:00"),
+    ("Budget.xlsx", "file", 21_500.0, "2026-05-12T08:45:00"),
+    ("Paper boat.png", "file", 812_000.0, "2026-04-26T16:33:00"),
+];
+
+fn ending(name: &str) -> &str {
+    name.rsplit_once('.').map_or("", |e| e.1)
+}
+
+/// In the order that Reshell would give them, or a picture would show something that never is.
+fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
+    let mut all: Vec<_> = (FILES..).zip(NAMES).collect();
+    all.retain(|(_, f)| f.1 == "folder" || only.is_empty() || only.iter().any(|o| o == ending(f.0)));
+    all.sort_by(|(_, a), (_, b)| {
+        let folders = (b.1 == "folder").cmp(&(a.1 == "folder"));
+        let first = match sort {
+            FileSort::Name => folders,
+            FileSort::Changed => b.3.cmp(a.3),
+            FileSort::Size => b.2.total_cmp(&a.2),
+            FileSort::Kind => folders.then(ending(a.0).cmp(ending(b.0))),
+        };
+        first.then(a.0.cmp(b.0))
+    });
+    let one = |(id, (name, kind, size, changed)): (u64, (&str, &str, f64, &str))| {
+        let folder = kind == "folder";
+        let text = |t: &str| Val::Text(t.into());
+        let r = Record::from([
+            ("id".into(), Val::Text(id.to_string())),
+            ("name".into(), text(name)),
+            ("kind".into(), text(kind)),
+            ("ending".into(), text(ending(name))),
+            ("size".into(), if folder { Val::Nothing } else { Val::Num(size) }),
+            ("changed".into(), text(changed)),
+        ]);
+        (r, FileMark { id, file: name.into(), folder, icon: Some((id, 0)) })
+    };
+    all.into_iter().map(one).unzip()
+}
+
+/// What stands in place of a picture.
+pub fn letter(id: u64) -> Option<char> {
+    let name = match id {
+        FILES.. => NAMES.get((id - FILES) as usize).map(|f| f.0),
+        COVERS.. => SONGS.get((id - COVERS) as usize).map(|s| s.1),
+        _ => None,
+    };
+    name.and_then(|n| n.chars().next())
+}
 
 fn song(i: usize) -> Record {
     let (app, title, artist, album) = SONGS[i];
@@ -28,12 +88,19 @@ fn song(i: usize) -> Record {
 }
 
 fn answer(from: &Origin) -> Answer {
-    let (mut values, mut list) = (Record::new(), vec![]);
+    let (mut values, mut list, mut marks) = (Record::new(), vec![], vec![]);
     match from {
         Origin::Media => {
             values = song(0);
             values.remove("id");
             list = (0..SONGS.len()).map(song).collect();
+        }
+        Origin::Folder { folder, sort, only } => {
+            let here = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+            values.insert("here".into(), Val::Text(here.into()));
+            values.insert("depth".into(), Val::Num(0.0));
+            values.insert("more".into(), Val::Num(0.0));
+            (list, marks) = files(*sort, only);
         }
         Origin::Counter { path, .. } => {
             // Whether it is a share or an amount only shows in its name.
@@ -54,7 +121,7 @@ fn answer(from: &Origin) -> Answer {
             }
         }
     }
-    Answer { values, list, known: true, ..Default::default() }
+    Answer { values, list, files: marks, known: true, ..Default::default() }
 }
 
 pub fn answers(skin: &Skin) -> Fed {
@@ -69,7 +136,8 @@ mod tests {
     fn they_have_all_that_the_format_promises() {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
-            "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'"
+            "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
+             [permissions]\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made = answers(&skin);
@@ -80,5 +148,8 @@ mod tests {
             assert!(a.list.iter().all(|e| f.from.fields().iter().all(|v| e.contains_key(*v))));
         }
         assert_eq!(made["c"].values["value"], Val::Num(3_700_000.0));
+        let files: Vec<&str> = made["d"].files.iter().map(|f| &f.file[..]).collect();
+        assert_eq!(files, ["Lake at dawn.jpg", "Garden", "Holiday", "Paper boat.png"]);
+        assert_eq!([letter(COVERS), letter(FILES + 1), letter(5)], [Some('M'), Some('H'), None]);
     }
 }

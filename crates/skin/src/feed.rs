@@ -2,6 +2,7 @@
 //! and what came of asking. Who asks Windows is the crate `sources`; here is only what the format says about it.
 //!
 //! In the code a source is a feed, because `Source` is where the entries of a list come from.
+use crate::entry::FileMark;
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use std::collections::BTreeMap;
@@ -11,6 +12,9 @@ use std::rc::Rc;
 pub const MOST_FEEDS: usize = 20;
 /// Entries that one source can give.
 pub const MOST_ENTRIES: usize = 500;
+
+/// The same for a folder, where people have more.
+pub const MOST_FILES: usize = 2000;
 
 /// The names that `data` has in scripts by itself, so no source can have one of them.
 pub const SCRIPT_DATA: [&str; 23] = [
@@ -43,6 +47,11 @@ pub const SCRIPT_DATA: [&str; 23] = [
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
+const FOLDER_VALUES: [&str; 3] = ["here", "depth", "more"];
+const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
+/// The folders of Windows that go by their name.
+pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+
 /// One `[data.name]`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Feed {
@@ -61,6 +70,34 @@ pub enum Origin {
     },
     /// What is playing.
     Media,
+    /// The names in a folder.
+    Folder {
+        /// One of [`FOLDERS`], or a full path. The person allows exactly this.
+        folder: String,
+        sort: FileSort,
+        /// Files with these endings only, in small letters. Empty: all.
+        only: Vec<String>,
+    },
+}
+
+/// The order of the files in a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileSort {
+    Name,
+    /// The newest first.
+    Changed,
+    /// The largest first.
+    Size,
+    Kind,
+}
+
+impl FileSort {
+    pub const ALL: [(&str, FileSort); 4] = [
+        ("name", FileSort::Name),
+        ("changed", FileSort::Changed),
+        ("size", FileSort::Size),
+        ("kind", FileSort::Kind),
+    ];
 }
 
 /// How one number is made of many.
@@ -80,6 +117,7 @@ impl Origin {
     pub fn values(&self) -> &'static [&'static str] {
         match self {
             Origin::Media => &MEDIA_FIELDS,
+            Origin::Folder { .. } => &FOLDER_VALUES,
             _ if self.lists() => &[],
             _ => &["value"],
         }
@@ -88,6 +126,7 @@ impl Origin {
     pub fn fields(&self) -> &'static [&'static str] {
         match self {
             Origin::Media => &MEDIA_FIELDS,
+            Origin::Folder { .. } => &FILE_FIELDS,
             _ if self.lists() => &["name", "value"],
             _ => &[],
         }
@@ -95,7 +134,7 @@ impl Origin {
     /// Whether a list can show it.
     pub fn lists(&self) -> bool {
         match self {
-            Origin::Media => true,
+            Origin::Media | Origin::Folder { .. } => true,
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
     }
@@ -113,6 +152,10 @@ pub struct Answer {
     pub failed: Option<String>,
     /// Whole minutes since the answer.
     pub age: u32,
+    /// Of a folder: the way to this one from the one that the skin names.
+    pub place: Vec<String>,
+    /// And what each entry of `list` stands for.
+    pub files: Vec<FileMark>,
 }
 
 /// The answers for one skin, by the names of its sources. One that is missing is still waited for.

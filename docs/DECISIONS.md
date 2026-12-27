@@ -333,7 +333,7 @@ about 1 second.
 
 ## Data sources
 
-The design is in `SOURCES.md`. Step 1 is built: counters and what is playing.
+The design is in `SOURCES.md`. Steps 1 and 2 are built: counters, what is playing, and the names in a folder.
 
 - Each kind has a thread of its own, which starts with the first source and sleeps while nobody shows one. Skins with the same counter and the
   same `join` share one reading, as often as the one that wants it most often.
@@ -362,6 +362,34 @@ Measured on 27/12/2026 on Jeremy's PC in use, for 20 seconds each, with the proc
 - The first counter costs 0.5 to 1 second of processor time once, because Windows reads the names of all counters. It happens on the thread of
   the counters, so nothing waits for it. The question stays open after that.
 - Memory of its own: 14 MB with the `player` skin, 23 MB with a song and its cover, 7 MB for a skin without a source.
+
+### Folders
+
+- **The question comes as soon as the panel is there**, not at a click as for everything else, because the panel would be empty without an answer. Until then
+  nothing is read. A listing that was read for one skin never reaches another without leave of its own.
+- **A skin gets a name and a number for each file.** The path stays in Reshell, and the numbers are others after each start.
+- The way into a folder is checked each time by where Windows says that it really ends, so `..`, a link and a folder that turns into a link lead nowhere.
+- Windows says when a folder changes. It is read again 0.15 seconds later, once a second at most, and a slow one never for more than a twentieth of the time.
+- Names, sizes and dates come from the listing alone, so files that are only online are not fetched. Icons come from the kind. Only programs, shortcuts,
+  icon files and folders with an icon of their own are looked at, and never for an icon on another computer.
+- A click opens a file by the file itself and not by its name, or Windows would also look in other places. Two quick clicks open it once.
+- A folder that goes away leaves the last names, as every source does. The two skins make them pale and say so.
+- Each panel has its own place in a folder. Copies of a panel on several screens share theirs.
+
+Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in thousandths of a second for each second:
+
+| Shown | Cost | Memory of its own |
+|---|---|---|
+| `files` with 10 files | 0.002 | 27 MB |
+| `stack`, closed | 0.002 | 20 MB |
+| `stack`, open with 10 files | 0.002 | 26 MB |
+| `notes`, without a source, to compare | 0.001 | 10 MB |
+| `files` with 10 files, one of them written ten times a second | 1.2 | 28 MB |
+| `files` with 2,000 files, one of them written ten times a second | 17 | 99 MB |
+
+- So nothing is left running, open or closed. Only a large folder that changes all the time costs something, and for as long as it does.
+- The memory of a large folder is that of the 300 files that the skin shows at most. A smaller `most` needs less.
+- One reading of 100,000 entries took 0.06 seconds.
 
 ## Permission
 

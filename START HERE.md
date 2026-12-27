@@ -49,6 +49,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
+| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it |
+| `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
@@ -89,7 +91,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing and the counters of Windows are built. Weather, folders and your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows and the names in a folder are built. Weather and your own programs are a design so far.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -115,6 +117,10 @@ And quick ones, with any setting:
 - A panel on the desktop, such as `notes`, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify and a video in the browser: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. Only Windows' Media Player was tried, with a silent song made for it.
+- **The `files` and `stack` skins** (new on 27/12/2026) with your own desktop and downloads: the question, the icons, a folder and back, opening a file with one click and with
+  two quick ones, and scrolling with the real mouse. Only a made-up folder was tried.
+- The same with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
+- The `stack` skin with the keyboard: Tab, the arrows, Enter and Esc. And a folder on a USB stick that is pulled out.
 - The `player` skin with two players open at once, and after sleep and wake.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
@@ -135,6 +141,9 @@ The `tray` skin: the icons of 17 programs, right clicks on seven programs, all k
 with the Windows taskbar hidden.
 By a script on 27/12/2026, with Windows' Media Player and messages in place of the real mouse: the `player` skin follows a song, a second one and the closing of the player, and its
 middle button pauses.
+Also by a script on that day, with a made-up folder and orders in place of the mouse: the `files` and `stack` skins. The question comes once, a No is remembered, and
+the control panel changes the answer at once. New files come and go by themselves. The way into folders and back works, and out of one that is deleted. When the
+first folder gets another name the skin says so, and it comes back with it. A double click opens a file once.
 By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at
@@ -175,6 +184,8 @@ which programs were open on the other screens.
 ## Known limits
 
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
+- Skins show the names of files and open them. They cannot move, rename or delete any, and there are no previews.
+- What Windows puts on the desktop for all users is in a folder of its own, so the `files` skin does not show it.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
 
 More of them are in [the decisions](docs/DECISIONS.md).

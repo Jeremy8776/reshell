@@ -1,6 +1,6 @@
 //! Holds the state and decides what an event means for it. After each round of events the panels are
 //! brought up to date in `show`, if anything they depend on has changed.
-use crate::apps::{self, Found, Gathering, News};
+use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
 use crate::clicks::Clicks;
@@ -8,15 +8,17 @@ use crate::combo::Combo;
 use crate::controls::Hub;
 use crate::desk::Desk;
 use crate::desktop::Desktop;
-use crate::events::{Event, Image};
+use crate::events::Event;
+use crate::files::{Files, is_file};
 use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
 use crate::load::{self, Cpu};
 use crate::menu::{self, Choice};
+use crate::open_windows::Known;
 use crate::own::editor::Editor;
 use crate::paint::Pictures;
-use crate::programs::{Programs, is_program, is_window};
+use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
@@ -26,11 +28,10 @@ use crate::tray_icons::TrayIcons;
 use crate::window::{self, Window};
 use crate::winkey::WindowsKey;
 use reshell_skin::{App as Button, Data, Skin, Who};
-use smooth_compose::{Bitmap, Gfx};
+use smooth_compose::Gfx;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
 use windows::core::Result;
 
@@ -51,13 +52,6 @@ pub const FIRST_WAKE: usize = 100;
 
 /// Many small pieces of news come at once. They are answered together after this long.
 const GATHER_MS: u32 = 30;
-/// Programs often set their icon a moment after their window appears.
-const ICON_SETTLES: Duration = Duration::from_secs(10);
-
-struct Known {
-    window: Found,
-    since: Instant,
-}
 
 pub struct App {
     /// The desk at hand: the one of the chosen skin, except inside [`App::at`].
@@ -115,7 +109,7 @@ pub struct App {
     pub news: News,
     /// News about windows has come, and they will be looked at soon.
     gathering: Gathering,
-    windows: Vec<Known>,
+    pub windows: Vec<Known>,
     /// The same for the skins.
     pub buttons: Vec<Button>,
     pub active: Option<isize>,
@@ -124,6 +118,7 @@ pub struct App {
     pub icons: Icons,
     pub programs: Programs,
     pub tray_icons: TrayIcons,
+    pub files: Files,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<Combo>,
@@ -181,6 +176,7 @@ impl App {
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
             programs: Programs::default(),
             tray_icons: TrayIcons::default(),
+            files: Files::default(),
             shortcut: Shortcut::default(),
             chosen: None,
             windows_key: WindowsKey::default(),
@@ -277,6 +273,7 @@ impl App {
                 }
             }
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
+            Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),
@@ -306,7 +303,7 @@ impl App {
     }
     /// Look at the windows soon. More news does not put it off: a window that never stops moving, as some do while they
     /// play a video, would keep us from ever looking.
-    fn gather(&mut self) {
+    pub fn gather(&mut self) {
         if self.gathering.begin() {
             self.timer(APPS, GATHER_MS);
         }
@@ -350,78 +347,6 @@ impl App {
             },
         }
         Ok(())
-    }
-
-    pub fn look_at_windows(&mut self) {
-        let found = apps::list(&self.screens);
-        // While the desktop is lifted, a full-screen program lies below it.
-        let covered = if self.desktop.lifted() { vec![] } else { apps::covered(&found) };
-        for d in self.desks_mut() {
-            let was = d.visible();
-            d.views.iter_mut().for_each(|v| v.cover(covered.contains(&v.screen.id)));
-            // It wants to know more now, or less.
-            d.changed |= was != d.visible();
-        }
-        self.takeover.covers(&covered);
-        self.covered = covered;
-        let order: Vec<isize> = self.windows.iter().map(|w| w.window.id).collect();
-        let found = apps::in_order(&order, found);
-        if found.iter().eq(self.windows.iter().map(|w| &w.window)) {
-            return;
-        }
-        let now = Instant::now();
-        let since: HashMap<isize, Instant> = self.windows.iter().map(|w| (w.window.id, w.since)).collect();
-        self.windows = found
-            .into_iter()
-            .map(|window| Known { since: since.get(&window.id).copied().unwrap_or(now), window })
-            .collect();
-        let new = self.windows.iter().map(|w| w.window.id).filter(|id| !since.contains_key(id));
-        let new: Vec<isize> = new.collect();
-        new.iter().for_each(|id| self.icons.ask(*id));
-        self.handover_windows(&new);
-        let windows = &self.windows;
-        self.pictures.retain(|id, _| !is_window(*id) || windows.iter().any(|w| w.window.id as u64 == *id));
-        self.name_buttons();
-    }
-
-    /// Tell the skins about the open windows.
-    pub fn name_buttons(&mut self) {
-        let button = |w: &Known| Button {
-            id: w.window.id as u64,
-            title: w.window.title.clone(),
-            minimised: w.window.minimised,
-            attention: self.attention.has(w.window.id),
-            icon: self.pictures.get(&(w.window.id as u64)).map(|p| p.0),
-            screen: w.window.screen,
-        };
-        self.buttons = self.windows.iter().map(button).collect();
-        self.look_again(|n| n.apps);
-    }
-
-    fn renamed(&mut self, id: isize) {
-        let Some(w) = self.windows.iter_mut().find(|w| w.window.id == id) else {
-            // A window without a title gets no button. It may have one now.
-            return self.gather();
-        };
-        let title = apps::title(apps::hwnd(id));
-        if w.since.elapsed() < ICON_SETTLES {
-            self.icons.ask(id);
-        }
-        if !title.is_empty() && title != w.window.title {
-            w.window.title = title;
-            self.name_buttons();
-        }
-    }
-
-    fn icon(&mut self, window: isize, image: Option<Image>) {
-        let Some(i) = image.filter(|_| self.windows.iter().any(|w| w.window.id == window)) else { return };
-        let old = self.pictures.get(&(window as u64));
-        if old.is_some_and(|(_, b)| b.bgra == i.bgra) {
-            return;
-        }
-        let version = old.map_or(0, |o| o.0 + 1);
-        self.pictures.insert(window as u64, (version, Bitmap::new(i.w, i.h, i.bgra)));
-        self.name_buttons();
     }
 
     fn focus(&mut self) {

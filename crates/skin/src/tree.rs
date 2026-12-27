@@ -1,10 +1,12 @@
 //! From the skin and the session to a tree of parts as they are now: lists have their entries, and each
 //! part has the settings of the states that hold. Sizes come after that, in `layout`.
 use crate::condition::Cond;
+use crate::entry::{App, Entry, FileMark, Program, Thing};
+use crate::feed::Fed;
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
-use crate::value::{App, Entry, Program, Scope, Thing, World};
+use crate::value::{Scope, World};
 use smooth_shapes::color::{Color, rgb};
 
 /// What holders pass on to the text in them.
@@ -101,8 +103,13 @@ impl<'a> Builder<'a> {
         Builder { skin, session, world, panel, key, screen, path: vec![] }
     }
 
+    /// What the sources say in this panel.
+    pub fn fed(&self) -> &'a Fed {
+        self.session.fed_of(&self.skin.panels[self.panel].name)
+    }
+
     fn scope(&self, item: Option<Entry<'a>>) -> Scope<'a> {
-        Scope { world: self.world, my: &self.session.my, fed: &self.session.fed, item, more: 0 }
+        Scope { world: self.world, my: &self.session.my, fed: self.fed(), item, more: 0 }
     }
 
     fn panel_state(&self, panel: usize, state: &str) -> bool {
@@ -298,9 +305,11 @@ impl<'a> Builder<'a> {
             }
             Source::Tray => world.tray.iter().map(|t| (t.id.to_string(), Entry::Tray(t))).collect(),
             Source::My(_) | Source::Data(_) => {
-                let all = session.records(of);
-                let ids = crate::session::entry_ids(all).into_iter().zip(all);
-                ids.map(|(id, r)| (id, Entry::Own(r))).collect()
+                let all = session.records(&self.skin.panels[self.panel].name, of);
+                let answer = if let Source::Data(n) = of { self.fed().get(n) } else { None };
+                let files: &'a [FileMark] = answer.map_or(&[], |a| &a.files);
+                let one = |(i, r)| files.get(i).map_or(Entry::Own(r), |f| Entry::File(r, f));
+                crate::session::entry_ids(all).into_iter().zip(all.iter().enumerate().map(one)).collect()
             }
         };
         if let Some(name) = find {

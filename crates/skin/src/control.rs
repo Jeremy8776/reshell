@@ -1,6 +1,7 @@
 //! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
+use crate::feed::FOLDERS;
 use crate::skin::Switch;
 use crate::value::Name;
 
@@ -54,6 +55,8 @@ pub struct Asks {
     pub launch: bool,
     /// The icons beside the clock that are clicked in it.
     pub tray: bool,
+    /// The folders whose names it shows, as the skin writes them.
+    pub folders: Vec<String>,
 }
 
 impl Asks {
@@ -66,7 +69,13 @@ impl Asks {
         let tray =
             self.tray.then(|| "pass your clicks on to the icons of programs beside the clock".to_string());
         let controls = self.controls.iter().map(|c| c.explained().to_string()).chain(launch).chain(tray);
-        controls.chain(self.programs.iter().map(|p| format!("start {p}"))).collect()
+        let folders = self.folders.iter().map(|f| {
+            let whose = if FOLDERS.contains(&f.as_str()) { format!("your folder {f}") } else { f.clone() };
+            format!(
+                "see the names of the files in {whose} and in all folders inside it, and open those you click"
+            )
+        });
+        controls.chain(folders).chain(self.programs.iter().map(|p| format!("start {p}"))).collect()
     }
 }
 

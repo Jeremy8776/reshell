@@ -1,4 +1,4 @@
-//! What a skin may do outside its own panels: start programs, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::home;
 use crate::question;
@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
-use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
 const NAME: &str = "permissions.toml";
 /// A timer that starts programs or switches radios must not bury the screen: this many in this time.
@@ -97,6 +97,33 @@ impl Permits {
     }
 }
 
+/// Opens a file as Explorer would, with all of Windows' own questions and warnings. `find` gives its path, on the same
+/// thread, because the folder may be on a disk that sleeps.
+pub fn open_file(find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static) {
+    let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        // It went away after the click. The panel shows that by itself.
+        let Ok(path) = find() else { return };
+        // The file itself, and not its name: Windows would look for a name in other places too, and with other endings.
+        let item = ILCreateFromPathW(&HSTRING::from(path.as_path()));
+        if item.is_null() {
+            return;
+        }
+        let folder = HSTRING::from(path.parent().unwrap_or(&path));
+        let mut i = SHELLEXECUTEINFOW {
+            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            // This thread ends right after.
+            fMask: SEE_MASK_IDLIST | SEE_MASK_NOASYNC,
+            lpIDList: item as _,
+            lpDirectory: PCWSTR(folder.as_ptr()),
+            nShow: SW_SHOWNORMAL.0,
+            ..Default::default()
+        };
+        let _ = ShellExecuteExW(&mut i);
+        ILFree(Some(item));
+    });
+}
+
 /// On a thread of its own, because finding a program can take long.
 fn launch(program: String) {
     let _ = std::thread::Builder::new().name("start".into()).spawn(move || unsafe {
@@ -133,6 +160,7 @@ fn parse(text: &str) -> (Vec<Answer>, bool) {
             controls: controls.iter().map(known).collect::<Option<_>>()?,
             launch: t.get("launch").map_or(Some(false), |l| l.get_ref().as_bool())?,
             tray: t.get("tray").map_or(Some(false), |l| l.get_ref().as_bool())?,
+            folders: t.get("folders").map_or(Some(vec![]), |f| texts(f.get_ref()))?,
         };
         Some(Answer {
             folder: t.get("folder")?.get_ref().as_str()?.into(),
@@ -150,14 +178,16 @@ fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
     let mut text = String::from("# What each skin may do. Reshell writes this file when you answer.\n");
     for a in all {
         let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
+        let folders: Vec<String> = a.asks.folders.iter().map(|f| quoted(f)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
             controls.join(", "),
             a.asks.launch,
             a.asks.tray,
+            folders.join(", "),
             a.allowed
         );
     }
@@ -179,6 +209,7 @@ mod tests {
                 controls: vec![Control::Volume, Control::Wifi],
                 launch: allowed,
                 tray: !allowed,
+                folders: vec!["Desktop".into(), r"D:\it's".into()],
             },
             allowed,
         };
@@ -204,9 +235,6 @@ mod tests {
         let (good, whole) = parse("[[skin]]\nfolder='a'\n[[skin]]\nfolder='b'\nprograms=[]\nallowed=true");
         assert_eq!((good.len(), &good[0].folder[..], whole), (1, "b", false));
         let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").0;
-        assert_eq!(
-            old[0].asks,
-            Asks { programs: vec!["b".into()], controls: vec![], launch: false, tray: false }
-        );
+        assert_eq!(old[0].asks, Asks { programs: vec!["b".into()], ..Default::default() });
     }
 }

@@ -256,3 +256,18 @@ fn all_of_the_knob_can_be_taken_at_both_ends() {
         }
     }
 }
+
+#[test]
+fn a_long_text_stays_in_the_height_that_it_has() {
+    let of = |height: &str| {
+        let src = format!(
+            "[panel.p]\nplace='free'\ncontent=['t']\n[part.t]\ntext='ab cd ef gh'\nwrap=true\nwidth=21\n{height}\n"
+        );
+        let Art::Text(t) = Desk::new(&src).node("p@7/t").art else { panic!() };
+        t.lines.into_iter().map(|l| l.0).collect::<Vec<_>>()
+    };
+    assert_eq!(of(""), ["ab", "cd", "ef", "gh"]);
+    assert_eq!(of("height=40"), ["ab", "cd ef gh"]);
+    assert_eq!(of("height=80"), of(""));
+    assert_eq!(of("height=5"), ["ab cd ef gh"], "one line is always there");
+}

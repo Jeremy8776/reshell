@@ -1,0 +1,290 @@
+//! The files that skins show in their lists: a number for each, its icon, opening it, and the leave of the person to show
+//! any of them.
+//!
+//! What a skin gets to see is a name and a number. The path stays here. The numbers are others each time Reshell starts, so
+//! nothing can be learned from one.
+use crate::app::App;
+use crate::desk::Desk;
+use crate::events::Image;
+use crate::file_icons::{Whose, dressed};
+use crate::permit;
+use reshell_skin::{Origin, Record, Val};
+use reshell_sources::{Item, Kind, Listing, Look, path_of};
+use smooth_compose::Bitmap;
+use std::collections::{BTreeSet, HashSet};
+use std::hash::{BuildHasher, Hash, RandomState};
+use std::time::{Duration, Instant};
+use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
+
+/// Tells files and their pictures from windows, programs, the icons beside the clock and covers.
+pub const FILE: u64 = 1 << 60;
+
+pub fn is_file(id: u64) -> bool {
+    id >> 60 == 1
+}
+
+#[derive(Default)]
+pub struct Files {
+    random: RandomState,
+    /// The pictures that have been asked for.
+    asked: BTreeSet<u64>,
+    /// There are new ones, and the skins do not know yet.
+    pub news: bool,
+    /// The file that was opened last.
+    opened: Option<(u64, Instant)>,
+}
+
+/// What Reshell knows about a file and the skin does not.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Card {
+    pub id: u64,
+    pub file: String,
+    pub folder: bool,
+    /// The number of its picture. Files of one kind share theirs.
+    pub picture: u64,
+    whose: Whose,
+}
+
+/// What a skin gets to see of a folder: the values, the entries, and what each of them stands for.
+pub type Seen = (Record, Vec<Record>, Vec<Card>);
+
+impl Files {
+    fn number(&self, of: impl Hash) -> u64 {
+        self.random.hash_one(of) >> 4 | FILE
+    }
+
+    /// Whether this is the second half of a double click, which would open it twice.
+    fn again(&mut self, id: u64, now: Instant) -> bool {
+        let within = Duration::from_millis(unsafe { GetDoubleClickTime() }.into());
+        let last = self.opened.replace((id, now));
+        last.is_some_and(|(l, t)| l == id && now.duration_since(t) < within)
+    }
+
+    fn card(&self, l: &Look, i: &Item) -> Card {
+        let folder = i.kind == Kind::Folder;
+        // To look into one that is only online would fetch it.
+        let whose = if !i.online && (i.dressed || !folder && dressed(&i.ending)) {
+            Whose::Own {
+                root: l.root.clone(),
+                inside: l.inside.clone(),
+                file: i.file.clone(),
+                changed: i.changed.clone(),
+                folder,
+                ending: i.ending.clone(),
+            }
+        } else if i.size.is_none() {
+            Whose::Folder
+        } else {
+            Whose::Ending(i.ending.clone())
+        };
+        let id = self.number((&l.root, &l.inside, &i.file));
+        Card { id, file: i.file.clone(), folder, picture: self.number(&whose), whose }
+    }
+
+    pub fn seen(&self, l: &Look, got: Listing) -> Seen {
+        let text = |t: &str| if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) };
+        let cards: Vec<Card> = got.items.iter().map(|i| self.card(l, i)).collect();
+        let entry = |(i, c): (&Item, &Card)| {
+            let kind = match i.kind {
+                Kind::Folder => "folder",
+                Kind::File => "file",
+                Kind::Link => "link",
+            };
+            Record::from([
+                ("id".into(), Val::Text(c.id.to_string())),
+                ("name".into(), text(i.name())),
+                ("kind".into(), text(kind)),
+                ("ending".into(), text(&i.ending)),
+                ("size".into(), i.size.map_or(Val::Nothing, |n| Val::Num(n as f64))),
+                ("changed".into(), text(&i.changed)),
+            ])
+        };
+        let list = got.items.iter().zip(&cards).map(entry).collect();
+        // Of a path only the last name. A whole disk is called after its letter.
+        let root = l.root.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+        let here = l.inside.last().map_or(root, String::as_str);
+        let values = [
+            ("here".into(), text(here)),
+            ("depth".into(), Val::Num(l.inside.len() as f64)),
+            ("more".into(), Val::Num(got.more as f64)),
+        ];
+        (Record::from(values), list, cards)
+    }
+}
+
+impl Desk {
+    /// What the person has said about everything that this skin asks for now. `None`: nothing yet.
+    pub fn answered(&mut self, allowed: Option<bool>) {
+        self.vain = false;
+        if allowed != Some(true) {
+            let folders = self.live.skin().feeds.iter().filter(|f| matches!(f.from, Origin::Folder { .. }));
+            // What it was told stays with it only as long as it may know.
+            folders.for_each(|f| self.session.forget(&f.name));
+        }
+        if std::mem::replace(&mut self.leave, allowed) != allowed {
+            self.changed |= self.shown;
+        }
+    }
+    /// Whether to ask the person about its folders without a click.
+    fn asks_by_itself(&self) -> bool {
+        self.leave.is_none() && !self.vain && !self.live.skin().asks.folders.is_empty()
+    }
+}
+
+impl App {
+    /// A skin that shows files asks for the leave of the person as soon as it is there. Everything else that it wants to
+    /// do waits for a click.
+    pub fn ask_about_folders(&mut self) {
+        if self.desk.asks_by_itself() && self.desk.visible() {
+            self.allowed();
+        }
+    }
+
+    /// Open a file that was clicked, if the person allows the skin to.
+    pub fn open_file(&mut self, feed: &str, place: Vec<String>, file: String) {
+        let skin = self.desk.live.skin();
+        let Some(Origin::Folder { folder, .. }) = skin.feed(feed).map(|f| &f.from) else { return };
+        let root = folder.clone();
+        // The skin was checked for this, but it costs nothing to be sure.
+        if !skin.asks.folders.contains(&root)
+            || self.files.again(self.files.number((&root, &place, &file)), Instant::now())
+            || !self.allowed()
+        {
+            return;
+        }
+        self.expect_window();
+        if self.desk.permits.not_too_often() {
+            permit::open_file(move || path_of(&root, &place, &file));
+        } else {
+            self.handover = None;
+        }
+    }
+
+    /// Ask for the icons of the files that are on the screen.
+    pub fn ask_file_icons(&mut self) {
+        let mut seen = HashSet::new();
+        for s in self.desk.views.iter().filter_map(|v| v.scene.as_ref()) {
+            s.body.walk(&mut |n| seen.extend(n.app.filter(|id| is_file(*id))));
+        }
+        if seen.is_empty() {
+            return;
+        }
+        let new =
+            self.hub.sources.cards().filter(|c| seen.contains(&c.id) && self.files.asked.insert(c.picture));
+        let new: Vec<&Card> = new.collect();
+        // From the bottom up, because the latest is read first.
+        new.into_iter().rev().for_each(|c| self.icons.file(c.picture, c.whose.clone()));
+    }
+
+    pub fn file_icon(&mut self, id: u64, image: Option<Image>) {
+        // Nobody shows it any more, or there is none.
+        let Some(i) = image.filter(|_| self.files.asked.contains(&id)) else { return };
+        self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
+        self.files.news = true;
+    }
+
+    /// Let go of the pictures of files that are no longer known.
+    pub fn forget_file_icons(&mut self) {
+        let known: HashSet<u64> = self.hub.sources.cards().map(|c| c.picture).collect();
+        self.files.asked.retain(|id| known.contains(id));
+        self.pictures.retain(|id, _| !is_file(*id) || known.contains(id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reshell_skin::Answer;
+    use reshell_sources::Sort;
+    use std::path::PathBuf;
+    use std::rc::Rc;
+
+    fn item(file: &str, kind: Kind) -> Item {
+        let ending = file.rsplit_once('.').map_or("", |e| e.1);
+        Item {
+            file: file.into(),
+            kind,
+            ending: ending.into(),
+            size: (kind != Kind::Folder).then_some(5),
+            changed: "2026-12-27T12:30:05".into(),
+            online: false,
+            dressed: false,
+        }
+    }
+    fn look(inside: &[&str]) -> Look {
+        let inside = inside.iter().map(|s| s.to_string()).collect();
+        Look { root: r"D:\My Photos".into(), inside, sort: Sort::Name, only: vec![] }
+    }
+
+    #[test]
+    fn a_skin_sees_names_and_no_paths() {
+        let all = vec![item("in", Kind::Folder), item("a.txt", Kind::File), item("Game.lnk", Kind::Link)];
+        let f = Files::default();
+        let (values, list, cards) = f.seen(&look(&["2026"]), Listing { items: all.clone(), more: 7 });
+        assert_eq!((&values["here"], &values["more"]), (&Val::Text("2026".into()), &Val::Num(7.0)));
+        assert_eq!(values["depth"], Val::Num(1.0));
+        let name = |i: usize| list[i]["name"].show();
+        assert_eq!([name(0), name(1), name(2)], ["in", "a.txt", "Game"]);
+        assert_eq!((&list[0]["size"], &list[0]["kind"]), (&Val::Nothing, &Val::Text("folder".into())));
+        assert!(!format!("{values:?}{list:?}").contains("Photos"));
+        assert!(cards.iter().zip(&list).all(|(c, r)| is_file(c.id) && r["id"].show() == c.id.to_string()));
+        assert_eq!(cards[2].file, "Game.lnk");
+        let here = |root: &str| {
+            let l = Look { root: root.into(), ..look(&[]) };
+            f.seen(&l, Listing::default()).0["here"].show()
+        };
+        assert_eq!([here("Desktop"), here(r"D:\My Photos"), here(r"D:\")], ["Desktop", "My Photos", "D:"]);
+        // Another start of Reshell gives other numbers.
+        let other = Files::default().seen(&look(&["2026"]), Listing { items: all, more: 7 }).2;
+        assert!(other.iter().zip(&cards).all(|(a, b)| a.id != b.id));
+    }
+
+    #[test]
+    fn a_skin_forgets_names_that_it_may_not_know_any_more() {
+        let src = "[permissions]\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'";
+        let mut d = Desk::new(PathBuf::new(), reshell_skin::parse(src).unwrap(), 1);
+        assert!(d.asks_by_itself());
+        // An answer that cannot be read is no reason to ask again and again.
+        d.vain = true;
+        assert!(!d.asks_by_itself());
+        let told = Rc::new(Answer { known: true, ..Default::default() });
+        for next in [Some(false), None] {
+            d.answered(Some(true));
+            assert!(d.session.hear("d", &told) && !d.vain && !d.asks_by_itself());
+            d.answered(Some(true));
+            assert!(d.session.fed.contains_key("d"));
+            // Refused, or the skin asks for something else now.
+            d.answered(next);
+            assert!(d.session.fed.is_empty());
+            assert_eq!(d.asks_by_itself(), next.is_none());
+        }
+    }
+
+    #[test]
+    fn files_of_a_kind_share_a_picture() {
+        let f = Files::default();
+        let of = |i: &Item| f.card(&look(&[]), i);
+        let (a, b) = (of(&item("a.txt", Kind::File)), of(&item("b.txt", Kind::File)));
+        assert!(a.picture == b.picture && a.id != b.id && is_file(a.picture));
+        let exe = |name| item(name, Kind::File);
+        assert_ne!(of(&exe("a.exe")).picture, of(&exe("b.exe")).picture);
+        // One that is only online gets the icon of its kind, or it would be fetched.
+        let away = |i: Item| of(&Item { online: true, ..i }).whose;
+        assert_eq!(away(exe("a.exe")), Whose::Ending("exe".into()));
+        assert_eq!(away(Item { dressed: true, ..item("in", Kind::Folder) }), Whose::Folder);
+        assert!(matches!(of(&Item { dressed: true, ..item("in", Kind::Folder) }).whose, Whose::Own { .. }));
+        // A changed program may have another icon.
+        let newer = Item { changed: "2026-12-28T00:00:00".into(), ..exe("a.exe") };
+        assert!(of(&newer).picture != of(&exe("a.exe")).picture && of(&newer).id == of(&exe("a.exe")).id);
+        // A link to a folder has no size and looks like one.
+        assert_eq!(of(&Item { size: None, ..item("way", Kind::Link) }).whose, Whose::Folder);
+    }
+
+    #[test]
+    fn a_double_click_opens_once() {
+        let (mut f, now) = (Files::default(), Instant::now());
+        assert!(!f.again(1, now) && f.again(1, now));
+        assert!(!f.again(2, now), "another file");
+        assert!(!f.again(2, now + Duration::from_secs(6)), "later it is meant");
+    }
+}
