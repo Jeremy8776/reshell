@@ -149,6 +149,11 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
         if p.reserve && skin.edge(i).is_none() {
             rd.report(*at, "reserve needs a place at an edge, such as \"bottom\"");
         }
+        if p.slide_away && skin.edge(i).is_none() {
+            rd.report(*at, "slide_away needs a place at an edge, such as \"bottom\"");
+        } else if p.slide_away && p.reserve {
+            rd.report(*at, "a bar with slide_away = true keeps no room, so leave out reserve");
+        }
         for props in std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)) {
             let Some(Place::Beside { panel, part }) = &props.place else { continue };
             if let Some(n) = part.as_ref().filter(|n| !holds(skin, *panel, n)) {
@@ -229,7 +234,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if of(&Source::Tray) {
         fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !programs(skin)));
     }
-    if of(&Source::Apps) || fields.is_empty() {
+    if of(&Source::Apps { here: false }) || of(&Source::Apps { here: true }) || fields.is_empty() {
         fields.extend(APP_FIELDS);
     }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
@@ -290,7 +295,7 @@ fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
 
 fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
-    let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps, .. }));
+    let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps { .. }, .. }));
     let programs = programs(skin);
     let tray = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Tray, .. }));
     for (at, a) in seen.actions.borrow().iter() {
@@ -337,7 +342,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
         }
     }
     for each in skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::List { of: Source::Apps | Source::Programs(_) | Source::Tray, each, .. } => Some(*each),
+        Kind::List { of: Source::Apps { .. } | Source::Programs(_) | Source::Tray, each, .. } => Some(*each),
         _ => None,
     }) {
         for i in all_in(skin, vec![each]) {

@@ -41,6 +41,7 @@ pub const OWN_WAKE: usize = 7;
 /// Two of the skin editor: something was changed, and something hops.
 pub const EDITED: usize = 8;
 pub const SWING: usize = 9;
+pub const LANGUAGE: usize = 10;
 /// The same as `OWN_WAKE` for the skins: this and the number of the desk.
 pub const FIRST_WAKE: usize = 100;
 
@@ -212,6 +213,9 @@ impl App {
                     })?;
                 }
                 self.timer(APPS, GATHER_MS);
+                if self.reads.language {
+                    self.look_at_language();
+                }
             }
             Event::Moved(id) => {
                 let covers = apps::fills(apps::hwnd(id), &self.screens).is_some();
@@ -220,6 +224,7 @@ impl App {
                 }
             }
             Event::Mouse { window, what, x, y } => self.at_window(window, |a| a.mouse(window, what, x, y))?,
+            Event::Brink { what, x, y } => self.at_skins(|a| a.brink(what, x, y))?,
             Event::Touch { window, key, what } => self.at_window(window, |a| {
                 a.touch(&key, what);
                 Ok(())
@@ -292,6 +297,7 @@ impl App {
         match id {
             CLOCK => self.start_clock(),
             LOAD => self.load_again(),
+            LANGUAGE => self.look_at_language(),
             APPS => {
                 self.stop(APPS);
                 self.look_at_windows();
@@ -352,6 +358,7 @@ impl App {
             title: w.window.title.clone(),
             minimised: w.window.minimised,
             icon: self.pictures.get(&(w.window.id as u64)).map(|p| p.0),
+            screen: w.window.screen,
         };
         self.buttons = self.windows.iter().map(button).collect();
         self.look_again(|n| n.apps);

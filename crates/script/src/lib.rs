@@ -77,6 +77,7 @@ pub fn needs(source: &str) -> Needs {
         n.sound |= word == "volume" || word == "muted";
         n.brightness |= word == "brightness";
         n.network |= word == "network" || word == "network_kind";
+        n.language |= word == "language" || word == "language_name";
         n.radios |= word == "wifi" || word == "bluetooth";
     }
     n

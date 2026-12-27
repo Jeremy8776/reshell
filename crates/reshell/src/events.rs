@@ -63,6 +63,13 @@ pub enum Event {
         x: i32,
         y: i32,
     },
+    /// At the very bottom of a screen, where our cover keeps the hidden taskbar from hearing the mouse. In physical
+    /// pixels of the desktop.
+    Brink {
+        what: Mouse,
+        x: i32,
+        y: i32,
+    },
     /// The keyboard, while someone types in a text field.
     Key {
         window: isize,

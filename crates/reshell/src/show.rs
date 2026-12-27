@@ -74,6 +74,7 @@ impl App {
         self.use_font(&self.desk.live.skin().font.clone());
         let places = self.places();
         let now = Instant::now();
+        self.desk.session.follow_hiding(self.desk.live.skin(), &places, now);
         let skin = self.desk.live.skin();
         let key = |p: usize, id: isize| format!("{}@{id}", skin.panels[p].name);
         self.desk.views.retain(|v| {
@@ -239,8 +240,11 @@ impl App {
         let near = theirs.or(bars.first().copied());
         let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
         let Some(screen) = near.map(|b| b.screen).or(main) else { return Ok(()) };
-        let beside =
-            near.and_then(|b| b.scene.as_ref()).map(|s| s.body.rect.offset(s.body.look.x, s.body.look.y));
+        let beside = near.and_then(|b| b.scene.as_ref()).map(|s| {
+            // A bar that has hidden itself comes back to its place.
+            let (x, y) = if s.body.look.opacity > 0.0 { (s.body.look.x, s.body.look.y) } else { s.rest };
+            s.body.rect.offset(x, y)
+        });
         // Readable whatever font the skin has chosen.
         self.use_font("");
         let old = self.desk.notice.take();

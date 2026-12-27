@@ -43,6 +43,7 @@ impl Sample {
                 wifi: Some(true),
                 bluetooth: Some(false),
             },
+            language: Some(Language { short: "EN".into(), name: "English (United Kingdom)".into() }),
         };
         let apps = ["Letter to Ada", "Holiday pictures", "Music", "Weather"];
         let programs = [
@@ -66,7 +67,7 @@ impl Sample {
             apps: apps
                 .iter()
                 .zip(ids(1))
-                .map(|(t, id)| App { id, title: t.to_string(), minimised: id == 3, icon: Some(0) })
+                .map(|(t, id)| App { id, title: t.to_string(), minimised: id == 3, icon: Some(0), screen: 1 })
                 .collect(),
             programs: programs
                 .iter()

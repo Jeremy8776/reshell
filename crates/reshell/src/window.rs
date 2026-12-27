@@ -214,7 +214,8 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             HSHELL_WINDOWCREATED
             | HSHELL_WINDOWDESTROYED
             | HSHELL_WINDOWACTIVATED
-            | HSHELL_WINDOWREPLACED => post(Event::Apps),
+            | HSHELL_WINDOWREPLACED
+            | HSHELL_MONITORCHANGED => post(Event::Apps),
             _ => {}
         },
         _ => {}
@@ -243,7 +244,31 @@ fn rest(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 extern "system" fn cover(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_MOUSEMOVE | WM_MOUSELEAVE => {
+            let left = m == WM_MOUSELEAVE;
+            if !left {
+                tell_when_left(h);
+            }
+            let mut p = POINT { x: lp.0 as i16 as i32, y: (lp.0 >> 16) as i16 as i32 };
+            let _ = unsafe { ClientToScreen(h, &mut p) };
+            post(Event::Brink { what: if left { Mouse::Leave } else { Mouse::Move }, x: p.x, y: p.y });
+            LRESULT(0)
+        }
         _ => rest(h, m, wp, lp),
+    }
+}
+
+/// Windows is to send `WM_MOUSELEAVE` once.
+fn tell_when_left(h: HWND) {
+    let mut t = TRACKMOUSEEVENT {
+        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+        dwFlags: TME_LEAVE,
+        hwndTrack: h,
+        dwHoverTime: 0,
+    };
+    // Windows would say at once that the mouse left, when a test only says that it is here.
+    if cfg!(not(feature = "fake-mouse")) {
+        let _ = unsafe { TrackMouseEvent(&mut t) };
     }
 }
 
@@ -269,16 +294,7 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         match m {
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
             WM_MOUSEMOVE => {
-                let mut t = TRACKMOUSEEVENT {
-                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-                    dwFlags: TME_LEAVE,
-                    hwndTrack: h,
-                    dwHoverTime: 0,
-                };
-                // Windows would say at once that the mouse left, when a test only says that it is here.
-                if cfg!(not(feature = "fake-mouse")) {
-                    let _ = TrackMouseEvent(&mut t);
-                }
+                tell_when_left(h);
                 say(Mouse::Move);
             }
             WM_MOUSELEAVE => say(Mouse::Leave),

@@ -206,6 +206,8 @@ impl News {
         let all = vec![
             subscribe(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, 0),
             subscribe(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, 0, 0),
+            // It may be on another screen now.
+            subscribe(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND, 0, 0),
             subscribe(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, 0, 0),
         ];
         News { all, moving: Cell::new(None) }

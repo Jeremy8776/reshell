@@ -4,7 +4,7 @@ use crate::condition::Cond;
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
-use crate::value::{Entry, Program, Scope, Thing, World};
+use crate::value::{App, Entry, Program, Scope, Thing, World};
 use smooth_shapes::color::{Color, rgb};
 
 /// What holders pass on to the text in them.
@@ -70,6 +70,7 @@ pub struct Builder<'a> {
     pub world: &'a World<'a>,
     pub panel: usize,
     pub key: String,
+    screen: isize,
     path: Vec<Step<'a>>,
 }
 
@@ -97,7 +98,7 @@ impl<'a> Builder<'a> {
         screen: isize,
     ) -> Self {
         let key = format!("{}@{screen}", skin.panels[panel].name);
-        Builder { skin, session, world, panel, key, path: vec![] }
+        Builder { skin, session, world, panel, key, screen, path: vec![] }
     }
 
     fn scope(&self, item: Option<Entry<'a>>) -> Scope<'a> {
@@ -286,9 +287,10 @@ impl<'a> Builder<'a> {
         let session: &'a Session = self.session;
         let world: &'a World<'a> = self.world;
         let mut all: Vec<(String, Entry<'a>)> = match of {
-            Source::Apps => {
+            Source::Apps { here } => {
                 let one = |app| Entry::App { app, active: world.active == Some(app.id) };
-                world.apps.iter().map(|a| (a.id.to_string(), one(a))).collect()
+                let its = |a: &&App| !here || a.screen == self.screen;
+                world.apps.iter().filter(its).map(|a| (a.id.to_string(), one(a))).collect()
             }
             Source::Programs(which) => {
                 let all = Program::pick(world.programs, *which);

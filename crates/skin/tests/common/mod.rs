@@ -12,7 +12,9 @@ impl Measure for Tens {
 pub const AREA: Area = Area { id: 7, size: (1000.0, 600.0) };
 
 pub fn apps(n: u64) -> Vec<App> {
-    (1..=n).map(|id| App { id, title: format!("Window {id}"), minimised: false, icon: Some(0) }).collect()
+    (1..=n)
+        .map(|id| App { id, title: format!("Window {id}"), minimised: false, icon: Some(0), screen: 7 })
+        .collect()
 }
 
 /// A skin with everything that is going on around it.

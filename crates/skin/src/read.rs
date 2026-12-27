@@ -318,6 +318,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         layer: s.choice("layer", &layers).unwrap_or(Layer::Top),
         open,
         reserve: s.flag("reserve").unwrap_or(false),
+        slide_away: s.flag("slide_away").unwrap_or(false),
         // A bar belongs where the person wants it.
         drag: s.flag("drag").unwrap_or(at_edge && open),
         keys: s.flag("keys").unwrap_or(false),

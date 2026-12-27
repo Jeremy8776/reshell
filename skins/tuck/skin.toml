@@ -1,0 +1,129 @@
+# A bar at the bottom of every screen that hides itself. Move the mouse to the edge and it comes up.
+# Each one has the windows of its own screen, the language of the keyboard and, at the end, the desktop.
+# Change something and save: the bar changes at once.
+
+format = 2
+name = "Tuck"
+about = "A bar on every screen that hides itself, with the windows of that screen. Move the mouse to the edge."
+
+[colors]
+paper = "#1d2126e0"
+ink = "#f2f4f5"
+quiet = "#f2f4f5a0"
+line = "#ffffff24"
+accent = "#8fd3b6"
+
+[springs]
+slide = { speed = 16, damping = 0.95 }      # out of the edge and back, without a bounce
+press = { speed = 32, damping = 0.6 }
+glide = { speed = 22, damping = 0.82 }
+
+[panel.bar]
+place = "bottom"
+screens = "all"
+slide_away = true                           # only there while somebody needs it
+height = 46
+margin = 6
+padding = [0, 6, 0, 14]                     # the desktop button ends close to the edge of the bar
+gap = 10
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+shadow = 0.5
+move = "slide"
+content = ["apps", "language", "clock", "desktop"]
+
+[part.apps]
+type = "list"
+of = "apps.here"                            # only the windows on the screen of this bar
+each = "app"
+none = "nothing"
+more = "more"
+gap = 2
+[part.apps.glide.hover]
+background = "#ffffff1a"
+radius = 9
+
+[part.app]
+type = "stack"
+padding = 6
+content = ["icon", "dot"]
+label = "{item.title}"
+on.click = "switch item"
+[part.app.when.pressed]
+scale = 0.86
+move = "press"
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 26
+[part.icon.when."item.minimised"]
+opacity = 0.45
+
+[part.dot]                                  # under the window in front
+type = "shape"
+width = 0
+height = 3
+radius = 1.5
+align = "bottom"
+y = 4
+background = "accent"
+[part.dot.when."item.active"]
+width = 14
+
+[part.nothing]
+text = "No windows here"
+color = "quiet"
+
+[part.more]
+text = "+{more}"
+width = 36
+
+[part.language]                             # a click takes the next one that Windows has
+type = "row"
+width = 34
+height = 28
+padding = 0
+radius = 7
+label = "Keyboard: {language.name}"
+content = ["short"]
+on.click = "next language"
+[part.language.when.hover]
+background = "#ffffff1a"
+[part.language.when.pressed]
+scale = 0.9
+move = "press"
+[part.short]
+text = "{language}"
+text_size = 12
+text_weight = 600
+color = "quiet"
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 15
+text_weight = 600
+width = 44
+
+[part.desktop]                              # all windows go down, and come back with the next click
+type = "stack"
+width = 16
+height = 34
+padding = 0
+label = "Show the desktop"
+content = ["edge"]
+on.click = "show desktop"
+[part.edge]
+type = "shape"
+width = 3
+height = 20
+radius = 1.5
+background = "line"
+[part.edge.when."desktop.hover"]
+height = 30
+background = "accent"
+[part.edge.when."desktop.pressed"]
+height = 14
+move = "press"

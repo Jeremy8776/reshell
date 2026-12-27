@@ -14,6 +14,7 @@ mod control;
 pub mod edit;
 mod find;
 pub mod flight;
+mod hide;
 pub mod knobs;
 mod layout;
 mod live;

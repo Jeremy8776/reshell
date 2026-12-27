@@ -153,6 +153,14 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   at an edge has a strip that is large enough for all its states. All others have the usable part of the screen.
 - Panels keep to the usable part of the screen, so they never lie over the taskbar. Beside the
   taskbar they reserve no room, so maximised windows go under them. In place of the taskbar they do.
+- **A bar that slides away** leaves a strip of 4 pixels in its input window, no wider than the bar. The mouse stays "on the
+  bar" from the edge up to it, or it would lose the bar on the way. It also fades, because its window ends at the usable
+  area. While Reshell hides the taskbar our cover lies on the last 2 pixels, so the cover passes on that the mouse is there.
+  The setting is not called `hide`: a test makes sure that no setting of a skin sounds like hiding the taskbar.
+- **The desktop** is shown by Explorer (`IShellDispatch4.ToggleDesktop`), on a thread of its own because Explorer may hang.
+- **The language of the keyboard** belongs to each program. It is looked up twice a second and with each change of window,
+  only while a skin shows it. To change it we ask the program in front (`WM_INPUTLANGCHANGEREQUEST`). One that runs as
+  administrator does not hear us.
 - A click beside an open panel is heard through raw mouse input, only while such a panel is open. It is no hook.
 - News about windows comes from the shell message Windows sends to registered windows, and from
   out-of-process window events. Neither is a hook in other programs. Neither sees keys.

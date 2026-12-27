@@ -127,6 +127,39 @@ impl App {
         Ok(())
     }
 
+    /// The mouse is on our cover at the bottom of a screen, or has left it. Bars that hide themselves there have to
+    /// know, because the cover lies on what calls them back.
+    pub fn brink(&mut self, what: Mouse, x: i32, y: i32) -> Result<()> {
+        if !matches!(self.desk.hold, Hold::Nothing) {
+            return Ok(());
+        }
+        let hides = |v: &&View| v.scene.as_ref().is_some_and(|s| s.open && s.strip.is_some());
+        let on = |x, y| {
+            let mut all = self.desk.views.iter().filter(hides).filter(|v| !v.covered());
+            all.find_map(|v| Some(v.hit(x, y, Instant::now())?.key.clone()))
+        };
+        match what {
+            Mouse::Move => {
+                if let Some(key) = on(x, y) {
+                    self.hover(Some(key));
+                }
+            }
+            // It went up, onto the bar itself.
+            _ if {
+                let (x, y) = cursor();
+                on(x, y)
+            }
+            .is_some() => {}
+            _ => {
+                let hover = self.desk.session.hover.as_ref();
+                if hover.is_some_and(|h| self.desk.views.iter().filter(hides).any(|v| within(h, &v.key))) {
+                    self.hover(None);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Scroll what is around this part. False: nothing there scrolls, or something nearer has an answer to
     /// the wheel. A slider in there keeps still, or it would change when someone only wants to scroll past.
     fn scroll(&mut self, view: usize, key: &str, t: Trigger, by: f32) -> bool {

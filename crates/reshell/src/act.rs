@@ -78,6 +78,8 @@ impl App {
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),
                     Effect::WindowsStart => self.windows_start(),
+                    Effect::ShowDesktop => crate::desktop::toggle(),
+                    Effect::NextLanguage => self.next_language(),
                     Effect::Start(program) => self.start(&program),
                     Effect::Control(order) => self.control(order),
                     // The control panel has no script. The program itself answers.

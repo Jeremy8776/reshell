@@ -20,6 +20,7 @@ What each one shows:
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 | [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
+| [tuck](../skins/tuck/skin.toml) | A bar on every screen that hides itself, with the windows of that screen, the keyboard language and a button for the desktop |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
 panel. See [Beside other skins](#beside-other-skins).
@@ -112,6 +113,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so windows do not go under it. Only while Reshell hides the taskbar. | false |
+| `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
 | `clip` | false lets parts stick out of the panel. | true |
@@ -193,7 +195,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "programs" for the installed programs (see below), "tray" for the icons beside the clock, or a list of your own such as "my.notes". |
+| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "programs" for the installed programs (see below), "tray" for the icons beside the clock, or a list of your own such as "my.notes". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
@@ -418,6 +420,8 @@ An action is one of these. A list of them is done one after the other.
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
+| `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
+| `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
 | `"empty my.search"` | Makes a text of your own empty. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
@@ -476,6 +480,7 @@ when."not wifi" = { opacity = 0.5 }
 | `{time:HH:mm}` | The time or date in a format of your choice |
 | `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |
 | `{apps}` | How many windows are open |
+| `{language}`, `{language.name}` | The keyboard language of the program in use, such as "EN" and "English (United Kingdom)" |
 | `{item.title}`, `{my.size}`, `{more}` | The entry of a list, a value of your own, entries that do not fit |
 
 Time codes: `HH` `H` 24-hour, `hh` `h` 12-hour with `tt` for AM or PM, `mm` minutes, `ss` seconds,

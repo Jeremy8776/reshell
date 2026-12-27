@@ -35,6 +35,8 @@ pub enum Effect {
     /// Pin this one, or take it off again.
     Pin(u64),
     WindowsStart,
+    ShowDesktop,
+    NextLanguage,
     Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),
@@ -76,6 +78,8 @@ pub struct Session {
     pub moved: BTreeMap<String, Moved>,
     /// Where bars stand because of others, by panel and screen, for those that have to make way.
     pub stands: BTreeMap<(String, isize), Stand>,
+    /// Which bars that hide themselves are there, by their key. See `hide.rs`.
+    pub(crate) stays: BTreeMap<String, crate::hide::Stay>,
     waiting: Vec<Waiting>,
     effects: Vec<Effect>,
 }
@@ -265,6 +269,8 @@ impl Session {
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
                 Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
+                Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
+                Action::NextLanguage => self.effects.push(Effect::NextLanguage),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));
                     self.picks.clear();
@@ -309,7 +315,7 @@ impl Session {
         }
     }
     pub fn next(&self) -> Option<Instant> {
-        self.waiting.iter().map(|w| w.due).min()
+        self.waiting.iter().map(|w| w.due).chain(self.next_to_hide()).min()
     }
     pub fn effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)

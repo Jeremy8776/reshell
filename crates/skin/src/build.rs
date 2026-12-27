@@ -147,6 +147,16 @@ impl Stage<'_> {
                 look.scale *= 0.96;
             }
         }
+        let mut strip = None;
+        if let Some(edge) = self.session.edge(self.skin, panel).filter(|_| def.slide_away && is_open) {
+            let bar = rect(body_at.0 + look.x, body_at.1 + look.y, body_size.0, body_size.1);
+            let (way, left) = crate::hide::out(edge, bar, area.size);
+            strip = Some(left);
+            if self.session.is_away(&root.key) {
+                // Faded out as well, or it would lie over a taskbar or on the next screen.
+                (look.x, look.y, look.opacity) = (look.x + way.0, look.y + way.1, 0.0);
+            }
+        }
         let out = nodes.kids(&kids, &root.glides, at, None);
         let default = if is_open { PANEL } else { LEAVE };
         let body = Node {
@@ -179,6 +189,7 @@ impl Stage<'_> {
             clip: root.now.clip.unwrap_or(true),
             rest: if free { (look.x, look.y) } else { (rx + by.0, ry + by.1) },
             by,
+            strip,
             body,
         }
     }

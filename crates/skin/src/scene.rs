@@ -139,6 +139,8 @@ pub struct Scene {
     pub clip: bool,
     /// Where `x` and `y` of the panel are without any state.
     pub rest: (f32, f32),
+    /// Of a bar that hides itself: what of the edge calls it back.
+    pub strip: Option<Rect>,
     /// How far all of it stands from the place its skin gives it, because it was dragged or makes way.
     pub by: (f32, f32),
 }
@@ -185,9 +187,13 @@ impl Scene {
     /// The parts of the screen that belong to the panel, with their roundness.
     pub fn shape(&self) -> Vec<(Rect, f32)> {
         let l = self.body.look;
+        if let Some(strip) = self.strip.filter(|_| l.opacity <= 0.0) {
+            return vec![(strip, 0.0)];
+        }
         // A panel that moves away from under the mouse would otherwise lose it, come back, and so on.
         let both = joined(self.body.rect.offset(l.x, l.y), self.body.rect.offset(self.rest.0, self.rest.1));
-        let mut out = vec![(both, l.radius)];
+        // The mouse comes from the edge, and must not lose the bar on its way to it.
+        let mut out = vec![(self.strip.map_or(both, |s| joined(both, s)), l.radius)];
         if !self.clip {
             self.body.walk(&mut |n| {
                 let r = n.touch.offset(l.x, l.y);

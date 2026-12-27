@@ -70,6 +70,15 @@ pub struct Data {
     pub memory: Option<Memory>,
     pub time: LocalTime,
     pub controls: Controls,
+    pub language: Option<Language>,
+}
+
+/// Of the keyboard, in the program that is in use.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Language {
+    /// Two letters, such as "EN".
+    pub short: String,
+    pub name: String,
 }
 
 /// An open window.
@@ -80,6 +89,8 @@ pub struct App {
     pub minimised: bool,
     /// Changes whenever there is a new icon; `None` while there is none yet.
     pub icon: Option<u32>,
+    /// The one it is on, for the most part.
+    pub screen: isize,
 }
 
 /// An installed program.
@@ -149,6 +160,8 @@ pub struct Needs {
     pub programs: bool,
     /// The icons beside the clock.
     pub tray: bool,
+    /// The language of the keyboard.
+    pub language: bool,
     /// The open windows. Everybody knows them, so nothing is read for this: it only says who shows them.
     pub apps: bool,
 }
@@ -165,6 +178,7 @@ impl Needs {
         self.programs |= o.programs;
         self.tray |= o.tray;
         self.apps |= o.apps;
+        self.language |= o.language;
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
@@ -274,6 +288,8 @@ pub enum Name {
     Wifi,
     Bluetooth,
     Apps,
+    Language,
+    LanguageName,
     Hour,
     Minute,
     Weekday,
@@ -287,7 +303,7 @@ pub enum Name {
 
 /// For error messages.
 pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, brightness, \
-                         network, network.kind, wifi, bluetooth, apps, hour, minute, weekday, day, month, \
+                         network, network.kind, wifi, bluetooth, apps, language, language.name, hour, minute, weekday, day, month, \
                          time:HH:mm, item. and a name in a list, or my. and a name of your own";
 
 impl Name {
@@ -312,6 +328,8 @@ impl Name {
             "wifi" => Name::Wifi,
             "bluetooth" => Name::Bluetooth,
             "apps" => Name::Apps,
+            "language" => Name::Language,
+            "language.name" => Name::LanguageName,
             "hour" => Name::Hour,
             "minute" => Name::Minute,
             "weekday" => Name::Weekday,
@@ -336,6 +354,7 @@ impl Name {
                 Needs { memory: true, ..Default::default() }
             }
             Name::Apps => Needs { apps: true, ..Default::default() },
+            Name::Language | Name::LanguageName => Needs { language: true, ..Default::default() },
             Name::Volume | Name::Muted => Needs { sound: true, ..Default::default() },
             Name::Brightness => Needs { brightness: true, ..Default::default() },
             Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },
@@ -369,6 +388,8 @@ impl Name {
             Name::Wifi => flag(c.wifi),
             Name::Bluetooth => flag(c.bluetooth),
             Name::Apps => Val::Num(s.world.apps.len() as f64),
+            Name::Language => d.language.as_ref().map_or(Val::Nothing, |l| Val::Text(l.short.clone())),
+            Name::LanguageName => d.language.as_ref().map_or(Val::Nothing, |l| Val::Text(l.name.clone())),
             Name::Hour => Val::Num(d.time.hour as f64),
             Name::Minute => Val::Num(d.time.minute as f64),
             Name::Weekday => Val::Num(d.time.weekday as f64),

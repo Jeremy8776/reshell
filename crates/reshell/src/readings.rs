@@ -13,6 +13,7 @@ pub struct Reads {
     clock: Option<ClockStep>,
     cpu: bool,
     memory: bool,
+    pub language: bool,
     /// Milliseconds between two looks at the processor and the memory.
     every: u32,
 }
@@ -30,7 +31,7 @@ impl Reads {
             }
         }
         let every = if n.load() { (every * 1000.0) as u32 } else { 0 };
-        Reads { clock: n.clock, cpu: n.cpu, memory: n.memory, every }
+        Reads { clock: n.clock, cpu: n.cpu, memory: n.memory, language: n.language, every }
     }
 }
 
@@ -45,6 +46,9 @@ impl App {
         let old = std::mem::replace(&mut self.reads, now);
         if now.clock != old.clock {
             self.start_clock();
+        }
+        if now.language != old.language {
+            self.follow_language(now.language);
         }
         if (now.cpu, now.memory, now.every) != (old.cpu, old.memory, old.every) {
             if now.every > 0 {
@@ -108,6 +112,9 @@ mod tests {
         ];
         let got = Reads::of(all.into_iter());
         // The one with 0.5 shows no load, so it does not count for that.
-        assert_eq!(got, Reads { clock: Some(ClockStep::Second), cpu: true, memory: true, every: 2000 });
+        assert_eq!(
+            got,
+            Reads { clock: Some(ClockStep::Second), cpu: true, memory: true, language: false, every: 2000 }
+        );
     }
 }

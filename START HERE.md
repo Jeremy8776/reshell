@@ -48,6 +48,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
+| `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
 
@@ -121,6 +122,8 @@ And quick ones, with any setting:
 - The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
   the place of the mouse.
 - Start a program from the launcher or the Start panel and type at once: its window should be in front and get the letters.
+- The `tuck` skin with the real mouse, also while the Windows taskbar is hidden. Its buttons for the desktop and for the next
+  language (this PC has one keyboard layout, so there was no next one).
 - The Windows key while a game is in front, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.

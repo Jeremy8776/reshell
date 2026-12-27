@@ -19,7 +19,8 @@ pub struct Desk {
 
 impl Desk {
     pub fn empty() -> Desk {
-        let app = |id, title: &str| App { id, title: title.into(), minimised: id == 2, icon: None };
+        let app =
+            |id, title: &str| App { id, title: title.into(), minimised: id == 2, icon: None, screen: 7 };
         Desk {
             skin: parse(SKIN).unwrap(),
             data: Data { time: LocalTime { hour: 9, ..Default::default() }, ..Default::default() },

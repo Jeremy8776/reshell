@@ -30,6 +30,8 @@ Every name is written flat, so nesting never makes the file harder to read. The 
 `reserve = true` keeps room for a panel at an edge, but only while the person has the Windows taskbar hidden.
 Hiding it is no setting of a skin, and no script can ask for it.
 
+`slide_away = true` is for a bar that keeps no room: it slides out when nobody needs it, and the edge calls it back.
+
 ## Parts
 
 | `type` | What it is |

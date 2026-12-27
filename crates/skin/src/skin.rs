@@ -37,6 +37,8 @@ pub struct Panel {
     /// Open from the start.
     pub open: bool,
     pub reserve: bool,
+    /// A bar that is only there while somebody needs it.
+    pub slide_away: bool,
     pub drag: bool,
     /// Takes the keyboard when the person opens it.
     pub keys: bool,
@@ -110,7 +112,10 @@ pub enum Flow {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
-    Apps,
+    /// `here`: only those on the screen of the panel.
+    Apps {
+        here: bool,
+    },
     Programs(Which),
     /// The icons of programs beside the clock.
     Tray,
@@ -132,8 +137,9 @@ pub enum Which {
 
 impl Source {
     /// As written after `of`, apart from the lists of the skin's own.
-    pub const NAMED: [(&str, Source); 6] = [
-        ("apps", Source::Apps),
+    pub const NAMED: [(&str, Source); 7] = [
+        ("apps", Source::Apps { here: false }),
+        ("apps.here", Source::Apps { here: true }),
         ("programs", Source::Programs(Which::All)),
         ("programs.names", Source::Programs(Which::Names)),
         ("programs.pinned", Source::Programs(Which::Pinned)),
@@ -240,6 +246,8 @@ pub enum Action {
     PinItem,
     /// Open Windows' own Start menu.
     WindowsStart,
+    ShowDesktop,
+    NextLanguage,
     /// Take the text out of a value of the skin's own.
     Empty(String),
     Start(String),
@@ -301,7 +309,7 @@ impl Skin {
                 if let Kind::List { of, .. } = &self.parts[p].kind {
                     n.programs |= matches!(of, Source::Programs(_));
                     n.tray |= matches!(of, Source::Tray);
-                    n.apps |= matches!(of, Source::Apps);
+                    n.apps |= matches!(of, Source::Apps { .. });
                 }
             }
         }

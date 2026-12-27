@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 18] = [
+const ACTIONS: [&str; 20] = [
     "open",
     "close",
     "toggle",
@@ -33,6 +33,8 @@ const ACTIONS: [&str; 18] = [
     "flip",
     "switch",
     "start",
+    "show",
+    "next",
     "press",
     "run",
     "wait",
@@ -194,6 +196,14 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             ("start", "click") => Action::WindowsStart,
             ("start", _) => return Err("\"windows start\" only works in on.click".into()),
             _ => return Err("windows is written as \"windows start\"".into()),
+        },
+        "show" | "next" => match (what, with, key) {
+            ("show", "desktop", "click") => Action::ShowDesktop,
+            ("next", "language", "click") => Action::NextLanguage,
+            (_, "desktop" | "language", k) if k != "click" => {
+                return Err(format!("\"{text}\" only works in on.click"));
+            }
+            _ => return Err("write \"show desktop\" or \"next language\"".into()),
         },
         "power" => {
             let all = Power::ALL.map(|p| p.0);
