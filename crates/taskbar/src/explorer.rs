@@ -1,6 +1,6 @@
-//! The real taskbar. Only the documented application bar messages are used.
+//! The real taskbar. Only the documented application bar messages are used, and one setting of Windows, see `flashing`.
 use crate::room::{Room, Strip};
-use crate::{Claim, Taskbar};
+use crate::{Claim, Taskbar, flashing};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, InternalGetWindowText};
@@ -44,6 +44,12 @@ impl Taskbar for Explorer {
         let mut m = message(HWND(window as _));
         m.lParam = LPARAM((others | if on { ABS_AUTOHIDE } else { 0 }) as isize);
         unsafe { SHAppBarMessage(ABM_SETSTATE, &mut m) };
+    }
+    fn flashing(&self) -> Option<u32> {
+        flashing::read()
+    }
+    fn set_flashing(&self, value: Option<u32>) -> Result<(), String> {
+        flashing::write(value)
     }
     fn room(&self, window: isize) -> Option<Box<dyn Strip>> {
         Some(Box::new(Room::new(HWND(window as _))?))

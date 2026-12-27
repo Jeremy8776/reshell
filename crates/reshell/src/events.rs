@@ -52,6 +52,8 @@ pub enum Event {
     Apps,
     /// This window has a new title or icon.
     Renamed(isize),
+    /// This window asks for attention: Windows would flash its button.
+    Attention(isize),
     /// Another window has the focus.
     Focus,
     /// The window with the focus moved or changed size.

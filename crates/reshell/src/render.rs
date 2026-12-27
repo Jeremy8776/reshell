@@ -10,6 +10,9 @@ use smooth_compose::Gfx;
 use std::path::Path;
 use windows::Win32::Graphics::Imaging::IWICBitmap;
 
+#[cfg(test)]
+mod film;
+
 /// In pixels. Most screens have this shape, and at this size a skin is easy to compare with what it says.
 const SCREEN: (f32, f32) = (1920.0, 1080.0);
 
@@ -67,7 +70,14 @@ impl Sample {
             apps: apps
                 .iter()
                 .zip(ids(1))
-                .map(|(t, id)| App { id, title: t.to_string(), minimised: id == 3, icon: Some(0), screen: 1 })
+                .map(|(t, id)| App {
+                    id,
+                    title: t.to_string(),
+                    minimised: id == 3,
+                    attention: id == 4,
+                    icon: Some(0),
+                    screen: 1,
+                })
                 .collect(),
             programs: programs
                 .iter()

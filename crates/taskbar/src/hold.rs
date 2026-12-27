@@ -1,5 +1,8 @@
-//! Changing the setting and changing it back, with a note on disk in between.
-use crate::Taskbar;
+//! Changing the settings and changing them back, with a note on disk in between.
+//!
+//! There are two: automatic hiding, and the flashing of programs that ask for attention, which would bring the hidden
+//! taskbar out. The second is only changed together with the first. The note says what it was before.
+use crate::{OFF, Taskbar};
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -10,10 +13,13 @@ const PATIENCE: Duration = Duration::from_secs(1);
 const TEXT: &str = "\
 Reshell switched on \"Automatically hide the taskbar\" and has not switched it off yet.
 Reshell reads this note when it starts. To get the taskbar back without Reshell: Windows Settings,
-Personalisation, Taskbar, Taskbar behaviours.
+Personalisation, Taskbar, Taskbar behaviours. \"Show flashing on taskbar apps\" is there too: Reshell switches it off meanwhile.
 ";
+/// The last line of the note begins with this. `restore-taskbar.ps1` reads it as well.
+const FLASHING: &str = "TaskbarFlashing before: ";
+const NONE: &str = "none";
 
-/// Its presence means: the setting is on because of us, and the person had it off.
+/// Its presence means: automatic hiding is on because of us, and the person had it off.
 #[derive(Clone, Debug)]
 pub struct Note(pub PathBuf);
 
@@ -21,12 +27,21 @@ impl Note {
     pub fn exists(&self) -> bool {
         self.0.exists()
     }
-    fn write(&self) -> std::io::Result<()> {
+    /// What the flashing was before. The outer `None`: it does not say, because an older Reshell wrote it.
+    fn flashing(&self) -> Option<Option<u32>> {
+        let text = std::fs::read_to_string(&self.0).ok()?;
+        match text.lines().find_map(|l| l.strip_prefix(FLASHING))?.trim() {
+            NONE => Some(None),
+            number => number.parse().ok().map(Some),
+        }
+    }
+    fn write(&self, flashing: Option<u32>) -> std::io::Result<()> {
         if let Some(folder) = self.0.parent() {
             std::fs::create_dir_all(folder)?;
         }
         let mut f = std::fs::File::create(&self.0)?;
-        f.write_all(TEXT.as_bytes())?;
+        let flashing = flashing.map_or(NONE.into(), |n| n.to_string());
+        f.write_all(format!("{TEXT}{FLASHING}{flashing}\n").as_bytes())?;
         // It has to survive a power cut that comes right after the change.
         f.sync_all()
     }
@@ -50,15 +65,36 @@ pub fn hide(bar: &impl Taskbar, note: &Note) -> Result<Hidden, String> {
     if !bar.present() {
         return Err("There is no Windows taskbar at the moment".into());
     }
-    if bar.auto_hide() {
-        return Ok(if note.exists() { Hidden::ByUs } else { Hidden::ByChoice });
+    let hides = bar.auto_hide();
+    if hides && !note.exists() {
+        return Ok(Hidden::ByChoice);
     }
-    note.write().map_err(|e| format!("{} cannot be written: {e}", note.0.display()))?;
-    if set(bar, true) {
-        return Ok(Hidden::ByUs);
+    let known = note.flashing().is_some();
+    if !known {
+        note.write(bar.flashing()).map_err(|e| format!("{} cannot be written: {e}", note.0.display()))?;
     }
-    show(bar, note)?;
-    Err("Windows did not hide the taskbar".into())
+    // The flashing first. So when hiding is on and the note knows the flashing, all of it was done before, and flashing
+    // that is on again has been switched on by somebody since.
+    let quiet = if hides && known { Ok(()) } else { quiet(bar) };
+    let done = quiet
+        .and_then(|()| if set(bar, true) { Ok(()) } else { Err("Windows did not hide the taskbar".into()) });
+    if done.is_err() {
+        show(bar, note)?;
+    }
+    done.map(|()| Hidden::ByUs)
+}
+
+/// No program brings the taskbar out any more.
+fn quiet(bar: &impl Taskbar) -> Result<(), String> {
+    if bar.flashing() == OFF { Ok(()) } else { bar.set_flashing(OFF) }
+}
+
+/// The flashing as it was, unless somebody has switched it on already.
+fn loud(bar: &impl Taskbar, note: &Note) -> Result<(), String> {
+    match note.flashing() {
+        Some(before) if before != OFF && bar.flashing() == OFF => bar.set_flashing(before),
+        _ => Ok(()),
+    }
 }
 
 /// Undo what we did, if we did anything. Returns whether there was something to undo.
@@ -77,6 +113,7 @@ pub fn show(bar: &impl Taskbar, note: &Note) -> Result<(), String> {
     if !set(bar, false) {
         return Err("Windows did not give the taskbar back".into());
     }
+    loud(bar, note)?;
     note.remove()
 }
 

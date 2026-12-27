@@ -222,6 +222,7 @@ pub fn set_data(lua: &Lua, given: &Given) -> Result<()> {
         one.raw_set("id", a.id.to_string())?;
         one.raw_set("title", a.title.as_str())?;
         one.raw_set("minimised", a.minimised)?;
+        one.raw_set("attention", a.attention)?;
         one.raw_set("active", given.world.active == Some(a.id))?;
         one.set_readonly(true);
         apps.raw_push(one)?;

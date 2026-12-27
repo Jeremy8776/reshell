@@ -9,6 +9,8 @@ mod drive;
 pub mod figure;
 mod piece;
 mod sheet;
+#[cfg(test)]
+pub mod still;
 
 pub use art::Images;
 pub use sheet::Sheet;

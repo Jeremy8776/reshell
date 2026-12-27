@@ -18,7 +18,7 @@ const LEAVE: Spring = Spring::new(19.0, 1.0);
 type At = (f32, f32);
 
 pub struct Piece {
-    key: String,
+    pub(super) key: String,
     root: ContainerVisual,
     /// The box and its border. Made when there is something to see of them.
     boxed: Option<ShapeVisual>,
@@ -27,16 +27,16 @@ pub struct Piece {
     /// Thickness of the border as it is drawn now.
     line: f32,
     art: Option<Shown>,
-    nums: Numbers,
+    pub(super) nums: Numbers,
     pub kids: Kids,
 }
 
 /// What is in a holder, from back to front.
 pub struct Kids {
     root: ContainerVisual,
-    all: Vec<Piece>,
+    pub(super) all: Vec<Piece>,
     /// No longer in the skin's picture, but still to be seen.
-    leaving: Vec<(Piece, Instant)>,
+    pub(super) leaving: Vec<(Piece, Instant)>,
 }
 
 impl Kids {

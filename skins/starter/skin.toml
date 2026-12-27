@@ -12,6 +12,7 @@ paper = "#16161ccc"
 ink = "#f4f4f6"
 quiet = "#f4f4f6a0"
 accent = "#7aa2f7"
+call = "#ff7a6b"
 line = "#ffffff28"
 
 # Name a movement once. A higher speed arrives sooner. Damping 1 stops cleanly, lower values bounce.
@@ -85,6 +86,10 @@ background = "accent"
 
 [part.underline.when."item.active"]
 width = 14
+
+[part.underline.when."item.attention"]  # it asks for attention, until you look at it
+width = 22
+background = "call"
 
 [part.more]
 text = "+{more}"            # a part with only text needs no type
