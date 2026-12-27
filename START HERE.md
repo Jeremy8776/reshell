@@ -142,14 +142,14 @@ Also by a script on that day: the control panel while the scale goes to 150% and
 maximised windows on each screen, which leave room for the bar while the Windows taskbar shows. With the taskbar really hidden:
 the same on all three screens (the side screens lost 48 pixels too many at first, which is mended), a second copy that is refused, quitting, a restart of
 Explorer, and an end of Reshell with every process below it. The taskbar and the room were back within two seconds each time.
+A window that asks for attention while the taskbar is hidden: the taskbar stays away, the `dock` skin marks the window with a red dot, and Windows' setting
+for flashing is given back after quitting and after an end by force (it brought the taskbar out over our bars at first, which is mended).
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
 
 ## Known limits
 
-- **A hidden Windows taskbar comes out over our bars when a program asks for attention**, for example because it opened behind another
-  window. It stays until someone looks at that program (seen on 27/12/2026, to be mended). See [recovery](docs/TASKBAR-RECOVERY.md#known-limits).
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
 - Win+D may cover or hide panels on the desktop layer.

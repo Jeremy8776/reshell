@@ -143,9 +143,9 @@ taskbar and the key are safe then, as above.
 
 ## Tested on 26/12/2026
 
-First with a stand-in for the taskbar: 11 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
-run with `cargo test`. One is about room beside the taskbar and in its place. Six more came with the thread of its own and the guard outside the process tree: Explorer hangs while Reshell runs
-and while it quits, "End process tree", giving back fails, someone else switches hiding off, and a new start while Explorer is away. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
+First with a stand-in for the taskbar: 20 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
+run with `cargo test`. Besides quitting, crashing and an end by force, they play what is harder to bring about on a real PC: Explorer hangs
+or is away, "End process tree", giving back fails, someone else switches hiding off, a second copy, and the flashing in all its states. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
 
 | Case | Result |
 |---|---|
@@ -185,6 +185,12 @@ real taskbar on three screens:
 | Ended with every process below it (`taskkill /T /F`) | Back in 1.5 s, by the guard. No process and no note left |
 | Explorer ended and started again | Hidden again 3 s after the new taskbar came, with the right room on every screen |
 | "Show the Windows taskbar" from the icon, by Jeremy's hand | Taskbar back in 0.5 s, the setting is off after 0.8 s, the bars stand beside the taskbar after 2 s |
+| A window asks for attention, twice | The taskbar stays away, and the dock marks the window with a red dot |
+| "Show flashing on taskbar apps" meanwhile | Off. After quitting, and after an end by force, it is as it was before, and so are the taskbar and its room, within 3.3 s |
+
+Before Reshell switched that setting off, such a window brought the hidden taskbar out over our bars, and it stayed there until the window was
+looked at or closed. Stopping the flashing with `FlashWindowEx` or `FlashWindow(false)`, setting automatic hiding again and `ABM_ACTIVATE` did not
+send it back.
 
 For such tries: when Explorer is ended by force, Windows may not start it again. Never start it from a terminal or a
 script of another program then, because it hands the variables of that program on to everything that is started from it. Use Task Manager,
@@ -192,10 +198,8 @@ or `Win32_Process.Create` of WMI.
 
 ## Known limits
 
-- **When a program asks for attention** (its button flashes), Windows brings a hidden taskbar out. It lies over our bars, takes the clicks there, and
-  stays until that program is looked at or closed. Tried on 27/12/2026 with a window of our own: out after 0.1 s, in again 0.4 to 0.7 s after the window
-  closed. Stopping the flashing with `FlashWindowEx`, `FlashWindow(false)`, setting automatic hiding again and `ABM_ACTIVATE` do not send it
-  back. Not tried: Windows' own setting "Show flashing on taskbar apps".
+- After hiding begins, the taskbar can stay on the screen for up to 4 seconds before it slides away. Windows says at once that it hides itself. Why
+  it waits is not known.
 - If `cargo run` itself is ended by force, Windows ends the guard along with it. The taskbar still comes out
   at the edge, and the next start puts the setting back. Start `target\debug\reshell.exe` directly to avoid this.
 - If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
