@@ -2,6 +2,7 @@
 //! brought up to date in `show`, if anything they depend on has changed.
 use crate::apps::{self, Found, Gathering, News};
 use crate::args;
+use crate::attention::Attention;
 use crate::clicks::Clicks;
 use crate::controls::Hub;
 use crate::desk::Desk;
@@ -114,6 +115,8 @@ pub struct App {
     /// The same for the skins.
     pub buttons: Vec<Button>,
     pub active: Option<isize>,
+    /// The windows that ask for attention.
+    pub attention: Attention,
     pub icons: Icons,
     pub programs: Programs,
     pub tray_icons: TrayIcons,
@@ -169,6 +172,7 @@ impl App {
             windows: vec![],
             buttons: vec![],
             active: None,
+            attention: Attention::default(),
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
             programs: Programs::default(),
             tray_icons: TrayIcons::default(),
@@ -207,6 +211,7 @@ impl App {
         match e {
             Event::Apps => self.gather(),
             Event::Renamed(id) => self.renamed(id),
+            Event::Attention(id) => self.asks_for_attention(id),
             Event::Focus => {
                 self.focus();
                 if !apps::ours_in_front() {
@@ -363,11 +368,12 @@ impl App {
     }
 
     /// Tell the skins about the open windows.
-    fn name_buttons(&mut self) {
+    pub fn name_buttons(&mut self) {
         let button = |w: &Known| Button {
             id: w.window.id as u64,
             title: w.window.title.clone(),
             minimised: w.window.minimised,
+            attention: self.attention.has(w.window.id),
             icon: self.pictures.get(&(w.window.id as u64)).map(|p| p.0),
             screen: w.window.screen,
         };
@@ -407,6 +413,7 @@ impl App {
         if now != self.active {
             self.active = now;
             self.handover_focus();
+            self.attention_given();
             self.look_again(|n| n.apps);
         }
     }

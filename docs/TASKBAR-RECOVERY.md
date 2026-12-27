@@ -23,22 +23,23 @@ Any one of these is enough. They are in order of convenience.
 Most programs hide the taskbar by hiding its window. Windows has no button that undoes that. If the program
 and its watchdog are stopped together, as Defender did with Smooth, the person has no taskbar.
 
-Reshell does not hide that window, move it, or change it in any other way. It does three things:
+Reshell does not hide that window, move it, or change it in any other way. It does four things:
 
 | What | How | When our program ends in any way |
 |---|---|---|
 | The taskbar leaves the screen | Windows' own "automatically hide" setting, through the documented `SHAppBarMessage` | Stays on. The taskbar still comes out at the screen edge and with Ctrl and Esc |
 | It does not slide out by accident | A thin, invisible window of ours lies along that edge and catches the mouse | Windows removes it, so the edge works again |
+| No program brings it out | Windows' own setting "Show flashing on taskbar apps" is switched off meanwhile. Otherwise the taskbar comes out over our bars whenever a program asks for attention | Stays off. The taskbar works as ever, only without flashing buttons |
 | The bar keeps its room | An application bar registered with Windows | Windows gives the room back at once |
 
 The room does not depend on hiding: a bar that asks for it has it beside the taskbar too. That needs no guard and no note,
 because Windows takes it back by itself (tried on 27/12/2026: after quitting, and after an end by force).
 
-So the worst case is a taskbar that hides itself. There is no moment without one.
+So the worst case is a taskbar that hides itself and does not flash. There is no moment without one.
 
-## Putting the setting back
+## Putting the settings back
 
-What is left is the setting itself. Four layers look after it. Each works without the ones before it.
+What is left is the two settings. Four layers look after them, and what is said here about the setting goes for both. Each works without the ones before it.
 
 1. **Reshell gives it back** when it quits, fails, or the session ends.
 2. **A guard gives it back** when Reshell crashes or is ended by force. The guard is a second process that
@@ -49,6 +50,22 @@ What is left is the setting itself. Four layers look after it. Each works withou
 3. **The next start gives it back.** Before the setting is changed, a note is written to disk. A start that
    finds a note knows that the setting was ours, and does not mistake it for the person's own choice.
 4. **The person gives it back** with number 3 or 4 of the list at the top.
+
+The note also says what the flashing was before: on, off, or never set, which is on. Three rules go with it:
+
+- Someone who had it off keeps it off. Someone who switches it on while Reshell hides the taskbar has decided that, so Reshell leaves it on,
+  also when Explorer restarts. The next time that Reshell hides the taskbar, it is switched off again.
+- The note is written once and keeps the first answer, so that "off" is never taken for the person's own choice after a crash.
+- It is only touched together with automatic hiding. Whoever has the taskbar hidden by their own choice keeps the flashing too.
+
+`restore-taskbar.cmd` reads the note as well, in the usual folder or in that of `RESHELL_HOME`. When everything of ours is gone, tick "Show flashing on
+taskbar apps" in Windows Settings, Personalisation, Taskbar, Taskbar behaviours.
+
+Windows keeps the setting in the registry, as `TaskbarFlashing` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`: 0 is off, 1 is on,
+and nothing there is on. The taskbar follows at once when it hears `WM_SETTINGCHANGE` with "TraySettings". That is not in Microsoft's documentation. The names are in
+Windows' own `Taskbar.dll` and Settings of build 26300. If a later Windows drops them, only this protection is lost.
+
+Windows still tells other programs who asks for attention, so skins can show it with `item.attention`. The `dock`, `starter` and `tuck` skins do.
 
 ## When Explorer hangs
 

@@ -67,7 +67,14 @@ impl Sample {
             apps: apps
                 .iter()
                 .zip(ids(1))
-                .map(|(t, id)| App { id, title: t.to_string(), minimised: id == 3, icon: Some(0), screen: 1 })
+                .map(|(t, id)| App {
+                    id,
+                    title: t.to_string(),
+                    minimised: id == 3,
+                    attention: id == 4,
+                    icon: Some(0),
+                    screen: 1,
+                })
                 .collect(),
             programs: programs
                 .iter()

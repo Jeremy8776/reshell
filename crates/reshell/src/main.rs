@@ -6,6 +6,7 @@ mod act;
 mod app;
 mod apps;
 mod args;
+mod attention;
 mod bars;
 mod clicks;
 mod clipboard;

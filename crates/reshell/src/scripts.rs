@@ -208,6 +208,7 @@ fn entry(b: &Button, active: Option<isize>) -> Record {
         ("id".into(), Val::Text(b.id.to_string())),
         ("title".into(), Val::Text(b.title.clone())),
         ("minimised".into(), Val::Flag(b.minimised)),
+        ("attention".into(), Val::Flag(b.attention)),
         ("active".into(), Val::Flag(active == Some(b.id as isize))),
     ])
 }
