@@ -1,0 +1,195 @@
+<p align="center">
+  <img src="docs/art/banner.png" alt="Reshell. A whole desktop for Windows 11 that you can shape in any way." width="100%">
+</p>
+
+Your bar, dock, Start panel, launcher and widgets, made of text files that you can change. Save a file, and the screen changes at
+once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
+
+<p align="center">
+  <img src="docs/art/desktop.png" alt="A desktop with a Start panel, a dock, a bar with quick settings, a list of notes and a yellow widget." width="100%">
+</p>
+
+<p align="center"><sub>Five of the skins that come with it. Reshell painted each of them, with made-up programs. The picture puts them together.</sub></p>
+
+> [!NOTE]
+> **Early version.** It has been used on one Windows 11 computer with three screens. There is no download yet, so you build it yourself.
+> Hiding the taskbar is off until you switch it on. See [what is tested](START%20HERE.md#not-tested-yet) and
+> [known limits](START%20HERE.md#known-limits).
+
+## Start
+
+You need Windows 11, [Rust](https://rustup.rs) and Microsoft's C++ build tools:
+
+```powershell
+winget install Rustlang.Rustup
+```
+
+```powershell
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Then, in a new terminal:
+
+```powershell
+git clone https://github.com/Jeremy8776/reshell
+cd reshell
+cargo run -p reshell -- --panel
+```
+
+The control panel opens. Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
+side. Later you find the control panel behind Reshell's icon beside the clock.
+
+To quit, use the control panel or right-click that icon.
+
+## The skins
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/art/skin-start.png" alt=""><br><b>start</b><br>Pinned, recent and all programs, search and power. The Windows key can open it</td>
+    <td width="33%"><img src="docs/art/skin-dock.png" alt=""><br><b>dock</b><br>Buttons for your windows that swell under the mouse</td>
+    <td width="33%"><img src="docs/art/skin-quick.png" alt=""><br><b>quick</b><br>Volume, brightness, network and Bluetooth</td>
+  </tr>
+  <tr>
+    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter</td>
+    <td><img src="docs/art/skin-notes.png" alt=""><br><b>notes</b><br>A list whose items fall into place</td>
+    <td><img src="docs/art/skin-bubble.png" alt=""><br><b>bubble</b><br>A clock that bubbles out of the bar</td>
+  </tr>
+  <tr>
+    <td><img src="docs/art/skin-toss.png" alt=""><br><b>toss</b><br>A widget to throw across the desktop</td>
+    <td><img src="docs/art/skin-tray.png" alt=""><br><b>tray</b><br>The icons of programs beside the clock</td>
+    <td><img src="docs/art/skin-starter.png" alt=""><br><b>starter</b><br>Windows, load and clock. A good one to begin with</td>
+  </tr>
+</table>
+
+There is also `tuck`, a bar that slides away when you do not need it.
+
+## Make it yours
+
+The control panel has sliders and colour pickers for every skin. Or open the file. These are four versions of the same one, `quick`:
+
+<p align="center">
+  <img src="docs/art/looks.png" alt="The same quick settings four times: dark with yellow, cream with red, green with square corners, and purple with round corners." width="100%">
+</p>
+
+A skin is a folder with a `skin.toml`. This is a whole one, with a bar and a panel that a click opens:
+
+<!-- The same text as docs/art/hello/skin.toml, which the picture is made from. -->
+```toml
+format = 2
+name = "Hello"
+
+[panel.bar]
+place = "bottom"
+padding = [12, 20]
+gap = 14
+radius = 22
+background = "#17181d"
+content = ["hello", "clock"]
+
+[part.hello]
+text = "Hello"
+color = "#ff7a90"
+on.click = "toggle card"
+
+[part.clock]
+text = "{time:HH:mm}"
+color = "#ffffff"
+
+[panel.card]
+place = "beside bar"
+open = false
+padding = 28
+radius = 28
+background = "#8ab4f8"
+content = ["words"]
+
+[part.words]
+text = "Made of one text file"
+text_size = 26
+color = "#17181d"
+```
+
+<p align="center">
+  <img src="docs/art/hello.png" alt="A small dark bar with the word Hello and a clock. Above it a blue panel says: Made of one text file." width="70%">
+</p>
+
+- **A mistake breaks nothing.** The last good version stays on the screen, and a message names the line and what you may have meant.
+- **Everything moves on springs**, and you can interrupt any movement.
+- **Scripts are optional.** Small ones in Luau can calculate and react. Most of the skins above have none.
+
+Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
+
+## Safety
+
+> [!TIP]
+> **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start. To get it back for good, double-click
+> `restore-taskbar.cmd`. That works without Reshell too.
+
+| | |
+|---|---|
+| **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
+| **Skins** | A skin cannot hide the taskbar or take the Windows key. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
+| **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
+| **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
+| **Your data** | There is no telemetry, and Reshell has no code that goes online |
+
+Reshell is not signed yet, so Windows or a virus scanner may warn about it.
+
+## More
+
+| Page | What is in it |
+|---|---|
+| [Everyday use](START%20HERE.md) | All that the control panel, the skins and the command line can do, and what has been tested |
+| [Skin settings](docs/SKIN-SETTINGS.md) | Every setting, with defaults and limits |
+| [Scripts](docs/SCRIPTS.md) | What a script can do and what it cannot |
+| [Hiding the taskbar](docs/TASKBAR-RECOVERY.md) | The design, every way to get it back, and the tests |
+| [Decisions](docs/DECISIONS.md) | Technical choices, measurements and limits |
+| [Brief](BRIEF.md) | The goal, and what comes next: notifications, then windows, files and themes |
+
+<details>
+<summary><b>Why Rust and no browser engine</b></summary>
+
+A desktop is always there, so it has to cost next to nothing while nobody uses it. Panels are drawn with Direct2D and moved by the
+compositor of Windows itself. While nothing changes, nothing is painted.
+
+| Part | What it does |
+|---|---|
+| `crates/skin` | The format: checking, states, layout and movement. No Windows code |
+| `crates/script` | Runs the scripts of a skin and holds them to their limits |
+| `crates/taskbar` | Hides the taskbar, gives it back, and keeps room for bars |
+| `crates/tray` | Finds the icons beside the clock and passes clicks on |
+| `crates/winkey` | The Windows key |
+| `crates/reshell` | Windows, drawing, readings and input |
+
+</details>
+
+<details>
+<summary><b>Development</b></summary>
+
+```powershell
+cargo test
+```
+
+The tests never touch your real taskbar: they use a stand-in, with real processes that crash and are ended by force. To check a skin or paint a
+picture of it without showing it:
+
+```powershell
+cargo run -p reshell -- --check skins/dock
+```
+
+```powershell
+cargo run -p reshell -- --render dock dock.png --open
+```
+
+The pictures on this page come from `python docs/art/pictures.py`, which needs Pillow and the free Figtree font.
+
+</details>
+
+## Thanks
+
+The springs, shapes and compositor code in `vendor` come from [Smooth](https://github.com/fursonek/smooth) by fursonek, from the parts under MIT or Apache-2.0. See
+[vendored code](vendor/README.md).
+
+## Licence
+
+MIT or Apache-2.0, at your choice. See [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).

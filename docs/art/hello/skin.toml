@@ -1,0 +1,32 @@
+format = 2
+name = "Hello"
+
+[panel.bar]
+place = "bottom"
+padding = [12, 20]
+gap = 14
+radius = 22
+background = "#17181d"
+content = ["hello", "clock"]
+
+[part.hello]
+text = "Hello"
+color = "#ff7a90"
+on.click = "toggle card"
+
+[part.clock]
+text = "{time:HH:mm}"
+color = "#ffffff"
+
+[panel.card]
+place = "beside bar"
+open = false
+padding = 28
+radius = 28
+background = "#8ab4f8"
+content = ["words"]
+
+[part.words]
+text = "Made of one text file"
+text_size = 26
+color = "#17181d"

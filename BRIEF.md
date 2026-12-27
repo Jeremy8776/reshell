@@ -112,7 +112,7 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
   Keep both licence files and record the source commit. `compose` pins `windows` to `=0.62.2`.
 - `crates/core`, `crates/platform` and `crates/shell` are **GPL-3.0-only**. Do not copy or translate code
   from them. Write those parts from Microsoft's documentation and the notes below.
-- The licence for Reshell itself is not decided. Ask Jeremy before publishing anything.
+- Reshell itself is under MIT or Apache-2.0, at the user's choice, and public on GitHub (Jeremy, 27/12/2026).
 - Related work of Jeremy's own: `E:\RLiveUI` (Rust UI Live, MIT). It already has file watching, validated
   live reload and fallback to the last good state. Check it for reusable parts before writing new ones.
   It has its own `AGENTS.md`; do not change that repository.
@@ -158,4 +158,4 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
 
 - What his own desktop should look like and how it should move. Do not block on this: ship plain examples, then
   let him shape them live. Pictures or videos of Linux desktops he likes would help from step 3 on.
-- The final name, the licence, and whether it goes on GitHub.
+- The final name. It is public as Reshell, which some reverse shells on GitHub are called too.

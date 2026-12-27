@@ -94,8 +94,8 @@ or names of yours, so you can hand it on.
 - [Signing](docs/SIGNING.md): how Reshell can get a free signature, and what you would have to do. Nothing is done yet.
 - [Vendored code](vendor/README.md): what came from Smooth, and its licence.
 
-This folder is the only working copy. Build output stays in `target` and is ignored by Git. There is no
-GitHub repository yet.
+The public repository is https://github.com/Jeremy8776/reshell. Its first page is `README.md`; this page is for everyday use and for working on it.
+Build output stays in `target` and is ignored by Git. GitHub checks format, lints and tests after each push (`.github/workflows/ci.yml`).
 
 ## Not tested yet
 

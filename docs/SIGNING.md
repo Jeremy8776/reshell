@@ -1,6 +1,6 @@
 # Signing Reshell with SignPath
 
-A short guide for Jeremy. Nothing here has been done yet: no account, no repository, no release.
+A short guide for Jeremy. The repository, its licence and its README are there since 27/12/2026. There is no account at SignPath and no release yet.
 Read on 27/12/2026 from [the conditions](https://signpath.org/terms) and
 [the page about GitHub](https://docs.signpath.io/trusted-build-systems/github). SignPath calls its conditions a draft, so
 look at them again before you begin.
@@ -18,10 +18,10 @@ open source programs for free. Three things to know first:
 
 | Condition | Reshell today |
 |---|---|
-| A public repository, with everything needed to build it | Missing. There is no repository on GitHub |
-| An open source licence approved by the OSI, for all parts, and no second commercial licence | Missing. You have to choose one |
+| A public repository, with everything needed to build it | Done: https://github.com/Jeremy8776/reshell |
+| An open source licence approved by the OSI, for all parts, and no second commercial licence | Done: MIT or Apache-2.0 |
 | Already released, in the form that will be signed | Missing. An unsigned release comes first |
-| A page that says what the program does | Missing. A README |
+| A page that says what the program does | Done: the README |
 | A page called "Code signing policy" | Missing. See below |
 | Sign-in with a second factor, on GitHub and SignPath | You |
 | Built by GitHub's own machines, from the source in the repository | Missing. See below |
@@ -31,14 +31,13 @@ open source programs for free. Three things to know first:
 
 The code from others is no obstacle: Smooth's three crates and all libraries we use have a licence such as MIT or Apache-2.0.
 
-**You decide the licence.** I suggest "MIT OR Apache-2.0", as most of the Rust world does. Anybody may then use the code, also in
-products they sell. GPL-3.0 is the choice if those who change it have to publish their changes. A licence that was given for
-a version cannot be taken back for it.
+**The licence is "MIT OR Apache-2.0"**, as in most of the Rust world. Anybody may use the code, also in products they sell. A licence that was given
+for a version cannot be taken back for it.
 
 ## What to do, in this order
 
-1. Choose the licence. Tell Claude, who adds the licence files and the README.
-2. Read through the repository for anything private, also in its history. Then make it public on GitHub.
+1. Done: the licence and the README.
+2. Done: the repository is public. Its history was searched for passwords, keys and addresses first.
 3. Switch on two-factor sign-in on GitHub.
 4. Publish a first release without a signature.
 5. Open [signpath.org/apply](https://signpath.org/apply) and fill in the form: the address of the repository, its licence and
