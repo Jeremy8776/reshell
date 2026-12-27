@@ -155,6 +155,8 @@ The question whether a skin may start programs, with real keys from a script: it
 from before has the keyboard again within 0.02 s (it stayed with a window that nobody can see at first, which is mended).
 After a Yes that starts nothing, to the question of a permission and to "Lock the computer?" in a copy that only tries things out, it has it within 0.02 s too.
 When the panel stays open, the panel has it.
+With the taskbar hidden and `start`, `dock` and `tray` on, the question is in front as fast. Once, in an earlier try, it seemed to come two seconds late. That
+did not happen again, and its cause is not known.
 The Windows key while something is typed in the search of Windows' own Start: the first press leaves the search open, the second closes it. That is
 Windows itself: it was the same six times of six without Reshell and with it. Our panel stays shut.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
