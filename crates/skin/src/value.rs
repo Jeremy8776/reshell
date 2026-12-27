@@ -1,7 +1,7 @@
 //! Values: what the system reports, what a skin keeps for itself (`my.`), and the names for both.
 use crate::control::Controls;
+use crate::entry::{App, Entry, Program, TrayIcon};
 use crate::feed::{self, Fed};
-use crate::skin::Which;
 use crate::time::{ClockStep, LocalTime, TimeFormat};
 use std::collections::BTreeMap;
 
@@ -86,61 +86,6 @@ pub struct Language {
     pub name: String,
 }
 
-/// An open window.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct App {
-    pub id: u64,
-    pub title: String,
-    pub minimised: bool,
-    /// It asks for attention, and nobody has looked at it since.
-    pub attention: bool,
-    /// Changes whenever there is a new icon; `None` while there is none yet.
-    pub icon: Option<u32>,
-    /// The one it is on, for the most part.
-    pub screen: isize,
-}
-
-/// An installed program.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Program {
-    /// Never the same as the one of a window.
-    pub id: u64,
-    pub name: String,
-    pub icon: Option<u32>,
-    /// It was started here not long ago.
-    pub recent: bool,
-    /// Its place among those that are pinned.
-    pub pinned: Option<usize>,
-}
-
-impl Program {
-    /// Those that a list wants, in its order. `all` begins with the ones that were started last.
-    pub fn pick(all: &[Program], which: Which) -> Vec<&Program> {
-        let mut out: Vec<&Program> = all.iter().collect();
-        match which {
-            Which::All => {}
-            Which::Names => out.sort_by_cached_key(|p| p.name.to_lowercase()),
-            Which::Recent => out.retain(|p| p.recent),
-            Which::Pinned => {
-                out.retain(|p| p.pinned.is_some());
-                out.sort_by_key(|p| p.pinned);
-            }
-        }
-        out
-    }
-}
-
-/// The icon of a program beside the clock.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TrayIcon {
-    /// Never the same as the one of a window or an installed program.
-    pub id: u64,
-    pub name: String,
-    /// All that the program says about it. Can have several lines.
-    pub tip: String,
-    pub icon: Option<u32>,
-}
-
 pub struct World<'a> {
     pub data: &'a Data,
     pub apps: &'a [App],
@@ -189,95 +134,6 @@ impl Needs {
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
-    }
-}
-
-/// One entry of a list.
-#[derive(Clone, Copy, Debug)]
-pub enum Entry<'a> {
-    App { app: &'a App, active: bool },
-    Program(&'a Program),
-    Tray(&'a TrayIcon),
-    Own(&'a Record),
-}
-
-/// Something with an icon that a list entry stands for: an open window, an installed program or an icon beside the
-/// clock.
-#[derive(Clone, Copy, Debug)]
-pub struct Thing<'a> {
-    pub id: u64,
-    pub name: &'a str,
-    pub icon: Option<u32>,
-    pub minimised: bool,
-    pub attention: bool,
-}
-
-impl<'a> Thing<'a> {
-    fn plain(id: u64, name: &'a str, icon: Option<u32>) -> Thing<'a> {
-        Thing { id, name, icon, minimised: false, attention: false }
-    }
-}
-
-/// What the entries of `apps` know about themselves.
-pub const APP_FIELDS: [&str; 4] = ["title", "minimised", "active", "attention"];
-
-/// And those of `programs`.
-pub const PROGRAM_FIELDS: [&str; 2] = ["name", "pinned"];
-
-/// And those of `tray`.
-pub const TRAY_FIELDS: [&str; 2] = ["name", "tip"];
-
-impl<'a> Entry<'a> {
-    pub fn thing(&self) -> Option<Thing<'a>> {
-        match self {
-            Entry::App { app, .. } => Some(Thing {
-                id: app.id,
-                name: &app.title,
-                icon: app.icon,
-                minimised: app.minimised,
-                attention: app.attention,
-            }),
-            Entry::Program(p) => Some(Thing::plain(p.id, &p.name, p.icon)),
-            Entry::Tray(t) => Some(Thing::plain(t.id, &t.name, t.icon)),
-            Entry::Own(_) => None,
-        }
-    }
-    /// What a search looks at.
-    pub fn searched(&self) -> &'a str {
-        let own = |r: &'a Record| ["name", "text", "title"].iter().find_map(|n| r.get(*n));
-        match self {
-            Entry::Own(r) => match own(r) {
-                Some(Val::Text(t)) => t,
-                _ => "",
-            },
-            e => e.thing().map_or("", |t| t.name),
-        }
-    }
-    fn get(&self, field: &str) -> Val {
-        match self {
-            Entry::App { app, active } => match field {
-                "title" => Val::Text(app.title.clone()),
-                "minimised" => Val::Flag(app.minimised),
-                "active" => Val::Flag(*active),
-                "attention" => Val::Flag(app.attention),
-                _ => Val::Nothing,
-            },
-            Entry::Program(p) => match field {
-                "name" => Val::Text(p.name.clone()),
-                "pinned" => Val::Flag(p.pinned.is_some()),
-                _ => Val::Nothing,
-            },
-            Entry::Tray(t) => match field {
-                "name" => Val::Text(t.name.clone()),
-                "tip" => Val::Text(t.tip.clone()),
-                _ => Val::Nothing,
-            },
-            Entry::Own(r) => r.get(field).cloned().unwrap_or_default(),
-        }
-    }
-    /// The entry in use. It keeps its place when others have to go.
-    pub fn active(&self) -> bool {
-        self.get("active").holds()
     }
 }
 

@@ -2,12 +2,13 @@
 //! nobody switches, values that nobody sets.
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
+use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, TRAY_FIELDS};
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
-use crate::value::{APP_FIELDS, Name, PROGRAM_FIELDS, TRAY_FIELDS};
+use crate::value::Name;
 use std::collections::BTreeSet;
 
 /// Parts of one panel, not counting how often a list repeats them.
@@ -333,6 +334,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::PressItem(_) if !skin.asks.tray => {
                 rd.report(*at, "\"press item\" needs permission: add tray = true under [permissions]");
             }
+            Action::OpenItem | Action::EnterItem | Action::Up(_) => read_feed::file_action(rd, skin, *at, a),
             Action::SwitchItem if !windows => {
                 rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
             }

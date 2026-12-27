@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 21] = [
+const ACTIONS: [&str; 23] = [
     "open",
     "close",
     "toggle",
@@ -43,6 +43,8 @@ const ACTIONS: [&str; 21] = [
     "settings",
     "empty",
     "pin",
+    "enter",
+    "up",
     "windows",
     "power",
     "media",
@@ -154,6 +156,19 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
         _ => Switch::Flip,
     };
     Ok(Some(match what {
+        // Older skins may have a panel with this name.
+        "open" | "enter" if with == "item" && !(what == "open" && names.panels.contains(&"item")) => {
+            // As with programs, nothing opens by itself.
+            if key != "click" {
+                return Err(format!("\"{text}\" only works in on.click"));
+            }
+            if what == "open" { Action::OpenItem } else { Action::EnterItem }
+        }
+        "enter" => return Err("enter is written as \"enter item\"".into()),
+        "up" => {
+            need("the name of a source with from = \"folder\"")?;
+            Action::Up(with.into())
+        }
         "open" | "close" | "toggle" => {
             need("the name of a panel")?;
             match names.panel(s, (with, at)) {

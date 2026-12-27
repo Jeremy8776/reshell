@@ -28,6 +28,7 @@ pub const TYPES: [&str; 13] = [
 pub struct Seen {
     pub panels: Vec<usize>,
     pub parts: Vec<usize>,
+    pub feeds: Vec<usize>,
     pub conditions: RefCell<Vec<(usize, Cond)>>,
     pub actions: RefCell<Vec<(usize, Action)>>,
 }
@@ -71,7 +72,7 @@ pub fn parse(src: &str) -> Result<Skin, Problems> {
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
     let mut src = String::from(
-        "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+        "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
@@ -141,7 +142,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         .collect();
     let data = top.sub("data");
     let load_every = data.number("load_every", 0.5..=60.0).unwrap_or(2.0);
-    let feeds = read_feed::read(&data);
+    let (feeds, feeds_at) = read_feed::read(&data).into_iter().unzip();
     data.finish_except(|v| matches!(v, DeValue::Table(_)));
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
@@ -150,6 +151,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         controls: read_controls(&asks),
         launch: asks.flag("launch").unwrap_or(false),
         tray: asks.flag("tray").unwrap_or(false),
+        folders: read_feed::folders(&asks),
     };
     asks.finish();
 
@@ -171,6 +173,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let mut seen = Seen {
         panels: panels.iter().map(|p| p.1.at).collect(),
         parts: parts.iter().map(|p| p.1.at).collect(),
+        feeds: feeds_at,
         ..Default::default()
     };
     let skin = Skin {

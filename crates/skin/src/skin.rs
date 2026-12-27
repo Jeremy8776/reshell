@@ -252,6 +252,12 @@ pub enum Action {
     PressItem(Press),
     /// Pin it, or take it off again.
     PinItem,
+    /// Open the file or folder of the list entry, as Explorer would.
+    OpenItem,
+    /// Go into the folder of the list entry. Opens what is none.
+    EnterItem,
+    /// Out of the folder that this source shows in the panel.
+    Up(String),
     /// Open Windows' own Start menu.
     WindowsStart,
     ShowDesktop,
