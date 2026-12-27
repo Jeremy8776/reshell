@@ -118,6 +118,7 @@ And quick ones, with any setting:
 - The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
   the place of the mouse.
 - Start a program from the launcher and type at once: its window should be in front and get the letters.
+- Answer a question of Reshell, with Yes and with No: the program from before should have the keyboard again.
 - The `tuck` skin with the real mouse, also while the Windows taskbar is hidden. Its buttons for the desktop and for the next
   language (this PC has one keyboard layout, so there was no next one).
 - The Windows key while a real game is in front, after sleep and wake, on another keyboard layout, and while someone types in the search of

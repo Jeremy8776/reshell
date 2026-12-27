@@ -1,6 +1,7 @@
 //! What a skin may do outside its own panels: start programs, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::home;
+use crate::question;
 use crate::settings::quoted;
 use crate::store;
 use reshell_skin::{Asks, Control};
@@ -88,9 +89,9 @@ impl Permits {
             asks.lines().join("\n    "),
             self.folder
         );
-        let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
+        let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
         let title = w!("Reshell: may this skin do this?");
-        let allowed = unsafe { MessageBoxW(Some(owner), &HSTRING::from(text), title, kind) } == IDYES;
+        let allowed = question::show(owner, &text, title, kind) == IDYES;
         self.set(asks, allowed)?;
         Ok(allowed)
     }

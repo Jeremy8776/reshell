@@ -1,4 +1,5 @@
 //! The menu of the program itself. A plain Windows menu: it must work whatever the skin does.
+use crate::question;
 use std::path::Path;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Shell::ShellExecuteW;
@@ -57,21 +58,20 @@ pub fn ask(owner: HWND, hiding: bool, skin: Option<&str>) -> Option<Choice> {
 
 /// Asked every time hiding is switched on, so nobody has to look for the way back.
 pub fn sure_to_hide(owner: HWND) -> bool {
-    let text = w!("The Windows taskbar will be hidden on every screen while Reshell runs.\n\n\
+    let text = "The Windows taskbar will be hidden on every screen while Reshell runs.\n\n\
          To see it for a moment, press Ctrl and Esc.\n\
          To get it back for good, right-click Reshell's icon beside the clock and choose \
          \"Show the Windows taskbar\", or run: reshell --restore\n\n\
          If all else fails: Windows Settings, Personalisation, Taskbar, Taskbar behaviours, and untick \
-         \"Automatically hide the taskbar\".\n\nHide it?");
-    let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
-    unsafe { MessageBoxW(Some(owner), text, w!("Hide the Windows taskbar"), kind) == IDYES }
+         \"Automatically hide the taskbar\".\n\nHide it?";
+    let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
+    question::show(owner, text, w!("Hide the Windows taskbar"), kind) == IDYES
 }
 
 /// Something about the taskbar did not work.
 pub fn tell(owner: HWND, problem: &str) {
     eprintln!("{problem}");
-    let kind = MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST;
-    unsafe { MessageBoxW(Some(owner), &HSTRING::from(problem), w!("Reshell"), kind) };
+    question::show(owner, problem, w!("Reshell"), MB_OK | MB_ICONWARNING);
 }
 
 /// Show a folder in Explorer.

@@ -1,6 +1,7 @@
 //! Locking, sleeping, signing out, restarting and shutting down. Reshell asks before each of them, every time and
 //! in its own words, whatever a skin shows on its button.
 use crate::home;
+use crate::question;
 use reshell_skin::Power;
 use windows::Win32::Foundation::*;
 use windows::Win32::Security::*;
@@ -8,10 +9,10 @@ use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::*;
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, Result, w};
+use windows::core::{Result, w};
 
 /// The question, and what else there is to know.
-fn question(p: Power) -> (&'static str, &'static str) {
+fn words(p: Power) -> (&'static str, &'static str) {
     match p {
         Power::Lock => ("Lock the computer?", "Your programs go on."),
         Power::Sleep => ("Put the computer to sleep?", "Your programs are there again when it wakes up."),
@@ -23,13 +24,13 @@ fn question(p: Power) -> (&'static str, &'static str) {
 
 /// Ask, and do it. The answer is what went wrong.
 pub fn ask(owner: HWND, p: Power) -> std::result::Result<(), String> {
-    let (title, more) = question(p);
+    let (title, more) = words(p);
     // Beside a real setup, for trying things out, nobody wants to lose their work.
     let tried = home::trying_out();
     let note = if tried { "\n\nThis Reshell is only being tried out, so nothing will happen." } else { "" };
-    let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
-    let text = HSTRING::from(format!("{title}\n\n{more}{note}"));
-    if unsafe { MessageBoxW(Some(owner), &text, w!("Reshell"), kind) } != IDYES || tried {
+    let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
+    let text = format!("{title}\n\n{more}{note}");
+    if question::show(owner, &text, w!("Reshell"), kind) != IDYES || tried {
         return Ok(());
     }
     carry_out(p).map_err(|e| format!("Windows refused that: {}", e.message()))
@@ -78,7 +79,7 @@ mod tests {
     #[test]
     fn whoever_can_lose_work_is_told() {
         for (name, p) in Power::ALL {
-            let (title, more) = question(p);
+            let (title, more) = words(p);
             assert!(title.ends_with('?'), "{name}");
             let loses = matches!(p, Power::SignOut | Power::Restart | Power::ShutDown);
             assert_eq!(more.contains("Save your work"), loses, "{name}");

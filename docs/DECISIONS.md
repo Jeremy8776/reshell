@@ -275,6 +275,9 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   from before, or it would be nowhere if nothing starts. The first new window within 15 seconds then comes to the front. That
   ends as soon as the person uses another window, and Windows refuses it as well after a click or a key elsewhere. This holds for
   all that a skin starts, also `start notepad` and the pages of Windows Settings.
+- **After a question of Reshell the keyboard goes back.** Windows gives it to the window that the box belongs to, and nobody can
+  see that one: after a No, what was typed next went nowhere (seen on 27/12/2026). All boxes go through `question.rs`, which gives it
+  back to the window from before, unless the person has gone to another one.
 - **The shortcut belongs to the person, not to the skin.** It is off at first and comes from a list of four in the settings of
   the control panel. A skin only says which panel it opens. It is registered with Windows (`RegisterHotKey`), so no hook, and only
   while a skin that is on has such a panel. A taken shortcut is reported and the one before stays.

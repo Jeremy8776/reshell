@@ -60,6 +60,10 @@ impl App {
 
     /// The window lost the keyboard.
     pub fn blur(&mut self, window: isize) {
+        // Old news: a question of ours had it for a moment, and it is back.
+        if unsafe { GetForegroundWindow() }.0 as isize == window {
+            return;
+        }
         let its = |key: &str| self.desk.views.iter().any(|v| v.is_input(window) && within(key, &v.key));
         if self.desk.session.at.take_if(|k| its(k)).is_some() {
             self.desk.changed = true;
