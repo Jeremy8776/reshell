@@ -111,8 +111,7 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
-- **Win+D with the `notes` or `toss` skin on** (new on 27/12/2026): the panel stays in sight, and goes below the windows when they come back.
-  Also after a click on the wallpaper, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
+- A panel on the desktop, such as `notes`, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify and a video in the browser: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. Only Windows' Media Player was tried, with a silent song made for it.
 - The `player` skin with two players open at once, and after sleep and wake.
@@ -139,7 +138,7 @@ The `tray` skin: the icons of 17 programs, right clicks on seven programs, all k
 with the Windows taskbar hidden.
 By a script on 27/12/2026, with Windows' Media Player and messages in place of the real mouse: the `player` skin follows a song, a second one and the closing of the player, and its
 middle button pauses.
-By Jeremy's own hand on 27/12/2026: "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
+By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at
 first, which is mended). The `start` skin: starting Notepad with Enter and typing at once, twice, and pinning a program.
