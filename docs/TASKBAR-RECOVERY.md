@@ -193,8 +193,14 @@ real taskbar on three screens:
 | Only the `tuck` skin, whose bar asks for no room, and the mouse at the edge of each screen | The bar comes, the taskbar stays away. Before the thin window was lifted again, the bar stayed away on all three screens and the taskbar came out on the main one |
 | A window asks for attention, twice | The taskbar stays away, and the dock marks the window with a red dot |
 | "Show flashing on taskbar apps" meanwhile | Off. After quitting, and after an end by force, it is as it was before, and so are the taskbar and its room, within 3.3 s |
+| A real game in full screen, Minecraft 26.2 on the main screen, borderless and exclusive, by a script | Our bar and the thin window go away on that screen, and stay on the others. After Alt+Tab the bar is back within about 1 s, after quitting the game in under 1 s |
+| The Windows key in that game | Windows' own Start and the taskbar come out, our panel stays shut. The next press closes Start |
+| Reshell closed after the game | Ended in 3 s. Taskbar and room are back, no note left |
 
-Before Reshell switched that setting off, such a window brought the hidden taskbar out over our bars, and it stayed there until the window was
+**Not known: whether a monitor went black during the game.** The pictures that Windows and the game made were never all black, but a script cannot see
+what a monitor shows. Only someone in front of the screens can say.
+
+Before Reshell switched the flashing off, a window that asked for attention brought the hidden taskbar out over our bars, and it stayed there until the window was
 looked at or closed. Stopping the flashing with `FlashWindowEx` or `FlashWindow(false)`, setting automatic hiding again and `ABM_ACTIVATE` did not
 send it back.
 
