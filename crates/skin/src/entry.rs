@@ -15,6 +15,8 @@ pub struct App {
     pub icon: Option<u32>,
     /// The one it is on, for the most part.
     pub screen: isize,
+    /// Larger for one that was used later.
+    pub used: u64,
 }
 
 /// An installed program.

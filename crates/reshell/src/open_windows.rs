@@ -15,6 +15,8 @@ const ICON_SETTLES: Duration = Duration::from_secs(10);
 pub struct Known {
     pub window: Found,
     since: Instant,
+    /// Larger for one that was used later.
+    used: u64,
 }
 
 impl App {
@@ -36,12 +38,18 @@ impl App {
             return;
         }
         let now = Instant::now();
-        let since: HashMap<isize, Instant> = self.windows.iter().map(|w| (w.window.id, w.since)).collect();
-        self.windows = found
-            .into_iter()
-            .map(|window| Known { since: since.get(&window.id).copied().unwrap_or(now), window })
-            .collect();
-        let new = self.windows.iter().map(|w| w.window.id).filter(|id| !since.contains_key(id));
+        let known: HashMap<isize, (Instant, u64)> =
+            self.windows.iter().map(|w| (w.window.id, (w.since, w.used))).collect();
+        // New ones come with the topmost first.
+        let last = self.windows.iter().map(|w| w.used).max().unwrap_or(0);
+        let mut turn = last + found.len() as u64;
+        let mut one = |window: Found| {
+            turn -= 1;
+            let (since, used) = known.get(&window.id).copied().unwrap_or((now, turn + 1));
+            Known { window, since, used }
+        };
+        self.windows = found.into_iter().map(&mut one).collect();
+        let new = self.windows.iter().map(|w| w.window.id).filter(|id| !known.contains_key(id));
         let new: Vec<isize> = new.collect();
         new.iter().for_each(|id| self.icons.ask(*id));
         self.handover_windows(&new);
@@ -59,9 +67,19 @@ impl App {
             attention: self.attention.has(w.window.id),
             icon: self.pictures.get(&(w.window.id as u64)).map(|p| p.0),
             screen: w.window.screen,
+            used: w.used,
         };
         self.buttons = self.windows.iter().map(button).collect();
         self.look_again(|n| n.apps);
+    }
+
+    /// This window is in use now, so it is the first of those that were used last.
+    pub fn window_used(&mut self, id: isize) {
+        let last = self.windows.iter().map(|w| w.used).max().unwrap_or(0);
+        if let Some(w) = self.windows.iter_mut().find(|w| w.window.id == id && w.used < last) {
+            w.used = last + 1;
+            self.name_buttons();
+        }
     }
 
     pub fn renamed(&mut self, id: isize) {

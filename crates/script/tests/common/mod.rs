@@ -27,6 +27,7 @@ impl Desk {
             attention: id == 2,
             icon: None,
             screen: 7,
+            used: 0,
         };
         Desk {
             skin: parse(SKIN).unwrap(),

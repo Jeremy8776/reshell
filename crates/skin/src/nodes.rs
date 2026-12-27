@@ -179,6 +179,7 @@ impl Nodes<'_, '_> {
                     _ => p.file.clone().map_or(Art::None, Art::Picture),
                 }
             }
+            Kind::Window => n.art = k.thing.map_or(Art::None, |t| Art::Window { app: t.id }),
             Kind::Shape(Shape::Figure(points)) => {
                 n.look.ink = n.look.top;
                 (n.look.top, n.look.bottom) = (NONE, NONE);

@@ -224,10 +224,12 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
         "show" | "next" => match (what, with, key) {
             ("show", "desktop", "click") => Action::ShowDesktop,
             ("next", "language", "click") => Action::NextLanguage,
-            (_, "desktop" | "language", k) if k != "click" => {
+            // As with starting, no window comes to the front by itself.
+            ("show", "item", "click") => Action::ShowItem,
+            (_, "desktop" | "language" | "item", k) if k != "click" => {
                 return Err(format!("\"{text}\" only works in on.click"));
             }
-            _ => return Err("write \"show desktop\" or \"next language\"".into()),
+            _ => return Err("write \"show desktop\", \"show item\" or \"next language\"".into()),
         },
         "power" => {
             let all = Power::ALL.map(|p| p.0);

@@ -3,6 +3,7 @@
 //! - `drive`: the numbers a visual is made of, and how they get to a new value.
 //! - `piece`: one part with everything in it. Painted only when its content changes.
 //! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
+//! - `windows`: where the live pictures of windows belong.
 //! - `art`: text, symbols, icons, pictures, rings and figures.
 mod art;
 mod drive;
@@ -11,9 +12,11 @@ mod piece;
 mod sheet;
 #[cfg(test)]
 pub mod still;
+mod windows;
 
 pub use art::Images;
 pub use sheet::Sheet;
+pub use windows::Spot;
 
 use crate::paint::Pictures;
 use crate::screens::Effects;

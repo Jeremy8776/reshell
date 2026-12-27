@@ -273,7 +273,7 @@ impl Studio {
     fn obey(&mut self, a: usize) {
         for e in self.cast[a].session.effects() {
             match e {
-                Effect::SwitchWindow(id) => self.active = Some(id),
+                Effect::SwitchWindow(id) | Effect::ShowWindow(id) => self.active = Some(id),
                 Effect::Run(f, who) => {
                     let actor = &self.cast[a];
                     let item = actor.session.entry(&actor.skin, &who.key).cloned();
@@ -377,7 +377,7 @@ fn itself(skin: &Skin, panel: usize) -> Who {
 }
 
 fn window(id: u64, title: &str) -> App {
-    App { id, title: title.into(), minimised: false, attention: false, icon: Some(0), screen: HERE }
+    App { id, title: title.into(), minimised: false, attention: false, icon: Some(0), screen: HERE, used: 0 }
 }
 
 #[test]

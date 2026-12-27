@@ -29,6 +29,8 @@ pub struct Who {
 pub enum Effect {
     /// Bring a window to the front, or minimise it if it is there already.
     SwitchWindow(u64),
+    /// Bring it to the front, and leave it there.
+    ShowWindow(u64),
     Start(String),
     /// An installed program.
     Launch(u64),
@@ -289,6 +291,7 @@ impl Session {
                     }
                 }
                 Action::SwitchItem => self.effects.extend(who.app.map(Effect::SwitchWindow)),
+                Action::ShowItem => self.effects.extend(who.app.map(Effect::ShowWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
                 Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),

@@ -55,6 +55,10 @@ pub enum Art {
         version: u32,
     },
     Picture(String),
+    /// The live picture of this window. Windows itself lays it above everything else in the panel.
+    Window {
+        app: u64,
+    },
     /// `value` is 0 to 1 and glides.
     Ring {
         width: f32,

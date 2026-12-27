@@ -147,7 +147,11 @@ fn default_of(key: &str, sort: &str) -> &'static str {
             "ring" => "20",
             _ => "",
         },
-        "width" | "height" if matches!(sort, "image" | "icon" | "ring" | "bar" | "meter" | "slider") => "",
+        "width" | "height"
+            if matches!(sort, "image" | "window" | "icon" | "ring" | "bar" | "meter" | "slider") =>
+        {
+            ""
+        }
         "width" | "height" => "fit",
         "padding" => ["0", "12"][panel as usize],
         "gap" => ["6", "10"][panel as usize],

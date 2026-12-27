@@ -95,6 +95,8 @@ pub enum Kind {
     Image {
         of: Option<Name>,
     },
+    /// The live picture of the window of a list entry.
+    Window,
     Shape(Shape),
     /// `ring`, or a straight bar.
     Meter {
@@ -118,9 +120,10 @@ pub enum Flow {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
-    /// `here`: only those on the screen of the panel.
+    /// `here`: only those on the screen of the panel. `recent`: the one that was used last comes first.
     Apps {
         here: bool,
+        recent: bool,
     },
     Programs(Which),
     /// The icons of programs beside the clock.
@@ -145,9 +148,10 @@ pub enum Which {
 
 impl Source {
     /// As written after `of`, apart from the lists of the skin's own.
-    pub const NAMED: [(&str, Source); 7] = [
-        ("apps", Source::Apps { here: false }),
-        ("apps.here", Source::Apps { here: true }),
+    pub const NAMED: [(&str, Source); 8] = [
+        ("apps", Source::Apps { here: false, recent: false }),
+        ("apps.here", Source::Apps { here: true, recent: false }),
+        ("apps.recent", Source::Apps { here: false, recent: true }),
         ("programs", Source::Programs(Which::All)),
         ("programs.names", Source::Programs(Which::Names)),
         ("programs.pinned", Source::Programs(Which::Pinned)),
@@ -245,7 +249,10 @@ pub enum Action {
     Panel(Switch, usize),
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
+    /// Bring the window of the list entry to the front, or minimise it when it is there.
     SwitchItem,
+    /// Bring it to the front, and leave it there.
+    ShowItem,
     /// Start the installed program of the list entry.
     StartItem,
     /// Click the icon of the list entry, as if it were the one beside the clock.

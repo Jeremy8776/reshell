@@ -205,6 +205,14 @@ pub fn toggle(id: isize) {
     }
 }
 
+/// Bring a window to the front, also when it is minimised.
+pub fn show(id: isize) {
+    if unsafe { IsIconic(hwnd(id)) }.as_bool() {
+        let _ = unsafe { ShowWindowAsync(hwnd(id), SW_RESTORE) };
+    }
+    bring(id);
+}
+
 /// Bring a window that is not minimised to the front, as far as Windows lets us.
 pub fn bring(id: isize) {
     unsafe {

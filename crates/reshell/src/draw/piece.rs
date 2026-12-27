@@ -3,7 +3,7 @@
 use super::art::{self, Shown};
 use super::drive::{C, N, Numbers, tone};
 use super::{Ctx, Way};
-use reshell_skin::{Look, Motion, Node, Spring};
+use reshell_skin::{Art, Look, Motion, Node, Spring};
 use smooth_compose::glass::ui_color;
 use smooth_shapes::color::Color;
 use std::time::Instant;
@@ -23,7 +23,9 @@ pub struct Piece {
     /// The box and its border. Made when there is something to see of them.
     boxed: Option<ShapeVisual>,
     /// What is in it is cut off at its edge.
-    cut: bool,
+    pub(super) cut: bool,
+    /// The window whose live picture it shows.
+    pub(super) window: Option<u64>,
     /// Thickness of the border as it is drawn now.
     line: f32,
     art: Option<Shown>,
@@ -131,6 +133,7 @@ impl Piece {
             root,
             boxed: None,
             cut: false,
+            window: None,
             line: -1.0,
             art: None,
             nums,
@@ -174,6 +177,7 @@ impl Piece {
             self.kids.root.SetClip(&c.gfx.compositor.CreateInsetClip()?)?;
             self.cut = true;
         }
+        self.window = if let Art::Window { app } = n.art { Some(app) } else { None };
         let place = art::show(&mut self.art, old, n, &mut self.nums, way, c)?;
         if place {
             let all = self.root.Children()?;

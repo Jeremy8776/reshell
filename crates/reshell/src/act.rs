@@ -74,6 +74,7 @@ impl App {
             for e in all {
                 match e {
                     Effect::SwitchWindow(id) => apps::toggle(id as isize),
+                    Effect::ShowWindow(id) => apps::show(id as isize),
                     Effect::Launch(id) => self.launch(id),
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),

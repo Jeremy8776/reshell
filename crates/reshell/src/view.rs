@@ -2,6 +2,7 @@
 //! picture that has the shape of the panel and takes the mouse. So shadows and springs that go too far
 //! never catch a click.
 use crate::draw::{Ctx, Sheet};
+use crate::mirror::Mirrors;
 use crate::screens::Screen;
 use crate::strip;
 use crate::uia::Tree;
@@ -22,6 +23,8 @@ use windows_numerics::Vector3;
 const SPARE: f32 = 24.0;
 /// How often the window that takes the mouse catches up with a panel that flies.
 const FOLLOW: Duration = Duration::from_millis(16);
+/// How often the pictures of windows do so. Windows rounds it up to a sixtieth of a second.
+const FOLLOW_PICTURES: Duration = Duration::from_millis(10);
 
 pub struct View {
     /// Panel and screen, as in the scene.
@@ -36,6 +39,8 @@ pub struct View {
     /// Keeps the usable part of the screen in place when the strip gets another size.
     origin: ContainerVisual,
     sheet: Sheet,
+    /// The live pictures of windows in it.
+    mirrors: Mirrors,
     depth: f32,
     strip: Option<RECT>,
     shape: Vec<(Rect, f32)>,
@@ -66,7 +71,7 @@ impl View {
         let origin = c.gfx.compositor.CreateContainerVisual()?;
         origin.Children()?.InsertAtTop(&sheet.root)?;
         let target = attach(c.gfx, &show, &origin.cast()?, false)?;
-        let tree = Tree::new(input.0);
+        let (tree, mirrors) = (Tree::new(input.0), Mirrors::new(show.0));
         Ok(View {
             key,
             panel,
@@ -78,6 +83,7 @@ impl View {
             _target: target,
             origin,
             sheet,
+            mirrors,
             depth: 0.0,
             strip: None,
             shape: vec![],
@@ -172,7 +178,15 @@ impl View {
             (self.shown, self.since) = (true, c.now);
             self.windows(!self.covered);
         }
+        self.follow_windows(c.now, true);
         Ok(())
+    }
+
+    /// Put the live pictures of windows where they are at this moment.
+    fn follow_windows(&mut self, now: Instant, measure: bool) {
+        let (work, strip) = (self.screen.work, self.strip.unwrap_or(self.screen.work));
+        let off = ((work.left - strip.left) as f32, (work.top - strip.top) as f32);
+        self.mirrors.follow(&self.sheet.windows(now), off, measure);
     }
 
     /// The next scene starts from nothing: another skin, or the panel was away.
@@ -290,11 +304,19 @@ impl View {
         } else {
             self.sheet.land(now)?;
         }
+        if !self.mirrors.none() {
+            self.follow_windows(now, false);
+            // Those that leave are not among what still has to arrive.
+            if self.sheet.done(now).is_some() || self.sweep.is_some() {
+                next = sooner(next, now + FOLLOW_PICTURES);
+            }
+        }
         if !scene.seen() {
             match self.sheet.done(now) {
                 Some(t) => next = sooner(next, t),
                 None => {
                     self.shown = false;
+                    self.mirrors.clear();
                     self.windows(false);
                 }
             }

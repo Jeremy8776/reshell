@@ -1,0 +1,161 @@
+# Overview: click "Windows" on the bar to see all your open windows as live pictures, and click one to use it. No script.
+# The settings of the control panel have a shortcut for it. It is off until you choose one.
+# Shows: live pictures of windows, the list with the one used last first, a list that scrolls, and an icon in a list.
+
+format = 2
+name = "Overview"
+about = "Click Windows on the bar for live pictures of all your open windows, and click one to use it."
+
+# No permission is needed: Windows itself paints the pictures. Reshell and this skin never have them.
+
+[colors]
+paper = "#14181eee"
+raised = "#ffffff12"
+lit = "#ffffff20"
+ink = "#f2f5f7"
+quiet = "#f2f5f799"
+line = "#ffffff1c"
+accent = "#7fd1c0"
+
+[springs]
+pop = { speed = 22, damping = 0.85 }
+calm = { speed = 28, damping = 1 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+reserve = true
+padding = [0, 14, 0, 8]
+gap = 14
+radius = 22
+background = "paper"
+text_color = "ink"
+content = ["open", "clock"]
+
+[part.open]
+type = "row"
+padding = [7, 14, 7, 11]
+gap = 9
+radius = 15
+border = "none"
+move = "calm"
+label = "Show all windows"
+content = ["sheets", "open_text", "number"]
+on.click = "toggle overview"
+when.hover = { background = "raised" }
+when."overview.open" = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.sheets]
+type = "icon"
+symbol = "E7C4"
+size = 14
+color = "accent"
+
+[part.open_text]
+text = "Windows"
+
+[part.number]
+text = "{apps}"
+color = "quiet"
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 14
+text_weight = 600
+
+# The overview
+
+[panel.overview]
+place = "center"
+layer = "top"
+open = false
+keys = true                                 # Tab, the arrows, Enter and Esc work in it
+shortcut = true                             # opens with the shortcut from the settings
+label = "All windows"
+padding = 14
+radius = 24
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["windows"]
+on.click_outside = "close overview"
+
+[panel.overview.when.closed]
+opacity = 0
+scale = 0.96
+move = "calm"
+
+[part.windows]
+type = "list"
+of = "apps.recent"                          # the one used last comes first
+each = "window"
+none = "nothing"
+direction = "grid"
+columns = 4
+gap = 6
+scroll = true
+bar = "quiet"
+
+[part.window]
+type = "column"
+width = 236
+padding = 9
+gap = 8
+radius = 16
+border = "none"
+border_width = 2
+move = "calm"
+label = "{item.title}"
+content = ["picture", "about"]
+on.click = ["show item", "close overview"]
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "accent" }
+
+# Windows lays the picture above everything else, so the icon is only seen as long as there is no picture.
+[part.picture]
+type = "stack"
+width = "fill"
+height = 136
+content = ["waiting", "live"]
+
+[part.waiting]
+type = "icon"
+of = "item"
+size = 40
+
+[part.live]
+type = "window"
+width = "fill"
+height = "fill"
+
+[part.about]
+type = "row"
+width = "fill"
+gap = 8
+content = ["icon", "title"]
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 18
+
+[part.title]
+text = "{item.title}"
+width = "fill"
+height = 18                                 # one line, and dots when it is too long
+text_align = "left"
+wrap = true
+when."item.minimised" = { color = "quiet" }
+
+[part.nothing]
+text = "No window is open"
+padding = 40
+color = "quiet"

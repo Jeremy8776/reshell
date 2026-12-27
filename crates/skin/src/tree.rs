@@ -294,10 +294,14 @@ impl<'a> Builder<'a> {
         let session: &'a Session = self.session;
         let world: &'a World<'a> = self.world;
         let mut all: Vec<(String, Entry<'a>)> = match of {
-            Source::Apps { here } => {
+            Source::Apps { here, recent } => {
                 let one = |app| Entry::App { app, active: world.active == Some(app.id) };
                 let its = |a: &&App| !here || a.screen == self.screen;
-                world.apps.iter().filter(its).map(|a| (a.id.to_string(), one(a))).collect()
+                let mut all: Vec<_> = world.apps.iter().filter(its).collect();
+                if *recent {
+                    all.sort_by_key(|a| std::cmp::Reverse(a.used));
+                }
+                all.into_iter().map(|a| (a.id.to_string(), one(a))).collect()
             }
             Source::Programs(which) => {
                 let all = Program::pick(world.programs, *which);

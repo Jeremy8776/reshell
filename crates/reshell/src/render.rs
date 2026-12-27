@@ -78,6 +78,7 @@ impl Sample {
                     attention: id == 4,
                     icon: Some(0),
                     screen: 1,
+                    used: 0,
                 })
                 .collect(),
             programs: programs

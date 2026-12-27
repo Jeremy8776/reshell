@@ -423,6 +423,13 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 - One look costs about 40 of these, because Windows hands over all of them with all they say each time. This is the most expensive source, so it is 3 seconds and not 2.
 - The usual times of a process count in steps of 15.6 thousandths. That was too coarse here and made 2 and 3 seconds look the same.
 
+### Live pictures of windows
+
+- `DwmRegisterThumbnail`, documented, in `mirror.rs`. The design and what was tried is in `WINDOWS.md`.
+- They are no visuals of the compositor, so `draw/windows.rs` works out where each one is from the numbers that the movements keep. While a panel
+  moves they are placed again about 60 times a second, and never at rest.
+- The order of use is kept in `open_windows.rs`. At the start it is the order in which the windows lie on top of each other.
+
 ## Permission
 
 - One list for each skin with its programs, what it controls and whether it may start installed programs. One question,

@@ -20,6 +20,7 @@ pub enum Sort {
     List,
     Icon,
     Image,
+    Window,
     Shape,
     Figure,
     Bar,

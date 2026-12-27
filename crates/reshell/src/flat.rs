@@ -207,6 +207,7 @@ impl Flat<'_> {
             },
             Art::Text(t) => self.painted(n, |p| paint::text(p, t, ink)),
             Art::Symbol { symbol, size } => self.painted(n, |p| p.icon(*symbol, p.area(), *size, ink)),
+            Art::Window { app } => self.painted(n, |p| stand_in_window(p, *app, (self.letter)(*app))),
             Art::Icon { app, .. } => self.painted(n, |p| stand_in(p, *app, (self.letter)(*app))),
             Art::Picture(name) => self.painted(n, |p| {
                 if let Some(b) = self.images.get(name) {
@@ -314,4 +315,20 @@ fn stand_in(p: &mut Painter, app: u64, letter: char) {
     let style =
         TextStyle { size: side * 0.5, weight: 600, align: Align::Center, color: Color::WHITE, wrap: false };
     p.text(&letter.to_string(), a, style);
+}
+
+/// In the place of the live picture of a window: a bright sheet with a bar on top and the tile of its program.
+fn stand_in_window(p: &mut Painter, app: u64, letter: char) {
+    let a = p.area();
+    let wide = a.w.min(a.h * 1.6);
+    let sheet = a.center(wide, wide / 1.6);
+    let hue = (app as f32 * 0.381).fract() * 360.0;
+    p.fill(sheet, 0.0, rgb(0xf4f5f7));
+    p.fill(rect(sheet.x, sheet.y, sheet.w, sheet.h * 0.1), 0.0, Color::from_hsl(hue, 0.3, 0.75));
+    let side = sheet.h * 0.4;
+    let tile = sheet.center(side, side);
+    p.fill(tile, side * 0.22, Color::from_hsl(hue, 0.45, 0.48));
+    let style =
+        TextStyle { size: side * 0.5, weight: 600, align: Align::Center, color: Color::WHITE, wrap: false };
+    p.text(&letter.to_string(), tile, style);
 }

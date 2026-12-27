@@ -200,7 +200,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "programs" for the installed programs (see below), "tray" for the icons beside the clock, a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
+| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "programs" for the installed programs (see below), "tray" for the icons beside the clock, a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
@@ -306,6 +306,40 @@ symbol 16.
 
 `of = "data.song.cover"` shows the picture that a [source](#data-sources) gives, or `of = "item.cover"` in a list of one. A `file`
 beside it stands in while there is none.
+
+### Live picture of a window: `"window"`
+
+In a list of "apps" it shows what that window looks like right now. `width` and `height`, by default 240 by 150. The window keeps its
+shape, in the middle of the part.
+
+```toml
+[panel.all]
+content = ["windows"]
+
+[part.windows]
+type = "list"
+of = "apps.recent"
+each = "one"
+direction = "grid"
+columns = 3
+
+[part.one]
+type = "column"
+content = ["picture", "title"]
+on.click = "show item"
+
+[part.picture]
+type = "window"
+
+[part.title]
+text = "{item.title}"
+```
+
+- It needs no permission. Windows itself paints the picture: neither Reshell nor a skin or script ever has it.
+- **It lies above everything else in the panel**, so put titles and buttons beside it. An icon behind it is seen for as long as there is
+  no picture.
+- It has no round corners and does not turn. `radius`, `background` and `border` belong to the part behind it.
+- A minimised window shows what it looked like last.
 
 ### Shape: `"shape"`
 
@@ -423,6 +457,7 @@ An action is one of these. A list of them is done one after the other.
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
+| `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |

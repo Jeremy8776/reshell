@@ -39,6 +39,7 @@ Hiding it is no setting of a skin, and no script can ask for it.
 | `text` | Text with live values. The type when there is only `text` |
 | `row`, `column`, `grid`, `stack` | Hold other parts: beside, below, in a grid, on top of each other |
 | `list` | One copy of a part for every entry in data, such as the open windows. In a row, column or grid |
+| `window` | In a list of windows: a live picture of it |
 | `icon`, `image` | The icon of a window, a symbol from Windows' icon font, or a picture beside the skin file |
 | `shape` | A box, circle, or a figure from points |
 | `meter` | A bar or ring that shows a value from data |
@@ -84,6 +85,7 @@ Each does one action or a list of them, one after the other: `["set shaking", "w
 | `open`, `close`, `toggle` and a panel | Opens or closes it |
 | `set`, `clear`, `flip` and a state | On this part or panel, or on `other.state` |
 | `switch item` | Brings the window of this list entry to the front, or minimises it |
+| `show item` | Brings the window of this list entry to the front, and leaves it there |
 | `start item` | Starts the program of this list entry, if the person allows it |
 | `start notepad` | Starts a program. Needs permission, see below |
 | `run name` | Calls that function of the panel's script |

@@ -185,6 +185,11 @@ impl Sheet {
         self.backdrop.SetIsVisible(d.backdrop == Backdrop::Blur)
     }
 
+    /// Whether its parts are cut off at its edge.
+    pub(super) fn clips(&self) -> bool {
+        self.dressed.is_some_and(|d| d.clip)
+    }
+
     /// Where a free panel is on its way right now, in physical pixels.
     pub fn moved(&self, now: Instant) -> (f32, f32) {
         (self.nums.at(N::Dx, now), self.nums.at(N::Dy, now))

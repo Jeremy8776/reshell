@@ -372,6 +372,7 @@ impl App {
             self.active = now;
             self.handover_focus();
             self.attention_given();
+            now.into_iter().for_each(|w| self.window_used(w));
             self.look_again(|n| n.apps);
         }
     }

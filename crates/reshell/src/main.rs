@@ -31,6 +31,7 @@ mod language;
 mod line;
 mod load;
 mod menu;
+mod mirror;
 mod notice;
 mod notifications;
 mod open_windows;

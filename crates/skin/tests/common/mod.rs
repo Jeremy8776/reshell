@@ -20,6 +20,7 @@ pub fn apps(n: u64) -> Vec<App> {
             attention: false,
             icon: Some(0),
             screen: 7,
+            used: 0,
         })
         .collect()
 }

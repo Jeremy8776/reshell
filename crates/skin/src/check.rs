@@ -240,7 +240,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
     let all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).copied().collect();
     fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
-    if of(&Source::Apps { here: false }) || of(&Source::Apps { here: true }) || fields.is_empty() {
+    if windows(skin) || fields.is_empty() {
         fields.extend(APP_FIELDS);
     }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
@@ -288,6 +288,11 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
 }
 
+/// Whether there is a list of the open windows.
+fn windows(skin: &Skin) -> bool {
+    skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps { .. }, .. }))
+}
+
 fn programs(skin: &Skin) -> bool {
     skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs(_), .. }))
 }
@@ -301,8 +306,7 @@ fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
 
 fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
-    let windows = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps { .. }, .. }));
-    let programs = programs(skin);
+    let (windows, programs) = (windows(skin), programs(skin));
     let tray = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Tray, .. }));
     for (at, a) in seen.actions.borrow().iter() {
         match a {
@@ -339,8 +343,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 read_feed::entry_action(rd, skin, *at, a);
                 controls(rd, skin, *at, Control::Notifications);
             }
-            Action::SwitchItem if !windows => {
-                rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
+            Action::SwitchItem | Action::ShowItem if !windows => {
+                let word = if *a == Action::ShowItem { "show" } else { "switch" };
+                rd.report(*at, format!("\"{word} item\" only works in a list of \"apps\""));
             }
             _ => {}
         }
@@ -363,6 +368,16 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     "what is in this list cannot be changed. An \"item.\" value needs a list of your own";
                 rd.report(seen.parts[i], what);
             }
+        }
+    }
+    let entries = skin.parts.iter().filter_map(|p| match &p.kind {
+        Kind::List { of: Source::Apps { .. }, each, .. } => Some(*each),
+        _ => None,
+    });
+    let shown = all_in(skin, entries.collect());
+    for (i, at) in seen.parts.iter().enumerate() {
+        if skin.parts[i].kind == Kind::Window && !shown.contains(&i) {
+            rd.report(*at, "type = \"window\" only works in a list of \"apps\"");
         }
     }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {

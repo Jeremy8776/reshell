@@ -87,7 +87,8 @@ pub fn show(
     way: Way,
     c: &Ctx,
 ) -> Result<bool> {
-    if new.art == Art::None {
+    // Windows lays the picture of a window over the panel, see `mirror`.
+    if matches!(new.art, Art::None | Art::Window { .. }) {
         return Ok(slot.take().is_some());
     }
     let keep = slot.is_some() && old.is_some_and(|o| alike(&o.art, &new.art));

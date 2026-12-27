@@ -4,7 +4,7 @@ A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time. Step 5 added the icons beside the clock and the notifications.
+at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has begun with the overview.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut and the Windows key
 if you choose so, and does not start with Windows.
@@ -52,6 +52,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
+| `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings |
 | `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
@@ -93,6 +94,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
+- [Windows](docs/WINDOWS.md): the overview is built. Tiling, gaps and Alt+Tab are agreed, not built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -119,7 +121,9 @@ And quick ones, with any setting:
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
-- The same skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
+- **The `overview` skin** (new on 27/12/2026) with your own windows: whether the pictures keep to the panel as it opens and closes, many windows so that
+  the list scrolls, and each of your screens. By a script only two windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
 - The `player` skin after sleep and wake.
@@ -212,4 +216,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-The rest of step 5 in `BRIEF.md`: notifications.
+Step 6 in `BRIEF.md`: tiling and gaps, as agreed in [Windows](docs/WINDOWS.md).
