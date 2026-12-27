@@ -87,9 +87,9 @@ GitHub repository yet.
 
 These need Jeremy, each with hiding switched on and again with it off:
 
-- Display scaling: set one screen to 125% or 150% while Reshell runs. The panels should be redrawn sharp.
 - Unplug a screen and plug it in again.
-- A real game and a full-screen video on each screen. Look for the black screens reported for Smooth.
+- A real game on each screen. Look for the black screens reported for Smooth, also with a full-screen video: a script played one on each
+  screen, but cannot see what a monitor really shows.
 - Sleep and wake. The clock should be right at once.
 - Sign out and in while hiding. The taskbar should be back.
 
@@ -102,7 +102,7 @@ And two quick ones, with any setting:
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The `start` skin by hand: searching and starting a program with Enter, and pinning one.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
-- The Windows key while a game is in front, and on another keyboard layout.
+- The Windows key while a real game or a program running as administrator is in front, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: mute, Wi-Fi and Bluetooth, the pages of Windows Settings, and another sound output.
 
@@ -112,7 +112,14 @@ beside an open panel, dragging a widget to every screen, five skins on together 
 along an edge, to the top and to both other screens (with messages in place of the real mouse), marking text with the
 mouse, and the volume and brightness sliders with pulls and the wheel. By Jeremy's own hand on the same day: the Windows key alone and
 with E, D, L and Shift+S, "Hide it..." in the settings, Ctrl+Esc ten times and "Windows Start" while the taskbar is hidden, dragging a
-bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock. One of the three screens, the MSI, does not take a brightness.
+bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock.
+By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
+right places), and, both hidden and showing, a full-screen video on each screen and the Windows key with such a video in front (Windows' own Start opens). One of the three screens, the MSI, does not take a brightness.
+
+Failed on 27/12/2026, not mended yet:
+
+- A bar sometimes stays on top of a full-screen video. Seen only with the first video window after Reshell started, on the two side screens.
+- When the scale of a screen goes up to 150%, an open control panel moves and can hang over the bottom edge.
 
 ## Known limits
 
