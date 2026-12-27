@@ -340,6 +340,23 @@ about 1 second.
 - `SetTimer` goes off again and again until it is stopped. Forgetting that cost 2.7 ms for each second after a panel
   had closed. When idle use goes up, count the messages first.
 
+## When something goes wrong
+
+- A panic, a fault such as a wrong address, and an error of Windows that ends the main loop are written to `crash.txt` beside
+  the settings, the newest five. It has the time, the version, the thread, the place in the source and the calls.
+- It is meant to be handed on, so nothing private may be in it. Text that is part of the program is written down. A message
+  put together while running is left out, apart from a few of Rust itself, and those only up to the first quotation mark:
+  after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
+- Nothing is sent anywhere. The guard gives the taskbar back as before.
+
+## A picture of a skin
+
+- `--render` paints a skin into a .png file without a window. The compositor's own result cannot be read back without one, so
+  `flat.rs` lays the same pieces with Direct2D: the same text, symbols and places, at rest.
+- The wallpaper, the windows, the programs, the time and the readings are made up. So nobody's titles get into a picture,
+  and the same skin always gives the same picture.
+- Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
+
 ## Trying things out
 
 - `RESHELL_HOME` moves the settings to another folder, by its absolute path. Use a scratch folder.

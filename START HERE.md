@@ -55,6 +55,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 - Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:
   `cargo run -p reshell -- dock notes`
 - Check a skin without showing it: `cargo run -p reshell -- --check mine`
+- Paint a picture of a skin without showing it: `cargo run -p reshell -- --render mine mine.png --open`. The windows,
+  programs and readings in it are made up. Without `--open` it has only the panels that are open from the start.
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
 - Give the taskbar back: `target\debug\reshell.exe --restore`
 - Tests: `cargo test`
@@ -74,6 +76,9 @@ and shuts down, and Reshell asks before each of them.
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
 left out, and your version is kept as `settings.toml.broken` when Reshell writes the file again.
+
+If Reshell ever ends by itself, look for `crash.txt` in the same folder. It says where it went wrong, and holds no titles, texts
+or names of yours, so you can hand it on.
 
 ## Read
 

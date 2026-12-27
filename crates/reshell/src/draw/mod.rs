@@ -6,7 +6,7 @@
 //! - `art`: text, symbols, icons, pictures, rings and figures.
 mod art;
 mod drive;
-mod figure;
+pub mod figure;
 mod piece;
 mod sheet;
 

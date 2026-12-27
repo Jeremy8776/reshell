@@ -4,6 +4,7 @@ A skin is a folder with a file called `skin.toml`. Save the file and the screen 
 
 If the file has a mistake, the last good version stays and a message shows the line to fix.
 Reshell's control panel shows it as well. Check a skin without showing it: `cargo run -p reshell -- --check starter`.
+A picture of it, with made-up windows and programs: `cargo run -p reshell -- --render starter starter.png --open`.
 
 To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
 What each one shows:

@@ -65,20 +65,25 @@ fn itself(skin: &Skin, panel: usize, screen: isize) -> Who {
 
 /// For `--check`: run each script once, with nothing on the screen.
 pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Problems> {
-    let mut session = Session::default();
-    session.adopt(skin);
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
     let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
+    run_once(skin, sources, &world).err()
+}
+
+/// Start each script and let go of it again. Gives the skin as it is then.
+pub fn run_once(skin: &Skin, sources: &BTreeMap<String, String>, world: &World) -> Result<Session, Problems> {
+    let mut session = Session::default();
+    session.adopt(skin);
     let mut wrong = vec![];
     for (i, p) in skin.panels.iter().enumerate() {
         let Some(source) = p.script.as_ref().and_then(|s| sources.get(s)) else { continue };
-        let given = Given { world: &world, my: &session.my, seconds: 0.0 };
+        let given = Given { world, my: &session.my, seconds: 0.0 };
         match start(skin, i, source, &given, itself(skin, i, 0)) {
             Ok((_, out)) => session.my = out.my,
             Err(p) => wrong.push(p),
         }
     }
-    (!wrong.is_empty()).then_some(Problems(wrong))
+    if wrong.is_empty() { Ok(session) } else { Err(Problems(wrong)) }
 }
 
 impl App {

@@ -31,7 +31,7 @@ impl Images {
     pub fn forget(&self) {
         self.read.borrow_mut().clear();
     }
-    fn get(&self, name: &str) -> Option<Rc<Bitmap>> {
+    pub fn get(&self, name: &str) -> Option<Rc<Bitmap>> {
         let mut read = self.read.borrow_mut();
         read.entry(name.into()).or_insert_with(|| paint::picture(&self.folder.join(name))).clone()
     }

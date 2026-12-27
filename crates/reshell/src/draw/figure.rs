@@ -23,6 +23,12 @@ impl IGeometrySource2DInterop_Impl for Source_Impl {
 
 /// Lines from point to point, in physical pixels. A closed one can be filled.
 pub fn path(factory: &ID2D1Factory1, points: &[(f32, f32)], closed: bool) -> Result<CompositionPath> {
+    let source: IGeometrySource2D = Source(lines(factory, points, closed)?).into();
+    CompositionPath::Create(&source)
+}
+
+/// The same for Direct2D itself.
+pub fn lines(factory: &ID2D1Factory1, points: &[(f32, f32)], closed: bool) -> Result<ID2D1Geometry> {
     let at = |p: &(f32, f32)| Vector2 { X: p.0, Y: p.1 };
     unsafe {
         let g = factory.cast::<ID2D1Factory>()?.CreatePathGeometry()?;
@@ -34,7 +40,6 @@ pub fn path(factory: &ID2D1Factory1, points: &[(f32, f32)], closed: bool) -> Res
             s.EndFigure(if closed { D2D1_FIGURE_END_CLOSED } else { D2D1_FIGURE_END_OPEN });
         }
         s.Close()?;
-        let source: IGeometrySource2D = Source(g.cast()?).into();
-        CompositionPath::Create(&source)
+        g.cast()
     }
 }

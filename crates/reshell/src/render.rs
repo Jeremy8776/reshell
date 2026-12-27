@@ -1,0 +1,223 @@
+//! `--render`: a picture of a skin without showing it, such as for a list of skins or to compare two versions.
+//!
+//! Everything in it is made up: the time, the windows, the programs and the readings. So the same skin always gives
+//! the same picture, and nothing of the person's own gets into it.
+use crate::draw::Images;
+use crate::paint::Fonts;
+use crate::{flat, scripts, watch};
+use reshell_skin::*;
+use smooth_compose::Gfx;
+use std::path::Path;
+use windows::Win32::Graphics::Imaging::IWICBitmap;
+
+/// In pixels. Most screens have this shape, and at this size a skin is easy to compare with what it says.
+const SCREEN: (f32, f32) = (1920.0, 1080.0);
+
+struct Sample {
+    data: Data,
+    apps: Vec<App>,
+    programs: Vec<Program>,
+    tray: Vec<TrayIcon>,
+}
+
+impl Sample {
+    fn new() -> Sample {
+        let network = Network { name: "Home".into(), kind: "wifi" };
+        let data = Data {
+            cpu: Some(24),
+            memory: Some(Memory { used: 12 << 30, total: 32 << 30 }),
+            time: LocalTime {
+                year: 2026,
+                month: 6,
+                day: 18,
+                weekday: 4,
+                hour: 10,
+                minute: 24,
+                ..Default::default()
+            },
+            controls: Controls {
+                volume: Some(60),
+                muted: Some(false),
+                brightness: Some(80),
+                network: Some(network),
+                wifi: Some(true),
+                bluetooth: Some(false),
+            },
+        };
+        let apps = ["Letter to Ada", "Holiday pictures", "Music", "Weather"];
+        let programs = [
+            "Calculator",
+            "Calendar",
+            "Camera",
+            "Clock",
+            "Letters",
+            "Maps",
+            "Music",
+            "Notes",
+            "Paint",
+            "Pictures",
+            "Weather",
+        ];
+        let tray = ["Cloud", "Player", "Updates"];
+        // Each kind has numbers of its own.
+        let ids = |from: u64| from..;
+        Sample {
+            data,
+            apps: apps
+                .iter()
+                .zip(ids(1))
+                .map(|(t, id)| App { id, title: t.to_string(), minimised: id == 3, icon: Some(0) })
+                .collect(),
+            programs: programs
+                .iter()
+                .zip(ids(100))
+                .map(|(n, id)| Program {
+                    id,
+                    name: n.to_string(),
+                    icon: Some(0),
+                    recent: id < 104,
+                    pinned: (id >= 104).then_some(id as usize),
+                })
+                .collect(),
+            tray: tray
+                .iter()
+                .zip(ids(200))
+                .map(|(n, id)| TrayIcon { id, name: n.to_string(), tip: n.to_string(), icon: Some(0) })
+                .collect(),
+        }
+    }
+    fn world(&self) -> World<'_> {
+        World {
+            data: &self.data,
+            apps: &self.apps,
+            programs: &self.programs,
+            tray: &self.tray,
+            active: Some(1),
+        }
+    }
+    fn letter(&self, id: u64) -> char {
+        let name = match id {
+            200.. => self.tray.iter().find(|t| t.id == id).map(|t| &t.name),
+            100.. => self.programs.iter().find(|p| p.id == id).map(|p| &p.name),
+            _ => self.apps.iter().find(|a| a.id == id).map(|a| &a.title),
+        };
+        name.and_then(|n| n.chars().next()).unwrap_or('?')
+    }
+}
+
+/// `file` is the skin, `to` the picture. `open`: with all panels open, also those that a click opens.
+/// This thread needs a dispatcher queue and COM.
+pub fn render(file: &Path, to: &Path, open: bool) -> Result<(), String> {
+    if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+        return Err(format!("The picture is a .png file, and {} is not called that", to.display()));
+    }
+    let gfx = Gfx::new().map_err(|e| format!("Windows cannot paint: {e}"))?;
+    let made = picture(&gfx, file, open)?;
+    flat::save(&made, to).map_err(|e| format!("{} cannot be written: {e}", to.display()))
+}
+
+fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool) -> Result<IWICBitmap, String> {
+    let wrong = |p: &Problems| format!("{}\n{p}", file.display());
+    let mut live = LiveSkin::new(parse("").map_err(|e| e.to_string())?);
+    live.offer(watch::folder(file), &reshell_script::check);
+    if let Some(p) = live.problems() {
+        return Err(wrong(p));
+    }
+    let mut skin = live.skin().clone();
+    if open {
+        skin.panels.iter_mut().for_each(|p| p.open = true);
+    }
+    let sample = Sample::new();
+    let world = sample.world();
+    let session = scripts::run_once(&skin, live.scripts(), &world).map_err(|p| wrong(&p))?;
+    let fonts = Fonts(gfx);
+    let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
+    let mut scenes: Vec<Scene> = vec![];
+    for (panel, id) in seats(&skin, &session, &[Seat { id: 1, primary: true }]) {
+        scenes.push(stage.build(panel, Area { id, size: SCREEN }, &scenes));
+    }
+    // From back to front, as the windows of the panels lie.
+    scenes.sort_by_key(|s| match skin.panels[s.panel].layer {
+        Layer::Desktop => 0,
+        Layer::Normal => 1,
+        Layer::Top => 2,
+    });
+    let images = Images::new(file.parent().unwrap_or(Path::new("")).into());
+    flat::paint(gfx, &scenes, SCREEN, 1.0, &images, &|id| sample.letter(id))
+        .map_err(|e| format!("Windows cannot paint this skin: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn pixels(b: &IWICBitmap) -> Vec<u8> {
+        let mut px = vec![0u8; SCREEN.0 as usize * SCREEN.1 as usize * 4];
+        unsafe { b.CopyPixels(std::ptr::null(), SCREEN.0 as u32 * 4, &mut px).unwrap() };
+        px
+    }
+    /// How many pixels are not the same.
+    fn differ(a: &[u8], b: &[u8]) -> usize {
+        a.chunks(4).zip(b.chunks(4)).filter(|(a, b)| a != b).count()
+    }
+
+    #[test]
+    fn every_skin_gives_a_picture_without_a_window() {
+        let _queue = crate::ready().unwrap();
+        let gfx = Gfx::new().unwrap();
+        let skins = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins");
+        let empty = std::env::temp_dir().join(format!("reshell-render-{}", std::process::id()));
+        std::fs::create_dir_all(&empty).unwrap();
+        std::fs::write(empty.join("skin.toml"), "").unwrap();
+        let nothing = pixels(&picture(&gfx, &empty.join("skin.toml"), true).unwrap());
+        let mut seen = 0;
+        for skin in std::fs::read_dir(skins).unwrap().flatten() {
+            let file = skin.path().join("skin.toml");
+            let made = picture(&gfx, &file, true).unwrap_or_else(|e| panic!("{e}"));
+            assert!(differ(&pixels(&made), &nothing) > 1000, "{} is empty", file.display());
+            seen += 1;
+        }
+        assert!(seen > 5);
+
+        // The same skin always gives the same picture.
+        let starter = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skins/starter/skin.toml");
+        let to = empty.join("made.png");
+        render(&starter, &to, false).unwrap();
+        let made = pixels(&picture(&gfx, &starter, false).unwrap());
+        // Pictures are made smaller when they are read, so only the size is compared.
+        let read = crate::paint::picture(&to).unwrap();
+        assert_eq!((read.w, read.h), (1024, 576));
+        assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false).unwrap())), 0);
+        assert!(render(&starter, &empty.join("made.jpg"), false).is_err());
+        std::fs::remove_dir_all(empty).unwrap();
+    }
+
+    #[test]
+    fn a_picture_shows_boxes_turned_faded_and_cut_off() {
+        let _queue = crate::ready().unwrap();
+        let gfx = Gfx::new().unwrap();
+        let folder = std::env::temp_dir().join(format!("reshell-flat-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("skin.toml");
+        let panel = "[panel.a]\nplace='center'\nwidth=200\nheight=200\npadding=0\nradius=0\nborder_width=0\n\
+                     shadow=0\nbackdrop='none'\nbackground='#000000'\ncontent=['b']\n[part.b]\ntype='shape'\nalign='top'\n";
+        let at = |part: &str, x: usize, y: usize| {
+            std::fs::write(&file, format!("{panel}{part}")).unwrap();
+            let px = pixels(&picture(&gfx, &file, true).unwrap());
+            let i = (y * SCREEN.0 as usize + x) * 4;
+            [px[i + 2], px[i + 1], px[i]]
+        };
+        let red = "width=100\nheight=20\nbackground='#ff0000'\n";
+        let (x, y) = (960, 540);
+        assert_eq!(at("width=1\n", x, y), [0, 0, 0]);
+        let level = at(red, x - 45, y - 95);
+        let turned = at(&format!("{red}rotate=90\n"), x - 45, y - 95);
+        // Lying at the top; turned about its middle it stands upright, away from that point.
+        assert_eq!((level, turned), ([255, 0, 0], [0, 0, 0]));
+        assert_eq!(at(&format!("{red}rotate=90\n"), x, y - 60), [255, 0, 0]);
+        let half = at(&format!("{red}opacity=0.5\n"), x - 45, y - 95);
+        assert!((126..=129).contains(&half[0]) && half[1] == 0, "{half:?}");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}

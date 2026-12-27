@@ -10,10 +10,12 @@ mod bars;
 mod clicks;
 mod clipboard;
 mod controls;
+mod crash;
 mod desk;
 mod draw;
 mod edges;
 mod events;
+mod flat;
 mod hand;
 mod handover;
 mod icons;
@@ -28,6 +30,7 @@ mod paint;
 mod permit;
 mod programs;
 mod readings;
+mod render;
 mod screens;
 mod scripts;
 mod settings;
@@ -63,6 +66,7 @@ use windows::core::{BOOL, Owned};
 const BUILT_IN: &str = include_str!("../../../skins/starter/skin.toml");
 
 fn main() -> ExitCode {
+    crash::watch();
     let done = match args::parse(std::env::args().skip(1)) {
         Ok(Todo::Help) => {
             println!("{}", args::HELP);
@@ -72,6 +76,12 @@ fn main() -> ExitCode {
         Ok(Todo::GuardWaits) => takeover::guard_waits(),
         Ok(Todo::Restore) => takeover::restore().map(|_| println!("The Windows taskbar is back.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
+        Ok(Todo::Render { skin, to, open }) => args::find(&skin).and_then(|file| {
+            let _queue = ready().map_err(|e| e.to_string())?;
+            render::render(&file, &to, open)?;
+            println!("{}", std::path::absolute(&to).unwrap_or(to).display());
+            Ok(())
+        }),
         Ok(Todo::Show { skins, panel }) => which(&skins).and_then(|f| show(f, !skins.is_empty(), panel)),
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
     };
@@ -145,7 +155,10 @@ fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
     // Programs that a skin starts are not looked for in the folder Reshell was started from.
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let _ = home.map(std::env::set_current_dir);
-    run(files, fallback, panel).map_err(|e| format!("Reshell stopped: {e}"))
+    run(files, fallback, panel).map_err(|e| {
+        crash::stopped(e.code().0);
+        format!("Reshell stopped: {e}")
+    })
 }
 
 fn only_one() -> Result<Owned<HANDLE>, String> {
@@ -161,18 +174,21 @@ fn only_one() -> Result<Owned<HANDLE>, String> {
         .into())
 }
 
-fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
-    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
-    // Screen readers reach us through COM, on this thread.
-    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()? };
-    // The compositor needs this queue on its thread.
-    let _queue: DispatcherQueueController = unsafe {
+/// Get this thread ready for the compositor, which needs a queue, and for COM. Screen readers reach us through it.
+fn ready() -> windows::core::Result<DispatcherQueueController> {
+    unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
         CreateDispatcherQueueController(DispatcherQueueOptions {
             dwSize: size_of::<DispatcherQueueOptions>() as u32,
             threadType: DQTYPE_THREAD_CURRENT,
             apartmentType: DQTAT_COM_NONE,
-        })?
-    };
+        })
+    }
+}
+
+fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
+    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
+    let _queue = ready()?;
     let events = events::open();
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };

@@ -8,6 +8,9 @@ Reshell shows panels on the screen. A skin file decides what they are.
                             without a name, all that were on the last time
   reshell --panel [skins]   the same with the control panel open, also when Reshell is running already
   reshell --check [skin]    look for mistakes in a skin without showing it
+  reshell --render skin [file.png] [--open]
+                            paint a picture of a skin without showing it, with made-up windows and programs.
+                            --open: also the panels that a click opens
   reshell --restore         give the Windows taskbar back and stop hiding it
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
@@ -23,6 +26,11 @@ pub enum Todo {
         panel: bool,
     },
     Check(String),
+    Render {
+        skin: String,
+        to: PathBuf,
+        open: bool,
+    },
     Restore,
     /// Two that Reshell itself starts, never a person: the guard, and the step before it.
     Guard,
@@ -31,11 +39,13 @@ pub enum Todo {
 }
 
 pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
-    let (mut check, mut panel, mut skins) = (false, false, vec![]);
+    let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
     for a in args {
         match a.as_str() {
             "--check" => check = true,
             "--panel" => panel = true,
+            "--render" => render = true,
+            "--open" => open = true,
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
             "--guard" => return Ok(Todo::Guard),
@@ -43,6 +53,18 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),
             _ => skins.push(a),
         }
+    }
+    if open && !render {
+        return Err("--open belongs to --render".into());
+    }
+    if render {
+        let to = match &skins[..] {
+            [one] => Path::new(one).file_name().map(|n| format!("{}.png", n.to_string_lossy()).into()),
+            [_, file] => Some(file.into()),
+            _ => None,
+        };
+        let to = to.filter(|_| !check && !panel).ok_or("--render wants a skin, and the name of a picture")?;
+        return Ok(Todo::Render { skin: skins.swap_remove(0), to, open });
     }
     if !check {
         return Ok(Todo::Show { skins, panel });
@@ -94,6 +116,10 @@ mod tests {
         assert_eq!(p("mine"), show(&["mine"], false));
         assert_eq!(p("dock --panel notes"), show(&["dock", "notes"], true));
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
+        let render = |to: &str, open| Ok(Todo::Render { skin: "a/dock".into(), to: to.into(), open });
+        assert_eq!(p("--render a/dock"), render("dock.png", false));
+        assert_eq!(p("--render a/dock b/c.png --open"), render("b/c.png", true));
+        assert!(p("--render").is_err() && p("--render a b c").is_err() && p("dock --open").is_err());
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());
