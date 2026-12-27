@@ -82,7 +82,9 @@ fn main() -> ExitCode {
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
         Ok(Todo::Render { skin, to, open }) => args::find(&skin).and_then(|file| {
             let _queue = ready().map_err(|e| e.to_string())?;
-            render::render(&file, &to, open)?;
+            for text in render::render(&file, &to, open)? {
+                println!("Does not fit: {text}");
+            }
             println!("{}", std::path::absolute(&to).unwrap_or(to).display());
             Ok(())
         }),

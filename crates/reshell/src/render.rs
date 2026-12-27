@@ -3,7 +3,7 @@
 //! Everything in it is made up: the time, the windows, the programs and the readings. So the same skin always gives
 //! the same picture, and nothing of the person's own gets into it.
 use crate::draw::Images;
-use crate::paint::Fonts;
+use crate::paint::{Fonts, painter};
 use crate::{flat, scripts, watch};
 use reshell_skin::*;
 use smooth_compose::Gfx;
@@ -107,14 +107,17 @@ impl Sample {
 }
 
 /// `file` is the skin, `to` the picture. `open`: with all panels open, also those that a click opens.
-/// This thread needs a dispatcher queue and COM.
-pub fn render(file: &Path, to: &Path, open: bool) -> Result<(), String> {
+/// Gives the texts that did not fit. This thread needs a dispatcher queue and COM.
+pub fn render(file: &Path, to: &Path, open: bool) -> Result<Vec<String>, String> {
     if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         return Err(format!("The picture is a .png file, and {} is not called that", to.display()));
     }
-    let gfx = Gfx::new().map_err(|e| format!("Windows cannot paint: {e}"))?;
+    let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
+    // From here on they are collected.
+    gfx.shared.cut();
     let made = picture(&gfx, file, open)?;
-    flat::save(&made, to).map_err(|e| format!("{} cannot be written: {e}", to.display()))
+    flat::save(&made, to).map_err(|e| format!("{} cannot be written: {e}", to.display()))?;
+    Ok(gfx.shared.cut())
 }
 
 fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool) -> Result<IWICBitmap, String> {
@@ -192,6 +195,39 @@ mod tests {
         assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false).unwrap())), 0);
         assert!(render(&starter, &empty.join("made.jpg"), false).is_err());
         std::fs::remove_dir_all(empty).unwrap();
+    }
+
+    #[test]
+    fn it_says_which_texts_do_not_fit() {
+        let _queue = crate::ready().unwrap();
+        let folder = std::env::temp_dir().join(format!("reshell-cut-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let skin = "[panel.a]\ncontent=['b','c']\n[part.b]\ntext='Much too long for this'\nwidth=40\nwrap=false\n\
+                    [part.c]\ntext='Short'\n";
+        std::fs::write(folder.join("skin.toml"), skin).unwrap();
+        let cut = render(&folder.join("skin.toml"), &folder.join("a.png"), false).unwrap();
+        assert_eq!(cut, ["Much too long for this"]);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_sign_looks_as_in_the_language_of_the_person() {
+        let _queue = crate::ready().unwrap();
+        let gfx = Gfx::new().unwrap();
+        // Both come with Windows, but not with every Windows.
+        if !["Yu Gothic UI", "Microsoft YaHei UI"].iter().all(|f| gfx.shared.has_family(f)) {
+            return;
+        }
+        let folder = std::env::temp_dir().join(format!("reshell-sign-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("skin.toml");
+        std::fs::write(&file, "[panel.a]\ncontent=['b']\n[part.b]\ntext='\u{76f4}'\ntext_size=60\n").unwrap();
+        let made = |tag| {
+            gfx.shared.set_locale(tag);
+            pixels(&picture(&gfx, &file, false).unwrap())
+        };
+        assert!(differ(&made("ja-JP"), &made("zh-CN")) > 100);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

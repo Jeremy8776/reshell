@@ -148,7 +148,7 @@ impl App {
             pile: false,
             fallback,
             font: String::new(),
-            gfx: Gfx::new()?,
+            gfx: crate::paint::painter()?,
             tray: Tray::new(&control),
             control,
             takeover,

@@ -8,10 +8,24 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 use windows::Win32::Foundation::GENERIC_READ;
+use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::System::SystemServices::LOCALE_NAME_MAX_LENGTH;
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::HSTRING;
+
+/// What can paint, in the language of the person. That decides which typeface stands in for signs that the chosen one
+/// does not have: the same sign looks different in Chinese, Japanese and Korean.
+pub fn painter() -> windows::core::Result<Rc<Gfx>> {
+    let gfx = Gfx::new()?;
+    let mut name = [0u16; LOCALE_NAME_MAX_LENGTH as usize];
+    let n = unsafe { GetUserDefaultLocaleName(&mut name) };
+    if n > 1 {
+        gfx.shared.set_locale(&String::from_utf16_lossy(&name[..n as usize - 1]));
+    }
+    Ok(gfx)
+}
 
 /// The newest icon of each window, with its version.
 pub type Pictures = HashMap<u64, (u32, Rc<Bitmap>)>;
