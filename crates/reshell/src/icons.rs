@@ -78,7 +78,7 @@ fn packaged(h: HWND) -> Option<Image> {
 }
 
 /// The picture of something in the list of all programs.
-fn installed(id: &str) -> Option<Image> {
+pub fn installed(id: &str) -> Option<Image> {
     let item: IShellItemImageFactory =
         unsafe { SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(id)) }
             .ok()?;

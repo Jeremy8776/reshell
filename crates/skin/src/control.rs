@@ -1,4 +1,4 @@
-//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing and power, and which pages of
+//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
 use crate::feed::FOLDERS;
@@ -15,11 +15,13 @@ pub enum Control {
     Settings,
     Power,
     Media,
+    /// Dismissing them.
+    Notifications,
 }
 
 impl Control {
     /// As written after `control =`.
-    pub const ALL: [(&str, Control); 7] = [
+    pub const ALL: [(&str, Control); 8] = [
         ("volume", Control::Volume),
         ("brightness", Control::Brightness),
         ("wifi", Control::Wifi),
@@ -27,6 +29,7 @@ impl Control {
         ("settings", Control::Settings),
         ("power", Control::Power),
         ("media", Control::Media),
+        ("notifications", Control::Notifications),
     ];
     pub fn name(self) -> &'static str {
         Control::ALL.iter().find(|c| c.1 == self).map_or("", |c| c.0)
@@ -41,6 +44,7 @@ impl Control {
             Control::Settings => "open pages of Windows Settings",
             Control::Power => "lock, sleep, sign out, restart and shut down, each time after a question",
             Control::Media => "play, pause and skip what is playing",
+            Control::Notifications => "dismiss your notifications",
         }
     }
 }
@@ -57,11 +61,18 @@ pub struct Asks {
     pub tray: bool,
     /// The folders whose names it shows, as the skin writes them.
     pub folders: Vec<String>,
+    /// The notifications of Windows, with all they say.
+    pub notifications: bool,
 }
 
 impl Asks {
     pub fn nothing(&self) -> bool {
         *self == Asks::default()
+    }
+    /// Whether this is on the list, or belongs to something that is.
+    pub fn cover(&self, o: Order) -> bool {
+        // Whoever may see notifications can lead to the page where Windows lets programs see them.
+        self.controls.contains(&o.control()) || self.notifications && o == Order::Page(NOTICE_ACCESS)
     }
     /// One line for each thing, in plain words.
     pub fn lines(&self) -> Vec<String> {
@@ -75,7 +86,17 @@ impl Asks {
                 "see the names of the files in {whose} and in all folders inside it, and open those you click"
             )
         });
-        controls.chain(folders).chain(self.programs.iter().map(|p| format!("start {p}"))).collect()
+        let notices = self.notifications.then(|| {
+            "see your notifications with all they say, such as private messages and login codes, \
+             and open the program of one you click"
+                .to_string()
+        });
+        notices
+            .into_iter()
+            .chain(controls)
+            .chain(folders)
+            .chain(self.programs.iter().map(|p| format!("start {p}")))
+            .collect()
     }
 }
 
@@ -145,8 +166,11 @@ impl Level {
     }
 }
 
+/// Where Windows says whether programs may see notifications.
+const NOTICE_ACCESS: &str = "ms-settings:privacy-notifications";
+
 /// Pages of Windows Settings, by the name a skin uses. Nothing outside this list can be opened.
-pub const PAGES: [(&str, &str); 8] = [
+pub const PAGES: [(&str, &str); 9] = [
     ("home", "ms-settings:"),
     ("network", "ms-settings:network-status"),
     ("wifi", "ms-settings:network-wifi"),
@@ -155,6 +179,7 @@ pub const PAGES: [(&str, &str); 8] = [
     ("display", "ms-settings:display"),
     ("power", "ms-settings:powersleep"),
     ("notifications", "ms-settings:notifications"),
+    ("notification_access", NOTICE_ACCESS),
 ];
 
 /// Ways to leave the computer. Reshell asks before each of them, every time.

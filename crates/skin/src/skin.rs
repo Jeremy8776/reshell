@@ -252,12 +252,16 @@ pub enum Action {
     PressItem(Press),
     /// Pin it, or take it off again.
     PinItem,
-    /// Open the file or folder of the list entry, as Explorer would.
+    /// Open the file or folder of the list entry, as Explorer would, or the program that sent the notification.
     OpenItem,
     /// Go into the folder of the list entry. Opens what is none.
     EnterItem,
     /// Out of the folder that this source shows in the panel.
     Up(String),
+    /// Take the notification of the list entry out of Windows' notification centre.
+    DismissItem,
+    /// And all that this source has.
+    DismissAll(String),
     /// Open Windows' own Start menu.
     WindowsStart,
     ShowDesktop,

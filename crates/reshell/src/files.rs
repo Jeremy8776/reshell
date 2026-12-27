@@ -16,7 +16,7 @@ use std::hash::{BuildHasher, Hash, RandomState};
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 
-/// Tells files and their pictures from windows, programs, the icons beside the clock and covers.
+/// Tells files, notifications and their pictures from windows, programs, the icons beside the clock and covers.
 pub const FILE: u64 = 1 << 60;
 
 pub fn is_file(id: u64) -> bool {
@@ -34,7 +34,7 @@ pub struct Files {
     opened: Option<(u64, Instant)>,
 }
 
-/// What Reshell knows about a file and the skin does not.
+/// What Reshell knows about a file or a notification and the skin does not.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Card {
     pub id: u64,
@@ -42,19 +42,21 @@ pub struct Card {
     pub folder: bool,
     /// The number of its picture. Files of one kind share theirs.
     pub picture: u64,
-    whose: Whose,
+    pub whose: Whose,
+    /// What Windows calls it, when it is a notification.
+    pub notice: Option<u32>,
 }
 
-/// What a skin gets to see of a folder: the values, the entries, and what each of them stands for.
+/// What a skin gets to see of a folder or of the notifications: the values, the entries, and what each of them stands for.
 pub type Seen = (Record, Vec<Record>, Vec<Card>);
 
 impl Files {
-    fn number(&self, of: impl Hash) -> u64 {
+    pub fn number(&self, of: impl Hash) -> u64 {
         self.random.hash_one(of) >> 4 | FILE
     }
 
     /// Whether this is the second half of a double click, which would open it twice.
-    fn again(&mut self, id: u64, now: Instant) -> bool {
+    pub fn again(&mut self, id: u64, now: Instant) -> bool {
         let within = Duration::from_millis(unsafe { GetDoubleClickTime() }.into());
         let last = self.opened.replace((id, now));
         last.is_some_and(|(l, t)| l == id && now.duration_since(t) < within)
@@ -78,7 +80,7 @@ impl Files {
             Whose::Ending(i.ending.clone())
         };
         let id = self.number((&l.root, &l.inside, &i.file));
-        Card { id, file: i.file.clone(), folder, picture: self.number(&whose), whose }
+        Card { id, file: i.file.clone(), folder, picture: self.number(&whose), whose, notice: None }
     }
 
     pub fn seen(&self, l: &Look, got: Listing) -> Seen {
@@ -117,24 +119,25 @@ impl Desk {
     pub fn answered(&mut self, allowed: Option<bool>) {
         self.vain = false;
         if allowed != Some(true) {
-            let folders = self.live.skin().feeds.iter().filter(|f| matches!(f.from, Origin::Folder { .. }));
+            let private = self.live.skin().feeds.iter().filter(|f| f.from.private());
             // What it was told stays with it only as long as it may know.
-            folders.for_each(|f| self.session.forget(&f.name));
+            private.for_each(|f| self.session.forget(&f.name));
         }
         if std::mem::replace(&mut self.leave, allowed) != allowed {
             self.changed |= self.shown;
         }
     }
-    /// Whether to ask the person about its folders without a click.
+    /// Whether to ask the person about its folders or notifications without a click.
     fn asks_by_itself(&self) -> bool {
-        self.leave.is_none() && !self.vain && !self.live.skin().asks.folders.is_empty()
+        let asks = &self.live.skin().asks;
+        self.leave.is_none() && !self.vain && (!asks.folders.is_empty() || asks.notifications)
     }
 }
 
 impl App {
-    /// A skin that shows files asks for the leave of the person as soon as it is there. Everything else that it wants to
+    /// A skin that shows files or notifications asks for the leave of the person as soon as it is there. Everything else that it wants to
     /// do waits for a click.
-    pub fn ask_about_folders(&mut self) {
+    pub fn ask_by_itself(&mut self) {
         if self.desk.asks_by_itself() && self.desk.visible() {
             self.allowed();
         }
@@ -241,7 +244,15 @@ mod tests {
 
     #[test]
     fn a_skin_forgets_names_that_it_may_not_know_any_more() {
-        let src = "[permissions]\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'";
+        for src in [
+            "[permissions]\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'",
+            "[permissions]\nnotifications=true\n[data.d]\nfrom='notifications'",
+        ] {
+            forgets(src);
+        }
+    }
+
+    fn forgets(src: &str) {
         let mut d = Desk::new(PathBuf::new(), reshell_skin::parse(src).unwrap(), 1);
         assert!(d.asks_by_itself());
         // An answer that cannot be read is no reason to ask again and again.

@@ -8,7 +8,8 @@ use crate::paint;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use reshell_skin::{Feed, FileSort, Origin, Skin};
 use reshell_sources::{
-    Answer, Button, Counter, Counters, Folders, Join, Listing, Look, Media, Playing, Reading, Sort,
+    Answer, Button, Counter, Counters, Folders, Join, Listing, Look, Media, Noticed, Notices, Playing,
+    Reading, Sort,
 };
 use smooth_compose::Bitmap;
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +26,7 @@ pub enum About {
     Media,
     /// With the way into it.
     Folder(Look),
+    Notices,
 }
 
 /// Something new from one of them.
@@ -34,6 +36,7 @@ pub enum News {
     /// With the pictures that nobody had before.
     Media(Answer<(Playing, Vec<(u64, Image)>)>),
     Folder(Look, Answer<Listing>),
+    Notices(Answer<Noticed>),
 }
 
 /// What all skins together want to have read.
@@ -43,12 +46,14 @@ struct Wanted {
     /// Whether somebody shows how far the song is.
     media: Option<bool>,
     folders: BTreeSet<Look>,
+    notices: bool,
 }
 
 pub struct Sources {
     counters: Counters,
     media: Media,
     folders: Folders,
+    notices: Notices,
     wanted: Wanted,
     said: BTreeMap<About, Said>,
 }
@@ -67,12 +72,16 @@ impl Default for Sources {
             post(Event::Source(Box::new(News::Media(a.map(with)))));
         });
         let folders = Folders::new(|(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
-        Sources { counters, media, folders, wanted: Wanted::default(), said: BTreeMap::new() }
+        let notices = Notices::new(|a| post(Event::Source(Box::new(News::Notices(a)))));
+        Sources { counters, media, folders, notices, wanted: Wanted::default(), said: BTreeMap::new() }
     }
 }
 
 impl Sources {
-    /// All files that are known.
+    pub fn dismiss(&mut self, all: Vec<u32>) {
+        self.notices.dismiss(all);
+    }
+    /// All files and notifications that are known.
     pub fn cards(&self) -> impl Iterator<Item = &Card> {
         self.said.values().flat_map(|s| &s.cards)
     }
@@ -82,6 +91,7 @@ impl Sources {
 fn about(f: &Feed, inside: &[String]) -> About {
     match &f.from {
         Origin::Media => About::Media,
+        Origin::Notices => About::Notices,
         Origin::Folder { folder, sort, only } => About::Folder(Look {
             root: folder.clone(),
             inside: inside.into(),
@@ -108,6 +118,7 @@ fn about(f: &Feed, inside: &[String]) -> About {
 pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
         Origin::Media => "what is playing, when it changes".to_string(),
+        Origin::Notices => "the notifications of Windows, looked for every 3 s".to_string(),
         Origin::Folder { folder, .. } => format!("the names in the folder {folder}, when they change"),
         Origin::Counter { path, every, .. } if f.from.lists() => {
             format!("the counters {path}, as a list every {every} s")
@@ -124,7 +135,7 @@ pub struct Shows {
     pub feed: usize,
     /// Whether they show how far the song is.
     pub position: bool,
-    /// Where they are in the folder, each place once. Empty for other sources.
+    /// Where they are in the folder, each place once. Notifications have the first place only. Empty for other sources.
     pub places: Vec<Vec<String>>,
 }
 
@@ -132,7 +143,7 @@ pub struct Shows {
 fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a [Shows])>) -> Wanted {
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
-    let mut folders = BTreeSet::new();
+    let (mut folders, mut notices) = (BTreeSet::new(), false);
     for (skin, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
             match (about(feed, &[]), &feed.from) {
@@ -143,12 +154,13 @@ fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a [Shows])>) -> Wanted {
                 (About::Folder(l), _) => {
                     folders.extend(s.places.iter().map(|p| Look { inside: p.clone(), ..l.clone() }));
                 }
+                (About::Notices, _) => notices = true,
                 _ => media = Some(s.position || media == Some(true)),
             }
         }
     }
     let every = |(c, s)| (c, Duration::from_secs_f32(s));
-    Wanted { counters: counters.into_iter().map(every).collect(), media, folders }
+    Wanted { counters: counters.into_iter().map(every).collect(), media, folders, notices }
 }
 
 impl Desk {
@@ -164,7 +176,7 @@ impl Desk {
         let shown = |s: reshell_skin::Shown| {
             let feed = skin.feeds.iter().position(|o| o.name == s.feed.name)?;
             let mut places = vec![];
-            if matches!(s.feed.from, Origin::Folder { .. }) {
+            if s.feed.from.private() {
                 // Without the leave of the person nothing is read.
                 if self.leave != Some(true) {
                     return None;
@@ -197,19 +209,19 @@ impl Desk {
     ) {
         for (i, feed) in self.live.skin().feeds.iter().enumerate() {
             let shown = self.feeding.iter().find(|f| f.feed == i);
-            let folder = matches!(feed.from, Origin::Folder { .. });
-            if folder && self.leave != Some(true) {
-                // Another skin may have been allowed to see the same folder.
+            let private = feed.from.private();
+            if private && self.leave != Some(true) {
+                // Another skin may have been allowed to see the same.
                 continue;
             }
             let top = [vec![]];
-            for place in shown.filter(|_| folder).map_or(&top[..], |s| &s.places) {
+            for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
                 let about = about(feed, place);
                 if only.is_some_and(|o| *o != about) {
                     continue;
                 }
                 let Some(s) = said.get_mut(&about) else { continue };
-                let new = match folder {
+                let new = match private {
                     true => s.told_files(place, icon),
                     false => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
@@ -247,6 +259,11 @@ impl App {
                 _ => true,
             });
         }
+        if now.notices != s.wanted.notices {
+            s.notices.watch(now.notices);
+            // What they said is not kept for later.
+            s.said.remove(&About::Notices);
+        }
         s.wanted = now;
     }
 
@@ -271,8 +288,10 @@ impl App {
                 let seen = a.map(|a| self.files.seen(&l, a));
                 (About::Folder(l), seen)
             }
+            News::Notices(_) if !self.hub.sources.wanted.notices => return,
+            News::Notices(a) => (About::Notices, a.map(|a| self.files.noticed(a))),
         };
-        let files = matches!(about, About::Folder(_));
+        let files = matches!(about, About::Folder(_) | About::Notices);
         let said = self.hub.sources.said.entry(about.clone()).or_default();
         let failed = said.failed.clone();
         said.news(got);
@@ -357,6 +376,17 @@ mod tests {
         let ways: Vec<_> = got.iter().map(|l| (&l.root[..], l.inside.clone())).collect();
         assert_eq!(ways, [("Desktop", vec![]), ("Desktop", inside)]);
         assert_eq!(explained(&skin.feeds[0]), "data.desk: the names in the folder Desktop, when they change");
+    }
+
+    #[test]
+    fn notifications_are_looked_for_only_when_shown() {
+        let src = "[permissions]\nnotifications=true\n[data.n]\nfrom='notifications'";
+        let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
+        let shows = [Shows { feed: 0, position: false, places: vec![vec![]] }];
+        let of = |s: &[Shows]| wanted([(&skin, s)].into_iter());
+        assert_eq!(of(&[]), Wanted::default());
+        assert_eq!(of(&shows), Wanted { notices: true, ..Default::default() });
+        assert_eq!(explained(&skin.feeds[0]), "data.n: the notifications of Windows, looked for every 3 s");
     }
 
     #[test]

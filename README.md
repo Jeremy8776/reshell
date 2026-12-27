@@ -68,7 +68,7 @@ To quit, use the control panel or right-click that icon.
 </table>
 
 There are also `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
-and `stack`, a dock with your newest downloads.
+`stack`, a dock with your newest downloads, and `notices` with your notifications.
 
 ## Make it yours
 
@@ -137,6 +137,7 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
 | **Skins** | A skin cannot hide the taskbar or take the Windows key. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click, but not move, rename or delete one. Files that are only online stay online until you open one |
+| **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
 | **Your data** | There is no telemetry, and Reshell has no code that goes online |
@@ -152,7 +153,7 @@ Reshell is not signed yet, so Windows or a virus scanner may warn about it.
 | [Scripts](docs/SCRIPTS.md) | What a script can do and what it cannot |
 | [Hiding the taskbar](docs/TASKBAR-RECOVERY.md) | The design, every way to get it back, and the tests |
 | [Decisions](docs/DECISIONS.md) | Technical choices, measurements and limits |
-| [Brief](BRIEF.md) | The goal, and what comes next: notifications, then windows, files and themes |
+| [Brief](BRIEF.md) | The goal, and what comes next: windows, files and themes |
 
 <details>
 <summary><b>Why Rust and no browser engine</b></summary>

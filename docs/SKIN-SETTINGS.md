@@ -24,6 +24,7 @@ What each one shows:
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
+| [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [tuck](../skins/tuck/skin.toml) | A bar on every screen that hides itself, with the windows of that screen, the keyboard language and a button for the desktop |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
@@ -88,7 +89,7 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
 
@@ -426,9 +427,11 @@ An action is one of these. A list of them is done one after the other.
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
-| `"open item"` | Opens the file or folder of this list entry, as Explorer would. Only in `on.click`. |
+| `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
+| `"dismiss item"` | Dismisses the notification of this list entry. Only in `on.click` and `on.right_click`. |
+| `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. Only in `on.click` and `on.right_click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
@@ -466,9 +469,10 @@ when."not wifi" = { opacity = 0.5 }
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
-| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, and `home` for its first page |
+| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, and `home` for its first page |
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 | `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
+| `"notifications"` | `"dismiss item"` and `"dismiss news"`, for your [notifications](#notifications-from--notifications) |
 
 - Showing a value needs no permission.
 - Before each `power` action Reshell asks the person, in its own window and words. No skin can leave that out.
@@ -547,6 +551,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "media" | What is playing | When it changes |
 | "counter" | A performance counter of Windows: graphics card, disks, network traffic | `every` so many seconds, 1 to 3600. Default 2 |
 | "folder" | The names in a folder, never what is in the files | When it changes |
+| "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -656,8 +661,71 @@ text = "{item.name}"
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`.
 
+### Notifications: `from = "notifications"`
+
+This shows them, the newest first. A click opens the program, a right click dismisses:
+
+```toml
+[permissions]
+notifications = true
+control = ["notifications"]     # only for dismissing
+
+[data.news]
+from = "notifications"
+
+[panel.news]
+content = ["count", "list"]
+
+[part.count]
+text = "{data.news.count} notifications"
+
+[part.list]
+type = "list"
+of = "data.news"
+each = "one"
+
+[part.one]
+type = "row"
+content = ["icon", "words"]
+on.click = "open item"
+on.right_click = "dismiss item"
+
+[part.icon]
+type = "icon"
+of = "item"
+
+[part.words]
+text = "{item.time:HH:mm} {item.title}: {item.text}"
+```
+
+| Value | Meaning |
+|---|---|
+| `data.news.count` | How many there are |
+| `data.news.fresh` | True for about six seconds after a new one came while the source was shown |
+
+| An entry has | |
+|---|---|
+| `item.app` | The name of the program that sent it. A dash when Windows does not know it |
+| `item.title` | Its first line |
+| `item.text` | The other lines, up to 1,000 characters |
+| `item.time` | When it came, for codes such as `{item.time:d MMM HH:mm}` |
+
+- **Reshell asks you first**, once for the skin, and says that private messages and login codes are among them. Until you have said yes, the
+  source stays `waiting`.
+- What they say is never saved, never in a message or `crash.txt`, and never in a picture of a skin. Reshell forgets it when no panel shows it.
+- `"open item"` opens the program and not the message in it, because Windows has no way to do that from outside. The notification stays. For both write
+  `on.click = ["open item", "dismiss item"]`. When Windows does not know the program, nothing opens.
+- Dismissing takes it out of Windows' own notification centre too, and it cannot be brought back. `"dismiss news"` takes only those that the
+  panel has been told of, not one that came a moment later.
+- Windows can switch this off for all programs. Then the source has `failed`. `"settings notification_access"` opens the right page of Windows Settings.
+  It needs no more than `notifications = true`. Reshell never changes that setting itself.
+- A new one shows up within three seconds. A counter on a bar that is always there means looking all the time, which costs about 1.4% of one processor
+  core. A panel that you open costs nothing while it is closed.
+- For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
+  until you switch them off in Windows.
+
 ## What a skin cannot do
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot move, rename or delete them either. Without your permission it cannot see
-their names, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+their names, see your notifications, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

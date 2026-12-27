@@ -65,7 +65,7 @@ acceptance list below. **4. Control panel, quick settings, launcher, skin editor
 
 Next:
 
-5. **Tray and notifications.** The tray icons are done (26/12/2026). After this, daily use without the Windows taskbar is possible.
+5. **Tray and notifications.** Done: the tray icons (26/12/2026) and the notifications (27/12/2026). Daily use without the Windows taskbar is possible.
 6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview.
 7. **Files and menus.** Our own file manager and the menus in it and on the desktop.
 8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
@@ -99,7 +99,8 @@ Gone through point by point on 26/12/2026: every point holds. What only Jeremy c
   and how pleasant they are for Jeremy. Try them on one real panel before choosing.
 - **Tray icons** (step 5). There is no official way to read another program's icons. Decided on 26/12/2026:
   see `docs/DECISIONS.md`.
-- **Notifications** (step 5). Windows' interface for reading them may need a packaged and signed program.
+- **Notifications** (step 5). Found out on 27/12/2026: a program without package and signature can read and dismiss them, but is
+  not told when one comes. See `docs/DECISIONS.md`.
 - **Keys** (steps 4 and 6). Ordinary shortcuts can be registered without a hook. The Windows key and Alt+Tab
   cannot. The Windows key has a hook since 26/12/2026, off by default, as a setting of the program. It is the only one:
   see `docs/TASKBAR-RECOVERY.md`. Alt+Tab is open.

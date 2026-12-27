@@ -1,4 +1,4 @@
-//! What the entries of lists stand for: open windows, installed programs, icons beside the clock, files, and entries
+//! What the entries of lists stand for: open windows, installed programs, icons beside the clock, files, notifications, and entries
 //! of the skin's own.
 use crate::skin::Which;
 use crate::value::{Record, Val};
@@ -58,15 +58,16 @@ pub struct TrayIcon {
     pub icon: Option<u32>,
 }
 
-/// What a skin does not see of a file or folder in a list.
+/// What a skin does not see of a file, a folder or a notification in a list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileMark {
     /// Never the same as the one of a window, an installed program or an icon beside the clock.
     pub id: u64,
-    /// As it is called on the disk.
+    /// As it is called on the disk. Empty for a notification.
     pub file: String,
     pub folder: bool,
-    /// The number of its picture, and which version of it. `None` while there is none yet.
+    /// The number of its picture, and which version of it. `None` while there is none yet. A notification has the
+    /// one of its program.
     pub icon: Option<(u64, u32)>,
 }
 
@@ -120,7 +121,8 @@ impl<'a> Entry<'a> {
             Entry::Program(p) => Some(Thing::plain(p.id, &p.name, p.icon)),
             Entry::Tray(t) => Some(Thing::plain(t.id, &t.name, t.icon)),
             Entry::File(r, f) => {
-                let name = r.get("name").map_or("", |n| if let Val::Text(t) = n { t } else { "" });
+                let name = r.get("name").or_else(|| r.get("app"));
+                let name = name.map_or("", |n| if let Val::Text(t) = n { t } else { "" });
                 Some(Thing { icon: f.icon, ..Thing::plain(f.id, name, None) })
             }
             Entry::Own(_) => None,

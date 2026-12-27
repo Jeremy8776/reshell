@@ -318,7 +318,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     format!("\"{p}\" needs permission: add programs = [\"{p}\"] under [permissions]"),
                 );
             }
-            Action::Control(o) => controls(rd, skin, *at, o.control()),
+            Action::Control(o) if !skin.asks.cover(*o) => controls(rd, skin, *at, o.control()),
             Action::StartItem | Action::PinItem => {
                 let word = if *a == Action::PinItem { "pin" } else { "start" };
                 if !programs {
@@ -334,7 +334,11 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::PressItem(_) if !skin.asks.tray => {
                 rd.report(*at, "\"press item\" needs permission: add tray = true under [permissions]");
             }
-            Action::OpenItem | Action::EnterItem | Action::Up(_) => read_feed::file_action(rd, skin, *at, a),
+            Action::OpenItem | Action::EnterItem | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
+            Action::DismissItem | Action::DismissAll(_) => {
+                read_feed::entry_action(rd, skin, *at, a);
+                controls(rd, skin, *at, Control::Notifications);
+            }
             Action::SwitchItem if !windows => {
                 rd.report(*at, "\"switch item\" only works in a list of \"apps\"");
             }

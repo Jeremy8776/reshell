@@ -237,7 +237,7 @@ fn item(r: Raw) -> Item {
     }
 }
 
-fn local(time: i64) -> Option<String> {
+pub fn local(time: i64) -> Option<String> {
     let t = FILETIME { dwLowDateTime: time as u32, dwHighDateTime: (time >> 32) as u32 };
     let (mut utc, mut s) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     unsafe {

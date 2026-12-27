@@ -1,4 +1,4 @@
-//! The real Windows answers. What is playing is never written anywhere: only whether something came.
+//! The real Windows answers. What is playing and what notifications say is never written anywhere: only whether something came.
 use reshell_sources::*;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
@@ -64,4 +64,20 @@ fn windows_says_what_is_playing() {
         assert!(current.is_none_or(|c| c < players));
     }
     m.watch(None);
+}
+
+#[test]
+fn windows_says_which_notifications_there_are() {
+    let (tx, news) = channel();
+    let mut n = Notices::new(move |a: Answer<Noticed>| {
+        let _ = tx.send(a.map(|a| (a.fresh, a.all.iter().all(|n| n.time.len() == 19))));
+    });
+    n.watch(false);
+    n.watch(true);
+    // Without access, or on a server, there is an error to tell.
+    match news.recv_timeout(LONGEST).expect("an answer") {
+        Ok(got) => assert_eq!(got, (false, true)),
+        Err(e) => assert!(e.starts_with("Windows does not"), "{e}"),
+    }
+    n.watch(false);
 }

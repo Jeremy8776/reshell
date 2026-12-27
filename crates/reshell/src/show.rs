@@ -40,7 +40,7 @@ impl App {
         self.refresh_panel()?;
         self.pile_up();
         self.at_skins(|a| {
-            a.ask_about_folders();
+            a.ask_by_itself();
             Ok(())
         })?;
         // With an answer there is more to read.

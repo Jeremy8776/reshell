@@ -41,13 +41,20 @@ fn one(s: &Section) -> Option<Origin> {
         Counter,
         Media,
         Folder,
+        Notices,
     }
     if !s.has("from") {
-        s.rd.report(s.at, "a source needs from = \"counter\", \"media\" or \"folder\"");
+        s.rd.report(s.at, "a source needs from = \"counter\", \"media\", \"folder\" or \"notifications\"");
     }
-    let all = [("counter", From::Counter), ("media", From::Media), ("folder", From::Folder)];
+    let all = [
+        ("counter", From::Counter),
+        ("media", From::Media),
+        ("folder", From::Folder),
+        ("notifications", From::Notices),
+    ];
     Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
+        From::Notices => Origin::Notices,
         From::Folder => {
             let sort = s.choice("sort", &FileSort::ALL).unwrap_or(FileSort::Name);
             let only = endings(s);
@@ -158,19 +165,36 @@ fn counter(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `"open item"`, `"enter item"` and `"up name"`.
-pub fn file_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
+/// Those of files and notifications: `"open item"`, `"enter item"`, `"up name"`, `"dismiss item"` and `"dismiss name"`.
+pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
-    let listed = |p: &Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if folder(n));
+    let notices = |n: &str| skin.feed(n).is_some_and(|f| f.from == Origin::Notices);
+    let listed = |fits: &dyn Fn(&str) -> bool| {
+        let one = |p: &Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n));
+        skin.parts.iter().any(one)
+    };
     match a {
         Action::Up(n) if !folder(n) => {
             let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| folder(n));
             let hint = did_you_mean(n, all);
             rd.report(at, format!("\"up {n}\" needs a source called \"{n}\" with from = \"folder\"{hint}"));
         }
-        Action::OpenItem | Action::EnterItem if !skin.parts.iter().any(listed) => {
-            let word = if *a == Action::OpenItem { "open" } else { "enter" };
-            rd.report(at, format!("\"{word} item\" only works in a list of a source with from = \"folder\""));
+        Action::OpenItem if !listed(&|n| folder(n) || notices(n)) => {
+            let what = "only works in a list of a source with from = \"folder\" or \"notifications\"";
+            rd.report(at, format!("\"open item\" {what}"));
+        }
+        Action::EnterItem if !listed(&folder) => {
+            rd.report(at, "\"enter item\" only works in a list of a source with from = \"folder\"");
+        }
+        Action::DismissItem if !listed(&notices) => {
+            let what = "only works in a list of a source with from = \"notifications\"";
+            rd.report(at, format!("\"dismiss item\" {what}"));
+        }
+        Action::DismissAll(n) if !notices(n) => {
+            let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| notices(n));
+            let hint = did_you_mean(n, all);
+            let what = format!("needs a source called \"{n}\" with from = \"notifications\"{hint}");
+            rd.report(at, format!("\"dismiss {n}\" {what}"));
         }
         _ => {}
     }
@@ -178,6 +202,9 @@ pub fn file_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
 
 pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     for (f, at) in skin.feeds.iter().zip(&seen.feeds) {
+        if f.from == Origin::Notices && !skin.asks.notifications {
+            rd.report(*at, "this needs permission: add notifications = true under [permissions]");
+        }
         let Origin::Folder { folder, .. } = &f.from else { continue };
         if !skin.asks.folders.contains(folder) {
             // Between double quotes a \ would have to stand twice.

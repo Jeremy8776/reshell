@@ -49,6 +49,8 @@ const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "
 
 const FOLDER_VALUES: [&str; 3] = ["here", "depth", "more"];
 const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
+const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
+const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
 /// The folders of Windows that go by their name.
 pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
 
@@ -78,6 +80,8 @@ pub enum Origin {
         /// Files with these endings only, in small letters. Empty: all.
         only: Vec<String>,
     },
+    /// The notifications of Windows.
+    Notices,
 }
 
 /// The order of the files in a folder.
@@ -118,6 +122,7 @@ impl Origin {
         match self {
             Origin::Media => &MEDIA_FIELDS,
             Origin::Folder { .. } => &FOLDER_VALUES,
+            Origin::Notices => &NOTICE_VALUES,
             _ if self.lists() => &[],
             _ => &["value"],
         }
@@ -127,6 +132,7 @@ impl Origin {
         match self {
             Origin::Media => &MEDIA_FIELDS,
             Origin::Folder { .. } => &FILE_FIELDS,
+            Origin::Notices => &NOTICE_FIELDS,
             _ if self.lists() => &["name", "value"],
             _ => &[],
         }
@@ -134,9 +140,13 @@ impl Origin {
     /// Whether a list can show it.
     pub fn lists(&self) -> bool {
         match self {
-            Origin::Media | Origin::Folder { .. } => true,
+            Origin::Media | Origin::Folder { .. } | Origin::Notices => true,
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
+    }
+    /// Whether nothing of it may be read for a skin before the person has said yes.
+    pub fn private(&self) -> bool {
+        matches!(self, Origin::Folder { .. } | Origin::Notices)
     }
 }
 

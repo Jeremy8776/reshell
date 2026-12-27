@@ -152,6 +152,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         launch: asks.flag("launch").unwrap_or(false),
         tray: asks.flag("tray").unwrap_or(false),
         folders: read_feed::folders(&asks),
+        notifications: asks.flag("notifications").unwrap_or(false),
     };
     asks.finish();
 

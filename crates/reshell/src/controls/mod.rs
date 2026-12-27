@@ -187,7 +187,7 @@ impl App {
     /// Do it, if the person allows it.
     pub fn control(&mut self, o: Order) {
         // The file was checked for this. It costs nothing to be sure.
-        if self.desk.live.skin().asks.controls.contains(&o.control()) && self.allowed() {
+        if self.desk.live.skin().asks.cover(o) && self.allowed() {
             self.do_order(o);
         }
     }

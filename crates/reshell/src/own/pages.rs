@@ -97,6 +97,7 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
     launch: true,
     tray: false,
     folders: vec!["Desktop".into()],
+    notifications: true,
 });
 
 fn skins(n: usize) -> Vec<super::shelf::Found> {

@@ -1,0 +1,262 @@
+# Notices: a bell on the bar with the notifications of Windows. Click it to read them, to open the program or to dismiss them.
+# Shows: notifications as a data source, a counter, a mark that is only there for a moment, and a list with two things to click. No script.
+
+format = 2
+name = "Notifications"
+about = "A bell on the bar with your notifications. Click one to open its program, or the cross to dismiss it."
+
+# Reshell asks you once, as soon as the bar is there. Until you say yes the skin gets nothing.
+# The second line is only for the cross and "Clear all". Without them, leave it out.
+[permissions]
+notifications = true
+control = ["notifications"]
+
+# The name "news" is our own. The bell shows how many there are, so Reshell looks every three seconds while the bar is there.
+[data.news]
+from = "notifications"
+
+[colors]
+paper = "#17191fe8"
+raised = "#ffffff12"
+lit = "#ffffff24"
+ink = "#f4f5f8"
+quiet = "#f4f5f899"
+line = "#ffffff1c"
+glow = "#ffb86b"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+pop = { speed = 18, damping = 0.72 }
+swing = { speed = 14, damping = 0.25 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+margin = 8
+padding = [0, 16, 0, 6]
+gap = 8
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+reserve = true
+content = ["bell", "clock"]
+
+[part.bell]
+type = "row"
+height = 32
+padding = [0, 10]
+gap = 7
+radius = 16
+border = "none"
+move = "calm"
+label = "Notifications: {data.news.count}"
+content = ["bell_sign", "count"]
+on.click = "toggle news"
+when.hover = { background = "raised" }
+when."news.open" = { background = "lit" }
+when.pressed = { scale = 0.94 }
+
+[part.bell_sign]
+type = "icon"
+symbol = "EA8F"
+size = 15
+move = "swing"
+when."data.news.fresh" = { color = "glow", rotate = 14 }   # for six seconds after a new one
+
+[part.count]
+text = "{data.news.count}"
+text_size = 13
+text_weight = 600
+when."not data.news.count" = { color = "quiet" }
+when."data.news.failed" = { text = "!" }
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 14
+text_weight = 600
+
+# The notifications
+
+[panel.news]
+place = "beside bar.bell"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+label = "Notifications"
+margin = 10
+width = 380
+padding = 10
+gap = 8
+radius = 20
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["head", "all", "access"]
+on.click_outside = "close news"
+
+[panel.news.when.closed]
+y = 24
+scale = 0.94
+opacity = 0
+move = "calm"
+
+[part.head]
+type = "row"
+width = "fill"
+height = 30
+padding = [0, 0, 0, 8]
+gap = 8
+content = ["title", "clear"]
+
+[part.title]
+text = "Notifications"
+width = "fill"
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.clear]                                # only there when there is something to clear
+type = "stack"
+width = 0
+height = 28
+opacity = 0
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+label = "Clear all"
+content = ["clear_text"]
+on.click = "dismiss news"                   # all that this list has
+when."data.news.count > 0" = { width = 78, opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.94 }
+when.focus = { border = "ink" }
+
+[part.clear_text]
+text = "Clear all"
+text_size = 12
+wrap = false
+
+[part.all]
+type = "list"
+of = "data.news"
+each = "one"
+none = "nothing"
+most = 60
+direction = "column"
+gap = 4
+width = "fill"
+scroll = true
+when."data.news.count > 5" = { height = 430 }   # from then on the list scrolls
+when."data.news.failed" = { opacity = 0.4 }
+
+[part.one]
+type = "row"
+width = "fill"
+padding = [9, 6, 9, 10]
+gap = 11
+radius = 13
+background = "raised"
+border = "none"
+move = "calm"
+label = "{item.app}: {item.title}"
+content = ["icon", "words", "away"]
+on.click = "open item"                      # opens the program. Windows has no way to open the very message.
+                                            # ["open item", "dismiss item"] would do both
+when.new = { opacity = 0, x = 40 }
+when.gone = { opacity = 0, x = 60 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "quiet" }
+when."not item.app" = { label = "{item.title}" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 26
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["from", "says", "more"]
+
+[part.from]
+text = "{item.app}, {item.time:d MMM HH:mm}"
+width = "fill"
+text_size = 11
+text_align = "left"
+wrap = false
+color = "quiet"
+when."not item.app" = { text = "{item.time:d MMM HH:mm}" }   # Windows does not always know the program
+
+[part.says]
+text = "{item.title}"
+width = "fill"
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.more]
+text = "{item.text}"
+width = "fill"
+height = 33                                 # two lines, and dots when there is more
+text_size = 12
+text_align = "left"
+wrap = true
+when."not item.text" = { text = "", height = 0 }
+
+[part.away]
+type = "stack"
+width = 26
+height = 26
+radius = 13
+opacity = 0.5
+border = "none"
+move = "calm"
+label = "Dismiss"
+content = ["cross"]
+on.click = "dismiss item"
+when.hover = { background = "lit", opacity = 1 }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "quiet", opacity = 1 }
+
+[part.cross]
+type = "icon"
+symbol = "E711"
+size = 10
+
+[part.nothing]
+text = "Nothing new"
+width = "fill"
+height = 54
+color = "quiet"
+when."data.news.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.news.failed" = { text = "Windows does not show them to Reshell." }
+
+[part.access]                               # only there while Windows does not let programs see notifications
+type = "stack"
+width = "fill"
+height = 0
+opacity = 0
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+label = "Open Windows Settings"
+content = ["access_text"]
+on.click = "settings notification_access"
+when."data.news.failed" = { height = 34, opacity = 1 }
+when.hover = { background = "lit" }
+when.focus = { border = "ink" }
+
+[part.access_text]
+text = "Open Windows Settings"
+text_size = 12
+wrap = false

@@ -1,6 +1,6 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Steps 1 and 2 are built: `counter`, `media` and `folder`.** The web, `ask` and helpers are still a design. His three
+**Agreed with Jeremy on 27/12/2026. Steps 1 and 2 are built: `counter`, `media` and `folder`. So are `notifications`, which this design had left out.** The web, `ask` and helpers are still a design. His three
 decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
 
 Left for step 3, because nothing before it needs them: `pick`, `rows`, `row`, a folder that the person chooses with `"{ask.place}"`, and answers of your own for `--render` from
@@ -300,8 +300,7 @@ Signing should come before step 4 reaches other people: an unsigned program that
 
 ## Left out for now
 
-RSS and calendar files, sending data (POST), orders to a helper, reading what is in a file, and notifications. Notifications can later
-be one more `from`.
+RSS and calendar files, sending data (POST), orders to a helper, and reading what is in a file.
 
 ## Decided by Jeremy on 27/12/2026
 

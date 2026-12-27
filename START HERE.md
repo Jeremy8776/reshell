@@ -2,9 +2,9 @@
 
 A whole desktop for Windows 11 that you can shape in any way. Working name.
 
-Status on 26/12/2026: steps 1 to 4 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
+Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time. Of step 5, the icons beside the clock are done.
+at the same time. Step 5 added the icons beside the clock and the notifications.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut and the Windows key
 if you choose so, and does not start with Windows.
@@ -51,6 +51,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
+| `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
@@ -91,7 +92,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows and the names in a folder are built. Weather and your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -117,7 +118,9 @@ And quick ones, with any setting:
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
-- The same with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
+- **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
+- The same skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
+- The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
 - The `player` skin after sleep and wake.
 - The launcher with a program that asks for administrator rights.
@@ -156,6 +159,8 @@ original, also where that had been dragged to, and leaves the files of the origi
 a wrong one that is refused with a reason, and a colour from the picker. All are saved in the copy alone. A slider also works with the control panel on a side screen.
 The window buttons of the `tuck` skin, on two windows made for the test on a side screen: a click brings a window to the front, the next one minimises it, and another brings it back.
 The button goes when its window is closed.
+The `notices` skin, by a script and with orders in place of the mouse: the question is there within 0.2 s, and before a Yes and after a No the skin gets nothing. A silent notification made for the test
+shows up by itself, and its cross takes away that one and no other. A click on one opens the program that sent it. When Windows does not know the program, nothing happens.
 By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at

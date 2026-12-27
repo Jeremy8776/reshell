@@ -42,6 +42,10 @@ pub enum Effect {
         place: Vec<String>,
         file: String,
     },
+    /// The program that sent this notification.
+    OpenSender(u64),
+    /// Take these notifications out of Windows' notification centre.
+    Dismiss(Vec<u64>),
     WindowsStart,
     ShowDesktop,
     NextLanguage,
@@ -291,6 +295,8 @@ impl Session {
                 Action::OpenItem => self.use_file(skin, &who, false),
                 Action::EnterItem => self.use_file(skin, &who, true),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
+                Action::DismissItem => self.dismiss(skin, &who, None),
+                Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),

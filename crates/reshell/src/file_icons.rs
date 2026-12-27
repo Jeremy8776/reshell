@@ -6,7 +6,7 @@
 //! - A file that really is somewhere else gets the icon of its kind, because only opening it would tell where.
 //! - Nothing is fetched from another computer. An icon that is said to be there is replaced by the one of the kind.
 use crate::events::Image;
-use crate::icons::{from_icon, picture};
+use crate::icons::{from_icon, installed, picture};
 use reshell_sources::path_of;
 use std::path::Path;
 use windows::Win32::Storage::FileSystem::*;
@@ -27,6 +27,8 @@ pub enum Whose {
     /// Of all files with this ending.
     Ending(String),
     Folder,
+    /// Of an installed program, by what Windows calls it. Empty when nobody knows which.
+    Program(String),
     /// Of this file or folder in the folder at the end of this way.
     Own {
         root: String,
@@ -48,6 +50,7 @@ pub fn read(whose: &Whose) -> Option<Image> {
     match whose {
         Whose::Ending(e) => of_kind(e, false),
         Whose::Folder => of_kind("", true),
+        Whose::Program(id) => Some(id).filter(|id| !id.is_empty()).and_then(|id| installed(id)),
         Whose::Own { root, inside, file, folder, ending, .. } => {
             let own = path_of(root, inside, file).ok().filter(|p| stays_here(p, *folder, ending));
             let own = own.and_then(|p| unsafe {

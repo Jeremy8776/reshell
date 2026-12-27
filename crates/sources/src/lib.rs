@@ -1,21 +1,22 @@
-//! Asks Windows for what the data sources of skins show: performance counters, what is playing, and
-//! the names in folders.
+//! Asks Windows for what the data sources of skins show: performance counters, what is playing,
+//! the names in folders, and notifications.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
 //!
 //! Invariants:
 //! - Nothing here goes online, writes to the disk or changes anything on the computer, apart from the buttons of a
-//!   player in [`Media::press`].
+//!   player in [`Media::press`] and from [`Notices::dismiss`].
 //! - No file in a folder is ever opened, and nothing outside the folder that was asked for is read. See `listing`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
-//!   the names of files.
+//!   the names of files and for what notifications say.
 mod alarm;
 mod counters;
 mod folders;
 mod listing;
 mod media;
+mod notices;
 mod order;
 mod pdh;
 mod players;
@@ -25,6 +26,7 @@ pub use counters::{Counter, Counters, Join, Reading};
 pub use folders::Folders;
 pub use listing::{Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, path_of};
 pub use media::{Button, Media, Player, Playing};
+pub use notices::{Notice, Noticed, Notices, Program};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 

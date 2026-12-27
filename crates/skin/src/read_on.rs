@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 23] = [
+const ACTIONS: [&str; 24] = [
     "open",
     "close",
     "toggle",
@@ -48,6 +48,7 @@ const ACTIONS: [&str; 23] = [
     "windows",
     "power",
     "media",
+    "dismiss",
 ];
 const MOST: usize = 50;
 
@@ -207,6 +208,13 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::PinItem
         }
         "pin" => return Err("pin is written as \"pin item\"".into()),
+        "dismiss" => {
+            need("\"item\", or the name of a source with from = \"notifications\"")?;
+            if !matches!(key, "click" | "right_click") {
+                return Err(format!("\"{text}\" only works in on.click and on.right_click"));
+            }
+            if with == "item" { Action::DismissItem } else { Action::DismissAll(with.into()) }
+        }
         // Neither a timer nor anything else but the person does one of these two.
         "windows" => match (with, key) {
             ("start", "click") => Action::WindowsStart,

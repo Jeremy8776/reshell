@@ -335,7 +335,7 @@ about 1 second.
 
 ## Data sources
 
-The design is in `SOURCES.md`. Steps 1 and 2 are built: counters, what is playing, and the names in a folder.
+The design is in `SOURCES.md`. Steps 1 and 2 are built: counters, what is playing, and the names in a folder. Notifications came after them.
 
 - Each kind has a thread of its own, which starts with the first source and sleeps while nobody shows one. Skins with the same counter and the
   same `join` share one reading, as often as the one that wants it most often.
@@ -395,6 +395,33 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
 - So nothing is left running, open or closed. Only a large folder that changes all the time costs something, and for as long as it does.
 - The memory of a large folder is that of the 300 files that the skin shows at most. A smaller `most` needs less.
 - One reading of 100,000 entries took 0.06 seconds.
+
+### Notifications
+
+Found out on 27/12/2026 with small programs of our own on Windows 11, build 26300:
+
+- **A program without package and signature can read them** with `UserNotificationListener`, and Windows asks nothing. Microsoft's pages ask for a
+  capability in a package and say nothing about other programs. So it works and is not promised: a later Windows may end it.
+  Then the source has `failed`, and the rest of Reshell goes on.
+- **It is not told when one comes.** `NotificationChanged` fails with 0x80070490 without a package. The folder and the registry key of the notifications gave
+  no sign within 4 seconds either. So Reshell looks every 3 seconds, only while a panel shows them.
+- It can dismiss any of them. They were gone within 0.05 seconds.
+- **Reshell never asks Windows for access**, because that could show a question or change a setting. It only looks whether there is access.
+- When a program has no entry in the Start menu, Windows does not say who sent the notification. It is listed without name and icon.
+- They are private, so nothing is read before the yes. What they say is only in memory, and dropped when nobody shows it.
+- The question has two lines, one for seeing and one for dismissing. A skin that does not dismiss has only the first.
+- "Dismiss all" is made of the ones that the panel was told of. Windows' own order to clear all would also take one that nobody has seen yet.
+
+Measured on that day with the `notices` skin and its panel closed, 19 notifications, 20 seconds each, from the cycles of the processor. In thousandths of a second for each second:
+
+| | Reshell | Service of Windows | Together |
+|---|---|---|---|
+| Not allowed, so nothing is read | 0.2 | 0.0 | 0.2 |
+| A look every 2 seconds | 12.4 and 13.8 | 8.1 and 8.6 | 21 |
+| A look every 3 seconds | 6.8 and 8.5 | 5.6 and 6.2 | 14 |
+
+- One look costs about 40 of these, because Windows hands over all of them with all they say each time. This is the most expensive source, so it is 3 seconds and not 2.
+- The usual times of a process count in steps of 15.6 thousandths. That was too coarse here and made 2 and 3 seconds look the same.
 
 ## Permission
 
@@ -510,4 +537,5 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
 - A state that moves a part or a bar by `y`, such as the hop in `dock`, goes the same way at the opposite edge. So there
   it moves towards the edge.
 - Win+D covers panels on the "normal" layer, as it does ordinary windows.
+- A notification can be three seconds old before a skin shows it, and a click opens its program, not the message.
 - `on.change` can watch `item.` values of windows, not those of your own lists.

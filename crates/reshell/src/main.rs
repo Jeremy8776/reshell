@@ -32,6 +32,7 @@ mod line;
 mod load;
 mod menu;
 mod notice;
+mod notifications;
 mod open_windows;
 mod own;
 mod paint;

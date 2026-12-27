@@ -6,7 +6,7 @@
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
 use crate::entry::FileMark;
-use crate::feed::{Answer, Fed};
+use crate::feed::{Answer, Fed, Origin};
 use crate::session::{Effect, Session, Who};
 use crate::skin::{Skin, Source};
 use std::collections::BTreeMap;
@@ -113,15 +113,36 @@ impl Session {
         Some((feed.clone(), &a.place, a.files.get(i)?))
     }
 
-    /// `"open item"` and `"enter item"`. What is no folder is opened by both.
+    /// `"open item"` and `"enter item"`. What is no folder is opened by both. Of a notification the program is.
     pub(crate) fn use_file(&mut self, skin: &Skin, who: &Who, enter: bool) {
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
+        if skin.feed(&feed).is_some_and(|f| f.from == Origin::Notices) {
+            let id = f.id;
+            return self.effects.push(Effect::OpenSender(id));
+        }
         let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
         if !(enter && folder) {
             self.effects.push(Effect::Open { feed, place, file });
         } else if place.len() < DEEPEST {
             place.push(file);
             self.go(panel_of(&who.key), &feed, place);
+        }
+    }
+
+    /// `"dismiss item"`, and `"dismiss name"` for all that this panel was told of. What came a moment ago stays, because
+    /// nobody has seen it.
+    pub(crate) fn dismiss(&mut self, skin: &Skin, who: &Who, all: Option<&str>) {
+        let notices = |n: &str| skin.feed(n).is_some_and(|f| f.from == Origin::Notices);
+        let ids: Vec<u64> = match all {
+            Some(feed) if notices(feed) => {
+                let a = self.fed_of(panel_of(&who.key)).get(feed);
+                a.map_or(vec![], |a| a.files.iter().map(|f| f.id).collect())
+            }
+            Some(_) => vec![],
+            None => self.file(skin, &who.key).filter(|f| notices(&f.0)).map(|f| f.2.id).into_iter().collect(),
+        };
+        if !ids.is_empty() {
+            self.effects.push(Effect::Dismiss(ids));
         }
     }
 }

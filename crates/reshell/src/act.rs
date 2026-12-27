@@ -78,6 +78,8 @@ impl App {
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),
                     Effect::Open { feed, place, file } => self.open_file(&feed, place, file),
+                    Effect::OpenSender(id) => self.open_sender(id),
+                    Effect::Dismiss(ids) => self.dismiss(&ids),
                     Effect::WindowsStart => self.windows_start(),
                     Effect::ShowDesktop => crate::desktop::toggle(),
                     Effect::NextLanguage => self.next_language(),

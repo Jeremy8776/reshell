@@ -1,5 +1,5 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
-//! person listens to or keeps never gets into one.
+//! person listens to, keeps or is told never gets into one.
 use reshell_skin::{Answer, Fed, FileMark, FileSort, Origin, Record, Skin, Val};
 use std::rc::Rc;
 
@@ -26,6 +26,25 @@ const NAMES: [(&str, &str, f64, &str); 10] = [
     ("Budget.xlsx", "file", 21_500.0, "2026-05-12T08:45:00"),
     ("Paper boat.png", "file", 812_000.0, "2026-04-26T16:33:00"),
 ];
+
+/// The numbers of the notifications.
+const NOTICES: u64 = 500;
+/// Who sent it, what it says, and when.
+const SAID: [(&str, &str, &str, &str); 4] = [
+    ("Mail", "Ada", "The boat is ready. Shall we go on Sunday?", "2026-06-18T10:24:00"),
+    ("Calendar", "Lunch by the lake", "Today at 12:30", "2026-06-18T10:15:00"),
+    ("Mail", "The Paper Boats", "New dates for the summer", "2026-06-18T08:40:00"),
+    ("Music", "Small Maps", "A new album is out", "2026-06-17T19:05:00"),
+];
+
+fn notices() -> (Vec<Record>, Vec<FileMark>) {
+    let one = |(id, (app, title, text, time)): (u64, (&str, &str, &str, &str))| {
+        let all = [("app", app), ("title", title), ("text", text), ("time", time), ("id", &id.to_string())];
+        let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
+        (r, FileMark { id, file: String::new(), folder: false, icon: Some((id, 0)) })
+    };
+    (NOTICES..).zip(SAID).map(one).unzip()
+}
 
 fn ending(name: &str) -> &str {
     name.rsplit_once('.').map_or("", |e| e.1)
@@ -64,6 +83,7 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
 /// What stands in place of a picture.
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
+        NOTICES.. => SAID.get((id - NOTICES) as usize).map(|n| n.0),
         FILES.. => NAMES.get((id - FILES) as usize).map(|f| f.0),
         COVERS.. => SONGS.get((id - COVERS) as usize).map(|s| s.1),
         _ => None,
@@ -94,6 +114,11 @@ fn answer(from: &Origin) -> Answer {
             values = song(0);
             values.remove("id");
             list = (0..SONGS.len()).map(song).collect();
+        }
+        Origin::Notices => {
+            (list, marks) = notices();
+            values.insert("count".into(), Val::Num(list.len() as f64));
+            values.insert("fresh".into(), Val::Flag(true));
         }
         Origin::Folder { folder, sort, only } => {
             let here = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
@@ -137,7 +162,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [permissions]\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.e]\nfrom='notifications'\n[permissions]\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made = answers(&skin);
@@ -150,6 +175,9 @@ mod tests {
         assert_eq!(made["c"].values["value"], Val::Num(3_700_000.0));
         let files: Vec<&str> = made["d"].files.iter().map(|f| &f.file[..]).collect();
         assert_eq!(files, ["Lake at dawn.jpg", "Garden", "Holiday", "Paper boat.png"]);
-        assert_eq!([letter(COVERS), letter(FILES + 1), letter(5)], [Some('M'), Some('H'), None]);
+        assert_eq!(
+            [letter(COVERS), letter(FILES + 1), letter(NOTICES + 1), letter(5)],
+            [Some('M'), Some('H'), Some('C'), None]
+        );
     }
 }
