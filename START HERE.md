@@ -112,11 +112,10 @@ And quick ones, with any setting:
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
-- The `start` skin by hand: searching and starting a program with Enter, and pinning one.
 - The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
 - The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
   the place of the mouse.
-- Start a program from the launcher or the Start panel and type at once: its window should be in front and get the letters.
+- Start a program from the launcher and type at once: its window should be in front and get the letters.
 - The `tuck` skin with the real mouse, also while the Windows taskbar is hidden. Its buttons for the desktop and for the next
   language (this PC has one keyboard layout, so there was no next one).
 - The Windows key while a real game is in front, after sleep and wake, on another keyboard layout, and while someone types in the search of
@@ -134,7 +133,7 @@ with the Windows taskbar hidden.
 By Jeremy's own hand on 27/12/2026: "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at
-first, which is mended).
+first, which is mended). The `start` skin: starting Notepad with Enter and typing at once, twice, and pinning a program.
 By Jeremy's own hand on 26/12/2026: the Windows key alone and with E, D, L and Shift+S, "Hide it..." in the settings, Ctrl+Esc ten times and "Windows Start" while the taskbar is hidden, dragging a
 bar along the edge, to the top and to another screen while it is hidden, "Put it back", and the icon beside the clock.
 By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
@@ -149,6 +148,8 @@ which programs were open on the other screens.
 
 ## Known limits
 
+- **A hidden Windows taskbar comes out over our bars when a program asks for attention**, for example because it opened behind another
+  window. It stays until someone looks at that program (seen on 27/12/2026, to be mended). See [recovery](docs/TASKBAR-RECOVERY.md#known-limits).
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
 - Win+D may cover or hide panels on the desktop layer.

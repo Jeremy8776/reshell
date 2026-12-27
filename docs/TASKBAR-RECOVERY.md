@@ -175,6 +175,10 @@ or `Win32_Process.Create` of WMI.
 
 ## Known limits
 
+- **When a program asks for attention** (its button flashes), Windows brings a hidden taskbar out. It lies over our bars, takes the clicks there, and
+  stays until that program is looked at or closed. Tried on 27/12/2026 with a window of our own: out after 0.1 s, in again 0.4 to 0.7 s after the window
+  closed. Stopping the flashing with `FlashWindowEx`, `FlashWindow(false)`, setting automatic hiding again and `ABM_ACTIVATE` do not send it
+  back. Not tried: Windows' own setting "Show flashing on taskbar apps".
 - If `cargo run` itself is ended by force, Windows ends the guard along with it. The taskbar still comes out
   at the edge, and the next start puts the setting back. Start `target\debug\reshell.exe` directly to avoid this.
 - If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
