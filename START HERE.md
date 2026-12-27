@@ -117,10 +117,9 @@ And quick ones, with any setting:
 - A panel on the desktop, such as `notes`, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify and a video in the browser: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. Only Windows' Media Player was tried, with a silent song made for it.
-- **The `files` and `stack` skins** (new on 27/12/2026) with your own desktop and downloads: the question, the icons, a folder and back, opening a file with one click and with
-  two quick ones, and scrolling with the real mouse. Only a made-up folder was tried.
+- **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - The same with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
-- The `stack` skin with the keyboard: Tab, the arrows, Enter and Esc. And a folder on a USB stick that is pulled out.
+- The same with a folder on a USB stick that is pulled out.
 - The `player` skin with two players open at once, and after sleep and wake.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
@@ -142,6 +141,9 @@ middle button pauses.
 Also by a script on that day, with a made-up folder and orders in place of the mouse: the `files` and `stack` skins. The question comes once, a No is remembered, and
 the control panel changes the answer at once. New files come and go by themselves. The way into folders and back works, and out of one that is deleted. When the
 first folder gets another name the skin says so, and it comes back with it. A double click opens a file once.
+Then with the real mouse and real keys from a script, on a made-up folder too: the question of both skins is in front, Alt+Y answers it. A click goes into a folder
+and "Back" out of it. One click opens a file, two quick ones open it once, and its window is in front. The wheel scrolls to the last file and back. Pulling the panel by a file
+moves the panel and opens nothing. In the `stack` skin Tab, the arrows and Enter open a file, and the panel closes. Esc closes it as well, and the program from before has the keyboard.
 By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at
