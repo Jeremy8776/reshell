@@ -104,8 +104,8 @@ Build output stays in `target` and is ignored by Git. GitHub checks format, lint
 These need Jeremy, each with hiding switched on and again with it off:
 
 - Unplug a screen and plug it in again.
-- **Whether a monitor goes black** while a game or a video fills a screen, as was reported for Smooth. This is not known. Scripts tried both, but a
-  script cannot see what a monitor really shows. Only someone in front of the screens can say.
+- **Whether a monitor goes black** while a game fills a screen with the taskbar hidden, or while a video does, as was reported for Smooth. This is not known.
+  Scripts tried both, but a script cannot see what a monitor really shows. Only someone in front of the screens can say.
 - A real game on each side screen. Minecraft was tried on the main screen, see below.
 - Sleep and wake. The clock should be right at once.
 - Sign out and in while hiding. The taskbar should be back.
@@ -147,7 +147,7 @@ By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and a
 right places), and, both hidden and showing, a full-screen video on each screen and the Windows key with such a video in front (Windows' own Start opens).
 A real game by a script on that day, Minecraft 26.2 on the main screen, with the taskbar hidden and again with it showing, borderless and in exclusive full screen: our bar goes away on that
 screen and is back within about a second after Alt+Tab or quitting. The Windows key opens Windows' own Start, and our panel stays shut. Taskbar and room were back
-after Reshell was closed. Whether a monitor went black is not known.
+after Reshell was closed. With the taskbar showing, no monitor went black: Jeremy watched. With it hidden that is not known.
 Also by a script on that day: the control panel while the scale goes to 150% and back, where it stays in the middle, and
 maximised windows on each screen, which leave room for the bar while the Windows taskbar shows. With the taskbar really hidden:
 the same on all three screens (the side screens lost 48 pixels too many at first, which is mended), a second copy that is refused, quitting, a restart of

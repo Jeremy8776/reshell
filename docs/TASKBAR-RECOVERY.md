@@ -196,11 +196,11 @@ real taskbar on three screens:
 | A real game in full screen, Minecraft 26.2 on the main screen, borderless and exclusive, by a script | Our bar and the thin window go away on that screen, and stay on the others. After Alt+Tab the bar is back within about 1 s, after quitting the game in under 1 s |
 | The Windows key in that game | Windows' own Start and the taskbar come out, our panel stays shut. The next press closes Start |
 | Reshell closed after the game | Ended in 3 s. Taskbar and room are back, no note left |
+| The Minecraft launcher starts behind other windows and asks for attention, with the flashing really off | The taskbar stays away. When the real setting had stayed on, see the known limits, it came out within 0.2 s |
 | The same game with the taskbar showing | The same for our bar, the key and our panel. After closing Reshell the room is back at once |
 
-**Not known: whether a monitor went black during the game.** The picture of the left screen was all black in one look, for about half a second, as the
-game switched the main screen to 60 Hz with the taskbar showing. All other pictures were fine. But a script cannot see
-what a monitor shows. Only someone in front of the screens can say.
+**Whether a monitor goes black:** with the taskbar showing, none did. Jeremy watched on 27/12/2026. With the taskbar hidden it is not known: nobody watched,
+and a script cannot see what a monitor shows. The pictures that Windows and the game made then were never all black.
 
 Before Reshell switched the flashing off, a window that asked for attention brought the hidden taskbar out over our bars, and it stayed there until the window was
 looked at or closed. Stopping the flashing with `FlashWindowEx` or `FlashWindow(false)`, setting automatic hiding again and `ABM_ACTIVATE` did not
@@ -212,8 +212,11 @@ or `Win32_Process.Create` of WMI.
 
 ## Known limits
 
-- After hiding begins, the taskbar can stay on the screen for up to 4 seconds before it slides away. Windows says at once that it hides itself. Why
+- After hiding begins, the taskbar can stay on the screen for up to 5 seconds before it slides away. Windows says at once that it hides itself. Why
   it waits is not known.
+- Do not start Reshell from inside an app that Windows keeps in a package of its own, such as the Claude app. Windows then gives it a private copy of
+  the registry, so "Show flashing on taskbar apps" stays on for the real taskbar, and a program that asks for attention brings it out. Reshell cannot tell:
+  it reads its own copy. Hiding, giving back and the room work as ever. Tried on 27/12/2026, once each way.
 - If `cargo run` itself is ended by force, Windows ends the guard along with it. The taskbar still comes out
   at the edge, and the next start puts the setting back. Start `target\debug\reshell.exe` directly to avoid this.
 - If everything of ours was ended and the setting was then switched off in Windows Settings, the note stays
