@@ -161,6 +161,11 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   area. While Reshell hides the taskbar our cover lies on the last 2 pixels, so the cover passes on that the mouse is there.
   The setting is not called `hide`: a test makes sure that no setting of a skin sounds like hiding the taskbar.
 - **The desktop** is shown by Explorer (`IShellDispatch4.ToggleDesktop`), on a thread of its own because Explorer may hang.
+- **Panels on the desktop stay in sight with Win+D.** Explorer then lifts its window with the wallpaper above all others. A
+  window of ours that is never shown lies right above the wallpaper, and while the wallpaper is above that one, the panels go up as
+  well, below everything that is always on top (`desktop.rs`). It is looked at only with news about windows, and only while a panel lies on
+  the desktop. Windows refuses a plain "to the top" while another program is in front (tried on build 26300), so the panels are
+  put always on top and at once not any more, which leaves them above all others.
 - **The language of the keyboard** belongs to each program. It is looked up twice a second and with each change of window,
   only while a skin shows it. To change it we ask the program in front (`WM_INPUTLANGCHANGEREQUEST`). One that runs as
   administrator does not hear us.
@@ -426,5 +431,5 @@ about 1 second.
 - A popup beside a bar covers a bar in the second row for as long as it is open.
 - A state that moves a part or a bar by `y`, such as the hop in `dock`, goes the same way at the opposite edge. So there
   it moves towards the edge.
-- Win+D may cover or hide panels on the desktop layer.
+- Win+D covers panels on the "normal" layer, as it does ordinary windows.
 - `on.change` can watch `item.` values of windows, not those of your own lists.

@@ -152,14 +152,11 @@ taken if its licence file and the source commit are kept. It uses `windows` 0.10
 It draws with the processor and has one fixed design, so its drawing is no model for us. No code has been taken yet.
 
 Done after its example on 27/12/2026, in our own code: the C runtime is built in, and DLLs come from System32 only. Its way leaves a gap
-where Direct3D is used, see "Which DLLs it loads" in `docs/DECISIONS.md`.
+where Direct3D is used, see "Which DLLs it loads" in `docs/DECISIONS.md`. The hidden window that tells when Win+D shows the desktop is its idea as well.
 
 Worth taking:
 
-- **Win+D** (`src/dock/desktop.rs`), one of our known limits. A hidden window lies at the very bottom, just above the desktop. When the desktop
-  is above it, Windows is showing the desktop, and the dock comes to the front until that ends. Tried on build 26300: at rest the
-  hidden window lies directly above `Progman`. Not tried: Win+D itself.
-- **Brightness of a built-in screen** (`src/live/display.rs`), another known limit: `\\.\LCD` with the documented brightness IOCTLs. Needs a
+- **Brightness of a built-in screen** (`src/live/display.rs`), a known limit: `\\.\LCD` with the documented brightness IOCTLs. Needs a
   laptop to test.
 - **A list of the Windows functions the program may import** (`security/allowed-imports.txt`), checked by a test, with a few such as
   `CreateRemoteThread` always refused. It would show at once when a library brings in something that may upset Defender. Our list

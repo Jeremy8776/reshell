@@ -6,6 +6,7 @@
 //!   keyboard while someone types in a text field.
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
+//! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
 use crate::events::{Event, Mouse, post};
 use crate::{clicks, home, uia};
 use reshell_skin::Layer;
@@ -27,6 +28,7 @@ const GLASS: &str = "Glass";
 const INPUT: &str = "Input";
 const NEWS: &str = "News";
 const COVER: &str = "Cover";
+const MARKER: &str = "Marker";
 
 /// The name of this kind of window, such as `Reshell.Control`. A copy with a folder of its own has other names, or it
 /// would be taken for the one with the usual folder.
@@ -68,6 +70,7 @@ pub fn register() -> Result<()> {
             (INPUT, input as _),
             (NEWS, news as _),
             (COVER, cover as _),
+            (MARKER, marker as _),
         ];
         for (kind, proc) in all {
             let name = class(kind);
@@ -165,6 +168,11 @@ pub fn cover_window() -> Result<Window> {
     create(COVER, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
 }
 
+/// See `desktop.rs`.
+pub fn marker_window() -> Result<Window> {
+    create(MARKER, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
+}
+
 /// Its place in the pile stays: moving a panel must not bring it above those of other skins.
 pub fn place(w: &Window, x: i32, y: i32, wide: i32, high: i32) -> Result<()> {
     let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
@@ -180,6 +188,15 @@ pub fn lift(w: &Window, layer: Layer) {
     };
     let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE;
     let _ = unsafe { SetWindowPos(w.0, Some(after), 0, 0, 0, 0, flags) };
+}
+
+/// Above all windows but those that are always on top. Windows does not let us do that directly while another program is
+/// in front, but a window that was always on top lands there.
+pub fn lift_over_all(w: &Window) {
+    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE;
+    for after in [HWND_TOPMOST, HWND_NOTOPMOST] {
+        let _ = unsafe { SetWindowPos(w.0, Some(after), 0, 0, 0, 0, flags) };
+    }
 }
 
 pub fn show(w: &Window, on: bool) {
@@ -263,6 +280,10 @@ extern "system" fn cover(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
         _ => rest(h, m, wp, lp),
     }
+}
+
+extern "system" fn marker(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    rest(h, m, wp, lp)
 }
 
 /// Windows is to send `WM_MOUSELEAVE` once.

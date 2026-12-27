@@ -136,6 +136,14 @@ impl View {
         }
     }
 
+    /// Above all windows but those that are always on top, while Windows shows the desktop.
+    pub fn stand_up(&self) {
+        if self.shown && !self.covered {
+            window::lift_over_all(&self.show);
+            window::lift_over_all(&self.input);
+        }
+    }
+
     /// From physical pixels of the desktop to pixels of the skin on this screen.
     pub fn to_scene(&self, x: i32, y: i32) -> (f32, f32) {
         self.screen.to_scene(x, y)

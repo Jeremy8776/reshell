@@ -5,6 +5,7 @@ use crate::args;
 use crate::clicks::Clicks;
 use crate::controls::Hub;
 use crate::desk::Desk;
+use crate::desktop::Desktop;
 use crate::events::{Event, Image};
 use crate::handover::Handover;
 use crate::icons::Icons;
@@ -36,6 +37,7 @@ pub const LOAD: usize = 2;
 const APPS: usize = 3;
 const SETTINGS: usize = 4;
 const EXPLORER: usize = 5;
+pub const DESKTOP: usize = 6;
 /// Shared by everything in the control panel that waits for a time.
 pub const OWN_WAKE: usize = 7;
 /// Two of the skin editor: something was changed, and something hops.
@@ -86,6 +88,7 @@ pub struct App {
     pub kept: Places,
     /// Panels on the desktop have to be put in order, one above the other.
     pub pile: bool,
+    pub desktop: Desktop,
     /// Shown when no skin that is on has ever worked.
     pub fallback: Skin,
     /// The font that is in use for measuring and painting.
@@ -148,6 +151,7 @@ impl App {
             uses: 0,
             kept: Places::read(&crate::home::folder()),
             pile: false,
+            desktop: Desktop::default(),
             fallback,
             font: String::new(),
             gfx: crate::paint::painter()?,
@@ -311,7 +315,15 @@ impl App {
             APPS => {
                 self.stop(APPS);
                 self.gathering.end();
+                self.follow_desktop();
                 self.look_at_windows();
+            }
+            DESKTOP => {
+                self.stop(DESKTOP);
+                self.look_at_desktop();
+                if self.pile {
+                    self.look_at_windows();
+                }
             }
             SETTINGS => {
                 self.stop(SETTINGS);
@@ -319,6 +331,7 @@ impl App {
             }
             EXPLORER => {
                 self.stop(EXPLORER);
+                self.desktop.renew();
                 self.check_taskbar()?;
             }
             OWN_WAKE => self.aside(App::wake)?,
@@ -333,7 +346,8 @@ impl App {
 
     pub fn look_at_windows(&mut self) {
         let found = apps::list(&self.screens);
-        let covered = apps::covered(&found);
+        // While the desktop is lifted, a full-screen program lies below it.
+        let covered = if self.desktop.lifted() { vec![] } else { apps::covered(&found) };
         for d in self.desks_mut() {
             let was = d.visible();
             d.views.iter_mut().for_each(|v| v.cover(covered.contains(&v.screen.id)));

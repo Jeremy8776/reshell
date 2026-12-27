@@ -26,15 +26,21 @@ pub fn hwnd(id: isize) -> HWND {
     HWND(id as _)
 }
 
-/// Every window that deserves a button, the topmost first.
-pub fn list(screens: &[Screen]) -> Vec<Found> {
+/// Every window there is, also those that are not shown, the topmost first.
+pub fn all() -> Vec<HWND> {
     unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
         unsafe { (*(out.0 as *mut Vec<HWND>)).push(h) };
         BOOL(1)
     }
     let mut all: Vec<HWND> = vec![];
     let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut all as isize)) };
-    all.into_iter()
+    all
+}
+
+/// Every window that deserves a button, the topmost first.
+pub fn list(screens: &[Screen]) -> Vec<Found> {
+    all()
+        .into_iter()
         .filter(|h| wants_button(*h))
         .filter_map(|h| {
             let title = Some(title(h)).filter(|t| !t.is_empty())?;

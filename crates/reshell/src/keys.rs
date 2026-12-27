@@ -91,7 +91,11 @@ impl App {
             let _ = SetFocus(Some(v.input().0));
         }
         v.settle_down();
-        self.pile |= v.layer() == Layer::Desktop;
+        if v.layer() == Layer::Desktop {
+            self.pile = true;
+            // Explorer may take the desktop down for it, and there is no news about our own windows.
+            self.follow_desktop();
+        }
     }
 
     /// A panel of this skin is in use. When another skin was used last, this one comes above it, as far as the
@@ -116,17 +120,25 @@ impl App {
         self.risen = true;
     }
 
-    /// Put the panels on the desktop in order, below all other windows: the skin used last on top of the others.
+    /// Put the panels on the desktop in order: the skin used last on top of the others. They are below all other windows,
+    /// or above them while Windows shows the desktop.
     pub fn pile_up(&mut self) {
-        if !std::mem::take(&mut self.pile) {
+        if !self.pile {
             return;
         }
+        // There may be a first panel on the desktop now, or none any more.
+        self.look_at_desktop();
+        self.pile = false;
         let mut all: Vec<(u64, &View)> =
             self.skins().flat_map(|d| d.views.iter().map(|v| (d.used, v))).collect();
         all.retain(|(_, v)| v.layer() == Layer::Desktop && v.shown());
         all.sort_by_key(|(used, v)| std::cmp::Reverse((*used, v.since)));
-        // Each goes below everything that is there, so the last one ends at the bottom.
-        all.iter().for_each(|(_, v)| v.settle_down());
+        // Each goes below or above everything that is there, so the last one ends at the bottom or at the top.
+        if self.desktop.lifted() {
+            all.iter().rev().for_each(|(_, v)| v.stand_up());
+        } else {
+            all.iter().for_each(|(_, v)| v.settle_down());
+        }
     }
 
     /// A panel that takes the keyboard is in use, so nobody else gets it yet.
