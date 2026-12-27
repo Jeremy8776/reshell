@@ -1,0 +1,147 @@
+//! The names in folders, read again when something changes in them.
+use crate::alarm::Alarm;
+use crate::listing::{self, Listing, Look};
+use crate::{Answer, TRY_AGAIN, Tell, Worker};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+/// Unpacking or copying changes a folder many times, one right after the other.
+const GATHER: Duration = Duration::from_millis(150);
+/// The soonest that a folder is read again, for one that changes all the time.
+const PAUSE: Duration = Duration::from_secs(1);
+/// A large folder takes longer to read. It never gets more than this part of the time.
+const PART: u32 = 20;
+
+type News = (Look, Answer<Listing>);
+
+pub struct Folders(Worker<Todo, News>);
+
+pub enum Todo {
+    Watch(Vec<Look>),
+    /// Something changed in the one with this number.
+    Changed(u64),
+}
+
+impl Folders {
+    /// `tell` gets what is in a folder, and then only what is different from the last time.
+    pub fn new(tell: impl Fn(News) + Send + 'static) -> Folders {
+        Folders(Worker::new("folders", work, Box::new(tell)))
+    }
+    /// From now on these, and nothing else.
+    pub fn watch(&mut self, all: Vec<Look>) {
+        if !all.is_empty() || self.0.started() {
+            self.0.send(Todo::Watch(all));
+        }
+    }
+}
+
+struct Watched {
+    what: Look,
+    number: u64,
+    /// While it is set, news come by themselves.
+    alarm: Option<Alarm>,
+    last: Option<Answer<Listing>>,
+    due: Option<Instant>,
+    /// Not before, however much changes.
+    rest: Instant,
+}
+
+impl Watched {
+    fn look(&mut self, own: &Sender<Todo>) -> Option<Answer<Listing>> {
+        let (own, number) = (own.clone(), self.number);
+        let (shown, above) = listing::places(&self.what);
+        // Before reading, so that nothing gets lost in between.
+        self.alarm = Alarm::new(shown.as_deref(), above.as_deref(), move || {
+            let _ = own.send(Todo::Changed(number));
+        });
+        let begin = Instant::now();
+        let got = listing::read(&self.what);
+        let now = Instant::now();
+        self.rest = now + PAUSE.max((now - begin) * PART);
+        // A stick that is put back in changes no folder that could be watched.
+        self.due = (got.is_err() || self.alarm.is_none()).then(|| now + TRY_AGAIN);
+        if self.last.as_ref() == Some(&got) {
+            return None;
+        }
+        self.last = Some(got.clone());
+        Some(got)
+    }
+
+    fn changed(&mut self, now: Instant) {
+        self.due = Some(self.rest.max(now + GATHER));
+    }
+}
+
+/// Go on with those that are watched already.
+fn follow(mut had: Vec<Watched>, wanted: Vec<Look>, numbers: &mut u64, now: Instant) -> Vec<Watched> {
+    let one = |what: Look| match had.iter().position(|w| w.what == what) {
+        Some(i) => had.swap_remove(i),
+        None => {
+            *numbers += 1;
+            Watched { what, number: *numbers, alarm: None, last: None, due: Some(now), rest: now }
+        }
+    };
+    wanted.into_iter().map(one).collect()
+}
+
+fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
+    let mut all: Vec<Watched> = vec![];
+    let mut numbers = 0;
+    loop {
+        let news = match all.iter().filter_map(|w| w.due).min() {
+            Some(t) => line.recv_timeout(t.saturating_duration_since(Instant::now())),
+            None => line.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        };
+        let first = match news {
+            Ok(t) => Some(t),
+            Err(RecvTimeoutError::Timeout) => None,
+            Err(RecvTimeoutError::Disconnected) => return,
+        };
+        let now = Instant::now();
+        for t in first.into_iter().chain(line.try_iter()) {
+            match t {
+                Todo::Watch(wanted) => all = follow(all, wanted, &mut numbers, now),
+                Todo::Changed(n) => all.iter_mut().filter(|w| w.number == n).for_each(|w| w.changed(now)),
+            }
+        }
+        for w in all.iter_mut().filter(|w| w.due.is_some_and(|t| t <= now)) {
+            if let Some(got) = w.look(&own) {
+                tell((w.what.clone(), got));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Sort;
+
+    fn look(root: &str) -> Look {
+        Look { root: root.into(), inside: vec![], sort: Sort::Name, only: vec![] }
+    }
+
+    #[test]
+    fn what_is_watched_already_goes_on() {
+        let (now, mut n) = (Instant::now(), 0);
+        let mut had = follow(vec![], vec![look("a"), look("b")], &mut n, now);
+        assert!(had.iter().all(|w| w.due == Some(now)));
+        had[1].due = None;
+        had[1].last = Some(Ok(Listing::default()));
+        let next = follow(had, vec![look("c"), look("b")], &mut n, now);
+        let all: Vec<_> =
+            next.iter().map(|w| (w.what.root.as_str(), w.number, w.last.is_some(), w.due)).collect();
+        assert_eq!(all, [("c", 3, false, Some(now)), ("b", 2, true, None)]);
+    }
+
+    #[test]
+    fn a_busy_folder_is_not_read_all_the_time() {
+        let (now, mut n) = (Instant::now(), 0);
+        let w = &mut follow(vec![], vec![look("a")], &mut n, now)[0];
+        w.changed(now);
+        assert_eq!(w.due, Some(now + GATHER));
+        w.rest = now + Duration::from_secs(9);
+        w.changed(now);
+        assert_eq!(w.due, Some(w.rest));
+    }
+}
