@@ -1,5 +1,6 @@
 //! Values: what the system reports, what a skin keeps for itself (`my.`), and the names for both.
 use crate::control::Controls;
+use crate::feed::{self, Fed};
 use crate::skin::Which;
 use crate::time::{ClockStep, LocalTime, TimeFormat};
 use std::collections::BTreeMap;
@@ -16,6 +17,8 @@ pub enum Val {
     Num(f64),
     Text(String),
     List(Vec<Record>),
+    /// The cover of a song: its number among the pictures that the program keeps, and which version of it.
+    Picture(u64, u32),
 }
 
 impl Val {
@@ -25,7 +28,7 @@ impl Val {
             Val::Flag(b) => Some(*b as u8 as f64),
             Val::Text(t) => t.trim().parse().ok().filter(|n: &f64| n.is_finite()),
             Val::List(l) => Some(l.len() as f64),
-            Val::Nothing => None,
+            Val::Nothing | Val::Picture(..) => None,
         }
     }
     /// Whether it counts as true when a condition only names it.
@@ -36,6 +39,7 @@ impl Val {
             Val::Num(n) => *n != 0.0,
             Val::Text(t) => !t.is_empty(),
             Val::List(l) => !l.is_empty(),
+            Val::Picture(..) => true,
         }
     }
     /// As people read it: whole numbers without a point, others with two digits at most.
@@ -47,6 +51,7 @@ impl Val {
             Val::Num(n) => format!("{n:.2}").trim_end_matches('0').trim_end_matches('.').into(),
             Val::Text(t) => t.clone(),
             Val::List(l) => l.len().to_string(),
+            Val::Picture(..) => "yes".into(),
         }
     }
 }
@@ -281,6 +286,8 @@ impl<'a> Entry<'a> {
 pub struct Scope<'a> {
     pub world: &'a World<'a>,
     pub my: &'a Record,
+    /// What the sources of the skin said.
+    pub fed: &'a Fed,
     pub item: Option<Entry<'a>>,
     /// Entries that did not fit.
     pub more: usize,
@@ -312,13 +319,16 @@ pub enum Name {
     Time(TimeFormat),
     Item(String),
     My(String),
+    /// A source of the skin, and something that it says.
+    Data(String, String),
     More,
 }
 
 /// For error messages.
 pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, brightness, \
                          network, network.kind, wifi, bluetooth, apps, language, language.name, hour, minute, weekday, day, month, \
-                         time:HH:mm, item. and a name in a list, or my. and a name of your own";
+                         time:HH:mm, item. and a name in a list, my. and a name of your own, \
+                         or data. with a source and what it says, such as data.song.title";
 
 impl Name {
     pub fn parse(s: &str) -> Result<Name, String> {
@@ -351,6 +361,14 @@ impl Name {
             "month" => Name::Month,
             "more" => Name::More,
             "time" => Name::Time(TimeFormat::parse("HH:mm")?),
+            _ if s.starts_with("data.") => match s[5..].split_once('.') {
+                Some((source, field)) => Name::Data(own(source)?, own(field)?),
+                None => {
+                    return Err(format!(
+                        "\"{s}\" needs the name of a source and what it says, such as data.song.title"
+                    ));
+                }
+            },
             _ => match (s.strip_prefix("time:"), s.strip_prefix("item."), s.strip_prefix("my.")) {
                 (Some(f), ..) => Name::Time(TimeFormat::parse(f)?),
                 (_, Some(n), _) => Name::Item(own(n)?),
@@ -375,6 +393,7 @@ impl Name {
             Name::Wifi | Name::Bluetooth => Needs { radios: true, ..Default::default() },
             Name::Hour | Name::Minute | Name::Weekday | Name::Day | Name::Month => clock(ClockStep::Minute),
             Name::Time(f) => clock(f.step()),
+            Name::Data(_, field) if field == "age" => clock(ClockStep::Minute),
             _ => Needs::default(),
         }
     }
@@ -416,6 +435,7 @@ impl Name {
             }
             Name::Item(n) => s.item.map_or(Val::Nothing, |i| i.get(n)),
             Name::My(n) => s.my.get(n).cloned().unwrap_or_default(),
+            Name::Data(source, field) => feed::get(s.fed, source, field),
             Name::More => Val::Num(s.more as f64),
         }
     }
@@ -424,7 +444,13 @@ impl Name {
     /// go from 0 to 1.
     pub fn share(&self, s: &Scope) -> f32 {
         let v = self.get(s).number().unwrap_or(0.0) as f32;
-        if matches!(self, Name::My(_) | Name::Item(_)) { v } else { v / 100.0 }.clamp(0.0, 1.0)
+        match self {
+            Name::My(_) | Name::Item(_) => v,
+            // Whole per cent, as with the other readings: a bar need not move for less.
+            Name::Data(..) => v.round() / 100.0,
+            _ => v / 100.0,
+        }
+        .clamp(0.0, 1.0)
     }
 
     /// Memory in GB always has one digit after the point, so the text keeps its width.
@@ -456,5 +482,10 @@ mod tests {
         assert!(Name::parse("my.").is_err() && Name::parse("my.a.b").is_err() && Name::parse("gpu").is_err());
         assert!(Name::parse("weekday").unwrap().needs().clock.is_some());
         assert_eq!(Name::parse("my.x").unwrap().needs(), Needs::default());
+        assert_eq!(Name::parse("data.a.b"), Ok(Name::Data("a".into(), "b".into())));
+        for wrong in ["data", "data.", "data.a", "data.a.", "data..b", "data.a.b.c"] {
+            assert!(Name::parse(wrong).is_err(), "{wrong}");
+        }
+        assert!(Name::parse("data.a.age").unwrap().needs().clock.is_some());
     }
 }

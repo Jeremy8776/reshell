@@ -116,6 +116,8 @@ pub enum Event {
     },
     /// Volume, brightness, network or a radio is different.
     Control(News),
+    /// A data source has something new.
+    Source(Box<crate::sources::News>),
     /// What is installed.
     Programs(Vec<Installed>),
     /// The icons beside the clock.

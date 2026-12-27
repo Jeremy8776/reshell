@@ -65,6 +65,7 @@ pub struct Hub {
     light: Worker<light::Todo>,
     net: Worker<net::Todo>,
     pub tray: Worker<tray::Todo>,
+    pub sources: crate::sources::Sources,
 }
 
 impl Default for Hub {
@@ -75,6 +76,7 @@ impl Default for Hub {
             light: Worker::new("light", light::work),
             net: Worker::new("net", net::work),
             tray: Worker::new("tray", tray::work),
+            sources: Default::default(),
         }
     }
 }
@@ -119,6 +121,12 @@ impl App {
         // The control panel shows none of this.
         if self.desk.own {
             return;
+        }
+        let feeding = self.desk.shown_sources();
+        if feeding != self.desk.feeding {
+            self.desk.feeding = feeding;
+            // It may show more now than it was told until now.
+            self.hear(None);
         }
         let n = self.desk.watches();
         let was = std::mem::replace(&mut self.desk.watched, n);
@@ -212,6 +220,7 @@ impl App {
                 }
             }
             Order::Page(address) => self.open(address),
+            Order::Media(m) => self.press_media(m),
             Order::Power(p) => {
                 if let Err(e) = power::ask(self.control.0, p) {
                     menu::tell(self.control.0, &e);

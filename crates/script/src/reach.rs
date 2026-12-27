@@ -1,8 +1,8 @@
 //! Everything within a script's reach: `data`, `my`, and functions that write down what the script wants.
 //! None of them does anything itself, and all of them are quick, because Luau cannot stop them halfway.
-use crate::Given;
+use crate::{Given, sources};
 use mlua::{Error, Function, Lua, Result, Table, Value, Variadic};
-use reshell_skin::{Action, Skin, Switch, did_you_mean, state_name};
+use reshell_skin::{Action, SCRIPT_DATA, Skin, Switch, did_you_mean, state_name};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -19,33 +19,6 @@ const LONGEST: f64 = 86_400_000.0;
 /// What a script can load code with, or what tells it more about the machine than it needs.
 const REMOVED: [&str; 7] =
     ["loadstring", "require", "collectgarbage", "gcinfo", "getfenv", "setfenv", "newproxy"];
-
-/// The names `data` knows.
-const DATA: [&str; 23] = [
-    "cpu",
-    "memory",
-    "memory_used",
-    "memory_free",
-    "memory_total",
-    "volume",
-    "muted",
-    "brightness",
-    "network",
-    "network_kind",
-    "wifi",
-    "bluetooth",
-    "apps",
-    "language",
-    "language_name",
-    "year",
-    "month",
-    "day",
-    "weekday",
-    "hour",
-    "minute",
-    "second",
-    "seconds",
-];
 
 /// Where the functions put what the script wants, and the names it may use.
 pub struct Desk {
@@ -103,15 +76,15 @@ impl Desk {
 
 type Shared = Rc<RefCell<Desk>>;
 
-fn text(v: &Value, what: &str) -> Result<String> {
+pub fn text(v: &Value, what: &str) -> Result<String> {
     match v {
         Value::String(s) => Ok(s.to_string_lossy()),
         v => Err(Error::runtime(format!("{what} in quotes is missing here, not {}", v.type_name()))),
     }
 }
 
-/// Set up the names that a script finds.
-pub fn prepare(lua: &Lua, desk: &Shared) -> Result<()> {
+/// Set up the names that a script finds. `feeds`: the sources of the skin that it names.
+pub fn prepare(lua: &Lua, desk: &Shared, skin: &Skin, feeds: &[String]) -> Result<()> {
     let g = lua.globals();
     for name in REMOVED {
         g.raw_set(name, Value::Nil)?;
@@ -152,16 +125,23 @@ pub fn prepare(lua: &Lua, desk: &Shared) -> Result<()> {
 
     // A name that `data` does not know is a typo. A reading that is not there yet is nil.
     let look = lua.create_table()?;
-    look.raw_set("__index", lua.create_function(|_, (_, name): (Value, Value)| unknown(&name))?)?;
-    lua.set_named_registry_value("data", look)
+    let all: Vec<String> = skin.feeds.iter().map(|f| f.name.clone()).collect();
+    let index = move |_: &Lua, (_, name): (Value, Value)| unknown(&name, &all);
+    look.raw_set("__index", lua.create_function(index)?)?;
+    lua.set_named_registry_value("data", look)?;
+    sources::prepare(lua, skin, feeds)
 }
 
-fn unknown(name: &Value) -> Result<Value> {
+fn unknown(name: &Value, feeds: &[String]) -> Result<Value> {
     let name = text(name, "The name of a value")?;
-    if DATA.contains(&name.as_str()) {
+    if SCRIPT_DATA.contains(&name.as_str()) {
         return Ok(Value::Nil);
     }
-    let hint = did_you_mean(&name, DATA.into_iter());
+    if feeds.contains(&name) {
+        // Only sources whose name stands in the script are read, or a script would have to run before anybody knows.
+        return Err(Error::runtime(format!("Write data.{name} out in the script, or it is not read")));
+    }
+    let hint = did_you_mean(&name, SCRIPT_DATA.into_iter().chain(feeds.iter().map(String::as_str)));
     Err(Error::runtime(format!("There is no data.{name}{hint}")))
 }
 
@@ -180,7 +160,7 @@ fn said(v: &Value) -> String {
 }
 
 /// Fresh readings under the name `data`, which the script can look at but not change.
-pub fn set_data(lua: &Lua, given: &Given) -> Result<()> {
+pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
     let (d, t) = (given.world.data, given.world.data.time);
     let data = lua.create_table()?;
     let gb = |b: u64| b as f64 / (1u64 << 30) as f64;
@@ -229,6 +209,7 @@ pub fn set_data(lua: &Lua, given: &Given) -> Result<()> {
     }
     apps.set_readonly(true);
     data.raw_set("apps", apps)?;
+    sources::set(lua, &data, given, feeds)?;
     data.set_metatable(Some(lua.named_registry_value::<Table>("data")?))?;
     data.set_readonly(true);
     lua.globals().raw_set("data", data)

@@ -83,6 +83,8 @@ impl App {
         // The same text in another font is new content, which the scenes cannot tell.
         (d.changed, d.repaint) = (true, true);
         self.data.time = load::time();
+        self.desk.feeding.clear();
+        self.hear(None);
         self.recall_places();
         self.start_scripts();
     }

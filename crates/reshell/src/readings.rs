@@ -43,6 +43,7 @@ impl App {
         let mut watched = Needs::default();
         seen().for_each(|d| watched.add(d.watched));
         self.hub.watch(watched);
+        self.follow_sources();
         let old = std::mem::replace(&mut self.reads, now);
         if now.clock != old.clock {
             self.start_clock();
@@ -65,6 +66,7 @@ impl App {
         match self.reads.clock {
             Some(step) => {
                 self.data.time = load::time();
+                self.hear(None);
                 self.look_again(|n| n.clock.is_some());
                 self.timer(CLOCK, until_next(&self.data.time, step) + 2);
             }

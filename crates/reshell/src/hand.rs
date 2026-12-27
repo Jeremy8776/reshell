@@ -226,7 +226,8 @@ impl App {
             tray: &self.tray_icons.list,
             active: None,
         };
-        let scope = Scope { world: &world, my: &self.desk.session.my, item: None, more: 0 };
+        let session = &self.desk.session;
+        let scope = Scope { world: &world, my: &session.my, fed: &session.fed, item: None, more: 0 };
         Some(name.get(&scope).number().unwrap_or(0.0) / 100.0)
     }
     /// The value that a text field sets.

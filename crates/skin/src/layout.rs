@@ -100,7 +100,7 @@ impl<'a> Layout<'_, 'a> {
             Kind::Slider(_) => (LEAST_FILL, 8.0),
             Kind::Icon { window: true } => (24.0, 24.0),
             Kind::Icon { window: false } => (16.0, 16.0),
-            Kind::Image => (64.0, 64.0),
+            Kind::Image { .. } => (64.0, 64.0),
             Kind::Shape(Shape::Figure(points)) => {
                 points.iter().fold((0.0, 0.0), |s: Pair, p| (s.0.max(p.0), s.1.max(p.1)))
             }

@@ -31,7 +31,7 @@ pub fn painter() -> windows::core::Result<Rc<Gfx>> {
 pub type Pictures = HashMap<u64, (u32, Rc<Bitmap>)>;
 
 /// Larger pictures are made smaller when they are read. No panel shows more.
-const MOST_PIXELS: u32 = 1024;
+pub const MOST_PIXELS: u32 = 1024;
 
 pub struct Fonts<'a>(pub &'a Gfx);
 
@@ -75,31 +75,31 @@ pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
         let name = HSTRING::from(file);
         let from =
             wic.CreateDecoderFromFilename(&name, None, GENERIC_READ, WICDecodeMetadataCacheOnDemand).ok()?;
-        let (w, h, px) = decoded(&wic, &from)?;
+        let (w, h, px) = decoded(&wic, &from, MOST_PIXELS)?;
         Some(Bitmap::new(w, h, px))
     }
 }
 
-/// The same for a picture that is not in a file.
-pub fn picture_in(bytes: &[u8]) -> Option<Image> {
+/// The same for a picture that is not in a file, with at most so many pixels in a row.
+pub fn picture_in(bytes: &[u8], most: u32) -> Option<Image> {
     unsafe {
         let wic: IWICImagingFactory =
             CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
         let stream = SHCreateMemStream(Some(bytes))?;
         let from =
             wic.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
-        decoded(&wic, &from).map(|(w, h, bgra)| Image { w, h, bgra })
+        decoded(&wic, &from, most).map(|(w, h, bgra)| Image { w, h, bgra })
     }
 }
 
-fn decoded(wic: &IWICImagingFactory, from: &IWICBitmapDecoder) -> Option<(u32, u32, Vec<u8>)> {
+fn decoded(wic: &IWICImagingFactory, from: &IWICBitmapDecoder, room: u32) -> Option<(u32, u32, Vec<u8>)> {
     unsafe {
         let frame = from.GetFrame(0).ok()?;
         let (mut w, mut h) = (0, 0);
         frame.GetSize(&mut w, &mut h).ok()?;
         let most = w.max(h).max(1);
-        let small = |v: u32| (v as u64 * MOST_PIXELS as u64 / most as u64).max(1) as u32;
-        let (w, h) = if most > MOST_PIXELS { (small(w), small(h)) } else { (w, h) };
+        let small = |v: u32| (v as u64 * room as u64 / most as u64).max(1) as u32;
+        let (w, h) = if most > room { (small(w), small(h)) } else { (w, h) };
         let scaler = wic.CreateBitmapScaler().ok()?;
         scaler.Initialize(&frame, w, h, WICBitmapInterpolationModeFant).ok()?;
         let made = wic.CreateFormatConverter().ok()?;

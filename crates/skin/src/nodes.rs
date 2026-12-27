@@ -4,7 +4,7 @@ use crate::props::*;
 use crate::scene::*;
 use crate::skin::*;
 use crate::tree::{Inst, Root};
-use crate::value::{Name, Scope};
+use crate::value::{Name, Scope, Val};
 use smooth_shapes::color::Color;
 use smooth_shapes::{Rect, rect};
 
@@ -78,7 +78,9 @@ impl Nodes<'_, '_> {
 
     fn glide(&self, key: String, p: &Props, place: Rect, over: Option<&Inst>) -> Node {
         let empty = crate::value::Record::new();
-        let scope = over.map_or(Scope { world: self.0.world, my: &empty, item: None, more: 0 }, |k| k.scope);
+        let nothing =
+            Scope { world: self.0.world, my: &empty, fed: &self.0.session.fed, item: None, more: 0 };
+        let scope = over.map_or(nothing, |k| k.scope);
         let mut look = self.look(p, &scope, (place.w, place.h), NONE, TRACK, 8.0);
         if over.is_none() {
             look.opacity = 0.0;
@@ -170,7 +172,12 @@ impl Nodes<'_, '_> {
                     n.art = Art::Symbol { symbol, size: w.min(h) };
                 }
             }
-            Kind::Image => n.art = p.file.clone().map_or(Art::None, Art::Picture),
+            Kind::Image { of } => {
+                n.art = match of.as_ref().map(|o| o.get(s)) {
+                    Some(Val::Picture(app, version)) => Art::Icon { app, version },
+                    _ => p.file.clone().map_or(Art::None, Art::Picture),
+                }
+            }
             Kind::Shape(Shape::Figure(points)) => {
                 n.look.ink = n.look.top;
                 (n.look.top, n.look.bottom) = (NONE, NONE);

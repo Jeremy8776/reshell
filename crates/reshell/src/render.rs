@@ -12,6 +12,7 @@ use windows::Win32::Graphics::Imaging::IWICBitmap;
 
 #[cfg(test)]
 mod film;
+mod made_up;
 
 /// In pixels. Most screens have this shape, and at this size a skin is easy to compare with what it says.
 const SCREEN: (f32, f32) = (1920.0, 1080.0);
@@ -108,6 +109,11 @@ impl Sample {
     }
     fn letter(&self, id: u64) -> char {
         let name = match id {
+            made_up::COVERS.. => {
+                return made_up::SONGS
+                    .get((id - made_up::COVERS) as usize)
+                    .map_or('?', |s| s.1.chars().next().unwrap_or('?'));
+            }
             200.. => self.tray.iter().find(|t| t.id == id).map(|t| &t.name),
             100.. => self.programs.iter().find(|p| p.id == id).map(|p| &p.name),
             _ => self.apps.iter().find(|a| a.id == id).map(|a| &a.title),
@@ -143,7 +149,8 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool) -> Result<IWICBitmap
     }
     let sample = Sample::new();
     let world = sample.world();
-    let session = scripts::run_once(&skin, live.scripts(), &world).map_err(|p| wrong(&p))?;
+    let session =
+        scripts::run_once(&skin, live.scripts(), &world, made_up::answers(&skin)).map_err(|p| wrong(&p))?;
     let fonts = Fonts(gfx);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
     let mut scenes: Vec<Scene> = vec![];

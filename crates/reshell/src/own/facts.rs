@@ -27,6 +27,8 @@ pub struct Facts<'a> {
     pub ever: bool,
     /// A script that was stopped, as a sentence.
     pub stopped: Option<String>,
+    /// Sources that do not answer, each as a sentence.
+    pub silent: Vec<String>,
     pub name: &'a str,
     pub about: &'a str,
     pub asks: &'a Asks,
@@ -199,9 +201,11 @@ pub fn values(f: &Facts) -> Record {
             format!("{}{still}", count(p.0.len()))
         }
         None if f.stopped.is_some() => "A script was stopped".into(),
+        None if !f.silent.is_empty() => "A source does not answer".into(),
         None => "No mistakes".into(),
     };
     lines.extend(f.stopped.clone());
+    lines.extend(f.silent.iter().cloned());
     let answer = match f.answer {
         Some(true) => "It may do this at any time.",
         Some(false) => "It can do none of this.",
@@ -273,6 +277,7 @@ pub mod tests {
             problems,
             ever: false,
             stopped: None,
+            silent: vec![],
             name: "Built in",
             about: "Built in",
             asks: &NOTHING,
@@ -300,6 +305,13 @@ pub mod tests {
         assert_eq!(v["state"].show(), "1 mistake, so the built-in skin is shown");
         let all = list(&v, "mistakes");
         assert!(all[0]["text"].show().starts_with("line 2"), "{all:?}");
+    }
+
+    #[test]
+    fn a_source_that_does_not_answer_says_why() {
+        let v = values(&Facts { silent: vec!["[data.gpu]: no such counter".into()], ..facts(&[], None) });
+        assert_eq!(v["state"].show(), "A source does not answer");
+        assert_eq!(list(&v, "mistakes")[0]["text"].show(), "[data.gpu]: no such counter");
     }
 
     #[test]

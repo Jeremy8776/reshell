@@ -2,6 +2,7 @@
 //! ask whether a number makes sense or a name exists. Sizes are device-independent pixels.
 use crate::condition::Cond;
 use crate::control::{Asks, Order};
+use crate::feed::Feed;
 use crate::props::{Place, Props};
 use crate::reader;
 use crate::value::{Name, Needs, Record};
@@ -17,6 +18,8 @@ pub struct Skin {
     pub font: String,
     /// Seconds between two readings of processor and memory load.
     pub load_every: f32,
+    /// Where else it gets values from.
+    pub feeds: Vec<Feed>,
     pub colors: BTreeMap<String, Color>,
     pub panels: Vec<Panel>,
     pub parts: Vec<Part>,
@@ -88,7 +91,10 @@ pub enum Kind {
     Icon {
         window: bool,
     },
-    Image,
+    /// A file beside the skin, or what this value has. The file stands in while the value has no picture.
+    Image {
+        of: Option<Name>,
+    },
     Shape(Shape),
     /// `ring`, or a straight bar.
     Meter {
@@ -120,6 +126,8 @@ pub enum Source {
     /// The icons of programs beside the clock.
     Tray,
     My(String),
+    /// What a source of the skin gives.
+    Data(String),
 }
 
 /// Which of the installed programs, and in which order.
@@ -317,6 +325,16 @@ impl Skin {
         n
     }
 
+    /// Every value that is in these panels.
+    pub(crate) fn names_of(&self, panels: impl Iterator<Item = usize>) -> Vec<&Name> {
+        let mut out = vec![];
+        for i in panels {
+            self.panels[i].names(&mut out);
+            crate::check::parts_of(self, i).into_iter().for_each(|p| self.parts[p].names(&mut out));
+        }
+        out
+    }
+
     /// The functions that a panel and everything in it calls.
     pub fn runs(&self, panel: usize) -> BTreeSet<&str> {
         let parts = crate::check::parts_of(self, panel).into_iter().map(|p| &self.parts[p].on);
@@ -372,6 +390,9 @@ impl Part {
         names_in(self.every(), &self.on, out);
         if let Kind::Meter { value, .. } | Kind::Slider(value) | Kind::Field(value) = &self.kind {
             out.push(value);
+        }
+        if let Kind::Image { of: Some(n) } = &self.kind {
+            out.push(n);
         }
     }
 }

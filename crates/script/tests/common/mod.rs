@@ -12,6 +12,7 @@ pub struct Desk {
     pub data: Data,
     pub apps: Vec<App>,
     pub my: Record,
+    pub fed: Fed,
     pub now: Instant,
     pub machine: Option<Machine<u8>>,
     pub out: Outcome,
@@ -32,6 +33,7 @@ impl Desk {
             data: Data { time: LocalTime { hour: 9, ..Default::default() }, ..Default::default() },
             apps: vec![app(1, "One"), app(2, "Two")],
             my: Record::new(),
+            fed: Fed::new(),
             now: Instant::now(),
             machine: None,
             out: Outcome::default(),
@@ -39,7 +41,7 @@ impl Desk {
     }
     pub fn start(&mut self, source: &str) -> Result<(), Problem> {
         let world = World { data: &self.data, apps: &self.apps, programs: &[], tray: &[], active: Some(1) };
-        let given = Given { world: &world, my: &self.my, seconds: 1.5 };
+        let given = Given { world: &world, my: &self.my, fed: &self.fed, seconds: 1.5 };
         let (m, out) = Machine::start("a.luau", source, &self.skin, &given, self.now, 0)?;
         self.machine = Some(m);
         self.keep(out);
@@ -59,7 +61,7 @@ impl Desk {
     }
     pub fn call_with(&mut self, f: &str, e: &Record, item: Option<&Record>) -> Result<(), Problem> {
         let world = World { data: &self.data, apps: &self.apps, programs: &[], tray: &[], active: Some(1) };
-        let given = Given { world: &world, my: &self.my, seconds: 2.0 };
+        let given = Given { world: &world, my: &self.my, fed: &self.fed, seconds: 2.0 };
         let out = self.machine.as_mut().unwrap().call(f, e, item, &given, self.now, 7)?;
         self.keep(out);
         Ok(())
@@ -68,7 +70,7 @@ impl Desk {
     pub fn wait(&mut self, ms: u64) -> Option<u8> {
         self.now += Duration::from_millis(ms);
         let world = World { data: &self.data, apps: &self.apps, programs: &[], tray: &[], active: Some(1) };
-        let given = Given { world: &world, my: &self.my, seconds: 3.0 };
+        let given = Given { world: &world, my: &self.my, fed: &self.fed, seconds: 3.0 };
         let (from, out) = self.machine.as_mut().unwrap().wake(&given, self.now)?.unwrap();
         self.keep(out);
         Some(from)

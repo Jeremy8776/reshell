@@ -283,6 +283,7 @@ impl App {
             Event::WindowsKeyDown(number) => self.windows_key_down(number)?,
             Event::WindowsKey => self.windows_key_pressed()?,
             Event::Control(n) => self.control_news(n),
+            Event::Source(n) => self.source_news(*n),
             Event::Quit => self.quit = true,
             // It needs a moment before it answers questions about its bar.
             Event::Explorer => {

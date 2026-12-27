@@ -4,7 +4,7 @@ Most skins need none. A script is for sums, for remembering things, and for list
 
 A panel names its script: `script = "toss.luau"`. The file is beside `skin.toml` and written in
 [Luau](https://luau.org), a friendly kind of Lua. Save it and it starts again. To read along:
-[toss.luau](../skins/toss/toss.luau) and [notes.luau](../skins/notes/notes.luau).
+[toss.luau](../skins/toss/toss.luau), [notes.luau](../skins/notes/notes.luau) and [player.luau](../skins/player/player.luau).
 
 ```lua
 my.count = 0
@@ -35,6 +35,27 @@ With `on.click = "run add"` on a part, each click counts one more. `{my.count}` 
 `data` has `cpu`, `memory`, `memory_used`, `memory_free`, `memory_total`, `year`, `month`, `day`, `weekday`, `hour`,
 `minute`, `second`, `volume`, `muted`, `brightness`, `network`, `network_kind`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
 start of Reshell. A reading that is not there yet is `nil`, so write `(data.cpu or 0)`.
+
+### Data sources
+
+A [source](SKIN-SETTINGS.md#data-sources) of the skin is in `data` too, under the name that the skin gave it:
+
+```lua
+function tick()
+	local song = data.song
+	if song.position and song.length then
+		my.done = song.position / song.length
+	end
+end
+```
+
+- Call it with `on.change = { of = "data.song.position", do = "run tick" }` on a part.
+- What the source has not said is `nil`. `data.song.waiting`, `data.song.failed` and `data.song.age` are always there.
+- One that is a list has its entries by number: `data.cores[1].name`. `for i, core in data.cores do` goes over them, and `#data.cores` counts them.
+  Each entry has an `id`, so a copy of it in a list of your own glides.
+- A cover is only `true`, or `nil` when there is none.
+- **Write the name out in the script**, as `data.song`. A source that is only reached through `data[name]` is not read, and the script stops with a message.
+- A name that is not in the source, such as `data.song.titel`, is a mistake and stops the script.
 
 A function called by `run` gets an `event`:
 

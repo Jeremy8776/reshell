@@ -21,6 +21,7 @@ What each one shows:
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 | [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
+| [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [tuck](../skins/tuck/skin.toml) | A bar on every screen that hides itself, with the windows of that screen, the keyboard language and a button for the desktop |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
@@ -84,7 +85,7 @@ text_size = 30
 | `colors` | Colours with names of your own, such as `accent = "#7aa2f7"`. |
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
-| `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. |
+| `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -196,7 +197,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "programs" for the installed programs (see below), "tray" for the icons beside the clock, or a list of your own such as "my.notes". |
+| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "programs" for the installed programs (see below), "tray" for the icons beside the clock, a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
@@ -300,6 +301,9 @@ symbol 16.
 
 `file` is a .png or .jpg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
 
+`of = "data.song.cover"` shows the picture that a [source](#data-sources) gives, or `of = "item.cover"` in a list of one. A `file`
+beside it stands in while there is none.
+
 ### Shape: `"shape"`
 
 `shape` is "box", "circle" or "figure". A figure has `points`, such as [[0, 0], [20, 0], [10, 15]]. It is filled with
@@ -309,7 +313,7 @@ symbol 16.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `value` | "cpu", "memory", or a value of your own from 0 to 1. | required |
+| `value` | "cpu", "memory", a value of a [source](#data-sources) from 0 to 100 such as "data.gpu.value", or a value of your own from 0 to 1. | required |
 | `shape` | "bar" or "ring". | "bar" |
 | `fill` | Colour of the used part. `background` is the rest. | "#7aa2f7" |
 | `thickness` | Of the line of a ring. | 3 |
@@ -459,6 +463,7 @@ when."not wifi" = { opacity = 0.5 }
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
 | `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, and `home` for its first page |
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
+| `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
 
 - Showing a value needs no permission.
 - Before each `power` action Reshell asks the person, in its own window and words. No skin can leave that out.
@@ -483,12 +488,101 @@ when."not wifi" = { opacity = 0.5 }
 | `{apps}` | How many windows are open |
 | `{language}`, `{language.name}` | The keyboard language of the program in use, such as "EN" and "English (United Kingdom)" |
 | `{item.title}`, `{my.size}`, `{more}` | The entry of a list, a value of your own, entries that do not fit |
+| `{data.song.title}` | What a [source](#data-sources) says |
 
 Time codes: `HH` `H` 24-hour, `hh` `h` 12-hour with `tt` for AM or PM, `mm` minutes, `ss` seconds,
 `dddd` Saturday, `ddd` Sat, `dd` `d` day, `MMMM` December, `MMM` Dec, `MM` `M` month, `yyyy` `yy` year.
 Put words inside a time in single quotes: `{time:'week of' d MMM}`. Write `{{` or `}}` to show a brace.
 
+A colon after any other value says how to write it:
+
+| Write | Shows |
+|---|---|
+| `{data.gpu.value:0}`, `{memory.used:0.00}` | A number with so many digits after the point, 6 at most |
+| `{item.value:size}` | Bytes as KB, MB, GB or TB |
+| `{item.day:ddd d MMM}` | A date in the time codes above, for a text such as `2026-12-27` or `2026-12-27T12:30` |
+
+A value that does not fit, such as a word where a number should be, is shown as it is.
+
 Only what the skin shows is read. Showing seconds costs a little work every second instead of every minute.
+
+## Data sources
+
+A source gives a skin values that Reshell does not have by itself. This one shows what is playing, and how busy the graphics card is:
+
+```toml
+[permissions]
+control = ["media"]
+
+[data.song]
+from = "media"
+
+[data.gpu]
+from = "counter"
+counter = '\GPU Engine(*engtype_3D)\Utilization Percentage'
+join = "sum"
+every = 2
+
+[panel.bar]
+content = ["song", "gpu"]
+
+[part.song]
+text = "{data.song.artist}: {data.song.title}"
+on.click = "media play"
+when."not data.song.playing" = { opacity = 0.5 }
+
+[part.gpu]
+text = "Graphics {data.gpu.value:0}%"
+```
+
+`from` says what kind it is. The name is yours, except that `data` has names of its own in scripts, such as `cpu`, and those are taken.
+
+| `from` | Reads | New reading |
+|---|---|---|
+| "media" | What is playing | When it changes |
+| "counter" | A performance counter of Windows: graphics card, disks, network traffic | `every` so many seconds, 1 to 3600. Default 2 |
+
+A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
+
+Every source also has these:
+
+| Value | Meaning |
+|---|---|
+| `data.song.waiting` | There is no answer yet |
+| `data.song.failed` | The last try went wrong. The last answer stays. The page of the skin in the control panel says why |
+| `data.song.age` | Minutes since the last answer |
+
+### What is playing: `from = "media"`
+
+- Values: `title`, `artist`, `album`, `app` for the name of the player, `playing`, `position` and `length` in seconds, and `cover`, a picture for
+  `type = "image"`.
+- They are those of the player that Windows thinks is in use. A list with `of = "data.song"` has all players, and each entry has the same values.
+- Not every player says everything. What it leaves out is a dash.
+- `position` changes every second, so showing it costs a little. The others cost nothing between two songs.
+- Showing it needs no permission. The buttons need `control = ["media"]`.
+
+### Counters: `from = "counter"`
+
+`counter` is the English name of the counter, on every Windows. Write it in single quotes. `join` says what to do when a `*` in it finds several:
+
+| Written | Gives |
+|---|---|
+| No `*` | `{data.gpu.value}` |
+| A `*` and `join` set to "sum", "max" or "average" | `{data.gpu.value}`, one number made of all |
+| A `*` and no `join` | A list for `of = "data.gpu"`. An entry has `item.name` and `item.value`. At most 500 |
+
+| Counter | Is |
+|---|---|
+| `\GPU Engine(*engtype_3D)\Utilization Percentage` with "sum" | Load of the graphics card in per cent |
+| `\PhysicalDisk(_Total)\Disk Bytes/sec` | What all disks read and write. Show it with `:size` |
+| `\Network Interface(*)\Bytes Total/sec` with "sum" | Network traffic |
+| `\Processor(*)\% Processor Time` | Load of each processor core, as a list |
+| `\System\Processes` | How many programs and services run |
+
+- To find others, run `typeperf -q` in a terminal. It lists them in the language of your Windows, and a skin needs the English names.
+- With a `*`, Windows' own total `_Total` is left out, because it would count everything twice.
+- A counter for every process, `\Process(*)\...`, is slow to read. Give it an `every` of 5 or more.
+- Windows has no counter for temperatures that works on every computer.
 
 ## What a skin cannot do
 

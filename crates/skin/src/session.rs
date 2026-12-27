@@ -2,6 +2,7 @@
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
 use crate::control::Order;
+use crate::feed::Fed;
 use crate::place::{Moved, Stand};
 use crate::props::Edge;
 use crate::scene::within;
@@ -59,6 +60,8 @@ pub struct Session {
     pub home: BTreeMap<String, (isize, (f32, f32))>,
     states: BTreeSet<(String, String)>,
     pub my: Record,
+    /// What the sources said last.
+    pub fed: Fed,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
@@ -116,7 +119,8 @@ impl Session {
     /// The same panels and values, but nobody is at the mouse and no state is on. The room that is kept
     /// for a panel comes from this, or windows would change size whenever it does.
     pub fn at_rest(&self) -> Session {
-        Session { open: self.open.clone(), my: self.my.clone(), ..Default::default() }
+        let (open, my, fed) = (self.open.clone(), self.my.clone(), self.fed.clone());
+        Session { open, my, fed, ..Default::default() }
     }
 
     /// Where a bar was dragged to. A skin that has turned it on its side since makes that meaningless.
@@ -158,6 +162,8 @@ impl Session {
         for (n, v) in &skin.my {
             self.my.entry(n.clone()).or_insert_with(|| v.clone());
         }
+        // A source with the same name can be another one now.
+        self.fed.clear();
         self.waiting.clear();
         self.effects.clear();
     }
@@ -168,19 +174,19 @@ impl Session {
         self.states.retain(|(owner, _)| !its(owner));
     }
 
-    /// The entry of a list of the skin's own that the part with this key belongs to.
+    /// The entry of a list of the skin's own or of a source that the part with this key belongs to.
     pub fn entry(&self, skin: &Skin, key: &str) -> Option<&Record> {
         let (list, i) = self.entry_at(skin, key)?;
-        self.list(list).get(i)
+        self.records(list).get(i)
     }
-    fn entry_at<'a>(&self, skin: &'a Skin, key: &str) -> Option<(&'a str, usize)> {
+    fn entry_at<'a>(&self, skin: &'a Skin, key: &str) -> Option<(&'a Source, usize)> {
         let mut holder = "";
         for piece in key.split('/') {
             let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
-            if let (Some(Kind::List { of: Source::My(name), .. }), Some((_, id))) =
+            if let (Some(Kind::List { of: of @ (Source::My(_) | Source::Data(_)), .. }), Some((_, id))) =
                 (list, piece.split_once(':'))
             {
-                return entry_ids(self.list(name)).iter().position(|i| i == id).map(|i| (&name[..], i));
+                return entry_ids(self.records(of)).iter().position(|i| i == id).map(|i| (of, i));
             }
             holder = piece;
         }
@@ -203,7 +209,7 @@ impl Session {
         match name {
             Name::My(n) => self.my.insert(n.clone(), to),
             Name::Item(n) => {
-                let Some((list, i)) = self.entry_at(skin, key) else { return false };
+                let Some((Source::My(list), i)) = self.entry_at(skin, key) else { return false };
                 let Some(Val::List(all)) = self.my.get_mut(list) else { return false };
                 all[i].insert(n.clone(), to)
             }
@@ -319,6 +325,15 @@ impl Session {
     }
     pub fn effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)
+    }
+
+    /// The entries of a list that are records.
+    pub fn records(&self, of: &Source) -> &[Record] {
+        match of {
+            Source::My(name) => self.list(name),
+            Source::Data(name) => self.fed.get(name).map_or(&[], |a| &a.list),
+            _ => &[],
+        }
     }
 
     /// The entries of a list of the skin's own.

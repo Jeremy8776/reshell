@@ -15,6 +15,8 @@ pub fn to_lua(lua: &Lua, v: &Val) -> Result<Value> {
         Val::Flag(b) => Value::Boolean(*b),
         Val::Num(n) => Value::Number(*n),
         Val::Text(t) => Value::String(lua.create_string(t)?),
+        // A script can see that there is one, and no more.
+        Val::Picture(..) => Value::Boolean(true),
         Val::List(l) => {
             let out = lua.create_table_with_capacity(l.len(), 0)?;
             for r in l {

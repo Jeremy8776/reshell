@@ -193,7 +193,9 @@ impl App {
                 if let Some((name, todo)) = &on.change {
                     let app = n.app.and_then(|id| self.buttons.iter().find(|b| b.id == id));
                     let item = app.map(|app| Entry::App { app, active: world.active == Some(app.id) });
-                    let is = name.get(&Scope { world: &world, my: &self.desk.session.my, item, more: 0 });
+                    let session = &self.desk.session;
+                    let is =
+                        name.get(&Scope { world: &world, my: &session.my, fed: &session.fed, item, more: 0 });
                     if self.desk.clock.values.get(&n.key).is_some_and(|was| *was != is) {
                         let who = Who {
                             panel: s.panel,

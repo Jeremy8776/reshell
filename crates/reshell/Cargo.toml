@@ -13,6 +13,7 @@ fake-mouse = []
 [dependencies]
 reshell-script.workspace = true
 reshell-skin.workspace = true
+reshell-sources.workspace = true
 reshell-taskbar.workspace = true
 reshell-tray.workspace = true
 reshell-winkey.workspace = true

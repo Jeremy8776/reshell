@@ -102,7 +102,7 @@ impl<'a> Builder<'a> {
     }
 
     fn scope(&self, item: Option<Entry<'a>>) -> Scope<'a> {
-        Scope { world: self.world, my: &self.session.my, item, more: 0 }
+        Scope { world: self.world, my: &self.session.my, fed: &self.session.fed, item, more: 0 }
     }
 
     fn panel_state(&self, panel: usize, state: &str) -> bool {
@@ -297,8 +297,8 @@ impl<'a> Builder<'a> {
                 all.into_iter().map(|p| (p.id.to_string(), Entry::Program(p))).collect()
             }
             Source::Tray => world.tray.iter().map(|t| (t.id.to_string(), Entry::Tray(t))).collect(),
-            Source::My(name) => {
-                let all = session.list(name);
+            Source::My(_) | Source::Data(_) => {
+                let all = session.records(of);
                 let ids = crate::session::entry_ids(all).into_iter().zip(all);
                 ids.map(|(id, r)| (id, Entry::Own(r))).collect()
             }
