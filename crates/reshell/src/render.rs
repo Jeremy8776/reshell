@@ -109,11 +109,7 @@ impl Sample {
     }
     fn letter(&self, id: u64) -> char {
         let name = match id {
-            made_up::COVERS.. => {
-                return made_up::SONGS
-                    .get((id - made_up::COVERS) as usize)
-                    .map_or('?', |s| s.1.chars().next().unwrap_or('?'));
-            }
+            made_up::COVERS.. => return made_up::letter(id).unwrap_or('?'),
             200.. => self.tray.iter().find(|t| t.id == id).map(|t| &t.name),
             100.. => self.programs.iter().find(|p| p.id == id).map(|p| &p.name),
             _ => self.apps.iter().find(|a| a.id == id).map(|a| &a.title),

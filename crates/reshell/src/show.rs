@@ -23,6 +23,9 @@ impl App {
         if std::mem::take(&mut self.settle) {
             self.settle_skins()?;
         }
+        if self.files.news {
+            self.hear(None);
+        }
         self.follow_edges()?;
         self.at_skins(App::refresh_desk)?;
         // What one skin has just done can move the bar of another.
@@ -36,6 +39,15 @@ impl App {
         self.clicks.listen(listen, &self.control);
         self.refresh_panel()?;
         self.pile_up();
+        self.at_skins(|a| {
+            a.ask_about_folders();
+            Ok(())
+        })?;
+        // With an answer there is more to read.
+        if self.skins().any(|d| d.shown && d.changed) {
+            self.at_skins(App::refresh_desk)?;
+            self.follow_readings();
+        }
         Ok(())
     }
 

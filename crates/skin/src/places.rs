@@ -40,7 +40,9 @@ impl Session {
     pub fn hear(&mut self, feed: &str, answer: &Rc<Answer>) -> bool {
         let mut new = false;
         let mut left = vec![];
-        let differs = |fed: &Fed| fed.get(feed).is_none_or(|old| **old != **answer);
+        // A long list that is the very same needs no comparing.
+        let differs =
+            |fed: &Fed| fed.get(feed).is_none_or(|old| !Rc::ptr_eq(old, answer) && **old != **answer);
         if answer.place.is_empty() && differs(&self.fed) {
             self.fed.insert(feed.into(), answer.clone());
             new = true;
@@ -93,6 +95,15 @@ impl Session {
         let inside = |r: &Room| r.at.get(feed).is_some_and(|p| p == place);
         let all: Vec<String> = self.rooms.iter().filter(|r| inside(r.1)).map(|r| r.0.clone()).collect();
         all.iter().for_each(|panel| self.go(panel, feed, up.to_vec()));
+    }
+
+    /// Everything that this source has said, as if it had never been asked.
+    pub fn forget(&mut self, feed: &str) {
+        self.fed.remove(feed);
+        for r in self.rooms.values_mut() {
+            r.at.remove(feed);
+            r.fed.remove(feed);
+        }
     }
 
     /// The file behind the part with this key: its source, where that was when it said so, and the file.
