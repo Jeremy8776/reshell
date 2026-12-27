@@ -196,8 +196,10 @@ real taskbar on three screens:
 | A real game in full screen, Minecraft 26.2 on the main screen, borderless and exclusive, by a script | Our bar and the thin window go away on that screen, and stay on the others. After Alt+Tab the bar is back within about 1 s, after quitting the game in under 1 s |
 | The Windows key in that game | Windows' own Start and the taskbar come out, our panel stays shut. The next press closes Start |
 | Reshell closed after the game | Ended in 3 s. Taskbar and room are back, no note left |
+| The same game with the taskbar showing | The same for our bar, the key and our panel. After closing Reshell the room is back at once |
 
-**Not known: whether a monitor went black during the game.** The pictures that Windows and the game made were never all black, but a script cannot see
+**Not known: whether a monitor went black during the game.** The picture of the left screen was all black in one look, for about half a second, as the
+game switched the main screen to 60 Hz with the taskbar showing. All other pictures were fine. But a script cannot see
 what a monitor shows. Only someone in front of the screens can say.
 
 Before Reshell switched the flashing off, a window that asked for attention brought the hidden taskbar out over our bars, and it stayed there until the window was
