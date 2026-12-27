@@ -4,6 +4,7 @@
 use crate::control::Order;
 use crate::feed::Fed;
 use crate::place::{Moved, Stand};
+use crate::places::{Room, belongs, panel_of};
 use crate::props::Edge;
 use crate::scene::within;
 use crate::skin::{Action, Kind, Press, Skin, Source, Switch, Trigger};
@@ -35,6 +36,12 @@ pub enum Effect {
     Press(u64, Press),
     /// Pin this one, or take it off again.
     Pin(u64),
+    /// A file or folder, by what it is called on the disk: in the folder of this source, after this way down from there.
+    Open {
+        feed: String,
+        place: Vec<String>,
+        file: String,
+    },
     WindowsStart,
     ShowDesktop,
     NextLanguage,
@@ -60,8 +67,10 @@ pub struct Session {
     pub home: BTreeMap<String, (isize, (f32, f32))>,
     states: BTreeSet<(String, String)>,
     pub my: Record,
-    /// What the sources said last.
+    /// What the sources said last. A panel that has gone into a folder shows something else: see `fed_of`.
     pub fed: Fed,
+    /// Those panels, by name.
+    pub(crate) rooms: BTreeMap<String, Room>,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
@@ -84,7 +93,7 @@ pub struct Session {
     /// Which bars that hide themselves are there, by their key. See `hide.rs`.
     pub(crate) stays: BTreeMap<String, crate::hide::Stay>,
     waiting: Vec<Waiting>,
-    effects: Vec<Effect>,
+    pub(crate) effects: Vec<Effect>,
 }
 
 /// A text field with the keyboard.
@@ -119,8 +128,8 @@ impl Session {
     /// The same panels and values, but nobody is at the mouse and no state is on. The room that is kept
     /// for a panel comes from this, or windows would change size whenever it does.
     pub fn at_rest(&self) -> Session {
-        let (open, my, fed) = (self.open.clone(), self.my.clone(), self.fed.clone());
-        Session { open, my, fed, ..Default::default() }
+        let (open, my) = (self.open.clone(), self.my.clone());
+        Session { open, my, fed: self.fed.clone(), rooms: self.rooms.clone(), ..Default::default() }
     }
 
     /// Where a bar was dragged to. A skin that has turned it on its side since makes that meaningless.
@@ -164,29 +173,32 @@ impl Session {
         }
         // A source with the same name can be another one now.
         self.fed.clear();
+        self.rooms.clear();
         self.waiting.clear();
         self.effects.clear();
     }
 
     /// No state of this panel or its parts is on any more.
     pub fn forget_states(&mut self, panel: &str) {
-        let its = |key: &str| key == panel || key.strip_prefix(panel).is_some_and(|r| r.starts_with('@'));
-        self.states.retain(|(owner, _)| !its(owner));
+        self.states.retain(|(owner, _)| owner != panel && !belongs(owner, panel));
     }
 
     /// The entry of a list of the skin's own or of a source that the part with this key belongs to.
     pub fn entry(&self, skin: &Skin, key: &str) -> Option<&Record> {
         let (list, i) = self.entry_at(skin, key)?;
-        self.records(list).get(i)
+        self.records(panel_of(key), list).get(i)
     }
-    fn entry_at<'a>(&self, skin: &'a Skin, key: &str) -> Option<(&'a Source, usize)> {
+    pub(crate) fn entry_at<'a>(&self, skin: &'a Skin, key: &str) -> Option<(&'a Source, usize)> {
         let mut holder = "";
         for piece in key.split('/') {
             let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
             if let (Some(Kind::List { of: of @ (Source::My(_) | Source::Data(_)), .. }), Some((_, id))) =
                 (list, piece.split_once(':'))
             {
-                return entry_ids(self.records(of)).iter().position(|i| i == id).map(|i| (of, i));
+                return entry_ids(self.records(panel_of(key), of))
+                    .iter()
+                    .position(|i| i == id)
+                    .map(|i| (of, i));
             }
             holder = piece;
         }
@@ -253,7 +265,9 @@ impl Session {
                     self.open.insert(panel.name.clone(), now_open);
                     if now_open {
                         self.home.insert(panel.name.clone(), (who.screen, self.mouse));
-                    } else if self.focused().is_some_and(|f| self.belongs(f, &panel.name)) {
+                        // It begins at the top again.
+                        self.rooms.remove(&panel.name);
+                    } else if self.focused().is_some_and(|f| belongs(f, &panel.name)) {
                         (self.focus, self.at) = (None, None);
                     }
                     let t = if now_open { Trigger::Open } else { Trigger::Close };
@@ -274,6 +288,9 @@ impl Session {
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
                 Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
+                Action::OpenItem => self.use_file(skin, &who, false),
+                Action::EnterItem => self.use_file(skin, &who, true),
+                Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),
@@ -286,10 +303,6 @@ impl Session {
                 Action::Run(f) => self.effects.push(Effect::Run(f, who)),
             }
         }
-    }
-
-    fn belongs(&self, key: &str, panel: &str) -> bool {
-        key.strip_prefix(panel).is_some_and(|r| r.starts_with('@'))
     }
 
     /// States of panels are kept under the name, so all copies on other screens share them. States of a
@@ -327,11 +340,11 @@ impl Session {
         std::mem::take(&mut self.effects)
     }
 
-    /// The entries of a list that are records.
-    pub fn records(&self, of: &Source) -> &[Record] {
+    /// The entries of a list that are records, as this panel shows them.
+    pub fn records(&self, panel: &str, of: &Source) -> &[Record] {
         match of {
             Source::My(name) => self.list(name),
-            Source::Data(name) => self.fed.get(name).map_or(&[], |a| &a.list),
+            Source::Data(name) => self.fed_of(panel).get(name).map_or(&[], |a| &a.list),
             _ => &[],
         }
     }

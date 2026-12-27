@@ -266,7 +266,11 @@ impl App {
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
             "allow" | "refuse" => {
-                return Ok(self.desk.permits.set(&self.desk.live.skin().asks, order == "allow"));
+                let done = self.desk.permits.set(&self.desk.live.skin().asks, order == "allow");
+                if done.is_ok() {
+                    self.desk.answered(Some(order == "allow"));
+                }
+                return Ok(done);
             }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
             "quit" => self.quit_now(),

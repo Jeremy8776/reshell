@@ -1,0 +1,258 @@
+# Stack: a dock for your windows, with your newest downloads in a stack that opens from it. No script.
+# Shows: a panel beside a button, a folder with the newest files first, and dates and sizes in a text.
+
+format = 2
+name = "Stack"
+about = "A dock with a stack of your newest downloads. Click the stack to open it, and a file to use it."
+
+# Reshell asks you once, as soon as the skin is there.
+[permissions]
+folders = ["Downloads"]
+
+# Nothing is read while the stack is closed.
+[data.new]
+from = "folder"
+folder = "Downloads"
+sort = "changed"                            # the newest first
+
+[colors]
+paper = "#1f222ae6"
+raised = "#ffffff14"
+lit = "#ffffff26"
+ink = "#f5f6f8"
+quiet = "#f5f6f899"
+line = "#ffffff20"
+glow = "#8fd0ff"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+pop = { speed = 18, damping = 0.72 }
+
+# The dock
+
+[panel.dock]
+place = "bottom"
+height = 56
+margin = 10
+padding = [0, 10]
+gap = 8
+radius = 20
+background = "paper"
+backdrop = "blur"
+border = "line"
+reserve = true
+content = ["apps", "line", "stack"]
+
+[part.apps]
+type = "list"
+of = "apps"
+each = "app"
+gap = 4
+
+[part.app]
+type = "stack"
+width = 42
+height = 42
+radius = 12
+border = "none"
+move = "calm"
+label = "{item.title}"
+content = ["app_icon", "dot"]
+on.click = "switch item"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.9 }
+when.new = { scale = 0.4, opacity = 0 }
+when.gone = { scale = 0.4, opacity = 0 }
+
+[part.app_icon]
+type = "icon"
+of = "item"
+size = 28
+when."item.minimised" = { opacity = 0.45 }
+
+[part.dot]                                  # under the window in front
+type = "shape"
+shape = "circle"
+size = 0
+align = "bottom"
+y = -1
+background = "glow"
+when."item.active" = { size = 4 }
+
+[part.line]
+type = "shape"
+width = 1
+height = 28
+background = "line"
+
+[part.stack]
+type = "stack"
+width = 42
+height = 42
+radius = 12
+border = "none"
+move = "calm"
+label = "Newest downloads"
+content = ["sheet_back", "sheet_middle", "sheet_front"]
+on.click = "toggle new"
+when.hover = { background = "raised" }
+when."new.open" = { background = "lit" }
+when.pressed = { scale = 0.92 }
+
+# Three sheets of paper that fan out while the stack is open
+
+[part.sheet_back]
+type = "shape"
+width = 18
+height = 23
+radius = 4
+background = "#5b7fa6"
+rotate = -8
+move = "pop"
+when."new.open" = { rotate = -24, x = -6 }
+
+[part.sheet_middle]
+type = "shape"
+width = 18
+height = 23
+radius = 4
+background = "#7fa9d3"
+rotate = 6
+move = "pop"
+when."new.open" = { rotate = 0, y = -3 }
+
+[part.sheet_front]
+type = "shape"
+width = 18
+height = 23
+radius = 4
+background = "glow"
+move = "pop"
+when."new.open" = { rotate = 24, x = 6 }
+
+# The stack
+
+[panel.new]
+place = "beside dock.stack"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+label = "Newest downloads"
+margin = 10
+width = 330
+padding = 8
+gap = 4
+radius = 18
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["files", "head"]
+on.click_outside = "close new"
+
+[panel.new.when.closed]
+y = 24
+scale = 0.92
+opacity = 0
+move = "calm"
+
+[part.files]
+type = "list"
+of = "data.new"
+each = "file"
+none = "nothing"
+most = 10
+direction = "column"
+gap = 2
+width = "fill"
+when."data.new.failed" = { opacity = 0.4 }    # the names from before
+
+[part.file]
+type = "row"
+width = "fill"
+height = 44
+padding = [0, 10]
+gap = 10
+radius = 11
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["icon", "about"]
+on.click = "enter item"                     # goes into a folder, and opens anything else
+when.new = { opacity = 0, y = 12 }
+when.gone = { opacity = 0 }
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 26
+
+[part.about]
+type = "column"
+width = "fill"
+gap = 1
+content = ["name", "facts"]
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+height = 18                                 # one line, and dots when it is too long
+text_align = "left"
+wrap = true
+
+[part.facts]
+text = "{item.changed:d MMM HH:mm}, {item.size:size}"
+width = "fill"
+text_size = 11
+text_align = "left"
+wrap = false
+color = "quiet"
+when."not item.size" = { text = "{item.changed:d MMM HH:mm}" }
+
+[part.nothing]
+text = "Nothing in here"
+width = "fill"
+height = 44
+color = "quiet"
+when."data.new.waiting" = { text = "Waiting for your permission" }
+
+[part.head]
+type = "row"
+width = "fill"
+padding = [4, 4, 0, 4]
+gap = 8
+content = ["back", "here"]
+
+[part.back]                                 # only there when there is a way back
+type = "stack"
+width = 0
+height = 28
+opacity = 0
+radius = 14
+border = "none"
+move = "calm"
+label = "Back"
+content = ["arrow"]
+on.click = "up new"
+when."data.new.depth > 0" = { width = 28, opacity = 1 }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "quiet" }
+
+[part.arrow]
+type = "icon"
+symbol = "E72B"
+size = 12
+
+[part.here]
+text = "{data.new.here}"
+width = "fill"
+text_size = 12
+text_align = "left"
+wrap = false
+color = "quiet"
+when."data.new.waiting" = { text = "Downloads" }
+when."data.new.failed" = { text = "This folder cannot be read now" }

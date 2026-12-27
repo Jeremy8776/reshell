@@ -3,17 +3,18 @@
 use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
+use crate::files::Card;
 use crate::paint;
-use reshell_skin::{Answer as Told, Feed, MOST_ENTRIES, Origin, Record, Skin, Val};
-use reshell_sources::{Answer, Button, Counter, Counters, Join, Media, Player, Playing, Reading};
+use crate::said::{COVER, Said, from_players, from_reading, is_cover};
+use reshell_skin::{Feed, FileSort, Origin, Skin};
+use reshell_sources::{
+    Answer, Button, Counter, Counters, Folders, Join, Listing, Look, Media, Playing, Reading, Sort,
+};
 use smooth_compose::Bitmap;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-/// The numbers of covers among the pictures. Windows have small ones, and the two digits above are for programs and
-/// for the icons beside the clock.
-pub const COVER: u64 = 1 << 61;
 /// Wide enough for any panel, and a quarter of the memory of the largest picture in a skin.
 const COVER_PIXELS: u32 = 512;
 
@@ -22,6 +23,8 @@ const COVER_PIXELS: u32 = 512;
 pub enum About {
     Counter(Counter),
     Media,
+    /// With the way into it.
+    Folder(Look),
 }
 
 /// Something new from one of them.
@@ -30,16 +33,7 @@ pub enum News {
     Counter(Counter, Answer<Reading>),
     /// With the pictures that nobody had before.
     Media(Answer<(Playing, Vec<(u64, Image)>)>),
-}
-
-/// The last that a source said.
-#[derive(Clone, Debug, Default)]
-struct Said {
-    values: Record,
-    list: Vec<Record>,
-    /// When. `None`: it has never worked.
-    at: Option<Instant>,
-    failed: Option<String>,
+    Folder(Look, Answer<Listing>),
 }
 
 /// What all skins together want to have read.
@@ -48,11 +42,13 @@ struct Wanted {
     counters: Vec<(Counter, Duration)>,
     /// Whether somebody shows how far the song is.
     media: Option<bool>,
+    folders: BTreeSet<Look>,
 }
 
 pub struct Sources {
     counters: Counters,
     media: Media,
+    folders: Folders,
     wanted: Wanted,
     said: BTreeMap<About, Said>,
 }
@@ -70,13 +66,33 @@ impl Default for Sources {
             };
             post(Event::Source(Box::new(News::Media(a.map(with)))));
         });
-        Sources { counters, media, wanted: Wanted::default(), said: BTreeMap::new() }
+        let folders = Folders::new(|(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
+        Sources { counters, media, folders, wanted: Wanted::default(), said: BTreeMap::new() }
     }
 }
 
-fn about(f: &Feed) -> About {
+impl Sources {
+    /// All files that are known.
+    pub fn cards(&self) -> impl Iterator<Item = &Card> {
+        self.said.values().flat_map(|s| &s.cards)
+    }
+}
+
+/// `inside`: the way from the folder that the skin names to the one that a panel shows.
+fn about(f: &Feed, inside: &[String]) -> About {
     match &f.from {
         Origin::Media => About::Media,
+        Origin::Folder { folder, sort, only } => About::Folder(Look {
+            root: folder.clone(),
+            inside: inside.into(),
+            sort: match sort {
+                FileSort::Name => Sort::Name,
+                FileSort::Changed => Sort::Changed,
+                FileSort::Size => Sort::Size,
+                FileSort::Kind => Sort::Kind,
+            },
+            only: only.clone(),
+        }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
             path: path.clone(),
             join: join.map(|j| match j {
@@ -92,6 +108,7 @@ fn about(f: &Feed) -> About {
 pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
         Origin::Media => "what is playing, when it changes".to_string(),
+        Origin::Folder { folder, .. } => format!("the names in the folder {folder}, when they change"),
         Origin::Counter { path, every, .. } if f.from.lists() => {
             format!("the counters {path}, as a list every {every} s")
         }
@@ -100,108 +117,38 @@ pub fn explained(f: &Feed) -> String {
     format!("data.{}: {what}", f.name)
 }
 
-/// A source that an open panel shows: its place in the skin, and whether it shows how far the song is.
-pub type Shows = (usize, bool);
+/// A source that open panels show.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shows {
+    /// Its place in the skin.
+    pub feed: usize,
+    /// Whether they show how far the song is.
+    pub position: bool,
+    /// Where they are in the folder, each place once. Empty for other sources.
+    pub places: Vec<Vec<String>>,
+}
 
 /// Everything that these skins show, each thing once and as often as the one that wants it most often.
 fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a [Shows])>) -> Wanted {
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
+    let mut folders = BTreeSet::new();
     for (skin, shows) in all {
-        for (feed, position) in shows.iter().filter_map(|(i, p)| Some((skin.feeds.get(*i)?, *p))) {
-            match (about(feed), &feed.from) {
+        for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
+            match (about(feed, &[]), &feed.from) {
                 (About::Counter(c), Origin::Counter { every, .. }) => {
                     let least = counters.entry(c).or_insert(*every);
                     *least = least.min(*every);
                 }
-                _ => media = Some(position || media == Some(true)),
+                (About::Folder(l), _) => {
+                    folders.extend(s.places.iter().map(|p| Look { inside: p.clone(), ..l.clone() }));
+                }
+                _ => media = Some(s.position || media == Some(true)),
             }
         }
     }
     let every = |(c, s)| (c, Duration::from_secs_f32(s));
-    Wanted { counters: counters.into_iter().map(every).collect(), media }
-}
-
-fn text(t: &str) -> Val {
-    // A player that leaves something out shows a dash, as every reading does that is not there.
-    if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) }
-}
-
-/// `has`: whether there is such a picture.
-fn song(p: &Player, has: &dyn Fn(u64) -> bool) -> Record {
-    let number = |n: Option<u32>| n.map_or(Val::Nothing, |n| Val::Num(n as f64));
-    let cover = p.cover.map(|c| c >> 3 | COVER).filter(|c| has(*c));
-    Record::from([
-        ("title".into(), text(&p.title)),
-        ("artist".into(), text(&p.artist)),
-        ("album".into(), text(&p.album)),
-        ("app".into(), text(&p.app)),
-        ("playing".into(), Val::Flag(p.playing)),
-        ("position".into(), number(p.position)),
-        ("length".into(), number(p.length)),
-        ("cover".into(), cover.map_or(Val::Nothing, |c| Val::Picture(c, 0))),
-    ])
-}
-
-/// The values and the entries that a skin gets.
-fn from_players(p: &Playing, has: &dyn Fn(u64) -> bool) -> (Record, Vec<Record>) {
-    let entry = |one: &Player| {
-        let mut r = song(one, has);
-        r.insert("id".into(), Val::Text(one.id.clone()));
-        r
-    };
-    let current = p.current.and_then(|i| p.players.get(i));
-    // Nobody plays: that is an answer too, and `not data.song.playing` holds.
-    let none = || Record::from([("playing".into(), Val::Flag(false))]);
-    let list = p.players.iter().take(MOST_ENTRIES).map(entry).collect();
-    (current.map_or_else(none, |c| song(c, has)), list)
-}
-
-fn from_reading(r: Reading) -> (Record, Vec<Record>) {
-    match r {
-        Reading::One(n) => (n.map(|n| ("value".to_string(), Val::Num(n))).into_iter().collect(), vec![]),
-        Reading::Many(all) => {
-            let entry = |(name, n): (String, f64)| {
-                let name = Val::Text(name);
-                Record::from([
-                    ("id".into(), name.clone()),
-                    ("name".into(), name),
-                    ("value".into(), Val::Num(n)),
-                ])
-            };
-            (Record::new(), all.into_iter().map(entry).collect())
-        }
-    }
-}
-
-impl Said {
-    fn news(&mut self, got: Result<(Record, Vec<Record>), String>) {
-        match got {
-            Ok((values, list)) => {
-                *self = Said { values, list, at: Some(Instant::now()), failed: None };
-            }
-            // The last answer stays.
-            Err(e) => self.failed = Some(e),
-        }
-    }
-    /// For a skin. One that does not show how far the song is does not hear about it, or it would paint every second
-    /// because another one does.
-    fn told(&self, position: bool) -> Told {
-        let without = |r: &Record| {
-            let mut r = r.clone();
-            if !position && r.contains_key("position") {
-                r.insert("position".into(), Val::Nothing);
-            }
-            r
-        };
-        Told {
-            values: without(&self.values),
-            list: self.list.iter().map(without).collect(),
-            known: self.at.is_some(),
-            failed: self.failed.clone(),
-            age: self.at.map_or(0, |t| (t.elapsed().as_secs() / 60) as u32),
-        }
-    }
+    Wanted { counters: counters.into_iter().map(every).collect(), media, folders }
 }
 
 impl Desk {
@@ -213,24 +160,60 @@ impl Desk {
         }
         let open: Vec<usize> = (0..skin.panels.len()).filter(|p| self.session.is_open(skin, *p)).collect();
         let mentions = |w: &str| self.live.scripts().values().any(|s| reshell_script::mentions(s, w));
-        let place = |f: &Feed| skin.feeds.iter().position(|o| o.name == f.name);
-        let shown = skin.feeds_of(&open, &mentions);
-        shown.into_iter().filter_map(|s| Some((place(s.feed)?, s.position))).collect()
+        let nobody = |_: &str| false;
+        let shown = |s: reshell_skin::Shown| {
+            let feed = skin.feeds.iter().position(|o| o.name == s.feed.name)?;
+            let mut places = vec![];
+            if matches!(s.feed.from, Origin::Folder { .. }) {
+                // Without the leave of the person nothing is read.
+                if self.leave != Some(true) {
+                    return None;
+                }
+                for p in &open {
+                    let panel = &skin.panels[*p];
+                    let script = panel.script.as_ref().and_then(|f| self.live.scripts().get(f));
+                    let said = script.is_some_and(|t| reshell_script::mentions(t, &s.feed.name));
+                    let place = self.session.place(&panel.name, &s.feed.name);
+                    let its = said || skin.feeds_of(&[*p], &nobody).iter().any(|o| o.feed == s.feed);
+                    if its && !places.iter().any(|o| o == place) {
+                        places.push(place.to_vec());
+                    }
+                }
+                if places.is_empty() {
+                    places.push(vec![]);
+                }
+            }
+            Some(Shows { feed, position: s.position, places })
+        };
+        skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
 
     /// Give its skin what has been read. `only`: nothing but this is new.
-    fn hear(&mut self, said: &BTreeMap<About, Said>, only: Option<&About>) {
+    fn hear(
+        &mut self,
+        said: &mut BTreeMap<About, Said>,
+        only: Option<&About>,
+        icon: &dyn Fn(u64) -> Option<u32>,
+    ) {
         for (i, feed) in self.live.skin().feeds.iter().enumerate() {
-            let about = about(feed);
-            if only.is_some_and(|o| *o != about) {
+            let shown = self.feeding.iter().find(|f| f.feed == i);
+            let folder = matches!(feed.from, Origin::Folder { .. });
+            if folder && self.leave != Some(true) {
+                // Another skin may have been allowed to see the same folder.
                 continue;
             }
-            let Some(s) = said.get(&about) else { continue };
-            let shown = self.feeding.iter().find(|f| f.0 == i);
-            let new = s.told(shown.is_some_and(|f| f.1));
-            if self.session.fed.get(&feed.name).is_none_or(|old| **old != new) {
-                self.session.fed.insert(feed.name.clone(), Rc::new(new));
-                self.changed |= shown.is_some();
+            let top = [vec![]];
+            for place in shown.filter(|_| folder).map_or(&top[..], |s| &s.places) {
+                let about = about(feed, place);
+                if only.is_some_and(|o| *o != about) {
+                    continue;
+                }
+                let Some(s) = said.get_mut(&about) else { continue };
+                let new = match folder {
+                    true => s.told_files(place, icon),
+                    false => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
+                };
+                self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
             }
         }
     }
@@ -256,6 +239,14 @@ impl App {
         if now.media != s.wanted.media {
             s.media.watch(now.media);
         }
+        if now.folders != s.wanted.folders {
+            s.folders.watch(now.folders.iter().cloned().collect());
+            // The first folder is shown again when a panel opens. What was inside it is not kept.
+            s.said.retain(|a, _| match a {
+                About::Folder(l) => l.inside.is_empty() || now.folders.contains(l),
+                _ => true,
+            });
+        }
         s.wanted = now;
     }
 
@@ -269,24 +260,56 @@ impl App {
                 let named =
                     |id: u64| playing.players.iter().any(|p| p.cover.is_some_and(|c| c >> 3 | COVER == id));
                 self.pictures.retain(|id, _| !is_cover(*id) || named(*id));
-                (About::Media, Ok(from_players(&playing, &|c| self.pictures.contains_key(&c))))
+                let (values, list) = from_players(&playing, &|c| self.pictures.contains_key(&c));
+                (About::Media, Ok((values, list, vec![])))
             }
             News::Media(Err(e)) => (About::Media, Err(e)),
+            News::Folder(l, Err(_)) if !l.inside.is_empty() => return self.leave_folder(&l),
+            // Said by a folder that nobody shows any more.
+            News::Folder(l, _) if !self.hub.sources.wanted.folders.contains(&l) => return,
+            News::Folder(l, a) => {
+                let seen = a.map(|a| self.files.seen(&l, a));
+                (About::Folder(l), seen)
+            }
         };
+        let files = matches!(about, About::Folder(_));
         let said = self.hub.sources.said.entry(about.clone()).or_default();
         let failed = said.failed.clone();
         said.news(got);
         // The page of the skin says why.
         self.news_for_panel |= said.failed != failed;
+        if files {
+            self.forget_file_icons();
+        }
         self.hear(Some(&about));
+    }
+
+    /// A folder inside the one of a source is gone or cannot be read. Panels in it show the one around it.
+    fn leave_folder(&mut self, l: &Look) {
+        for d in self.desks_mut().filter(|d| d.shown) {
+            for f in &d.live.skin().feeds {
+                if about(f, &l.inside) == About::Folder(l.clone()) {
+                    d.session.leave(&f.name, &l.inside);
+                    d.changed = true;
+                }
+            }
+        }
     }
 
     /// Tell all skins what is known. After a minute that is how old it is, even when nothing is new.
     pub fn hear(&mut self, only: Option<&About>) {
-        // Taken out for a moment, because each desk is changed by it.
-        let said = std::mem::take(&mut self.hub.sources.said);
-        self.desks_mut().filter(|d| d.shown).for_each(|d| d.hear(&said, only));
-        self.hub.sources.said = said;
+        // Taken out for a moment, because each desk is changed by them.
+        let mut said = std::mem::take(&mut self.hub.sources.said);
+        let icons = std::mem::take(&mut self.files.news);
+        if icons {
+            said.values_mut().for_each(Said::undress);
+        }
+        // New icons can belong to any folder.
+        let only = only.filter(|_| !icons);
+        let pictures = std::mem::take(&mut self.pictures);
+        let icon = |id: u64| pictures.get(&id).map(|p| p.0);
+        self.desks_mut().filter(|d| d.shown).for_each(|d| d.hear(&mut said, only, &icon));
+        (self.hub.sources.said, self.pictures) = (said, pictures);
     }
 
     pub fn press_media(&mut self, m: reshell_skin::Media) {
@@ -296,11 +319,6 @@ impl App {
             reshell_skin::Media::Previous => Button::Previous,
         });
     }
-}
-
-/// Whether this is the number of a cover.
-pub fn is_cover(id: u64) -> bool {
-    id >> 61 == 1
 }
 
 #[cfg(test)]
@@ -320,44 +338,25 @@ mod tests {
     fn skins_share_one_reading() {
         let (a, b) = (skin("gpu", 5), skin("card", 2));
         let of = |x: &[Shows], y: &[Shows]| wanted([(&a, x), (&b, y)].into_iter());
+        let one = |feed, position| Shows { feed, position, places: vec![] };
         assert_eq!(of(&[], &[]), Wanted::default());
-        let both = of(&[(0, false), (1, false)], &[(0, false), (1, true)]);
+        let both = of(&[one(0, false), one(1, false)], &[one(0, false), one(1, true)]);
         assert_eq!((both.counters.len(), both.counters[0].1.as_secs(), both.media), (1, 2, Some(true)));
-        let one = of(&[(0, false), (1, false)], &[]);
-        assert_eq!((one.counters[0].1.as_secs(), one.media), (5, Some(false)));
+        let alone = of(&[one(0, false), one(1, false)], &[]);
+        assert_eq!((alone.counters[0].1.as_secs(), alone.media), (5, Some(false)));
     }
 
     #[test]
-    fn a_skin_gets_the_player_in_use_and_a_list_of_all() {
-        let song = |id: &str, cover| Player {
-            id: id.into(),
-            title: format!("Song of {id}"),
-            playing: true,
-            position: Some(3),
-            cover,
-            ..Default::default()
-        };
-        let p = Playing {
-            players: vec![song("a", Some(80)), song("b", Some(160))],
-            current: Some(1),
-            covers: vec![],
-        };
-        let (values, list) = from_players(&p, &|id| id == 20 | COVER);
-        assert_eq!(values["title"], Val::Text("Song of b".into()));
-        assert_eq!(values["cover"], Val::Picture(20 | COVER, 0));
-        assert_eq!((list.len(), &list[0]["cover"], &list[0]["artist"]), (2, &Val::Nothing, &Val::Nothing));
-        let (none, list) = from_players(&Playing::default(), &|_| true);
-        assert_eq!((none.len(), &none["playing"], list.len()), (1, &Val::Flag(false), 0));
-
-        let mut said = Said::default();
-        assert!(!said.told(true).known);
-        said.news(Ok((values, vec![])));
-        assert_eq!(said.told(true).values["position"], Val::Num(3.0));
-        assert_eq!(said.told(false).values["position"], Val::Nothing);
-        // The answer outlives a failure.
-        said.news(Err("no".into()));
-        let told = said.told(false);
-        assert!(told.known && told.failed.is_some() && told.values["title"].holds());
+    fn each_place_in_a_folder_is_read_once() {
+        let src = "[permissions]\nfolders=['Desktop']\n[data.desk]\nfrom='folder'\nfolder='Desktop'";
+        let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
+        let inside = vec!["in".to_string()];
+        let one = |places: &[Vec<String>]| [Shows { feed: 0, position: false, places: places.into() }];
+        let (a, b) = (one(&[vec![], inside.clone()]), one(&[vec![]]));
+        let got = wanted([(&skin, &a[..]), (&skin, &b[..])].into_iter()).folders;
+        let ways: Vec<_> = got.iter().map(|l| (&l.root[..], l.inside.clone())).collect();
+        assert_eq!(ways, [("Desktop", vec![]), ("Desktop", inside)]);
+        assert_eq!(explained(&skin.feeds[0]), "data.desk: the names in the folder Desktop, when they change");
     }
 
     #[test]

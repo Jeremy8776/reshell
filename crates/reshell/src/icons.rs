@@ -1,6 +1,7 @@
-//! Reads the icons of windows and programs on a thread of its own, because a program that hangs answers late or never.
+//! Reads the icons of windows, programs and files on a thread of its own, because a program that hangs answers late or never.
 use crate::apps::hwnd;
 use crate::events::{Event, Image, post};
+use crate::file_icons::{self, Whose};
 use std::sync::mpsc::{Sender, channel};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -20,6 +21,8 @@ enum Of {
     Window(isize),
     /// Its number, and what Windows calls it.
     Program(u64, String),
+    /// With the number of the picture.
+    File(u64, Whose),
 }
 
 pub struct Icons(Sender<Of>);
@@ -37,6 +40,7 @@ impl Icons {
                 let (of, image) = match one {
                     Of::Window(w) => (w as u64, read(hwnd(w))),
                     Of::Program(number, id) => (number, installed(&id)),
+                    Of::File(number, whose) => (number, file_icons::read(&whose)),
                 };
                 post(Event::Picture { of, image });
             }
@@ -49,6 +53,9 @@ impl Icons {
     }
     pub fn program(&self, number: u64, id: &str) {
         let _ = self.0.send(Of::Program(number, id.into()));
+    }
+    pub fn file(&self, number: u64, whose: Whose) {
+        let _ = self.0.send(Of::File(number, whose));
     }
 }
 
@@ -78,7 +85,7 @@ fn installed(id: &str) -> Option<Image> {
     picture(&item)
 }
 
-fn picture(item: &IShellItemImageFactory) -> Option<Image> {
+pub fn picture(item: &IShellItemImageFactory) -> Option<Image> {
     unsafe {
         let b = item.GetImage(SIZE { cx: PIXELS, cy: PIXELS }, SIIGBF_ICONONLY).ok()?;
         let out = pixels(b).map(|(w, h, bgra)| Image { w, h, bgra });

@@ -77,6 +77,7 @@ impl App {
                     Effect::Launch(id) => self.launch(id),
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),
+                    Effect::Open { feed, place, file } => self.open_file(&feed, place, file),
                     Effect::WindowsStart => self.windows_start(),
                     Effect::ShowDesktop => crate::desktop::toggle(),
                     Effect::NextLanguage => self.next_language(),
@@ -194,8 +195,8 @@ impl App {
                     let app = n.app.and_then(|id| self.buttons.iter().find(|b| b.id == id));
                     let item = app.map(|app| Entry::App { app, active: world.active == Some(app.id) });
                     let session = &self.desk.session;
-                    let is =
-                        name.get(&Scope { world: &world, my: &session.my, fed: &session.fed, item, more: 0 });
+                    let fed = session.fed_of(&skin.panels[s.panel].name);
+                    let is = name.get(&Scope { world: &world, my: &session.my, fed, item, more: 0 });
                     if self.desk.clock.values.get(&n.key).is_some_and(|was| *was != is) {
                         let who = Who {
                             panel: s.panel,

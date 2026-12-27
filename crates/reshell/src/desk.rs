@@ -50,6 +50,10 @@ pub struct Desk {
     pub clock: Clock,
     pub scripts: Scripts,
     pub permits: Permits,
+    /// What the person has said about all that the skin asks for, as far as it is known here. `permits` has the last word.
+    pub leave: Option<bool>,
+    /// The answer could not be read or kept. The person knows, and is not asked again until they do something.
+    pub vain: bool,
     pub images: Images,
     /// A new picture is needed.
     pub changed: bool,
@@ -83,6 +87,8 @@ impl Desk {
             own: false,
             number,
             permits: Permits::new(&place),
+            leave: None,
+            vain: false,
             scripts: Scripts::default(),
             images: Images::new(place),
             file,

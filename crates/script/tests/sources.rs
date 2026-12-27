@@ -52,6 +52,46 @@ fn values_states_and_entries() {
     assert_eq!(d.my, want);
 }
 
+/// As many as a folder can have. A script gets them all with each call.
+#[test]
+fn a_full_folder_fits() {
+    let mut d = Desk::empty();
+    let more = "[permissions]\nfolders=['Desktop']\n[data.desk]\nfrom='folder'\nfolder='Desktop'\n";
+    d.skin = parse(&format!("{SKIN}{more}")).unwrap();
+    let entry = |i: usize| {
+        let name = format!("{i:0>200}.txt");
+        let changed = text("2026-12-27T12:30:05");
+        let size = Val::Num(i as f64);
+        record(&[
+            ("id", text(&i.to_string())),
+            ("name", text(&name)),
+            ("kind", text("file")),
+            ("ending", text("txt")),
+            ("size", size),
+            ("changed", changed),
+        ])
+    };
+    let values = record(&[("here", text("Desktop")), ("more", Val::Num(5.0))]);
+    let list: Vec<Record> = (0..MOST_FILES).map(entry).collect();
+    d.fed.insert("desk".into(), Rc::new(Answer { values, list, known: true, ..Default::default() }));
+    let begin = std::time::Instant::now();
+    d.start(
+        "my.here, my.more, my.many, my.size = data.desk.here, data.desk.more, #data.desk, 0
+        for _, f in data.desk do my.size += f.size end",
+    )
+    .unwrap_or_else(|p| panic!("{p}"));
+    println!("{:?}", begin.elapsed());
+    let size = (0..MOST_FILES).sum::<usize>() as f64;
+    let want = [
+        ("here", text("Desktop")),
+        ("more", Val::Num(5.0)),
+        ("many", Val::Num(MOST_FILES as f64)),
+        ("size", Val::Num(size)),
+    ];
+    assert_eq!(d.my, record(&want));
+    assert!(d.start("print(data.desk.path)").unwrap_err().to_string().contains("no data.desk.path"));
+}
+
 #[test]
 fn before_the_first_answer() {
     let mut d = desk();

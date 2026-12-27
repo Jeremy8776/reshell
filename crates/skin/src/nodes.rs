@@ -1,5 +1,6 @@
 //! The look, the content and the name of every node, from settings that hold and sizes that are known.
 use crate::build::{ACCENT, GLIDE, LEAVE, PAPER, PART, Stage, TRACK, motion};
+use crate::places::panel_of;
 use crate::props::*;
 use crate::scene::*;
 use crate::skin::*;
@@ -78,8 +79,8 @@ impl Nodes<'_, '_> {
 
     fn glide(&self, key: String, p: &Props, place: Rect, over: Option<&Inst>) -> Node {
         let empty = crate::value::Record::new();
-        let nothing =
-            Scope { world: self.0.world, my: &empty, fed: &self.0.session.fed, item: None, more: 0 };
+        let fed = self.0.session.fed_of(panel_of(&key));
+        let nothing = Scope { world: self.0.world, my: &empty, fed, item: None, more: 0 };
         let scope = over.map_or(nothing, |k| k.scope);
         let mut look = self.look(p, &scope, (place.w, place.h), NONE, TRACK, 8.0);
         if over.is_none() {
@@ -161,9 +162,9 @@ impl Nodes<'_, '_> {
         match &k.part.kind {
             Kind::Text => n.art = self.text(k),
             Kind::Icon { window: true } => {
-                n.art = match k.thing.map(|t| (t.id, t.icon, t.name)) {
-                    Some((app, Some(version), _)) => Art::Icon { app, version },
-                    Some((_, None, title)) => letter(title, k),
+                n.art = match k.thing.map(|t| (t.icon, t.name)) {
+                    Some((Some((app, version)), _)) => Art::Icon { app, version },
+                    Some((None, title)) => letter(title, k),
                     None => Art::None,
                 };
             }

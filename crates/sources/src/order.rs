@@ -1,0 +1,123 @@
+//! The order of the entries of a folder. As in Explorer, a number in a name counts as a number: "Page 9" comes before
+//! "Page 10". It is worked out here and not by Windows, because sorting needs an order that never contradicts itself.
+use crate::listing::{Kind, Raw, Sort};
+use std::cmp::Ordering;
+use std::iter::Peekable;
+use std::str::Chars;
+
+/// Only the first `most`, in order. The others need not be sorted, which matters for 100,000 of them.
+pub fn first(all: &mut Vec<Raw>, sort: Sort, most: usize) {
+    let by = |a: &Raw, b: &Raw| compare(a, b, sort);
+    if all.len() > most {
+        all.select_nth_unstable_by(most, by);
+        all.truncate(most);
+    }
+    all.sort_unstable_by(by);
+}
+
+fn compare(a: &Raw, b: &Raw, sort: Sort) -> Ordering {
+    let folders = || (b.kind == Kind::Folder).cmp(&(a.kind == Kind::Folder));
+    let first = match sort {
+        Sort::Name => folders(),
+        Sort::Changed => b.time.cmp(&a.time),
+        Sort::Size => folders().reverse().then(b.size.cmp(&a.size)),
+        Sort::Kind => folders().then_with(|| a.ending.cmp(&b.ending)),
+    };
+    // Two names can differ in nothing but large and small letters.
+    first.then_with(|| natural(&a.key, &b.key)).then_with(|| a.file.cmp(&b.file))
+}
+
+pub fn natural(a: &str, b: &str) -> Ordering {
+    let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        let digits = |c: Option<&char>| c.is_some_and(char::is_ascii_digit);
+        let one = if digits(x.peek()) && digits(y.peek()) {
+            let (n, m) = (number(&mut x), number(&mut y));
+            n.len().cmp(&m.len()).then(n.cmp(&m))
+        } else {
+            match (x.next(), y.next()) {
+                (None, None) => break,
+                (c, d) => c.cmp(&d),
+            }
+        };
+        if one != Ordering::Equal {
+            return one;
+        }
+    }
+    // "01" and "1" are the same number and not the same name.
+    a.cmp(b)
+}
+
+/// The digits that come next, without zeros in front.
+fn number(c: &mut Peekable<Chars>) -> String {
+    let mut out = String::new();
+    while let Some(d) = c.next_if(char::is_ascii_digit) {
+        if d != '0' || !out.is_empty() {
+            out.push(d);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn raw(name: &str, kind: Kind, size: u64, time: i64) -> Raw {
+        let ending = name.rsplit_once('.').map_or("", |e| e.1);
+        Raw::made(name, kind, ending, size, time)
+    }
+    fn sorted(sort: Sort, most: usize) -> Vec<String> {
+        let mut all = vec![
+            raw("b10.txt", Kind::File, 5, 40),
+            raw("b9.txt", Kind::File, 70, 10),
+            raw("Zoo", Kind::Folder, 0, 30),
+            raw("a.zip", Kind::File, 9, 20),
+            raw("old", Kind::Folder, 0, 1),
+        ];
+        first(&mut all, sort, most);
+        all.into_iter().map(|r| r.file).collect()
+    }
+
+    #[test]
+    fn each_order() {
+        assert_eq!(sorted(Sort::Name, 9), ["old", "Zoo", "a.zip", "b9.txt", "b10.txt"]);
+        assert_eq!(sorted(Sort::Changed, 9), ["b10.txt", "Zoo", "a.zip", "b9.txt", "old"]);
+        assert_eq!(sorted(Sort::Size, 9), ["b9.txt", "a.zip", "b10.txt", "old", "Zoo"]);
+        assert_eq!(sorted(Sort::Kind, 9), ["old", "Zoo", "b9.txt", "b10.txt", "a.zip"]);
+        assert_eq!(sorted(Sort::Name, 3), ["old", "Zoo", "a.zip"], "the first ones, not any three");
+        assert!(sorted(Sort::Name, 0).is_empty());
+    }
+
+    #[test]
+    fn numbers_in_names_count_as_numbers() {
+        let mut all =
+            ["10", "9", "a10b", "a9b", "a09b", "a", "a99999999999999999999999", "é", "a-1", "0", "00"];
+        all.sort_by(|a, b| natural(a, b));
+        assert_eq!(
+            all,
+            ["0", "00", "9", "10", "a", "a-1", "a09b", "a9b", "a10b", "a99999999999999999999999", "é"]
+        );
+    }
+
+    /// Rust ends the program when an order contradicts itself.
+    #[test]
+    fn the_order_never_contradicts_itself() {
+        let bits = ["", "0", "1", "01", "10", "a", "b", "-", " ", "é"];
+        let all: Vec<String> = bits
+            .iter()
+            .flat_map(|a| bits.iter().flat_map(move |b| bits.map(|c| format!("{a}{b}{c}"))))
+            .collect();
+        for a in all.iter().step_by(7) {
+            for b in &all {
+                assert_eq!(natural(a, b), natural(b, a).reverse(), "{a:?} {b:?}");
+                assert_eq!(natural(a, b) == Ordering::Equal, a == b);
+                for c in all.iter().step_by(13) {
+                    if natural(a, b).is_lt() && natural(b, c).is_lt() {
+                        assert!(natural(a, c).is_lt(), "{a:?} {b:?} {c:?}");
+                    }
+                }
+            }
+        }
+    }
+}
