@@ -3,6 +3,7 @@
 use crate::controls::{News, Seen};
 use crate::programs::Installed;
 use reshell_skin::Files;
+use reshell_winkey::Step;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -138,6 +139,12 @@ pub enum Event {
     WindowsKeyDown(u32),
     /// It was pressed alone, and we have said that we would answer.
     WindowsKey,
+    /// Tab is down while Alt is, or Esc after that. Presses are numbered.
+    AltTabDown(u32, Step),
+    /// We have said that we would act on it.
+    AltTab(Step),
+    /// Alt came up after that.
+    AltTabOver,
     Quit,
     /// There is a new Windows taskbar, because Explorer was restarted.
     Explorer,

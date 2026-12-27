@@ -1,6 +1,6 @@
 [package]
 name = "reshell-winkey"
-description = "Lets a press of the Windows key alone open something of ours, and never keeps the key from Windows."
+description = "Lets the Windows key alone, or Alt and Tab, open something of ours, and gives them back to Windows however it ends."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,4 +18,8 @@ workspace = true
 
 [[test]]
 name = "key"
+harness = false
+
+[[test]]
+name = "tab"
 harness = false

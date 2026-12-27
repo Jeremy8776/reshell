@@ -4,9 +4,9 @@ A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview and tiling so far.
+at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling and Alt+Tab so far.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
-taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut and the Windows key
+taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut, the Windows key and Alt+Tab
 if you choose so, and does not start with Windows.
 
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
@@ -22,7 +22,7 @@ Then click Reshell's icon beside the clock. Windows puts it behind the arrow at 
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the shortcut, the Windows key, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
+the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -31,7 +31,7 @@ The others make way. A bar beside the left or right edge stays at such an edge. 
 widgets. **Put it back** on the page of a skin undoes that. Only when an edge is full does a bar stand in a second row,
 further in, and its page says so.
 
-**When two skins want the same shortcut or the Windows key, the one that was switched on first gets it.** To change who is first, switch the
+**When two skins want the same shortcut, the Windows key or Alt+Tab, the one that was switched on first gets it.** To change who is first, switch the
 first one off and on again.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
@@ -52,7 +52,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
-| `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings |
+| `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
 | `zones` | Allow it once. Drag a window, hold Shift, and let go over one of the places that light up |
 | `tiles` | Allow it once: **the windows on the main screen arrange themselves at once.** Drag one onto another to change their places. Hold Shift to leave it out. Switch the skin off, and they go back |
 | `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
@@ -77,6 +77,10 @@ their clicks, which takes about a second, and shows their live names. EarTrumpet
 The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel, or click
 "Your own..." there and press the keys you want. It is off until then.
 
+**Alt+Tab can open the `overview` skin.** Switch the skin on, then click "Use it for Reshell" beside "Alt + Tab" in the settings of the control panel. Hold Alt
+and press Tab: live pictures of your windows come up, each Tab goes on by one, and letting Alt go brings that window to the front. A quick tap goes to the window from
+before. Esc stops. When Reshell quits, crashes or hangs, Windows' own Alt+Tab is back by itself.
+
 **The Windows key can open the `start` skin.** Switch the skin on, then click "Use it for Reshell" beside "Windows key" in the
 settings of the control panel. The key pressed alone then opens the panel. Windows and E, Windows and the arrows and all others
 stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows Start" at the bottom of the panel. When Reshell
@@ -96,7 +100,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
-- [Windows](docs/WINDOWS.md): the overview and tiling with gaps are built. Alt+Tab is agreed, not built.
+- [Windows](docs/WINDOWS.md): the overview, tiling with gaps and Alt+Tab are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -127,6 +131,7 @@ And quick ones, with any setting:
   the list scrolls, and each of your screens. By a script only two windows made for the test were tried, see [Windows](docs/WINDOWS.md).
 - **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
   expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **Alt+Tab** with your own programs, in a game, and after the lock screen. By a script it was tried on windows made for the test, see [Windows](docs/WINDOWS.md).
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
@@ -223,4 +228,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 6 in `BRIEF.md`: our own Alt+Tab, off by default, as agreed in [Windows](docs/WINDOWS.md).
+Step 6 in `BRIEF.md`: windows that glide to their place, to be tried without a promise, see [Windows](docs/WINDOWS.md).

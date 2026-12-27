@@ -120,6 +120,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
+| `alt_tab` | true lets Alt+Tab open this panel in place of Windows' own. It needs a list with `of = "apps.recent"`. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so maximised windows end where it begins, whether the Windows taskbar is hidden or not. | false |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
@@ -139,7 +140,7 @@ first keeps its place**:
   "bottom", "left" and "right" that are open from the start. When there is no more room, a bar stands in a second row,
   further in. A person can drag bars to other places, and the others make way. `drag = false` keeps yours from being
   dragged.
-- **`shortcut` and `windows_key`**: the first skin with such a panel gets the keys.
+- **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 
 Which panel lies on top is another matter: the skin that was used last, within its `layer`. A switched-off skin forgets
@@ -822,4 +823,4 @@ several places covers all of them, and they have to make one box. A point is an 
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot move, rename or delete them either. Without your permission it cannot see
 their names, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
-Hiding the taskbar and giving the Windows key to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.
+Hiding the taskbar and giving the Windows key or Alt+Tab to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

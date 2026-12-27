@@ -117,7 +117,7 @@ impl App {
             }
             Ok(())
         })?;
-        for done in [self.follow_shortcut(), self.follow_windows_key()] {
+        for done in [self.follow_shortcut(), self.follow_windows_key(), self.follow_alt_tab()] {
             if let Err(e) = done {
                 menu::tell(self.control.0, &e);
             }

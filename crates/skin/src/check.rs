@@ -141,6 +141,15 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     for (p, at) in skin.panels.iter().zip(&seen.panels).filter(|p| p.0.windows_key).skip(1) {
         rd.report(*at, format!("only one panel can have the Windows key, so [panel.{}] cannot", p.name));
     }
+    for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate().filter(|p| p.1.0.alt_tab) {
+        let recent = Source::Apps { here: false, recent: true };
+        let lists = |i: usize| matches!(&skin.parts[i].kind, Kind::List { of, .. } if *of == recent);
+        if skin.panels[..i].iter().any(|p| p.alt_tab) {
+            rd.report(*at, format!("only one panel can have Alt+Tab, so [panel.{}] cannot", p.name));
+        } else if !parts_of(skin, i).into_iter().any(lists) {
+            rd.report(*at, "alt_tab needs a list of the windows in the panel, with of = \"apps.recent\"");
+        }
+    }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
         let free = p.base.place == Some(Place::Free);
         if p.drag && !free && skin.edge(i).is_none() {

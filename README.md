@@ -136,11 +136,12 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | | |
 |---|---|
 | **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
-| **Skins** | A skin cannot hide the taskbar or take the Windows key. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
+| **Skins** | A skin cannot hide the taskbar or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click, but not move, rename or delete one. Files that are only online stay online until you open one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
+| **Alt+Tab** | Off until you choose it. Its hook holds back Tab and Esc while Alt is down, and only when Reshell has just said that it will act on them. When Reshell quits, hangs or crashes, Windows' own is back |
 | **Your data** | There is no telemetry, and Reshell has no code that goes online |
 
 Reshell is not signed yet, so Windows or a virus scanner may warn about it.
@@ -169,7 +170,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 | `crates/sources` | Reads counters, what is playing and the names in folders, for the data sources of skins |
 | `crates/taskbar` | Hides the taskbar, gives it back, and keeps room for bars |
 | `crates/tray` | Finds the icons beside the clock and passes clicks on |
-| `crates/winkey` | The Windows key |
+| `crates/winkey` | The Windows key and Alt+Tab |
 | `crates/reshell` | Windows, drawing, readings and input |
 
 </details>

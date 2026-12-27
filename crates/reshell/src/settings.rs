@@ -16,6 +16,8 @@ pub struct Settings {
     pub shortcut: Option<Combo>,
     /// The Windows key, pressed alone, opens a panel of a skin.
     pub windows_key: bool,
+    /// Alt+Tab opens a panel of a skin.
+    pub alt_tab: bool,
 }
 
 /// Text as a TOML file writes it.
@@ -73,6 +75,7 @@ impl Settings {
         match name {
             "hide_taskbar" => self.hide_taskbar = yes_or_no()?,
             "windows_key" => self.windows_key = yes_or_no()?,
+            "alt_tab" => self.alt_tab = yes_or_no()?,
             "skins" => {
                 let wrong = "skins must be a list of paths, such as [\"C:/skins/dock/skin.toml\"]";
                 let all = value.as_array().ok_or(wrong)?;
@@ -119,6 +122,9 @@ impl Settings {
             text += "\n# The Windows key alone opens the panel of a skin with windows_key = true. Ctrl and Esc still open\n";
             text += "# Windows' own Start.\nwindows_key = true\n";
         }
+        if self.alt_tab {
+            text += "\n# Alt and Tab open the panel of a skin with alt_tab = true, in place of Windows' own.\nalt_tab = true\n";
+        }
         store::write(folder, NAME, &text, |old| Settings::parse(old).1.is_empty())
     }
 }
@@ -135,7 +141,8 @@ mod tests {
         let two = [r"E:\it's\\new\skin.toml", "b/\"quoted\"/skin.toml"].map(PathBuf::from).to_vec();
         for (hide_taskbar, skins) in [(true, Some(two)), (false, Some(vec![])), (false, None)] {
             let shortcut = hide_taskbar.then(|| Combo::parse("ctrl+alt+k").unwrap());
-            let s = Settings { hide_taskbar, skins, shortcut, windows_key: hide_taskbar };
+            let s =
+                Settings { hide_taskbar, skins, shortcut, windows_key: hide_taskbar, alt_tab: hide_taskbar };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
         }
@@ -163,6 +170,7 @@ mod tests {
             ("shortcut = 'ctrl+c'", "need Ctrl + C"),
             ("shortcut = 1", "a text"),
             ("windows_key = 'yes'", "true or false"),
+            ("alt_tab = 1", "true or false"),
             ("hide = true", "hide"),
             ("x", ""),
         ] {

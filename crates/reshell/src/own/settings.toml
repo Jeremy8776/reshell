@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["choice_part", "key_part", "bar_part", "quit_part"]
+content = ["choice_part", "key_part", "tab_part", "bar_part", "quit_part"]
 
 [part.choice_part]
 type = "column"
@@ -146,6 +146,56 @@ border = "none"
 move = "calm"
 on.click = "run windows_key"
 when."my.windows_key" = { text = "Give it back to Windows", label = "Give the Windows key back to Windows" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Alt and Tab, in place of Windows' own.
+
+[part.tab_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "tab_row"]
+
+[part.tab_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["tab_label", "tab_side"]
+
+[part.tab_label]
+text = "Alt + Tab"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.tab_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["tab_text", "alt_tab"]
+
+[part.tab_text]
+text = "{my.tab_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.alt_tab]
+text = "Use it for Reshell"
+label = "Use Alt and Tab for Reshell"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run alt_tab"
+when."my.alt_tab" = { text = "Give it back to Windows", label = "Give Alt and Tab back to Windows" }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

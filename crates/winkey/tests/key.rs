@@ -7,13 +7,13 @@
 //!     RESHELL_KEY_TEST=1 cargo test -p reshell-winkey
 //!
 //! This program plays all parts itself, so it has its own `main` instead of the usual one.
+mod stage;
+
 use reshell_winkey::{Keys, Taken};
-use std::io::{BufRead, BufReader, Write};
-use std::os::windows::io::AsRawHandle;
-use std::process::{Child, Command, Stdio};
+use stage::{Program, arrives, say, send};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -27,17 +27,9 @@ const NEUTRAL: u16 = 0x99;
 const MARK: u16 = 0x9a;
 const KEYS: Keys = Keys { taken: &[KEY], neutral: NEUTRAL, with: HOT_KEY_MODIFIERS(0) };
 
-windows::core::link!("ntdll.dll" "system" fn NtSuspendProcess(process: HANDLE) -> i32);
-windows::core::link!("ntdll.dll" "system" fn NtResumeProcess(process: HANDLE) -> i32);
-
 // The program with the hook
 
 static ASKED: OnceLock<Sender<u32>> = OnceLock::new();
-
-fn say(word: &str) {
-    println!("{word}");
-    let _ = std::io::stdout().flush();
-}
 
 fn play(part: &str) {
     let (tx, rx) = channel();
@@ -57,36 +49,6 @@ fn play(part: &str) {
         // The thread that should answer does something else.
         "hangs" => std::thread::sleep(Duration::from_secs(60)),
         _ => unreachable!(),
-    }
-}
-
-struct Program(Child, Receiver<String>);
-
-impl Program {
-    fn start(part: &str) -> Program {
-        let me = std::env::current_exe().unwrap();
-        let mut c = Command::new(me).arg(part).stdout(Stdio::piped()).spawn().unwrap();
-        let (tx, rx) = channel();
-        let out = BufReader::new(c.stdout.take().unwrap());
-        std::thread::spawn(move || out.lines().map_while(Result::ok).try_for_each(|l| tx.send(l)));
-        let p = Program(c, rx);
-        assert!(p.says("ready"));
-        p
-    }
-    fn says(&self, word: &str) -> bool {
-        self.1.recv_timeout(Duration::from_secs(1)).is_ok_and(|w| w == word)
-    }
-    fn is_quiet(&self) -> bool {
-        self.1.recv_timeout(Duration::from_millis(300)).is_err()
-    }
-    fn end(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-impl Drop for Program {
-    fn drop(&mut self) {
-        self.end();
     }
 }
 
@@ -123,30 +85,11 @@ fn windows_listens() {
     rx.recv().unwrap();
 }
 
-fn send(key: u16, up: bool) {
-    let flags = if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
-    let ki = KEYBDINPUT { wVk: VIRTUAL_KEY(key), dwFlags: flags, ..Default::default() };
-    let i = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } };
-    assert_eq!(unsafe { SendInput(&[i], size_of::<INPUT>() as i32) }, 1);
-}
-
-/// Press a hotkey, wait until Windows has it, and say how long that took.
-fn arrives(which: usize, key: u16) -> Duration {
-    let before = ARRIVED[which].load(SeqCst);
-    let start = Instant::now();
-    send(key, false);
-    while ARRIVED[which].load(SeqCst) == before {
-        assert!(start.elapsed() < Duration::from_secs(5), "Windows never got the key");
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    start.elapsed()
-}
-
 /// Press the key, with another one or alone. Returns whether the neutral key came, so whether it was taken, and
 /// how long Windows waited for it, down or up.
 fn press(other: bool) -> (bool, Duration) {
     let before = NEUTRALS.load(SeqCst);
-    let down = arrives(0, KEY);
+    let down = arrives(&ARRIVED[0], KEY);
     std::thread::sleep(Duration::from_millis(40));
     if other {
         send(OTHER, false);
@@ -155,7 +98,7 @@ fn press(other: bool) -> (bool, Duration) {
     // Sending waits for the hooks as well, so it counts.
     let start = Instant::now();
     send(KEY, true);
-    arrives(1, MARK);
+    arrives(&ARRIVED[1], MARK);
     let took = start.elapsed().max(down);
     send(MARK, true);
     std::thread::sleep(Duration::from_millis(50));
@@ -215,36 +158,19 @@ fn hangs() {
 
 fn is_frozen_with_all_its_threads() {
     let p = Program::start("answers");
-    let process = HANDLE(p.0.as_raw_handle());
-    assert_eq!(unsafe { NtSuspendProcess(process) }, 0);
-    let (taken, took) = press(false);
-    assert_eq!(unsafe { NtResumeProcess(process) }, 0);
+    let (taken, took) = p.frozen(|| press(false));
     // Windows waits a second at most for each, whatever the registry says.
     assert!(!taken && took < Duration::from_millis(1500), "{taken} {took:?}");
     println!("    Windows went on after {} ms", took.as_millis());
 }
 
 fn main() {
-    if let Some(part) = std::env::args().nth(1).filter(|a| !a.starts_with('-')) {
-        return play(&part);
-    }
-    if std::env::var_os("RESHELL_KEY_TEST").is_none() {
-        println!("\nLeft out, because it presses keys: set RESHELL_KEY_TEST=1 to run it\n");
-        return;
-    }
-    macro_rules! cases {
-        ($($case:ident)*) => { [$((stringify!($case), $case as fn())),*] };
-    }
-    let all = cases![
-        gets_a_press_of_the_key_alone leaves_combinations_alone lets_go_of_the_key is_ended_by_force
-        has_nothing_to_show hangs is_frozen_with_all_its_threads
-    ];
-    windows_listens();
-    println!("\nThe program with the key ...");
-    // One after the other: there is only one keyboard.
-    for (name, case) in all {
-        case();
-        println!("  {} ... ok", name.replace('_', " "));
-    }
-    println!("{} cases passed\n", all.len());
+    stage::run(
+        play,
+        windows_listens,
+        cases![
+            gets_a_press_of_the_key_alone leaves_combinations_alone lets_go_of_the_key is_ended_by_force
+            has_nothing_to_show hangs is_frozen_with_all_its_threads
+        ],
+    );
 }

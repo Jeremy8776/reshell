@@ -1,7 +1,10 @@
-//! A press of the Windows key alone, for a panel of ours. The design is in `docs/TASKBAR-RECOVERY.md`.
+//! Keys that Windows has for itself, for a panel of ours: the Windows key, and Alt+Tab. Each is off until the person switches
+//! it on, and each has a hook of its own, because they follow different rules.
+//!
+//! Here is the one for the Windows key pressed alone. The design is in `docs/TASKBAR-RECOVERY.md`. For Alt+Tab see `switch.rs`.
 //!
 //! Windows has no ordinary way for this: a registered shortcut with only the Windows key goes off as the key goes
-//! down, also for Win+E, and Start opens all the same. So this is a keyboard hook, the only one in the program.
+//! down, also for Win+E, and Start opens all the same. So this is a keyboard hook.
 //!
 //! Invariants:
 //! - No key is ever held back, changed or remembered. Windows gets all of them, at once. When the Windows key comes
@@ -14,5 +17,10 @@
 mod alone;
 mod hook;
 mod line;
+mod round;
+mod switch;
+mod thread;
 
 pub use hook::{Keys, Taken, open_start};
+pub use round::Step;
+pub use switch::{SwitchKeys, Switcher};

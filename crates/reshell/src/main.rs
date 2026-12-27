@@ -3,6 +3,7 @@
 //! It takes no keys, apart from a shortcut and the Windows key alone if the person wants that, and does not start with
 //! Windows. It leaves the taskbar alone unless it is told to hide it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod act;
+mod alt_tab;
 mod app;
 mod apps;
 mod args;

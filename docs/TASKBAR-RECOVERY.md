@@ -101,7 +101,7 @@ thread (`keeper.rs`), and the rest of Reshell never waits for it without an end:
   code for hiding and giving back does not take it for the taskbar.
 - No startup entry, no scheduled task. So after a restart of the PC nothing of ours runs until
   Jeremy starts it.
-- One hook, for the Windows key, and only while that setting is on. See below.
+- One hook for the Windows key and one for Alt+Tab, each only while its setting is on. See below, and [WINDOWS.md](WINDOWS.md#3-alttab).
 
 ## The Windows key
 
@@ -109,7 +109,7 @@ Off by default, with a switch in the settings of the control panel and `windows_
 which panel the key opens. The rule is the same as for the taskbar: **there is never anything to give back.**
 
 `RegisterHotKey` was tried first, on build 26300. It reports the key when it goes down, so also for Windows+E, and Start
-opens anyway. So it takes a keyboard hook (`WH_KEYBOARD_LL`), the only one in Reshell. It runs in our own process, on
+opens anyway. So it takes a keyboard hook (`WH_KEYBOARD_LL`). It runs in our own process, on
 a thread of its own. Nothing goes into other programs.
 
 - **Every key goes on to Windows, always.** The hook swallows none. So combinations work as ever, and no key can get stuck.

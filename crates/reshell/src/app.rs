@@ -1,5 +1,6 @@
 //! Holds the state and decides what an event means for it. After each round of events the panels are
 //! brought up to date in `show`, if anything they depend on has changed.
+use crate::alt_tab::{self, AltTab};
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
@@ -126,6 +127,7 @@ pub struct App {
     /// The shortcut in the settings.
     pub chosen: Option<Combo>,
     pub windows_key: WindowsKey,
+    pub alt_tab: AltTab,
     pub pictures: Pictures,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
@@ -185,6 +187,7 @@ impl App {
             shortcut: Shortcut::default(),
             chosen: None,
             windows_key: WindowsKey::default(),
+            alt_tab: AltTab::default(),
             pictures: HashMap::new(),
             tiling: Tiling::default(),
             quit: false,
@@ -193,6 +196,7 @@ impl App {
         app.focus();
         let settings = app.takeover.settings().unwrap_or_default();
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
+        app.alt_tab.wanted = settings.alt_tab;
         for file in files {
             let new = app.new_desk(file, true);
             app.rest.push(new);
@@ -270,6 +274,7 @@ impl App {
             Event::ClockSet => {
                 self.start_clock();
                 self.renew_windows_key();
+                self.renew_alt_tab();
             }
             Event::File { file, read } => {
                 // There may be none any more: the last word about a skin that was switched off.
@@ -289,6 +294,9 @@ impl App {
             Event::Pressed { mods, key } => self.heard(mods, key),
             Event::WindowsKeyDown(number) => self.windows_key_down(number)?,
             Event::WindowsKey => self.windows_key_pressed()?,
+            Event::AltTabDown(number, step) => self.alt_tab_down(number, step)?,
+            Event::AltTab(step) => self.alt_tab_step(step)?,
+            Event::AltTabOver => self.alt_tab_over()?,
             Event::Control(n) => self.control_news(n),
             Event::Source(n) => self.source_news(*n),
             Event::Quit => self.quit = true,
@@ -327,6 +335,7 @@ impl App {
             LANGUAGE => self.look_at_language(),
             tiling::DRAG => self.follow_drag(),
             tiling::SETTLE => self.settle_windows(),
+            alt_tab::WAIT => self.open_round()?,
             APPS => {
                 self.stop(APPS);
                 self.gathering.end();

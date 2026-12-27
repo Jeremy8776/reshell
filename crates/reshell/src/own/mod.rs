@@ -1,6 +1,6 @@
 //! The control panel: Reshell's own window. It has a list of the skins with a switch for each, a page about the
 //! chosen one (whether it is there, its look, what it may do, its file and its mistakes), a page with Reshell's
-//! own settings (shortcut, Windows key, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
+//! own settings (shortcut, Windows key, Alt+Tab, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
 //! there is one way of drawing. `facts.rs` says what is on the pages, `shelf.rs` finds the skins.
 //!
 //! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
@@ -9,11 +9,13 @@
 pub mod editor;
 mod edits;
 mod facts;
+mod key_facts;
 #[cfg(test)]
 mod pages;
 mod save;
 mod shelf;
 
+use crate::alt_tab;
 use crate::app::App;
 use crate::combo::Combo;
 use crate::desk::Desk;
@@ -22,7 +24,8 @@ use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::winkey;
-use facts::{Facts, OWN, values};
+use facts::{Facts, values};
+use key_facts::OWN;
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Who};
 use std::path::{Path, PathBuf};
 use windows::core::Result;
@@ -131,6 +134,7 @@ impl App {
         let row = mine.and_then(|i| edges::row_of(&self.rows(), i));
         let opener = self.answers().and_then(|s| self.desk_at(s));
         let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
+        let tab_opener = self.answers_alt_tab().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
         let facts = Facts {
             skins: &skins,
@@ -154,6 +158,9 @@ impl App {
             opens_key: winkey::panel(skin).is_some(),
             key_opener: key_opener.map(|d| (name(d), d.number == self.desk.number)),
             windows_key: self.windows_key.wanted,
+            opens_tab: alt_tab::panel(skin).is_some(),
+            tab_opener: tab_opener.map(|d| (name(d), d.number == self.desk.number)),
+            alt_tab: self.alt_tab.wanted,
             shortcut: self.chosen,
             hint: self.shortcut.hint.as_deref(),
         };
@@ -277,6 +284,7 @@ impl App {
                 return Ok(self.choose_shortcut(Combo::parse(&id).ok()));
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
+            "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
@@ -300,12 +308,13 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 11] = [
+    const ORDERS: [&str; 12] = [
         "pick",
         "switch",
         "put_back",
         "shortcut",
         "windows_key",
+        "alt_tab",
         "edit",
         "folder",
         "allow",

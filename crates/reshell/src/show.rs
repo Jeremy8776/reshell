@@ -28,6 +28,9 @@ impl App {
         }
         self.follow_edges()?;
         self.at_skins(App::refresh_desk)?;
+        if self.follow_round()? {
+            self.at_skins(App::refresh_desk)?;
+        }
         // What one skin has just done can move the bar of another.
         if self.skins().any(|d| d.shown && !d.measured) && self.follow_edges()? {
             self.at_skins(App::refresh_desk)?;

@@ -66,7 +66,7 @@ acceptance list below. **4. Control panel, quick settings, launcher, skin editor
 Next:
 
 5. **Tray and notifications.** Done: the tray icons (26/12/2026) and the notifications (27/12/2026). Daily use without the Windows taskbar is possible.
-6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview. Agreed on 27/12/2026, see `docs/WINDOWS.md`. The overview and tiling with gaps are built.
+6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview. Agreed on 27/12/2026, see `docs/WINDOWS.md`. The overview, tiling with gaps and Alt+Tab are built.
 7. **Files and menus.** Our own file manager and the menus in it and on the desktop.
 8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
    that changes everything at once.
@@ -102,8 +102,8 @@ Gone through point by point on 26/12/2026: every point holds. What only Jeremy c
 - **Notifications** (step 5). Found out on 27/12/2026: a program without package and signature can read and dismiss them, but is
   not told when one comes. See `docs/DECISIONS.md`.
 - **Keys** (steps 4 and 6). Ordinary shortcuts can be registered without a hook. The Windows key and Alt+Tab
-  cannot. The Windows key has a hook since 26/12/2026, off by default, as a setting of the program. It is the only one:
-  see `docs/TASKBAR-RECOVERY.md`. Alt+Tab is open.
+  cannot. The Windows key has a hook since 26/12/2026, off by default, as a setting of the program. See
+  `docs/TASKBAR-RECOVERY.md`. Alt+Tab has one of its own since 27/12/2026, off by default as well, see `docs/WINDOWS.md`.
 
 ## Reuse and licensing
 
@@ -161,7 +161,7 @@ Worth taking:
   laptop to test.
 - **A list of the Windows functions the program may import** (`security/allowed-imports.txt`), checked by a test, with a few such as
   `CreateRemoteThread` always refused. It would show at once when a library brings in something that may upset Defender. Our list
-  must allow the hook for the Windows key.
+  must allow the hooks for the Windows key and Alt+Tab.
 - For quick settings: what is playing (`src/live/media.rs`), and volume by program and choice of output (`src/live/audio.rs`). Windows has no
   documented call for choosing the output. They use `IPolicyConfig`, as other tools do.
 - For step 6: live pictures of windows with `DwmRegisterThumbnail` (`src/dock/window_list.rs`), never copied or saved.

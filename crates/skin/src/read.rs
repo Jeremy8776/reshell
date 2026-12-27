@@ -347,6 +347,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         keys: s.flag("keys").unwrap_or(false),
         shortcut: s.flag("shortcut").unwrap_or(false),
         windows_key: s.flag("windows_key").unwrap_or(false),
+        alt_tab: s.flag("alt_tab").unwrap_or(false),
         throw,
         flow: s.choice("direction", &FLOWS).unwrap_or(if side { Flow::Row } else { Flow::Column }),
         on: read_on::read(&s.sub("on"), None, names, seen),

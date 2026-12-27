@@ -7,7 +7,7 @@ Built in this order. Each stage is of use without the next one.
 |---|---|---|
 | 1 | **Overview.** Skins show live pictures of the open windows, those used last first. A click brings one to the front | Built |
 | 2 | **Tiling and gaps.** Zones to drop windows into, and layouts that arrange them by themselves | Built |
-| 3 | **Alt+Tab** of our own, as a switch in Reshell's settings | Design |
+| 3 | **Alt+Tab** of our own, as a switch in Reshell's settings | Built |
 | 4 | **Windows that glide** to their place | To be tried last, no promise |
 
 ## 1. Overview
@@ -86,6 +86,41 @@ screen, with `hold = "ctrl"` because FancyZones runs on that PC:
 
 ## 3. Alt+Tab
 
-- Windows has registered Alt+Tab and Alt+Shift+Tab for itself: `RegisterHotKey` answers that they are taken. So this needs a keyboard hook **that holds
-  the Tab key back**. The hook for the Windows key never holds a key back, so this one needs its own rules and tests.
-- It is a setting of Reshell, never of a skin, and off by default. When Reshell quits, hangs or crashes, Windows' own Alt+Tab is back.
+Off by default. The switch is in the settings of the control panel, and `alt_tab` in `settings.toml`. A skin only says which of its panels is for it
+(`alt_tab = true`, as `overview` does). No skin can switch it on.
+
+**How it is used:** hold Alt and press Tab. A tap goes to the window from before, and no panel flashes up. Held for longer than 0.12 s, or with a second Tab,
+the panel comes. Tab goes on, Shift and Tab goes back, Esc stops, and letting Alt go brings the window to the front. A click on a window works as well.
+
+**Why a hook.** Windows has registered Alt+Tab and Alt+Shift+Tab for itself: `RegisterHotKey` answers that they are taken. So this is a keyboard hook **that
+holds Tab back**. It is a hook of its own beside the one for the Windows key, which never holds back anything. The rules are in
+`crates/winkey/src/switch.rs`:
+
+- **A key is held back only when Reshell has said, during this very press, that it will act on it.** The hook waits 0.1 s at most. No answer, no skin
+  with such a panel, a full-screen program on its screen: Tab goes on, and Windows' own Alt+Tab opens.
+- Only the press of Tab, and that of Esc after it, can be held back, and only while Alt is down. No release is, and Alt itself always goes on. So no key can stay down.
+- With Ctrl or the Windows key held as well, nothing is asked or held back.
+- In place of Tab a neutral key goes out (0xE8), registered as a shortcut together with Alt. So Windows lets us come to the front, and the program in front
+  does not take the Alt for a way into its menu.
+- **When Reshell ends in any way**, Windows removes the hook with it. **When it hangs**, Windows' own opens 0.1 s later, or about 0.6 s later when the thread of
+  the hook hangs as well. So there is never anything to give back.
+- Which window comes next is decided by Reshell from the windows themselves (`crates/reshell/src/alt_tab.rs`). The panel only shows it, so a skin cannot
+  turn Alt+Tab into something else.
+
+`crates/winkey/tests/tab.rs` tries all ways to end and to hang, with real processes and stand-in keys that no keyboard has. It sends keys, so it runs only
+when asked: `$env:RESHELL_KEY_TEST=1; cargo test -p reshell-winkey --test tab`.
+
+**Tried** on 27/12/2026 with real keys, on windows made for the test, in a copy of Reshell with its own folder:
+
+- A tap goes to the window from before within 0.02 s. No panel, and no menu opens in the program in front. Held, the panel is there after 0.15 s.
+- Tab, Shift and Tab, two quick taps, Tab held down, Esc and a click with Alt still down all do what is written above. A minimised window comes back.
+- Over a full-screen window, and with Ctrl, Windows' own opens.
+- With Reshell frozen, ended by force, closed, or with the setting off, Windows' own opens. A frozen Reshell makes it 0.6 s late.
+- At rest the hook costs nothing that could be measured.
+
+**Known limits**
+
+- While a program that runs as administrator is in front, Windows shows us no keys. So its own Alt+Tab opens.
+- The arrows do not move in the panel while Alt is held.
+- When Alt comes up where nobody hears it, such as on the lock screen, the panel stays open until the next key or click.
+- Windows can drop a hook that was too slow, and does not say so. It is set again each time the computer wakes.

@@ -19,7 +19,7 @@ fn in_front(v: &View) -> bool {
 }
 
 /// Everything that can be used, in the order of the skin.
-fn stops(s: &Scene) -> Vec<&Node> {
+pub fn stops(s: &Scene) -> Vec<&Node> {
     let mut out = vec![];
     s.body.walk(&mut |n| {
         let usable = n.says.as_ref().is_some_and(|s| s.0 != Role::Text);

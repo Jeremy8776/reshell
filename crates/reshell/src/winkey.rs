@@ -86,12 +86,11 @@ impl App {
         let mut yes = false;
         let start = apps::in_front().and_then(program_of).is_some_and(|p| is_start(&p));
         if let Some(seat) = self.answers_windows_key() {
-            let covered = self.covered.clone();
             let yes = &mut yes;
             self.at(seat, |a| {
                 let Some(p) = panel(a.desk.live.skin()) else { return Ok(()) };
                 let open = a.desk.session.is_open(a.desk.live.skin(), p);
-                *yes = answers(start, open, a.home_of(p).is_some_and(|h| !covered.contains(&h)));
+                *yes = answers(start, open, a.could_be_seen(p));
                 Ok(())
             })?;
         }
@@ -110,12 +109,22 @@ impl App {
         })
     }
 
-    /// Open or close a panel of the skin at hand by a key.
+    /// Open this panel by a key, or close it when it is open.
     pub fn flip_panel(&mut self, p: usize) {
+        self.key_panel(p, Switch::Flip);
+    }
+
+    /// Open or close a panel of the skin at hand by a key, on the screen where that key opens it.
+    pub fn key_panel(&mut self, p: usize, to: Switch) {
         let Some(screen) = self.home_of(p) else { return };
         let key = format!("{}@{screen}", self.desk.live.skin().panels[p].name);
         let who = Who { panel: p, screen, key, app: None, event: Record::new() };
-        self.run(&[Action::Panel(Switch::Flip, p)], &who);
+        self.run(&[Action::Panel(to, p)], &who);
+    }
+
+    /// Whether anybody would see this panel if a key opened it: no program fills that screen.
+    pub fn could_be_seen(&self, p: usize) -> bool {
+        self.home_of(p).is_some_and(|h| !self.covered.contains(&h))
     }
 
     /// The screen on which a key opens this panel: the one with the mouse, if it can be there.

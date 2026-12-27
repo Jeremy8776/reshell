@@ -52,6 +52,8 @@ pub struct Panel {
     pub shortcut: bool,
     /// Opened and closed by the Windows key alone, if the person has given that to Reshell.
     pub windows_key: bool,
+    /// Opened by Alt+Tab, if the person has given that to Reshell.
+    pub alt_tab: bool,
     pub throw: Option<Throw>,
     pub flow: Flow,
     pub glide: Vec<(Cond, Props)>,

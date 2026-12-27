@@ -74,6 +74,7 @@ layer = "top"
 open = false
 keys = true                                 # Tab, the arrows, Enter and Esc work in it
 shortcut = true                             # opens with the shortcut from the settings
+alt_tab = true                              # and with Alt+Tab, if you allow that there
 label = "All windows"
 padding = 14
 radius = 24

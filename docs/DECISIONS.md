@@ -36,7 +36,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     full edge opens a second row, further in, and the skin that was switched on first chooses first. Only bars that are
     open from the start count, in their size at rest. A popup at an edge pushes nobody away.
   - **Room in place of the taskbar** reaches from the edge as far as the last bar that asks for it.
-  - **The shortcut and the Windows key** open the panel of the first skin that has one for them.
+  - **The shortcut, the Windows key and Alt+Tab** open the panel of the first skin that has one for them.
 - **What lies on top is the skin that was used last**, by a click or because a panel of it came up, within the layers that
   the skins ask for. A panel that only moves or grows stays where it is in the pile. The control panel stays above them.
 - **The keyboard** is with the panel that was opened or clicked last, as with ordinary windows. When it closes, the
@@ -95,7 +95,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, the Windows taskbar and
+- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar and
   quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
@@ -176,8 +176,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Windows of other programs are moved with `SetWindowPos`, without waiting for them**, so one that hangs holds nobody up. Windows refuses at
   once when a program runs as administrator. A drag is heard as a window event, and only while it lasts Reshell looks about 60 times a second
   where the mouse is and whether the key is held (`tiling/`). More in [WINDOWS.md](WINDOWS.md#2-tiling).
-- The one real hook is the one for the Windows key, only while that is switched on. How and why is in
-  [the recovery page](TASKBAR-RECOVERY.md#the-windows-key).
+- There are two real hooks, each only while the person has switched it on: one for the Windows key, see [the recovery page](TASKBAR-RECOVERY.md#the-windows-key),
+  and one for Alt+Tab, see [WINDOWS.md](WINDOWS.md#3-alttab). They are apart because the first never holds a key back and the second does.
 - Panels hide on a screen whose topmost window fills it. While all are hidden, the clock and load
   readings stop.
 - Load is shown in whole per cent. Smaller changes are not painted.
