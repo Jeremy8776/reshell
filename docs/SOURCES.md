@@ -1,9 +1,9 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Step 1 is built: `counter` and `media`.** Folders, the web, `ask` and helpers are still a design. His three
+**Agreed with Jeremy on 27/12/2026. Steps 1 and 2 are built: `counter`, `media` and `folder`.** The web, `ask` and helpers are still a design. His three
 decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
 
-Left for step 3, because neither a counter nor a player needs them: `pick`, `rows`, `row`, and answers of your own for `--render` from
+Left for step 3, because nothing before it needs them: `pick`, `rows`, `row`, a folder that the person chooses with `"{ask.place}"`, and answers of your own for `--render` from
 `sample.json`. Until then `--render` has built-in answers, the same for every skin.
 
 Today a skin can only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
@@ -129,12 +129,12 @@ label = "{item.name}"
 on.click = "open item"
 ```
 
-- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or `"{ask.place}"`.
+- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or, from step 3 on, `"{ask.place}"`.
 - An entry has `name`, `kind` ("folder", "file" or "link"), `ending`, `size` and `changed`. A skin sees names, never paths, as with programs.
 - `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out.
 - `"open item"` opens it as Explorer would, with all of Windows' own warnings. Only in `on.click`.
 - `"enter item"` goes into a folder and `"up desk"` back out, never above the folder that was allowed. `{data.desk.here}` is the name of the
-  one that is shown. Each panel has a place of its own, so two panels can show two folders.
+  one that is shown, and `{data.desk.depth}` how many folders below the allowed one it is. Each panel has a place of its own, so two panels can show two folders.
 - **OneDrive files that are only online stay there.** Names and sizes come from the listing alone. Such files get the icon of their kind,
   and no preview is made.
 - At most 2,000 entries are kept. `{data.desk.more}` says how many are left out.
@@ -283,7 +283,7 @@ skin shows, as any web page does.
 
 1. **Built.** The name, the states and the text codes, with **counter** and **media**. No new question to the person except for the media buttons.
    Skin: a player with the graphics card's load beside it.
-2. **Folder.** Skins: the files of the desktop, and a stack that opens from the dock.
+2. **Built.** **Folder.** Skins: `files`, the files of the desktop, and `stack`, which opens from a dock.
 3. **`ask` and web**, with `pick`, `rows` and `sample.json`. Skin: the weather.
 4. **Helper.** Skin: temperatures.
 

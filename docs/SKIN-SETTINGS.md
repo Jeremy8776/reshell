@@ -22,6 +22,8 @@ What each one shows:
 | [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
+| [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
+| [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
 | [tuck](../skins/tuck/skin.toml) | A bar on every screen that hides itself, with the windows of that screen, the keyboard language and a button for the desktop |
 
 Several skins can be on together, such as the bar of `starter` with `notes` and `launcher`. Switch them on in the control
@@ -649,6 +651,7 @@ text = "{item.name}"
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
 - At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
 - **Files that are only online stay there**, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
+- When a folder inside goes away, the panel shows the one around it. When the first one does, the names from before stay and the source has `failed`.
 - Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`.
