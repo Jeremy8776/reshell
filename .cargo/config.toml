@@ -1,3 +1,7 @@
 # Heavy builds have crashed this PC: never more than eight compiler jobs.
 [build]
 jobs = 8
+
+# The C runtime becomes part of the program. Otherwise it only starts on PCs that have the Visual C++ runtime installed.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

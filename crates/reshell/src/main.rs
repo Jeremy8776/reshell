@@ -59,6 +59,7 @@ use std::time::Duration;
 use windows::System::DispatcherQueueController;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
+use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories};
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -68,6 +69,7 @@ use windows::core::BOOL;
 const BUILT_IN: &str = include_str!("../../../skins/starter/skin.toml");
 
 fn main() -> ExitCode {
+    only_windows_dlls();
     // Before the current folder changes.
     home::folder();
     crash::watch();
@@ -98,6 +100,13 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// From now on DLLs that are asked for by name come from System32 only, not from the folder of the program or from `PATH`.
+/// `build.rs` does the same for those that are there before `main`. Shell extensions still find what lies beside them.
+fn only_windows_dlls() {
+    // It is there since Windows 8. Without it the program works as before.
+    let _ = unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
 }
 
 fn check(file: PathBuf) -> Result<(), String> {

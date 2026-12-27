@@ -386,6 +386,16 @@ about 1 second.
   and the same skin always gives the same picture.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
 
+## Which DLLs it loads
+
+- **Only Windows' own, from System32.** A false `dwmapi.dll` in the folder of `reshell.exe`, for example in Downloads, did get
+  loaded before. Now `build.rs` sets this for the DLLs the program is linked to, and `main` for all that come later.
+- **Direct3D is loaded late** for the same reason: Windows' own `d3d11.dll` took a `dxgi.dll` from our folder before `main` could
+  forbid it. A test puts a false file for every DLL name of System32 beside the program and starts it.
+- Shell extensions of other programs still find what lies beside them, but not what is only in `PATH`. Measured on 27/12/2026: the
+  icons of all 273 programs here are the same with and without this.
+- **The C runtime is built in** (`.cargo/config.toml`), so no PC needs the Visual C++ runtime. It adds about 0.3 MB.
+
 ## Trying things out
 
 - `RESHELL_HOME` moves the settings to another folder. Use a scratch folder. Copies with different folders run side by side:

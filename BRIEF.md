@@ -149,15 +149,13 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
 
 https://github.com/enegoli/GoliDeck, a dock in Rust, read at commit `4fc6d75` (v0.2.1) on 27/12/2026. All of it is **MIT**, so code may be
 taken if its licence file and the source commit are kept. It uses `windows` 0.101 and we are pinned to 0.62.2, so calls may need changes.
-It draws with the processor and has one fixed design, so its drawing is no model for us. Nothing has been taken yet.
+It draws with the processor and has one fixed design, so its drawing is no model for us. No code has been taken yet.
 
-Worth taking, the first two before a release:
+Done after its example on 27/12/2026, in our own code: the C runtime is built in, and DLLs come from System32 only. Its way leaves a gap
+where Direct3D is used, see "Which DLLs it loads" in `docs/DECISIONS.md`.
 
-- **Run on any PC.** It links the C runtime into the program (`crt-static` in `.cargo/config.toml`). Ours needs `MSVCP140.dll` and
-  `VCRUNTIME140.dll` (checked in the debug build), so it does not start where the Visual C++ runtime is missing.
-- **Load DLLs from System32 only**: `/DEPENDENTLOADFLAG:0x800` in `build.rs`, and `SetDefaultDllDirectories` as the first thing in `main`.
-  Ours has neither, so a false `dwmapi.dll` beside `reshell.exe`, for example in Downloads, could be loaded. Their price: shell extensions
-  that need a DLL found only through `PATH` do not work inside the program.
+Worth taking:
+
 - **Win+D** (`src/dock/desktop.rs`), one of our known limits. A hidden window lies at the very bottom, just above the desktop. When the desktop
   is above it, Windows is showing the desktop, and the dock comes to the front until that ends. Tried on build 26300: at rest the
   hidden window lies directly above `Progman`. Not tried: Win+D itself.
