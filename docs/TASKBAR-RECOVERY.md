@@ -110,7 +110,7 @@ Then on Jeremy's PC on 26/12/2026 with the real key, sent by a script, and a sep
 | The key alone, four times | Our panel opens or closes within 0.02 s and has the keyboard. Start stays shut |
 | Windows+R, and the key with one that means nothing | As ever. Our panel stays shut |
 | Ctrl and Esc | Windows' own Start |
-| Ctrl and Esc while the taskbar is hidden | Start and the taskbar came out 5 times of 5. In a try before that they did not, for no reason that was found |
+| Ctrl and Esc while the taskbar is hidden | Start and the taskbar came out 5 times of 5. In a try before that they did not, for no reason that was found. Later ten of ten by Jeremy's own hand |
 | "Windows Start" in the panel while the taskbar is hidden | Start and the taskbar come out |
 | Reshell frozen, or ended by force | The key opens Windows' own Start |
 
