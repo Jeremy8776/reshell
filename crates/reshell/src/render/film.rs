@@ -101,7 +101,7 @@ impl Studio {
             for (i, p) in skin.panels.iter().enumerate() {
                 let Some(script) = &p.script else { continue };
                 let world = world(&s.sample, s.active);
-                let given = Given { world: &world, my: &session.my, seconds: 0.0 };
+                let given = Given { world: &world, my: &session.my, fed: &session.fed, seconds: 0.0 };
                 let who = itself(&skin, i);
                 let (m, out) =
                     Machine::start(script, &live.scripts()[script], &skin, &given, now, who).unwrap();
@@ -297,7 +297,7 @@ impl Studio {
         let seconds = self.at() as f64;
         let actor = &mut self.cast[a];
         let world = world(&self.sample, self.active);
-        let given = Given { world: &world, my: &actor.session.my, seconds };
+        let given = Given { world: &world, my: &actor.session.my, fed: &actor.session.fed, seconds };
         let Some(done) = f(actor.scripts.get_mut(&panel).unwrap(), &given, self.now) else { return false };
         let (who, out) = done.unwrap_or_else(|p| panic!("{p}"));
         actor.session.my = out.my;

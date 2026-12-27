@@ -42,6 +42,7 @@ mod settings;
 mod shortcut;
 mod show;
 mod skins;
+mod sources;
 mod store;
 mod strip;
 mod takeover;
@@ -122,6 +123,11 @@ fn check(file: PathBuf) -> Result<(), String> {
         Some(p) => Err(format!("{}\n{p}", file.display())),
         None => {
             println!("{}\nNo mistakes. The skin is called \"{}\".", file.display(), live.skin().name);
+            let feeds = &live.skin().feeds;
+            if !feeds.is_empty() {
+                println!("It reads these, which was not done now:");
+                feeds.iter().for_each(|f| println!("  {}", sources::explained(f)));
+            }
             Ok(())
         }
     }

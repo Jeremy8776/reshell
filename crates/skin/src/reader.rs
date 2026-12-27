@@ -263,9 +263,13 @@ impl<'r, 's> Section<'r, 's> {
         self.finish_ref();
     }
     pub fn finish_ref(&self) {
+        self.finish_except(|_| false);
+    }
+    /// The same, but not for those that have been read already in another way.
+    pub fn finish_except(&self, read: impl Fn(&DeValue) -> bool) {
         let known = self.known.borrow();
-        for (k, span, _) in self.entries() {
-            if known.contains(&k) {
+        for (k, span, v) in self.entries() {
+            if known.contains(&k) || read(v.get_ref()) {
                 continue;
             }
             let place = if self.name.is_empty() { "a skin".into() } else { format!("[{}]", self.name) };

@@ -8,13 +8,14 @@
 //! failed must not be used again, because its script may have stopped halfway.
 mod fault;
 mod reach;
+mod sources;
 mod values;
 
 pub use fault::missing;
 use fault::problem;
 use mlua::{Function, Lua, LuaOptions, StdLib, Table, Value, VmState};
 use reach::Desk;
-use reshell_skin::{Action, Needs, Problem, Record, Skin, World};
+use reshell_skin::{Action, Fed, Needs, Problem, Record, Skin, World};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -28,6 +29,8 @@ pub const MOST_MEMORY: usize = 16 * 1024 * 1024;
 pub struct Given<'a> {
     pub world: &'a World<'a>,
     pub my: &'a Record,
+    /// What the sources of the skin said.
+    pub fed: &'a Fed,
     /// Seconds since the program started, for measuring time.
     pub seconds: f64,
 }
@@ -47,6 +50,8 @@ pub struct Outcome {
 pub struct Machine<T> {
     lua: Lua,
     file: String,
+    /// The sources of the skin that the script names. It gets no others.
+    feeds: Vec<String>,
     my: Table,
     /// What `my` held when the script last let go of it. Only differences are handed in again, so tables
     /// that the script keeps hold of stay the same ones.
@@ -67,11 +72,20 @@ fn load(lua: &Lua, file: &str, source: &str) -> mlua::Result<Function> {
     lua.load(source).set_name(format!("={file}")).set_mode(mlua::chunk::ChunkMode::Text).into_function()
 }
 
+fn words(source: &str) -> impl Iterator<Item = &str> {
+    source.split(|c: char| !c.is_alphanumeric() && c != '_')
+}
+
+/// Whether a script has this word in it. So a source of the skin that it never names is not read for it.
+pub fn mentions(source: &str, word: &str) -> bool {
+    words(source).any(|w| w == word)
+}
+
 /// The readings from the system that a script asks for. Only the words count, so a comment can ask too;
 /// that costs one reading more and does no harm.
 pub fn needs(source: &str) -> Needs {
     let mut n = Needs::default();
-    for word in source.split(|c: char| !c.is_alphanumeric() && c != '_') {
+    for word in words(source) {
         n.cpu |= word == "cpu";
         n.memory |= word == "memory" || word.starts_with("memory_");
         n.sound |= word == "volume" || word == "muted";
@@ -94,13 +108,13 @@ impl<T: Clone> Machine<T> {
         from: T,
     ) -> Result<(Machine<T>, Outcome), Problem> {
         let fail = |e: mlua::Error| problem(file, &e);
-        let mut m = Machine::empty(file, skin).map_err(fail)?;
+        let mut m = Machine::empty(file, source, skin).map_err(fail)?;
         let main = load(&m.lua, file, source).map_err(fail)?;
         let out = m.run(&main, (), given, now, from)?;
         Ok((m, out))
     }
 
-    fn empty(file: &str, skin: &Skin) -> mlua::Result<Machine<T>> {
+    fn empty(file: &str, source: &str, skin: &Skin) -> mlua::Result<Machine<T>> {
         let libs = StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::BIT | StdLib::UTF8;
         let lua = Lua::new_with(libs, LuaOptions::default())?;
         lua.set_memory_limit(MOST_MEMORY)?;
@@ -115,13 +129,15 @@ impl<T: Clone> Machine<T> {
             Err(mlua::Error::runtime(fault::too_long(lua, &name)))
         });
         let desk = Rc::new(RefCell::new(Desk::new(skin)));
-        reach::prepare(&lua, &desk)?;
+        let feeds =
+            skin.feeds.iter().map(|f| f.name.clone()).filter(|n| mentions(source, n)).collect::<Vec<_>>();
+        reach::prepare(&lua, &desk, skin, &feeds)?;
         // From here on the script's own names lie in a layer above, and nothing below can be changed.
         lua.sandbox(true)?;
         // Only now, because the sandbox locks every table it finds.
         let my = lua.create_table()?;
         lua.globals().raw_set("my", &my)?;
-        Ok(Machine { lua, file: file.into(), my, last: Record::new(), ends, desk, waiting: vec![] })
+        Ok(Machine { lua, file: file.into(), feeds, my, last: Record::new(), ends, desk, waiting: vec![] })
     }
 
     /// Whether the script has a function with this name.
@@ -188,7 +204,7 @@ impl<T: Clone> Machine<T> {
     }
 
     fn hand_in(&mut self, given: &Given) -> mlua::Result<()> {
-        reach::set_data(&self.lua, given)?;
+        reach::set_data(&self.lua, given, &self.feeds)?;
         for name in self.last.keys().filter(|n| !given.my.contains_key(*n)) {
             self.my.raw_set(name.as_str(), Value::Nil)?;
         }

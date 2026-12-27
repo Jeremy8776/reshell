@@ -363,7 +363,7 @@ mod tests {
     use super::*;
     use crate::write;
 
-    const SKINS: [&str; 8] = [
+    const SKINS: [&str; 9] = [
         include_str!("../../../skins/starter/skin.toml"),
         include_str!("../../../skins/bubble/skin.toml"),
         include_str!("../../../skins/dock/skin.toml"),
@@ -372,6 +372,7 @@ mod tests {
         include_str!("../../../skins/quick/skin.toml"),
         include_str!("../../../skins/launcher/skin.toml"),
         include_str!("../../../skins/tuck/skin.toml"),
+        include_str!("../../../skins/player/skin.toml"),
     ];
 
     fn path(p: &str) -> Vec<String> {

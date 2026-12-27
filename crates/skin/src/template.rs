@@ -1,14 +1,26 @@
-//! Text with live values in it: `CPU {cpu}%`, `{time:HH:mm}`, `{item.title}`, `{my.hits} hits`.
+//! Text with live values in it: `CPU {cpu}%`, `{time:HH:mm}`, `{item.title}`, `{my.hits:0.0} hits`.
+use crate::shown::How;
 use crate::value::{Name, Needs, Scope};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Piece {
     Text(String),
-    Value(Name),
+    Value(Name, Option<How>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Template(Vec<Piece>);
+
+fn value(s: &str) -> Result<Piece, String> {
+    // The colon of a clock belongs to its name.
+    Ok(match s.split_once(':').filter(|s| s.0 != "time") {
+        Some((name, how)) => {
+            let name = Name::parse(name.trim_end())?;
+            Piece::Value(name, Some(How::parse(how.trim_start())?))
+        }
+        None => Piece::Value(Name::parse(s)?, None),
+    })
+}
 
 impl Template {
     pub fn parse(s: &str) -> Result<Template, String> {
@@ -32,7 +44,7 @@ impl Template {
             if !text.is_empty() {
                 out.push(Piece::Text(std::mem::take(&mut text)));
             }
-            out.push(Piece::Value(Name::parse(after[..end].trim())?));
+            out.push(value(after[..end].trim())?);
             rest = &after[end + 1..];
         }
         text.push_str(rest);
@@ -42,16 +54,16 @@ impl Template {
         Ok(Template(out))
     }
 
-    /// The name, when the text is nothing but one value.
+    /// The name, when the text is nothing but one value as it is.
     pub fn only(&self) -> Option<&Name> {
         match &self.0[..] {
-            [Piece::Value(n)] => Some(n),
+            [Piece::Value(n, None)] => Some(n),
             _ => None,
         }
     }
     pub fn names(&self) -> impl Iterator<Item = &Name> {
         self.0.iter().filter_map(|p| match p {
-            Piece::Value(n) => Some(n),
+            Piece::Value(n, _) => Some(n),
             Piece::Text(_) => None,
         })
     }
@@ -66,7 +78,9 @@ impl Template {
             .iter()
             .map(|p| match p {
                 Piece::Text(t) => t.clone(),
-                Piece::Value(n) => n.show(s),
+                Piece::Value(n, how) => {
+                    how.as_ref().and_then(|h| h.show(&n.get(s))).unwrap_or_else(|| n.show(s))
+                }
             })
             .collect()
     }
@@ -75,12 +89,18 @@ impl Template {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ClockStep, Data, LocalTime, Memory, Record, Val, World};
+    use crate::{ClockStep, Data, Fed, LocalTime, Memory, Record, Val, World};
 
     fn show_with(s: &str, data: &Data) -> String {
         let my = Record::from([("hits".into(), Val::Num(3.0))]);
         let world = World { data, apps: &[], programs: &[], tray: &[], active: None };
-        Template::parse(s).unwrap().show(&Scope { world: &world, my: &my, item: None, more: 2 })
+        Template::parse(s).unwrap().show(&Scope {
+            world: &world,
+            my: &my,
+            fed: &Fed::new(),
+            item: None,
+            more: 2,
+        })
     }
     fn show(s: &str) -> String {
         show_with(
@@ -102,6 +122,15 @@ mod tests {
         assert_eq!(show("{{cpu}} é"), "{cpu} é");
         assert_eq!(show("{my.hits} hits, {my.none}+{more}"), "3 hits, +2");
         assert_eq!(show(""), "");
+    }
+
+    #[test]
+    fn a_value_can_say_how_it_is_shown() {
+        assert_eq!(show("{memory.used:0} {cpu:0.0} { my.hits : 0.00 }"), "12 7.0 3.00");
+        // One that does not fit is shown as it is, and one that is not there as a dash.
+        assert_eq!(show("{cpu:ddd} {data.x.y:0} {data.x.y:size}"), "7 – –");
+        assert_eq!(Template::parse("{my.a:0}").unwrap().only(), None);
+        assert!(Template::parse("{cpu:}").is_err() && Template::parse("{cpu:loud}").is_err());
     }
 
     #[test]

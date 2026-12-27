@@ -61,6 +61,8 @@ pub struct Desk {
     pub needs: Needs,
     /// The part of it that open panels show and somebody has to watch.
     pub watched: Needs,
+    /// The sources of its skin that open panels show.
+    pub feeding: Vec<crate::sources::Shows>,
     /// An open panel wants to hear about clicks beside it.
     pub listens: bool,
     /// Its bars, in the size they have at rest, and whether that is still right.
@@ -103,6 +105,7 @@ impl Desk {
             repaint: false,
             needs: Needs::default(),
             watched: Needs::default(),
+            feeding: vec![],
             listens: false,
             rows: vec![],
             measured: false,
@@ -123,7 +126,7 @@ impl Desk {
         (self.hold, self.typing, self.clock) = Default::default();
         self.scripts = Scripts::default();
         (self.changed, self.starting, self.repaint) = (false, false, false);
-        (self.watched, self.listens) = (Needs::default(), false);
+        (self.watched, self.feeding, self.listens) = (Needs::default(), vec![], false);
         (self.rows, self.measured) = (vec![], false);
     }
 

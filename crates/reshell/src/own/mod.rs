@@ -141,6 +141,7 @@ impl App {
             problems: self.desk.live.problems(),
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
+            silent: self.desk.silent_sources(),
             name: &skin.name,
             about: &skin.about,
             asks: &skin.asks,

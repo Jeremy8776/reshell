@@ -188,7 +188,7 @@ impl Tray {
             let program = self.names.entry(f.program.clone()).or_insert_with(|| described(&f.program));
             let card = self.cards.entry(f.key).or_default();
             if card.picture.is_none()
-                && let Some(i) = paint::picture_in(&f.picture)
+                && let Some(i) = paint::picture_in(&f.picture, paint::MOST_PIXELS)
             {
                 card.picture(i);
             }

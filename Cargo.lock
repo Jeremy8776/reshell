@@ -239,6 +239,7 @@ version = "0.1.0"
 dependencies = [
  "reshell-script",
  "reshell-skin",
+ "reshell-sources",
  "reshell-taskbar",
  "reshell-tray",
  "reshell-winkey",
@@ -267,6 +268,14 @@ dependencies = [
  "smooth-motion",
  "smooth-shapes",
  "toml",
+]
+
+[[package]]
+name = "reshell-sources"
+version = "0.1.0"
+dependencies = [
+ "windows",
+ "windows-future",
 ]
 
 [[package]]

@@ -5,7 +5,9 @@ use crate::load;
 use crate::programs::{self, is_program};
 use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
-use reshell_skin::{Action, App as Button, Data, Problem, Problems, Record, Session, Skin, Val, Who, World};
+use reshell_skin::{
+    Action, App as Button, Data, Fed, Problem, Problems, Record, Session, Skin, Val, Who, World,
+};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -67,17 +69,23 @@ fn itself(skin: &Skin, panel: usize, screen: isize) -> Who {
 pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Problems> {
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
     let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
-    run_once(skin, sources, &world).err()
+    run_once(skin, sources, &world, Fed::new()).err()
 }
 
-/// Start each script and let go of it again. Gives the skin as it is then.
-pub fn run_once(skin: &Skin, sources: &BTreeMap<String, String>, world: &World) -> Result<Session, Problems> {
+/// Start each script and let go of it again. `fed` is what the sources said. Gives the skin as it is then.
+pub fn run_once(
+    skin: &Skin,
+    sources: &BTreeMap<String, String>,
+    world: &World,
+    fed: Fed,
+) -> Result<Session, Problems> {
     let mut session = Session::default();
     session.adopt(skin);
+    session.fed = fed;
     let mut wrong = vec![];
     for (i, p) in skin.panels.iter().enumerate() {
         let Some(source) = p.script.as_ref().and_then(|s| sources.get(s)) else { continue };
-        let given = Given { world, my: &session.my, seconds: 0.0 };
+        let given = Given { world, my: &session.my, fed: &session.fed, seconds: 0.0 };
         match start(skin, i, source, &given, itself(skin, i, 0)) {
             Ok((_, out)) => session.my = out.my,
             Err(p) => wrong.push(p),
@@ -110,7 +118,8 @@ impl App {
                 active: self.active.map(|a| a as u64),
             };
             let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
-            let given = Given { world: &world, my: &self.desk.session.my, seconds };
+            let session = &self.desk.session;
+            let given = Given { world: &world, my: &session.my, fed: &session.fed, seconds };
             match start(skin, i, source, &given, who.clone()) {
                 Ok((m, out)) => {
                     self.desk.scripts.running.insert(name, m);
@@ -166,7 +175,8 @@ impl App {
             active: self.active.map(|a| a as u64),
         };
         let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
-        let given = Given { world: &world, my: &self.desk.session.my, seconds };
+        let session = &self.desk.session;
+        let given = Given { world: &world, my: &session.my, fed: &session.fed, seconds };
         match f(m, &given, Instant::now()) {
             None => return false,
             Some(Ok((who, out))) => self.obey(out, &who),

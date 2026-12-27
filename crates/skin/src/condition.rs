@@ -243,7 +243,7 @@ impl Parser<'_> {
         if let Ok(v) = Name::parse(&n) {
             return Ok(Cond::Value(v));
         }
-        if n.starts_with("my.") || n.starts_with("item.") {
+        if ["my.", "item.", "data."].iter().any(|p| n.starts_with(p)) {
             return Err(Name::parse(&n).unwrap_err());
         }
         match n.split_once('.') {
@@ -268,13 +268,13 @@ fn term(w: Word) -> Result<Term, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Data, Record, World};
+    use crate::{Data, Fed, Record, World};
 
     fn holds(s: &str) -> bool {
         let data = Data { cpu: Some(85), ..Default::default() };
         let my = Record::from([("name".into(), Val::Text("Bo".into())), ("n".into(), Val::Num(2.0))]);
         let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
-        let scope = Scope { world: &world, my: &my, item: None, more: 0 };
+        let scope = Scope { world: &world, my: &my, fed: &Fed::new(), item: None, more: 0 };
         let state = |of: Option<&str>, s: &str| matches!((of, s), (None, "hover") | (Some("today"), "open"));
         Cond::parse(s).unwrap_or_else(|e| panic!("{s}: {e}")).holds(&state, &scope)
     }
@@ -295,6 +295,7 @@ mod tests {
             "pressed and pressed or hover",
             "my.none != 3",
             "-1 < my.n",
+            "data.x.waiting and not data.x.y",
         ] {
             assert!(holds(yes), "{yes}");
         }
@@ -315,6 +316,7 @@ mod tests {
             ("hover &", "no meaning"),
             ("my.a.b", "not a name"),
             ("a.b.c", "a dot and a state"),
+            ("data.open", "the name of a source"),
             ("cpu > 'x", "closing '"),
             ("not", "too early"),
         ] {

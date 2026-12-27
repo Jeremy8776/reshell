@@ -50,7 +50,7 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
         ("stack", _) => Kind::Holder(Flow::Stack),
         ("list", _) => list(&s, names)?,
         ("icon", _) => icon(&s),
-        ("image", _) => Kind::Image,
+        ("image", _) => Kind::Image { of: picture(&s) },
         ("shape", Sort::Figure) => Kind::Shape(Shape::Figure(points(&s))),
         ("shape", _) => Kind::Shape(if circle { Shape::Circle } else { Shape::Box }),
         ("meter", _) => Kind::Meter { value: name_of(&s, "value")?, ring: sort == Sort::Ring },
@@ -78,14 +78,21 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 }
 
 fn list(s: &Section, names: &Names) -> Option<Kind> {
+    // `data.song` alone is no value, but it is a list.
+    let data = |t: &str| {
+        let n = t.strip_prefix("data.").filter(|n| !n.is_empty() && !n.contains('.'))?;
+        Some(Source::Data(n.into()))
+    };
     let of = match s.text("of") {
         Some((t, at)) => match (Source::NAMED.iter().find(|n| n.0 == t), Name::parse(t)) {
             (Some(n), _) => Some(n.1.clone()),
             (_, Ok(Name::My(n))) => Some(Source::My(n)),
+            _ if data(t).is_some() => data(t),
             _ => {
                 let all = Source::NAMED.map(|n| format!("\"{}\"", n.0)).join(", ");
-                let what =
-                    format!("of must be {all} or a list of your own such as \"my.notes\", not \"{t}\"");
+                let what = format!(
+                    "of must be {all}, a list of your own such as \"my.notes\" or a source such as \"data.song\", not \"{t}\""
+                );
                 s.rd.report(at, what);
                 None
             }
@@ -118,6 +125,18 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
 fn missing(s: &Section, key: &str, message: &str) {
     if !s.has(key) {
         s.rd.report(s.at, message);
+    }
+}
+
+/// The value that a picture comes from. `check` looks whether it is one.
+fn picture(s: &Section) -> Option<Name> {
+    let (t, at) = s.text("of")?;
+    match Name::parse(t) {
+        Ok(n @ (Name::Data(..) | Name::Item(_))) => Some(n),
+        _ => {
+            s.rd.report(at, format!("of must be a picture, such as \"data.song.cover\", not \"{t}\""));
+            None
+        }
     }
 }
 

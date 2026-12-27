@@ -162,6 +162,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 |---|---|
 | `crates/skin` | The format: checking, states, layout and movement. No Windows code |
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
+| `crates/sources` | Reads counters and what is playing, for the data sources of skins |
 | `crates/taskbar` | Hides the taskbar, gives it back, and keeps room for bars |
 | `crates/tray` | Finds the icons beside the clock and passes clicks on |
 | `crates/winkey` | The Windows key |

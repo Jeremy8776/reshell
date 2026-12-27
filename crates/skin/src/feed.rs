@@ -1,0 +1,215 @@
+//! Data sources, written as `[data.name]`: what a skin wants to know beyond the readings that Reshell has by itself,
+//! and what came of asking. Who asks Windows is the crate `sources`; here is only what the format says about it.
+//!
+//! In the code a source is a feed, because `Source` is where the entries of a list come from.
+use crate::skin::{Kind, Skin, Source};
+use crate::value::{Name, Record, Val};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+/// In one skin.
+pub const MOST_FEEDS: usize = 20;
+/// Entries that one source can give.
+pub const MOST_ENTRIES: usize = 500;
+
+/// The names that `data` has in scripts by itself, so no source can have one of them.
+pub const SCRIPT_DATA: [&str; 23] = [
+    "cpu",
+    "memory",
+    "memory_used",
+    "memory_free",
+    "memory_total",
+    "volume",
+    "muted",
+    "brightness",
+    "network",
+    "network_kind",
+    "wifi",
+    "bluetooth",
+    "apps",
+    "language",
+    "language_name",
+    "year",
+    "month",
+    "day",
+    "weekday",
+    "hour",
+    "minute",
+    "second",
+    "seconds",
+];
+
+/// What every source knows about itself.
+pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
+const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
+
+/// One `[data.name]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Feed {
+    pub name: String,
+    pub from: Origin,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Origin {
+    /// A performance counter of Windows, by its English name.
+    Counter {
+        path: String,
+        join: Option<Join>,
+        /// Seconds.
+        every: f32,
+    },
+    /// What is playing.
+    Media,
+}
+
+/// How one number is made of many.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Join {
+    Sum,
+    Max,
+    Average,
+}
+
+impl Join {
+    pub const ALL: [(&str, Join); 3] = [("sum", Join::Sum), ("max", Join::Max), ("average", Join::Average)];
+}
+
+impl Origin {
+    /// Names of what it says, without the states.
+    pub fn values(&self) -> &'static [&'static str] {
+        match self {
+            Origin::Media => &MEDIA_FIELDS,
+            _ if self.lists() => &[],
+            _ => &["value"],
+        }
+    }
+    /// What each of its entries knows. Empty when it is no list.
+    pub fn fields(&self) -> &'static [&'static str] {
+        match self {
+            Origin::Media => &MEDIA_FIELDS,
+            _ if self.lists() => &["name", "value"],
+            _ => &[],
+        }
+    }
+    /// Whether a list can show it.
+    pub fn lists(&self) -> bool {
+        match self {
+            Origin::Media => true,
+            Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
+        }
+    }
+}
+
+/// What a source said last, and how it is doing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Answer {
+    pub values: Record,
+    /// An `id` in them tells them apart. Nobody sees it but scripts.
+    pub list: Vec<Record>,
+    /// There was an answer. It stays when a later try goes wrong.
+    pub known: bool,
+    /// Why the last try went wrong. Only for the person, not for the skin.
+    pub failed: Option<String>,
+    /// Whole minutes since the answer.
+    pub age: u32,
+}
+
+/// The answers for one skin, by the names of its sources. One that is missing is still waited for.
+pub type Fed = BTreeMap<String, Rc<Answer>>;
+
+impl Answer {
+    pub fn get(&self, field: &str) -> Val {
+        match field {
+            "waiting" => Val::Flag(!self.known),
+            "failed" => Val::Flag(self.failed.is_some()),
+            "age" if self.known => Val::Num(self.age as f64),
+            _ => self.values.get(field).cloned().unwrap_or_default(),
+        }
+    }
+}
+
+/// Something that a source said.
+pub(crate) fn get(fed: &Fed, source: &str, field: &str) -> Val {
+    fed.get(source).map_or_else(|| Answer::default().get(field), |a| a.get(field))
+}
+
+/// A source that is on the screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shown<'a> {
+    pub feed: &'a Feed,
+    /// Somebody looks at how far the song is, which changes every second.
+    pub position: bool,
+}
+
+impl Skin {
+    pub fn feed(&self, name: &str) -> Option<&Feed> {
+        self.feeds.iter().find(|f| f.name == name)
+    }
+
+    /// The sources that these panels show. `mentions` says whether a script of theirs has a word in it.
+    pub fn feeds_of(&self, panels: &[usize], mentions: &dyn Fn(&str) -> bool) -> Vec<Shown<'_>> {
+        if self.feeds.is_empty() {
+            return vec![];
+        }
+        let names = self.names_of(panels.iter().copied());
+        let lists: Vec<&str> = panels
+            .iter()
+            .flat_map(|p| crate::check::parts_of(self, *p))
+            .filter_map(|p| match &self.parts[p].kind {
+                Kind::List { of: Source::Data(n), .. } => Some(n.as_str()),
+                _ => None,
+            })
+            .collect();
+        let shown = self.feeds.iter().filter_map(|feed| {
+            let own = |n: &&&Name| matches!(n, Name::Data(s, _) if *s == feed.name);
+            let (listed, said) = (lists.contains(&feed.name.as_str()), mentions(&feed.name));
+            let position = |n: &Name| match n {
+                Name::Data(s, f) => *s == feed.name && f == "position",
+                Name::Item(f) => listed && f == "position",
+                _ => false,
+            };
+            (listed || said || names.iter().any(|n| own(&n))).then(|| Shown {
+                feed,
+                position: feed.from == Origin::Media
+                    && (names.iter().any(|n| position(n)) || said && mentions("position")),
+            })
+        });
+        shown.collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Needs, parse};
+
+    const SRC: &str = "[data.song]\nfrom='media'\n[data.net]\nfrom='counter'\ncounter='\\Memory\\Available Bytes'\n\
+        [panel.a]\ncontent=['t']\n[panel.b]\ncontent=['l']\n[part.t]\ntext='{data.song.title}'\n\
+        [part.l]\ntype='list'\nof='data.song'\neach='e'\n[part.e]\ntext='{item.position}'\n";
+
+    #[test]
+    fn only_what_is_shown_is_wanted() {
+        let s = parse(SRC).unwrap_or_else(|e| panic!("{e}"));
+        let of = |panels: &[usize], words: &[&str]| {
+            let all = s.feeds_of(panels, &|w| words.contains(&w));
+            all.into_iter().map(|f| (f.feed.name.clone(), f.position)).collect::<Vec<_>>()
+        };
+        assert_eq!(of(&[0], &[]), [("song".to_string(), false)]);
+        assert_eq!(of(&[1], &[]), [("song".to_string(), true)]);
+        assert_eq!(of(&[], &["net", "position"]), [("net".to_string(), false)]);
+        assert_eq!(of(&[0], &["position"]), [("song".to_string(), false)], "not its own position");
+        assert_eq!(of(&[0], &["song", "position"]), [("song".to_string(), true)]);
+        assert_eq!(s.needs(), Needs::default());
+    }
+
+    #[test]
+    fn states_come_from_the_answer() {
+        let mut a = Answer { failed: Some("no".into()), age: 3, ..Default::default() };
+        let get = |a: &Answer| ["waiting", "failed", "age", "x"].map(|f| a.get(f));
+        assert_eq!(get(&a), [Val::Flag(true), Val::Flag(true), Val::Nothing, Val::Nothing]);
+        (a.known, a.failed) = (true, None);
+        assert_eq!(get(&a)[..3], [Val::Flag(false), Val::Flag(false), Val::Num(3.0)]);
+        assert_eq!(super::get(&Fed::new(), "x", "waiting"), Val::Flag(true));
+    }
+}

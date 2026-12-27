@@ -4,6 +4,7 @@ use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::props::Place;
 use crate::read::Seen;
+use crate::read_feed;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
 use crate::value::{APP_FIELDS, Name, PROGRAM_FIELDS, TRAY_FIELDS};
@@ -18,6 +19,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if nesting(rd, skin, seen) {
         places(rd, skin, seen);
     }
+    read_feed::check(rd, src, skin, seen);
     states(rd, skin, seen);
     values(rd, src, skin, seen);
     actions(rd, skin, seen);
@@ -234,6 +236,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if of(&Source::Tray) {
         fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !programs(skin)));
     }
+    let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
+    let all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).copied().collect();
+    fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     if of(&Source::Apps { here: false }) || of(&Source::Apps { here: true }) || fields.is_empty() {
         fields.extend(APP_FIELDS);
     }
@@ -342,12 +347,14 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
         }
     }
     for each in skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::List { of: Source::Apps { .. } | Source::Programs(_) | Source::Tray, each, .. } => Some(*each),
+        Kind::List { of: Source::My(_), .. } => None,
+        Kind::List { each, .. } => Some(*each),
         _ => None,
     }) {
         for i in all_in(skin, vec![each]) {
             if let Kind::Slider(Name::Item(_)) | Kind::Field(Name::Item(_)) = &skin.parts[i].kind {
-                let what = "windows, programs and tray icons cannot be changed. An \"item.\" value needs a list of your own";
+                let what =
+                    "what is in this list cannot be changed. An \"item.\" value needs a list of your own";
                 rd.report(seen.parts[i], what);
             }
         }

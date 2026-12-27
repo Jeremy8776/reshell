@@ -48,6 +48,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
+| `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `tuck` | Wait two seconds until the bar slides away, then move the mouse to the bottom edge. The button at its end shows the desktop |
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
@@ -88,7 +89,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): a design for weather, media, folders and your own programs. Agreed, not built yet.
+- [Data sources](docs/SOURCES.md): what is playing and the counters of Windows are built. Weather, folders and your own programs are a design so far.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -111,6 +112,9 @@ These need Jeremy, each with hiding switched on and again with it off:
 And quick ones, with any setting:
 
 - A panel on the desktop, such as `notes`, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
+- **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify and a video in the browser: the title, the cover, the bar, and the three buttons.
+  The first click on a button asks for your permission. Only Windows' Media Player was tried, with a silent song made for it.
+- The `player` skin with two players open at once, and after sleep and wake.
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
@@ -133,6 +137,8 @@ along an edge, to the top and to both other screens (with messages in place of t
 mouse, and the volume and brightness sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
 The `tray` skin: the icons of 17 programs, right clicks on seven programs, all kinds of clicks on an icon made for the test, and once
 with the Windows taskbar hidden.
+By a script on 27/12/2026, with Windows' Media Player and messages in place of the real mouse: the `player` skin follows a song, a second one and the closing of the player, and its
+middle button pauses.
 By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at

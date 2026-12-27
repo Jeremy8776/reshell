@@ -1,5 +1,5 @@
 //! Triggers and what they do: `on.click = "toggle calendar"`, `on.timer = { every = 5, do = "run tick" }`.
-use crate::control::{Dial, Level, Order, PAGES, Power, Toggle};
+use crate::control::{Dial, Level, Media, Order, PAGES, Power, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 20] = [
+const ACTIONS: [&str; 21] = [
     "open",
     "close",
     "toggle",
@@ -45,6 +45,7 @@ const ACTIONS: [&str; 20] = [
     "pin",
     "windows",
     "power",
+    "media",
 ];
 const MOST: usize = 50;
 
@@ -215,6 +216,14 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 return Err(format!("\"{text}\" only works in on.click"));
             }
             Action::Control(Order::Power(p.1))
+        }
+        "media" => {
+            let all = Media::ALL.map(|m| m.0);
+            let Some(m) = Media::ALL.iter().find(|m| m.0 == with) else {
+                let hint = did_you_mean(with, all.into_iter());
+                return Err(format!("media needs one of {}{hint}", all.join(", ")));
+            };
+            Action::Control(Order::Media(m.1))
         }
         "empty" => match Name::parse(with) {
             Ok(Name::My(n)) => Action::Empty(n),

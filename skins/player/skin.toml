@@ -1,0 +1,209 @@
+# Player: what is playing, with its buttons, and the load of the graphics card beside it.
+# Shows: data sources, the cover of a song, text codes for numbers, and a small script that works with a source.
+
+format = 2
+name = "Player"
+about = "Shows what is playing on the desktop, with buttons, and how busy the graphics card is."
+
+# Showing what is playing needs no permission. The buttons do, and Reshell asks you once.
+[permissions]
+control = ["media"]
+
+# Where the values come from. The names "song" and "gpu" are our own.
+[data.song]
+from = "media"
+
+[data.gpu]
+from = "counter"
+counter = '\GPU Engine(*engtype_3D)\Utilization Percentage'
+join = "sum"                                # each program has a number of its own: add them up
+every = 2
+
+[colors]
+paper = "#191521ec"
+raised = "#ffffff14"
+lit = "#ffffff26"
+ink = "#f6f2fb"
+quiet = "#f6f2fb99"
+song = "#c9a2ff"
+card = "#7fe0c3"
+
+[springs]
+calm = { speed = 22, damping = 1 }
+
+[panel.player]
+place = "free"
+x = 60
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+direction = "row"
+width = 460
+padding = 16
+gap = 16
+radius = 26
+background = "paper"
+text_color = "ink"
+script = "player.luau"                      # beside this file
+content = ["cover", "middle", "load"]
+
+[part.cover]
+type = "stack"
+width = 96
+height = 96
+radius = 14
+background = "raised"
+content = ["note", "picture"]
+
+[part.note]
+type = "icon"
+symbol = "E8D6"                             # stands there until there is a cover
+size = 30
+color = "quiet"
+
+[part.picture]
+type = "image"
+of = "data.song.cover"
+width = 96
+height = 96
+
+[part.middle]
+type = "column"
+width = "fill"
+gap = 6
+content = ["title", "artist", "progress", "foot"]
+
+[part.title]
+text = "{data.song.title}"
+width = "fill"
+text_size = 16
+text_weight = 600
+text_align = "left"
+wrap = false
+when."not data.song.title" = { text = "Nothing is playing", color = "quiet" }
+
+[part.artist]
+text = "{data.song.artist}"
+width = "fill"
+text_align = "left"
+wrap = false
+color = "quiet"
+when."not data.song.artist" = { text = "{data.song.app}" }
+when."not data.song.app" = { text = "Start a song in any player" }
+
+[part.progress]
+type = "meter"
+value = "my.done"                           # the script works it out, 0 to 1
+width = "fill"
+height = 4
+fill = "song"
+background = "raised"
+on.change = { of = "data.song.position", do = "run tick" }
+
+[part.foot]
+type = "row"
+width = "fill"
+gap = 4
+content = ["time", "flex", "back", "play", "next"]
+
+[part.time]
+text = "{my.time}"
+text_size = 12
+color = "quiet"
+
+[part.flex]
+type = "space"
+size = "flex"
+
+[part.back]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+border = "none"
+move = "calm"
+label = "Previous"
+content = ["back_sign"]
+on.click = "media previous"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.back_sign]
+type = "icon"
+symbol = "E892"
+size = 13
+
+[part.play]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Play"
+content = ["play_sign"]
+on.click = "media play"                     # or pause
+when.hover = { background = "lit" }
+when."data.song.playing" = { label = "Pause" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.play_sign]
+type = "icon"
+symbol = "E768"
+size = 13
+when."data.song.playing" = { symbol = "E769" }
+
+[part.next]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+border = "none"
+move = "calm"
+label = "Next"
+content = ["next_sign"]
+on.click = "media next"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.next_sign]
+type = "icon"
+symbol = "E893"
+size = 13
+
+[part.load]
+type = "column"
+gap = 6
+content = ["ring", "load_name"]
+label = "Graphics card"
+when."data.gpu.failed" = { opacity = 0.4 }
+
+[part.ring]
+type = "stack"
+width = 62
+height = 62
+content = ["load_ring", "load_number"]
+
+[part.load_ring]
+type = "meter"
+shape = "ring"
+value = "data.gpu.value"
+width = 62
+height = 62
+thickness = 5
+fill = "card"
+background = "raised"
+
+[part.load_number]
+text = "{data.gpu.value:0}%"
+text_size = 14
+text_weight = 600
+
+[part.load_name]
+text = "Graphics"
+text_size = 11
+color = "quiet"

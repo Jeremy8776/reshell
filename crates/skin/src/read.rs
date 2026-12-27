@@ -4,6 +4,7 @@ use crate::check;
 use crate::condition::Cond;
 use crate::control::{Asks, Control};
 use crate::props::Props;
+use crate::read_feed;
 use crate::read_on;
 use crate::read_part::read_part;
 use crate::read_props::{self, Names, Sort, spring};
@@ -69,8 +70,10 @@ pub fn parse(src: &str) -> Result<Skin, Problems> {
 
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
-    let mut src =
-        String::from("[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n[panel.p.on]\ntimer={}\nchange={}\n");
+    let mut src = String::from(
+        "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+    );
+    src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
         src += &format!("[part.{t}]\ntype='{t}'\nnear={{}}\n[part.{t}.on]\n[part.{t}.when.new]\n");
     }
@@ -138,7 +141,8 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         .collect();
     let data = top.sub("data");
     let load_every = data.number("load_every", 0.5..=60.0).unwrap_or(2.0);
-    data.finish();
+    let feeds = read_feed::read(&data);
+    data.finish_except(|v| matches!(v, DeValue::Table(_)));
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
     let wants = Asks {
@@ -174,6 +178,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         about,
         font,
         load_every,
+        feeds,
         colors: rd.colors.clone(),
         panels: panels.into_iter().map(|(n, s)| read_panel(n, s, &names, &mut seen)).collect(),
         parts: parts.into_iter().filter_map(|(n, s)| read_part(n, s, &names, &mut seen)).collect(),
@@ -184,12 +189,20 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     (skin, seen)
 }
 
+/// Whether something may have this name. If not, that is reported.
+pub fn named(s: &Section, name: &str, at: usize) -> bool {
+    let good = !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+    if !good {
+        s.rd.report(at, format!("\"{name}\" cannot be a name. Use letters, digits and _"));
+    }
+    good
+}
+
 /// The named groups in a section, in the order of the file.
 fn tables<'r, 's>(s: &Section<'r, 's>, what: &str) -> Vec<(&'r str, Section<'r, 's>)> {
     let mut out = vec![];
     for (name, span, v) in s.in_order() {
-        if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            s.rd.report(span.start, format!("\"{name}\" cannot be a name. Use letters, digits and _"));
+        if !named(s, name, span.start) {
             continue;
         }
         match v.get_ref() {
