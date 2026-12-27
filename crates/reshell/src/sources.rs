@@ -300,9 +300,12 @@ impl App {
     pub fn hear(&mut self, only: Option<&About>) {
         // Taken out for a moment, because each desk is changed by them.
         let mut said = std::mem::take(&mut self.hub.sources.said);
-        if std::mem::take(&mut self.files.news) {
+        let icons = std::mem::take(&mut self.files.news);
+        if icons {
             said.values_mut().for_each(Said::undress);
         }
+        // New icons can belong to any folder.
+        let only = only.filter(|_| !icons);
         let pictures = std::mem::take(&mut self.pictures);
         let icon = |id: u64| pictures.get(&id).map(|p| p.0);
         self.desks_mut().filter(|d| d.shown).for_each(|d| d.hear(&mut said, only, &icon));

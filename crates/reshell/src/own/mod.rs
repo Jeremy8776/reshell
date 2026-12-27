@@ -268,7 +268,7 @@ impl App {
             "allow" | "refuse" => {
                 let done = self.desk.permits.set(&self.desk.live.skin().asks, order == "allow");
                 if done.is_ok() {
-                    self.desk.answered(order == "allow");
+                    self.desk.answered(Some(order == "allow"));
                 }
                 return Ok(done);
             }

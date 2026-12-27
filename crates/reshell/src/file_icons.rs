@@ -3,6 +3,7 @@
 //!
 //! Invariants:
 //! - A file that is only online is never opened, and neither is one that a shortcut leads to.
+//! - A file that really is somewhere else gets the icon of its kind, because only opening it would tell where.
 //! - Nothing is fetched from another computer. An icon that is said to be there is replaced by the one of the kind.
 use crate::events::Image;
 use crate::icons::{from_icon, picture};
@@ -80,18 +81,27 @@ fn of_kind(ending: &str, folder: bool) -> Option<Image> {
 
 /// Whether Windows finds the icon on this computer.
 fn stays_here(p: &Path, folder: bool, ending: &str) -> bool {
+    if is_link(p) {
+        return false;
+    }
     let says = |file: &Path, group: &str, name: &str| here(&said(file, group, name));
     match ending {
         _ if folder => {
             let look = p.join("desktop.ini");
             // Windows would read this one as well.
-            here(&look.to_string_lossy())
+            !is_link(&look)
+                && here(&look.to_string_lossy())
                 && ["IconResource", "IconFile", "Logo"].iter().all(|n| says(&look, ".ShellClassInfo", n))
         }
         "url" => says(p, "InternetShortcut", "IconFile"),
         "lnk" => shortcut(p).is_some_and(|all| all.iter().all(|f| here(f))),
         _ => true,
     }
+}
+
+/// Whether another path stands in its place. Neither of the two is opened.
+fn is_link(p: &Path) -> bool {
+    p.symlink_metadata().is_ok_and(|m| m.is_symlink())
 }
 
 /// Whether what stands there means a file on this computer, or none at all. What is behind it is not opened.
@@ -111,6 +121,9 @@ fn here(place: &str) -> bool {
         return false;
     }
     let away = FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE;
+    if is_link(Path::new(&place)) {
+        return false;
+    }
     let is = unsafe { GetFileAttributesW(&HSTRING::from(place)) };
     is == INVALID_FILE_ATTRIBUTES || is & away.0 == 0
 }
@@ -204,6 +217,25 @@ mod tests {
         assert!(!link(r"C:\Windows\explorer.exe", r"\\server\a.ico"));
         write(p.join("a.lnk"), "this is no shortcut").unwrap();
         assert!(!stays_here(&p.join("a.lnk"), false, "lnk"));
+        std::fs::remove_dir_all(p).unwrap();
+    }
+
+    #[test]
+    fn a_link_in_place_of_a_file_is_not_followed() {
+        use std::os::windows::fs::symlink_file;
+        let p = std::env::temp_dir().join(format!("reshell-links-{}", std::process::id()));
+        std::fs::create_dir_all(&p).unwrap();
+        let link = |name: &str| symlink_file(r"C:\Windows\explorer.exe", p.join(name));
+        if link("a.exe").is_err() {
+            println!("left out: Windows lets this account make no links");
+        } else {
+            link("a.lnk").unwrap();
+            for ending in ["exe", "lnk"] {
+                assert!(!stays_here(&p.join(format!("a.{ending}")), false, ending), "{ending}");
+            }
+            assert!(!here(p.join("a.exe").to_str().unwrap()), "also when an icon is said to be there");
+        }
+        assert!(stays_here(Path::new(r"C:\Windows\explorer.exe"), false, "exe"));
         std::fs::remove_dir_all(p).unwrap();
     }
 

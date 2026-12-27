@@ -650,7 +650,7 @@ text = "{item.name}"
   `opacity = 0` and `when."data.desk.depth > 0" = { opacity = 1 }`.
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
 - At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
-- **Files that are only online stay there**, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
+- **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
 - When a folder inside goes away, the panel shows the one around it. When the first one does, the names from before stay and the source has `failed`.
 - Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.

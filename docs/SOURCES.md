@@ -135,7 +135,7 @@ on.click = "open item"
 - `"open item"` opens it as Explorer would, with all of Windows' own warnings. Only in `on.click`.
 - `"enter item"` goes into a folder and `"up desk"` back out, never above the folder that was allowed. `{data.desk.here}` is the name of the
   one that is shown, and `{data.desk.depth}` how many folders below the allowed one it is. Each panel has a place of its own, so two panels can show two folders.
-- **OneDrive files that are only online stay there.** Names and sizes come from the listing alone. Such files get the icon of their kind,
+- **OneDrive files that are only online stay there** until somebody opens one. Names and sizes come from the listing alone. Such files get the icon of their kind,
   and no preview is made.
 - At most 2,000 entries are kept. `{data.desk.more}` says how many are left out.
 

@@ -113,14 +113,21 @@ impl Files {
 }
 
 impl Desk {
-    /// The person has said whether this skin may do what it asks for.
-    pub fn answered(&mut self, allowed: bool) {
-        if self.leave.replace(allowed) != Some(allowed) {
+    /// What the person has said about everything that this skin asks for now. `None`: nothing yet.
+    pub fn answered(&mut self, allowed: Option<bool>) {
+        self.vain = false;
+        if allowed != Some(true) {
             let folders = self.live.skin().feeds.iter().filter(|f| matches!(f.from, Origin::Folder { .. }));
             // What it was told stays with it only as long as it may know.
-            folders.filter(|_| !allowed).for_each(|f| self.session.forget(&f.name));
+            folders.for_each(|f| self.session.forget(&f.name));
+        }
+        if std::mem::replace(&mut self.leave, allowed) != allowed {
             self.changed |= self.shown;
         }
+    }
+    /// Whether to ask the person about its folders without a click.
+    fn asks_by_itself(&self) -> bool {
+        self.leave.is_none() && !self.vain && !self.live.skin().asks.folders.is_empty()
     }
 }
 
@@ -128,8 +135,7 @@ impl App {
     /// A skin that shows files asks for the leave of the person as soon as it is there. Everything else that it wants to
     /// do waits for a click.
     pub fn ask_about_folders(&mut self) {
-        let d = &self.desk;
-        if d.leave.is_none() && d.visible() && !d.live.skin().asks.folders.is_empty() {
+        if self.desk.asks_by_itself() && self.desk.visible() {
             self.allowed();
         }
     }
@@ -188,7 +194,10 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use reshell_skin::Answer;
     use reshell_sources::Sort;
+    use std::path::PathBuf;
+    use std::rc::Rc;
 
     fn item(file: &str, kind: Kind) -> Item {
         let ending = file.rsplit_once('.').map_or("", |e| e.1);
@@ -228,6 +237,27 @@ mod tests {
         // Another start of Reshell gives other numbers.
         let other = Files::default().seen(&look(&["2026"]), Listing { items: all, more: 7 }).2;
         assert!(other.iter().zip(&cards).all(|(a, b)| a.id != b.id));
+    }
+
+    #[test]
+    fn a_skin_forgets_names_that_it_may_not_know_any_more() {
+        let src = "[permissions]\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'";
+        let mut d = Desk::new(PathBuf::new(), reshell_skin::parse(src).unwrap(), 1);
+        assert!(d.asks_by_itself());
+        // An answer that cannot be read is no reason to ask again and again.
+        d.vain = true;
+        assert!(!d.asks_by_itself());
+        let told = Rc::new(Answer { known: true, ..Default::default() });
+        for next in [Some(false), None] {
+            d.answered(Some(true));
+            assert!(d.session.hear("d", &told) && !d.vain && !d.asks_by_itself());
+            d.answered(Some(true));
+            assert!(d.session.fed.contains_key("d"));
+            // Refused, or the skin asks for something else now.
+            d.answered(next);
+            assert!(d.session.fed.is_empty());
+            assert_eq!(d.asks_by_itself(), next.is_none());
+        }
     }
 
     #[test]

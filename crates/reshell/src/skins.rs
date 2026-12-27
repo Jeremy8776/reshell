@@ -85,7 +85,8 @@ impl App {
         self.data.time = load::time();
         self.desk.feeding.clear();
         // It may ask for something else now.
-        self.desk.leave = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
+        let answer = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
+        self.desk.answered(answer);
         self.hear(None);
         self.recall_places();
         self.start_scripts();

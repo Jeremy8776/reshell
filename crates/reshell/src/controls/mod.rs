@@ -165,12 +165,18 @@ impl App {
     pub fn allowed(&mut self) -> bool {
         let skin = self.desk.live.skin();
         let answer = self.desk.permits.allowed(self.control.0, &skin.name, &skin.asks);
-        let allowed = answer.unwrap_or_else(|e| {
-            menu::tell(self.control.0, &e);
-            false
-        });
-        self.desk.answered(allowed);
-        allowed
+        match answer {
+            Ok(allowed) => {
+                self.desk.answered(Some(allowed));
+                allowed
+            }
+            // That is no answer of the person, so what they said before still counts.
+            Err(e) => {
+                self.desk.vain = true;
+                menu::tell(self.control.0, &e);
+                false
+            }
+        }
     }
 
     /// Whether they have allowed it already.
