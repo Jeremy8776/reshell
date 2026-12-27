@@ -91,6 +91,7 @@ or names of yours, so you can hand it on.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
+- [Signing](docs/SIGNING.md): how Reshell can get a free signature, and what you would have to do. Nothing is done yet.
 - [Vendored code](vendor/README.md): what came from Smooth, and its licence.
 
 This folder is the only working copy. Build output stays in `target` and is ignored by Git. There is no
