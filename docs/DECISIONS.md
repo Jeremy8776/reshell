@@ -340,6 +340,9 @@ The design is in `SOURCES.md`. Steps 1 and 2 are built: counters, what is playin
 - **Showing a song costs nothing between two songs**, because Windows says when something changes. Only `position` needs news every second. A
   skin that does not show it is not painted for it, also when another skin does.
 - Players say how far they are only now and then, so Reshell counts on from the last time they did.
+- **A button goes to the player that is shown**, also when another one began a moment ago. If nobody shows one, it goes to the one that Windows has in use.
+- Two windows of one player have the same name for Windows, and it hands out a new object for them each time. So Reshell tells them apart by whether they play, and
+  then by title, artist and album. If all of that is the same, the first one is shown, and the buttons are for that one.
 - A player that does not answer within two seconds is left alone until it has news. A counter that failed is tried again after a minute.
 - A cover is made smaller than 512 pixels when it arrives, and forgotten with its song. A cover over 8 MB is left out.
 - A name in `data` that a script already has, such as `cpu`, cannot be a source.

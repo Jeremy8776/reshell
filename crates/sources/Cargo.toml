@@ -18,7 +18,7 @@ features = [
   "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_Shell_Common",
 ]
 
-# Makes files that are only online, to see that they stay there.
+# Makes files that are only online, to see that they stay there, and players that play nothing.
 [dev-dependencies.windows]
 workspace = true
-features = ["Win32_Storage_CloudFilters", "Win32_System_CorrelationVector"]
+features = ["Media_Playback", "Win32_Storage_CloudFilters", "Win32_System_CorrelationVector"]

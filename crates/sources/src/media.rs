@@ -76,7 +76,7 @@ impl Media {
             self.0.send(Todo::Watch(how));
         }
     }
-    /// For the player in use, whether anybody watches or not.
+    /// For the player that is shown as in use, or that Windows sees so, whether anybody watches or not.
     pub fn press(&mut self, b: Button) {
         self.0.send(Todo::Press(b));
     }
@@ -176,10 +176,13 @@ impl Desk {
     }
 
     fn press(&self, b: Button) {
+        // The one that is shown, also when another one began a moment ago.
+        let shown = self.last.as_ref().and_then(|l| self.held.get(l.current?)).map(|h| h.session.clone());
         // Whoever presses need not show anything.
         let made = if self.list.is_none() { List::new(&self.own).ok() } else { None };
         let list = self.list.as_ref().or(made.as_ref());
-        let Some(s) = list.and_then(|l| l.manager.GetCurrentSession().ok()) else { return };
+        let in_use = || list?.manager.GetCurrentSession().ok();
+        let Some(s) = shown.or_else(in_use) else { return };
         // A player says no when it has no next song. There is nothing to do about that.
         let _ = wait(match b {
             Button::Play => s.TryTogglePlayPauseAsync(),

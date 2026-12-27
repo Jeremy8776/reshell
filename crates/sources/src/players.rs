@@ -8,6 +8,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
+    GlobalSystemMediaTransportControlsSessionMediaProperties as Properties,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
 use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
@@ -26,15 +27,16 @@ const MOST_LETTERS: usize = 500;
 /// Windows counts time in steps of 100 nanoseconds.
 const SECOND: i64 = 10_000_000;
 
+/// Title, artist and album.
+type Song = [String; 3];
+
 /// One player, with what it last said.
 pub struct Held {
-    session: Session,
+    pub session: Session,
     pub number: u32,
     id: String,
     app: String,
-    title: String,
-    artist: String,
-    album: String,
+    song: Song,
     /// What the cover is called, and the file itself until it has been handed on.
     pub cover: Option<(u64, Vec<u8>)>,
     playing: bool,
@@ -79,6 +81,25 @@ pub fn clock() -> i64 {
 
 fn short(s: Result<HSTRING>) -> String {
     s.map(|s| s.to_string_lossy().trim().chars().take(MOST_LETTERS).collect()).unwrap_or_default()
+}
+
+fn song(p: &Properties) -> Song {
+    [short(p.Title()), short(p.Artist()), short(p.AlbumTitle())]
+}
+
+fn plays(s: &Session) -> bool {
+    s.GetPlaybackInfo().is_ok_and(|i| i.PlaybackStatus() == Ok(Status::Playing))
+}
+
+/// Which of these is the player that plays or not, with this song. The song is only asked for when it must be.
+fn pick(all: &[(usize, bool, &Song)], playing: bool, song: impl FnOnce() -> Option<Song>) -> Option<usize> {
+    let mut left: Vec<_> = all.iter().filter(|a| a.1 == playing).collect();
+    if left.is_empty() {
+        left = all.iter().collect();
+    }
+    let named = if left.len() > 1 { song() } else { None };
+    let same = left.iter().find(|a| named.as_ref() == Some(a.2));
+    same.or(left.first()).map(|a| a.0)
 }
 
 /// What people call the program, from the list of all programs.
@@ -139,9 +160,7 @@ impl Held {
             number,
             app: name_of(&id),
             id,
-            title: String::new(),
-            artist: String::new(),
-            album: String::new(),
+            song: Song::default(),
             cover: None,
             playing: false,
             line: Line::default(),
@@ -170,14 +189,13 @@ impl Held {
     pub fn read_song(&mut self) {
         // One that does not answer keeps what it said.
         let Ok(p) = wait(self.session.TryGetMediaPropertiesAsync()) else { return };
-        (self.title, self.artist, self.album) = (short(p.Title()), short(p.Artist()), short(p.AlbumTitle()));
+        self.song = song(&p);
         self.cover = cover(p.Thumbnail());
     }
 
     pub fn read_state(&mut self) {
-        let info = self.session.GetPlaybackInfo();
-        self.playing = info.as_ref().is_ok_and(|i| i.PlaybackStatus() == Ok(Status::Playing));
-        let speed = info.and_then(|i| i.PlaybackRate()).and_then(|r| r.Value());
+        self.playing = plays(&self.session);
+        let speed = self.session.GetPlaybackInfo().and_then(|i| i.PlaybackRate()).and_then(|r| r.Value());
         let line = || -> Result<Line> {
             let t = self.session.GetTimelineProperties()?;
             let start = t.StartTime()?.Duration;
@@ -195,13 +213,14 @@ impl Held {
     pub fn player(&self, position: bool, clock: i64) -> Player {
         // A stream has no length, and some players say nothing about time at all.
         let timed = self.line.long > 0 || self.line.at > 0;
+        let [title, artist, album] = self.song.clone();
         let at = (position && timed).then_some((self.line.now(self.playing, clock) / SECOND) as u32);
         Player {
             id: self.id.clone(),
             app: self.app.clone(),
-            title: self.title.clone(),
-            artist: self.artist.clone(),
-            album: self.album.clone(),
+            title,
+            artist,
+            album,
             playing: self.playing,
             position: at,
             length: (self.line.long > 0).then_some((self.line.long / SECOND) as u32),
@@ -249,9 +268,17 @@ impl List {
     /// The place of the player in use among these.
     pub fn in_use(&self, all: &[Held]) -> Option<usize> {
         // It is an error when there is none.
-        let id =
-            self.manager.GetCurrentSession().and_then(|s| s.SourceAppUserModelId()).ok()?.to_string_lossy();
-        all.iter().position(|h| h.id == id)
+        let s = self.manager.GetCurrentSession().ok()?;
+        let id = s.SourceAppUserModelId().ok()?.to_string_lossy();
+        // Two windows of one player have the same name, and Windows gives us a new object each time. So what they
+        // say has to tell them apart.
+        let same: Vec<_> = all
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| h.id == id)
+            .map(|(i, h)| (i, h.playing, &h.song))
+            .collect();
+        pick(&same, plays(&s), || wait(s.TryGetMediaPropertiesAsync()).ok().map(|p| song(&p)))
     }
 }
 
@@ -290,6 +317,22 @@ mod tests {
         assert_eq!([next(line, false, 10_003), next(line, true, 11_000)], [None; 2]);
         assert_eq!(next(Line { speed: 0.0, ..line }, true, 10_003), None);
         assert_eq!(next(Line { when: 0, ..line }, true, 10_003), None);
+    }
+
+    #[test]
+    fn two_players_of_one_program_are_told_apart() {
+        let [one, two, other] =
+            ["one", "two", "other"].map(|t| [t.to_string(), String::new(), String::new()]);
+        let never = || -> Option<Song> { panic!("asked for the song") };
+        assert_eq!(pick(&[], true, never), None);
+        assert_eq!(pick(&[(4, false, &one)], true, never), Some(4));
+        assert_eq!(pick(&[(0, false, &one), (2, true, &two)], true, never), Some(2));
+        let both = [(0, true, &one), (2, true, &two)];
+        assert_eq!(pick(&both, true, || Some(two.clone())), Some(2));
+        // Neither says yet that it stopped.
+        assert_eq!(pick(&both, false, || Some(two.clone())), Some(2));
+        // A song that is newer than what we know, and no answer.
+        assert_eq!([pick(&both, true, || Some(other)), pick(&both, true, || None)], [Some(0); 2]);
     }
 
     #[test]
