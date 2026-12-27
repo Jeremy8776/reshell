@@ -69,11 +69,10 @@ gap = 10
 content = ["choice_text", "choices"]
 
 [part.choice_text]
-text = "These keys open the panel that a skin has for them, such as a launcher. No skin that is on has one."
+text = "{my.choice_text}"
 width = "fill"
 text_align = "left"
 wrap = true
-when."my.opener" = { text = "These keys open the panel that {my.opener} has for them." }
 
 [part.choices]
 type = "list"

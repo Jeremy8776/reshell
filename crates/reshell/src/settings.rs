@@ -1,6 +1,6 @@
 //! The settings of the program itself. They are not part of a skin on purpose: people download skins, and
 //! no skin may decide what happens to the taskbar.
-use crate::shortcut;
+use crate::combo::Combo;
 use crate::store::{self, broken_name, line};
 use std::path::{Path, PathBuf};
 
@@ -12,8 +12,8 @@ pub struct Settings {
     /// The files of the skins that are on, in the order in which they were switched on. `None`: nobody has said
     /// anything yet, so the starter skin. An empty list means that all were switched off.
     pub skins: Option<Vec<PathBuf>>,
-    /// The keys that open a panel of the skin, by their name in `shortcut.rs`.
-    pub shortcut: Option<String>,
+    /// The keys that open a panel of the skin.
+    pub shortcut: Option<Combo>,
     /// The Windows key, pressed alone, opens a panel of a skin.
     pub windows_key: bool,
 }
@@ -88,10 +88,9 @@ impl Settings {
                 self.skins.get_or_insert(vec![one.into()]);
             }
             "shortcut" => {
-                let all = || shortcut::ALL.iter().map(|s| s.0);
-                let known = value.as_str().filter(|v| all().any(|a| a == *v));
-                let wrong = || format!("shortcut must be one of {}", all().collect::<Vec<_>>().join(", "));
-                self.shortcut = Some(known.ok_or_else(wrong)?.into());
+                let keys = value.as_str().ok_or("it has to be a text".to_string()).and_then(Combo::parse);
+                let wrong = |e| format!("shortcut must be keys such as \"ctrl+alt+k\": {e}");
+                self.shortcut = Some(keys.map_err(wrong)?);
             }
             _ => return Err(format!("there is no setting {name}")),
         }
@@ -111,9 +110,10 @@ impl Settings {
             let lines = lines.collect::<String>();
             text += &if all.is_empty() { "skins = []\n".into() } else { format!("skins = [\n{lines}]\n") };
         }
-        if let Some(s) = &self.shortcut {
-            text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher.\n";
-            text += &format!("shortcut = {}\n", quoted(s));
+        if let Some(keys) = &self.shortcut {
+            text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher. Any keys with\n";
+            text += "# win, ctrl or alt, such as \"ctrl+alt+k\".\n";
+            text += &format!("shortcut = {}\n", quoted(&keys.name()));
         }
         if self.windows_key {
             text += "\n# The Windows key alone opens the panel of a skin with windows_key = true. Ctrl and Esc still open\n";
@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(Settings::parse(""), (Settings::default(), vec![]));
         let two = [r"E:\it's\\new\skin.toml", "b/\"quoted\"/skin.toml"].map(PathBuf::from).to_vec();
         for (hide_taskbar, skins) in [(true, Some(two)), (false, Some(vec![])), (false, None)] {
-            let shortcut = hide_taskbar.then(|| "alt+space".to_string());
+            let shortcut = hide_taskbar.then(|| Combo::parse("ctrl+alt+k").unwrap());
             let s = Settings { hide_taskbar, skins, shortcut, windows_key: hide_taskbar };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
@@ -159,7 +159,9 @@ mod tests {
             ("skin = 1", "path"),
             ("skins = 'a'", "list"),
             ("skins = ['a', 1]", "list"),
-            ("shortcut = 'win'", "alt+space"),
+            ("shortcut = 'win'", "ctrl+alt+k"),
+            ("shortcut = 'ctrl+c'", "need Ctrl + C"),
+            ("shortcut = 1", "a text"),
             ("windows_key = 'yes'", "true or false"),
             ("hide = true", "hide"),
             ("x", ""),
@@ -175,7 +177,8 @@ mod tests {
     fn one_wrong_setting_takes_no_other_with_it() {
         let text = "windows_key = true\nskins = ['a']\nhide_taskbar = 'yes'\nfrom_next_year = 1\nshortcut = 'alt+space'";
         let (s, wrong) = Settings::parse(text);
-        assert_eq!((s.windows_key, s.hide_taskbar, s.shortcut.as_deref()), (true, false, Some("alt+space")));
+        assert_eq!((s.windows_key, s.hide_taskbar), (true, false));
+        assert_eq!(s.shortcut, Combo::parse("alt+space").ok());
         assert_eq!(s.skins, Some(vec!["a".into()]));
         let mut lines: Vec<&str> = wrong.iter().map(|w| &w[..6]).collect();
         lines.sort();

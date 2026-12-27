@@ -64,6 +64,9 @@ impl App {
         if unsafe { GetForegroundWindow() }.0 as isize == window {
             return;
         }
+        if self.desk.own {
+            self.listen(false);
+        }
         let its = |key: &str| self.desk.views.iter().any(|v| v.is_input(window) && within(key, &v.key));
         if self.desk.session.at.take_if(|k| its(k)).is_some() {
             self.desk.changed = true;

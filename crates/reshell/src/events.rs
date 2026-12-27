@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::Input::KeyboardAndMouse::HOT_KEY_MODIFIERS;
 use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
 
 /// Pixels as Direct2D wants them: premultiplied BGRA.
@@ -78,6 +79,11 @@ pub enum Event {
         key: u16,
         shift: bool,
         ctrl: bool,
+    },
+    /// Keys for the shortcut, while the control panel waits for some. Nobody else gets them.
+    Pressed {
+        mods: HOT_KEY_MODIFIERS,
+        key: u16,
     },
     Typed {
         window: isize,

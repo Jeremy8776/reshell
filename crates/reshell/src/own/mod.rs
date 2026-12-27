@@ -15,13 +15,14 @@ mod save;
 mod shelf;
 
 use crate::app::App;
+use crate::combo::Combo;
 use crate::desk::Desk;
 use crate::edges;
 use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::winkey;
-use facts::{Facts, values};
+use facts::{Facts, OWN, values};
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Who};
 use std::path::{Path, PathBuf};
 use windows::core::Result;
@@ -152,7 +153,8 @@ impl App {
             opens_key: winkey::panel(skin).is_some(),
             key_opener: key_opener.map(|d| (name(d), d.number == self.desk.number)),
             windows_key: self.windows_key.wanted,
-            shortcut: self.chosen.as_deref(),
+            shortcut: self.chosen,
+            hint: self.shortcut.hint.as_deref(),
         };
         let values = values(&facts);
         let Some(p) = &mut self.panel else { return };
@@ -185,6 +187,7 @@ impl App {
         let gone = |p: &Desk| !p.session.is_open(p.live.skin(), MAIN) && !p.visible();
         if self.panel.as_deref().is_some_and(gone) {
             self.end_editor();
+            self.listen(false);
             (self.panel, self.listed) = (None, None);
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
@@ -241,6 +244,8 @@ impl App {
     }
 
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
+        let was_listening = shortcut::listening();
+        self.listen(false);
         match order {
             "pick" => {
                 // Another page begins at its top.
@@ -259,7 +264,16 @@ impl App {
             }
             "shortcut" => {
                 let id = self.entry_id(who).unwrap_or_default();
-                return Ok(self.choose_shortcut(Some(&id[..]).filter(|i| !i.is_empty())));
+                if id == OWN {
+                    self.listen(!was_listening);
+                    return self
+                        .aside(|a| {
+                            a.take_keys(0);
+                            Ok(())
+                        })
+                        .map(Ok);
+                }
+                return Ok(self.choose_shortcut(Combo::parse(&id).ok()));
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "put_back" => self.put_back(None),

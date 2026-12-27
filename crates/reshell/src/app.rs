@@ -4,6 +4,7 @@ use crate::apps::{self, Found, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
 use crate::clicks::Clicks;
+use crate::combo::Combo;
 use crate::controls::Hub;
 use crate::desk::Desk;
 use crate::desktop::Desktop;
@@ -125,7 +126,7 @@ pub struct App {
     pub tray_icons: TrayIcons,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
-    pub chosen: Option<String>,
+    pub chosen: Option<Combo>,
     pub windows_key: WindowsKey,
     pub pictures: Pictures,
     quit: bool,
@@ -280,6 +281,7 @@ impl App {
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),
             Event::Shortcut => self.shortcut_pressed()?,
+            Event::Pressed { mods, key } => self.heard(mods, key),
             Event::WindowsKeyDown(number) => self.windows_key_down(number)?,
             Event::WindowsKey => self.windows_key_pressed()?,
             Event::Control(n) => self.control_news(n),

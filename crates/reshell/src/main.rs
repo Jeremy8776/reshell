@@ -10,6 +10,7 @@ mod attention;
 mod bars;
 mod clicks;
 mod clipboard;
+mod combo;
 mod controls;
 mod crash;
 mod desk;

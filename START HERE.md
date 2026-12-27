@@ -68,8 +68,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 The first click on an icon in the `tray` skin asks for your permission. From then on Reshell asks the programs once how they want
 their clicks, which takes about a second, and shows their live names. EarTrumpet does not answer, so clicks on it do nothing.
 
-The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel. It
-is off until then.
+The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel, or click
+"Your own..." there and press the keys you want. It is off until then.
 
 **The Windows key can open the `start` skin.** Switch the skin on, then click "Use it for Reshell" beside "Windows key" in the
 settings of the control panel. The key pressed alone then opens the panel. Windows and E, Windows and the arrows and all others
@@ -116,13 +116,11 @@ And quick ones, with any setting:
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify and a video in the browser: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. Only Windows' Media Player was tried, with a silent song made for it.
 - The `player` skin with two players open at once, and after sleep and wake.
-- Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
-- The launcher with its real shortcut and keyboard, and with a program that asks for administrator rights.
+- The launcher with a program that asks for administrator rights.
 - The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
   the place of the mouse.
-- Start a program from the launcher and type at once: its window should be in front and get the letters.
 - The buttons of the `tuck` skin for a window and for the next language (this PC has one keyboard layout, so there was no next one).
 - The Windows key after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
@@ -165,6 +163,11 @@ edge and goes half a second after it left. "Show the desktop" takes all windows 
 hidden the bar did not come at first, and Windows' taskbar came instead, which is mended.)
 The Windows key while something is typed in the search of Windows' own Start: the first press leaves the search open, the second closes it. That is
 Windows itself: it was the same six times of six without Reshell and with it. Our panel stays shut.
+The launcher, with real keys and the mouse from a script on 27/12/2026: "Your own..." in the settings takes Ctrl+Alt+K and refuses Ctrl+C. The shortcut opens
+and closes the panel, and the program from before has the keyboard again, three times of three. Calculator, started with Enter, is in front at once, also
+right after the first question, and gets what is typed next. It loses the first digit, and it does so without Reshell too.
+The `notes` skin in the same way: Ctrl+C, Ctrl+X and Ctrl+V, also with text of another program. Several lines become one, with a space between them (their words
+were joined at first, which is mended). On this PC the End key does nothing in any program, because one of them has taken it for itself.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.

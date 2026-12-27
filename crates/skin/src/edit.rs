@@ -55,10 +55,12 @@ impl Edit {
         }
     }
 
-    /// Put text in the place of what is selected. Line breaks and other unseen characters are left out.
+    /// Put text in the place of what is selected. There is one line, so lines and tabs are joined with a space. Other
+    /// unseen characters are left out.
     pub fn insert(&mut self, s: &str) {
         let (a, b) = self.selected();
         let room = MOST.saturating_sub(self.len() - (b - a));
+        let s = s.lines().collect::<Vec<_>>().join(" ").replace('\t', " ");
         let s: String = s.chars().filter(|c| !c.is_control()).take(room).collect();
         self.text.replace_range(self.byte(a)..self.byte(b), &s);
         self.place(a + s.chars().count(), false);
@@ -120,10 +122,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pasted_lines_stay_words_of_their_own() {
+        let mut e = Edit::new("");
+        e.insert("one\r\ntwo\nthree\tfour\r\n");
+        assert_eq!(e.text, "one two three four");
+    }
+
+    #[test]
     fn typing_replaces_what_is_selected() {
         let mut e = Edit::new("old");
         e.insert("né");
-        e.insert("w\n!");
+        e.insert("w\u{7}!");
         assert_eq!((e.text.as_str(), e.caret), ("néw!", 4));
         e.key(Key::Left, false);
         e.key(Key::Backspace, false);

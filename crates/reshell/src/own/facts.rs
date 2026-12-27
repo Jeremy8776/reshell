@@ -1,11 +1,14 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
 use super::shelf::{self, Found, Tile};
-use crate::shortcut;
+use crate::combo::Combo;
+use crate::shortcut::READY;
 use reshell_skin::{Asks, Edge, Problems, Record, Val};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
 const MOST: usize = 50;
+/// The button for keys that the person presses.
+pub const OWN: &str = "own";
 /// So many letters of a path have room.
 const PATH: usize = 56;
 
@@ -39,7 +42,9 @@ pub struct Facts<'a> {
     /// The name of the skin that answers to the shortcut now, and whether that is this one.
     pub opener: Option<(String, bool)>,
     /// The shortcut that was chosen.
-    pub shortcut: Option<&'a str>,
+    pub shortcut: Option<Combo>,
+    /// The page waits for the person to press keys, and says this about it.
+    pub hint: Option<&'a str>,
     /// The same for the Windows key, which the person may have given to Reshell.
     pub opens_key: bool,
     pub key_opener: Option<(String, bool)>,
@@ -95,10 +100,51 @@ fn place(f: &Facts) -> String {
     out
 }
 
+/// A button of the shortcuts has room for so many letters.
+const WIDE: usize = 20;
+
+/// One button for each shortcut, with what it is called in `obey_order`: none, those that are ready, and the person's own.
+fn choices(f: &Facts) -> Vec<Record> {
+    let one = |id: &str, name: String, active: bool| {
+        Record::from([
+            ("id".into(), text(id)),
+            ("name".into(), text(name)),
+            ("active".into(), Val::Flag(active)),
+        ])
+    };
+    let chosen = f.shortcut.map(|s| s.name());
+    let mut out = vec![one("", "Off".into(), chosen.is_none())];
+    let ready = READY.iter().filter_map(|r| Combo::parse(r).ok());
+    out.extend(ready.map(|c| one(&c.name(), c.show(), f.shortcut == Some(c))));
+    let own = f.shortcut.filter(|s| !READY.contains(&&s.name()[..]));
+    let name = match own.map(|s| s.show()) {
+        _ if f.hint.is_some() => "Press them now".into(),
+        Some(s) if s.len() <= WIDE => s,
+        _ => "Your own...".into(),
+    };
+    out.push(one(OWN, name, own.is_some()));
+    out
+}
+
+/// What stands above them.
+fn choice_text(f: &Facts) -> String {
+    if let Some(hint) = f.hint {
+        return hint.into();
+    }
+    let who = f.opener.as_ref().map(|o| &o.0);
+    match (f.shortcut, who) {
+        (Some(s), Some(name)) => format!("{} opens the panel that {name} has for it.", s.show()),
+        (Some(s), None) => format!("{} opens a panel of a skin, such as a launcher. No skin that is on has one.", s.show()),
+        (None, Some(name)) => format!("These keys open the panel that {name} has for them."),
+        (None, None) => {
+            "These keys open the panel that a skin has for them, such as a launcher. No skin that is on has one.".into()
+        }
+    }
+}
+
 /// What the shortcut does for this skin.
 fn keys(f: &Facts) -> String {
-    let chosen = shortcut::ALL.iter().find(|s| f.shortcut == Some(s.0)).map(|s| s.1);
-    match (chosen, &f.opener) {
+    match (f.shortcut.map(|s| s.show()), &f.opener) {
         (None, _) => "No shortcut is chosen".into(),
         (Some(c), Some((_, true))) => format!("{c} opens it"),
         (Some(c), Some((other, _))) => format!("{c} opens {other}, which was on first"),
@@ -211,15 +257,6 @@ pub fn values(f: &Facts) -> Record {
         Some(false) => "It can do none of this.",
         None => "It asks you when it first needs to.",
     };
-    let choice = |id: &str, name: &str| {
-        Record::from([
-            ("id".into(), text(id)),
-            ("name".into(), text(name)),
-            ("active".into(), Val::Flag(f.shortcut.unwrap_or("") == id)),
-        ])
-    };
-    let mut choices = vec![choice("", "Off")];
-    choices.extend(shortcut::ALL.iter().map(|s| choice(s.0, s.1)));
     let broken = !lines.is_empty();
     let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
     all_keys.extend(f.opens_key.then(|| windows_key(f).into()));
@@ -246,12 +283,12 @@ pub fn values(f: &Facts) -> Record {
         ("opens".into(), Val::Flag(f.opens || f.opens_key)),
         ("key_text".into(), text(key_text(f))),
         ("windows_key".into(), Val::Flag(f.windows_key)),
-        ("opener".into(), text(f.opener.as_ref().map_or("", |o| &o.0))),
+        ("choice_text".into(), text(choice_text(f))),
         ("keys".into(), text(all_keys.join("\n"))),
         ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
         ("where".into(), text(place(f))),
         ("moved".into(), Val::Flag(f.shown && f.moved)),
-        ("shortcuts".into(), Val::List(choices)),
+        ("shortcuts".into(), Val::List(choices(f))),
     ]);
     out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
     out
@@ -285,7 +322,8 @@ pub mod tests {
             hidden: false,
             opens: true,
             opener: Some(("Mine".into(), true)),
-            shortcut: Some("alt+space"),
+            shortcut: Combo::parse("alt+space").ok(),
+            hint: None,
             opens_key: false,
             key_opener: None,
             windows_key: false,
@@ -371,9 +409,25 @@ pub mod tests {
             (all.len(), on.collect::<Vec<_>>(), v["keys"].show())
         };
         let f = facts(&[], None);
-        assert_eq!(on(&f), (5, vec!["Alt + Space".into()], "Alt + Space opens it".into()));
+        assert_eq!(on(&f), (6, vec!["Alt + Space".into()], "Alt + Space opens it".into()));
         let f = Facts { shortcut: None, ..f };
-        assert_eq!(on(&f), (5, vec!["Off".into()], "No shortcut is chosen".into()));
+        assert_eq!(on(&f), (6, vec!["Off".into()], "No shortcut is chosen".into()));
+    }
+
+    #[test]
+    fn the_keys_of_the_person_have_a_button_too() {
+        let of = |keys: &str, hint| {
+            let v = values(&Facts { shortcut: Combo::parse(keys).ok(), hint, ..facts(&[], None) });
+            let last = list(&v, "shortcuts").last().unwrap();
+            (last["name"].show(), last["active"].holds(), v["choice_text"].show())
+        };
+        let opens = |k| format!("{k} opens the panel that Mine has for it.");
+        assert_eq!(of("alt+space", None), ("Your own...".into(), false, opens("Alt + Space")));
+        assert_eq!(of("ctrl+alt+k", None), ("Ctrl + Alt + K".into(), true, opens("Ctrl + Alt + K")));
+        // Too long for the button, but not for the text.
+        let long = of("win+ctrl+alt+shift+pagedown", None);
+        assert_eq!(long, ("Your own...".into(), true, opens("Win + Ctrl + Alt + Shift + Page Down")));
+        assert_eq!(of("ctrl+alt+k", Some("Press")), ("Press them now".into(), true, "Press".into()));
     }
 
     #[test]

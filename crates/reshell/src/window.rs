@@ -8,7 +8,7 @@
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
 use crate::events::{Event, Mouse, post};
-use crate::{clicks, home, uia};
+use crate::{clicks, home, shortcut, uia};
 use reshell_skin::Layer;
 use reshell_taskbar::BAR_NEWS;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -344,6 +344,21 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 let by = (wp.0 >> 16) as i16 as f32 / WHEEL_DELTA as f32;
                 say(Mouse::Wheel { up: by > 0.0, by: by.abs() });
             }
+            WM_KEYDOWN | WM_SYSKEYDOWN if shortcut::listening() => {
+                // Not a key that is still down from before.
+                if lp.0 & (1 << 30) == 0 {
+                    let mods = [
+                        (held(VK_LWIN) || held(VK_RWIN), MOD_WIN),
+                        (held(VK_CONTROL), MOD_CONTROL),
+                        (held(VK_MENU), MOD_ALT),
+                        (held(VK_SHIFT), MOD_SHIFT),
+                    ];
+                    let mods = mods.iter().filter(|m| m.0).fold(HOT_KEY_MODIFIERS(0), |all, m| all | m.1);
+                    post(Event::Pressed { mods, key: wp.0 as u16 })
+                }
+            }
+            // Windows would look for a menu that is not there, and beep.
+            WM_SYSCHAR => {}
             WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),
             WM_KEYDOWN => {
                 // AltGr is both, and types a letter.
