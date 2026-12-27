@@ -16,6 +16,8 @@ The bar is one thing you can make with it. It is not the thing itself.
 - Replace the Windows shell as far as is sensible, not just add a bar.
 - Build a skinnable engine. Not one fixed design, and not a fork of Smooth.
 - 26/12/2026: go for the whole desktop, built on free panels and safe scripts, in the order below.
+- 27/12/2026: it is a replacement for people who want to reskin their Windows entirely. Hiding the Windows taskbar for good and
+  using only our own panels has to be a full choice. Keeping the taskbar beside them stays possible.
 
 ## Principles
 
