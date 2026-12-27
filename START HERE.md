@@ -110,8 +110,7 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
-- **Win+D with the `notes` or `toss` skin on** (new on 27/12/2026): the panel stays in sight, and goes below the windows when they come back.
-  Also after a click on the wallpaper, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
+- A panel on the desktop, such as `notes`, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
@@ -133,7 +132,7 @@ along an edge, to the top and to both other screens (with messages in place of t
 mouse, and the volume and brightness sliders with pulls and the wheel. One of the three screens, the MSI, does not take a brightness.
 The `tray` skin: the icons of 17 programs, right clicks on seven programs, all kinds of clicks on an icon made for the test, and once
 with the Windows taskbar hidden.
-By Jeremy's own hand on 27/12/2026: "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
+By Jeremy's own hand on 27/12/2026: Win+D with the `notes` skin, whose panel stays in sight. "Show the Windows taskbar" in the menu of Reshell's icon. The taskbar stays, the bars move to just above it, and the
 setting says so afterwards. The Windows key: held for almost four seconds, with E, with an administrator's window in front (Windows' own
 Start opens), and as ever after that. While Windows' own Start is open, the key closes it and our panel stays shut (it opened as well at
 first, which is mended). The `start` skin: starting Notepad with Enter and typing at once, twice, and pinning a program.
