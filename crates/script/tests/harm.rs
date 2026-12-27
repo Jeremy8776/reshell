@@ -2,6 +2,7 @@
 //! which Luau was chosen, see docs/DECISIONS.md.
 mod common;
 use common::*;
+use reshell_script::MOST_TIME;
 use std::time::{Duration, Instant};
 
 /// Stopped, and soon enough that nobody would notice more than one missed frame or two.
@@ -162,9 +163,11 @@ fn a_call_that_never_ends_is_stopped_as_well() {
     let mut d = Desk::new("function f() while true do end end\nfunction g() my.x = 1 end");
     let p = d.call("f").unwrap_err();
     assert_eq!((p.file.as_str(), p.line), ("a.luau", 1));
-    // The time is counted for each call, not together.
-    let mut d = Desk::new("function g() for i = 1, 1e5 do my.x = i end end");
-    for _ in 0..100 {
+    // The time is counted for each call, not together. Each one is short, because a busy computer can hold up a long one
+    // until its time is over.
+    let mut d = Desk::new("function g() for i = 1, 1e3 do my.x = i end end");
+    let began = Instant::now();
+    while began.elapsed() < MOST_TIME * 3 {
         d.call("g").unwrap();
     }
 }
