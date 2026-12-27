@@ -25,7 +25,7 @@ open source programs for free. Three things to know first:
 | A page called "Code signing policy" | Missing. See below |
 | Sign-in with a second factor, on GitHub and SignPath | You |
 | Built by GitHub's own machines, from the source in the repository | Missing. See below |
-| Product name and version written in the program file, the same in every build | To be added to the build |
+| Product name and version written in the program file, the same in every build | Done, in `crates/reshell/build.rs` |
 | Warns before it changes the system, and can be removed | Hiding the taskbar asks first and is undone at the end. An installer, if there is one, needs a way to uninstall |
 | Says what data it sends | It sends none. The policy has to say so |
 
@@ -51,7 +51,7 @@ a version cannot be taken back for it.
 
 ## What we would add to the build
 
-- Product name, version and publisher inside `reshell.exe`.
+- The publisher inside `reshell.exe`. The icon, product name and version are there.
 - A workflow on GitHub that builds the release, uploads it, has it signed and attaches it to the release. The part for
   SignPath looks like this, where the words in capitals come from your SignPath page:
 

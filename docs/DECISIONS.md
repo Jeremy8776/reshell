@@ -10,6 +10,8 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.
+- `crates/reshell/icon`: our own icon, a shell made of panels. `tools/make-icon.py` draws it, so change it there. `build.rs` puts
+  it into `reshell.exe`.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
 
 ## Skin format

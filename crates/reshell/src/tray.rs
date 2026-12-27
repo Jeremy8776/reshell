@@ -1,8 +1,13 @@
 //! Our icon in the notification area: a way to the menu that no skin can take away or cover.
 use crate::home;
 use crate::window::{TRAY_NEWS, Window};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::*;
-use windows::Win32::UI::WindowsAndMessaging::{IDI_APPLICATION, LoadIconW};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::PCWSTR;
+
+/// The number of our icon in reshell.exe. `build.rs` puts it there.
+const PICTURE: PCWSTR = PCWSTR(1 as _);
 
 pub struct Tray(NOTIFYICONDATAW);
 
@@ -15,8 +20,7 @@ impl Tray {
             uID: 1,
             uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP,
             uCallbackMessage: TRAY_NEWS,
-            // shortcut: the plain Windows icon, until Reshell has a name and a picture of its own.
-            hIcon: unsafe { LoadIconW(None, IDI_APPLICATION) }.unwrap_or_default(),
+            hIcon: picture(),
             ..Default::default()
         };
         let folder = home::folder();
@@ -38,8 +42,32 @@ impl Tray {
     }
 }
 
+/// Our icon in the size that Windows wants beside the clock. Windows keeps it, so nobody has to give it back.
+fn picture() -> HICON {
+    unsafe {
+        let (wide, high) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+        GetModuleHandleW(None)
+            .and_then(|us| LoadImageW(Some(us.into()), PICTURE, IMAGE_ICON, wide, high, LR_SHARED))
+            .map(|h| HICON(h.0))
+            // A plain one is better than a gap where the menu should be.
+            .or_else(|_| LoadIconW(None, IDI_APPLICATION))
+            .unwrap_or_default()
+    }
+}
+
 impl Drop for Tray {
     fn drop(&mut self) {
         let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &self.0) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn our_own_icon_is_in_the_program() {
+        // Not the plain one, which would hide that ours is missing.
+        assert_ne!(picture(), unsafe { LoadIconW(None, IDI_APPLICATION) }.unwrap());
     }
 }
