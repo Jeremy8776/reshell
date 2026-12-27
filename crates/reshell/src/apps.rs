@@ -236,7 +236,7 @@ extern "system" fn heard(_: HWINEVENTHOOK, e: u32, h: HWND, object: i32, child: 
         return;
     }
     match e {
-        EVENT_SYSTEM_FOREGROUND => post(Event::Focus),
+        EVENT_SYSTEM_FOREGROUND => post(Event::Focus(h.0 as isize)),
         EVENT_OBJECT_LOCATIONCHANGE => post(Event::Moved(h.0 as isize)),
         // Every small part of every program is cloaked at times; only whole windows matter.
         EVENT_OBJECT_CLOAKED | EVENT_OBJECT_UNCLOAKED if unsafe { GetAncestor(h, GA_ROOT) } != h => {}

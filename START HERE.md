@@ -125,8 +125,6 @@ And quick ones, with any setting:
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
 - The launcher with a program that asks for administrator rights.
-- The `tray` skin with the real mouse: left, right and double clicks, and pressing icons with the keyboard. So far messages took
-  the place of the mouse.
 - The buttons of the `tuck` skin for a window and for the next language (this PC has one keyboard layout, so there was no next one).
 - The Windows key after sleep and wake, and on another keyboard layout.
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
@@ -167,6 +165,9 @@ After a Yes that starts nothing, to the question of a permission and to "Lock th
 When the panel stays open, the panel has it.
 With the taskbar hidden and `start`, `dock` and `tray` on, the question is in front as fast. Once, in an earlier try, it seemed to come two seconds late. That
 did not happen again, and its cause is not known.
+The `tray` skin with the real mouse and real keys, on two icons made for the test, one that speaks the newest way of Windows and one the oldest: the question
+with Alt+Y, left, right and double clicks, Tab, the arrows, Enter and Esc. The menu and the window of the program come to the front, and Esc closes the menu.
+Sometimes the panel stayed open behind the window that had come to the front, which is mended. Jeremy also clicked the icons of five real programs.
 The `tuck` skin with the mouse, moved by a script, on all three screens and with the Windows taskbar showing and hidden: the bar comes when the mouse is at the
 edge and goes half a second after it left. "Show the desktop" takes all windows down and brings them back, with the same one in front. (With the taskbar
 hidden the bar did not come at first, and Windows' taskbar came instead, which is mended.)

@@ -55,8 +55,8 @@ pub enum Event {
     Renamed(isize),
     /// This window asks for attention: Windows would flash its button.
     Attention(isize),
-    /// Another window has the focus.
-    Focus,
+    /// This window of another program came to the front.
+    Focus(isize),
     /// The window with the focus moved or changed size.
     Moved(isize),
     /// On one of our input windows. The place is in physical pixels of the desktop.

@@ -47,6 +47,8 @@ pub const OWN_WAKE: usize = 7;
 pub const EDITED: usize = 8;
 pub const SWING: usize = 9;
 pub const LANGUAGE: usize = 10;
+/// Ask once more which window is in front.
+const FRONT: usize = 11;
 /// The same as `OWN_WAKE` for the skins: this and the number of the desk.
 pub const FIRST_WAKE: usize = 100;
 
@@ -213,17 +215,11 @@ impl App {
             Event::Apps => self.gather(),
             Event::Renamed(id) => self.renamed(id),
             Event::Attention(id) => self.asks_for_attention(id),
-            Event::Focus => {
-                self.focus();
-                if !apps::ours_in_front() {
-                    self.at_skins(|a| {
-                        a.outside(None, &[]);
-                        Ok(())
-                    })?;
-                }
-                self.gather();
-                if self.reads.language {
-                    self.look_at_language();
+            Event::Focus(window) => {
+                self.other_in_front()?;
+                // Windows says so up to 15 ms before it gives that window as the answer. So ask once more.
+                if apps::in_front() != Some(window) {
+                    self.timer(FRONT, 100);
                 }
             }
             Event::Moved(id) => {
@@ -330,6 +326,10 @@ impl App {
                     self.look_at_windows();
                 }
             }
+            FRONT => {
+                self.stop(FRONT);
+                self.other_in_front()?;
+            }
             SETTINGS => {
                 self.stop(SETTINGS);
                 self.check_taskbar()?;
@@ -345,6 +345,22 @@ impl App {
                 Some(s) => self.at(s, App::wake)?,
                 None => self.stop(id),
             },
+        }
+        Ok(())
+    }
+
+    /// Another window came to the front. Panels that close on a click beside them close, unless it is one of ours.
+    fn other_in_front(&mut self) -> Result<()> {
+        self.focus();
+        if !apps::ours_in_front() {
+            self.at_skins(|a| {
+                a.outside(None, &[]);
+                Ok(())
+            })?;
+        }
+        self.gather();
+        if self.reads.language {
+            self.look_at_language();
         }
         Ok(())
     }

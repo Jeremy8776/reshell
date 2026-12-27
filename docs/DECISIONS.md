@@ -482,6 +482,8 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
 - `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.
   Build without it afterwards.
 - A closed panel keeps an input window without a size for about a second. Do not count it as open.
+- Windows can say that a window came to the front up to 15 ms before `GetForegroundWindow` names it (seen on 27/12/2026). So Reshell asks once more after 0.1 seconds
+  when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.
 - Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
 
 ## Known limits
@@ -491,6 +493,8 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
 - The picture and text of an icon beside the clock are from the last time its program told Reshell, so a counter or a
   warning in it can be old. Only a stand-in that stays as long as the popup is open would make them live.
 - The menu of such an icon opens at the mouse, also when the icon was pressed with the keyboard.
+- The keyboard can only do what a left click does on such an icon. There is no key for its menu yet.
+- While a question of Reshell is open, a request to quit waits for the answer. The taskbar does not wait when the session ends.
 - A window that runs as administrator can be brought to the front but may refuse to be minimised.
 - Screens with a different brightness all get the same one with the first pull. The panel shows only one of them. When
   someone uses the buttons of a screen, an open panel does not see it until it is opened again.

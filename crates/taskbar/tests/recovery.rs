@@ -305,7 +305,8 @@ fn shares_the_taskbar_with_no_other_copy(bar: StandIn) {
     is_back(&bar);
     let mut second = bar.keeper_with(note());
     second.hide();
-    assert!(second.state().on && note().exists());
+    // `hide` waits 0.3 seconds, and a guard needs longer to start on a busy computer.
+    soon("the other hides it", || second.state().on && note().exists());
     first.hide();
     assert!(!first.state().on && first.news().unwrap().problem.is_some());
     drop(second);
@@ -394,6 +395,8 @@ fn main() {
         keeps_room_beside_the_taskbar_and_in_its_place
     ];
     let root = std::env::temp_dir().join(format!("reshell-recovery-{}", std::process::id()));
+    // A run that failed leaves its folder, and Windows gives the same number to a process again.
+    let _ = fs::remove_dir_all(&root);
     println!("\nReshell ...");
     // They mostly wait for other processes, and each has a folder of its own.
     std::thread::scope(|s| {
