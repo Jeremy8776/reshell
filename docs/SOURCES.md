@@ -1,6 +1,10 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Nothing of it is built yet.** His three decisions are at the end.
+**Agreed with Jeremy on 27/12/2026. Step 1 is built: `counter` and `media`.** Folders, the web, `ask` and helpers are still a design. His three
+decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
+
+Left for step 3, because neither a counter nor a player needs them: `pick`, `rows`, `row`, and answers of your own for `--render` from
+`sample.json`. Until then `--render` has built-in answers, the same for every skin.
 
 Today a skin can only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
 anything: the weather, the song that is playing, the load of the graphics card, a folder, or what a program of your own says.
@@ -269,18 +273,18 @@ skin shows, as any web page does.
 
 ### Checked on 27/12/2026, on this computer
 
-- An ordinary program without a package may ask Windows for the media players: the request was not refused. Nothing was read from a player yet.
-- The counter for the graphics card works. It had 476 entries at that moment, so `join` is needed, and `every` has to be measured for its cost.
+- An ordinary program without a package may ask Windows for the media players, and gets everything from a real one: title, artist, album, times and cover.
+- The counter for the graphics card works. It had 476 entries at that moment, so `join` is needed. What it costs is in the [decisions](DECISIONS.md#data-sources).
 - The answer of Open-Meteo has the shape that the example uses.
 - From Microsoft's pages: `PdhAddEnglishCounter` takes English names everywhere. Windows sign-in is **not** held back for `localhost` and number addresses by the
   usual WinHTTP setting, so signing in has to be switched off altogether.
 
 ### Order, each with a skin to use
 
-1. The name, `pick`, `rows`, the states and the text codes, with **counter** and **media**. No new question to the person except for the media buttons.
+1. **Built.** The name, the states and the text codes, with **counter** and **media**. No new question to the person except for the media buttons.
    Skin: a player with the graphics card's load beside it.
 2. **Folder.** Skins: the files of the desktop, and a stack that opens from the dock.
-3. **`ask` and web.** Skin: the weather.
+3. **`ask` and web**, with `pick`, `rows` and `sample.json`. Skin: the weather.
 4. **Helper.** Skin: temperatures.
 
 Signing should come before step 4 reaches other people: an unsigned program that starts hidden programs looks bad to virus scanners.

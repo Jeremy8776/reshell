@@ -7,6 +7,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/skin`: the panel format (step 3): validation, states, actions, layout and movement. No Windows code.
 - Text sizes come in through a trait, so tests need no window.
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
+- `crates/sources`: performance counters and what is playing, for the data sources. It knows nothing about skins.
 - `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.
@@ -321,6 +322,38 @@ option, as that needs code in another program.
 Measured with real icons: 17 programs. 16 of them answer, nearly all within 1 second. EarTrumpet does not: its icon is
 shown, and clicks on it do nothing. Menus opened 0.05 to 0.15 s after the click. An icon came and went in the popup within
 about 1 second.
+
+## Data sources
+
+The design is in `SOURCES.md`. Step 1 is built: counters and what is playing.
+
+- Each kind has a thread of its own, which starts with the first source and sleeps while nobody shows one. Skins with the same counter and the
+  same `join` share one reading, as often as the one that wants it most often.
+- **Showing a song costs nothing between two songs**, because Windows says when something changes. Only `position` needs news every second. A
+  skin that does not show it is not painted for it, also when another skin does.
+- Players say how far they are only now and then, so Reshell counts on from the last time they did.
+- A player that does not answer within two seconds is left alone until it has news. A counter that failed is tried again after a minute.
+- A cover is made smaller than 512 pixels when it arrives, and forgotten with its song. A cover over 8 MB is left out.
+- A name in `data` that a script already has, such as `cpu`, cannot be a source.
+- No title gets into a message, `crash.txt` or a picture of a skin.
+
+Measured on 27/12/2026 on Jeremy's PC in use, for 20 seconds each, with the processor's own counter. In thousandths of a second for each second:
+
+| Shown | Cost |
+|---|---|
+| The load of the graphics card every 2 seconds, in a text or a ring | 1.4 |
+| The same, read and not shown | 1.3 |
+| The ring with `cpu`, which was there before, to compare | 0.7 |
+| The title of a song that plays | 0.05 |
+| The seconds of a song that plays | 1.2 |
+| The whole `player` skin, nothing playing | 1.5 |
+| The whole `player` skin, with a song | 3.6 |
+
+- So the graphics card needs no longer minimum than one second. It had 508 entries, and one reading took 1.7 ms, 6 at the worst.
+- `\Process(*)\...` took 20 ms with 937 entries. The guide says to give it 5 seconds or more.
+- The first counter costs 0.5 to 1 second of processor time once, because Windows reads the names of all counters. It happens on the thread of
+  the counters, so nothing waits for it. The question stays open after that.
+- Memory of its own: 14 MB with the `player` skin, 23 MB with a song and its cover, 7 MB for a skin without a source.
 
 ## Permission
 
