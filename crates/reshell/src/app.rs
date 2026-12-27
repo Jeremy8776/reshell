@@ -1,6 +1,6 @@
 //! Holds the state and decides what an event means for it. After each round of events the panels are
 //! brought up to date in `show`, if anything they depend on has changed.
-use crate::apps::{self, Found, News};
+use crate::apps::{self, Found, Gathering, News};
 use crate::args;
 use crate::clicks::Clicks;
 use crate::controls::Hub;
@@ -108,6 +108,8 @@ pub struct App {
     pub reads: Reads,
     pub cpu: Cpu,
     news: News,
+    /// News about windows has come, and they will be looked at soon.
+    gathering: Gathering,
     windows: Vec<Known>,
     /// The same for the skins.
     pub buttons: Vec<Button>,
@@ -163,6 +165,7 @@ impl App {
             reads: Reads::default(),
             cpu: Cpu::default(),
             news: News::new(),
+            gathering: Gathering::default(),
             windows: vec![],
             buttons: vec![],
             active: None,
@@ -202,7 +205,7 @@ impl App {
 
     pub fn handle(&mut self, e: Event) -> Result<()> {
         match e {
-            Event::Apps => self.timer(APPS, GATHER_MS),
+            Event::Apps => self.gather(),
             Event::Renamed(id) => self.renamed(id),
             Event::Focus => {
                 self.focus();
@@ -212,15 +215,15 @@ impl App {
                         Ok(())
                     })?;
                 }
-                self.timer(APPS, GATHER_MS);
+                self.gather();
                 if self.reads.language {
                     self.look_at_language();
                 }
             }
             Event::Moved(id) => {
-                let covers = apps::fills(apps::hwnd(id), &self.screens).is_some();
-                if covers == self.covered.is_empty() {
-                    self.timer(APPS, GATHER_MS);
+                let fills = apps::fills(apps::hwnd(id), &self.screens);
+                if apps::fills_anew(self.windows.iter().map(|w| &w.window), id, fills) {
+                    self.gather();
                 }
             }
             Event::Mouse { window, what, x, y } => self.at_window(window, |a| a.mouse(window, what, x, y))?,
@@ -289,6 +292,13 @@ impl App {
     pub fn timer(&self, id: usize, ms: u32) {
         unsafe { SetTimer(Some(self.control.0), id, ms, None) };
     }
+    /// Look at the windows soon. More news does not put it off: a window that never stops moving, as some do while they
+    /// play a video, would keep us from ever looking.
+    fn gather(&mut self) {
+        if self.gathering.begin() {
+            self.timer(APPS, GATHER_MS);
+        }
+    }
     pub fn stop(&self, id: usize) {
         let _ = unsafe { KillTimer(Some(self.control.0), id) };
     }
@@ -300,6 +310,7 @@ impl App {
             LANGUAGE => self.look_at_language(),
             APPS => {
                 self.stop(APPS);
+                self.gathering.end();
                 self.look_at_windows();
             }
             SETTINGS => {
@@ -367,7 +378,7 @@ impl App {
     fn renamed(&mut self, id: isize) {
         let Some(w) = self.windows.iter_mut().find(|w| w.window.id == id) else {
             // A window without a title gets no button. It may have one now.
-            return self.timer(APPS, GATHER_MS);
+            return self.gather();
         };
         let title = apps::title(apps::hwnd(id));
         if w.since.elapsed() < ICON_SETTLES {

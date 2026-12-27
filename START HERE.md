@@ -139,10 +139,9 @@ bar along the edge, to the top and to another screen while it is hidden, "Put it
 By a script on 27/12/2026: the main screen at 150% with the taskbar hidden and at 125% with it showing, while Reshell runs (the bars are redrawn sharp, in the
 right places), and, both hidden and showing, a full-screen video on each screen and the Windows key with such a video in front (Windows' own Start opens).
 Also by a script on that day: the control panel while the scale goes to 150% and back. It stays in the middle.
-
-Failed on 27/12/2026, not mended yet:
-
-- A bar sometimes stays on top of a full-screen video. Seen only with the first video window after Reshell started, on the two side screens.
+A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
+window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
+which programs were open on the other screens.
 
 ## Known limits
 

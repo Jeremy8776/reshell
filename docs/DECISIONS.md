@@ -355,6 +355,14 @@ about 1 second.
   where it was when the screen is as before. It does not count while the panel is in the hand or where the skin put it.
 - The control panel also keeps its share of the free room, so in the middle it stays in the middle.
 
+## Full-screen windows
+
+- A window that fills a screen is heard of in two ways: it moves while it is in front, or Windows says so itself (shell messages 53 and 54,
+  which are not in the documentation and also come for windows that are not in front). Both only lead to a look at all windows.
+- A move counts when this window fills another screen than is known. Whether other screens are covered does not matter.
+- The look comes 0.03 s after the first news, not after the last. Some windows never stop moving, and the bar stayed over them.
+- A maximised window does not count, so the bar and its room stay.
+
 ## When something goes wrong
 
 - A panic, a fault such as a wrong address, and an error of Windows that ends the main loop are written to `crash.txt` beside

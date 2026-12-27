@@ -106,6 +106,26 @@ pub fn covered(all: &[Found]) -> Vec<isize> {
     out
 }
 
+/// Whether a window that moved now fills another screen than we know, or none any more. The other screens do not matter:
+/// one of them can have a full-screen program all the time. A window without a button covers nothing.
+pub fn fills_anew<'a>(mut known: impl Iterator<Item = &'a Found>, id: isize, fills: Option<isize>) -> bool {
+    known.any(|w| w.id == id && w.fills != fills)
+}
+
+/// Many small pieces of news are answered together. The wait begins with the first one.
+#[derive(Default)]
+pub struct Gathering(bool);
+
+impl Gathering {
+    /// False: we are waiting already.
+    pub fn begin(&mut self) -> bool {
+        !std::mem::replace(&mut self.0, true)
+    }
+    pub fn end(&mut self) {
+        self.0 = false;
+    }
+}
+
 /// Known windows keep their order and new ones go to the end, so buttons do not jump about.
 pub fn in_order(before: &[isize], now: Vec<Found>) -> Vec<Found> {
     let place = |id| before.iter().position(|b| *b == id).unwrap_or(usize::MAX);
@@ -262,6 +282,25 @@ mod tests {
         assert_eq!(covered(&[w(2, 7, false, true), w(1, 7, true, false)]), [7]);
         // Focus on another screen does not uncover this one.
         assert_eq!(covered(&[w(2, 8, false, false), w(1, 7, true, false)]), [7]);
+    }
+
+    #[test]
+    fn a_second_screen_can_be_filled_as_well() {
+        // A video fills screen 7 already. The window on screen 8 goes to full screen, and later back.
+        let known = [w(1, 7, true, false), w(2, 8, false, false)];
+        assert!(fills_anew(known.iter(), 2, Some(8)));
+        assert!(fills_anew(known.iter(), 1, None) && fills_anew(known.iter(), 1, Some(8)));
+        // Nothing new, or a window that has no button.
+        assert!(!fills_anew(known.iter(), 1, Some(7)) && !fills_anew(known.iter(), 2, None));
+        assert!(!fills_anew(known.iter(), 3, Some(8)));
+    }
+
+    #[test]
+    fn news_without_an_end_does_not_put_off_the_look() {
+        let mut g = Gathering::default();
+        assert!(g.begin() && !g.begin() && !g.begin());
+        g.end();
+        assert!(g.begin());
     }
 
     #[test]

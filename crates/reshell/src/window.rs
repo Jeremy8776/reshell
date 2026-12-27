@@ -42,6 +42,11 @@ const PANEL_WANTED: u32 = WM_APP + 3;
 
 /// The number Windows gave the message with news about other windows.
 static SHELL_HOOK: AtomicU32 = AtomicU32::new(0);
+/// Windows' own word that a window fills a screen, and that it does not any more. It comes for every window, also one that
+/// is not in front. Not in the documentation, so nothing may depend on it alone: `Event::Moved` tells the same.
+const FULL_SCREEN: u32 = 53;
+const NO_FULL_SCREEN: u32 = 54;
+
 /// The same for the message that Explorer has made a new taskbar.
 static NEW_TASKBAR: AtomicU32 = AtomicU32::new(0);
 
@@ -215,7 +220,9 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             | HSHELL_WINDOWDESTROYED
             | HSHELL_WINDOWACTIVATED
             | HSHELL_WINDOWREPLACED
-            | HSHELL_MONITORCHANGED => post(Event::Apps),
+            | HSHELL_MONITORCHANGED
+            | FULL_SCREEN
+            | NO_FULL_SCREEN => post(Event::Apps),
             _ => {}
         },
         _ => {}
