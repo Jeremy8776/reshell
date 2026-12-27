@@ -88,6 +88,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
+- [Data sources](docs/SOURCES.md): a design for weather, media, folders and your own programs. Proposed, not built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
