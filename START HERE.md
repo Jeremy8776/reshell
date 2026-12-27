@@ -88,7 +88,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): a design for weather, media, folders and your own programs. Proposed, not built.
+- [Data sources](docs/SOURCES.md): a design for weather, media, folders and your own programs. Agreed, not built yet.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -110,6 +110,8 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
+- **Win+D with the `notes` or `toss` skin on** (new on 27/12/2026): the panel stays in sight, and goes below the windows when they come back.
+  Also after a click on the wallpaper, with "Show the desktop" of the `tuck` skin, and while typing a note with the desktop showing.
 - Ctrl+C, Ctrl+X and Ctrl+V in the text field of the `notes` skin.
 - "Switch ... off" in the menu of a panel, with several skins on.
 - "Make a copy" with several skins on, and the skin editor with the real mouse and keyboard, on a second screen and with display scaling.
@@ -153,7 +155,6 @@ which programs were open on the other screens.
   window. It stays until someone looks at that program (seen on 27/12/2026, to be mended). See [recovery](docs/TASKBAR-RECOVERY.md#known-limits).
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
-- Win+D may cover or hide panels on the desktop layer.
 
 More of them are in [the decisions](docs/DECISIONS.md).
 

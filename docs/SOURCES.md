@@ -1,6 +1,6 @@
 # Data sources: a design
 
-**Proposed on 27/12/2026. Not agreed yet, and nothing of it is built.** Three choices at the end are Jeremy's.
+**Agreed with Jeremy on 27/12/2026. Nothing of it is built yet.** His three decisions are at the end.
 
 Today a skin can only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
 anything: the weather, the song that is playing, the load of the graphics card, a folder, or what a program of your own says.
@@ -299,9 +299,9 @@ Signing should come before step 4 reaches other people: an unsigned program that
 RSS and calendar files, sending data (POST), orders to a helper, reading what is in a file, and notifications. Notifications can later
 be one more `from`.
 
-## For Jeremy to decide
+## Decided by Jeremy on 27/12/2026
 
-1. **Reshell goes online, only for addresses that you allowed.** The README promises today that it has no code for that. Without it there is no
-   weather unless you write a helper. Proposed: yes, and the README then says "only to addresses you allow".
-2. **Skins never bring a program along.** Rainmeter lets them, which is easier for people who install a skin, and less safe. Proposed: keep them apart.
-3. **Showing what is playing needs no question**, as with window titles. Proposed: yes, since nothing can get out.
+1. **Reshell may go online, only to addresses that the person allowed.** When step 3 is built, the README changes from "no code that goes online" to
+   "only to addresses you allow". Until then its promise holds.
+2. **Skins never bring a program along.** Rainmeter lets them, which is easier for people who install a skin, and less safe.
+3. **Showing what is playing needs no question**, as with window titles, since nothing can get out.
