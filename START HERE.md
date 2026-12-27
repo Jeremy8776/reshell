@@ -57,6 +57,8 @@ Or open the skin file from there, change something and save. The skins to begin 
 - Check a skin without showing it: `cargo run -p reshell -- --check mine`
 - Paint a picture of a skin without showing it: `cargo run -p reshell -- --render mine mine.png --open`. The windows,
   programs and readings in it are made up. Without `--open` it has only the panels that are open from the start.
+- A second copy beside the first, with settings of its own: `$env:RESHELL_HOME = "$env:TEMP\reshell-try"` and then
+  `cargo run -p reshell -- dock`. Its icon says "Reshell (reshell-try)". It cannot hide the taskbar while the first does
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
 - Give the taskbar back: `target\debug\reshell.exe --restore`
 - Tests: `cargo test`

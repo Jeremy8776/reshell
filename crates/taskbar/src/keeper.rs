@@ -8,7 +8,7 @@
 //! guard stays, and it goes on trying as soon as this process has ended.
 use crate::room::{Edge, Room};
 use crate::wait::Bell;
-use crate::{Guard, Hidden, Note, Taskbar, give_back, hide};
+use crate::{Claim, Guard, Hidden, Note, Taskbar, give_back, hide};
 use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -120,8 +120,17 @@ impl Keeper {
         let shared = Bell::new().map(|bell| Arc::new(Shared { board: Mutex::default(), bell }));
         let shared = shared.map_err(|e| e.to_string())?;
         let (todo, rx) = channel();
-        let work =
-            Work { bar, note, guard, held: None, left: None, wanted: vec![], guards: 0, me: todo.clone() };
+        let work = Work {
+            bar,
+            note,
+            guard,
+            held: None,
+            left: None,
+            claim: None,
+            wanted: vec![],
+            guards: 0,
+            me: todo.clone(),
+        };
         let theirs = shared.clone();
         let run = move || work.run(&rx, &theirs, tell);
         std::thread::Builder::new().name("taskbar".into()).spawn(run).map_err(|e| e.to_string())?;
@@ -196,6 +205,8 @@ struct Work<B, G> {
     held: Option<Held>,
     /// A guard that stays because giving back has failed.
     left: Option<Guard>,
+    /// Another copy of Reshell cannot hide the taskbar while we do, or while it still has to be given back.
+    claim: Option<Claim>,
     wanted: Vec<Want>,
     guards: usize,
     me: Sender<(u64, Todo)>,
@@ -296,6 +307,24 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         if self.held.is_some() {
             return Ok(());
         }
+        if self.claim.is_none() {
+            self.claim = self.bar.claim();
+        }
+        if self.claim.is_none() {
+            return Err(
+                "Another copy of Reshell, with its settings in another folder, hides the taskbar already. \
+                        Show it there first."
+                    .into(),
+            );
+        }
+        let done = self.hide_ours();
+        if done.is_err() && !self.note.exists() {
+            self.claim = None;
+        }
+        done
+    }
+
+    fn hide_ours(&mut self) -> Result<(), String> {
         // First the guard, then the taskbar.
         let guard = self.start_guard()?;
         match hide(&self.bar, &self.note) {
@@ -319,6 +348,7 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
         let guard = self.held.take().and_then(|h| h.guard).map(|g| g.1).or(self.left.take());
         let done = give_back(&self.bar, &self.note).map(|_| ());
         self.left = guard.filter(|_| done.is_err());
+        self.claim.take_if(|_| done.is_ok());
         done
     }
 

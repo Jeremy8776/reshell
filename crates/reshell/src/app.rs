@@ -143,7 +143,7 @@ impl App {
             news_for_panel: false,
             risen: false,
             uses: 0,
-            kept: Places::read(&crate::settings::folder()),
+            kept: Places::read(&crate::home::folder()),
             pile: false,
             fallback,
             font: String::new(),

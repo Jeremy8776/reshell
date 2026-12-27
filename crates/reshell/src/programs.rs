@@ -5,8 +5,8 @@
 //! anything that is not on this list.
 use crate::app::App;
 use crate::events::{Event, Image, post};
+use crate::home;
 use crate::menu;
-use crate::settings;
 use crate::store;
 use reshell_skin::{Program, Record, Val};
 use smooth_compose::Bitmap;
@@ -64,13 +64,7 @@ pub struct Programs {
 
 impl Default for Programs {
     fn default() -> Programs {
-        Programs {
-            place: settings::folder(),
-            reading: false,
-            all: vec![],
-            list: vec![],
-            asked: BTreeSet::new(),
-        }
+        Programs { place: home::folder(), reading: false, all: vec![], list: vec![], asked: BTreeSet::new() }
     }
 }
 

@@ -1,4 +1,5 @@
 //! Our icon in the notification area: a way to the menu that no skin can take away or cover.
+use crate::home;
 use crate::window::{TRAY_NEWS, Window};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{IDI_APPLICATION, LoadIconW};
@@ -18,7 +19,13 @@ impl Tray {
             hIcon: unsafe { LoadIconW(None, IDI_APPLICATION) }.unwrap_or_default(),
             ..Default::default()
         };
-        for (to, from) in d.szTip.iter_mut().zip("Reshell\0".encode_utf16()) {
+        let folder = home::folder();
+        let tip = match folder.file_name().filter(|_| home::trying_out()) {
+            // Two icons would look the same.
+            Some(n) => format!("Reshell ({})", n.to_string_lossy().chars().take(40).collect::<String>()),
+            None => "Reshell".into(),
+        };
+        for (to, from) in d.szTip.iter_mut().zip(tip.encode_utf16()) {
             *to = from;
         }
         let t = Tray(d);

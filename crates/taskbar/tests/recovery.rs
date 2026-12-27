@@ -30,8 +30,11 @@ impl StandIn {
     }
     /// Reshell's way to everything, with a guard as it really is.
     fn keeper(&self) -> Keeper {
+        self.keeper_with(self.note())
+    }
+    fn keeper_with(&self, note: Note) -> Keeper {
         let (bar, folder) = (StandIn(self.0.clone()), self.0.clone());
-        Keeper::start(bar, self.note(), move || play("guard", &folder), || {}).unwrap()
+        Keeper::start(bar, note, move || play("guard", &folder), || {}).unwrap()
     }
     fn note(&self) -> Note {
         Note(self.0.join("data").join("note.txt"))
@@ -53,6 +56,10 @@ impl Taskbar for StandIn {
         }
         let file = self.0.join("hidden");
         let _ = if on { fs::write(file, "") } else { fs::remove_file(file) };
+    }
+    fn claim(&self) -> Option<Claim> {
+        // Each case has a taskbar of its own.
+        Claim::new(&format!("Reshell.{}", self.0.display()).replace('\\', "/"))
     }
 }
 
@@ -285,6 +292,33 @@ fn cannot_write_its_note(bar: StandIn) {
     assert!(hide(&bar, &bar.note()).is_err() && !bar.has("hidden"));
 }
 
+fn shares_the_taskbar_with_no_other_copy(bar: StandIn) {
+    let mut first = bar.keeper();
+    first.begin(true);
+    assert!(first.state().on && bar.has("hidden"));
+    // Another copy, with a folder of its own.
+    let note = || Note(bar.0.join("other").join("note.txt"));
+    let mut second = bar.keeper_with(note());
+    second.begin(true);
+    let news = second.news().unwrap();
+    assert!(news.problem.unwrap().contains("Another copy") && news.remember.is_none());
+    assert!(!second.state().on && !note().exists());
+    // Its end changes nothing for the first.
+    second.show();
+    drop(second);
+    assert!(bar.has("hidden") && bar.note().exists());
+    // Once the first shows the taskbar, the other may hide it.
+    first.show();
+    is_back(&bar);
+    let mut second = bar.keeper_with(note());
+    second.hide();
+    assert!(second.state().on && note().exists());
+    first.hide();
+    assert!(!first.state().on && first.news().unwrap().problem.is_some());
+    drop(second);
+    assert!(!bar.has("hidden") && !note().exists());
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let [part, folder] = &args[..] {
@@ -310,7 +344,7 @@ fn main() {
         is_refused_by_windows cannot_write_its_note
         is_ended_with_every_process_below_it goes_on_while_explorer_hangs quits_while_explorer_hangs
         sees_someone_else_switch_hiding_off keeps_a_guard_when_giving_back_fails
-        lets_a_new_start_through_while_explorer_is_away
+        lets_a_new_start_through_while_explorer_is_away shares_the_taskbar_with_no_other_copy
     ];
     let root = std::env::temp_dir().join(format!("reshell-recovery-{}", std::process::id()));
     println!("\nReshell ...");

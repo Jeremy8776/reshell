@@ -1,5 +1,5 @@
 //! The real taskbar. Only the documented application bar messages are used.
-use crate::Taskbar;
+use crate::{Claim, Taskbar};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, InternalGetWindowText};
@@ -43,5 +43,8 @@ impl Taskbar for Explorer {
         let mut m = message(HWND(window as _));
         m.lParam = LPARAM((others | if on { ABS_AUTOHIDE } else { 0 }) as isize);
         unsafe { SHAppBarMessage(ABM_SETSTATE, &mut m) };
+    }
+    fn claim(&self) -> Option<Claim> {
+        Claim::new("Reshell.Taskbar")
     }
 }

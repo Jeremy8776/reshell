@@ -3,7 +3,7 @@
 //! People hand such a file to others, so it holds nothing of theirs: no title of a window, no typed text, no name of a
 //! skin and no folder. A message is only written down if it is known where all of it comes from; the place in the
 //! source says the rest. Nothing is sent anywhere.
-use crate::{load, settings, store};
+use crate::{home, load, store};
 use std::backtrace::Backtrace;
 use std::fmt::Write;
 use std::panic::PanicHookInfo;
@@ -60,7 +60,7 @@ unsafe extern "system" fn fallen(p: *const EXCEPTION_POINTERS) -> i32 {
 
 /// Write it down. Whatever happens here, the program is on its way out, so nobody is told.
 fn keep(what: &str) {
-    let _ = add(&settings::folder(), &report(what));
+    let _ = add(&home::folder(), &report(what));
 }
 
 fn report(what: &str) -> String {
@@ -246,6 +246,8 @@ mod tests {
     #[test]
     fn a_fault_that_is_no_panic_is_written_down() {
         let text = end_in_a_child("a_fault_that_is_no_panic_is_written_down", || unsafe {
+            // Windows need not make a report of its own.
+            SetErrorMode(SEM_NOGPFAULTERRORBOX);
             RaiseException(0xE000_0001, 0, None)
         });
         assert!(text.contains("exception 0xE0000001 at "), "{text}");

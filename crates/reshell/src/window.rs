@@ -7,7 +7,7 @@
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 use crate::events::{Event, Mouse, post};
-use crate::{clicks, uia};
+use crate::{clicks, home, uia};
 use reshell_skin::Layer;
 use reshell_taskbar::BAR_NEWS;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -22,11 +22,17 @@ use windows::Win32::UI::Shell::{ABN_POSCHANGED, ABN_STATECHANGE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
 
-const CONTROL: PCWSTR = w!("Reshell.Control");
-const GLASS: PCWSTR = w!("Reshell.Glass");
-const INPUT: PCWSTR = w!("Reshell.Input");
-const NEWS: PCWSTR = w!("Reshell.News");
-const COVER: PCWSTR = w!("Reshell.Cover");
+const CONTROL: &str = "Control";
+const GLASS: &str = "Glass";
+const INPUT: &str = "Input";
+const NEWS: &str = "News";
+const COVER: &str = "Cover";
+
+/// The name of this kind of window, such as `Reshell.Control`. A copy with a folder of its own has other names, or it
+/// would be taken for the one with the usual folder.
+fn class(kind: &str) -> HSTRING {
+    home::own(kind).into()
+}
 
 /// The message about our icon in the notification area. The number before it is [`BAR_NEWS`].
 pub const TRAY_NEWS: u32 = WM_APP + 2;
@@ -58,11 +64,12 @@ pub fn register() -> Result<()> {
             (NEWS, news as _),
             (COVER, cover as _),
         ];
-        for (name, proc) in all {
+        for (kind, proc) in all {
+            let name = class(kind);
             let class = WNDCLASSW {
                 lpfnWndProc: Some(proc),
                 hInstance: instance,
-                lpszClassName: name,
+                lpszClassName: PCWSTR(name.as_ptr()),
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
                 ..Default::default()
             };
@@ -77,7 +84,7 @@ pub fn register() -> Result<()> {
 /// Ask a Reshell that is running already to open its control panel. False: there is none.
 pub fn ask_running() -> bool {
     unsafe {
-        let Ok(w) = FindWindowW(CONTROL, None) else { return false };
+        let Ok(w) = FindWindowW(&class(CONTROL), None) else { return false };
         let mut process = 0;
         GetWindowThreadProcessId(w, Some(&mut process));
         // It may come to the front, because the person has just used us.
@@ -86,11 +93,24 @@ pub fn ask_running() -> bool {
     }
 }
 
-fn create(class: PCWSTR, ex: WINDOW_EX_STYLE) -> Result<Window> {
+fn create(kind: &str, ex: WINDOW_EX_STYLE) -> Result<Window> {
     unsafe {
         let instance: HINSTANCE = GetModuleHandleW(None)?.into();
-        CreateWindowExW(ex, class, w!("Reshell"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)
-            .map(Window)
+        CreateWindowExW(
+            ex,
+            &class(kind),
+            w!("Reshell"),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+        .map(Window)
     }
 }
 
@@ -108,7 +128,7 @@ pub fn control_window() -> Result<Window> {
 
 /// Whether this is our own window with the icon beside the clock.
 pub fn is_control(window: isize) -> bool {
-    unsafe { FindWindowW(CONTROL, None) }.is_ok_and(|h| h.0 as isize == window)
+    unsafe { FindWindowW(&class(CONTROL), None) }.is_ok_and(|h| h.0 as isize == window)
 }
 
 /// Below other windows, among them, or above.

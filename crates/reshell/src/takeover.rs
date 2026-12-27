@@ -1,17 +1,15 @@
 //! Taking the place of the taskbar while the program runs: hiding it, keeping room for panels, and
 //! giving everything back. The design is in `docs/TASKBAR-RECOVERY.md`.
 use crate::events::{Event, post};
+use crate::home;
 use crate::screens::Screen;
-use crate::settings::{self, Settings};
+use crate::settings::Settings;
 use crate::window::{self, Window};
 use reshell_skin::{Edge as SkinEdge, Layer};
-use reshell_taskbar::{self as taskbar, Edge, Explorer, Keeper, Note, State, Want};
+use reshell_taskbar::{self as taskbar, Claim, Edge, Explorer, Keeper, Note, State, Want};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
-use windows::Win32::System::Threading::CreateMutexW;
-use windows::core::{Owned, w};
 
 /// Thickness of the strip that keeps the mouse from calling the taskbar, at 100% scale.
 const COVER: f32 = 2.0;
@@ -20,12 +18,9 @@ fn note(folder: &Path) -> Note {
     Note(folder.join("taskbar-is-hidden.txt"))
 }
 
-/// The right to run. Two copies would lie on top of each other. Free again when the program ends.
-pub fn claim() -> Option<Owned<HANDLE>> {
-    unsafe {
-        let m = Owned::new(CreateMutexW(None, false, w!("Local\\Reshell.Bar")).ok()?);
-        (GetLastError() != ERROR_ALREADY_EXISTS).then_some(m)
-    }
+/// The right to run. Two copies with the same folder would lie on top of each other. Free again when the program ends.
+pub fn claim() -> Option<Claim> {
+    Claim::new(&home::own("Bar"))
 }
 
 /// The first step of the guard: it starts the next one, so that nobody finds it below us.
@@ -37,12 +32,12 @@ pub fn guard() -> Result<(), String> {
 
 /// The guard's whole life after that. See [`taskbar::Guard`].
 pub fn guard_waits() -> Result<(), String> {
-    taskbar::wait_and_give_back(&Explorer, &note(&settings::folder()), claim).map(|_| ())
+    taskbar::wait_and_give_back(&Explorer, &note(&home::folder()), claim).map(|_| ())
 }
 
 /// The command to get the taskbar back at any time, whoever hid it.
 pub fn restore() -> Result<(), String> {
-    let folder = settings::folder();
+    let folder = home::folder();
     taskbar::show(&Explorer, &note(&folder))?;
     // A running Reshell sees this and stops hiding. Otherwise the next start must not hide it again.
     match Settings::read(&folder) {
@@ -55,7 +50,7 @@ pub fn restore() -> Result<(), String> {
 /// seconds, and Explorer may not answer any more.
 pub fn session_ends() {
     taskbar::within(Duration::from_secs(4), || {
-        let _ = taskbar::give_back(&Explorer, &note(&settings::folder()));
+        let _ = taskbar::give_back(&Explorer, &note(&home::folder()));
     });
 }
 
@@ -84,7 +79,7 @@ impl Takeover {
     /// Repairs what an earlier run may have left, and hides the taskbar if the settings say so. The text is what is
     /// wrong with the settings.
     pub fn new() -> Result<(Takeover, Option<String>), String> {
-        let folder = settings::folder();
+        let folder = home::folder();
         let (hide, wrong) = match Settings::look(&folder) {
             Ok((s, wrong)) => (s.hide_taskbar, wrong),
             Err(e) => (false, Some(e)),
@@ -93,6 +88,10 @@ impl Takeover {
         let guard = move || {
             let mut c = Command::new(&me);
             c.arg("--guard");
+            // It has to find the same folder, and the current one is another by now.
+            if home::trying_out() {
+                c.env(home::VARIABLE, home::folder());
+            }
             c
         };
         let mut keeper = Keeper::start(Explorer, note(&folder), guard, || post(Event::Taskbar))?;

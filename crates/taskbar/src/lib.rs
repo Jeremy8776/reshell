@@ -5,7 +5,9 @@
 //!   is never hidden, moved or restyled, so it stays within reach when every process of ours is gone.
 //! - A note is on disk before that setting is changed, and until it has been changed back.
 //! - Nothing is hidden before a guard is waiting for our end.
+//! - Only one program hides it at a time.
 //! - Nobody but the thread in `keeper` and the guard waits for Explorer.
+mod claim;
 mod explorer;
 mod guard;
 mod hold;
@@ -13,6 +15,7 @@ mod keeper;
 mod room;
 mod wait;
 
+pub use claim::Claim;
 pub use explorer::Explorer;
 pub use guard::{Guard, step_out, wait_and_give_back};
 pub use hold::{Hidden, Note, give_back, hide, show};
@@ -30,4 +33,6 @@ pub trait Taskbar {
     /// Windows' setting to hide the taskbar automatically.
     fn auto_hide(&self) -> bool;
     fn set_auto_hide(&self, on: bool);
+    /// The right to hide it. Nobody else may, for as long as it is held.
+    fn claim(&self) -> Option<Claim>;
 }

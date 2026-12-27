@@ -18,22 +18,9 @@ pub struct Settings {
     pub windows_key: bool,
 }
 
-/// Whether this is a copy beside a real setup.
-pub fn trying_out() -> bool {
-    std::env::var_os("RESHELL_HOME").is_some_and(|v| !v.is_empty())
-}
-
 /// Text as a TOML file writes it.
 pub fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-/// Where the program keeps its own files. `RESHELL_HOME` is for trying things out beside a real setup.
-pub fn folder() -> PathBuf {
-    let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    set("RESHELL_HOME")
-        .or_else(|| set("LOCALAPPDATA").map(|p| p.join("Reshell")))
-        .unwrap_or_else(|| std::env::temp_dir().join("Reshell"))
 }
 
 impl Settings {

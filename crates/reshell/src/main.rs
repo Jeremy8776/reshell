@@ -18,6 +18,7 @@ mod events;
 mod flat;
 mod hand;
 mod handover;
+mod home;
 mod icons;
 mod kept;
 mod keys;
@@ -54,18 +55,19 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 use windows::System::DispatcherQueueController;
-use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, Owned};
+use windows::core::BOOL;
 
 /// Shown when no skin that is on can be used from the start.
 const BUILT_IN: &str = include_str!("../../../skins/starter/skin.toml");
 
 fn main() -> ExitCode {
+    // Before the current folder changes.
+    home::folder();
     crash::watch();
     let done = match args::parse(std::env::args().skip(1)) {
         Ok(Todo::Help) => {
@@ -116,7 +118,7 @@ fn which(named: &[String]) -> Result<Vec<PathBuf>, String> {
     let mut all = named.iter().map(|n| args::find(n)).collect::<Result<Vec<_>, _>>()?;
     if named.is_empty() {
         // What is wrong with the settings is said when the program has started.
-        let last = settings::Settings::read(&settings::folder()).ok().and_then(|s| s.skins);
+        let last = settings::Settings::read(&home::folder()).ok().and_then(|s| s.skins);
         let off = last.as_ref().is_some_and(Vec::is_empty);
         all = last.unwrap_or_default();
         all.retain(|f| f.is_file());
@@ -161,7 +163,7 @@ fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
     })
 }
 
-fn only_one() -> Result<Owned<HANDLE>, String> {
+fn only_one() -> Result<reshell_taskbar::Claim, String> {
     // The guard of an earlier run may hold it for a moment while it gives the taskbar back.
     for _ in 0..20 {
         if let Some(one) = takeover::claim() {

@@ -4,9 +4,9 @@
 use crate::app::App;
 use crate::desk::Desk;
 use crate::hand::Hold;
+use crate::home;
 use crate::kept::{At, Places};
 use crate::screens::Screen;
-use crate::settings;
 use reshell_skin::{Edge, Moved};
 
 /// The edge for a mouse at this share of the screen, for a bar that lies or stands like `said`.
@@ -71,7 +71,7 @@ impl App {
 
     /// After a drag, and after something was put back. The numbers of all bars count from the list again.
     pub fn places_changed(&mut self) {
-        if let Err(e) = self.kept.write(&settings::folder()) {
+        if let Err(e) = self.kept.write(&home::folder()) {
             eprintln!("{e}");
         }
         for d in self.desks_mut().filter(|d| !d.own) {

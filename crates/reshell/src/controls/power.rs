@@ -1,6 +1,6 @@
 //! Locking, sleeping, signing out, restarting and shutting down. Reshell asks before each of them, every time and
 //! in its own words, whatever a skin shows on its button.
-use crate::settings;
+use crate::home;
 use reshell_skin::Power;
 use windows::Win32::Foundation::*;
 use windows::Win32::Security::*;
@@ -25,7 +25,7 @@ fn question(p: Power) -> (&'static str, &'static str) {
 pub fn ask(owner: HWND, p: Power) -> std::result::Result<(), String> {
     let (title, more) = question(p);
     // Beside a real setup, for trying things out, nobody wants to lose their work.
-    let tried = settings::trying_out();
+    let tried = home::trying_out();
     let note = if tried { "\n\nThis Reshell is only being tried out, so nothing will happen." } else { "" };
     let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
     let text = HSTRING::from(format!("{title}\n\n{more}{note}"));

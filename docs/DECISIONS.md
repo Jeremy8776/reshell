@@ -359,9 +359,13 @@ about 1 second.
 
 ## Trying things out
 
-- `RESHELL_HOME` moves the settings to another folder, by its absolute path. Use a scratch folder.
-- Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window of class `Reshell.Input` to use a panel without
-  the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
+- `RESHELL_HOME` moves the settings to another folder. Use a scratch folder. Copies with different folders run side by side:
+  the names of their windows and of the lock end with a mark made from the folder, such as `Reshell.Input.d423dc2b5a9a1374`.
+  With the usual folder there is no mark. See `home.rs`.
+- Only one copy can hide the taskbar. Another one says so and leaves it alone. The Windows key is not shared either, so use it
+  in one copy only. Two that read the icons beside the clock in the same second may each miss some.
+- Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window whose class begins with `Reshell.Input` to use a panel
+  without the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
 - `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.
   Build without it afterwards.
 - A closed panel keeps an input window without a size for about a second. Do not count it as open.

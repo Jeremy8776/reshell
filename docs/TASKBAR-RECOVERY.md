@@ -61,6 +61,9 @@ thread (`keeper.rs`), and the rest of Reshell never waits for it without an end:
 
 ## Other rules
 
+- One copy of Reshell at a time hides the taskbar. The right to it (a lock of Windows, `Reshell.Taskbar`) is taken before the
+  guard is started, and given up once the taskbar is back. Giving back never needs it: a guard, a new start or `--restore` does
+  it in any case. A copy that finds the taskbar given back by someone else stops hiding, as it always did.
 - Off by default. The switch is in Reshell's menu, the settings of its control panel and its own `settings.toml`. A skin has no such
   setting: writing one there is an error like any other unknown name.
 - If the taskbar already hides itself when Reshell starts, that is the person's choice. Reshell changes

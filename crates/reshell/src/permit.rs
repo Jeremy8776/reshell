@@ -1,6 +1,7 @@
 //! What a skin may do outside its own panels: start programs, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
-use crate::settings::{self, quoted};
+use crate::home;
+use crate::settings::quoted;
 use crate::store;
 use reshell_skin::{Asks, Control};
 use std::path::{Path, PathBuf};
@@ -34,7 +35,7 @@ pub struct Permits {
 impl Permits {
     /// `folder` is the one of the skin.
     pub fn new(folder: &Path) -> Permits {
-        Permits { place: settings::folder(), folder: folder.display().to_string(), started: vec![] }
+        Permits { place: home::folder(), folder: folder.display().to_string(), started: vec![] }
     }
 
     /// Whether the person allows all of this. Asks when they have not said yet.
