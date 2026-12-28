@@ -35,6 +35,19 @@ fn a_false_dll_beside_the_program_is_not_loaded() {
     assert!(done.status.success(), "{}", done.status);
 }
 
+/// As when Explorer starts it out of a ZIP file.
+#[test]
+fn without_its_skins_it_says_what_to_do() {
+    let folder = Folder(std::env::temp_dir().join(format!("reshell-alone-{}", std::process::id())));
+    fs::create_dir_all(&folder.0).unwrap();
+    let copy = folder.0.join("reshell.exe");
+    fs::copy(PROGRAM, &copy).unwrap();
+    let mut start = Command::new(&copy);
+    let done = start.current_dir(&folder.0).env("RESHELL_HOME", folder.0.join("home")).output().unwrap();
+    let said = String::from_utf8_lossy(&done.stderr);
+    assert!(!done.status.success() && said.contains("extract all of it first"), "{said}");
+}
+
 /// These come with the Visual C++ runtime, which many PCs do not have.
 #[test]
 fn the_c_runtime_is_built_in() {
