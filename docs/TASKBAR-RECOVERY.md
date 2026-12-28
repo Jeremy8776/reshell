@@ -103,6 +103,40 @@ thread (`keeper.rs`), and the rest of Reshell never waits for it without an end:
   Jeremy starts it.
 - One hook for the Windows key and one for Alt+Tab, each only while its setting is on. See below, and [WINDOWS.md](WINDOWS.md#3-alttab).
 
+## The icons on the desktop
+
+Off by default, with a switch in the settings of the control panel and `hide_desktop_icons` in `settings.toml`. A skin has no such setting. It is for whoever shows the
+files of the desktop with a skin, such as `desktop`. The rule is the same: only a state that Windows itself can undo.
+
+**Icons gone? Right-click the desktop, View, "Show desktop icons".** That needs nothing of ours. `restore-taskbar.cmd` and `--restore` give them back as well,
+when Reshell's note says that it has hidden them.
+
+- **One documented call.** Reshell asks Explorer for the view of the desktop (`IShellWindows::FindWindowSW`, then `IFolderView2`) and sets its flag "no icons"
+  (`FWF_NOICONS`). Explorer then does what its own menu does: it takes the list of icons away, takes the tick off "Show desktop icons", and keeps that in its own settings. No window of
+  Explorer is touched by us, and no file.
+- **The same layers as for the taskbar**: Reshell gives them back when it quits, a guard after a crash or an end by force, the next start by a note
+  (`desktop-icons-are-hidden.txt`), and the person with the menu. Taskbar and icons have a guard each, and every guard looks after both notes.
+- **A thread of its own** (`crates/taskbar/src/icons/keeper.rs`). Nothing on the screen has to wait for the icons, so only quitting does, for 3 seconds at most.
+- Icons that are hidden already are the person's choice: Reshell changes nothing and gives nothing back.
+- When somebody switches them on in Windows' menu, that is a decision too, and Reshell's setting goes off. Windows does not always say so, so Reshell notices it with the next change of
+  settings or screens, or when the control panel opens.
+- One copy of Reshell at a time hides them (`Reshell.DesktopIcons`).
+
+Tested with a stand-in: 15 cases with real processes, in `crates/taskbar/tests/desktop_icons.rs`. Then on 28/12/2026 on Jeremy's PC with the real desktop, by a script:
+
+| Case | Result |
+|---|---|
+| "Hide them" in the control panel | Hidden after 0.5 s. "Show desktop icons" in Windows' menu has lost its tick |
+| "Show them" | Back at once, with the tick |
+| Reshell ended by force | Back in 0.1 s, by the guard. No process and no note left |
+| A start with the setting on, then quitting | Hidden, then back |
+| `--restore` while Reshell runs | Back, and the setting is off |
+| Reshell and its guard ended together | They stay hidden. `restore-taskbar.cmd` brings them back |
+| Explorer restarted while Reshell runs | Hidden from the first moment, because Explorer keeps it. Back after quitting |
+
+That desktop had no files on it. So the list of icons was seen to go and come by what Windows says about its window, not by eye. Not tried: a click on "Show desktop icons" in Windows'
+menu while Reshell hides them, a real crash, and signing out.
+
 ## The Windows key
 
 Off by default, with a switch in the settings of the control panel and `windows_key` in `settings.toml`. A skin only says

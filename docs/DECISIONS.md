@@ -9,7 +9,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
 - `crates/sources`: performance counters and what is playing, for the data sources. It knows nothing about skins.
 - `crates/files`: changes files through Windows, and takes that back. It knows nothing about skins or permissions. See [Files and menus](FILES.md).
-- `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
+- `crates/taskbar`: hiding the taskbar and the icons on the desktop, giving them back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.
 - `crates/reshell/icon`: our own icon, the coil: a shell in three half discs with something soft inside, after the hermit crab.
@@ -97,8 +97,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar and
-  quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
+- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
+  desktop and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
@@ -203,6 +203,9 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
   do the same, but harmful programs do that to hide, so Defender might object.
 - **One thread asks Explorer**, and nobody waits for it without an end. See
   [the recovery page](TASKBAR-RECOVERY.md#when-explorer-hangs).
+- **The icons on the desktop go by a flag of Explorer's own view**, not by hiding its list. It is documented, and it is what "Show desktop icons" in Explorer's menu
+  does, so the person has a way back without us. It needs no question first, because of that and because no file is harder to reach: the folder is still there.
+  The view does not tell its window to a thread like ours (`RPC_E_CANTCALLOUT_ININPUTSYNCCALL`), so the one from `FindWindowSW` tells a new Explorer.
 - **Room comes from Windows' application bars.** Measured: Windows gives the room back as soon as the process
   that holds it is ended by force.
   A room taken next to another bar does not follow when that one leaves, and the taskbars of side screens leave up to a second

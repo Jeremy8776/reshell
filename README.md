@@ -68,6 +68,7 @@ To quit, use the control panel or right-click that icon.
 </table>
 
 There are also `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
+`desktop`, which puts them on the wallpaper in place of Windows' own icons,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
 
@@ -136,7 +137,8 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | | |
 |---|---|
 | **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
-| **Skins** | A skin cannot hide the taskbar or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
+| **The icons on the desktop** | Reshell can hide them, which is off until you switch it on. It is the same as "Show desktop icons" in Windows' own menu of the desktop, so that always brings them back. Reshell does it by itself when it quits, crashes or is ended |
+| **Skins** | A skin cannot hide the taskbar or the icons on the desktop, or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
@@ -169,7 +171,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
 | `crates/sources` | Reads counters, what is playing and the names in folders, for the data sources of skins |
 | `crates/files` | Renames, moves and copies files, puts them into the Recycle Bin, and takes that back |
-| `crates/taskbar` | Hides the taskbar, gives it back, and keeps room for bars |
+| `crates/taskbar` | Hides the taskbar and the icons on the desktop, gives them back, and keeps room for bars |
 | `crates/tray` | Finds the icons beside the clock and passes clicks on |
 | `crates/winkey` | The Windows key and Alt+Tab |
 | `crates/reshell` | Windows, drawing, readings and input |

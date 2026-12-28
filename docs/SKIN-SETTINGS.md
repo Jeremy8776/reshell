@@ -23,6 +23,7 @@ What each one shows:
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
+| [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
@@ -714,7 +715,8 @@ text = "{item.name}"
 - When a folder inside goes away, the panel shows the one around it. When the first one does, the names from before stay and the source has `failed`.
 - Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
-- What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`.
+- What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`. The `desktop` skin shows both.
+- A skin cannot hide Windows' own icons on the desktop. The person does that in the settings of the control panel.
 
 #### A menu for a file
 

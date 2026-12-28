@@ -1,7 +1,7 @@
 # Files and menus: a design
 
 Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Jeremy agreed to stage 3 on that day.
-He agreed to stages 4 and 5 on the same day. The first four stages are built. What skins can do with folders today is in [data sources](SOURCES.md#folder) and [changing files](SKIN-SETTINGS.md#changing-files).
+He agreed to stages 4 and 5 on the same day. All five stages are built. What skins can do with folders today is in [data sources](SOURCES.md#folder) and [changing files](SKIN-SETTINGS.md#changing-files).
 
 ## The idea in five lines
 
@@ -20,7 +20,7 @@ He agreed to stages 4 and 5 on the same day. The first four stages are built. Wh
 | Opening a file as Explorer does, showing it there and copying it, also from a menu | Entries of other programs in that menu |
 | Another name, cut and paste, a new folder, the Recycle Bin, and taking that back | |
 | Dragging files between panels, and to and from other programs | Making shortcuts that way, and files that are on no disk yet |
-| The `files` and `stack` skins | A skin with two folders side by side |
+| The `files`, `stack` and `desktop` skins | A skin with two folders side by side |
 
 ## Stages
 
@@ -45,6 +45,11 @@ Each can be used by itself. The first two change nothing on the disk.
    a copy with Ctrl, onto a folder, into its own folder (nothing happens), Esc, two chosen files together, a move to Explorer and back, a copy from Explorer into a folder, and moving the panel by its title. All but the changes that
    Explorer made were taken back with "Undo". Two faults were found and mended: nothing could be dropped beside the last file, and Esc went to the program in front instead of stopping the carrying.
 5. **The desktop.** A skin with the files of the desktop, where Windows' own icons are hidden. Hiding them is a setting of Reshell and is given back like the taskbar.
+   **Built** on 28/12/2026: the skin `desktop`, and "Desktop icons" in the settings of the control panel. How hiding works and what was tried is in
+   [the recovery page](TASKBAR-RECOVERY.md#the-icons-on-the-desktop).
+   The skin shows two folders in one column, your own desktop and what programs put there for all users. The second is only to look at and to open, because Windows wants an administrator to change it.
+   It stands at the left, so Windows' own menu stays within reach on the rest of the wallpaper. The Recycle Bin and This PC are not files, so they are not shown.
+   Tried with the real mouse on folders made for the test: one question for both folders, into a folder and back, a new folder, into the Recycle Bin, onto a folder, each taken back, and the menu of a shared file, which offers no change.
 
 ## How dragging works
 

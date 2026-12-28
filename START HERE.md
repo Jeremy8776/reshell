@@ -12,6 +12,8 @@ if you choose so, and does not start with Windows.
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
 hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [recovery](docs/TASKBAR-RECOVERY.md).
 
+**Icons on the desktop gone? Right-click the desktop, View, "Show desktop icons".**
+
 ## Run it
 
 In this folder:
@@ -22,7 +24,7 @@ Then click Reshell's icon beside the clock. Windows puts it behind the arrow at 
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar, and quitting. The control panel is not part of any skin, so it also
+the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -50,6 +52,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
+| `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Desktop icons" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
@@ -137,6 +140,8 @@ And quick ones, with any setting:
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
+- **The `desktop` skin and hiding Windows' icons** (new on 28/12/2026) with files on your desktop, which was empty when a script tried it. Also a click on "Show desktop icons" in Windows' own menu
+  while Reshell hides them: Reshell should accept it, and say so when you open its settings. See [recovery](docs/TASKBAR-RECOVERY.md#the-icons-on-the-desktop).
 - **Changing files in the `files` skin** (new on 28/12/2026) with your own desktop. Begin with a file that you do not need. Only a folder made for the test was tried, see [Files](docs/FILES.md).
   Dragging was tried there too. Not tried: other programs than Explorer, such as a mail or a browser window, files dragged to another disk, and panels on screens with different scales.
   Also not tried: files in OneDrive that are only online, a large file that is moved to another disk, and quitting Reshell meanwhile.
@@ -230,11 +235,11 @@ which programs were open on the other screens.
 - What Explorer or another program moved out of the `files` skin with the mouse, only that program can bring back.
 - While files are dragged, a list does not scroll by itself, and holding them over a folder does not open it.
 - What can be undone in the `files` skin is forgotten when the skin is switched off or Reshell restarts.
-- What Windows puts on the desktop for all users is in a folder of its own, so the `files` skin does not show it.
+- What Windows puts on the desktop for all users is in a folder of its own, so the `files` skin does not show it. The `desktop` skin does.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
 
 More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them is built, the desktop is not. All of step 6 is built, see [Windows](docs/WINDOWS.md). The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).
+Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them, and the desktop are built. All of step 6 is built, see [Windows](docs/WINDOWS.md). The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).
