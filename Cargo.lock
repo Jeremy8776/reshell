@@ -254,6 +254,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "reshell-files"
+version = "0.1.0"
+dependencies = [
+ "reshell-sources",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "reshell-script"
 version = "0.1.0"
 dependencies = [

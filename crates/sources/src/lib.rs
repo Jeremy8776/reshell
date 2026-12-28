@@ -20,13 +20,15 @@ mod notices;
 mod order;
 mod pdh;
 mod players;
+mod stamp;
 mod wait;
 
 pub use counters::{Counter, Counters, Join, Reading};
 pub use folders::Folders;
-pub use listing::{Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, path_of};
+pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
 pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program};
+pub use stamp::Stamp;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 

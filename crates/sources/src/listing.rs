@@ -4,6 +4,7 @@
 //! Invariant: what is read lies in the allowed folder. Windows says where an opened folder really is, and the
 //! names are read from that same opened folder. So neither `..` nor a link that somebody puts there leads out.
 use crate::order;
+use crate::stamp::Stamp;
 use std::fs::{File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
@@ -76,6 +77,8 @@ pub struct Item {
     pub online: bool,
     /// A folder that may have an icon of its own.
     pub dressed: bool,
+    /// Tells it from another one that gets its name later.
+    pub stamp: Stamp,
 }
 
 impl Item {
@@ -102,6 +105,7 @@ pub(crate) struct Raw {
     pub ending: String,
     pub size: u64,
     pub time: i64,
+    pub stamp: Stamp,
     attributes: u32,
 }
 
@@ -109,13 +113,22 @@ pub(crate) struct Raw {
 impl Raw {
     pub fn made(file: &str, kind: Kind, ending: &str, size: u64, time: i64) -> Raw {
         let (file, ending) = (file.to_string(), ending.to_string());
-        Raw { key: file.to_lowercase(), file, kind, ending, size, time, attributes: 0 }
+        Raw {
+            key: file.to_lowercase(),
+            file,
+            kind,
+            ending,
+            size,
+            time,
+            stamp: Stamp::default(),
+            attributes: 0,
+        }
     }
 }
 
 /// Whether this can be one name in a folder, and nothing that leads elsewhere. Windows itself takes a point or a space
 /// at the end away, so such a name would mean another file.
-fn plain(name: &str) -> bool {
+pub fn plain(name: &str) -> bool {
     let odd = |c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c);
     !name.is_empty() && !name.contains(odd) && !name.ends_with(['.', ' '])
 }
@@ -145,11 +158,12 @@ pub(crate) fn root(root: &str) -> Option<PathBuf> {
     (drive && (rest.is_empty() || rest.split('\\').all(plain))).then(|| PathBuf::from(root))
 }
 
-fn open(p: &Path) -> std::io::Result<File> {
+/// `firm`: until it is closed nobody can rename or delete it, nor any folder around it.
+fn open(p: &Path, firm: bool) -> std::io::Result<File> {
     let mut o = OpenOptions::new();
-    // Deleting and renaming it stays possible for others.
     o.access_mode(FILE_LIST_DIRECTORY.0 | SYNCHRONIZE.0);
-    o.share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0);
+    let share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+    o.share_mode(if firm { share } else { share | FILE_SHARE_DELETE }.0);
     o.custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(p)
 }
 
@@ -162,10 +176,10 @@ fn really(f: &File) -> Option<PathBuf> {
 }
 
 /// The folder that is wanted, opened, and where it is.
-fn reach(from: &str, inside: &[String]) -> Result<(File, PathBuf), String> {
+fn reach(from: &str, inside: &[String], firm: bool) -> Result<(File, PathBuf), String> {
     let gone = "The folder is not there, or Windows does not let you read it";
     let start = root(from).ok_or(gone)?;
-    let first = open(&start).map_err(|_| gone)?;
+    let first = open(&start, firm).map_err(|_| gone)?;
     let home = really(&first).ok_or(gone)?;
     if !is_known(from) && home.to_string_lossy().starts_with(r"\\?\UNC\") {
         return Err("The folder is on another computer".into());
@@ -176,7 +190,7 @@ fn reach(from: &str, inside: &[String]) -> Result<(File, PathBuf), String> {
     if inside.len() > DEEPEST || !inside.iter().all(|n| plain(n)) {
         return Err(gone.into());
     }
-    let f = open(&inside.iter().fold(home.clone(), |p, n| p.join(n))).map_err(|_| gone)?;
+    let f = open(&inside.iter().fold(home.clone(), |p, n| p.join(n)), firm).map_err(|_| gone)?;
     let at = really(&f).ok_or(gone)?;
     if at == home || !at.starts_with(&home) {
         return Err("The folder lies outside the one that was allowed".into());
@@ -186,7 +200,7 @@ fn reach(from: &str, inside: &[String]) -> Result<(File, PathBuf), String> {
 
 /// What to watch for it: the folder itself, and the one above it.
 pub(crate) fn places(look: &Look) -> (Option<PathBuf>, Option<PathBuf>) {
-    match reach(&look.root, &look.inside) {
+    match reach(&look.root, &look.inside, false) {
         Ok((_, at)) => (Some(at.clone()), at.parent().map(Path::to_path_buf)),
         // It may come back.
         Err(_) => (None, root(&look.root).and_then(|p| p.parent().map(Path::to_path_buf))),
@@ -198,20 +212,35 @@ pub fn path_of(root: &str, inside: &[String], file: &str) -> Result<PathBuf, Str
     if !plain(file) {
         return Err("Windows cannot open a file with this name".into());
     }
-    let at = reach(root, inside)?.1.join(file);
-    // Windows' own way to write a path that can be long. The shell does not understand it.
-    let short = at.to_str().and_then(|p| p.strip_prefix(r"\\?\"));
-    Ok(match short {
+    Ok(for_shell(reach(root, inside, false)?.1.join(file)))
+}
+
+/// Without Windows' own way to write a path that can be long. The shell does not understand it.
+fn for_shell(at: PathBuf) -> PathBuf {
+    match at.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
         Some(p) => p.strip_prefix(r"UNC\").map_or(PathBuf::from(p), |p| PathBuf::from(format!(r"\\{p}"))),
         None => at,
-    })
+    }
+}
+
+/// A folder that stays where it is for as long as this lives, so nobody can put another one in its place while something
+/// is changed in it.
+pub struct Held {
+    pub path: PathBuf,
+    _open: File,
+}
+
+/// The folder at the end of `inside`. An error when it is not inside the allowed one.
+pub fn hold(root: &str, inside: &[String]) -> Result<Held, String> {
+    let (open, at) = reach(root, inside, true)?;
+    Ok(Held { path: for_shell(at), _open: open })
 }
 
 pub(crate) fn read(look: &Look) -> Result<Listing, String> {
-    let (f, _) = reach(&look.root, &look.inside)?;
+    let (f, _) = reach(&look.root, &look.inside, false)?;
     let wanted = |r: &Raw| r.kind == Kind::Folder || look.only.is_empty() || look.only.contains(&r.ending);
     let mut all = vec![];
-    entries(&f, &mut |r| {
+    entries(&f, true, &mut |r| {
         if wanted(&r) {
             all.push(r);
         }
@@ -234,6 +263,7 @@ fn item(r: Raw) -> Item {
         file: r.file,
         kind: r.kind,
         ending: r.ending,
+        stamp: r.stamp,
     }
 }
 
@@ -260,49 +290,92 @@ fn kind(attributes: u32, mark: u32, ending: &str) -> Kind {
     }
 }
 
-/// Every entry that is not hidden.
-fn entries(f: &File, take: &mut dyn FnMut(Raw)) -> windows::core::Result<()> {
-    const HEAD: usize = std::mem::offset_of!(FILE_FULL_DIR_INFO, FileName);
+/// What Windows says about one entry of a folder.
+struct Head {
+    next: u32,
+    attributes: u32,
+    /// For a link, Windows keeps its mark here.
+    mark: u32,
+    size: i64,
+    written: i64,
+    stamp: Stamp,
+    /// Where the name begins, and its length in bytes.
+    name: (usize, u32),
+}
+
+fn head(rest: &[u8], numbered: bool) -> Option<Head> {
+    macro_rules! read {
+        ($t:ty, $number:expr) => {{
+            let e = rest.get(..size_of::<$t>())?.as_ptr() as *const $t;
+            let e = unsafe { std::ptr::read_unaligned(e) };
+            Head {
+                next: e.NextEntryOffset,
+                attributes: e.FileAttributes,
+                mark: e.EaSize,
+                size: e.EndOfFile,
+                written: e.LastWriteTime,
+                stamp: Stamp::new($number(&e), e.CreationTime),
+                name: (std::mem::offset_of!($t, FileName), e.FileNameLength),
+            }
+        }};
+    }
+    Some(match numbered {
+        true => read!(FILE_ID_BOTH_DIR_INFO, |e: &FILE_ID_BOTH_DIR_INFO| e.FileId as u64),
+        false => read!(FILE_FULL_DIR_INFO, |_: &FILE_FULL_DIR_INFO| 0),
+    })
+}
+
+/// Every entry that is not hidden. `numbered`: with the numbers of the files, if this disk can say them.
+fn entries(f: &File, mut numbered: bool, take: &mut dyn FnMut(Raw)) -> windows::core::Result<()> {
     // Eight bytes each, because that is how the entries have to lie.
     let mut buf = vec![0u64; 8192];
+    let mut begun = false;
     loop {
         let size = (buf.len() * 8) as u32;
         let h = HANDLE(f.as_raw_handle());
-        let got =
-            unsafe { GetFileInformationByHandleEx(h, FileFullDirectoryInfo, buf.as_mut_ptr() as _, size) };
-        if let Err(e) = got {
-            return if e.code() == ERROR_NO_MORE_FILES.to_hresult() { Ok(()) } else { Err(e) };
+        let what = if numbered { FileIdBothDirectoryInfo } else { FileFullDirectoryInfo };
+        if let Err(e) = unsafe { GetFileInformationByHandleEx(h, what, buf.as_mut_ptr() as _, size) } {
+            if e.code() == ERROR_NO_MORE_FILES.to_hresult() {
+                return Ok(());
+            }
+            if numbered && !begun {
+                numbered = false;
+                continue;
+            }
+            return Err(e);
         }
+        begun = true;
         let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, buf.len() * 8) };
         let mut at = 0;
-        while let Some(rest) = bytes.get(at..).filter(|r| r.len() >= size_of::<FILE_FULL_DIR_INFO>()) {
-            let e = unsafe { std::ptr::read_unaligned(rest.as_ptr() as *const FILE_FULL_DIR_INFO) };
-            let Some(name) = rest.get(HEAD..HEAD + e.FileNameLength as usize) else { break };
+        while let Some(rest) = bytes.get(at..)
+            && let Some(h) = head(rest, numbered)
+        {
+            let Some(name) = rest.get(h.name.0..h.name.0 + h.name.1 as usize) else { break };
             let name: Vec<u16> = name.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-            take_one(&e, String::from_utf16_lossy(&name), take);
-            if e.NextEntryOffset == 0 {
+            take_one(&h, String::from_utf16_lossy(&name), take);
+            if h.next == 0 {
                 break;
             }
-            at += e.NextEntryOffset as usize;
+            at += h.next as usize;
         }
     }
 }
 
-fn take_one(e: &FILE_FULL_DIR_INFO, file: String, take: &mut dyn FnMut(Raw)) {
+fn take_one(h: &Head, file: String, take: &mut dyn FnMut(Raw)) {
     let hidden = (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0;
-    if e.FileAttributes & hidden != 0 || file == "." || file == ".." {
+    if h.attributes & hidden != 0 || file == "." || file == ".." {
         return;
     }
-    let folder = e.FileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
+    let folder = h.attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
     let ending = file.rsplit_once('.').filter(|_| !folder).map_or(String::new(), |e| e.1.to_lowercase());
     take(Raw {
         key: file.to_lowercase(),
-        // For a link, Windows keeps its mark here.
-        kind: kind(e.FileAttributes, e.EaSize, &ending),
+        kind: kind(h.attributes, h.mark, &ending),
         ending,
-        size: if folder { 0 } else { e.EndOfFile.max(0) as u64 },
-        time: e.LastWriteTime,
-        attributes: e.FileAttributes,
+        size: if folder { 0 } else { h.size.max(0) as u64 },
+        time: h.written,
+        stamp: h.stamp,
+        attributes: h.attributes,
         file,
     });
 }
@@ -371,12 +444,29 @@ mod tests {
             changed: String::new(),
             online: false,
             dressed: false,
+            stamp: Stamp::default(),
         };
         assert_eq!(one("Game.lnk", "lnk", Kind::Link).name(), "Game");
         assert_eq!(one("Page.URL", "url", Kind::Link).name(), "Page");
         assert_eq!(one("a.txt", "txt", Kind::File).name(), "a.txt");
         assert_eq!(one("a.txt", "txt", Kind::Link).name(), "a.txt");
         assert_eq!(one("folder.lnk", "", Kind::Folder).name(), "folder.lnk");
+    }
+
+    #[test]
+    fn a_disk_that_has_no_numbers_for_its_files_is_read_as_well() {
+        let of = |numbered| {
+            let mut all = vec![];
+            let here = open(Path::new(env!("CARGO_MANIFEST_DIR")), false).unwrap();
+            entries(&here, numbered, &mut |r| all.push((r.file, r.size, r.time, r.stamp))).unwrap();
+            all
+        };
+        let (with, without) = (of(true), of(false));
+        assert!(with.iter().any(|e| e.0 == "Cargo.toml") && with.len() == without.len());
+        for (a, b) in with.iter().zip(&without) {
+            assert_eq!((&a.0, a.1, a.2), (&b.0, b.1, b.2));
+            assert!(a.3.same(b.3) && a.3 != b.3);
+        }
     }
 
     #[test]
