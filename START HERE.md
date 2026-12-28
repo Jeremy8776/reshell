@@ -147,6 +147,8 @@ And quick ones, with any setting:
 - The same with a folder on a USB stick that is pulled out.
 - **The `desktop` skin and hiding Windows' icons** (new on 28/12/2026) with files on your desktop, which was empty when a script tried it. Also a click on "Show desktop icons" in Windows' own menu
   while Reshell hides them: Reshell should accept it, and say so when you open its settings. See [recovery](docs/TASKBAR-RECOVERY.md#the-icons-on-the-desktop).
+- **Themes** (new on 28/12/2026) over the skins you use: whether you can read everything in `Paper` and in `Moss`, on your own wallpaper. By a script only skins made
+  for the test were tried, see below. Of the skins that come with Reshell, only painted pictures in both themes were looked at.
 - **Changing files in the `files` skin** (new on 28/12/2026) with your own desktop. Begin with a file that you do not need. Only a folder made for the test was tried, see [Files](docs/FILES.md).
   Dragging was tried there too. Not tried: other programs than Explorer, such as a mail or a browser window, files dragged to another disk, and panels on screens with different scales.
   Also not tried: files in OneDrive that are only online, a large file that is moved to another disk, and quitting Reshell meanwhile.
@@ -228,6 +230,12 @@ were joined at first, which is mended). On this PC the End key does nothing in a
 The `zones` and `tiles` skins, with the real mouse and keys from a script on windows made for the test, on a side screen and with Ctrl in place of Shift: dropping into zones, pulling an
 edge, changing the gap, windows that come, go, change places and are left out, switching off and quitting. All go back where they were (one that was left out and put in again did not at
 first, which is mended). More in [Windows](docs/WINDOWS.md).
+Themes, with the real mouse from a script on 28/12/2026, on skins made for the test: a click on `Paper` or `Moss` changes the colours in a movement, and the skin goes on with
+its count and its open panel. A theme with a mistake is refused with a message. A new colour in the file of the chosen theme is followed. With a mistake in that file, or without the
+file, the last good colours stay and a message says so, until it is mended. The skin editor shows the skin without the theme, and it is back afterwards. After a new start the theme is there
+at once, without the colours of the skin first. If the file has a mistake at the start, or is gone, each skin has its own colours, with a message. Three skins together, one of them switched on
+later, all have it. "Those of each skin" takes it away, and the file of the skin is not touched. Not tried live: saving a change in the skin editor while a theme is chosen, a theme
+chosen with the keyboard, and panels on the other screens.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
