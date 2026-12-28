@@ -30,8 +30,19 @@ pub enum Op {
 }
 
 /// States the program switches by itself.
-pub const BUILT_IN: [&str; 11] = [
-    "hover", "pressed", "dragged", "open", "closed", "focus", "first", "last", "picked", "chosen", "undoable",
+pub const BUILT_IN: [&str; 12] = [
+    "hover",
+    "pressed",
+    "dragged",
+    "open",
+    "closed",
+    "focus",
+    "first",
+    "last",
+    "picked",
+    "chosen",
+    "undoable",
+    "receiving",
 ];
 
 /// More would be a mistake, and very deep nesting could exhaust the stack.

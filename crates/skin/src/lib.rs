@@ -9,6 +9,7 @@
 
 mod about;
 mod build;
+mod carry;
 mod change;
 mod check;
 mod choose;
@@ -50,6 +51,7 @@ mod value;
 pub mod write;
 
 pub use build::{Area, PAPER, Stage};
+pub use carry::{Landing, Lift};
 pub use change::FileChange;
 pub use condition::Cond;
 pub use control::*;

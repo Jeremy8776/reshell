@@ -211,6 +211,8 @@ One copy of a part for every entry.
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
 | `choose` | true lets you choose several files with Ctrl and Shift. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
+| `drag` | true lets you pull files out of the list, to another panel or program. Only for a source with `from = "folder"`. See [dragging files](#dragging-files). Default false. |
+| `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
@@ -400,7 +402,8 @@ color = "#ff7a90"
 
 - Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
   list, `picked` in a list with `find`, `chosen` in a list with `choose`, and `undoable` while there is a
-  [change of files](#changing-files) to take back.
+  [change of files](#changing-files) to take back. `receiving` for a list, or a folder in it, while you hold
+  [files](#dragging-files) over it that would go there.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -822,6 +825,53 @@ on.click = ["close naming", "recycle item"]
 - `"undo change"` takes the last change back, then the one before, up to 20 while the skin is on. Copies and new folders go into the Recycle Bin. Nothing can be taken back while another change is still going on.
 - Windows does the work, so its own window shows the progress, and its messages say when a file is in use or you do not have the right. When something has to be downloaded first, Reshell asks you.
 - The [files](../skins/files/skin.toml) skin has all of it.
+
+#### Dragging files
+
+```toml
+[permissions]
+folders = ["Desktop"]
+change = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[panel.files]
+place = "free"
+drag = true
+content = ["head", "all"]
+
+[part.head]
+text = "Pull here to move the panel"
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+none = "empty"
+drag = true
+drop = true
+border = "none"
+when.receiving = { border = "#ffffff" }
+
+[part.file]
+text = "{item.name}"
+when.receiving = { background = "#ffffff33" }
+
+[part.empty]
+text = "Drop files here"
+```
+
+- **Pulling a file carries the file, and pulling anything else moves the panel.** So leave some room in the panel beside the files, such as a line at its top. In a list without `drag` pulling a file moves the panel as well.
+- A file that is [chosen](#several-files-at-once) takes all the others with it that are chosen. Esc stops it.
+- **It moves on the same disk and is copied to another one**, as in Explorer. Ctrl copies, Shift moves. The sign at the mouse says what will happen. No shortcuts are made.
+- Files that you drop go into the folder that the list shows, or into the folder in it that is under the mouse. All rules for [changing files](#changing-files) hold: nothing is written over, and `"undo change"` in the panel that got them takes it back.
+- `drop` needs the folder in `change`, and your yes. Until you have answered, dropping asks. After a No the sign at the mouse says that nothing can be dropped.
+- **Without `change`, or after a No, other programs can only copy the files that you pull out.** With it they can move them too, so the first pull asks you. After your answer, pull again.
+- **What another program moves, only that program can bring back**, such as Explorer with Ctrl and Z. Reshell cannot undo it.
+- Some programs take a copy and expect the original to be deleted. Reshell does not do that, so it stays.
+- Only files that are on a disk can be dropped. An attachment in a mail or a picture in a web page may not be one yet: save it first. Programs for ZIP files may take a file away again too soon, and then you are told.
 
 ### Notifications: `from = "notifications"`
 

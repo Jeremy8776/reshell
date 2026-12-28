@@ -2,6 +2,7 @@
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
 use crate::about::About;
+use crate::carry::Landing;
 use crate::change::FileChange;
 use crate::control::Order;
 use crate::feed::Fed;
@@ -106,6 +107,8 @@ pub struct Session {
     /// The keys of the files that are chosen, and of the one that Shift counts from.
     pub(crate) chosen: BTreeSet<String>,
     pub(crate) last_chosen: Option<String>,
+    /// Files are carried over this, and would go there.
+    pub receiving: Option<Landing>,
     /// There is a change of files that can be taken back.
     pub undoable: bool,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
@@ -202,6 +205,7 @@ impl Session {
             "dragged" => of(&self.dragged),
             "undoable" => self.undoable,
             "chosen" => self.chosen.contains(key),
+            "receiving" => self.receives(key),
             "focus" => self.focused().is_some_and(|f| within(f, key)),
             _ => {
                 let on = |owner: &str| self.states.contains(&(owner.to_string(), state.to_string()));
@@ -223,6 +227,7 @@ impl Session {
         self.rooms.clear();
         self.about.clear();
         self.chosen.clear();
+        self.receiving = None;
         self.waiting.clear();
         self.effects.clear();
     }

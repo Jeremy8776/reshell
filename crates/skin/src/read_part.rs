@@ -120,9 +120,9 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
         }
     });
     let most = s.number("most", 1.0..=500.0).unwrap_or(200.0) as usize;
-    let choose = s.flag("choose").unwrap_or(false);
+    let [choose, drag, drop] = ["choose", "drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
     let flow = s.choice("direction", &FLOWS[..3]);
-    Some(Kind::List { of: of?, each: each?, more, none, find, most, choose, flow })
+    Some(Kind::List { of: of?, each: each?, more, none, find, most, choose, drag, drop, flow })
 }
 
 fn missing(s: &Section, key: &str, message: &str) {

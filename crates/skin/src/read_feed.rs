@@ -248,6 +248,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         {
             rd.report(*at, "choose only works in a list of a source with from = \"folder\"");
         }
+        crate::carry::check(rd, skin, *at, &p.kind);
         match &p.kind {
             Kind::List { of: Source::Data(n), .. } => match skin.feed(n) {
                 None => rd.report(*at, missing(n)),

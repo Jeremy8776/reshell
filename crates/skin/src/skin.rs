@@ -95,6 +95,9 @@ pub enum Kind {
         most: usize,
         /// Several can be chosen with Ctrl and Shift. See `choose.rs`.
         choose: bool,
+        /// Files can be carried out of it, and into it. See `carry.rs`.
+        drag: bool,
+        drop: bool,
         /// `None`: the direction of what it is in.
         flow: Option<Flow>,
     },
