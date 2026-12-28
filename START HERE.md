@@ -53,7 +53,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `toss` | Take the widget on the desktop and throw it |
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
-| `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field |
+| `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V |
 | `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
 | `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
@@ -109,7 +109,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, notifications and the clipboard history are built. Weather and your own programs are a design so far.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
@@ -139,6 +139,8 @@ And quick ones, with any setting:
 - **The `island` skin** (new on 28/12/2026) with your own songs and notifications, and the mouse on it. By a script it was seen resting and with the volume, on a copy in which a timer stood in for a change.
 - **Bent glass** (new on 28/12/2026): the edge of the `calendar` bends the wallpaper. Seen on the first screen only, with a wallpaper spread over all screens. Not tried: dragging it, the other ways to lay a wallpaper, a slide show.
 - **The `calendar` skin and the sums of the `launcher`** (new on 28/12/2026) with the mouse and the keyboard. The scripts have tests, and the calendar was seen on the screen.
+- **What you have copied, in the `launcher`** (new on 28/12/2026): type `;`. Reshell asks once, when the skin is switched on. Not tried on purpose: "Clear all", because it would empty your
+  real history, and Windows' history switched off, because that is a setting of yours. Both have tests with a made-up history.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
 - **The `overview` skin** (new on 27/12/2026) with your own windows, and on each of your screens.
   By a script it was tried on windows made for the test, also with a list that scrolls and while the panel moves, see [Windows](docs/WINDOWS.md).
@@ -233,6 +235,10 @@ were joined at first, which is mended). On this PC the End key does nothing in a
 The `zones` and `tiles` skins, with the real mouse and keys from a script on windows made for the test, on a side screen and with Ctrl in place of Shift: dropping into zones, pulling an
 edge, changing the gap, windows that come, go, change places and are left out, switching off and quitting. All go back where they were (one that was left out and put in again did not at
 first, which is mended). More in [Windows](docs/WINDOWS.md).
+What was copied, in the `launcher`, by a script on 28/12/2026 with made-up texts on a separate copy: Reshell asks when the skin is on. After a No the list waits and programs are still found.
+After a Yes, `;` and a few letters show the texts, the newest first, and one that is copied while the panel is open was there after 0.3 seconds. One with the mark of password managers never
+came. A click puts a text on the clipboard and closes the panel, and it is still there after Reshell was ended by force. The cross takes one out of Windows' history. Nothing copied was in
+Reshell's own files. The clipboard and the history were as before afterwards.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
