@@ -141,7 +141,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
             s.finish();
             (name, made)
         })
-        .collect();
+        .collect::<std::collections::BTreeMap<&str, smooth_motion::Spring>>();
     let data = top.sub("data");
     let load_every = data.number("load_every", 0.5..=60.0).unwrap_or(2.0);
     let (feeds, feeds_at) = read_feed::read(&data).into_iter().unzip();
@@ -158,7 +158,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         windows: asks.flag("windows").unwrap_or(false),
     };
     asks.finish();
-    let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens).into_iter().unzip();
+    let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens, &springs).into_iter().unzip();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));
     let panels = tables(&panels, "a panel, written as [panel.name]");

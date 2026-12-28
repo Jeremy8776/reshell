@@ -8,7 +8,7 @@ Built in this order. Each stage is of use without the next one.
 | 1 | **Overview.** Skins show live pictures of the open windows, those used last first. A click brings one to the front | Built |
 | 2 | **Tiling and gaps.** Zones to drop windows into, and layouts that arrange them by themselves | Built |
 | 3 | **Alt+Tab** of our own, as a switch in Reshell's settings | Built |
-| 4 | **Windows that glide** to their place | To be tried last, no promise |
+| 4 | **Windows that glide** to their place | Built |
 
 ## 1. Overview
 
@@ -33,7 +33,15 @@ The `overview` skin was tried on 27/12/2026 with the real mouse and keys from a 
 - Reshell uses no measurable processor time while it lies open and nothing changes, the same as with icons in place of the pictures. One run of three
   showed about 28 million cycles a second. Somebody touched the PC in that run. The cause is not known.
 
-Not tried: how closely the pictures keep to a panel that moves, a list long enough to scroll, and screens with different scales.
+In the night to 28/12/2026 a script tried two more things on test windows:
+
+- **A list that scrolls**, with 26 windows of the test and the others that were open. The wheel, back to the top, the keyboard to the last row and Enter all work. The pictures are cut
+  off at the edge of the panel, and nothing sticks out. At rest it costs nothing, also when it is scrolled.
+- **A panel that moves.** As the skin opens, each picture is at most 1 pixel off its tile. On a skin made to be hard, whose panel comes from 380 pixels away
+  on a slow, bouncing spring, it was up to 8 pixels off, mostly under 5, for about a third of a second. A **known limit**: a skin with live pictures
+  should open with a small movement, as `overview` does.
+
+Not tried: screens with different scales.
 
 ## 2. Tiling
 
@@ -124,3 +132,35 @@ when asked: `$env:RESHELL_KEY_TEST=1; cargo test -p reshell-winkey --test tab`.
 - The arrows do not move in the panel while Alt is held.
 - When Alt comes up where nobody hears it, such as on the lock screen, the panel stays open until the next key or click.
 - Windows can drop a hook that was too slow, and does not say so. It is set again each time the computer wakes.
+
+## 4. Windows that glide
+
+Off by default. A skin that arranges windows says how they glide, with `move` in its `[windows.name]`, as for its own parts:
+
+```toml
+[windows.main]
+layout = "main"
+move = { speed = 18, damping = 1 }
+```
+
+When Windows is set to show no animations, windows are there at once, whatever the skin says. The rules are in `crates/reshell/src/tiling/glide.rs`:
+
+- A thread moves the windows, one step for each frame of the screen, without waiting for the other program. It is there only while something moves,
+  so at rest it costs nothing.
+- A window gets its new size with the first step and then only moves, because many programs are slow to paint themselves in another size.
+- Whoever takes hold of a window on its way has it. It stays in the hand, and where it is let go.
+- One that is minimised or maximised on its way stays so. It gets its place when it is back.
+- When Reshell quits, or the skin is switched off, windows on their way go straight back to where they were.
+- One that is maximised, that hangs, or that goes to another screen does not glide. It is there at once.
+- No movement takes longer than 1.5 seconds.
+
+**Trial** on 28/12/2026, before it was built: a plain window and one of Edge, moved and resized along a spring for 2.5 seconds. About 425 frames each, 1 late frame in all four, never
+behind its place, and each call took 1.4 ms at most.
+
+**Tried** on the same day with real keys and the mouse, on windows made for the test: a window arrives after about half a second in 57 steps, with one size on the way. All of the tries of
+section 2 pass with gliding on, and so do taking hold of a window on its way, minimising it, and quitting.
+
+**Known limits**
+
+- When Reshell is ended by force, a window on its way stays where it is at that moment.
+- Not tried: many windows at once, programs that are slow to paint, and Jeremy's own programs.

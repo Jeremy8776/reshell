@@ -2,7 +2,9 @@
 //!
 //! A window is larger than what can be seen of it: Windows keeps a few pixels around it to take hold of. All places here
 //! are of what can be seen, so gaps are as wide as the skin says.
+use super::glide::Glides;
 use crate::apps::hwnd;
+use reshell_skin::Spring;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
@@ -122,7 +124,29 @@ fn go(h: HWND, r: RECT) -> bool {
     to() && (!other || to())
 }
 
-/// Put it into this place, without bringing it to the front. False: Windows does not let us.
+/// Bring it to this place, without bringing it to the front. It glides there if it can. False: Windows does not let us.
+pub fn bring(id: isize, to: RECT, glides: &Glides, spring: Spring) -> bool {
+    let h = hwnd(id);
+    let (now, there) = (whole(h), around(aim(id, to), whole(h), seen(id)));
+    // On a screen with another scale it would change its size on the way. One that hangs would jump later.
+    let glides_well = unsafe {
+        !IsZoomed(h).as_bool()
+            && !IsIconic(h).as_bool()
+            && !IsHungAppWindow(h).as_bool()
+            && MonitorFromRect(&there, MONITOR_DEFAULTTONEAREST)
+                == MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST)
+    };
+    if !glides_well {
+        glides.stop(id);
+        return put(id, to);
+    }
+    movable(id) && {
+        glides.go(id, now, there, spring);
+        true
+    }
+}
+
+/// Put it into this place at once. False: Windows does not let us.
 pub fn put(id: isize, to: RECT) -> bool {
     let h = hwnd(id);
     if unsafe { IsZoomed(h) }.as_bool() {

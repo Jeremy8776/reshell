@@ -1,9 +1,12 @@
 //! Reads `[windows.name]`: how a skin arranges the windows of other programs.
 use crate::read::named;
+use crate::read_props::movement;
 use crate::reader::{Reader, Section};
 use crate::skin::{Screens, Skin};
 use crate::tiles::*;
+use smooth_motion::Spring;
 use smooth_shapes::color::rgb;
+use std::collections::BTreeMap;
 use toml::de::DeValue;
 
 /// Every screen can have one of its own.
@@ -12,7 +15,11 @@ const MOST: usize = 16;
 const MOST_CELLS: usize = 12;
 
 /// `screens` reads that setting as for a panel. With the place of each in the file.
-pub fn read(all: &Section, screens: fn(&Section) -> Option<Screens>) -> Vec<(Arrangement, usize)> {
+pub fn read(
+    all: &Section,
+    screens: fn(&Section) -> Option<Screens>,
+    springs: &BTreeMap<&str, Spring>,
+) -> Vec<(Arrangement, usize)> {
     let mut out = vec![];
     for (name, span, v) in all.in_order() {
         if !named(all, name, span.start) {
@@ -40,6 +47,7 @@ pub fn read(all: &Section, screens: fn(&Section) -> Option<Screens>) -> Vec<(Arr
             hold: s.choice("hold", &holds).unwrap_or(Hold::Shift),
             color: color.unwrap_or(rgb(0x7aa2f7)),
             radius: s.number("radius", 0.0..=100.0).unwrap_or(8.0),
+            moves: movement(&s, springs).and_then(|m| m.0),
             way: way.unwrap_or(Way::Layout { form: Form::Columns, most: 1 }),
         };
         s.finish();

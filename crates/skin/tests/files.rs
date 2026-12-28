@@ -83,7 +83,7 @@ fn has(d: &Desk, key: &str) -> bool {
 }
 fn opened(d: &mut Desk) -> Vec<(Vec<String>, String)> {
     let one = |e| match e {
-        Effect::Open { feed, place, file } if feed == "desk" => (place, file),
+        Effect::Open { feed, place, file, reveal: false } if feed == "desk" => (place, file),
         other => panic!("{other:?}"),
     };
     d.session.effects().into_iter().map(one).collect()
@@ -233,6 +233,28 @@ fn a_folder_that_is_gone_is_left() {
     assert!(d.session.place("a", "desk").is_empty() && has(&d, &key("a", "a.txt")));
     d.session.leave("desk", &[]);
     assert!(has(&d, &key("a", "a.txt")), "there is nothing around the top");
+}
+
+#[test]
+fn a_right_click_can_show_it_in_explorer() {
+    let src = SKIN.replace(
+        "on.click = \"enter item\"\n",
+        "on.click = \"enter item\"\non.right_click = \"reveal item\"\n",
+    );
+    let mut d = Desk::new(&src);
+    d.session.hear("desk", &answer(&[], &["in/", "a.txt"]));
+    for name in ["in/", "a.txt"] {
+        d.trigger(&key("a", name), Trigger::RightClick, Instant::now());
+        let file = name.trim_end_matches('/').to_string();
+        let shown = Effect::Open { feed: "desk".into(), place: vec![], file, reveal: true };
+        assert_eq!(d.session.effects(), [shown]);
+    }
+    // A folder is shown, not entered.
+    assert!(d.session.place("a", "desk").is_empty());
+    wrong(
+        &src.replace("on.right_click = \"reveal", "on.hover = \"reveal"),
+        "only works in on.click and on.right_click",
+    );
 }
 
 #[test]

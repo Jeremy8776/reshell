@@ -4,9 +4,9 @@ A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling and Alt+Tab so far.
+at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling, Alt+Tab and windows that glide.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
-taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut, the Windows key and Alt+Tab
+taskbar and take its place, which is off by default. It takes no keys, apart from shortcuts, the Windows key and Alt+Tab
 if you choose so, and starts with Windows only if you switch that on.
 
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
@@ -32,7 +32,7 @@ widgets. **Put it back** on the page of a skin undoes that. Only when an edge is
 further in, and its page says so.
 
 **When two skins want the same shortcut, the Windows key or Alt+Tab, the one that was switched on first gets it.** To change who is first, switch the
-first one off and on again.
+first one off and on again. Or give one of them keys of its own: click "Keys of its own..." on its page in the control panel and press them.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
@@ -49,7 +49,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
-| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it |
+| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click shows it in Explorer |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
@@ -105,7 +105,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
-- [Windows](docs/WINDOWS.md): the overview, tiling with gaps and Alt+Tab are built.
+- [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -134,10 +134,11 @@ And quick ones, with any setting:
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
-- **The `overview` skin** (new on 27/12/2026) with your own windows: whether the pictures keep to the panel as it opens and closes, many windows so that
-  the list scrolls, and each of your screens. By a script only two windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **The `overview` skin** (new on 27/12/2026) with your own windows, and on each of your screens.
+  By a script it was tried on windows made for the test, also with a list that scrolls and while the panel moves, see [Windows](docs/WINDOWS.md).
 - **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
   expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **Windows that glide** (new on 28/12/2026) with your own programs. Take the `#` away before `move` in `skins/tiles/skin.toml` and save.
 - **Alt+Tab** with your own programs, in a game, and after the lock screen. By a script it was tried on windows made for the test, see [Windows](docs/WINDOWS.md).
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
@@ -235,4 +236,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 6 in `BRIEF.md`: windows that glide to their place, to be tried without a promise, see [Windows](docs/WINDOWS.md).
+Step 7 in `BRIEF.md`: files and menus. All of step 6 is built, see [Windows](docs/WINDOWS.md). The design for step 7 waits for answers: [Files and menus](docs/FILES.md).

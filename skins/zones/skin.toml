@@ -19,6 +19,7 @@ zones = [
     "left  middle  down",
 ]
 wide = [1, 2, 1]                            # the column in the middle is twice as wide
+# move = { speed = 18, damping = 1 }        # windows glide to their places
 gap = 10
 margin = 10
 color = "accent"

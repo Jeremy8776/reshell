@@ -349,7 +349,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::PressItem(_) if !skin.asks.tray => {
                 rd.report(*at, "\"press item\" needs permission: add tray = true under [permissions]");
             }
-            Action::OpenItem | Action::EnterItem | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
+            Action::OpenItem | Action::EnterItem | Action::RevealItem | Action::Up(_) => {
+                read_feed::entry_action(rd, skin, *at, a)
+            }
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
                 controls(rd, skin, *at, Control::Notifications);

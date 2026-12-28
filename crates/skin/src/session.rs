@@ -43,6 +43,8 @@ pub enum Effect {
         feed: String,
         place: Vec<String>,
         file: String,
+        /// Only show it in Explorer.
+        reveal: bool,
     },
     /// The program that sent this notification.
     OpenSender(u64),
@@ -297,6 +299,7 @@ impl Session {
                 Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
                 Action::OpenItem => self.use_file(skin, &who, false),
                 Action::EnterItem => self.use_file(skin, &who, true),
+                Action::RevealItem => self.reveal_file(skin, &who),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),

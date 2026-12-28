@@ -214,7 +214,7 @@ pub fn show(w: &Window, on: bool) {
 extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_TIMER => post(Event::Timer(wp.0)),
-        WM_HOTKEY => post(Event::Shortcut),
+        WM_HOTKEY => post(Event::Shortcut(wp.0 as i32)),
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => {
             post(Event::Settings)
         }

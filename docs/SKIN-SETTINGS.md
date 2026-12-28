@@ -118,7 +118,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
-| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
+| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, or on the page of the skin for this skin alone. They are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `alt_tab` | true lets Alt+Tab open this panel in place of Windows' own. It needs a list with `of = "apps.recent"`. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so maximised windows end where it begins, whether the Windows taskbar is hidden or not. | false |
@@ -140,7 +140,7 @@ first keeps its place**:
   "bottom", "left" and "right" that are open from the start. When there is no more room, a bar stands in a second row,
   further in. A person can drag bars to other places, and the others make way. `drag = false` keeps yours from being
   dragged.
-- **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys.
+- **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys. One with keys of its own leaves the shortcut to the next.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 
 Which panel lies on top is another matter: the skin that was used last, within its `layer`. A switched-off skin forgets
@@ -467,6 +467,7 @@ An action is one of these. A list of them is done one after the other.
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
+| `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"dismiss item"` | Dismisses the notification of this list entry. Only in `on.click` and `on.right_click`. |
@@ -805,6 +806,7 @@ several places covers all of them, and they have to make one box. A point is an 
 | `gap` | Space between two windows. | 8 |
 | `margin` | Space to the edges of the screen and to bars that keep room for themselves. | 8 |
 | `hold` | "shift", "ctrl" or "none". With zones: the key to hold to drop a window into one. With "none" they take every window that you drag. With a layout: the key to leave a window out. | "shift" |
+| `move` | How windows glide to their places: a name from `[springs]`, or a spring such as `{ speed = 18, damping = 1 }`. Longer than 1.5 seconds it never takes. When Windows is set to show no animations, windows are there at once. | "none" |
 | `color`, `radius` | How the places look while you drag a window. | "#7aa2f7", 8 |
 
 - **Reshell asks you once** before the skin may move windows. Until then, and after a No, nothing moves.

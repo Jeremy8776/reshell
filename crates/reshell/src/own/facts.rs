@@ -1,5 +1,5 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
-use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, tab_text, windows_key};
+use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
 use super::shelf::{self, Found, Tile};
 use crate::combo::Combo;
 use crate::startup;
@@ -46,6 +46,9 @@ pub struct Facts<'a> {
     pub shortcut: Option<Combo>,
     /// The page waits for the person to press keys, and says this about it.
     pub hint: Option<&'a str>,
+    /// The keys that are for this skin only, and what the page says while it waits for them.
+    pub own_keys: Option<Combo>,
+    pub own_hint: Option<&'a str>,
     /// The same for the Windows key, which the person may have given to Reshell.
     pub opens_key: bool,
     pub key_opener: Option<(String, bool)>,
@@ -212,6 +215,9 @@ pub fn values(f: &Facts) -> Record {
         ("startup_text".into(), text(startup)),
         ("startup_does".into(), text(startup_does)),
         ("startup".into(), Val::Flag(!startup_does.is_empty())),
+        ("can_have_keys".into(), Val::Flag(f.opens)),
+        ("own_keys".into(), Val::Flag(f.opens && f.own_keys.is_some())),
+        ("own_button".into(), text(own_button(f))),
         ("keys".into(), text(all_keys.join("\n"))),
         ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
         ("where".into(), text(place(f))),
@@ -261,6 +267,8 @@ pub mod tests {
             opener: Some(("Mine".into(), true)),
             shortcut: Combo::parse("alt+space").ok(),
             hint: None,
+            own_keys: None,
+            own_hint: None,
             opens_key: false,
             key_opener: None,
             windows_key: false,

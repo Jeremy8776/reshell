@@ -179,6 +179,7 @@ move = "calm"
 label = "{item.name}"
 content = ["icon", "about"]
 on.click = "enter item"                     # goes into a folder, and opens anything else
+on.right_click = "reveal item"              # shows it in Explorer
 when.new = { opacity = 0, y = 12 }
 when.gone = { opacity = 0 }
 when.hover = { background = "raised" }

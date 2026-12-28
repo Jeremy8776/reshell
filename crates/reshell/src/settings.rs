@@ -14,6 +14,8 @@ pub struct Settings {
     pub skins: Option<Vec<PathBuf>>,
     /// The keys that open a panel of the skin.
     pub shortcut: Option<Combo>,
+    /// The keys that open the panel of one skin only, by its file.
+    pub skin_shortcuts: Vec<(PathBuf, Combo)>,
     /// The Windows key, pressed alone, opens a panel of a skin.
     pub windows_key: bool,
     /// Alt+Tab opens a panel of a skin.
@@ -95,6 +97,21 @@ impl Settings {
                 let wrong = |e| format!("shortcut must be keys such as \"ctrl+alt+k\": {e}");
                 self.shortcut = Some(keys.map_err(wrong)?);
             }
+            "skin_shortcuts" => {
+                let all =
+                    value.as_table().ok_or("skin_shortcuts must be a table of files with their keys")?;
+                let mut wrong = vec![];
+                for (file, keys) in all {
+                    let file = file.get_ref();
+                    match keys.get_ref().as_str().ok_or("it has to be a text".into()).and_then(Combo::parse) {
+                        Ok(k) => self.skin_shortcuts.push((PathBuf::from(&**file), k)),
+                        Err(e) => {
+                            wrong.push(format!("the keys of {file} must be such as \"ctrl+alt+k\": {e}"))
+                        }
+                    }
+                }
+                return if wrong.is_empty() { Ok(()) } else { Err(wrong.join(". ")) };
+            }
             _ => return Err(format!("there is no setting {name}")),
         }
         Ok(())
@@ -125,6 +142,14 @@ impl Settings {
         if self.alt_tab {
             text += "\n# Alt and Tab open the panel of a skin with alt_tab = true, in place of Windows' own.\nalt_tab = true\n";
         }
+        // Last, because everything below the name of a table belongs to it.
+        if !self.skin_shortcuts.is_empty() {
+            text += "\n# Keys that open the panel of one skin only, by its file.\n[skin_shortcuts]\n";
+            let one = |(f, k): &(PathBuf, Combo)| {
+                format!("{} = {}\n", quoted(&f.display().to_string()), quoted(&k.name()))
+            };
+            text += &self.skin_shortcuts.iter().map(one).collect::<String>();
+        }
         store::write(folder, NAME, &text, |old| Settings::parse(old).1.is_empty())
     }
 }
@@ -141,8 +166,17 @@ mod tests {
         let two = [r"E:\it's\\new\skin.toml", "b/\"quoted\"/skin.toml"].map(PathBuf::from).to_vec();
         for (hide_taskbar, skins) in [(true, Some(two)), (false, Some(vec![])), (false, None)] {
             let shortcut = hide_taskbar.then(|| Combo::parse("ctrl+alt+k").unwrap());
-            let s =
-                Settings { hide_taskbar, skins, shortcut, windows_key: hide_taskbar, alt_tab: hide_taskbar };
+            let own = |f: &str| (PathBuf::from(f), Combo::parse("alt+f1").unwrap());
+            let skin_shortcuts =
+                if hide_taskbar { vec![own(r"C:\my skins\a.b\skin.toml"), own("b")] } else { vec![] };
+            let s = Settings {
+                hide_taskbar,
+                skins,
+                shortcut,
+                skin_shortcuts,
+                windows_key: hide_taskbar,
+                alt_tab: hide_taskbar,
+            };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
         }
@@ -169,6 +203,8 @@ mod tests {
             ("shortcut = 'win'", "ctrl+alt+k"),
             ("shortcut = 'ctrl+c'", "need Ctrl + C"),
             ("shortcut = 1", "a text"),
+            ("skin_shortcuts = 1", "a table"),
+            ("skin_shortcuts = { 'a' = 'win' }", "the keys of a"),
             ("windows_key = 'yes'", "true or false"),
             ("alt_tab = 1", "true or false"),
             ("hide = true", "hide"),

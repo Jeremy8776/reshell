@@ -203,6 +203,7 @@ impl App {
         app.focus();
         let settings = app.takeover.settings().unwrap_or_default();
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
+        app.shortcut.of_skins = settings.skin_shortcuts;
         app.alt_tab.wanted = settings.alt_tab;
         for file in files {
             let new = app.new_desk(file, true);
@@ -299,7 +300,7 @@ impl App {
             Event::Picture { of, image } => self.icon(of as isize, image),
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),
-            Event::Shortcut => self.shortcut_pressed()?,
+            Event::Shortcut(number) => self.shortcut_pressed(number)?,
             Event::Pressed { mods, key } => self.heard(mods, key),
             Event::WindowsKeyDown(number) => self.windows_key_down(number)?,
             Event::WindowsKey => self.windows_key_pressed()?,

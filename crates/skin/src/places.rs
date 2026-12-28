@@ -113,6 +113,15 @@ impl Session {
         Some((feed.clone(), &a.place, a.files.get(i)?))
     }
 
+    /// `"reveal item"`. A notification is nowhere in Explorer.
+    pub(crate) fn reveal_file(&mut self, skin: &Skin, who: &Who) {
+        let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
+        if skin.feed(&feed).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
+            let (place, file) = (place.to_vec(), f.file.clone());
+            self.effects.push(Effect::Open { feed, place, file, reveal: true });
+        }
+    }
+
     /// `"open item"` and `"enter item"`. What is no folder is opened by both. Of a notification the program is.
     pub(crate) fn use_file(&mut self, skin: &Skin, who: &Who, enter: bool) {
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
@@ -122,7 +131,7 @@ impl Session {
         }
         let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
         if !(enter && folder) {
-            self.effects.push(Effect::Open { feed, place, file });
+            self.effects.push(Effect::Open { feed, place, file, reveal: false });
         } else if place.len() < DEEPEST {
             place.push(file);
             self.go(panel_of(&who.key), &feed, place);

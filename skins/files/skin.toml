@@ -115,6 +115,7 @@ move = "glide"                              # files glide to their new places
 label = "{item.name}"
 content = ["icon", "name"]
 on.click = "enter item"                     # goes into a folder, and opens anything else
+on.right_click = "reveal item"              # shows it in Explorer
 when.new = { opacity = 0, scale = 0.7 }
 when.gone = { opacity = 0, scale = 0.7 }
 when.hover = { background = "raised" }
