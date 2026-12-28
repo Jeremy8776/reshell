@@ -210,6 +210,7 @@ One copy of a part for every entry.
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
+| `choose` | true lets you choose several files with Ctrl and Shift. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
 | `none` | The part to show when there are no entries. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
@@ -398,7 +399,7 @@ color = "#ff7a90"
 ```
 
 - Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
-  list, and `picked` in a list with `find`.
+  list, `picked` in a list with `find`, and `chosen` in a list with `choose`.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -688,6 +689,7 @@ text = "{item.name}"
 | `item.ending` | Such as "png", in small letters |
 | `item.size` | Bytes. Show it as `{item.size:size}`. A folder has none |
 | `item.changed` | When, for codes such as `{item.changed:dd/MM HH:mm}` |
+| `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
 - **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
 - A skin sees names and never paths. Files that are hidden are left out.
@@ -743,6 +745,15 @@ on.click = ["close menu", "reveal item"]
 - The panel keeps the entry that was clicked, also when the list shows something else by then. When the file is gone, nothing opens.
 - Opened in another way, such as by a shortcut, it is about nothing, and `item` is empty.
 - The [files](../skins/files/skin.toml) skin has such a menu.
+
+#### Several files at once
+
+With `choose = true` in the list, a click with Ctrl chooses a file or takes it out again, and a click with Shift chooses all from the last one to this one.
+Neither opens anything. Show what is chosen with `when.chosen` in the part that the list repeats.
+
+- `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` opens only the one that was clicked.
+- A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
+- At most 500 files at a time.
 
 ### Notifications: `from = "notifications"`
 

@@ -225,6 +225,11 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
     for (p, at) in skin.parts.iter().zip(&seen.parts) {
         reserved(rd, &p.name, *at);
+        if let Kind::List { of, choose: true, .. } = &p.kind
+            && !matches!(of, Source::Data(n) if skin.feed(n).is_none_or(|f| matches!(f.from, Origin::Folder { .. })))
+        {
+            rd.report(*at, "choose only works in a list of a source with from = \"folder\"");
+        }
         match &p.kind {
             Kind::List { of: Source::Data(n), .. } => match skin.feed(n) {
                 None => rd.report(*at, missing(n)),

@@ -54,6 +54,8 @@ pub enum Effect {
         feed: String,
         place: Vec<String>,
         file: String,
+        /// Others that are chosen as well, in the same place. Only for `Copy` and `Show`.
+        more: Vec<String>,
         how: FileUse,
     },
     /// The program that sent this notification.
@@ -91,6 +93,9 @@ pub struct Session {
     pub(crate) rooms: BTreeMap<String, Room>,
     /// What panels with `of = "item"` are about, by name.
     pub(crate) about: BTreeMap<String, About>,
+    /// The keys of the files that are chosen, and of the one that Shift counts from.
+    pub(crate) chosen: BTreeSet<String>,
+    pub(crate) last_chosen: Option<String>,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
@@ -182,6 +187,7 @@ impl Session {
             "hover" => of(&self.hover),
             "pressed" => of(&self.pressed),
             "dragged" => of(&self.dragged),
+            "chosen" => self.chosen.contains(key),
             "focus" => self.focused().is_some_and(|f| within(f, key)),
             _ => {
                 let on = |owner: &str| self.states.contains(&(owner.to_string(), state.to_string()));
@@ -202,6 +208,7 @@ impl Session {
         self.fed.clear();
         self.rooms.clear();
         self.about.clear();
+        self.chosen.clear();
         self.waiting.clear();
         self.effects.clear();
     }

@@ -91,6 +91,8 @@ pub enum Kind {
         find: Option<String>,
         /// How many of them.
         most: usize,
+        /// Several can be chosen with Ctrl and Shift. See `choose.rs`.
+        choose: bool,
         /// `None`: the direction of what it is in.
         flow: Option<Flow>,
     },

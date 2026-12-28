@@ -146,7 +146,14 @@ impl App {
     }
 
     /// Open, show or copy a file that was clicked, if the person allows the skin to.
-    pub fn use_file(&mut self, feed: &str, place: Vec<String>, file: String, how: FileUse) {
+    pub fn use_file(
+        &mut self,
+        feed: &str,
+        place: Vec<String>,
+        file: String,
+        more: Vec<String>,
+        how: FileUse,
+    ) {
         let skin = self.desk.live.skin();
         let Some(Origin::Folder { folder, .. }) = skin.feed(feed).map(|f| &f.from) else { return };
         let root = folder.clone();
@@ -162,7 +169,14 @@ impl App {
             self.expect_window();
         }
         if self.desk.permits.not_too_often() {
-            permit::use_file(how, move || path_of(&root, &place, &file));
+            permit::use_file(how, move || {
+                let first = path_of(&root, &place, &file)?;
+                // One of the others may have gone meanwhile.
+                Ok([first]
+                    .into_iter()
+                    .chain(more.iter().filter_map(|f| path_of(&root, &place, f).ok()))
+                    .collect())
+            });
         } else {
             self.handover = None;
         }

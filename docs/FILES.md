@@ -1,7 +1,7 @@
 # Files and menus: a design
 
 Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Not agreed with Jeremy yet.
-Only the first stage and most of the second are built, which change nothing. What skins can do with folders today is in [data sources](SOURCES.md#folder).
+Only the first two stages are built, which change nothing. What skins can do with folders today is in [data sources](SOURCES.md#folder).
 
 ## The idea in five lines
 
@@ -15,7 +15,7 @@ Only the first stage and most of the second are built, which change nothing. Wha
 
 | There | Missing |
 |---|---|
-| A folder as a list, sorted and filtered, with icons, up to 2,000 entries | More than one entry chosen at a time |
+| A folder as a list, sorted and filtered, with icons, up to 2,000 entries, and several chosen at a time | |
 | Going into a folder and back out, never above the allowed one | Pasting a file |
 | Opening a file as Explorer does, showing it there and copying it, also from a menu | Renaming, moving, deleting |
 | The `files` and `stack` skins | A skin with two folders side by side, and dragging between them |
@@ -30,7 +30,8 @@ Each can be used by itself. The first two change nothing on the disk.
 2. **A menu for an entry.** A panel that opens at the mouse and knows which entry it is for, so `item` works in it as in the list. With it come `"copy item"`,
    which puts the file on the clipboard as Explorer does, and choosing several entries with Ctrl and Shift. The `files` skin gets such a menu.
    **The menu is built** on 28/12/2026, with "Open", "Copy" and "Show in Explorer": see [a menu for a file](SKIN-SETTINGS.md#a-menu-for-a-file). Tried with the real mouse and keys. A copied file can be pasted elsewhere, also
-   after Reshell has quit. Choosing several is not built.
+   after Reshell has quit. Several files
+   can be chosen with Ctrl and Shift, then copied or shown together.
 3. **Changes, with undo.** Rename, move to the Recycle Bin, new folder, paste. A permission of its own, `change = ["Desktop"]`, asked for each folder. Orders work only
    in a click or a key of the person, never in a script or on a timer. The last change can be taken back.
 4. **Dragging.** Files between two panels of ours and between us and other programs, in both directions.

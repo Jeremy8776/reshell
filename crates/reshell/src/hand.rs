@@ -9,6 +9,7 @@ use reshell_skin::flight::{self, Flight};
 use reshell_skin::{Dial, Kind, Name, Record, Scope, Trigger, Val, World, answers, within};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::Result;
 
@@ -104,10 +105,14 @@ impl App {
                 if what == Mouse::Up
                     && let Some(key) = pressed.filter(|p| Some(p) == hit.as_ref())
                 {
-                    self.click(&key);
+                    self.click_by_mouse(&key);
                 }
             }
             Mouse::Right { shift } => {
+                if let Some(key) = hit.as_ref().filter(|_| !shift) {
+                    self.desk.session.choose_for_menu(self.desk.live.skin(), key);
+                    self.desk.changed = true;
+                }
                 if shift || !hit.is_some_and(|k| self.fire(&k, Trigger::RightClick, Record::new())) {
                     // Not from here: the panel may be one of the control panel's own.
                     post(Event::Menu(Some(window)));
@@ -176,6 +181,15 @@ impl App {
         self.desk.session.scrolls.insert(holder, (gone + by * WHEEL).clamp(0.0, most));
         self.desk.changed = true;
         true
+    }
+
+    /// With Ctrl or Shift it only chooses, in a list where several can be chosen.
+    fn click_by_mouse(&mut self, key: &str) {
+        let held = |k: VIRTUAL_KEY| unsafe { GetKeyState(k.0 as i32) } < 0;
+        self.desk.changed = true;
+        if !self.desk.session.choose(self.desk.live.skin(), key, held(VK_CONTROL), held(VK_SHIFT)) {
+            self.click(key);
+        }
     }
 
     pub fn click(&mut self, key: &str) {
@@ -383,7 +397,7 @@ impl App {
             let v = self.desk.views.iter().find(|v| v.is_input(window));
             let over = v.and_then(|v| v.hit(x, y, now)).map(|n| n.key.clone());
             if up && !c.caught && over.is_some() && over == pressed {
-                self.click(&over.unwrap_or_default());
+                self.click_by_mouse(&over.unwrap_or_default());
             }
             return Ok(());
         }

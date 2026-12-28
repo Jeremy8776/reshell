@@ -10,6 +10,7 @@
 mod about;
 mod build;
 mod check;
+mod choose;
 mod condition;
 mod control;
 pub mod edit;

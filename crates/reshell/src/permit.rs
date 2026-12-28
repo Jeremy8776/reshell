@@ -103,45 +103,57 @@ impl Permits {
 
 /// Opens a file as Explorer would, with all of Windows' own questions and warnings, or shows it there, or copies it. `find` gives its path, on the same
 /// thread, because the folder may be on a disk that sleeps.
-pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static) {
+pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String> + Send + 'static) {
     let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         // It went away after the click. The panel shows that by itself.
-        let Ok(path) = find() else { return };
+        let Ok(paths) = find() else { return };
         // The file itself, and not its name: Windows would look for a name in other places too, and with other endings.
-        let item = ILCreateFromPathW(&HSTRING::from(path.as_path()));
-        if item.is_null() {
-            return;
+        let all =
+            paths.iter().map(|p| ILCreateFromPathW(&HSTRING::from(p.as_path()))).filter(|i| !i.is_null());
+        let all: Vec<*mut ITEMIDLIST> = all.collect();
+        let (Some(first), Some(path)) = (all.first(), paths.first()) else { return };
+        match how {
+            FileUse::Copy => _ = copy(&all),
+            FileUse::Show => _ = show(&all),
+            FileUse::Open => {
+                let folder = HSTRING::from(path.parent().unwrap_or(path));
+                let mut i = SHELLEXECUTEINFOW {
+                    cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+                    // This thread ends right after.
+                    fMask: SEE_MASK_IDLIST | SEE_MASK_NOASYNC,
+                    lpIDList: *first as _,
+                    lpDirectory: PCWSTR(folder.as_ptr()),
+                    nShow: SW_SHOWNORMAL.0,
+                    ..Default::default()
+                };
+                let _ = ShellExecuteExW(&mut i);
+            }
         }
-        if how != FileUse::Open {
-            let _ = match how {
-                FileUse::Copy => copy(item),
-                _ => SHOpenFolderAndSelectItems(item, None, 0),
-            };
-            return ILFree(Some(item));
-        }
-        let folder = HSTRING::from(path.parent().unwrap_or(&path));
-        let mut i = SHELLEXECUTEINFOW {
-            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-            // This thread ends right after.
-            fMask: SEE_MASK_IDLIST | SEE_MASK_NOASYNC,
-            lpIDList: item as _,
-            lpDirectory: PCWSTR(folder.as_ptr()),
-            nShow: SW_SHOWNORMAL.0,
-            ..Default::default()
-        };
-        let _ = ShellExecuteExW(&mut i);
-        ILFree(Some(item));
+        all.iter().for_each(|i| ILFree(Some(*i)));
     });
 }
 
-/// Puts a file on the clipboard with everything that Explorer gives, so it can be pasted wherever files can.
-unsafe fn copy(item: *const ITEMIDLIST) -> windows::core::Result<()> {
+/// In Explorer, all marked. They are in one folder.
+unsafe fn show(all: &[*mut ITEMIDLIST]) -> windows::core::Result<()> {
+    unsafe {
+        let folder = ILClone(all[0]);
+        let _ = ILRemoveLastID(Some(folder));
+        let inside: Vec<*const ITEMIDLIST> = all.iter().map(|i| ILFindLastID(*i) as _).collect();
+        let done = SHOpenFolderAndSelectItems(folder, Some(&inside), 0);
+        ILFree(Some(folder));
+        done
+    }
+}
+
+/// Puts files on the clipboard with everything that Explorer gives, so they can be pasted wherever files can.
+unsafe fn copy(all: &[*mut ITEMIDLIST]) -> windows::core::Result<()> {
     unsafe {
         OleInitialize(None)?;
-        let one: windows::core::Result<IShellItem> = SHCreateItemFromIDList(item);
-        let done =
-            one.and_then(|i| i.BindToHandler::<_, IDataObject>(None, &BHID_DataObject)).and_then(|d| {
+        let all: Vec<*const ITEMIDLIST> = all.iter().map(|i| *i as _).collect();
+        let done = SHCreateShellItemArrayFromIDLists(&all)
+            .and_then(|a| a.BindToHandler::<_, IDataObject>(None, &BHID_DataObject))
+            .and_then(|d| {
                 OleSetClipboard(&d)?;
                 // It has to stay when this thread ends.
                 OleFlushClipboard()

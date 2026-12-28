@@ -116,6 +116,7 @@ text_size = 12
 text_align = "left"
 color = "quiet"
 wrap = false
+when."item.chosen > 1" = { text = "{item.chosen} chosen" }
 
 [part.open]
 text = "Open"
@@ -126,6 +127,7 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "open item"]
+when."item.chosen > 1" = { text = "Open this one" }
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
@@ -161,6 +163,7 @@ of = "data.desk"
 each = "file"
 none = "nothing"
 most = 300
+choose = true                               # Ctrl or Shift and a click choose several
 direction = "grid"
 columns = 5
 gap = 4
@@ -185,6 +188,7 @@ on.right_click = "open menu"
 when.new = { opacity = 0, scale = 0.7 }
 when.gone = { opacity = 0, scale = 0.7 }
 when.hover = { background = "raised" }
+when.chosen = { background = "lit", border = "quiet" }
 when.pressed = { background = "lit", scale = 0.96 }
 when.focus = { border = "quiet" }
 

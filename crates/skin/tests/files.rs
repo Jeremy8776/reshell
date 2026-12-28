@@ -83,7 +83,7 @@ fn has(d: &Desk, key: &str) -> bool {
 }
 fn opened(d: &mut Desk) -> Vec<(Vec<String>, String)> {
     let one = |e| match e {
-        Effect::Open { feed, place, file, how: FileUse::Open } if feed == "desk" => (place, file),
+        Effect::Open { feed, place, file, how: FileUse::Open, .. } if feed == "desk" => (place, file),
         other => panic!("{other:?}"),
     };
     d.session.effects().into_iter().map(one).collect()
@@ -246,7 +246,8 @@ fn a_right_click_can_show_it_in_explorer() {
     for name in ["in/", "a.txt"] {
         d.trigger(&key("a", name), Trigger::RightClick, Instant::now());
         let file = name.trim_end_matches('/').to_string();
-        let shown = Effect::Open { feed: "desk".into(), place: vec![], file, how: FileUse::Show };
+        let shown =
+            Effect::Open { feed: "desk".into(), place: vec![], file, more: vec![], how: FileUse::Show };
         assert_eq!(d.session.effects(), [shown]);
     }
     // A folder is shown, not entered.
@@ -279,11 +280,22 @@ fn a_menu_is_about_the_file_that_opened_it() {
     click(&mut d, &key("a", "in/"));
     d.session.hear("desk", &answer(&["in"], &["c.txt"]));
     click(&mut d, "menu@7/show");
-    let shown = Effect::Open { feed: "desk".into(), place: vec![], file: "b.txt".into(), how: FileUse::Show };
+    let shown = Effect::Open {
+        feed: "desk".into(),
+        place: vec![],
+        file: "b.txt".into(),
+        more: vec![],
+        how: FileUse::Show,
+    };
     assert_eq!(d.session.effects(), [shown]);
     click(&mut d, "menu@7/copy");
-    let copied =
-        Effect::Open { feed: "desk".into(), place: vec![], file: "b.txt".into(), how: FileUse::Copy };
+    let copied = Effect::Open {
+        feed: "desk".into(),
+        place: vec![],
+        file: "b.txt".into(),
+        more: vec![],
+        how: FileUse::Copy,
+    };
     assert_eq!(d.session.effects(), [copied]);
     // The person takes the permission back: nothing is known of it any more.
     d.session.forget("desk");
@@ -292,6 +304,67 @@ fn a_menu_is_about_the_file_that_opened_it() {
     assert!(d.session.effects().is_empty());
     wrong(&src.replace("on.click = 'copy item'", "on.click = 'copy all'"), "copy is written as");
     wrong(&src.replace("of = 'item'", "of = 'data.desk'"), "must be \"item\" in a panel");
+}
+
+#[test]
+fn several_can_be_chosen_with_ctrl_and_shift() {
+    let row = "on.click = \"enter item\"\n";
+    let src = SKIN
+        .replace(
+            row,
+            &format!("{row}on.right_click = ['open menu', 'copy item']\nwhen.chosen = {{ opacity = 0.5 }}\n"),
+        )
+        .replace("each = \"file\"\n", "each = \"file\"\nchoose = true\n");
+    let menu = "[panel.menu]\nof = 'item'\nopen = false\ncontent = ['many', 'show']\n\
+        [part.many]\ntext = '{item.chosen}'\n[part.show]\ntext = 'Show'\non.click = 'reveal item'\n";
+    let mut d = Desk::new(&format!("{src}{menu}"));
+    d.session.hear("desk", &answer(&[], &["in/", "a.txt", "b.txt", "c.txt", "d.txt"]));
+    let pick =
+        |d: &mut Desk, n: &str, ctrl, shift| d.session.choose(&d.skin, &(key("a", n) + "/icon"), ctrl, shift);
+    let chosen = |d: &Desk| {
+        let all = ["in/", "a.txt", "b.txt", "c.txt", "d.txt"];
+        all.into_iter().filter(|n| d.node(&key("a", n)).look.opacity < 0.9).collect::<Vec<_>>()
+    };
+    assert!(pick(&mut d, "b.txt", true, false));
+    assert_eq!(chosen(&d), ["b.txt"]);
+    assert!(pick(&mut d, "d.txt", false, true), "all from the last one to this one");
+    assert_eq!(chosen(&d), ["b.txt", "c.txt", "d.txt"]);
+    pick(&mut d, "in/", false, true);
+    assert_eq!(chosen(&d), ["in/", "a.txt", "b.txt"], "Shift counts from the same one again");
+    pick(&mut d, "a.txt", true, false);
+    assert_eq!(chosen(&d), ["in/", "b.txt"]);
+    // The menu of a chosen one is about all of them, with the one that was clicked first.
+    let right = |d: &mut Desk, n: &str| {
+        d.session.choose_for_menu(&d.skin, &key("a", n));
+        d.trigger(&key("a", n), Trigger::RightClick, Instant::now());
+    };
+    let open = |file: &str, more: &[&str], how| {
+        let more = more.iter().map(|m| m.to_string()).collect();
+        Effect::Open { feed: "desk".into(), place: vec![], file: file.into(), more, how }
+    };
+    right(&mut d, "b.txt");
+    assert_eq!(d.session.effects(), [open("b.txt", &["in"], FileUse::Copy)]);
+    assert_eq!(says(&d, "menu@7/many"), "2");
+    assert!(!d.session.choose(&d.skin, "menu@7/show", false, false));
+    click(&mut d, "menu@7/show");
+    assert_eq!(d.session.effects(), [open("b.txt", &["in"], FileUse::Show)]);
+    assert_eq!(chosen(&d), ["in/", "b.txt"], "a click in the menu leaves them chosen");
+    // The menu of another one is about that one alone.
+    right(&mut d, "d.txt");
+    assert_eq!((d.session.effects(), chosen(&d).len()), (vec![open("d.txt", &[], FileUse::Copy)], 0));
+    assert_eq!(says(&d, "menu@7/many"), "1");
+    // A click without Ctrl is as ever, and forgets the choice. So does another folder.
+    pick(&mut d, "a.txt", true, false);
+    assert!(!pick(&mut d, "b.txt", false, false) && chosen(&d).is_empty());
+    pick(&mut d, "a.txt", true, false);
+    click(&mut d, &key("a", "in/"));
+    d.session.hear("desk", &answer(&["in"], &["a.txt"]));
+    assert!(d.node(&key("a", "a.txt")).look.opacity > 0.9);
+    // Without choose in the list, Ctrl changes nothing.
+    let mut d = desk();
+    assert!(!pick(&mut d, "a.txt", true, false));
+    let own = "[my]\nl = []\n[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='my.l'\neach='t'\nchoose=true\n[part.t]\ntext='x'\n";
+    wrong(own, "from = \"folder\"");
 }
 
 #[test]

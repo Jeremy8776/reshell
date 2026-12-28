@@ -1,0 +1,92 @@
+//! Choosing several files in a list with `choose = true`, as in Explorer: Ctrl and a click adds one or takes it away, Shift and a
+//! click takes all from the last one to this one. A click without either means that file alone, and forgets the choice.
+//!
+//! What is chosen is kept by the keys of the entries, so it stays with a file when the list is sorted anew.
+use crate::entry::FileMark;
+use crate::places::{belongs, panel_of};
+use crate::session::{entry_ids, part_of};
+use crate::skin::{Kind, Source};
+use crate::{Session, Skin};
+
+/// More than this is a mistake of the hand, and would be a long wait for Windows.
+const MOST: usize = 500;
+
+/// An entry of a list in which several can be chosen.
+struct Spot<'a> {
+    /// The key of the list, with the name of the part that it repeats.
+    list: &'a str,
+    entry: &'a str,
+    feed: &'a str,
+}
+
+fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
+    let mut holder = "";
+    let mut at = 0;
+    for piece in key.split('/') {
+        let end = at + piece.len();
+        let of = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
+        if let (Some(Kind::List { of: Source::Data(feed), choose: true, .. }), Some((name, _))) =
+            (of, piece.split_once(':'))
+        {
+            return Some(Spot { list: &key[..at + name.len()], entry: &key[..end], feed });
+        }
+        (holder, at) = (piece, end + 1);
+    }
+    None
+}
+
+impl Session {
+    /// The person clicked the part with this key. True: that was only to choose, and nothing else is to be done.
+    pub fn choose(&mut self, skin: &Skin, key: &str, add: bool, range: bool) -> bool {
+        let Some(s) = spot(skin, key).filter(|_| add || range) else {
+            // On a menu about the chosen files, they stay chosen.
+            let panel = panel_of(key);
+            if !skin.panel(panel).is_some_and(|p| skin.panels[p].about) {
+                self.forget_chosen(panel);
+            }
+            return false;
+        };
+        let entry = s.entry.to_string();
+        if range {
+            let all = self.entries_of(&s);
+            let place = |k: &str| all.iter().position(|a| a == k);
+            let Some(to) = place(&entry) else { return true };
+            let from = self.last_chosen.as_deref().and_then(place).unwrap_or(to);
+            self.chosen.retain(|k| !k.starts_with(s.list));
+            self.chosen.extend(all[from.min(to)..=from.max(to)].iter().take(MOST).cloned());
+            self.last_chosen = Some(all[from].clone());
+        } else {
+            if !self.chosen.remove(&entry) && self.chosen.len() < MOST {
+                self.chosen.insert(entry.clone());
+            }
+            self.last_chosen = Some(entry);
+        }
+        true
+    }
+
+    /// The person asks for the menu of the part with this key. When it is none of the chosen ones, it is about that one alone.
+    pub fn choose_for_menu(&mut self, skin: &Skin, key: &str) {
+        if spot(skin, key).is_none_or(|s| !self.chosen.contains(s.entry)) {
+            self.choose(skin, key, false, false);
+        }
+    }
+
+    pub(crate) fn forget_chosen(&mut self, panel: &str) {
+        self.chosen.retain(|k| !belongs(k, panel));
+        self.last_chosen.take_if(|k| belongs(k, panel));
+    }
+
+    /// All files that are chosen together with this one, in the order of the list. Empty: this one is not chosen.
+    pub(crate) fn chosen_with(&self, skin: &Skin, key: &str) -> Vec<FileMark> {
+        let Some(s) = spot(skin, key).filter(|s| self.chosen.contains(s.entry)) else { return vec![] };
+        let Some(a) = self.fed_of(panel_of(key)).get(s.feed) else { return vec![] };
+        let all = self.entries_of(&s);
+        all.iter().zip(&a.files).filter(|(k, _)| self.chosen.contains(*k)).map(|(_, f)| f.clone()).collect()
+    }
+
+    /// The keys of all entries of this list.
+    fn entries_of(&self, s: &Spot) -> Vec<String> {
+        let list = self.fed_of(panel_of(s.list)).get(s.feed).map_or(&[][..], |a| &a.list);
+        entry_ids(list).into_iter().map(|id| format!("{}:{id}", s.list)).collect()
+    }
+}

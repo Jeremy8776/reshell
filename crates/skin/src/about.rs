@@ -3,7 +3,7 @@
 //! The entry is kept as it was at that moment. The list may show something else before the person has chosen, and an
 //! order must still mean what was clicked, or nothing.
 use crate::places::{belongs, panel_of};
-use crate::{Entry, FileMark, Record, Session, Skin, Source};
+use crate::{Entry, FileMark, Record, Session, Skin, Source, Val};
 
 #[derive(Clone, Debug)]
 pub(crate) struct About {
@@ -11,6 +11,8 @@ pub(crate) struct About {
     pub place: Vec<String>,
     pub entry: Record,
     pub file: Option<FileMark>,
+    /// All that were chosen with it.
+    pub others: Vec<FileMark>,
 }
 
 impl Session {
@@ -23,8 +25,12 @@ impl Session {
         let found = self.entry_at(skin, from).and_then(|(of, i)| {
             let Source::Data(feed) = of else { return None };
             let a = self.fed_of(panel_of(from)).get(feed)?;
-            let (entry, file) = (a.list.get(i)?.clone(), a.files.get(i).cloned());
-            Some(About { feed: feed.clone(), place: a.place.clone(), entry, file })
+            let (mut entry, file) = (a.list.get(i)?.clone(), a.files.get(i).cloned());
+            let others = self.chosen_with(skin, from);
+            if file.is_some() {
+                entry.insert("chosen".into(), Val::Num(others.len().max(1) as f64));
+            }
+            Some(About { feed: feed.clone(), place: a.place.clone(), entry, file, others })
         });
         let known = found.is_some();
         match found {

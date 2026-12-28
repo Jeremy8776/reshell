@@ -65,6 +65,7 @@ impl Session {
     fn begin_at_top(&mut self, panel: &str) {
         self.scrolls.retain(|k, _| !belongs(k, panel));
         self.picks.retain(|k, _| !belongs(k, panel));
+        self.forget_chosen(panel);
     }
 
     fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
@@ -101,6 +102,7 @@ impl Session {
     pub fn forget(&mut self, feed: &str) {
         self.fed.remove(feed);
         self.about.retain(|_, a| a.feed != feed);
+        self.chosen.clear();
         for r in self.rooms.values_mut() {
             r.at.remove(feed);
             r.fed.remove(feed);
@@ -123,7 +125,12 @@ impl Session {
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
         if skin.feed(&feed).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
             let (place, file) = (place.to_vec(), f.file.clone());
-            self.effects.push(Effect::Open { feed, place, file, how });
+            let about =
+                self.about.get(panel_of(&who.key)).filter(|_| self.entry_at(skin, &who.key).is_none());
+            let mut all = about.map_or_else(|| self.chosen_with(skin, &who.key), |a| a.others.clone());
+            all.retain(|o| o.file != file);
+            let more = all.into_iter().map(|o| o.file).collect();
+            self.effects.push(Effect::Open { feed, place, file, more, how });
         }
     }
 
@@ -136,7 +143,7 @@ impl Session {
         }
         let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
         if !(enter && folder) {
-            self.effects.push(Effect::Open { feed, place, file, how: FileUse::Open });
+            self.effects.push(Effect::Open { feed, place, file, more: vec![], how: FileUse::Open });
         } else if place.len() < DEEPEST {
             place.push(file);
             self.go(panel_of(&who.key), &feed, place);

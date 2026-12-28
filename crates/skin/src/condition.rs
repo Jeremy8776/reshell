@@ -30,8 +30,8 @@ pub enum Op {
 }
 
 /// States the program switches by itself.
-pub const BUILT_IN: [&str; 9] =
-    ["hover", "pressed", "dragged", "open", "closed", "focus", "first", "last", "picked"];
+pub const BUILT_IN: [&str; 10] =
+    ["hover", "pressed", "dragged", "open", "closed", "focus", "first", "last", "picked", "chosen"];
 
 /// More would be a mistake, and very deep nesting could exhaust the stack.
 const MOST_WORDS: usize = 60;

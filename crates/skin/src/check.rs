@@ -254,6 +254,10 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if windows(skin) || fields.is_empty() {
         fields.extend(APP_FIELDS);
     }
+    // How many files a menu is about. No entry of a list has it.
+    if skin.panels.iter().any(|p| p.about) {
+        fields.push("chosen");
+    }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
         Kind::Slider(Name::My(n)) | Kind::Field(Name::My(n)) => Some(n.as_str()),
