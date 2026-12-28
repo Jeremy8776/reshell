@@ -285,6 +285,8 @@ opens in the browser. A link into the home network or to a program opens nothing
 "Choose..." for a folder opens Windows' own dialog in front. Esc changes nothing, a chosen folder is named in the question, its files are shown after a Yes, and "Remove" takes them away.
 A latitude that does not exist, such as 95, is accepted. The page then says that the service has no answer (400), and the skin says to look at the numbers.
 Once, the panels of the test copy were gone in the middle of a try. It did not happen again, and its cause is not known.
+The `controls` skin, by a script on 28/12/2026 on a separate copy, without the mouse: the panel opens and shows the real output for sound, the network, the volume, the brightness, the power mode, and
+all three screens with their names, sizes and rates, one of them upright. Not tried: its sliders, switches and links with the mouse, a change of the output or of the screens while it is open, and a computer with a battery.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
