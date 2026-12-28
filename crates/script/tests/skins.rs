@@ -1,0 +1,138 @@
+//! The scripts of the skins that come with Reshell, where they reckon.
+mod common;
+use common::*;
+use reshell_skin::*;
+
+fn text(d: &Desk, name: &str) -> String {
+    match d.my.get(name) {
+        Some(Val::Text(t)) => t.clone(),
+        other => panic!("{name} is {other:?}"),
+    }
+}
+
+#[test]
+fn the_launcher_does_sums() {
+    let mut d = Desk::new(include_str!("../../../skins/launcher/launcher.luau"));
+    let mut answer = |typed: &str| {
+        d.my.insert("search".into(), Val::Text(typed.into()));
+        d.call("reckon").unwrap_or_else(|p| panic!("{typed:.40}: {}", p.message));
+        text(&d, "answer")
+    };
+    for (typed, want) in [
+        ("12*4", "48"),
+        (" 2 + 3 * 4 ", "14"),
+        ("(2+3)*4", "20"),
+        ("10-3-2", "5"),
+        ("100/8/2", "6.25"),
+        ("0.1+0.2", "0.3"),
+        (".5*4", "2"),
+        ("-2^2", "-4"),
+        ("2^3^2", "512"),
+        ("2^-1", "0.5"),
+        ("3--2", "5"),
+        ("15% of 80", "12"),
+        ("50%", "0.5"),
+        ("3 x 4", "12"),
+        ("3×4÷2", "6"),
+        ("1,200,000+1", "1200001"),
+        ("0*-1", "0"),
+    ] {
+        assert_eq!(answer(typed), want, "{typed}");
+    }
+    let deep = format!("{}1+1{}", "(".repeat(90), ")".repeat(90));
+    let long = "1+".repeat(2000) + "1";
+    for typed in [
+        "",
+        "7",
+        "word",
+        "7-zip",
+        "c++",
+        "1/0",
+        "0/0",
+        "2+",
+        "(2+3",
+        "2+3)",
+        "2 3+1",
+        "9^9^9^9",
+        ".",
+        "1..2+1",
+        "×",
+        "%",
+        "os.exit()+1",
+        &deep,
+        &long,
+    ] {
+        assert_eq!(answer(typed), "", "{typed:.40}");
+    }
+    // A click on the answer puts it into the field, to go on with.
+    answer_taken(&mut d);
+}
+
+fn answer_taken(d: &mut Desk) {
+    d.my.insert("search".into(), Val::Text("6*7".into()));
+    d.call("reckon").unwrap();
+    d.call("take").unwrap();
+    assert_eq!((text(d, "search"), text(d, "answer")), ("42".into(), "".into()));
+}
+
+/// The calendar on this day, whose weekday is given.
+fn calendar(year: u16, month: u16, day: u16, weekday: u16) -> Desk {
+    let mut d = Desk::empty();
+    d.data.time = LocalTime { year, month, day, weekday, ..Default::default() };
+    d.start(include_str!("../../../skins/calendar/calendar.luau")).unwrap_or_else(|p| panic!("{p}"));
+    d
+}
+
+/// The name of the page, the figure in its first field, where its first day is, and where today is.
+fn page(d: &Desk) -> (String, String, usize, Option<usize>) {
+    let Some(Val::List(l)) = d.my.get("days") else { panic!() };
+    assert_eq!(l.len(), 42);
+    let on = |i: usize, k: &str| l[i][k] == Val::Flag(true);
+    let Val::Text(first) = &l[0]["text"] else { panic!() };
+    let begins = (0..42).find(|i| !on(*i, "other")).unwrap();
+    (text(d, "month"), first.clone(), begins, (0..42).find(|i| on(*i, "today")))
+}
+
+#[test]
+fn the_calendar_knows_its_months() {
+    // 28/12/2026 is a Monday, and 1 December was a Tuesday.
+    let mut d = calendar(2026, 12, 28, 1);
+    assert_eq!(page(&d), ("December 2026".into(), "30".into(), 1, Some(28)));
+    d.call("next").unwrap();
+    assert_eq!(page(&d), ("January 2027".into(), "28".into(), 4, None), "a Friday");
+    for _ in 0..13 {
+        d.call("next").unwrap();
+    }
+    assert_eq!(page(&d), ("February 2028".into(), "31".into(), 1, None), "a Tuesday");
+    d.call("next").unwrap();
+    assert_eq!(page(&d), ("March 2028".into(), "28".into(), 2, None), "after a leap day: a Wednesday");
+    d.call("today").unwrap();
+    d.call("back").unwrap();
+    assert_eq!(page(&d), ("November 2026".into(), "26".into(), 6, None), "a Sunday");
+    for _ in 0..11 {
+        d.call("back").unwrap();
+    }
+    assert_eq!(page(&d), ("December 2025".into(), "1".into(), 0, None), "a Monday");
+    // It has an end, and stays quick on the way there.
+    for _ in 0..1300 {
+        d.call("back").unwrap();
+    }
+    assert_eq!(page(&d).0, "January 1926");
+}
+
+#[test]
+fn the_island_shows_the_volume_only_when_it_changes() {
+    let mut d = Desk::empty();
+    d.data.controls.volume = Some(40);
+    d.start(include_str!("../../../skins/island/island.luau")).unwrap();
+    d.call("loud").unwrap();
+    assert_eq!(d.out.todo, vec![], "the first reading is no change");
+    d.data.controls.volume = Some(42);
+    d.call("loud").unwrap();
+    assert_eq!(d.out.todo.len(), 1);
+    // Changed again after a second: the first one no longer ends it.
+    d.now += std::time::Duration::from_millis(1000);
+    d.call("loud").unwrap();
+    assert!(d.wait(600).is_some() && d.out.todo.is_empty());
+    assert!(d.wait(1000).is_some() && d.out.todo.len() == 1);
+}

@@ -1,0 +1,198 @@
+# Calendar: the day and its month on the desktop, on clear glass. The arrows and the mouse wheel turn the pages.
+# Shows: a grid made of a list from a script, a border with two colours, and a panel below all windows.
+
+format = 2
+name = "Calendar"
+about = "The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel."
+
+[colors]
+paper = "#1b2430a6"
+raised = "#ffffff14"
+lit = "#ffffff2b"
+ink = "#ffffff"
+quiet = "#ffffffa6"
+faint = "#ffffff40"
+today = "#ff5f57"
+glint = "#ffffff8c"                         # the light on the upper edge
+shade = "#ffffff14"                         # and what is left of it below
+
+[springs]
+calm = { speed = 24, damping = 1 }
+turn = { speed = 20, damping = 0.8 }
+
+[my]
+days = []
+month = ""
+
+[panel.calendar]
+place = "free"
+x = 60
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+direction = "row"
+padding = [18, 20]
+gap = 22
+radius = 28
+background = "paper"
+backdrop = "blur"
+border = ["glint", "shade"]
+text_color = "ink"
+label = "Calendar"
+script = "calendar.luau"                    # beside this file
+content = ["now", "month"]
+on.scroll_up = "run back"
+on.scroll_down = "run next"
+on.change = { of = "day", do = "run today" }   # at midnight
+
+# Today. A click goes back to its month.
+
+[part.now]
+type = "column"
+width = 118
+gap = 0
+move = "calm"
+label = "{time:dddd d MMMM yyyy}"
+content = ["weekday", "number", "year"]
+on.click = "run today"
+when.pressed = { scale = 0.97 }
+
+[part.weekday]
+text = "{time:dddd}"
+width = "fill"
+text_align = "left"
+text_size = 14
+text_weight = 700
+color = "today"
+
+[part.number]
+text = "{day}"
+width = "fill"
+text_align = "left"
+text_size = 62
+text_weight = 300
+
+[part.year]
+text = "{time:MMMM yyyy}"
+width = "fill"
+text_align = "left"
+color = "quiet"
+
+# The month
+
+[part.month]
+type = "column"
+gap = 6
+content = ["head", "names", "days"]
+
+[part.head]
+type = "row"
+width = 210
+content = ["title", "back", "next"]
+
+[part.title]
+text = "{my.month}"
+width = "fill"
+padding = [0, 0, 0, 8]
+text_align = "left"
+text_weight = 600
+
+[part.back]
+type = "stack"
+width = 26
+height = 24
+radius = 12
+move = "calm"
+label = "The month before"
+content = ["back_sign"]
+on.click = "run back"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.back_sign]
+type = "icon"
+symbol = "E76B"
+size = 10
+
+[part.next]
+type = "stack"
+width = 26
+height = 24
+radius = 12
+move = "calm"
+label = "The month after"
+content = ["next_sign"]
+on.click = "run next"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.next_sign]
+type = "icon"
+symbol = "E76C"
+size = 10
+
+[part.names]
+type = "row"
+gap = 0
+content = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+
+# To begin the week on Sunday, put "su" first above and change FIRST in the script.
+[part.mo]
+text = "M"
+width = 30
+text_size = 11
+color = "quiet"
+[part.tu]
+text = "T"
+width = 30
+text_size = 11
+color = "quiet"
+[part.we]
+text = "W"
+width = 30
+text_size = 11
+color = "quiet"
+[part.th]
+text = "T"
+width = 30
+text_size = 11
+color = "quiet"
+[part.fr]
+text = "F"
+width = 30
+text_size = 11
+color = "quiet"
+[part.sa]
+text = "S"
+width = 30
+text_size = 11
+color = "quiet"
+[part.su]
+text = "S"
+width = 30
+text_size = 11
+color = "quiet"
+
+[part.days]
+type = "list"
+of = "my.days"
+each = "one"
+direction = "grid"
+columns = 7
+gap = 0
+
+[part.one]
+type = "stack"
+width = 30
+height = 24
+radius = 12
+move = "turn"
+content = ["figure"]
+when."item.today" = { background = "today" }
+
+[part.figure]
+text = "{item.text}"
+text_size = 12
+text_weight = 500
+when."item.other" = { color = "faint" }
+when."item.today" = { text_weight = 700 }

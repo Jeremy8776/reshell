@@ -1,0 +1,300 @@
+# Island: one pill at the top of the screen that grows into whatever is going on: a song, a notification, the volume.
+# Shows: a panel whose content changes with its states, a border with two colours, and a small script that waits.
+
+format = 2
+name = "Island"
+about = "A pill at the top of the screen that grows for a song, a notification or a change of the volume."
+
+# Reshell asks you once. It works without: then the buttons, the slider and the notifications stay away.
+# To do without notifications, take out the first line, [data.news], and what says "news" further down.
+[permissions]
+notifications = true
+control = ["media", "volume"]
+
+[data.song]
+from = "media"
+
+[data.news]
+from = "notifications"
+
+[colors]
+paper = "#0b0c10f5"
+raised = "#ffffff14"
+lit = "#ffffff2b"
+ink = "#f6f7fa"
+quiet = "#f6f7fa99"
+accent = "#8fd3ff"
+glint = "#ffffff80"                         # the light on the upper edge
+shade = "#ffffff12"                         # and what is left of it below
+
+[springs]
+grow = { speed = 17, damping = 0.66 }
+calm = { speed = 26, damping = 1 }
+arrive = { speed = 15, damping = 0.8 }
+
+# The pill. What it holds depends on what goes on. The last line that applies wins, so the volume comes before all others.
+
+[panel.island]
+place = "top"
+margin = 6
+direction = "stack"
+padding = [8, 16]
+radius = 18
+background = "paper"
+border = ["glint", "shade"]
+text_color = "ink"
+shadow = 0.5
+move = "grow"
+label = "Island"
+script = "island.luau"                      # beside this file
+content = ["idle"]
+on.change = { of = "volume", do = "run loud" }
+when."data.song.playing" = { content = ["now"], padding = [6, 14, 6, 7] }
+when.hover = { content = ["today"], padding = [14, 22], radius = 26 }
+when."hover and data.song.title" = { content = ["player"], padding = 14, radius = 30 }
+when."data.news.fresh" = { content = ["news"], padding = 10, radius = 26 }
+when.loud = { content = ["sound"], padding = [10, 18], radius = 20 }
+
+# Nothing going on: the time
+
+[part.idle]
+text = "{time:HH:mm}"
+text_size = 13
+text_weight = 600
+move = "arrive"
+when.new = { opacity = 0, scale = 0.7 }
+
+# The mouse is on it, and there is no song: the day as well
+
+[part.today]
+type = "column"
+gap = 2
+move = "arrive"
+content = ["big", "date"]
+when.new = { opacity = 0, scale = 0.8 }
+
+[part.big]
+text = "{time:HH:mm}"
+text_size = 34
+text_weight = 700
+
+[part.date]
+text = "{time:dddd d MMMM}"
+color = "quiet"
+
+# A song plays: its cover and its name
+
+[part.now]
+type = "row"
+gap = 9
+move = "arrive"
+label = "{data.song.title}, {data.song.artist}"
+content = ["small_cover", "name", "clock"]
+when.new = { opacity = 0, scale = 0.8 }
+
+[part.small_cover]
+type = "image"
+of = "data.song.cover"
+size = 24
+
+[part.name]
+text = "{data.song.title}"
+width = 150
+text_align = "left"
+text_weight = 600
+wrap = false
+
+[part.clock]
+text = "{time:HH:mm}"
+color = "quiet"
+
+# The mouse is on it while there is a song: the whole player
+
+[part.player]
+type = "row"
+gap = 14
+move = "arrive"
+content = ["cover", "words"]
+when.new = { opacity = 0, scale = 0.85 }
+
+[part.cover]
+type = "stack"
+width = 84
+height = 84
+radius = 16
+background = "raised"
+content = ["note", "picture"]
+
+[part.note]
+type = "icon"
+symbol = "E8D6"                             # stands there until there is a cover
+size = 26
+color = "quiet"
+
+[part.picture]
+type = "image"
+of = "data.song.cover"
+size = 84
+
+[part.words]
+type = "column"
+width = 230
+gap = 5
+content = ["title", "artist", "buttons"]
+
+[part.title]
+text = "{data.song.title}"
+width = "fill"
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.artist]
+text = "{data.song.artist}"
+width = "fill"
+text_align = "left"
+wrap = false
+color = "quiet"
+when."not data.song.artist" = { text = "{data.song.app}" }
+
+[part.buttons]
+type = "row"
+gap = 6
+content = ["back", "play", "next"]
+
+[part.back]
+type = "stack"
+width = 34
+height = 30
+radius = 15
+move = "calm"
+label = "Previous"
+content = ["back_sign"]
+on.click = "media previous"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.back_sign]
+type = "icon"
+symbol = "E892"
+size = 13
+
+[part.play]
+type = "stack"
+width = 44
+height = 30
+radius = 15
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "Play"
+content = ["play_sign"]
+on.click = "media play"                     # or pause
+when.hover = { background = "lit" }
+when."data.song.playing" = { label = "Pause" }
+when.pressed = { scale = 0.9 }
+
+[part.play_sign]
+type = "icon"
+symbol = "E768"
+size = 13
+when."data.song.playing" = { symbol = "E769" }
+
+[part.next]
+type = "stack"
+width = 34
+height = 30
+radius = 15
+move = "calm"
+label = "Next"
+content = ["next_sign"]
+on.click = "media next"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.next_sign]
+type = "icon"
+symbol = "E893"
+size = 13
+
+# A notification came: the newest one, for about six seconds
+
+[part.news]
+type = "list"
+of = "data.news"
+each = "one"
+most = 1
+direction = "column"
+
+[part.one]
+type = "row"
+width = 340
+padding = [4, 8, 4, 4]
+gap = 12
+radius = 16
+move = "arrive"
+label = "{item.app}: {item.title}"
+content = ["icon", "says"]
+on.click = "open item"                      # opens the program that sent it
+when.new = { opacity = 0, y = -14 }
+when.hover = { background = "raised" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 30
+
+[part.says]
+type = "column"
+width = "fill"
+gap = 1
+content = ["head", "more"]
+
+[part.head]
+text = "{item.title}"
+width = "fill"
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.more]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = false
+color = "quiet"
+
+# The volume changed: a slider, for a second and a half
+
+[part.sound]
+type = "row"
+gap = 12
+move = "arrive"
+content = ["sound_sign", "level", "number"]
+when.new = { opacity = 0, scale = 0.8 }
+
+[part.sound_sign]
+type = "icon"
+symbol = "E767"
+size = 16
+when."volume < 50" = { symbol = "E994" }
+when."volume < 20" = { symbol = "E993" }
+when."muted or volume == 0" = { symbol = "E74F" }
+
+[part.level]
+type = "slider"
+value = "volume"
+width = 170
+height = 6
+knob = 0
+fill = "accent"
+background = "raised"
+label = "Volume"
+
+[part.number]
+text = "{volume}"
+width = 26
+text_weight = 600
+text_align = "right"
+on.change = { of = "muted", do = "run loud" }
