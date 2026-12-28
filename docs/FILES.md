@@ -1,7 +1,7 @@
 # Files and menus: a design
 
-Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Not agreed with Jeremy yet.
-Only the first two stages are built, which change nothing. What skins can do with folders today is in [data sources](SOURCES.md#folder).
+Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Jeremy agreed to stage 3 on that day.
+The first three stages are built. Stages 4 and 5 wait for his answers below. What skins can do with folders today is in [data sources](SOURCES.md#folder) and [changing files](SKIN-SETTINGS.md#changing-files).
 
 ## The idea in five lines
 
@@ -16,8 +16,9 @@ Only the first two stages are built, which change nothing. What skins can do wit
 | There | Missing |
 |---|---|
 | A folder as a list, sorted and filtered, with icons, up to 2,000 entries, and several chosen at a time | |
-| Going into a folder and back out, never above the allowed one | Pasting a file |
-| Opening a file as Explorer does, showing it there and copying it, also from a menu | Renaming, moving, deleting |
+| Going into a folder and back out, never above the allowed one | |
+| Opening a file as Explorer does, showing it there and copying it, also from a menu | Entries of other programs in that menu |
+| Another name, cut and paste, a new folder, the Recycle Bin, and taking that back | Dragging files |
 | The `files` and `stack` skins | A skin with two folders side by side, and dragging between them |
 
 ## Stages
@@ -34,6 +35,9 @@ Each can be used by itself. The first two change nothing on the disk.
    can be chosen with Ctrl and Shift, then copied or shown together.
 3. **Changes, with undo.** Rename, move to the Recycle Bin, new folder, paste. A permission of its own, `change = ["Desktop"]`, asked for each folder. Orders work only
    in a click or a key of the person, never in a script or on a timer. The last change can be taken back.
+   **Built** on 28/12/2026, in the menu of the `files` skin and as buttons at its top: see [changing files](SKIN-SETTINGS.md#changing-files). Tried with the real mouse and keys on a folder made for the test:
+   the question for the folder, a new folder, another name, a name that is taken, another ending, two files into the Recycle Bin at once, a file in use, cut and paste into a folder, a copy in the same
+   folder, and files copied in Explorer whose name was taken here. Each change was taken back as well. The questions were in front. A No and a Yes in the control panel count at once.
 4. **Dragging.** Files between two panels of ours and between us and other programs, in both directions.
 5. **The desktop.** A skin with the files of the desktop, where Windows' own icons are hidden. Hiding them is a setting of Reshell and is given back like the taskbar.
 
@@ -45,17 +49,19 @@ Each can be used by itself. The first two change nothing on the disk.
 - **Files that are only online** are downloaded when they are copied or moved to another disk. That has to be said before it begins.
 - **Names change under our hands.** An order means the file that was clicked. If its name now belongs to another one, nothing happens.
 
-## Tests that must be there before stage 3
+## Tests that stage 3 had to have
 
-Only in folders made for the test: a name that is taken, a file in use, a file without the right to change it, a path that is too long, a stick that is pulled out, a file that is only online, and
+All are there, in `crates/files` and `crates/skin/tests/changes.rs`. A folder that is gone stands in for the stick, and a file of a sync service made for the test for one in OneDrive. Only in folders made for the test: a name that is taken, a file in use, a file without the right to change it, a path that is too long, a stick that is pulled out, a file that is only online, and
 an order from a script, which has to be refused.
+
+## Answered
+
+On 28/12/2026 Jeremy said yes to building stage 3 as it stands here: a skin may change files, with a permission of its own for each folder, and nothing is deleted for good, only put into the Recycle Bin.
 
 ## Questions for Jeremy
 
 | Question | Advice |
 |---|---|
-| May a skin change files at all, with a permission of its own for each folder? | Yes. Without it there is no file manager. |
-| Never delete for good, only into the Recycle Bin? | Yes. Explorer is still there for the rest. |
 | The entries of other programs, such as 7-Zip, in our menu? | Later, as "More..." in a process of its own. The first menus have only our own entries. |
 | Should our file manager open in place of Explorer, such as with Windows and E? | No, not in this step. It would change settings of Windows, and Explorer has to stay as the way out. |
 | Hide Windows' own icons on the desktop when a skin shows them? | Yes, as a setting that is off by default. |
