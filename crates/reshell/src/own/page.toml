@@ -81,8 +81,8 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["screen_part", "look_part", "asks_part", "keys_part", "file_part"]
-when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "look_part", "asks_part", "keys_part"] }
+content = ["screen_part", "look_part", "fill_part", "asks_part", "keys_part", "file_part"]
+when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "look_part", "fill_part", "asks_part", "keys_part"] }
 
 [part.rule]
 type = "shape"

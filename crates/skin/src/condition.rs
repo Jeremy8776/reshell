@@ -255,7 +255,7 @@ impl Parser<'_> {
         if let Ok(v) = Name::parse(&n) {
             return Ok(Cond::Value(v));
         }
-        if ["my.", "item.", "data."].iter().any(|p| n.starts_with(p)) {
+        if ["my.", "item.", "data.", "ask."].iter().any(|p| n.starts_with(p)) {
             return Err(Name::parse(&n).unwrap_err());
         }
         match n.split_once('.') {
@@ -286,7 +286,7 @@ mod tests {
         let data = Data { cpu: Some(85), ..Default::default() };
         let my = Record::from([("name".into(), Val::Text("Bo".into())), ("n".into(), Val::Num(2.0))]);
         let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
-        let scope = Scope { world: &world, my: &my, fed: &Fed::new(), item: None, more: 0 };
+        let scope = Scope { world: &world, my: &my, ask: &my, fed: &Fed::new(), item: None, more: 0 };
         let state = |of: Option<&str>, s: &str| matches!((of, s), (None, "hover") | (Some("today"), "open"));
         Cond::parse(s).unwrap_or_else(|e| panic!("{s}: {e}")).holds(&state, &scope)
     }

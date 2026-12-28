@@ -137,15 +137,19 @@ impl Desk {
             self.changed |= self.shown;
         }
     }
-    /// Whether to ask the person about its folders, notifications or windows without a click.
+    /// Whether to ask the person about its folders, notifications, web addresses or windows without a click. Not while
+    /// everything that it would read waits for something to be filled in: nobody knows yet whether it will ever be.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
-        self.leave.is_none() && !self.vain && (!asks.folders.is_empty() || asks.notifications || asks.windows)
+        let its = || self.live.skin().feeds.iter().filter(|f| f.from.private());
+        let reads = !asks.folders.is_empty() || asks.notifications || !asks.web.is_empty();
+        let reads = reads && (its().next().is_none() || its().any(|f| self.ready(f)));
+        self.leave.is_none() && !self.vain && (reads || asks.windows)
     }
 }
 
 impl App {
-    /// A skin that shows files or notifications, or arranges windows, asks for the leave of the person as soon as it is there. Everything else that it wants to
+    /// A skin that shows files, notifications or something from the web, or arranges windows, asks for the leave of the person as soon as it is there. Everything else that it wants to
     /// do waits for a click.
     pub fn ask_by_itself(&mut self) {
         // To arrange windows it needs no panel of its own.
@@ -280,6 +284,18 @@ mod tests {
         ] {
             forgets(src);
         }
+    }
+
+    #[test]
+    fn nobody_is_asked_about_a_source_that_is_not_filled_in() {
+        let web = "from='web'\naddress='https://a.example/{ask.town}'\npick={x='x'}";
+        let src = format!("[permissions]\nweb=['a.example']\n[ask.town]\n[data.d]\n{web}");
+        let skin = reshell_skin::parse(&src).unwrap_or_else(|e| panic!("{e}"));
+        let mut d = Desk::new(PathBuf::new(), skin.clone(), 1);
+        d.filled = crate::web::filled(&skin, &|_| None);
+        assert!(!d.asks_by_itself());
+        d.filled = crate::web::filled(&skin, &|_| Some("Bath".into()));
+        assert!(d.asks_by_itself());
     }
 
     fn forgets(src: &str) {

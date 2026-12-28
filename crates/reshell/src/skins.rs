@@ -71,12 +71,25 @@ impl App {
             self.desk.look_up_needs();
             if self.desk.shown {
                 self.start_skin();
+            } else {
+                self.fill_in();
             }
         }
     }
 
+    /// The person has filled something in for the skin at hand.
+    pub fn answers_changed(&mut self) {
+        if self.desk.shown {
+            self.start_skin();
+        } else {
+            self.fill_in();
+        }
+        self.news_for_panel = true;
+    }
+
     /// The skin at hand is new or another one: what still means something stays, and its scripts begin again.
     fn start_skin(&mut self) {
+        self.fill_in();
         let d = &mut self.desk;
         d.session.adopt(d.live.skin());
         d.session.start_over();
@@ -195,6 +208,10 @@ impl App {
     pub fn put_in_place(&mut self, copy: PathBuf) -> Result<(), String> {
         self.end_editor();
         self.kept.copy(&self.desk.file, &copy);
+        // Its folder is there already. Without the answers it is still a good copy.
+        if let Err(e) = self.answers.copy(&self.desk.file, &copy) {
+            menu::tell(self.control.0, &e);
+        }
         self.places_changed();
         let mut new = self.new_desk(copy, self.desk.on);
         new.number = self.desk.number;

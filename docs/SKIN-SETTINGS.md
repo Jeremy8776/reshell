@@ -27,6 +27,7 @@ What each one shows:
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
 | [island](../skins/island/skin.toml) | One pill whose content changes with what goes on: a song, a notification, the volume |
 | [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script |
+| [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
 | [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
@@ -94,7 +95,8 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -315,7 +317,7 @@ symbol 16.
 
 `file` is a .png or .jpg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
 
-`of = "data.song.cover"` shows the picture that a [source](#data-sources) gives, or `of = "item.cover"` in a list of one. A `file`
+`of = "data.song.cover"` shows the picture that a [source](#data-sources) gives, or `of = "item.cover"` in a list of one. So do the `pictures` of a source from the [web](#web-from--web). A `file`
 beside it stands in while there is none.
 
 ### Live picture of a window: `"window"`
@@ -478,6 +480,7 @@ An action is one of these. A list of them is done one after the other.
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. Only in `on.click` and `on.right_click`. |
+| `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
 | `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one and the five below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
 | `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
@@ -555,6 +558,7 @@ when."not wifi" = { opacity = 0.5 }
 | `{system.light}`, `{system.accent}` | Whether programs are light, and the accent colour, as chosen in Windows Settings under Colours. Such as `when."system.light" = { background = "white" }` and `border = "{system.accent}"` |
 | `{item.title}`, `{my.size}`, `{more}` | The entry of a list, a value of your own, entries that do not fit |
 | `{data.song.title}` | What a [source](#data-sources) says |
+| `{ask.town}` | What the person [filled in](#what-the-person-fills-in-ask). Empty until then |
 
 Time codes: `HH` `H` 24-hour, `hh` `h` 12-hour with `tt` for AM or PM, `mm` minutes, `ss` seconds,
 `dddd` Saturday, `ddd` Sat, `dd` `d` day, `MMMM` December, `MMM` Dec, `MM` `M` month, `yyyy` `yy` year.
@@ -609,6 +613,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "counter" | A performance counter of Windows: graphics card, disks, network traffic | `every` so many seconds, 1 to 3600. Default 2 |
 | "folder" | The names in a folder, never what is in the files | When it changes |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
+| "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -942,6 +947,102 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
 - For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
   until you switch them off in Windows.
 
+### Web: `from = "web"`
+
+This shows the temperature and the next days, from the free service Open-Meteo:
+
+```toml
+[permissions]
+web = ["api.open-meteo.com"]
+
+[ask.latitude]
+label = "Latitude"
+kind = "number"
+
+[ask.longitude]
+label = "Longitude"
+kind = "number"
+
+[data.weather]
+from = "web"
+address = "https://api.open-meteo.com/v1/forecast?latitude={ask.latitude}&longitude={ask.longitude}&current=temperature_2m&daily=temperature_2m_max&timezone=auto"
+every = 900
+pick = { temp = "current.temperature_2m" }
+rows = "daily"
+row = { day = "time", high = "temperature_2m_max" }
+
+[panel.weather]
+content = ["now", "days"]
+
+[part.now]
+text = "{data.weather.temp:0}°"
+
+[part.days]
+type = "list"
+of = "data.weather"
+each = "day"
+
+[part.day]
+text = "{item.day:ddd} {item.high:0}°"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `address` | What is asked, beginning with `https://`. Its host has to be in `web` under `permissions`. It can have `{ask.town}` in it, after the host. | required |
+| `every` | Seconds between two times. | 900 |
+| `pick` | Names of your own, and where each value is in the answer: `{data.weather.temp}`. | |
+| `rows` | Where a list is in the answer. | |
+| `row` | The same as `pick` for each entry of it: `{item.high}`. An `id` lets an entry glide when the order changes. | |
+| `pictures` | Those of these names that are the address of a picture, such as `["icon"]`. Show one with `type = "image"` and `of = "item.icon"`. | |
+| `link` | The name in `row` that is the address of a page. `"visit item"` opens it. | |
+| `header` | More that the server wants to be told, such as `{ Authorization = "Bearer {ask.key}" }`. At most 10. | |
+
+- **Where something is** in the answer is written from the outside in, with points: `current.temperature_2m`, or `items.0.name` for the first
+  of a list. `"."` is the answer or the entry itself. What is not there shows as a dash.
+- **`rows`** leads to a list. If it leads to a group of lists instead, as `daily` above does, entry 3 has the third of each.
+- **Reshell asks you first**, once for the skin, with the name of every host. Until you have said yes, the source stays `waiting`, and
+  nothing goes out. Another host is another question.
+- **Nothing else goes out.** An address and a header can only have fixed text and what you filled in. Anything else in them, such as `{cpu}` or a value
+  of a script, is a mistake with its line.
+- An answer that sends Reshell on to another host is followed only when that one is in `web` too. Headers never go along to another host.
+- Pictures come from hosts in `web` only, without the headers. A page opens only when it begins with `https://`.
+- Reshell sends no cookies and no Windows sign-in. It calls itself `Reshell`. The server sees your internet address, as with any page.
+- **This computer and devices at home** need their number and port, such as `web = ["localhost:8085"]` or `["192.168.1.5:80"]`, and may use `http://`.
+  A name on the internet that leads into the home network is refused.
+- Limits: 1 MB and 10 seconds for an answer, 500 entries, 5,000 characters for a text, 40 names in `pick` and in `row`, 100 pictures. After a failure
+  Reshell waits a minute, then twice as long each time, up to an hour, or as long as the server says.
+- When Windows is told to use a proxy, sources on the internet have `failed`. Reshell cannot go through one yet.
+- **`--check` and `--render` never go online.** For a picture, put an answer in `sample.json` beside the skin: a group with the name of each source, and
+  in it what the server would say. What is filled in goes under `ask`:
+
+```json
+{
+  "ask": { "latitude": 51.5, "longitude": -0.1 },
+  "weather": { "current": { "temperature_2m": 11.4 }, "daily": { "time": ["2026-12-28"], "temperature_2m_max": [12.1] } }
+}
+```
+
+## What the person fills in: `ask`
+
+A town, an address or a key does not belong in a skin that is passed on. Each `[ask.name]` is a line on the page of the skin in Reshell's control
+panel.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `label` | What the person reads, up to 60 characters. | the name |
+| `kind` | "text", "number", "choice", "folder" or "secret". | "text" |
+| `of` | Choice only: what there is to choose from, such as `["celsius", "fahrenheit"]`. 2 to 50. | |
+| `default` | Until somebody says otherwise. Not for a secret. | none |
+| `to` | Secret only: the one host that gets it. | required |
+
+- `{ask.town}` works wherever a value works, also in conditions such as `when.'ask.unit == "celsius"'`. No slider, field or script changes it.
+- The answers are not in the folder of the skin, so sharing the skin does not share them.
+- A source that needs an answer that is not there does not run. The control panel says what is missing.
+- A folder can stand in a source and in the permission: `folder = "{ask.place}"` and `folders = ["{ask.place}"]`. Reshell asks you about the
+  folder that you chose.
+- **A secret**, such as a key, works only in `address` and `header` of a source whose host is the one in `to`. No text, condition or script can have it. Reshell keeps it
+  encrypted for your Windows account, and never shows it again.
+
 ## The windows of your programs
 
 A skin can say where the windows of your programs go on a screen. There are two ways, one for each `[windows.name]`:
@@ -1042,6 +1143,6 @@ These names are the usual ones. Use them in your skin, and it fits every theme:
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Without your permission it cannot see
+It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see
 their names, rename or move them, put them into the Recycle Bin, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key or Alt+Tab to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

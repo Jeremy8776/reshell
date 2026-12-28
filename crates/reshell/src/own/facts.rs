@@ -38,6 +38,8 @@ pub struct Facts<'a> {
     pub about: &'a str,
     pub asks: &'a Asks,
     pub answer: Option<bool>,
+    /// What it wants the person to fill in.
+    pub fills: Vec<super::ask_facts::Field<'a>>,
     /// The folders in which it wants to change files, and what the person says to each.
     pub changes: &'a [(String, Option<bool>)],
     pub hidden: bool,
@@ -231,6 +233,9 @@ pub fn values(f: &Facts) -> Record {
         ("wants".into(), text(f.asks.lines().join("\n"))),
         ("answer".into(), text(answer)),
         ("changes".into(), Val::List(f.changes.iter().map(change).collect())),
+        ("has_fills".into(), Val::Flag(f.ever && !f.fills.is_empty())),
+        ("fills".into(), Val::List(super::ask_facts::fields(f))),
+        ("fill_note".into(), text(super::ask_facts::note(f))),
         ("allowed".into(), Val::Flag(f.answer == Some(true))),
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
@@ -270,6 +275,7 @@ pub mod tests {
         folders: vec![],
         notifications: false,
         windows: false,
+        web: vec![],
     };
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
@@ -292,6 +298,7 @@ pub mod tests {
             asks: &NOTHING,
             answer: None,
             changes: &[],
+            fills: vec![],
             hidden: false,
             icons_hidden: false,
             opens: true,

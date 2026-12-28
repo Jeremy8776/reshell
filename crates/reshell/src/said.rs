@@ -118,6 +118,10 @@ impl Said {
             ..Default::default()
         }
     }
+    /// The same answer, with pictures that have come since.
+    pub fn dress(&mut self, values: Record, list: Vec<Record>) {
+        (self.values, self.list, self.ready) = (values, list, None);
+    }
     /// The files in a folder have other pictures now.
     pub fn undress(&mut self) {
         self.ready = None;

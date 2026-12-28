@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 32] = [
+const ACTIONS: [&str; 33] = [
     "open",
     "close",
     "toggle",
@@ -45,6 +45,7 @@ const ACTIONS: [&str; 32] = [
     "pin",
     "enter",
     "reveal",
+    "visit",
     "copy",
     "rename",
     "recycle",
@@ -145,7 +146,7 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
         };
         match action(s, key, text, at, names) {
             Ok(Some(a)) => {
-                if changes_files(&a) && out.iter().any(|a| matches!(a, Action::Wait(_))) {
+                if by_sight(&a) && out.iter().any(|a| matches!(a, Action::Wait(_))) {
                     // What the person sees at the click can be something else later.
                     s.rd.report(at, format!("\"{text}\" cannot come after a wait"));
                 }
@@ -159,9 +160,10 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
     out
 }
 
-fn changes_files(a: &Action) -> bool {
+/// The person decides about the very thing that is on the screen.
+fn by_sight(a: &Action) -> bool {
     use Action::*;
-    matches!(a, RenameItem | RecycleItem | CutItem | Paste(_) | NewFolder(_) | UndoChange)
+    matches!(a, VisitItem | RenameItem | RecycleItem | CutItem | Paste(_) | NewFolder(_) | UndoChange)
 }
 
 /// Files are only changed by a click or a key. `enter`: also with Enter in a field.
@@ -198,6 +200,13 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if what == "copy" { Action::CopyItem } else { Action::RevealItem }
         }
+        "visit" if with == "item" => {
+            if key != "click" {
+                return Err("\"visit item\" only works in on.click".into());
+            }
+            Action::VisitItem
+        }
+        "visit" => return Err("visit is written as \"visit item\"".into()),
         "rename" | "recycle" | "cut" if with == "item" => {
             by_the_person(key, text, what == "rename")?;
             match what {

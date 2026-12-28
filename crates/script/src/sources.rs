@@ -12,14 +12,15 @@ fn kept(name: &str) -> String {
 
 pub fn prepare(lua: &Lua, skin: &Skin, feeds: &[String]) -> Result<()> {
     for feed in skin.feeds.iter().filter(|f| feeds.contains(&f.name)) {
-        let (name, known) = (feed.name.clone(), feed.from.values());
+        let (name, known) = (feed.name.clone(), feed.from.values().into_iter().map(String::from));
+        let known: Vec<String> = known.collect();
         let index = move |_: &Lua, (_, field): (Value, Value)| {
             // Past the end of the list, or something that is not there now.
             if field.is_number() || field.is_integer() {
                 return Ok(Value::Nil);
             }
             let field = text(&field, "The name of a value")?;
-            let all = || known.iter().chain(&STATES).copied();
+            let all = || known.iter().map(String::as_str).chain(STATES);
             if all().any(|k| k == field) {
                 return Ok(Value::Nil);
             }

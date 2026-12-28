@@ -99,6 +99,7 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
     folders: vec!["Desktop".into()],
     notifications: true,
     windows: true,
+    web: vec!["api.example.org".into()],
 });
 
 static CHANGES: LazyLock<Vec<(String, Option<bool>)>> =
@@ -126,6 +127,31 @@ fn skins(n: usize) -> Vec<super::shelf::Found> {
     (0..n).map(one).collect()
 }
 
+static FILLS: LazyLock<Vec<Ask>> = LazyLock::new(|| {
+    let kinds = [
+        AskKind::Text,
+        AskKind::Choice(vec!["celsius".into(), "fahrenheit".into()]),
+        AskKind::Folder,
+        AskKind::Secret { to: "api.example.org".into() },
+    ];
+    let one = |(i, kind)| Ask {
+        name: format!("a{i}"),
+        label: "What is asked here, in words that need all the room".into(),
+        kind,
+        default: String::new(),
+    };
+    kinds.into_iter().enumerate().map(one).collect()
+});
+
+/// All of them answered, or none.
+fn fills(said: bool) -> Vec<super::ask_facts::Field<'static>> {
+    let answer = said.then(|| r"D:\A folder\with a long name\and more in it".to_string());
+    FILLS
+        .iter()
+        .map(|ask| super::ask_facts::Field { ask, answer: answer.clone(), said, waits: !said })
+        .collect()
+}
+
 /// A skin that wants a lot.
 fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let about = "Something about it that is so long that it needs more than one line on the page.";
@@ -133,15 +159,28 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let row = Some((Edge::Bottom, 2));
     let changes = &*CHANGES;
     let themes = &*THEMES;
-    Facts { ever: true, changes, asks: &ASKS, about, row, moved: true, opener, themes, ..facts(skins, None) }
+    let fills = fills(true);
+    Facts {
+        ever: true,
+        changes,
+        asks: &ASKS,
+        about,
+        row,
+        moved: true,
+        opener,
+        themes,
+        fills,
+        ..facts(skins, None)
+    }
 }
 
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
-    let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy", "refuse", "allow"];
+    let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy"];
+    let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
-    let skin = skin.into_iter().chain(change).chain(change);
+    let skin = skin.into_iter().chain(fill).chain(["refuse", "allow"]).chain(change).chain(change);
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["theme"; 4]).chain(["choice"; 6]);
@@ -168,6 +207,9 @@ fn each_page_has_what_belongs_to_it() {
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops(), ["to_settings", "close", "screen_switch", "look", "copy", "edit", "folder"]);
+    // There is nothing to remove yet.
+    let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
+    assert_eq!(p.stops()[5..9], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);

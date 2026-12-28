@@ -55,7 +55,7 @@ pub fn write(file: &Path, was: &[u8], new: &[u8]) -> Result<(), Fault> {
 const MOST: usize = 99;
 const MOST_FILES: usize = 500;
 
-/// Copy the skin with its scripts and pictures to a new folder beside it. Returns the new skin file.
+/// Copy the skin with its scripts, pictures and `sample.json` to a new folder beside it. Returns the new skin file.
 pub fn copy(file: &Path) -> Result<PathBuf, String> {
     let fail = |e: std::io::Error| format!("The skin cannot be copied: {e}");
     let from = file.parent().ok_or("The skin has no folder")?;
@@ -78,7 +78,8 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
     let mut all = vec![file.to_path_buf()];
     for e in std::fs::read_dir(from).map_err(fail)?.flatten().take(MOST_FILES) {
         let kind = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
-        if matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg") && e.path().is_file() {
+        let sample = e.file_name() == crate::render::SAMPLE;
+        if (sample || matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg")) && e.path().is_file() {
             all.push(e.path());
         }
     }

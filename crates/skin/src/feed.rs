@@ -5,6 +5,7 @@
 use crate::entry::FileMark;
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
+use crate::web::Web;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -82,6 +83,8 @@ pub enum Origin {
     },
     /// The notifications of Windows.
     Notices,
+    /// JSON from one web address.
+    Web(Box<Web>),
 }
 
 /// The order of the files in a folder.
@@ -118,35 +121,46 @@ impl Join {
 
 impl Origin {
     /// Names of what it says, without the states.
-    pub fn values(&self) -> &'static [&'static str] {
+    pub fn values(&self) -> Vec<&str> {
         match self {
-            Origin::Media => &MEDIA_FIELDS,
-            Origin::Folder { .. } => &FOLDER_VALUES,
-            Origin::Notices => &NOTICE_VALUES,
-            _ if self.lists() => &[],
-            _ => &["value"],
+            Origin::Media => MEDIA_FIELDS.to_vec(),
+            Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
+            Origin::Notices => NOTICE_VALUES.to_vec(),
+            Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
+            Origin::Counter { .. } if self.lists() => vec![],
+            Origin::Counter { .. } => vec!["value"],
         }
     }
     /// What each of its entries knows. Empty when it is no list.
-    pub fn fields(&self) -> &'static [&'static str] {
+    pub fn fields(&self) -> Vec<&str> {
         match self {
-            Origin::Media => &MEDIA_FIELDS,
-            Origin::Folder { .. } => &FILE_FIELDS,
-            Origin::Notices => &NOTICE_FIELDS,
-            _ if self.lists() => &["name", "value"],
-            _ => &[],
+            Origin::Media => MEDIA_FIELDS.to_vec(),
+            Origin::Folder { .. } => FILE_FIELDS.to_vec(),
+            Origin::Notices => NOTICE_FIELDS.to_vec(),
+            Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
+            Origin::Counter { .. } if self.lists() => vec!["name", "value"],
+            Origin::Counter { .. } => vec![],
+        }
+    }
+    /// Those of both that are pictures.
+    pub fn pictures(&self) -> Vec<&str> {
+        match self {
+            Origin::Media => vec!["cover"],
+            Origin::Web(w) => w.pictures.iter().map(String::as_str).collect(),
+            _ => vec![],
         }
     }
     /// Whether a list can show it.
     pub fn lists(&self) -> bool {
         match self {
             Origin::Media | Origin::Folder { .. } | Origin::Notices => true,
+            Origin::Web(w) => w.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
     }
     /// Whether nothing of it may be read for a skin before the person has said yes.
     pub fn private(&self) -> bool {
-        matches!(self, Origin::Folder { .. } | Origin::Notices)
+        matches!(self, Origin::Folder { .. } | Origin::Notices | Origin::Web(_))
     }
 }
 

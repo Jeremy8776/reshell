@@ -8,6 +8,7 @@
 //! [`Stage::build`] -> [`Scene`]. What the person does goes into the session, and a new scene follows.
 
 mod about;
+mod ask;
 mod build;
 mod carry;
 mod change;
@@ -35,6 +36,7 @@ mod read_on;
 mod read_part;
 mod read_props;
 mod read_tiles;
+mod read_web;
 mod reader;
 mod scene;
 mod screens;
@@ -49,8 +51,10 @@ mod time;
 pub mod track;
 mod tree;
 mod value;
+mod web;
 pub mod write;
 
+pub use ask::{Ask, AskKind};
 pub use build::{Area, PAPER, Stage};
 pub use carry::{Landing, Lift};
 pub use change::FileChange;
@@ -75,6 +79,8 @@ pub use theme::{Colors, Theme};
 pub use tiles::*;
 pub use time::{ClockStep, LocalTime, until_next};
 pub use value::*;
+pub use web::{Filling, Path, Request, Web};
 
+pub use reshell_address::{Host, Url};
 pub use smooth_motion::Spring;
 pub use smooth_shapes::{Rect, color::Color, rect};

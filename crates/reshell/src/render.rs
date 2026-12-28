@@ -1,7 +1,7 @@
 //! `--render`: a picture of a skin without showing it, such as for a list of skins or to compare two versions.
 //!
 //! Everything in it is made up: the time, the windows, the programs and the readings. So the same skin always gives
-//! the same picture, and nothing of the person's own gets into it.
+//! the same picture, and nothing of the person's own gets into it. A skin says in `sample.json` what its web sources say.
 use crate::draw::Images;
 use crate::paint::{Fonts, painter};
 use crate::{flat, scripts, watch};
@@ -13,6 +13,8 @@ use windows::Win32::Graphics::Imaging::IWICBitmap;
 #[cfg(test)]
 mod film;
 mod made_up;
+mod sample;
+pub use sample::NAME as SAMPLE;
 
 /// In pixels. Most screens have this shape, and at this size a skin is easy to compare with what it says.
 const SCREEN: (f32, f32) = (1920.0, 1080.0);
@@ -142,6 +144,9 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> R
     if let Some(p) = live.problems() {
         return Err(wrong(p));
     }
+    let (given, note) = sample::read(live.skin(), file.parent().unwrap_or(Path::new("")))?;
+    note.iter().for_each(|n| println!("{n}"));
+    live.set_answers(given.ask.clone());
     let mut skin = live.skin().clone();
     if open {
         skin.panels.iter_mut().for_each(|p| p.open = true);
@@ -149,7 +154,7 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> R
     let sample = Sample::new();
     let world = sample.world();
     let session =
-        scripts::run_once(&skin, live.scripts(), &world, made_up::answers(&skin)).map_err(|p| wrong(&p))?;
+        scripts::run_once(&skin, live.scripts(), &world, given.ask, given.fed).map_err(|p| wrong(&p))?;
     let fonts = Fonts(gfx);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
     let mut scenes: Vec<Scene> = vec![];

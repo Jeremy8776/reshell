@@ -3,7 +3,7 @@
 //! The rule is taken from Rust UI Live (MIT, also Jeremy's; see docs/DECISIONS.md): a new version either
 //! passes completely and replaces the old one, or changes nothing except the reported problem.
 use crate::theme::Colors;
-use crate::{Problem, Problems, Skin, parse_under};
+use crate::{Problem, Problems, Record, Skin, parse_under};
 use std::collections::BTreeMap;
 
 /// More than any sensible file of a skin needs. Readers must stop here instead of loading a huge file.
@@ -49,6 +49,8 @@ pub struct LiveSkin {
     good: Option<String>,
     /// The colours of a theme that lie over those of the skin.
     theme: Colors,
+    /// What the person has filled in.
+    answers: Record,
 }
 
 /// Looks for mistakes in a script, from its name and text.
@@ -65,6 +67,7 @@ impl LiveSkin {
             last: None,
             good: None,
             theme: Colors::new(),
+            answers: Record::new(),
         }
     }
     pub fn skin(&self) -> &Skin {
@@ -84,18 +87,38 @@ impl LiveSkin {
             return false;
         }
         self.theme = theme.clone();
-        // A theme cannot make a good skin a bad one. The fallback has no text, and keeps its colours.
-        let Some(skin) = self.good.as_ref().and_then(|t| parse_under(t, theme).ok()) else { return false };
+        self.read_again()
+    }
+
+    /// Put in what the person has filled in: a folder among it becomes one of the skin. True: the skin differs now.
+    pub fn set_answers(&mut self, answers: Record) -> bool {
+        if self.answers == answers {
+            return false;
+        }
+        self.answers = answers;
+        self.read_again()
+    }
+
+    /// From the same text. Neither a theme nor an answer can make a good skin a bad one. The fallback has no text, and
+    /// stays as it is.
+    fn read_again(&mut self) -> bool {
+        let Some(skin) = self.good.as_ref().and_then(|t| self.read(t).ok()) else { return false };
         let new = skin != self.skin;
         self.skin = skin;
         new
+    }
+
+    fn read(&self, text: &str) -> Result<Skin, Problems> {
+        let mut skin = parse_under(text, &self.theme)?;
+        skin.put_folders(&self.answers);
+        Ok(skin)
     }
 
     /// Use this text in place of the skin file, with the scripts and pictures as they are. When it is wrong,
     /// nothing changes at all, not even what is reported.
     pub fn offer_text(&mut self, text: Vec<u8>, check: Check) -> Result<Change, Problems> {
         let read = Files { skin: Ok(text), ..self.last.clone().unwrap_or(Files::only(Ok(vec![]))) };
-        let skin = parse_under(&self::text(&read.skin)?, &self.theme)?;
+        let skin = self.read(&self::text(&read.skin)?)?;
         scripts(&skin, &read, check)?;
         Ok(self.offer(read, check))
     }
@@ -105,7 +128,7 @@ impl LiveSkin {
             return Change::Nothing;
         }
         let result = text(&read.skin).and_then(|text| {
-            let skin = parse_under(&text, &self.theme)?;
+            let skin = self.read(&text)?;
             let scripts = scripts(&skin, &read, check)?;
             Ok((text, skin, scripts))
         });

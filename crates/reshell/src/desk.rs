@@ -70,6 +70,8 @@ pub struct Desk {
     pub watched: Needs,
     /// The sources of its skin that open panels show.
     pub feeding: Vec<crate::sources::Shows>,
+    /// What the sources ask with the answers of the person.
+    pub filled: crate::web::Filled,
     /// An open panel wants to hear about clicks beside it.
     pub listens: bool,
     /// Its bars, in the size they have at rest, and whether that is still right.
@@ -116,6 +118,7 @@ impl Desk {
             needs: Needs::default(),
             watched: Needs::default(),
             feeding: vec![],
+            filled: Default::default(),
             listens: false,
             rows: vec![],
             measured: false,

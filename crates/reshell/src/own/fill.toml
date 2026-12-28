@@ -1,0 +1,146 @@
+
+# ---- What the person fills in for the chosen skin, a part of its page. This file goes on where asks.toml ends. ----
+
+[part.fill_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.has_fills" = { content = ["rule", "fill_row"] }
+
+[part.fill_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["fill_label", "fill_side"]
+
+[part.fill_label]
+text = "Fill in"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.fill_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 12
+content = ["fills", "fill_note"]
+
+[part.fill_note]
+text = "{my.fill_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.fills]
+type = "list"
+of = "my.fills"
+each = "fill"
+direction = "column"
+width = "fill"
+gap = 12
+
+[part.fill]
+type = "column"
+width = "fill"
+gap = 5
+content = ["fill_name", "fill_line"]
+when."item.says" = { content = ["fill_name", "fill_line", "fill_says"] }
+
+[part.fill_name]
+text = "{item.label}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.fill_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.fill_line]
+type = "row"
+align = "left"
+gap = 8
+content = ["fill_field"]
+when."item.choice" = { content = ["fill_next"] }
+when."item.folder" = { content = ["fill_folder"] }
+when."item.folder and item.said" = { content = ["fill_place", "fill_folder", "fill_remove"] }
+when."item.secret" = { content = ["fill_paste"] }
+when."item.secret and item.said" = { content = ["fill_paste", "fill_remove"] }
+
+[part.fill_field]
+type = "field"
+value = "item.shown"
+placeholder = "not set"
+label = "{item.label}"
+width = 260
+padding = [7, 10]
+radius = 9
+background = "raised"
+border = "none"
+when.focus = { border = "accent" }
+
+[part.fill_place]
+text = "{item.shown}"
+width = 200
+text_align = "left"
+
+[part.fill_next]
+text = "{item.shown}"
+label = "{item.label}: {item.shown}. Change it to the next one"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run fill_next"
+when."not item.shown" = { text = "Choose..." }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.fill_folder]
+text = "Choose..."
+label = "Choose the folder for {item.label}"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run fill_folder"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.fill_paste]
+text = "Paste"
+label = "Paste {item.label}"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run fill_paste"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.fill_remove]
+text = "Remove"
+label = "Remove {item.label}"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run fill_remove"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

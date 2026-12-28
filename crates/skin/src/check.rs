@@ -22,6 +22,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         places(rd, skin, seen);
     }
     read_feed::check(rd, src, skin, seen);
+    crate::ask::check(rd, src, skin, &seen.ask);
     read_tiles::check(rd, skin, &seen.windows);
     states(rd, skin, seen);
     values(rd, src, skin, seen);
@@ -249,7 +250,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !programs(skin)));
     }
     let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
-    let all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).copied().collect();
+    let all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();
     fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     if windows(skin) || fields.is_empty() {
         fields.extend(APP_FIELDS);
@@ -353,9 +354,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::PressItem(_) if !skin.asks.tray => {
                 rd.report(*at, "\"press item\" needs permission: add tray = true under [permissions]");
             }
-            Action::OpenItem | Action::EnterItem | Action::RevealItem | Action::CopyItem | Action::Up(_) => {
-                read_feed::entry_action(rd, skin, *at, a)
-            }
+            Action::OpenItem
+            | Action::EnterItem
+            | Action::RevealItem
+            | Action::CopyItem
+            | Action::VisitItem
+            | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
             Action::RenameItem
             | Action::RecycleItem
             | Action::CutItem

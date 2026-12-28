@@ -54,6 +54,14 @@ impl Template {
         Ok(Template(out))
     }
 
+    /// Its texts, and its values with whether they are shown as they are.
+    pub(crate) fn pieces(&self) -> impl Iterator<Item = Result<&str, (&Name, bool)>> {
+        self.0.iter().map(|p| match p {
+            Piece::Text(t) => Ok(t.as_str()),
+            Piece::Value(n, how) => Err((n, how.is_none())),
+        })
+    }
+
     /// The name, when the text is nothing but one value as it is.
     pub fn only(&self) -> Option<&Name> {
         match &self.0[..] {
@@ -97,6 +105,7 @@ mod tests {
         Template::parse(s).unwrap().show(&Scope {
             world: &world,
             my: &my,
+            ask: &my,
             fed: &Fed::new(),
             item: None,
             more: 2,

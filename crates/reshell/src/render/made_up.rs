@@ -1,7 +1,9 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
 //! person listens to, keeps or is told never gets into one.
-use reshell_skin::{Answer, Fed, FileMark, FileSort, Origin, Record, Skin, Val};
-use std::rc::Rc;
+use reshell_skin::{Answer, FileMark, FileSort, Origin, Record, Val};
+
+/// The pictures from the web. This and the number of the letter that stands for one.
+pub const WEB: u64 = 1000;
 
 /// The numbers of the covers. A picture shows the first letter of the song in their place.
 pub const COVERS: u64 = 300;
@@ -83,6 +85,7 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
 /// What stands in place of a picture.
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
+        WEB.. => return char::from_u32((id - WEB) as u32),
         NOTICES.. => SAID.get((id - NOTICES) as usize).map(|n| n.0),
         FILES.. => NAMES.get((id - FILES) as usize).map(|f| f.0),
         COVERS.. => SONGS.get((id - COVERS) as usize).map(|s| s.1),
@@ -107,9 +110,11 @@ fn song(i: usize) -> Record {
     ])
 }
 
-fn answer(from: &Origin) -> Answer {
+/// What a source says. One of the web says nothing by itself, because only its skin knows what it is about.
+pub fn answer(from: &Origin) -> Answer {
     let (mut values, mut list, mut marks) = (Record::new(), vec![], vec![]);
     match from {
+        Origin::Web(_) => return Answer::default(),
         Origin::Media => {
             values = song(0);
             values.remove("id");
@@ -149,10 +154,6 @@ fn answer(from: &Origin) -> Answer {
     Answer { values, list, files: marks, known: true, ..Default::default() }
 }
 
-pub fn answers(skin: &Skin) -> Fed {
-    skin.feeds.iter().map(|f| (f.name.clone(), Rc::new(answer(&f.from)))).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,7 +166,8 @@ mod tests {
              [data.e]\nfrom='notifications'\n[permissions]\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
-        let made = answers(&skin);
+        let made: std::collections::BTreeMap<_, _> =
+            skin.feeds.iter().map(|f| (f.name.clone(), answer(&f.from))).collect();
         for f in &skin.feeds {
             let a = &made[&f.name];
             assert!(f.from.values().iter().all(|v| a.values.contains_key(*v)), "{}", f.name);

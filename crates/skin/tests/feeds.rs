@@ -139,7 +139,7 @@ fn what_a_source_gives_cannot_be_changed_by_hand() {
 fn mistakes_about_sources_are_explained() {
     for (src, what) in [
         ("[data.a]\n", "needs from"),
-        ("[data.a]\nfrom='web'\n", "\"counter\" or \"media\""),
+        ("[data.a]\nfrom='wire'\n", "\"counter\" or \"media\""),
         ("[data.a]\nfrom='counter'\n", "needs its name"),
         ("[data.a]\nfrom='counter'\ncounter='cpu'\n", "not a counter"),
         ("[data.a]\nfrom='media'\nevery=3\n", "no setting \"every\""),

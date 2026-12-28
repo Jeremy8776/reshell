@@ -73,6 +73,8 @@ pub enum Effect {
     OpenSender(u64),
     /// Take these notifications out of Windows' notification centre.
     Dismiss(Vec<u64>),
+    /// This page, in the browser.
+    Visit(String),
     WindowsStart,
     ShowDesktop,
     NextLanguage,
@@ -98,6 +100,8 @@ pub struct Session {
     pub home: BTreeMap<String, (isize, (f32, f32))>,
     states: BTreeSet<(String, String)>,
     pub my: Record,
+    /// What the person has filled in for the skin. No secrets. Nothing in here changes it.
+    pub ask: Record,
     /// What the sources said last. A panel that has gone into a folder shows something else: see `fed_of`.
     pub fed: Fed,
     /// Those panels, by name.
@@ -172,6 +176,7 @@ impl Session {
         Session {
             open,
             my,
+            ask: self.ask.clone(),
             fed: self.fed.clone(),
             rooms: self.rooms.clone(),
             about: self.about.clone(),
@@ -358,6 +363,7 @@ impl Session {
                 Action::EnterItem => self.use_file(skin, &who, true),
                 Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
                 Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
+                Action::VisitItem => self.visit(skin, &who.key),
                 Action::RenameItem => self.rename(skin, &who),
                 Action::RecycleItem => self.change_files(skin, &who, FileChange::Recycle),
                 Action::CutItem => self.change_files(skin, &who, FileChange::Cut),

@@ -1,5 +1,6 @@
 //! What a valid skin is. Every value here has passed validation, so the rest of the program never has to
 //! ask whether a number makes sense or a name exists. Sizes are device-independent pixels.
+use crate::ask::Ask;
 use crate::condition::Cond;
 use crate::control::{Asks, Order};
 use crate::feed::Feed;
@@ -21,6 +22,8 @@ pub struct Skin {
     pub load_every: f32,
     /// Where else it gets values from.
     pub feeds: Vec<Feed>,
+    /// What it wants the person to fill in.
+    pub ask: Vec<Ask>,
     pub colors: BTreeMap<String, Color>,
     pub panels: Vec<Panel>,
     pub parts: Vec<Part>,
@@ -293,6 +296,8 @@ pub enum Action {
     RevealItem,
     /// Put it on the clipboard, as Explorer does.
     CopyItem,
+    /// Open the page of the list entry in the browser.
+    VisitItem,
     /// Give the file of this panel the name that was typed in it. See `change.rs` for this one and the next five.
     RenameItem,
     /// Put it into the Recycle Bin.

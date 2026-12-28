@@ -1,6 +1,7 @@
 //! Holds the state and decides what an event means for it. After each round of events the panels are
 //! brought up to date in `show`, if anything they depend on has changed.
 use crate::alt_tab::{self, AltTab};
+use crate::answers::Answers;
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
@@ -89,6 +90,8 @@ pub struct App {
     pub uses: u64,
     /// Where the person has dragged panels to.
     pub kept: Places,
+    /// What the person has filled in for the skins.
+    pub answers: Answers,
     /// Panels on the desktop have to be put in order, one above the other.
     pub pile: bool,
     pub desktop: Desktop,
@@ -167,6 +170,7 @@ impl App {
             risen: false,
             uses: 0,
             kept: Places::read(&crate::home::folder()),
+            answers: Answers::read(&crate::home::folder()),
             pile: false,
             desktop: Desktop::default(),
             fallback,

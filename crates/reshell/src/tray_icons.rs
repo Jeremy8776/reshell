@@ -65,6 +65,7 @@ mod tests {
     use crate::files::{FILE, is_file};
     use crate::programs::{is_program, is_window};
     use crate::said::{COVER, is_cover};
+    use crate::web::is_from_web;
 
     #[test]
     fn numbers_tell_what_they_are_of() {
@@ -80,6 +81,10 @@ mod tests {
         ] {
             let is = [is_window(id), is_tray(id), is_program(id), is_cover(id), is_file(id)];
             assert_eq!(is, all, "{id:x}");
+            assert!(!is_from_web(id));
         }
+        let web = 1 << 59 | 5;
+        assert!(is_from_web(web));
+        assert!(![is_window, is_tray, is_program, is_cover, is_file].iter().any(|is| is(web)));
     }
 }

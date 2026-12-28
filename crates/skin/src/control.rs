@@ -4,6 +4,7 @@
 use crate::feed::FOLDERS;
 use crate::skin::Switch;
 use crate::value::Name;
+use reshell_address::Host;
 
 /// What the person is asked about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -61,6 +62,8 @@ pub struct Asks {
     pub tray: bool,
     /// The folders whose names it shows, as the skin writes them.
     pub folders: Vec<String>,
+    /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it.
+    pub web: Vec<String>,
     /// The notifications of Windows, with all they say.
     pub notifications: bool,
     /// The windows of all programs, which it moves and gives another size.
@@ -69,7 +72,25 @@ pub struct Asks {
 
 /// How a folder is called when the person is asked about it.
 pub fn whose(folder: &str) -> String {
-    if FOLDERS.contains(&folder) { format!("your folder {folder}") } else { folder.into() }
+    match folder {
+        f if FOLDERS.contains(&f) => format!("your folder {folder}"),
+        // Nobody is asked about this one before it has been chosen.
+        f if crate::ask::placeholder(f).is_some() => "the folder that you choose for it".into(),
+        f => f.into(),
+    }
+}
+
+/// The line about one host.
+fn online(host: &str) -> String {
+    match Host::parse(host) {
+        Ok(h) if h.this_computer() => {
+            format!("get data from a program on this computer, at port {}", h.port())
+        }
+        Ok(h) if h.home() => {
+            format!("get data from the device {} in your home network, at port {}", h.name(), h.port())
+        }
+        _ => format!("get data from {host}, which will see your internet address"),
+    }
 }
 
 impl Asks {
@@ -105,6 +126,7 @@ impl Asks {
             .chain(windows)
             .chain(controls)
             .chain(folders)
+            .chain(self.web.iter().map(|h| online(h)))
             .chain(self.programs.iter().map(|p| format!("start {p}")))
             .collect()
     }

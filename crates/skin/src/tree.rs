@@ -109,7 +109,14 @@ impl<'a> Builder<'a> {
     }
 
     fn scope(&self, item: Option<Entry<'a>>) -> Scope<'a> {
-        Scope { world: self.world, my: &self.session.my, fed: self.fed(), item, more: 0 }
+        Scope {
+            world: self.world,
+            my: &self.session.my,
+            ask: &self.session.ask,
+            fed: self.fed(),
+            item,
+            more: 0,
+        }
     }
 
     fn panel_state(&self, panel: usize, state: &str) -> bool {

@@ -17,7 +17,7 @@ pub enum Val {
     Num(f64),
     Text(String),
     List(Vec<Record>),
-    /// The cover of a song: its number among the pictures that the program keeps, and which version of it.
+    /// The cover of a song or a picture from the web: its number among the pictures that the program keeps, and which version of it.
     Picture(u64, u32),
 }
 
@@ -151,6 +151,8 @@ impl Needs {
 pub struct Scope<'a> {
     pub world: &'a World<'a>,
     pub my: &'a Record,
+    /// What the person has filled in for the skin. No secrets.
+    pub ask: &'a Record,
     /// What the sources of the skin said.
     pub fed: &'a Fed,
     pub item: Option<Entry<'a>>,
@@ -186,6 +188,8 @@ pub enum Name {
     Time(TimeFormat),
     Item(String),
     My(String),
+    /// What the person has filled in.
+    Ask(String),
     /// A source of the skin, and something that it says.
     Data(String, String),
     More,
@@ -195,7 +199,7 @@ pub enum Name {
 pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, brightness, \
                          network, network.kind, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
                          hour, minute, weekday, day, month, time:HH:mm, item. and a name in a list, my. and a name of your own, \
-                         or data. with a source and what it says, such as data.song.title";
+                         ask. and what the person fills in, or data. with a source and what it says, such as data.song.title";
 
 impl Name {
     pub fn parse(s: &str) -> Result<Name, String> {
@@ -238,6 +242,7 @@ impl Name {
                     ));
                 }
             },
+            _ if s.starts_with("ask.") => Name::Ask(own(&s[4..])?),
             _ => match (s.strip_prefix("time:"), s.strip_prefix("item."), s.strip_prefix("my.")) {
                 (Some(f), ..) => Name::Time(TimeFormat::parse(f)?),
                 (_, Some(n), _) => Name::Item(own(n)?),
@@ -309,6 +314,7 @@ impl Name {
             }
             Name::Item(n) => s.item.map_or(Val::Nothing, |i| i.get(n)),
             Name::My(n) => s.my.get(n).cloned().unwrap_or_default(),
+            Name::Ask(n) => s.ask.get(n).cloned().unwrap_or_default(),
             Name::Data(source, field) => feed::get(s.fed, source, field),
             Name::More => Val::Num(s.more as f64),
         }
@@ -319,7 +325,7 @@ impl Name {
     pub fn share(&self, s: &Scope) -> f32 {
         let v = self.get(s).number().unwrap_or(0.0) as f32;
         match self {
-            Name::My(_) | Name::Item(_) => v,
+            Name::My(_) | Name::Item(_) | Name::Ask(_) => v,
             // Whole per cent, as with the other readings: a bar need not move for less.
             Name::Data(..) => v.round() / 100.0,
             _ => v / 100.0,
@@ -332,7 +338,7 @@ impl Name {
         match (self, self.get(s)) {
             (Name::MemoryUsed | Name::MemoryFree | Name::MemoryTotal, Val::Num(n)) => format!("{n:.1}"),
             // Text that nobody has given yet is empty; a reading that is not there yet is a dash.
-            (Name::My(_) | Name::Item(_), Val::Nothing) => String::new(),
+            (Name::My(_) | Name::Item(_) | Name::Ask(_), Val::Nothing) => String::new(),
             (_, v) => v.show(),
         }
     }

@@ -4,6 +4,7 @@
 //! Windows. It leaves the taskbar alone unless it is told to hide it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod act;
 mod alt_tab;
+mod answers;
 mod app;
 mod apps;
 mod args;
@@ -66,6 +67,7 @@ mod uia;
 mod view;
 mod wallpaper;
 mod watch;
+mod web;
 mod window;
 mod winkey;
 

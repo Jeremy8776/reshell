@@ -88,6 +88,7 @@ impl App {
                     Effect::WindowsStart => self.windows_start(),
                     Effect::ShowDesktop => crate::desktop::toggle(),
                     Effect::NextLanguage => self.next_language(),
+                    Effect::Visit(address) => self.visit(&address),
                     Effect::Start(program) => self.start(&program),
                     Effect::Control(order) => self.control(order),
                     // The control panel has no script. The program itself answers.
@@ -203,7 +204,14 @@ impl App {
                     let item = app.map(|app| Entry::App { app, active: world.active == Some(app.id) });
                     let session = &self.desk.session;
                     let fed = session.fed_of(&skin.panels[s.panel].name);
-                    let is = name.get(&Scope { world: &world, my: &session.my, fed, item, more: 0 });
+                    let is = name.get(&Scope {
+                        world: &world,
+                        my: &session.my,
+                        ask: &session.ask,
+                        fed,
+                        item,
+                        more: 0,
+                    });
                     if self.desk.clock.values.get(&n.key).is_some_and(|was| *was != is) {
                         let who = Who {
                             panel: s.panel,

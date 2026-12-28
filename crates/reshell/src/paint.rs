@@ -80,6 +80,9 @@ pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
     }
 }
 
+/// Of a picture that somebody else made.
+const MOST_IN_ALL: u64 = 64 << 20;
+
 /// The same for a picture that is not in a file, with at most so many pixels in a row.
 pub fn picture_in(bytes: &[u8], most: u32) -> Option<Image> {
     unsafe {
@@ -88,6 +91,12 @@ pub fn picture_in(bytes: &[u8], most: u32) -> Option<Image> {
         let stream = SHCreateMemStream(Some(bytes))?;
         let from =
             wic.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
+        // A small file can stand for a picture that takes minutes.
+        let (mut w, mut h) = (0, 0);
+        from.GetFrame(0).ok()?.GetSize(&mut w, &mut h).ok()?;
+        if w as u64 * h as u64 > MOST_IN_ALL {
+            return None;
+        }
         decoded(&wic, &from, most).map(|(w, h, bgra)| Image { w, h, bgra })
     }
 }

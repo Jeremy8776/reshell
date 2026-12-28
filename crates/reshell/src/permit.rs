@@ -1,4 +1,4 @@
-//! What a skin may do outside its own panels: start programs, show the names of files and notifications, move windows, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files and notifications, move windows, go to web addresses, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::home;
 use crate::question;
@@ -252,6 +252,7 @@ fn parse(text: &str) -> (Kept, bool) {
             folders: t.get("folders").map_or(Some(vec![]), |f| texts(f.get_ref()))?,
             notifications: t.get("notifications").map_or(Some(false), |n| n.get_ref().as_bool())?,
             windows: t.get("windows").map_or(Some(false), |w| w.get_ref().as_bool())?,
+            web: t.get("web").map_or(Some(vec![]), |w| texts(w.get_ref()))?,
         };
         Some(Answer {
             folder: t.get("folder")?.get_ref().as_str()?.into(),
@@ -288,9 +289,10 @@ fn write(place: &Path, all: &Kept) -> Result<(), String> {
     for a in &all.skins {
         let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
         let folders: Vec<String> = a.asks.folders.iter().map(|f| quoted(f)).collect();
+        let web: Vec<String> = a.asks.web.iter().map(|h| quoted(h)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nweb = [{}]\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
             controls.join(", "),
@@ -299,6 +301,7 @@ fn write(place: &Path, all: &Kept) -> Result<(), String> {
             folders.join(", "),
             a.asks.notifications,
             a.asks.windows,
+            web.join(", "),
             a.allowed
         );
     }
@@ -327,6 +330,7 @@ mod tests {
                 folders: vec!["Desktop".into(), r"D:\it's".into()],
                 notifications: allowed,
                 windows: !allowed,
+                web: vec!["api.example.org".into(), "localhost:8085".into()],
             },
             allowed,
         };
@@ -349,6 +353,7 @@ mod tests {
             "[[skin]]\nfolder = 'a'",
             "[[skin]]\nfolder='a'\nprograms=[1]\nallowed=true",
             "[[skin]]\nfolder='a'\nprograms=[]\ncontrol=['all']\nallowed=true",
+            "[[skin]]\nfolder='a'\nprograms=[]\nweb='all'\nallowed=true",
             "change = 1",
             "[[change]]\nskin='a'\nallowed=true",
             "[[change]]\nskin='a'\nfolder='b'\nallowed='yes'",

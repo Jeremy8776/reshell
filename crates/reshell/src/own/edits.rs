@@ -350,15 +350,7 @@ impl App {
         p.changed = true;
         let Some(e) = &mut self.editor else { return };
         let mut new = e.values(self.desk.live.skin());
-        // What is being typed stays as it is.
-        let focus = p.session.focus.as_ref();
-        if let Some(typed) = focus.and_then(|f| p.session.entry(p.live.skin(), &f.key))
-            && let Some(Val::List(rows)) = new.get_mut("knobs")
-            && let Some(row) = rows.iter_mut().find(|r| r.get("id") == typed.get("id"))
-            && let Some(shown) = typed.get("shown")
-        {
-            row.insert("shown".into(), shown.clone());
-        }
+        super::keep_typed(p, &mut new, "knobs");
         p.session.my.extend(new);
         self.show_open();
     }

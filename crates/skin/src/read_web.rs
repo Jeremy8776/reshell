@@ -1,0 +1,196 @@
+//! Reads `[data.name]` with `from = "web"`, and what a skin wants to be allowed on the web.
+use crate::ask::AskKind;
+use crate::feed::{MOST_FEEDS, STATES};
+use crate::read::named;
+use crate::reader::{Reader, Section, did_you_mean};
+use crate::skin::Skin;
+use crate::web::{Filling, Path, Web};
+use reshell_address::Host;
+use toml::de::DeValue;
+
+/// Names in `pick` or in `row`.
+const MOST_NAMES: usize = 40;
+const MOST_HEADERS: usize = 10;
+const DEEPEST: usize = 20;
+
+/// Those that belong to whoever asks, not to the skin. Everything that begins with `Proxy-` or `Sec-` as well.
+const TAKEN: [&str; 14] = [
+    "host",
+    "cookie",
+    "user-agent",
+    "content-length",
+    "transfer-encoding",
+    "connection",
+    "upgrade",
+    "te",
+    "trailer",
+    "expect",
+    "accept-encoding",
+    "referer",
+    "origin",
+    "range",
+];
+
+/// What the skin wants to be allowed, each as [`Host`] writes it.
+pub fn hosts(s: &Section) -> Vec<String> {
+    let all = s.texts("web").unwrap_or_default();
+    if let Some(h) = all.get(MOST_FEEDS) {
+        s.rd.report(h.1, format!("a skin can ask for at most {MOST_FEEDS} hosts"));
+    }
+    let mut out: Vec<String> = vec![];
+    for (h, at) in all {
+        match Host::parse(h) {
+            Ok(h) if !out.contains(&h.to_string()) => out.push(h.to_string()),
+            Ok(_) => {}
+            Err(e) => s.rd.report(at, e),
+        }
+    }
+    out
+}
+
+pub fn read(s: &Section) -> Option<Web> {
+    let every = s.number("every", 60.0..=86400.0).unwrap_or(900.0);
+    let headers = headers(&s.sub("header"));
+    let (pick, row) = (names(&s.sub("pick")), names(&s.sub("row")));
+    let rows = s.text("rows").and_then(|(t, at)| path(t).map_err(|e| s.rd.report(at, e)).ok());
+    let near = |n: &str, all: &[(String, Path)]| did_you_mean(n, all.iter().map(|p| p.0.as_str()));
+    let mut pictures = vec![];
+    for (n, at) in s.texts("pictures").unwrap_or_default() {
+        if pick.iter().chain(&row).any(|p| p.0 == n) {
+            pictures.push(n.to_string());
+        } else {
+            let all = [&pick[..], &row[..]].concat();
+            let hint = near(n, &all);
+            s.rd.report(at, format!("pictures can only have names from pick or row, not \"{n}\"{hint}"));
+        }
+    }
+    let link = s.text("link").map(|(n, at)| {
+        if !row.iter().any(|p| p.0 == n) {
+            s.rd.report(at, format!("link can only be a name from row, not \"{n}\"{}", near(n, &row)));
+        }
+        n.to_string()
+    });
+    match (s.has("rows"), s.has("row")) {
+        (true, false) => s.rd.report(s.at, "rows needs row as well, such as row = { name = \"title\" }"),
+        (false, true) => s.rd.report(s.at, "row needs rows as well: where the list is in the answer"),
+        (false, false) if !s.has("pick") => s.rd.report(
+            s.at,
+            "this needs pick, such as pick = { temp = \"current.temperature\" }, or rows and row",
+        ),
+        _ => {}
+    }
+    if !s.has("address") {
+        s.rd.report(s.at, "this needs address = and what to ask, such as \"https://api.example.org/now\"");
+    }
+    let (text, at) = s.text("address")?;
+    let (address, host) = address(text).map_err(|e| s.rd.report(at, format!("address: {e}"))).ok()?;
+    Some(Web { address, host, headers, every, pick, rows, row, pictures, link })
+}
+
+fn address(text: &str) -> Result<(Filling, Host), String> {
+    let f = Filling::parse(text)?;
+    if text.contains('#') {
+        return Err("a server never sees what comes after #, so leave it out".into());
+    }
+    // Before the first answer the host must be over.
+    let before = f.before();
+    let rest = before.split_once("//").map_or("", |r| r.1);
+    if f.asks().next().is_some() && !rest.contains(['/', '?']) {
+        return Err(
+            "the host must stand here itself, because the person allows exactly that one. Answers can \
+                    come after it, as in \"https://api.example.org/{ask.town}\""
+                .into(),
+        );
+    }
+    let whole = f.address(&|_| Some("x".into())).unwrap_or_else(|| Err("it is empty".into()))?;
+    Ok((f, whole.host))
+}
+
+fn headers(s: &Section) -> Vec<(String, Filling)> {
+    let mut out: Vec<(String, Filling)> = vec![];
+    for (name, span, v) in s.in_order() {
+        let low = name.to_ascii_lowercase();
+        let good = !name.is_empty() && name.len() <= 100;
+        if !good || !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) {
+            s.rd.report(span.start, format!("\"{name}\" cannot be a header"));
+        } else if TAKEN.contains(&&low[..]) || low.starts_with("proxy-") || low.starts_with("sec-") {
+            s.rd.report(span.start, format!("Reshell itself looks after the header {name}, so leave it out"));
+        } else if out.iter().any(|h| h.0.eq_ignore_ascii_case(name)) {
+            s.rd.report(span.start, format!("the header {name} is there twice"));
+        } else if out.len() == MOST_HEADERS {
+            s.rd.report(span.start, format!("there can be at most {MOST_HEADERS} headers"));
+        }
+        let Some(text) = v.get_ref().as_str().filter(|t| t.len() <= 500) else {
+            s.wrong(name, v, "text in \"quotes\", of at most 500 characters");
+            continue;
+        };
+        let odd = |c: char| !(' '..='~').contains(&c);
+        match Filling::parse(text) {
+            _ if text.contains(odd) => {
+                s.rd.report(v.span().start, "a header has only plain letters, digits and signs in one line");
+            }
+            Ok(f) => out.push((name.into(), f)),
+            Err(e) => s.rd.report(v.span().start, format!("{name}: {e}")),
+        }
+    }
+    out
+}
+
+/// `pick` and `row`.
+fn names(s: &Section) -> Vec<(String, Path)> {
+    let mut out = vec![];
+    for (name, span, v) in s.in_order() {
+        if !named(s, name, span.start) {
+            continue;
+        }
+        if STATES.contains(&name) {
+            s.rd.report(span.start, format!("every source has \"{name}\" already. Use another name"));
+        }
+        if out.len() == MOST_NAMES {
+            s.rd.report(span.start, format!("there can be at most {MOST_NAMES} names here"));
+            break;
+        }
+        match v.get_ref() {
+            DeValue::String(t) => match path(t) {
+                Ok(p) => out.push((name.into(), p)),
+                Err(e) => s.rd.report(v.span().start, e),
+            },
+            _ => s.wrong(name, v, "where it is in the answer, such as \"current.temperature\""),
+        }
+    }
+    out
+}
+
+fn path(t: &str) -> Result<Path, String> {
+    if t == "." {
+        return Ok(vec![]);
+    }
+    let all: Path = t.split('.').map(String::from).collect();
+    if all.iter().any(String::is_empty) || all.len() > DEEPEST || t.chars().any(char::is_control) {
+        return Err(format!(
+            "\"{t}\" does not say where something is. Write names with points between them, such as \"items.0.name\", \
+             or \".\" for the whole"
+        ));
+    }
+    Ok(all)
+}
+
+/// What only shows when the whole file has been read.
+pub fn check(rd: &Reader, at: usize, skin: &Skin, w: &Web) {
+    let host = w.host.to_string();
+    if !skin.asks.web.contains(&host) {
+        rd.report(at, format!("this needs permission: add web = [\"{host}\"] under [permissions]"));
+    }
+    for n in w.asks() {
+        match skin.asked(n).map(|a| &a.kind) {
+            None => rd.report(at, crate::ask::missing(skin, n)),
+            Some(AskKind::Folder) => {
+                rd.report(at, format!("\"ask.{n}\" is a folder on this computer, which cannot go out"));
+            }
+            Some(AskKind::Secret { to }) if *to != host => {
+                rd.report(at, format!("the secret \"ask.{n}\" is only for {to}, and this asks {host}"));
+            }
+            _ => {}
+        }
+    }
+}

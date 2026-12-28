@@ -6,10 +6,11 @@ use crate::events::{Event, Image, post};
 use crate::files::Card;
 use crate::paint;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
+use crate::web::{Answered, read_picture};
 use reshell_skin::{Feed, FileSort, Origin, Skin};
 use reshell_sources::{
-    Answer, Button, Counter, Counters, Folders, Join, Listing, Look, Media, Noticed, Notices, Playing,
-    Reading, Sort,
+    Answer, Button, Counter, Counters, Folders, Found, Join, Listing, Look, Media, Noticed, Notices, Page,
+    Picture, Playing, Reading, Sort, Web, WebNews,
 };
 use smooth_compose::Bitmap;
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,7 +28,12 @@ pub enum About {
     /// With the way into it.
     Folder(Look),
     Notices,
+    /// With everything that is asked there.
+    Web(Page),
 }
+
+/// The pages of one skin, by the names of its sources, and how often it wants them.
+type Pages = BTreeMap<String, (Page, Duration)>;
 
 /// Something new from one of them.
 #[derive(Debug)]
@@ -37,6 +43,9 @@ pub enum News {
     Media(Answer<(Playing, Vec<(u64, Image)>)>),
     Folder(Look, Answer<Listing>),
     Notices(Answer<Noticed>),
+    Page(Page, Answer<Found>),
+    /// `None`: there is none at this address.
+    Picture(Picture, Option<Image>),
 }
 
 /// What all skins together want to have read.
@@ -47,6 +56,7 @@ struct Wanted {
     media: Option<bool>,
     folders: BTreeSet<Look>,
     notices: bool,
+    pages: Vec<(Page, Duration)>,
 }
 
 pub struct Sources {
@@ -56,6 +66,8 @@ pub struct Sources {
     notices: Notices,
     wanted: Wanted,
     said: BTreeMap<About, Said>,
+    asks: Web,
+    pub web: Answered,
 }
 
 impl Default for Sources {
@@ -73,7 +85,26 @@ impl Default for Sources {
         });
         let folders = Folders::new(|(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
         let notices = Notices::new(|a| post(Event::Source(Box::new(News::Notices(a)))));
-        Sources { counters, media, folders, notices, wanted: Wanted::default(), said: BTreeMap::new() }
+        let asks = Web::new(|n| {
+            post(Event::Source(Box::new(match n {
+                WebNews::Page(p, a) => News::Page(p, a),
+                WebNews::Picture(_, Err(_)) => return,
+                WebNews::Picture(p, Ok(file)) => {
+                    let image = read_picture(&file);
+                    News::Picture(p, image)
+                }
+            })))
+        });
+        Sources {
+            counters,
+            media,
+            folders,
+            notices,
+            wanted: Wanted::default(),
+            said: BTreeMap::new(),
+            asks,
+            web: Answered::default(),
+        }
     }
 }
 
@@ -85,11 +116,19 @@ impl Sources {
     pub fn cards(&self) -> impl Iterator<Item = &Card> {
         self.said.values().flat_map(|s| &s.cards)
     }
+    pub fn wants(&self, p: &Page) -> bool {
+        self.wanted.pages.iter().any(|w| w.0 == *p)
+    }
+    pub fn forget_page(&mut self, p: &Page) {
+        self.said.remove(&About::Web(p.clone()));
+    }
 }
 
-/// `inside`: the way from the folder that the skin names to the one that a panel shows.
-fn about(f: &Feed, inside: &[String]) -> About {
-    match &f.from {
+/// `inside`: the way from the folder that the skin names to the one that a panel shows. `None`: something has to be
+/// filled in first.
+fn about(f: &Feed, inside: &[String], pages: &Pages) -> Option<About> {
+    Some(match &f.from {
+        Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
         Origin::Media => About::Media,
         Origin::Notices => About::Notices,
         Origin::Folder { folder, sort, only } => About::Folder(Look {
@@ -111,7 +150,7 @@ fn about(f: &Feed, inside: &[String]) -> About {
                 reshell_skin::Join::Average => Join::Average,
             }),
         }),
-    }
+    })
 }
 
 /// A line for `--check`: the source was found, and this is what it would read.
@@ -124,6 +163,11 @@ pub fn explained(f: &Feed) -> String {
             format!("the counters {path}, as a list every {every} s")
         }
         Origin::Counter { path, every, .. } => format!("the counter {path}, every {every} s"),
+        Origin::Web(w) => {
+            let asks = w.asks().join(", ");
+            let when = if asks.is_empty() { asks } else { format!(", with what is filled in for {asks}") };
+            format!("an answer from {}, every {} s{when}", w.host, w.every)
+        }
     };
     format!("data.{}: {what}", f.name)
 }
@@ -140,13 +184,15 @@ pub struct Shows {
 }
 
 /// Everything that these skins show, each thing once and as often as the one that wants it most often.
-fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a [Shows])>) -> Wanted {
+fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>) -> Wanted {
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
     let (mut folders, mut notices) = (BTreeSet::new(), false);
-    for (skin, shows) in all {
+    let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
+    for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
-            match (about(feed, &[]), &feed.from) {
+            let Some(what) = about(feed, &[], pages) else { continue };
+            match (what, &feed.from) {
                 (About::Counter(c), Origin::Counter { every, .. }) => {
                     let least = counters.entry(c).or_insert(*every);
                     *least = least.min(*every);
@@ -155,12 +201,18 @@ fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a [Shows])>) -> Wanted {
                     folders.extend(s.places.iter().map(|p| Look { inside: p.clone(), ..l.clone() }));
                 }
                 (About::Notices, _) => notices = true,
+                (About::Web(p), _) => {
+                    let every = pages[&feed.name].1;
+                    let least = asked.entry(p).or_insert(every);
+                    *least = every.min(*least);
+                }
                 _ => media = Some(s.position || media == Some(true)),
             }
         }
     }
     let every = |(c, s)| (c, Duration::from_secs_f32(s));
-    Wanted { counters: counters.into_iter().map(every).collect(), media, folders, notices }
+    let pages = asked.into_iter().collect();
+    Wanted { counters: counters.into_iter().map(every).collect(), media, folders, notices, pages }
 }
 
 impl Desk {
@@ -176,6 +228,9 @@ impl Desk {
         let shown = |s: reshell_skin::Shown| {
             let feed = skin.feeds.iter().position(|o| o.name == s.feed.name)?;
             let mut places = vec![];
+            if !self.ready(s.feed) {
+                return None;
+            }
             if s.feed.from.private() {
                 // Without the leave of the person nothing is read.
                 if self.leave != Some(true) {
@@ -216,14 +271,14 @@ impl Desk {
             }
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
-                let about = about(feed, place);
+                let Some(about) = about(feed, place, &self.filled.pages) else { continue };
                 if only.is_some_and(|o| *o != about) {
                     continue;
                 }
                 let Some(s) = said.get_mut(&about) else { continue };
-                let new = match private {
-                    true => s.told_files(place, icon),
-                    false => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
+                let new = match about {
+                    About::Folder(_) | About::Notices => s.told_files(place, icon),
+                    _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
                 self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
             }
@@ -233,7 +288,8 @@ impl Desk {
     /// Why sources of this skin say nothing, in sentences.
     pub fn silent_sources(&self) -> Vec<String> {
         let all = self.session.fed.iter();
-        all.filter_map(|(n, a)| Some(format!("[data.{n}]: {}", a.failed.as_ref()?))).collect()
+        let silent = all.filter_map(|(n, a)| Some(format!("[data.{n}]: {}", a.failed.as_ref()?)));
+        silent.chain(self.filled.wrong.iter().cloned()).collect()
     }
 }
 
@@ -242,9 +298,10 @@ impl App {
     pub fn follow_sources(&mut self) {
         let now = {
             let seen = self.desks().filter(|d| d.visible());
-            wanted(seen.map(|d| (d.live.skin(), &d.feeding[..])))
+            wanted(seen.map(|d| (d.live.skin(), &d.filled.pages, &d.feeding[..])))
         };
         let s = &mut self.hub.sources;
+        let pages = now.pages != s.wanted.pages;
         if now.counters != s.wanted.counters {
             s.counters.watch(now.counters.clone());
         }
@@ -265,6 +322,29 @@ impl App {
             s.said.remove(&About::Notices);
         }
         s.wanted = now;
+        if pages {
+            self.follow_web();
+        }
+    }
+
+    /// Ask for the pages that are on the screens and for the pictures that they still need.
+    fn follow_web(&mut self) {
+        let s = &mut self.hub.sources;
+        let has = |id| self.pictures.contains_key(&id);
+        let pictures = s.web.lacking(s.wanted.pages.iter().map(|p| &p.0), &has);
+        s.asks.watch(s.wanted.pages.clone(), pictures);
+    }
+
+    /// A picture has come, or something else in its place.
+    fn picture_news(&mut self, p: &Picture, image: Option<Image>) {
+        for (page, (values, list)) in self.web_picture(p, image) {
+            let about = About::Web(page);
+            if let Some(s) = self.hub.sources.said.get_mut(&about) {
+                s.dress(values, list);
+            }
+            self.hear(Some(&about));
+        }
+        self.follow_web();
     }
 
     pub fn source_news(&mut self, n: News) {
@@ -290,6 +370,11 @@ impl App {
             }
             News::Notices(_) if !self.hub.sources.wanted.notices => return,
             News::Notices(a) => (About::Notices, a.map(|a| self.files.noticed(a))),
+            News::Picture(p, image) => return self.picture_news(&p, image),
+            News::Page(p, a) => {
+                let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
+                (About::Web(p), said)
+            }
         };
         let files = matches!(about, About::Folder(_) | About::Notices);
         let said = self.hub.sources.said.entry(about.clone()).or_default();
@@ -301,13 +386,16 @@ impl App {
             self.forget_file_icons();
         }
         self.hear(Some(&about));
+        if matches!(about, About::Web(_)) {
+            self.follow_web();
+        }
     }
 
     /// A folder inside the one of a source is gone or cannot be read. Panels in it show the one around it.
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                if about(f, &l.inside) == About::Folder(l.clone()) {
+                if about(f, &l.inside, &d.filled.pages) == Some(About::Folder(l.clone())) {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;
                 }
@@ -356,7 +444,8 @@ mod tests {
     #[test]
     fn skins_share_one_reading() {
         let (a, b) = (skin("gpu", 5), skin("card", 2));
-        let of = |x: &[Shows], y: &[Shows]| wanted([(&a, x), (&b, y)].into_iter());
+        let none = Pages::new();
+        let of = |x: &[Shows], y: &[Shows]| wanted([(&a, &none, x), (&b, &none, y)].into_iter());
         let one = |feed, position| Shows { feed, position, places: vec![] };
         assert_eq!(of(&[], &[]), Wanted::default());
         let both = of(&[one(0, false), one(1, false)], &[one(0, false), one(1, true)]);
@@ -372,7 +461,8 @@ mod tests {
         let inside = vec!["in".to_string()];
         let one = |places: &[Vec<String>]| [Shows { feed: 0, position: false, places: places.into() }];
         let (a, b) = (one(&[vec![], inside.clone()]), one(&[vec![]]));
-        let got = wanted([(&skin, &a[..]), (&skin, &b[..])].into_iter()).folders;
+        let none = Pages::new();
+        let got = wanted([(&skin, &none, &a[..]), (&skin, &none, &b[..])].into_iter()).folders;
         let ways: Vec<_> = got.iter().map(|l| (&l.root[..], l.inside.clone())).collect();
         assert_eq!(ways, [("Desktop", vec![]), ("Desktop", inside)]);
         assert_eq!(explained(&skin.feeds[0]), "data.desk: the names in the folder Desktop, when they change");
@@ -383,7 +473,8 @@ mod tests {
         let src = "[permissions]\nnotifications=true\n[data.n]\nfrom='notifications'";
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
         let shows = [Shows { feed: 0, position: false, places: vec![vec![]] }];
-        let of = |s: &[Shows]| wanted([(&skin, s)].into_iter());
+        let none = Pages::new();
+        let of = |s: &[Shows]| wanted([(&skin, &none, s)].into_iter());
         assert_eq!(of(&[]), Wanted::default());
         assert_eq!(of(&shows), Wanted { notices: true, ..Default::default() });
         assert_eq!(explained(&skin.feeds[0]), "data.n: the notifications of Windows, looked for every 3 s");

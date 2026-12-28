@@ -1,6 +1,8 @@
 //! Reads `[data.name]`, and looks for mistakes about sources that only show when the whole file has been read.
+use crate::ask::{check_folder, placeholder};
 use crate::feed::*;
 use crate::read::{Seen, named};
+use crate::read_web;
 use crate::reader::{Reader, Section, did_you_mean};
 use crate::skin::{Action, Kind, Part, Skin, Source};
 use crate::value::Name;
@@ -17,7 +19,7 @@ pub fn read(data: &Section) -> Vec<(Feed, usize)> {
         if !named(data, name, span.start) {
             continue;
         }
-        let taken = SCRIPT_DATA.contains(&name) || name == "load_every";
+        let taken = SCRIPT_DATA.contains(&name) || ["load_every", "ask"].contains(&name);
         if taken {
             data.rd.report(
                 span.start,
@@ -42,19 +44,25 @@ fn one(s: &Section) -> Option<Origin> {
         Media,
         Folder,
         Notices,
+        Web,
     }
     if !s.has("from") {
-        s.rd.report(s.at, "a source needs from = \"counter\", \"media\", \"folder\" or \"notifications\"");
+        s.rd.report(
+            s.at,
+            "a source needs from = \"counter\", \"media\", \"folder\", \"notifications\" or \"web\"",
+        );
     }
     let all = [
         ("counter", From::Counter),
         ("media", From::Media),
         ("folder", From::Folder),
         ("notifications", From::Notices),
+        ("web", From::Web),
     ];
     Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
         From::Notices => Origin::Notices,
+        From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Folder => {
             let sort = s.choice("sort", &FileSort::ALL).unwrap_or(FileSort::Name);
             let only = endings(s);
@@ -62,7 +70,7 @@ fn one(s: &Section) -> Option<Origin> {
                 s.rd.report(s.at, "a folder needs its name, such as folder = \"Desktop\"");
             }
             let (folder, at) = s.text("folder")?;
-            folder_name(folder).unwrap_or_else(|e| s.rd.report(at, e));
+            known_folder(folder).unwrap_or_else(|e| s.rd.report(at, e));
             Origin::Folder { folder: folder.into(), sort, only }
         }
         From::Counter => {
@@ -106,7 +114,7 @@ pub fn folders(s: &Section) -> Vec<String> {
         s.rd.report(f.1, format!("a skin can ask for at most {MOST_FEEDS} folders"));
     }
     for (f, at) in &all {
-        folder_name(f).unwrap_or_else(|e| s.rd.report(*at, e));
+        known_folder(f).unwrap_or_else(|e| s.rd.report(*at, e));
     }
     all.into_iter().map(|f| f.0.to_string()).collect()
 }
@@ -131,9 +139,14 @@ pub fn written(folder: &str) -> String {
     if single { format!("'{folder}'") } else { format!("{folder:?}") }
 }
 
+/// The same, or one that the person fills in.
+fn known_folder(f: &str) -> Result<(), String> {
+    if placeholder(f).is_some() { Ok(()) } else { folder_name(f) }
+}
+
 /// Whether this can be a folder of a source. The person is asked about exactly this text, so it has to say plainly which
 /// one is meant, and nothing in it may be hidden from sight.
-fn folder_name(f: &str) -> Result<(), String> {
+pub(crate) fn folder_name(f: &str) -> Result<(), String> {
     if FOLDERS.contains(&f) {
         return Ok(());
     }
@@ -189,6 +202,7 @@ fn counter(path: &str) -> Result<(), String> {
 pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
     let notices = |n: &str| skin.feed(n).is_some_and(|f| f.from == Origin::Notices);
+    let pages = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Web(w)) if w.link.is_some());
     let listed = |fits: &dyn Fn(&str) -> bool| {
         let one = |p: &Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n));
         skin.parts.iter().any(one)
@@ -207,6 +221,10 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let word = if *a == Action::CopyItem { "copy" } else { "reveal" };
             let what = "only works in a list of a source with from = \"folder\"";
             rd.report(at, format!("\"{word} item\" {what}"));
+        }
+        Action::VisitItem if !listed(&pages) => {
+            let what = "only works in a list of a source with from = \"web\" and link";
+            rd.report(at, format!("\"visit item\" {what}"));
         }
         Action::EnterItem if !listed(&folder) => {
             rd.report(at, "\"enter item\" only works in a list of a source with from = \"folder\"");
@@ -230,7 +248,11 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         if f.from == Origin::Notices && !skin.asks.notifications {
             rd.report(*at, "this needs permission: add notifications = true under [permissions]");
         }
+        if let Origin::Web(w) = &f.from {
+            read_web::check(rd, *at, skin, w);
+        }
         let Origin::Folder { folder, .. } = &f.from else { continue };
+        check_folder(rd, skin, *at, folder);
         if !skin.asks.folders.contains(folder) {
             let name = written(folder);
             rd.report(*at, format!("this needs permission: add folders = [{name}] under [permissions]"));
@@ -257,16 +279,18 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
                         Origin::Counter { join: Some(_), .. } => {
                             "join makes one number of it. Leave join out for a list"
                         }
+                        Origin::Web(_) => "it needs rows and row for that",
                         _ => "it is one number. A list needs a * in the counter",
                     };
                     rd.report(*at, format!("\"data.{n}\" is no list: {why}"));
                 }
                 _ => {}
             },
-            Kind::Image { of: Some(n) } if !matches!(n, Name::Data(_, f) | Name::Item(f) if f == "cover") => {
+            Kind::Image { of: Some(n) } if !picture(skin, n) => {
+                let what = "such as \"data.song.cover\" of a source with from = \"media\"";
                 rd.report(
                     *at,
-                    "of must be a picture, such as \"data.song.cover\" of a source with from = \"media\"",
+                    format!("of must be a picture, {what}, or a name in pictures of one from the web"),
                 );
             }
             _ => {}
@@ -279,11 +303,11 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
             rd.report(at, missing(source));
             continue;
         };
-        let known = || f.from.values().iter().chain(&STATES).copied();
+        let known = || f.from.values().into_iter().chain(STATES);
         if known().any(|k| k == field) {
             continue;
         }
-        if f.from.values().is_empty() && field == "value" {
+        if matches!(f.from, Origin::Counter { .. }) && field == "value" {
             let how = "is a list. Add join = \"sum\", \"max\" or \"average\" for one number";
             rd.report(at, format!("\"data.{source}\" {how}"));
             continue;
@@ -298,8 +322,20 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
 }
 
 fn reserved(rd: &Reader, name: &str, at: usize) {
-    if name == "data" {
-        rd.report(at, "\"data\" stands for the sources of a skin. Use another name for this");
+    match name {
+        "data" => rd.report(at, "\"data\" stands for the sources of a skin. Use another name for this"),
+        "ask" => rd.report(at, "\"ask\" stands for what the person fills in. Use another name for this"),
+        _ => {}
+    }
+}
+
+/// Whether this value is a picture. Any source of the skin can be the one of an entry.
+fn picture(skin: &Skin, n: &Name) -> bool {
+    match n {
+        // That there is no such source is told once, for the name.
+        Name::Data(s, f) => skin.feed(s).is_none_or(|s| s.from.pictures().contains(&&f[..])),
+        Name::Item(f) => skin.feeds.iter().any(|s| s.from.pictures().contains(&&f[..])),
+        _ => false,
     }
 }
 

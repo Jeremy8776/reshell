@@ -58,6 +58,8 @@ end
   A script sees names and never paths. It cannot open or change a file or go into another folder: only a click does that.
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
+- Of a source from the web you get the names in `pick`, and the entries of `rows` by number: `data.weather.temp`, `data.weather[1].high`. What the person filled in
+  (`ask`) a script does not get.
 - **Write the name out in the script**, as `data.song`. A source that is only reached through `data[name]` is not read, and the script stops with a message.
 - A name that is not in the source, such as `data.song.titel`, is a mistake and stops the script.
 

@@ -69,19 +69,20 @@ fn itself(skin: &Skin, panel: usize, screen: isize) -> Who {
 pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Problems> {
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
     let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
-    run_once(skin, sources, &world, Fed::new()).err()
+    run_once(skin, sources, &world, skin.answers(&|_| None), Fed::new()).err()
 }
 
-/// Start each script and let go of it again. `fed` is what the sources said. Gives the skin as it is then.
+/// Start each script and let go of it again. `ask` is what was filled in, `fed` what the sources said. Gives the skin as it is then.
 pub fn run_once(
     skin: &Skin,
     sources: &BTreeMap<String, String>,
     world: &World,
+    ask: Record,
     fed: Fed,
 ) -> Result<Session, Problems> {
     let mut session = Session::default();
     session.adopt(skin);
-    session.fed = fed;
+    (session.ask, session.fed) = (ask, fed);
     let mut wrong = vec![];
     for (i, p) in skin.panels.iter().enumerate() {
         let Some(source) = p.script.as_ref().and_then(|s| sources.get(s)) else { continue };

@@ -6,6 +6,7 @@
 //! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
+mod ask_facts;
 pub mod editor;
 mod edits;
 mod facts;
@@ -28,7 +29,7 @@ use crate::theme;
 use crate::winkey;
 use facts::{Facts, values};
 use key_facts::OWN;
-use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Who};
+use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Val, Who};
 use std::path::{Path, PathBuf};
 use windows::core::Result;
 
@@ -36,6 +37,7 @@ const SKIN: &str = concat!(
     include_str!("panel.toml"),
     include_str!("page.toml"),
     include_str!("asks.toml"),
+    include_str!("fill.toml"),
     include_str!("settings.toml"),
     include_str!("editor.toml")
 );
@@ -62,6 +64,18 @@ fn same_share(spot: (f32, f32), size: (f32, f32), old: (f32, f32), new: (f32, f3
         share * has
     };
     (one(spot.0, size.0, old.0, new.0), one(spot.1, size.1, old.1, new.1))
+}
+
+/// The line of this list that somebody types in keeps what is typed, when the list is made anew.
+fn keep_typed(p: &Desk, new: &mut Record, list: &str) {
+    let focus = p.session.focus.as_ref();
+    if let Some(typed) = focus.and_then(|f| p.session.entry(p.live.skin(), &f.key))
+        && let Some(Val::List(rows)) = new.get_mut(list)
+        && let Some(row) = rows.iter_mut().find(|r| r.get("id") == typed.get("id"))
+        && let Some(shown) = typed.get("shown")
+    {
+        row.insert("shown".into(), shown.clone());
+    }
 }
 
 impl App {
@@ -161,6 +175,7 @@ impl App {
             asks: &skin.asks,
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             changes: &changes,
+            fills: self.fills(),
             hidden: self.takeover.on(),
             icons_hidden: self.takeover.icons_hidden(),
             opens: shortcut::panel(skin).is_some(),
@@ -180,8 +195,10 @@ impl App {
             own_keys: self.shortcut.of(&self.desk.file),
             own_hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_some()),
         };
-        let values = values(&facts);
+        let mut values = values(&facts);
         let Some(p) = &mut self.panel else { return };
+        // What is being typed stays as it is.
+        keep_typed(p, &mut values, "fills");
         p.session.my.extend(values);
         p.changed = true;
     }
@@ -193,6 +210,7 @@ impl App {
             return Ok(());
         }
         self.follow_editor();
+        self.follow_fills(false);
         if std::mem::take(&mut self.news_for_panel) {
             self.show_facts();
             self.show_editor();
@@ -249,6 +267,10 @@ impl App {
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
             if self.obey_edit(&order, &who) {
+                continue;
+            }
+            self.follow_fills(true);
+            if self.obey_fill(&order, &who) {
                 continue;
             }
             // Whatever comes next finds the file as it is on the screen.
@@ -343,7 +365,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use reshell_skin::Val;
 
     const ORDERS: [&str; 18] = [
         "pick",
@@ -371,7 +392,7 @@ mod tests {
         let skin = own_skin().unwrap();
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
-        let mut known = [&ORDERS[..], &edits::ORDERS[..]].concat();
+        let mut known = [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..]].concat();
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.
@@ -407,6 +428,7 @@ mod tests {
             "run windows_key",
             "run quit",
             "run allow",
+            "run fill_paste",
             "taskbar",
             "quit",
             "hide taskbar",

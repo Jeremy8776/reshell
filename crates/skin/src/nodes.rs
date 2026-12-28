@@ -87,7 +87,7 @@ impl Nodes<'_, '_> {
     fn glide(&self, key: String, p: &Props, place: Rect, over: Option<&Inst>) -> Node {
         let empty = crate::value::Record::new();
         let fed = self.0.session.fed_of(panel_of(&key));
-        let nothing = Scope { world: self.0.world, my: &empty, fed, item: None, more: 0 };
+        let nothing = Scope { world: self.0.world, my: &empty, ask: &empty, fed, item: None, more: 0 };
         let scope = over.map_or(nothing, |k| k.scope);
         let mut look = self.look(p, &scope, (place.w, place.h), NONE, TRACK, 8.0);
         if over.is_none() {

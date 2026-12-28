@@ -32,6 +32,7 @@ pub struct Seen {
     pub parts: Vec<usize>,
     pub feeds: Vec<usize>,
     pub windows: Vec<usize>,
+    pub ask: Vec<usize>,
     pub conditions: RefCell<Vec<(usize, Cond)>>,
     pub actions: RefCell<Vec<(usize, Action)>>,
 }
@@ -82,7 +83,7 @@ pub fn parse_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
     let mut src = String::from(
-        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
@@ -156,6 +157,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let load_every = data.number("load_every", 0.5..=60.0).unwrap_or(2.0);
     let (feeds, feeds_at) = read_feed::read(&data).into_iter().unzip();
     data.finish_except(|v| matches!(v, DeValue::Table(_)));
+    let (ask, ask_at) = crate::ask::read(&top.sub("ask")).into_iter().unzip();
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
     let wants = Asks {
@@ -164,6 +166,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         launch: asks.flag("launch").unwrap_or(false),
         tray: asks.flag("tray").unwrap_or(false),
         folders: read_feed::folders(&asks),
+        web: crate::read_web::hosts(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
         windows: asks.flag("windows").unwrap_or(false),
     };
@@ -191,6 +194,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         parts: parts.iter().map(|p| p.1.at).collect(),
         feeds: feeds_at,
         windows: windows_at,
+        ask: ask_at,
         ..Default::default()
     };
     let skin = Skin {
@@ -199,6 +203,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         font,
         load_every,
         feeds,
+        ask,
         colors: rd.colors.clone(),
         panels: panels.into_iter().map(|(n, s)| read_panel(n, s, &names, &mut seen)).collect(),
         parts: parts.into_iter().filter_map(|(n, s)| read_part(n, s, &names, &mut seen)).collect(),
