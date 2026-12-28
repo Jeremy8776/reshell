@@ -1,7 +1,7 @@
 # Settings and themes: a design
 
 Step 8 of the [brief](../BRIEF.md): our own app for the everyday settings, links to Windows for the rest, and a switch that changes everything at once.
-Written on 28/12/2026. The first two stages are built, and neither changes anything in Windows. Jeremy agreed to the first on 28/12/2026. The rest is not agreed yet.
+Written on 28/12/2026. The first two stages are built, and neither changes anything in Windows. Jeremy agreed to the first on 28/12/2026, and to the rest on the evening of that day, as it stands under [Answered](#answered).
 
 ## What is there already
 
@@ -38,16 +38,11 @@ ink = "#20242c"
 4. **Light and dark for programs.** Windows documents no call for it. Others write two values in the registry and tell all windows. It can stop working with an update.
 5. **Our own settings app**, a skin for sound, screens, network, power and notifications, with the buttons to Windows for all else. Only what Windows documents.
 
-## Questions for Jeremy
-
-| Question | Advice |
-|---|---|
-| May a theme change the wallpaper? | Yes, with a tick in the control panel, and the old one is given back. |
-| May it switch Windows between light and dark, by the registry? | Not at first. A button to that page of Windows Settings does it. |
-| What is in the settings app that you use daily, apart from what `quick` has? | Yours to say. My guess: the output for sound, the screens, and power. |
-
 ## Answered
 
 | Question | Answer |
 |---|---|
 | Is a theme a file that lies over the skins, or a set of skins that are switched on together? | The file first (28/12/2026). A set of skins can be a second kind of theme later, and a theme can name one. |
+| May a theme change the wallpaper? | Yes, with a tick in the control panel, and the old one is given back (28/12/2026). |
+| May it switch Windows between light and dark, by the registry? | Not at first. A button to that page of Windows Settings does it (28/12/2026). |
+| What is in the settings app, apart from what `quick` has? | The output for sound, the screens, and power (28/12/2026). |
