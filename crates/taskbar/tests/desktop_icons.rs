@@ -235,6 +235,20 @@ fn starts_before_explorer(d: StandIn) {
     soon("hidden", || k.on() && d.is_hidden_by_us());
 }
 
+fn repairs_before_explorer_is_there(d: StandIn) {
+    // The computer lost its power while they were hidden, and hiding has been switched off since.
+    hide_icons(&d, &d.note()).unwrap();
+    d.put("absent");
+    let k = d.keeper();
+    k.begin(false);
+    std::thread::sleep(Duration::from_millis(300));
+    // Shortly after signing in that is nobody's mistake, so there is no message.
+    assert!(k.news().is_none() && d.is_hidden_by_us());
+    d.take("absent");
+    soon("back", || d.is_as_before());
+    assert_eq!((k.on(), k.news()), (false, None));
+}
+
 fn gives_them_back_once_explorer_is_there(d: StandIn) {
     let k = d.keeper();
     k.hide();
@@ -306,7 +320,7 @@ fn main() {
     let all = cases![
         quits_or_ends_in_any_other_way quits_while_explorer_hangs hides_and_shows nobody_waits_for_a_hung_explorer
         finds_them_hidden repairs_what_an_earlier_run_left sees_someone_else_show_them takes_the_end_of_the_session_for_no_decision follows_a_new_explorer
-        starts_before_explorer gives_them_back_once_explorer_is_there is_refused_by_windows cannot_write_its_note
+        starts_before_explorer repairs_before_explorer_is_there gives_them_back_once_explorer_is_there is_refused_by_windows cannot_write_its_note
         cannot_start_a_guard shares_the_desktop_with_no_other_copy
     ];
     let root = std::env::temp_dir().join(format!("reshell-icons-{}", std::process::id()));

@@ -76,6 +76,7 @@ impl IconKeeper {
             note,
             guard,
             wanted: false,
+            repairs: false,
             held: None,
             left: None,
             claim: None,
@@ -153,6 +154,8 @@ struct Work<I, G> {
     guard: G,
     /// They should be hidden. That may have to wait until there is a desktop.
     wanted: bool,
+    /// What an earlier run left is to be given back. At sign-in that may have to wait for the desktop as well.
+    repairs: bool,
     held: Option<Held>,
     /// A guard that stays because giving back has failed.
     left: Option<Guard>,
@@ -198,7 +201,7 @@ impl<I: Icons, G: Fn() -> Command> Work<I, G> {
     fn waits(&self) -> bool {
         match &self.held {
             // There was no desktop when they were to be hidden or given back.
-            None => self.wanted || self.left.is_some(),
+            None => self.wanted || self.repairs || self.left.is_some(),
             Some(h) => h.settles > Instant::now() || self.icons.view() != Some(h.view),
         }
     }
@@ -227,7 +230,7 @@ impl<I: Icons, G: Fn() -> Command> Work<I, G> {
                 let done = self.release();
                 decided(false, if theirs { show_icons(&self.icons, &self.note) } else { done })
             }
-            Todo::Repair => told(give_icons_back(&self.icons, &self.note).map(|_| ())),
+            Todo::Repair => told(self.repair()),
             Todo::Check => match self.check() {
                 Ok(true) => News::default(),
                 Ok(false) => decided(false, Ok(())),
@@ -238,6 +241,12 @@ impl<I: Icons, G: Fn() -> Command> Work<I, G> {
                 told(if self.held.is_some() || self.left.is_some() { self.release() } else { Ok(()) })
             }
         }
+    }
+
+    /// Without a desktop this only remembers that it has to be done. Nobody has done anything wrong.
+    fn repair(&mut self) -> Result<(), String> {
+        self.repairs = self.note.exists() && self.icons.view().is_none();
+        if self.repairs { Ok(()) } else { give_icons_back(&self.icons, &self.note).map(|_| ()) }
     }
 
     /// Without a desktop this does nothing, and is tried again. After any mistake it is not wanted any more.
@@ -277,7 +286,7 @@ impl<I: Icons, G: Fn() -> Command> Work<I, G> {
     }
 
     fn release(&mut self) -> Result<(), String> {
-        self.wanted = false;
+        (self.wanted, self.repairs) = (false, false);
         let guard = self.held.take().and_then(|h| h.guard).map(|g| g.1).or(self.left.take());
         let done = give_icons_back(&self.icons, &self.note).map(|_| ());
         self.left = guard.filter(|_| done.is_err());
@@ -318,6 +327,8 @@ impl<I: Icons, G: Fn() -> Command> Work<I, G> {
         let Some(h) = &mut self.held else {
             if self.wanted {
                 self.hide(SETTLES)?;
+            } else if self.repairs {
+                self.repair()?;
             } else if self.left.is_some() {
                 // It was said already that it did not work.
                 let _ = self.release();
