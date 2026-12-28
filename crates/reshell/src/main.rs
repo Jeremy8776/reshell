@@ -164,6 +164,7 @@ fn check(file: PathBuf) -> Result<(), String> {
         Some(p) => Err(format!("{}\n{p}", file.display())),
         None => {
             println!("{}\nNo mistakes. The skin is called \"{}\".", file.display(), live.skin().name);
+            live.left_out().iter().for_each(|l| println!("  {}", l.what));
             let feeds = &live.skin().feeds;
             if !feeds.is_empty() {
                 println!("It reads these, which was not done now:");

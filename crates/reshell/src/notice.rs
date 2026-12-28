@@ -3,7 +3,7 @@
 use crate::screens::Screen;
 use crate::view::attach;
 use crate::window::{self, Window};
-use reshell_skin::{Layer as Pile, Problem, Problems, Rect, rect};
+use reshell_skin::{Layer as Pile, LeftOut, Problem, Problems, Rect, rect};
 use smooth_compose::{Align, Gfx, Layer, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use std::rc::Rc;
@@ -35,6 +35,17 @@ impl Message {
             help: format!("{instead} Fix this and save again:"),
             lines,
         }
+    }
+    /// Parts that are missing, when it looks like a slip. One that was deleted is gone from the screen as it should
+    /// be, and a message about that would only be in the way: the control panel has it.
+    pub fn left_out(file: &str, all: &[LeftOut]) -> Option<Message> {
+        let slips = all.iter().filter(|l| l.typo).take(MOST);
+        let lines: Vec<String> = slips.map(|l| l.what.to_string()).collect();
+        (!lines.is_empty()).then(|| Message {
+            title: format!("Something is missing in {file}"),
+            help: "Everything else is shown. Fix this and save again:".into(),
+            lines,
+        })
     }
     /// A script that was stopped. The rest goes on.
     pub fn stopped(file: &str, panel: &str, p: &Problem) -> Message {
@@ -226,5 +237,16 @@ mod tests {
         assert!(t.contains("starter/skin.toml") && t.contains("line 2") && t.contains("last good"), "{t}");
         let many = parse(&(0..9).map(|i| format!("x{i} = 1\n")).collect::<String>()).unwrap_err();
         assert!(Message::refused("f", &many, "").text().ends_with("and 4 more"));
+    }
+
+    #[test]
+    fn only_a_slip_is_told_on_the_screen() {
+        let left_out = |content: &str| {
+            let src = format!("[panel.a]\nplace = 'top'\ncontent = [{content}]\n[part.clock]\ntext = 'x'\n");
+            reshell_skin::parse_telling(&src, &Default::default()).unwrap().1
+        };
+        let said = Message::left_out("f", &left_out("'clok'")).unwrap().text();
+        assert!(said.contains("line 3") && said.contains("Did you mean \"clock\"?"), "{said}");
+        assert_eq!(Message::left_out("f", &left_out("'clock', 'search'")), None, "it was deleted");
     }
 }

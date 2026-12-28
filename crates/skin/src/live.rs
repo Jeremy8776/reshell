@@ -3,7 +3,7 @@
 //! The rule is taken from Rust UI Live (MIT, also Jeremy's; see docs/DECISIONS.md): a new version either
 //! passes completely and replaces the old one, or changes nothing except the reported problem.
 use crate::theme::Colors;
-use crate::{Problem, Problems, Record, Skin, parse_under};
+use crate::{LeftOut, Problem, Problems, Record, Skin, parse_telling};
 use std::collections::BTreeMap;
 
 /// More than any sensible file of a skin needs. Readers must stop here instead of loading a huge file.
@@ -15,7 +15,7 @@ pub enum Change {
     Nothing,
     /// A different skin is now in use, or the same one with other scripts or pictures.
     Skin,
-    /// The skin in use is the same; only the problem came, went or changed.
+    /// The skin in use is the same; only the problem, or what is left out, came, went or changed.
     Problem,
 }
 
@@ -44,6 +44,8 @@ pub struct LiveSkin {
     scripts: BTreeMap<String, String>,
     pictures: BTreeMap<String, u64>,
     problems: Option<Problems>,
+    /// Names in the skin in use that no part has.
+    left_out: Vec<LeftOut>,
     last: Option<Files>,
     /// The text that `skin` was made from. `None` for the fallback.
     good: Option<String>,
@@ -64,6 +66,7 @@ impl LiveSkin {
             scripts: BTreeMap::new(),
             pictures: BTreeMap::new(),
             problems: None,
+            left_out: vec![],
             last: None,
             good: None,
             theme: Colors::new(),
@@ -78,6 +81,9 @@ impl LiveSkin {
     }
     pub fn problems(&self) -> Option<&Problems> {
         self.problems.as_ref()
+    }
+    pub fn left_out(&self) -> &[LeftOut] {
+        &self.left_out
     }
 
     /// Lay these colours over those of the skin, in place of the ones before. True: it looks different now.
@@ -102,23 +108,23 @@ impl LiveSkin {
     /// From the same text. Neither a theme nor an answer can make a good skin a bad one. The fallback has no text, and
     /// stays as it is.
     fn read_again(&mut self) -> bool {
-        let Some(skin) = self.good.as_ref().and_then(|t| self.read(t).ok()) else { return false };
+        let Some((skin, _)) = self.good.as_ref().and_then(|t| self.read(t).ok()) else { return false };
         let new = skin != self.skin;
         self.skin = skin;
         new
     }
 
-    fn read(&self, text: &str) -> Result<Skin, Problems> {
-        let mut skin = parse_under(text, &self.theme)?;
+    fn read(&self, text: &str) -> Result<(Skin, Vec<LeftOut>), Problems> {
+        let (mut skin, left_out) = parse_telling(text, &self.theme)?;
         skin.put_folders(&self.answers);
-        Ok(skin)
+        Ok((skin, left_out))
     }
 
     /// Use this text in place of the skin file, with the scripts and pictures as they are. When it is wrong,
     /// nothing changes at all, not even what is reported.
     pub fn offer_text(&mut self, text: Vec<u8>, check: Check) -> Result<Change, Problems> {
         let read = Files { skin: Ok(text), ..self.last.clone().unwrap_or(Files::only(Ok(vec![]))) };
-        let skin = self.read(&self::text(&read.skin)?)?;
+        let (skin, _) = self.read(&self::text(&read.skin)?)?;
         scripts(&skin, &read, check)?;
         Ok(self.offer(read, check))
     }
@@ -128,16 +134,17 @@ impl LiveSkin {
             return Change::Nothing;
         }
         let result = text(&read.skin).and_then(|text| {
-            let skin = self.read(&text)?;
+            let (skin, left_out) = self.read(&text)?;
             let scripts = scripts(&skin, &read, check)?;
-            Ok((text, skin, scripts))
+            Ok((text, skin, left_out, scripts))
         });
         let pictures = read.pictures.clone();
         self.last = Some(read);
         match result {
-            Ok((text, skin, scripts)) => {
+            Ok((text, skin, left_out, scripts)) => {
                 self.good = Some(text);
-                let had = self.problems.take().is_some();
+                let had = self.problems.take().is_some() || left_out != self.left_out;
+                self.left_out = left_out;
                 if skin != self.skin || scripts != self.scripts || pictures != self.pictures {
                     (self.skin, self.scripts, self.pictures) = (skin, scripts, pictures);
                     Change::Skin

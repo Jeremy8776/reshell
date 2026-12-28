@@ -9,7 +9,7 @@ use crate::read_on;
 use crate::read_part::read_part;
 use crate::read_props::{self, Names, Sort, spring};
 use crate::read_tiles;
-use crate::reader::{Problems, Reader, Section, color, did_you_mean};
+use crate::reader::{LeftOut, Problems, Reader, Section, color, did_you_mean};
 use crate::skin::*;
 use crate::theme::Colors;
 use crate::value::{Name, Record, Val};
@@ -58,6 +58,11 @@ pub fn parse(src: &str) -> Result<Skin, Problems> {
 
 /// The same with the colours of a theme over those that the skin has under the same names.
 pub fn parse_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
+    parse_telling(src, theme).map(|made| made.0)
+}
+
+/// The same, with what was left out of it.
+pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), Problems> {
     let mut rd = Reader::new(src);
     let doc = table(&rd, src)?;
     let doc = doc.get_ref();
@@ -76,7 +81,7 @@ pub fn parse_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
     }
     match rd.problems() {
         Some(p) => Err(p),
-        None => Ok(skin),
+        None => Ok((skin, rd.left_out())),
     }
 }
 

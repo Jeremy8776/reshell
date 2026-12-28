@@ -152,6 +152,7 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> R
     if let Some(p) = live.problems() {
         return Err(wrong(p));
     }
+    live.left_out().iter().for_each(|l| println!("{}", l.what));
     let (given, note) = sample::read(live.skin(), file.parent().unwrap_or(Path::new("")))?;
     note.iter().for_each(|n| println!("{n}"));
     live.set_answers(given.ask.clone());
@@ -210,6 +211,9 @@ mod tests {
         let mut seen = 0;
         for skin in std::fs::read_dir(skins).unwrap().flatten() {
             let file = skin.path().join("skin.toml");
+            let text = std::fs::read_to_string(&file).unwrap();
+            let left_out = reshell_skin::parse_telling(&text, &Colors::new()).unwrap().1;
+            assert_eq!(left_out, [], "{}", file.display());
             let made = picture(&gfx, &file, true, &Colors::new()).unwrap_or_else(|e| panic!("{e}"));
             assert!(differ(&pixels(&made), &nothing) > 1000, "{} is empty", file.display());
             seen += 1;

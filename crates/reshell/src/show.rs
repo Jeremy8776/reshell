@@ -324,7 +324,7 @@ impl App {
             None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
                 Some(Message::font_missing(&self.desk.file_name, font))
             }
-            None => None,
+            None => Message::left_out(&self.desk.file_name, self.desk.live.left_out()),
         }
     }
 }

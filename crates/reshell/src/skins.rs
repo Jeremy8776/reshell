@@ -63,6 +63,9 @@ impl App {
             None if change != Change::Nothing => println!("{} applied", d.file_name),
             _ => {}
         }
+        if change != Change::Nothing && d.live.problems().is_none() {
+            d.live.left_out().iter().for_each(|l| println!("  {}", l.what));
+        }
         if !self.away {
             self.check_editor();
         }
