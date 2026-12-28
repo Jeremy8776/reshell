@@ -4,6 +4,7 @@ use crate::alt_tab::{self, AltTab};
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
+use crate::carry;
 use crate::clicks::Clicks;
 use crate::combo::Combo;
 use crate::controls::Hub;
@@ -131,6 +132,10 @@ pub struct App {
     pub pictures: Pictures,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
+    /// Files that the person has just begun to carry away. The main loop does it, because it takes long.
+    pub lifting: Option<carry::out::Load>,
+    /// What dropping the files does that are carried over a panel.
+    pub known_cargo: Option<carry::Known>,
     quit: bool,
 }
 
@@ -191,6 +196,8 @@ impl App {
             alt_tab: AltTab::default(),
             pictures: HashMap::new(),
             tiling: Tiling::default(),
+            lifting: None,
+            known_cargo: None,
             quit: false,
         };
         app.look_at_windows();
@@ -262,6 +269,13 @@ impl App {
             })?,
             Event::Blur(window) => self.at_window(window, |a| {
                 a.blur(window);
+                Ok(())
+            })?,
+            Event::Cargo { window, step, at, keys, cargo } => {
+                self.at_window(window, |a| a.cargo(window, step, at, keys, &cargo))?
+            }
+            Event::CargoLeft(window) => self.at_window(window, |a| {
+                a.cargo_left();
                 Ok(())
             })?,
             Event::ClickAnywhere => self.at_skins(|a| {

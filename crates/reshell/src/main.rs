@@ -9,6 +9,7 @@ mod apps;
 mod args;
 mod attention;
 mod bars;
+mod carry;
 mod changes;
 mod clicks;
 mod clipboard;
@@ -17,6 +18,7 @@ mod controls;
 mod crash;
 mod desk;
 mod desktop;
+mod dials;
 mod draw;
 mod edges;
 mod events;
@@ -68,11 +70,13 @@ mod winkey;
 use args::Todo;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 use windows::System::DispatcherQueueController;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories};
+use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -225,6 +229,8 @@ fn ready() -> windows::core::Result<DispatcherQueueController> {
 fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     let _queue = ready()?;
+    // For files that are carried with the mouse.
+    unsafe { OleInitialize(None)? };
     let events = events::open();
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
@@ -241,17 +247,36 @@ fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> window
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
-        while let Ok(e) = events.try_recv() {
-            app.handle(e)?;
+        let mut on = turn(&mut app, &events)?;
+        if on && let Some(load) = app.lifting.take() {
+            let mut last = Ok(true);
+            carry::out::carry(&load, &mut || {
+                if let Ok(true) = last {
+                    last = turn(&mut app, &events);
+                }
+            });
+            // Whatever came with the end of it.
+            on = last? && turn(&mut app, &events)?;
         }
-        if app.quit() {
-            app.save_edits(true);
-            app.put_windows_back();
+        if !on {
             break;
         }
-        app.refresh()?;
     }
     Ok(())
+}
+
+/// Answer everything that has happened, and bring the screens up to date. False: the program is to end.
+fn turn(app: &mut app::App, events: &Receiver<events::Event>) -> windows::core::Result<bool> {
+    while let Ok(e) = events.try_recv() {
+        app.handle(e)?;
+    }
+    if app.quit() {
+        app.save_edits(true);
+        app.put_windows_back();
+        return Ok(false);
+    }
+    app.refresh()?;
+    Ok(true)
 }
 
 extern "system" fn console_ends(_: u32) -> BOOL {

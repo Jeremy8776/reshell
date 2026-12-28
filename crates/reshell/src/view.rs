@@ -1,6 +1,7 @@
 //! A panel on one screen: a window that shows it and lets the mouse through, and a window without any
 //! picture that has the shape of the panel and takes the mouse. So shadows and springs that go too far
 //! never catch a click.
+use crate::carry::pad::Pad;
 use crate::draw::{Ctx, Sheet};
 use crate::mirror::Mirrors;
 use crate::screens::Screen;
@@ -33,6 +34,8 @@ pub struct View {
     pub screen: Screen,
     pub scene: Option<Scene>,
     layer: Layer,
+    /// Before its window, so it goes first.
+    pub pad: Pad,
     show: Window,
     input: Window,
     _target: DesktopWindowTarget,
@@ -78,6 +81,7 @@ impl View {
             screen,
             scene: None,
             layer,
+            pad: Pad::new(input.0),
             show,
             input,
             _target: target,

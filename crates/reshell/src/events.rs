@@ -1,12 +1,14 @@
 //! One queue for everything that happens. Window procedures, system callbacks and worker threads only
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
+use crate::carry::{Cargo, Step as CargoStep};
 use crate::controls::{News, Seen};
 use crate::programs::Installed;
+use reshell_files::Keys;
 use reshell_skin::Files;
 use reshell_winkey::Step;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, OnceLock};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::HOT_KEY_MODIFIERS;
@@ -103,6 +105,16 @@ pub enum Event {
         key: String,
         what: Touch,
     },
+    /// Files are carried over this panel with the mouse, or let go there. In physical pixels of the desktop.
+    Cargo {
+        window: isize,
+        step: CargoStep,
+        at: (i32, i32),
+        keys: Keys,
+        cargo: Arc<Cargo>,
+    },
+    /// They are not over this panel any more.
+    CargoLeft(isize),
     /// A mouse button went down somewhere on the desktop. Only heard while a panel wants to know.
     ClickAnywhere,
     /// Reshell's own menu is wanted: Shift and right click on a panel, which has this input window, or a right

@@ -6,7 +6,7 @@ use crate::events::{Event, Mouse, Touch, post};
 use crate::screens::Screen;
 use crate::view::View;
 use reshell_skin::flight::{self, Flight};
-use reshell_skin::{Dial, Kind, Name, Record, Scope, Trigger, Val, World, answers, within};
+use reshell_skin::{Dial, Record, Trigger, answers, within};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT};
@@ -30,6 +30,8 @@ pub enum Hold {
     Slider(String),
     /// The text of a field that has the keyboard.
     Text,
+    /// A file that can be carried away, by its key, and where the mouse went down.
+    File(String, (i32, i32)),
     Panel(Box<Carry>),
 }
 
@@ -213,45 +215,6 @@ impl App {
         }
     }
 
-    fn kind(&self, key: &str) -> Option<&Kind> {
-        let v = self.desk.views.iter().find(|v| within(key, &v.key))?;
-        let part = v.scene.as_ref()?.body.find(key)?.part?;
-        Some(&self.desk.live.skin().parts[part].kind)
-    }
-    /// The value that a slider sets.
-    pub fn slider(&self, key: &str) -> Option<Name> {
-        match self.kind(key)? {
-            Kind::Slider(n) => Some(n.clone()),
-            _ => None,
-        }
-    }
-    /// Where a slider is, from 0 to 1.
-    pub fn slider_at(&self, key: &str) -> Option<f64> {
-        let name = self.slider(key)?;
-        // Not from the share of the skin, which is rounded for drawing.
-        if Dial::of(&name).is_none() {
-            let v = self.desk.session.by_hand(self.desk.live.skin(), key, &name);
-            return Some(v.and_then(Val::number).unwrap_or(0.0));
-        }
-        let world = World {
-            data: &self.data,
-            apps: &self.buttons,
-            programs: &self.programs.list,
-            tray: &self.tray_icons.list,
-            active: None,
-        };
-        let session = &self.desk.session;
-        let scope = Scope { world: &world, my: &session.my, fed: &session.fed, item: None, more: 0 };
-        Some(name.get(&scope).number().unwrap_or(0.0) / 100.0)
-    }
-    /// The value that a text field sets.
-    pub fn field(&self, key: &str) -> Option<Name> {
-        match self.kind(key)? {
-            Kind::Field(n) => Some(n.clone()),
-            _ => None,
-        }
-    }
-
     fn press(&mut self, i: usize, key: String, x: i32, y: i32) -> Result<()> {
         self.come_up(i);
         self.take_keys(i);
@@ -273,12 +236,16 @@ impl App {
             self.press_text(&key, x, y);
             return Ok(());
         }
+        let now = Instant::now();
+        // The hand stops a panel that flies, wherever it touches it.
+        if !self.desk.views[i].flying(now) && self.take_file(&key, x, y) {
+            return Ok(());
+        }
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
         let panel = &skin.panels[view.panel];
         if !panel.drag {
             return Ok(());
         }
-        let now = Instant::now();
         let caught = view.flying(now);
         let start = match (self.desk.session.edge(skin, view.panel), &view.scene) {
             (Some(e), Some(s)) => {
@@ -316,6 +283,15 @@ impl App {
             {
                 let at = v.to_scene(x, y).0 - s.body.look.x - n.touch.x;
                 self.slide(&key, (at / n.touch.w.max(1.0)) as f64);
+            }
+            return Ok(());
+        }
+        if let Hold::File(key, from) = &self.desk.hold {
+            let v = self.desk.views.iter().find(|v| within(key, &v.key));
+            let steady = STEADY * v.map_or(1.0, |v| v.screen.scale);
+            if ((x - from.0) as f32).hypot((y - from.1) as f32) >= steady {
+                let key = key.clone();
+                self.lift(&key);
             }
             return Ok(());
         }
@@ -391,16 +367,21 @@ impl App {
     fn let_go(&mut self, window: isize, up: bool, x: i32, y: i32) -> Result<()> {
         let pressed = self.desk.session.pressed.take();
         self.desk.changed = true;
-        let Hold::Panel(mut c) = std::mem::take(&mut self.desk.hold) else { return Ok(()) };
-        if !c.moving {
+        let (c, clicks) = match std::mem::take(&mut self.desk.hold) {
+            Hold::File(..) => (None, true),
+            Hold::Panel(c) if !c.moving => (None, !c.caught),
+            Hold::Panel(c) => (Some(c), false),
+            _ => return Ok(()),
+        };
+        let Some(mut c) = c else {
             let now = Instant::now();
             let v = self.desk.views.iter().find(|v| v.is_input(window));
             let over = v.and_then(|v| v.hit(x, y, now)).map(|n| n.key.clone());
-            if up && !c.caught && over.is_some() && over == pressed {
+            if up && clicks && over.is_some() && over == pressed {
                 self.click_by_mouse(&over.unwrap_or_default());
             }
             return Ok(());
-        }
+        };
         self.desk.session.dragged = None;
         let speed = c.way.last().map(|w| (w.1, w.2)).map_or((0.0, 0.0), |last| {
             // A hand that has come to rest throws nothing.
@@ -440,22 +421,6 @@ impl App {
             }
         }
         v.fly(fx, fy, now)
-    }
-
-    pub fn slide(&mut self, key: &str, to: f64) {
-        let Some(name) = self.slider(key) else { return };
-        if let Some(d) = Dial::of(&name) {
-            let held = matches!(self.desk.hold, Hold::Slider(_));
-            if (held || self.allowed()) && self.turn(d, to) {
-                self.fire(key, Trigger::Slide, event(&[("value", to.clamp(0.0, 1.0))]));
-            }
-            return;
-        }
-        let to = (to.clamp(0.0, 1.0) * 1000.0).round() / 1000.0;
-        if self.desk.session.set_by_hand(self.desk.live.skin(), key, &name, Val::Num(to)) {
-            self.desk.changed = true;
-            self.fire(key, Trigger::Slide, event(&[("value", to)]));
-        }
     }
 
     /// The same from a screen reader.

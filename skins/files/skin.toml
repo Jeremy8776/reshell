@@ -308,13 +308,19 @@ each = "file"
 none = "nothing"
 most = 300
 choose = true                               # Ctrl or Shift and a click choose several
+drag = true                                 # pull a file to another panel or program. Pull anywhere else to move the panel
+drop = true                                 # and drop files here. It needs "change" in the permissions
 direction = "grid"
 columns = 5
 gap = 4
 align = "left"                              # also when they do not fill a row
 height = "fill"
 scroll = true
+radius = 14
+border = "none"
+move = "calm"
 when."data.desk.failed" = { opacity = 0.4 }   # the names from before
+when.receiving = { border = "quiet" }         # what you carry would go into this folder
 
 [part.file]
 type = "column"
@@ -335,6 +341,7 @@ when.hover = { background = "raised" }
 when.chosen = { background = "lit", border = "quiet" }
 when.pressed = { background = "lit", scale = 0.96 }
 when.focus = { border = "quiet" }
+when.receiving = { background = "lit", border = "ink" }     # it would go into this one
 
 [part.icon]
 type = "icon"

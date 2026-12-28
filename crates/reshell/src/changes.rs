@@ -121,7 +121,7 @@ impl Desk {
         self.changed |= std::mem::replace(&mut self.session.undoable, can) != can;
     }
 
-    fn carry_out(&mut self, folder: String, order: Order) {
+    pub fn carry_out(&mut self, folder: String, order: Order) {
         let desk = self.number;
         let work = move || {
             let outcome = carry_out(order, &Person { ask: &ask, windows: true });
@@ -142,7 +142,7 @@ impl Desk {
 
 impl App {
     /// Whether the person lets this skin change files in this folder. The first time that is a question.
-    fn may_change(&mut self, folder: &str) -> bool {
+    pub fn may_change(&mut self, folder: &str) -> bool {
         let skin = self.desk.live.skin();
         // The skin was checked for this, but it costs nothing to be sure.
         if !skin.change.iter().any(|c| c == folder) || !self.allowed() {
