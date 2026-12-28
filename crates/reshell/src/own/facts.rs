@@ -2,7 +2,7 @@
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
 use super::shelf::{self, Found, Tile};
 use crate::combo::Combo;
-use reshell_skin::{Asks, Edge, Problems, Record, Val};
+use reshell_skin::{Asks, Edge, Problems, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
@@ -36,6 +36,8 @@ pub struct Facts<'a> {
     pub about: &'a str,
     pub asks: &'a Asks,
     pub answer: Option<bool>,
+    /// The folders in which it wants to change files, and what the person says to each.
+    pub changes: &'a [(String, Option<bool>)],
     pub hidden: bool,
     /// The skin has a panel for the shortcut.
     pub opens: bool,
@@ -156,6 +158,25 @@ fn shelf(skins: &[Found], on: &[PathBuf], chosen: &Path) -> Vec<Record> {
     out
 }
 
+const LATER: &str = "It asks you when it first needs to.";
+
+/// What it wants to do with the files in this folder.
+fn change((folder, answer): &(String, Option<bool>)) -> Record {
+    let what = "change files in {}: rename and move them, put them into the Recycle Bin, copy into it and make folders";
+    let said = match answer {
+        Some(true) => "It does so when you click that in it.",
+        Some(false) => "It can only show them.",
+        None => LATER,
+    };
+    Record::from([
+        ("id".into(), text(folder)),
+        ("text".into(), text(what.replace("{}", &whose(folder)))),
+        ("answer".into(), text(said)),
+        ("allowed".into(), Val::Flag(*answer == Some(true))),
+        ("refused".into(), Val::Flag(*answer == Some(false))),
+    ])
+}
+
 pub fn values(f: &Facts) -> Record {
     let mut lines: Vec<String> =
         f.problems.iter().flat_map(|p| &p.0).take(MOST).map(|p| p.to_string()).collect();
@@ -177,7 +198,7 @@ pub fn values(f: &Facts) -> Record {
     let answer = match f.answer {
         Some(true) => "It may do this at any time.",
         Some(false) => "It can do none of this.",
-        None => "It asks you when it first needs to.",
+        None => LATER,
     };
     let broken = !lines.is_empty();
     let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
@@ -200,6 +221,7 @@ pub fn values(f: &Facts) -> Record {
         ("asks".into(), Val::Flag(f.ever && !f.asks.nothing())),
         ("wants".into(), text(f.asks.lines().join("\n"))),
         ("answer".into(), text(answer)),
+        ("changes".into(), Val::List(f.changes.iter().map(change).collect())),
         ("allowed".into(), Val::Flag(f.answer == Some(true))),
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
@@ -256,6 +278,7 @@ pub mod tests {
             about: "Built in",
             asks: &NOTHING,
             answer: None,
+            changes: &[],
             hidden: false,
             opens: true,
             opener: Some(("Mine".into(), true)),

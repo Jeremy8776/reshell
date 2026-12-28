@@ -1,0 +1,145 @@
+# ---- What the chosen skin may do, a part of its page. This file goes on where page.toml ends. ----
+
+# What it may do to the computer. Only there when it asks for something.
+
+[part.asks_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.asks" = { content = ["rule", "asks_row"] }
+
+[part.asks_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["asks_label", "asks_side"]
+
+[part.asks_label]
+text = "It wants to"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.asks_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["asks_list", "asks_line", "changes"]
+
+[part.asks_list]
+text = "{my.wants}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.asks_line]
+type = "row"
+align = "left"
+gap = 12
+content = ["asks_switch", "asks_answer"]
+
+# Two answers beside each other, with the one that counts marked.
+[part.asks_switch]
+type = "row"
+padding = 3
+gap = 2
+radius = 10
+background = "raised"
+content = ["refuse", "allow"]
+
+[part.refuse]
+text = "Do not allow"
+padding = [6, 11]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+on.click = "run refuse"
+when.hover = { color = "ink" }
+when."my.refused" = { background = "lit", color = "ink", label = "Do not allow, chosen" }
+when.focus = { border = "accent" }
+
+[part.allow]
+text = "Allow"
+padding = [6, 11]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+on.click = "run allow"
+when.hover = { color = "ink" }
+when."my.allowed" = { background = "accent", color = "on_accent", label = "Allow, chosen" }
+when.focus = { border = "ink" }
+
+[part.asks_answer]
+text = "{my.answer}"
+color = "quiet"
+
+# Changing files is a question of its own, for each folder.
+[part.changes]
+type = "list"
+of = "my.changes"
+each = "change"
+direction = "column"
+width = "fill"
+gap = 10
+
+[part.change]
+type = "column"
+width = "fill"
+gap = 10
+content = ["change_text", "change_line"]
+
+[part.change_text]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.change_line]
+type = "row"
+align = "left"
+gap = 12
+content = ["change_switch", "change_answer"]
+
+[part.change_switch]
+type = "row"
+padding = 3
+gap = 2
+radius = 10
+background = "raised"
+content = ["refuse_change", "allow_change"]
+
+[part.refuse_change]
+text = "Do not allow"
+padding = [6, 11]
+radius = 7
+border = "none"
+color = "quiet"
+label = "Do not allow to {item.text}"
+move = "calm"
+on.click = "run refuse_change"
+when.hover = { color = "ink" }
+when."item.refused" = { background = "lit", color = "ink", label = "Do not allow to {item.text}, chosen" }
+when.focus = { border = "accent" }
+
+[part.allow_change]
+text = "Allow"
+padding = [6, 11]
+radius = 7
+border = "none"
+color = "quiet"
+label = "Allow to {item.text}"
+move = "calm"
+on.click = "run allow_change"
+when.hover = { color = "ink" }
+when."item.allowed" = { background = "accent", color = "on_accent", label = "Allow to {item.text}, chosen" }
+when.focus = { border = "ink" }
+
+[part.change_answer]
+text = "{item.answer}"
+color = "quiet"

@@ -101,6 +101,9 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
     windows: true,
 });
 
+static CHANGES: LazyLock<Vec<(String, Option<bool>)>> =
+    LazyLock::new(|| vec![("Desktop".into(), Some(true)), (r"D:\A folder\with a long name".into(), None)]);
+
 fn skins(n: usize) -> Vec<super::shelf::Found> {
     let one = |i| super::shelf::Found {
         file: PathBuf::from(format!("skins/s{i}/skin.toml")),
@@ -118,14 +121,17 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let about = "Something about it that is so long that it needs more than one line on the page.";
     let opener = Some(("Another long name of a skin".into(), false));
     let row = Some((Edge::Bottom, 2));
-    Facts { ever: true, asks: &ASKS, about, row, moved: true, opener, ..facts(skins, None) }
+    let changes = &*CHANGES;
+    Facts { ever: true, changes, asks: &ASKS, about, row, moved: true, opener, ..facts(skins, None) }
 }
 
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
     let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy", "refuse", "allow"];
-    let skin: Vec<&str> = skin.into_iter().chain(["keys_change", "own_keys", "edit", "folder"]).collect();
+    let change = ["refuse_change", "allow_change"];
+    let skin = skin.into_iter().chain(change).chain(change);
+    let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["choice"; 6]);
     let settings = settings.chain(["windows_key", "alt_tab", "taskbar", "quit"]);

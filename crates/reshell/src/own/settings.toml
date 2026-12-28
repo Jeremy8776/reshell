@@ -1,4 +1,4 @@
-# ---- The settings of Reshell itself. This file goes on where page.toml ends. ----
+# ---- The settings of Reshell itself. This file goes on where asks.toml ends. ----
 # No skin has a say in them, so they are not on the page of the skin. The rows are made like those there.
 
 [part.settings_page]

@@ -33,6 +33,7 @@ use windows::core::Result;
 const SKIN: &str = concat!(
     include_str!("panel.toml"),
     include_str!("page.toml"),
+    include_str!("asks.toml"),
     include_str!("settings.toml"),
     include_str!("editor.toml")
 );
@@ -136,6 +137,8 @@ impl App {
         let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
         let tab_opener = self.answers_alt_tab().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
+        let may = |f: &String| (f.clone(), self.desk.permits.change_answer(f).unwrap_or_default());
+        let changes: Vec<_> = skin.change.iter().map(may).collect();
         let facts = Facts {
             skins: &skins,
             on: &on,
@@ -152,6 +155,7 @@ impl App {
             about: &skin.about,
             asks: &skin.asks,
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
+            changes: &changes,
             hidden: self.takeover.on(),
             opens: shortcut::panel(skin).is_some(),
             opener: opener.map(|d| (name(d), d.number == self.desk.number)),
@@ -309,6 +313,10 @@ impl App {
                 }
                 return Ok(done);
             }
+            "allow_change" | "refuse_change" => {
+                let Some(folder) = self.entry_id(who) else { return Ok(Ok(())) };
+                return Ok(self.desk.permits.set_change(&folder, order == "allow_change"));
+            }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
             "quit" => self.quit_now(),
             _ => debug_assert!(false, "nobody does \"{order}\""),
@@ -322,7 +330,7 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 14] = [
+    const ORDERS: [&str; 16] = [
         "pick",
         "switch",
         "put_back",
@@ -335,6 +343,8 @@ mod tests {
         "folder",
         "allow",
         "refuse",
+        "allow_change",
+        "refuse_change",
         "taskbar",
         "quit",
     ];
