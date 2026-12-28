@@ -1,7 +1,7 @@
 # Files and menus: a design
 
 Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Jeremy agreed to stage 3 on that day.
-The first three stages are built. Stages 4 and 5 wait for his answers below. What skins can do with folders today is in [data sources](SOURCES.md#folder) and [changing files](SKIN-SETTINGS.md#changing-files).
+He agreed to stages 4 and 5 on the same day. The first four stages are built. What skins can do with folders today is in [data sources](SOURCES.md#folder) and [changing files](SKIN-SETTINGS.md#changing-files).
 
 ## The idea in five lines
 
@@ -18,8 +18,9 @@ The first three stages are built. Stages 4 and 5 wait for his answers below. Wha
 | A folder as a list, sorted and filtered, with icons, up to 2,000 entries, and several chosen at a time | |
 | Going into a folder and back out, never above the allowed one | |
 | Opening a file as Explorer does, showing it there and copying it, also from a menu | Entries of other programs in that menu |
-| Another name, cut and paste, a new folder, the Recycle Bin, and taking that back | Dragging files |
-| The `files` and `stack` skins | A skin with two folders side by side, and dragging between them |
+| Another name, cut and paste, a new folder, the Recycle Bin, and taking that back | |
+| Dragging files between panels, and to and from other programs | Making shortcuts that way, and files that are on no disk yet |
+| The `files` and `stack` skins | A skin with two folders side by side |
 
 ## Stages
 
@@ -39,7 +40,19 @@ Each can be used by itself. The first two change nothing on the disk.
    the question for the folder, a new folder, another name, a name that is taken, another ending, two files into the Recycle Bin at once, a file in use, cut and paste into a folder, a copy in the same
    folder, and files copied in Explorer whose name was taken here. Each change was taken back as well. The questions were in front. A No and a Yes in the control panel count at once.
 4. **Dragging.** Files between two panels of ours and between us and other programs, in both directions.
+   **Built** on 28/12/2026, in the `files` skin: see [dragging files](SKIN-SETTINGS.md#dragging-files). How it works is below.
 5. **The desktop.** A skin with the files of the desktop, where Windows' own icons are hidden. Hiding them is a setting of Reshell and is given back like the taskbar.
+
+## How dragging works
+
+- **The file or the panel?** A list says `drag = true`. Then pulling a file in it always carries the file, and pulling anything else moves the panel. It does not depend on a key or on how
+  long the button was down, because nobody could see that.
+- **Dropping here is a change like any other.** It needs the permission for that folder, goes through `crates/files`, and is taken back with "Undo".
+- **A move by another program** is something that Reshell does not see. Explorer moves the file itself, so only Explorer can take it back. So other programs may only move files when the
+  person lets the skin change files in that folder. Without that they can copy them. The answer is needed before the pull begins, so the first pull asks.
+- **Some programs take a copy and tell us to delete the original.** We never do, or a mistake of theirs would cost the file.
+- **We never say "moved" to a program whose files are dropped here.** It might delete them while we are still busy, or after the person said No. We move them ourselves.
+- Windows does the carrying in a loop of its own on our main thread. A timer lets our own work go on meanwhile. See `crates/reshell/src/carry`.
 
 ## What makes it hard
 
@@ -58,10 +71,11 @@ an order from a script, which has to be refused.
 
 On 28/12/2026 Jeremy said yes to building stage 3 as it stands here: a skin may change files, with a permission of its own for each folder, and nothing is deleted for good, only put into the Recycle Bin.
 
+On the same day he said yes to stage 4, and to stage 5 with hiding Windows' own icons as a setting that is off by default.
+
 ## Questions for Jeremy
 
 | Question | Advice |
 |---|---|
 | The entries of other programs, such as 7-Zip, in our menu? | Later, as "More..." in a process of its own. The first menus have only our own entries. |
 | Should our file manager open in place of Explorer, such as with Windows and E? | No, not in this step. It would change settings of Windows, and Explorer has to stay as the way out. |
-| Hide Windows' own icons on the desktop when a skin shows them? | Yes, as a setting that is off by default. |

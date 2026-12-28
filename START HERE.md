@@ -49,7 +49,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
-| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. It asks again before it first changes something |
+| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
@@ -224,8 +224,10 @@ which programs were open on the other screens.
 ## Known limits
 
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
-- Files cannot be dragged yet, and there are no previews. Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
+- There are no previews. Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
 - A panel with `layer = "top"` can cover Windows' own window that says that a file is in use. The `files` skin is below all windows, so it does not.
+- What Explorer or another program moved out of the `files` skin with the mouse, only that program can bring back.
+- While files are dragged, a list does not scroll by itself, and holding them over a folder does not open it.
 - What can be undone in the `files` skin is forgotten when the skin is switched off or Reshell restarts.
 - What Windows puts on the desktop for all users is in a folder of its own, so the `files` skin does not show it.
 - While a program that runs as administrator is in front, the Windows key opens Windows' own Start.
@@ -234,4 +236,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 7 in `BRIEF.md`: files and menus. Looking at files and changing them is built, dragging and the desktop are not. All of step 6 is built, see [Windows](docs/WINDOWS.md). The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).
+Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them is built, the desktop is not. All of step 6 is built, see [Windows](docs/WINDOWS.md). The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).
