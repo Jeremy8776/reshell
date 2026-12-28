@@ -10,7 +10,7 @@ paper = "#1b1730e6"
 ink = "#f6f2ff"
 quiet = "#f6f2ff99"
 hot = "#ff7a90"
-cool = "#8affc1"
+accent = "#8affc1"
 
 [springs]
 bubble = { speed = 14, damping = 0.55 }     # goes too far and swings back
@@ -25,6 +25,7 @@ padding = [0, 16]
 gap = 14
 radius = 22
 background = "paper"
+text_color = "ink"
 content = ["cpu", "clock"]
 
 [part.cpu]
@@ -33,7 +34,7 @@ shape = "ring"
 value = "cpu"
 size = 20
 thickness = 3
-fill = "cool"
+fill = "accent"
 
 # "when" changes any setting while something is true. The way there and back is a spring.
 [part.cpu.when."cpu > 80"]
@@ -49,7 +50,7 @@ on.click = "toggle today"
 [part.clock.when.hover]
 scale = 1.12
 [part.clock.when."today.open"]              # while the other panel is open
-color = "cool"
+color = "accent"
 y = -3
 
 [panel.today]
@@ -92,7 +93,7 @@ content = ["dot", "dot", "dot", "dot", "dot"]
 type = "shape"
 shape = "circle"
 size = 14
-background = "cool"
+background = "accent"
 delay = 180                                 # wait for the bubble
 move = "drop"
 [part.dot.when."today.closed"]

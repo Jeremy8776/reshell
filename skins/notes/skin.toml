@@ -8,7 +8,7 @@ about = "Write a line on the desktop and press Enter, and it falls into the list
 
 [colors]
 paper = "#fff8e7f5"
-card = "#ffffff"
+raised = "#ffffff"
 ink = "#33302a"
 quiet = "#33302a99"
 warm = "#ff9f6b"
@@ -68,7 +68,7 @@ width = "fill"
 height = 34
 padding = [0, 12]
 radius = 12
-background = "card"
+background = "raised"
 border = "line"
 on.enter = "run add"
 [part.write.when.focus]
@@ -88,7 +88,7 @@ width = "fill"
 padding = [8, 12]
 gap = 10
 radius = 12
-background = "card"
+background = "raised"
 move = "move_up"
 content = ["dot", "words"]
 label = "{item.text}. Click to remove"
