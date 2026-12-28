@@ -131,6 +131,7 @@ And quick ones, with any setting:
   By a script it was tried on windows made for the test, also with a list that scrolls and while the panel moves, see [Windows](docs/WINDOWS.md).
 - **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
   expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **`{system.light}` and `{system.accent}`** (new on 28/12/2026): change the mode or the accent colour in Windows Settings while a skin that uses them is on. It should follow at once.
 - **Windows that glide** (new on 28/12/2026) with your own programs. Take the `#` away before `move` in `skins/tiles/skin.toml` and save.
 - **Alt+Tab** with your own programs, in a game, and after the lock screen. By a script it was tried on windows made for the test, see [Windows](docs/WINDOWS.md).
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.

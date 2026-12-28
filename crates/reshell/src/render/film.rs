@@ -327,7 +327,7 @@ impl Studio {
                     gfx: &self.gfx,
                     scale: 1.0,
                     now: self.now,
-                    effects: Effects { animation: true, transparency: true },
+                    effects: Effects { animation: true, transparency: true, taste: None },
                     pictures: &HashMap::new(),
                     images: &actor.images,
                     first,

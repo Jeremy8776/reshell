@@ -141,6 +141,7 @@ impl App {
         let failed = |e: String| windows::core::Error::new(windows::Win32::Foundation::E_FAIL, e);
         let (takeover, wrong) = Takeover::new().map_err(failed)?;
         let control = window::control_window()?;
+        let effects = screens::effects();
         let mut app = App {
             desk: Desk::new(PathBuf::new(), fallback.clone(), 0),
             rest: vec![],
@@ -169,8 +170,8 @@ impl App {
             handover: None,
             screens: screens::list(),
             covered: vec![],
-            effects: screens::effects(),
-            data: Data { time: load::time(), ..Default::default() },
+            effects,
+            data: Data { time: load::time(), taste: effects.taste, ..Default::default() },
             hub: Hub::default(),
             reads: Reads::default(),
             cpu: Cpu::default(),

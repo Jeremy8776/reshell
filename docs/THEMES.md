@@ -1,7 +1,7 @@
 # Settings and themes: a design
 
 Step 8 of the [brief](../BRIEF.md): our own app for the everyday settings, links to Windows for the rest, and a switch that changes everything at once.
-Written on 28/12/2026. Not agreed with Jeremy yet, and nothing of it is built.
+Written on 28/12/2026. Not agreed with Jeremy yet. Only the second stage is built, which reads and changes nothing.
 
 ## What is there already
 
@@ -33,6 +33,7 @@ ink = "#20242c"
 
 1. **A theme for the colours of all skins**, chosen in the control panel, with two examples. Changes nothing in Windows.
 2. **Follow Windows:** `{system.accent}` and `when."system.light"` for skins, read from `UISettings`, which Windows documents. Reads only.
+   **Built** on 28/12/2026. What a skin shows is the same as what Windows has. A change of the colours in Windows while Reshell runs is not tried: that needs a change of Windows' settings.
 3. **The wallpaper**, by `IDesktopWallpaper`, which is documented. The one from before is kept and given back.
 4. **Light and dark for programs.** Windows documents no call for it. Others write two values in the registry and tell all windows. It can stop working with an update.
 5. **Our own settings app**, a skin for sound, screens, network, power and notifications, with the buttons to Windows for all else. Only what Windows documents.

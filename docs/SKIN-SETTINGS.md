@@ -539,6 +539,7 @@ when."not wifi" = { opacity = 0.5 }
 | `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |
 | `{apps}` | How many windows are open |
 | `{language}`, `{language.name}` | The keyboard language of the program in use, such as "EN" and "English (United Kingdom)" |
+| `{system.light}`, `{system.accent}` | Whether programs are light, and the accent colour, as chosen in Windows Settings under Colours. Such as `when."system.light" = { background = "white" }` and `border = "{system.accent}"` |
 | `{item.title}`, `{my.size}`, `{more}` | The entry of a list, a value of your own, entries that do not fit |
 | `{data.song.title}` | What a [source](#data-sources) says |
 

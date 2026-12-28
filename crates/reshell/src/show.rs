@@ -214,6 +214,7 @@ impl App {
         if screens != self.screens || effects != self.effects || repaint {
             let before = std::mem::replace(&mut self.screens, screens);
             self.effects = effects;
+            self.data.taste = effects.taste;
             self.keep_panel_in_place(&before);
             // Some may be gone, and others back.
             self.recall_all();

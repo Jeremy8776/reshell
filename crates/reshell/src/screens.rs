@@ -1,5 +1,6 @@
 //! The screens, and how Windows is set to look on them. Read only.
-use windows::UI::ViewManagement::UISettings;
+use reshell_skin::Taste;
+use windows::UI::ViewManagement::{UIColorType, UISettings};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::HiDpi::*;
@@ -90,6 +91,8 @@ pub fn list() -> Vec<Screen> {
 pub struct Effects {
     pub animation: bool,
     pub transparency: bool,
+    /// Under Personalisation, Colours.
+    pub taste: Option<Taste>,
 }
 
 pub fn effects() -> Effects {
@@ -102,8 +105,17 @@ pub fn effects() -> Effects {
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
         )
     };
-    let transparency = UISettings::new().and_then(|s| s.AdvancedEffectsEnabled()).unwrap_or(true);
-    Effects { animation: animation.as_bool(), transparency }
+    let settings = UISettings::new().ok();
+    let transparency = settings.as_ref().and_then(|s| s.AdvancedEffectsEnabled().ok()).unwrap_or(true);
+    Effects { animation: animation.as_bool(), transparency, taste: settings.and_then(|s| taste(&s).ok()) }
+}
+
+/// Windows says whether programs are light only by the colour that their background has.
+fn taste(s: &UISettings) -> windows::core::Result<Taste> {
+    let back = s.GetColorValue(UIColorType::Background)?;
+    let accent = s.GetColorValue(UIColorType::Accent)?;
+    let light = u32::from(back.R) + u32::from(back.G) + u32::from(back.B) > 3 * 127;
+    Ok(Taste { light, accent: [accent.R, accent.G, accent.B] })
 }
 
 #[cfg(test)]

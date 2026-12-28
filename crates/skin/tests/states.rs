@@ -303,3 +303,18 @@ fn a_part_finds_the_entry_it_belongs_to() {
     assert!(d.scene("b").body.find("b@7/l/e:2_2/t").is_some());
     assert_eq!(text(&d, "b@7/l/e:2_2/t").as_deref(), Some("c"), "two with the same id are still two");
 }
+
+#[test]
+fn a_skin_can_follow_the_colours_of_windows() {
+    let src = "[panel.a]\ncontent = ['t']\nbackground = '{system.accent}'\nwhen.\"system.light\" = { opacity = 0.5 }\n\
+        [part.t]\ntext = '{system.accent}'\n";
+    let mut d = Desk::new(src);
+    let look = |d: &Desk| d.scene("a").body.look;
+    assert_eq!(look(&d).opacity, 1.0, "not known yet");
+    d.data.taste = Some(Taste { light: true, accent: [0, 120, 212] });
+    assert_eq!(look(&d).opacity, 0.5);
+    let blue = format!("{:?}", look(&d).top);
+    d.data.taste = Some(Taste { light: false, accent: [255, 0, 0] });
+    assert_eq!(look(&d).opacity, 1.0);
+    assert_ne!(format!("{:?}", look(&d).top), blue);
+}

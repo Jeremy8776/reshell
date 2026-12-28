@@ -48,6 +48,7 @@ impl Sample {
                 bluetooth: Some(false),
             },
             language: Some(Language { short: "EN".into(), name: "English (United Kingdom)".into() }),
+            taste: Some(Taste { light: false, accent: [0, 120, 212] }),
         };
         let apps = ["Letter to Ada", "Holiday pictures", "Music", "Weather"];
         let programs = [

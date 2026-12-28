@@ -76,6 +76,15 @@ pub struct Data {
     pub time: LocalTime,
     pub controls: Controls,
     pub language: Option<Language>,
+    pub taste: Option<Taste>,
+}
+
+/// The colours that the person has chosen in Windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taste {
+    /// Programs are light, not dark.
+    pub light: bool,
+    pub accent: [u8; 3],
 }
 
 /// Of the keyboard, in the program that is in use.
@@ -167,6 +176,8 @@ pub enum Name {
     Apps,
     Language,
     LanguageName,
+    Light,
+    Accent,
     Hour,
     Minute,
     Weekday,
@@ -182,8 +193,8 @@ pub enum Name {
 
 /// For error messages.
 pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, brightness, \
-                         network, network.kind, wifi, bluetooth, apps, language, language.name, hour, minute, weekday, day, month, \
-                         time:HH:mm, item. and a name in a list, my. and a name of your own, \
+                         network, network.kind, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
+                         hour, minute, weekday, day, month, time:HH:mm, item. and a name in a list, my. and a name of your own, \
                          or data. with a source and what it says, such as data.song.title";
 
 impl Name {
@@ -210,6 +221,8 @@ impl Name {
             "apps" => Name::Apps,
             "language" => Name::Language,
             "language.name" => Name::LanguageName,
+            "system.light" => Name::Light,
+            "system.accent" => Name::Accent,
             "hour" => Name::Hour,
             "minute" => Name::Minute,
             "weekday" => Name::Weekday,
@@ -278,6 +291,11 @@ impl Name {
             Name::Bluetooth => flag(c.bluetooth),
             Name::Apps => Val::Num(s.world.apps.len() as f64),
             Name::Language => d.language.as_ref().map_or(Val::Nothing, |l| Val::Text(l.short.clone())),
+            Name::Light => flag(d.taste.map(|t| t.light)),
+            Name::Accent => d.taste.map_or(Val::Nothing, |t| {
+                let [r, g, b] = t.accent;
+                Val::Text(format!("#{r:02x}{g:02x}{b:02x}"))
+            }),
             Name::LanguageName => d.language.as_ref().map_or(Val::Nothing, |l| Val::Text(l.name.clone())),
             Name::Hour => Val::Num(d.time.hour as f64),
             Name::Minute => Val::Num(d.time.minute as f64),
