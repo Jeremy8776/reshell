@@ -240,6 +240,10 @@ impl App {
             // There may be new covers.
             self.look_at_windows();
         }
+        // Also when only the name or the rate is another one.
+        if self.reads.screens {
+            self.learn_screens();
+        }
         Ok(())
     }
 

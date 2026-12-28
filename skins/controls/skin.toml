@@ -1,0 +1,485 @@
+# Controls: click the sliders on the bar for the settings of every day in one panel. No script.
+# It changes what Windows lets a program change: volume, brightness, Wi-Fi and Bluetooth.
+# Everything else is one click away, on its page in Windows Settings.
+# Shows: values of the computer, the list of screens, sliders, switches, and permissions.
+
+format = 2
+name = "Controls"
+about = "The settings of every day in one panel: sound, screens, network and power, with a way to Windows Settings for the rest."
+
+# Reshell asks you once for all of this, the first time you use some of it.
+# Showing the values needs no permission.
+[permissions]
+control = ["volume", "brightness", "wifi", "bluetooth", "settings"]
+
+[colors]
+paper = "#171a21f0"
+raised = "#ffffff0f"
+lit = "#ffffff20"
+line = "#ffffff1c"
+ink = "#eff2f7"
+quiet = "#eff2f79c"
+accent = "#8fb8ff"
+
+[springs]
+pop = { speed = 18, damping = 0.74 }
+calm = { speed = 26, damping = 1 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+reserve = true
+padding = [0, 6]
+radius = 22
+background = "paper"
+text_color = "ink"
+content = ["button"]
+
+[part.button]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+border = "none"
+move = "calm"
+label = "Controls"
+content = ["button_icon"]
+on.click = "toggle controls"
+on.scroll_up = "volume +2"                  # the mouse wheel on it changes the volume
+on.scroll_down = "volume -2"
+when.hover = { background = "raised" }
+when."controls.open" = { background = "lit" }
+when.pressed = { scale = 0.92 }
+
+[part.button_icon]
+type = "icon"
+symbol = "E9E9"
+size = 16
+
+# The panel: two columns of cards, and the buttons to Windows below them. On a small screen it scrolls.
+
+[panel.controls]
+place = "beside bar.button"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+shortcut = true                             # the keys that you choose in the control panel open it
+label = "Controls"
+width = 640
+margin = 12
+padding = [16, 8, 16, 16]
+radius = 24
+background = "paper"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["all"]
+on.click_outside = "close controls"
+
+[panel.controls.when.closed]
+y = 36
+scale = 0.94
+opacity = 0
+move = "calm"
+
+[part.all]
+type = "column"
+width = "fill"
+scroll = true
+gap = 12
+padding = [0, 8, 0, 0]
+content = ["cards", "pages"]
+
+[part.cards]
+type = "row"
+width = "fill"
+gap = 12
+content = ["left", "right"]
+
+[part.left]
+type = "column"
+width = 298
+align = "top"
+gap = 12
+content = ["sound", "network"]
+
+[part.right]
+type = "column"
+width = 298
+align = "top"
+gap = 12
+content = ["screens", "power"]
+
+[part.flex]
+type = "space"
+size = "flex"
+
+[part.gear]
+type = "icon"
+symbol = "E713"
+size = 13
+
+# Sound
+
+[part.sound]
+type = "column"
+width = "fill"
+padding = [12, 14, 14, 14]
+gap = 12
+radius = 16
+background = "raised"
+content = ["sound_head", "loud", "output"]
+
+[part.sound_head]
+type = "row"
+width = "fill"
+height = 30
+gap = 10
+radius = 8
+border = "none"
+move = "calm"
+label = "Sound in Windows Settings, also to choose another output"
+content = ["sound_icon", "sound_title", "flex", "gear"]
+on.click = ["settings sound", "close controls"]
+when.hover = { color = "accent" }
+when.focus = { border = "ink" }
+
+[part.sound_icon]
+type = "icon"
+symbol = "E767"
+size = 15
+color = "accent"
+
+[part.sound_title]
+text = "Sound"
+text_weight = 600
+
+[part.loud]
+type = "row"
+width = "fill"
+gap = 10
+content = ["mute", "volume", "loud_number"]
+
+[part.volume]
+type = "slider"
+value = "volume"
+fill = "accent"
+height = 8
+knob = 18
+when.focus = { border = "ink" }
+
+[part.loud_number]
+text = "{volume}"
+width = 28
+text_align = "right"
+color = "quiet"
+
+[part.mute]
+type = "stack"
+width = 30
+height = 30
+radius = 15
+background = "raised"
+border = "none"
+move = "calm"
+label = "Mute"
+content = ["mute_icon"]
+on.click = "flip muted"
+when.hover = { background = "lit" }
+when.muted = { border = "accent", label = "Muted. Click for sound" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.mute_icon]
+type = "icon"
+symbol = "E767"
+size = 14
+when."muted or volume == 0" = { symbol = "E74F" }
+
+# Windows lets no program choose another output, so the gear above leads there.
+[part.output]
+text = "{sound.output}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+when."not sound.output" = { text = "No output for sound" }
+
+# Network
+
+[part.network]
+type = "column"
+width = "fill"
+padding = [12, 14, 14, 14]
+gap = 12
+radius = 16
+background = "raised"
+content = ["network_head", "net_name", "radios"]
+
+[part.network_head]
+type = "row"
+width = "fill"
+height = 30
+gap = 10
+radius = 8
+border = "none"
+move = "calm"
+label = "Network in Windows Settings"
+content = ["network_icon", "network_title", "flex", "gear"]
+on.click = ["settings network", "close controls"]
+when.hover = { color = "accent" }
+when.focus = { border = "ink" }
+
+[part.network_icon]
+type = "icon"
+symbol = "E774"
+size = 15
+color = "accent"
+
+[part.network_title]
+text = "Network"
+text_weight = 600
+
+[part.net_name]
+text = "{network}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+when."network.kind == 'none'" = { text = "Not connected" }
+
+[part.radios]
+type = "row"
+width = "fill"
+gap = 8
+content = ["wifi", "bluetooth"]
+
+[part.wifi]
+text = "Wi-Fi"
+text_weight = 600
+width = "fill"
+padding = 10
+radius = 12
+background = "raised"
+border = "none"
+move = "calm"
+label = "Wi-Fi, off"
+on.click = "flip wifi"
+when.hover = { background = "lit" }
+when.wifi = { border = "accent", color = "accent", label = "Wi-Fi, on" }
+when."not wifi >= 0" = { opacity = 0.45, label = "No Wi-Fi in this computer" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "ink" }
+
+[part.bluetooth]
+text = "Bluetooth"
+text_weight = 600
+width = "fill"
+padding = 10
+radius = 12
+background = "raised"
+border = "none"
+move = "calm"
+label = "Bluetooth, off"
+on.click = "flip bluetooth"
+when.hover = { background = "lit" }
+when.bluetooth = { border = "accent", color = "accent", label = "Bluetooth, on" }
+when."not bluetooth >= 0" = { opacity = 0.45, label = "No Bluetooth in this computer" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "ink" }
+
+# Screens
+
+[part.screens]
+type = "column"
+width = "fill"
+padding = [12, 14, 14, 14]
+gap = 12
+radius = 16
+background = "raised"
+content = ["screens_head", "bright", "screen_list"]
+
+[part.screens_head]
+type = "row"
+width = "fill"
+height = 30
+gap = 10
+radius = 8
+border = "none"
+move = "calm"
+label = "Screens in Windows Settings"
+content = ["screens_icon", "screens_title", "flex", "gear"]
+on.click = ["settings display", "close controls"]
+when.hover = { color = "accent" }
+when.focus = { border = "ink" }
+
+[part.screens_icon]
+type = "icon"
+symbol = "E7F4"
+size = 15
+color = "accent"
+
+[part.screens_title]
+text = "Screens"
+text_weight = 600
+
+[part.bright]
+type = "row"
+width = "fill"
+gap = 10
+when."not brightness >= 0" = { opacity = 0.45 }
+content = ["sun", "brightness", "bright_number"]
+
+[part.brightness]
+type = "slider"
+value = "brightness"
+fill = "accent"
+height = 8
+knob = 18
+when.focus = { border = "ink" }
+
+[part.bright_number]
+text = "{brightness}"
+width = 28
+text_align = "right"
+color = "quiet"
+
+[part.sun]
+type = "icon"
+symbol = "E706"
+size = 15
+
+[part.screen_list]
+type = "list"
+of = "screens"
+each = "screen"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.screen]
+type = "column"
+width = "fill"
+gap = 1
+content = ["screen_name", "screen_size"]
+
+[part.screen_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+when."item.main" = { text = "{item.name}, main screen" }
+
+[part.screen_size]
+text = "{item.width} × {item.height}, {item.scale}%, {item.hertz} Hz"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = false
+color = "quiet"
+
+# Power
+
+[part.power]
+type = "column"
+width = "fill"
+padding = [12, 14, 14, 14]
+gap = 12
+radius = 16
+background = "raised"
+content = ["power_head", "mode"]
+
+[part.power_head]
+type = "row"
+width = "fill"
+height = 30
+gap = 10
+radius = 8
+border = "none"
+move = "calm"
+label = "Power and sleep in Windows Settings"
+content = ["power_icon", "power_title", "flex", "gear"]
+on.click = ["settings power", "close controls"]
+when.hover = { color = "accent" }
+when.focus = { border = "ink" }
+
+[part.power_icon]
+type = "icon"
+symbol = "E7E8"
+size = 15
+color = "accent"
+
+[part.power_title]
+text = "Power"
+text_weight = 600
+
+[part.mode]
+text = "Mode: {power.mode}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+when."battery >= 0" = { text = "Battery {battery}%, mode: {power.mode}" }
+when."battery.charging" = { text = "Battery {battery}%, charging, mode: {power.mode}" }
+
+# The rest, on the pages of Windows
+
+[part.pages]
+type = "grid"
+columns = 4
+width = "fill"
+gap = 8
+content = ["page_colors", "page_background", "page_notices", "page_home"]
+
+[part.page_colors]
+text = "Light or dark"
+width = "fill"
+padding = 9
+radius = 12
+background = "raised"
+border = "none"
+move = "calm"
+label = "Light or dark in Windows Settings"
+on.click = ["settings colors", "close controls"]
+when.hover = { background = "lit" }
+when.focus = { border = "ink" }
+
+[part.page_background]
+text = "Wallpaper"
+width = "fill"
+padding = 9
+radius = 12
+background = "raised"
+border = "none"
+move = "calm"
+label = "Wallpaper in Windows Settings"
+on.click = ["settings background", "close controls"]
+when.hover = { background = "lit" }
+when.focus = { border = "ink" }
+
+[part.page_notices]
+text = "Notifications"
+width = "fill"
+padding = 9
+radius = 12
+background = "raised"
+border = "none"
+move = "calm"
+label = "Notifications in Windows Settings"
+on.click = ["settings notifications", "close controls"]
+when.hover = { background = "lit" }
+when.focus = { border = "ink" }
+
+[part.page_home]
+text = "All settings"
+width = "fill"
+padding = 9
+radius = 12
+background = "raised"
+border = "none"
+move = "calm"
+label = "Windows Settings"
+on.click = ["settings home", "close controls"]
+when.hover = { background = "lit" }
+when.focus = { border = "ink" }

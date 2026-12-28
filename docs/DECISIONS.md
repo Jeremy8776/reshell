@@ -619,6 +619,9 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
 - **It is not given back when the session ends**, unlike the taskbar: a wallpaper is in nobody's way, and it would change twice with every signing in.
 - **Whether Windows shows Spotlight** is read from a value in the registry that is not documented (`BackgroundType`). It is only read, and only to leave Spotlight alone.
 - **Light and dark stay with Windows** (Jeremy, 28/12/2026). There is only a button to that page.
+- **The `controls` skin shows the sound output and the power mode, and does not change them.** Windows documents no call for either (looked up on 28/12/2026). Others use an interface that is not
+  documented, which can stop working with an update. Windows does document how to change screens, but a wrong choice can leave a screen black, so that stays with its own page, which asks and goes back.
+- **The battery, the plug and the power mode are not asked for again and again:** Windows calls us when they change, and only while a skin shows them.
 - Some of our skins were changed to take part: `bubble`, `dock`, `notes`, `starter` and `tuck` use the usual names now. Without a theme they look
   the same, apart from text that was pure white and has the `ink` of its skin now.
 

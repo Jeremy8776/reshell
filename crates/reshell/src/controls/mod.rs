@@ -1,8 +1,9 @@
-//! Volume, brightness, network, Wi-Fi and Bluetooth: watching them while an open panel shows them, and changing
+//! Volume, brightness, network, Wi-Fi, Bluetooth and power: watching them while an open panel shows them, and changing
 //! them when the person has allowed the skin to.
 //!
 //! Each has a thread of its own that starts with the first question, because a screen or a radio can take
 //! long to answer. They send [`News`]. A change is shown at once, before the computer has carried it out.
+mod energy;
 mod light;
 mod net;
 mod power;
@@ -13,21 +14,32 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, post};
 use crate::menu;
-use reshell_skin::{Dial, Level, Needs, Network, Order, Toggle};
+use reshell_skin::{Dial, Energy, Level, Needs, Network, Order, Toggle};
 use std::sync::mpsc::{Receiver, Sender, channel};
 pub use tray::{Seen, Todo as TrayOrder};
 
 /// What the computer says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum News {
-    Sound { volume: Option<u8>, muted: Option<bool> },
+    Sound {
+        volume: Option<u8>,
+        muted: Option<bool>,
+    },
+    /// The output for sound that is in use now.
+    Output(Option<String>),
     Light(Option<u8>),
     Network(Network),
-    Radios { wifi: Option<bool>, bluetooth: Option<bool> },
+    Radios {
+        wifi: Option<bool>,
+        bluetooth: Option<bool>,
+    },
+    /// Without the mode, which comes by itself.
+    Energy(Energy),
+    Mode(&'static str),
 }
 
 /// Who shows any of it.
-const CONCERNS: fn(&Needs) -> bool = |n| n.sound || n.brightness || n.network || n.radios;
+const CONCERNS: fn(&Needs) -> bool = |n| n.sound || n.brightness || n.network || n.radios || n.energy;
 
 fn tell(n: News) {
     post(Event::Control(n));
@@ -65,6 +77,7 @@ pub struct Hub {
     light: Worker<light::Todo>,
     net: Worker<net::Todo>,
     pub tray: Worker<tray::Todo>,
+    energy: energy::Watch,
     pub sources: crate::sources::Sources,
 }
 
@@ -76,6 +89,7 @@ impl Default for Hub {
             light: Worker::new("light", light::work),
             net: Worker::new("net", net::work),
             tray: Worker::new("tray", tray::work),
+            energy: Default::default(),
             sources: Default::default(),
         }
     }
@@ -92,6 +106,9 @@ impl Hub {
         }
         if n.tray != self.now.tray {
             self.tray.send(tray::Todo::Watch(n.tray));
+        }
+        if n.energy != self.now.energy {
+            self.energy.set(n.energy);
         }
         self.now = n;
     }
@@ -151,9 +168,12 @@ impl App {
         let mut c = self.data.controls.clone();
         match n {
             News::Sound { volume, muted } => (c.volume, c.muted) = (volume, muted),
+            News::Output(o) => c.output = o,
             News::Light(b) => c.brightness = b,
             News::Network(n) => c.network = Some(n),
             News::Radios { wifi, bluetooth } => (c.wifi, c.bluetooth) = (wifi, bluetooth),
+            News::Energy(e) => c.energy = Energy { mode: c.energy.mode, ..e },
+            News::Mode(m) => c.energy.mode = Some(m),
         }
         if c != self.data.controls {
             self.data.controls = c;

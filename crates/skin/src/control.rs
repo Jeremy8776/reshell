@@ -287,11 +287,36 @@ pub struct Controls {
     /// In per cent.
     pub volume: Option<u8>,
     pub muted: Option<bool>,
+    /// The output for sound that is in use.
+    pub output: Option<String>,
     pub brightness: Option<u8>,
     pub network: Option<Network>,
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,
+    pub energy: Energy,
 }
+
+/// Where the power comes from, and what Windows does with it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Energy {
+    /// In per cent. `None`: there is no battery.
+    pub battery: Option<u8>,
+    pub charging: Option<bool>,
+    pub plugged: Option<bool>,
+    /// One of [`MODES`].
+    pub mode: Option<&'static str>,
+}
+
+/// The power modes in the order in which Windows counts them, as people read them.
+pub const MODES: [&str; 7] = [
+    "battery saver",
+    "best power efficiency",
+    "balanced",
+    "better performance",
+    "best performance",
+    "game mode",
+    "mixed reality",
+];
 
 /// The connection to the internet.
 #[derive(Clone, Debug, PartialEq, Eq)]

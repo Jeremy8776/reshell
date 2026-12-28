@@ -21,7 +21,7 @@ paper = "#f6f4efd9"
 ink = "#20242c"
 ```
 
-- **A skin takes part by using the same names.** Of our 20 skins 18 say `paper` and `ink`, and most of them `quiet`, `raised` and `line`. The other two only draw a hint in their `accent`. A theme changes the colours that a skin has under such a
+- **A skin takes part by using the same names.** Of our 22 skins 20 say `paper` and `ink`, and most of them `quiet`, `raised` and `line`. The other two only draw a hint in their `accent`. A theme changes the colours that a skin has under such a
   name, and adds none. A name that only one skin has stays as it is.
 - **The files of the skins stay as they are.** The theme lies over them while Reshell reads them. Switching it off brings back what the skin says.
 - **Everything changes in one movement**: each part goes to its new colour with its own `move`.
@@ -38,6 +38,8 @@ ink = "#20242c"
 4. **Light and dark for programs.** Windows documents no call for it. Others write two values in the registry and tell all windows. It can stop working with an update.
    So there is only a button to that page of Windows Settings. **Built** on 28/12/2026, in the control panel and as `"settings colors"` for skins.
 5. **Our own settings app**, a skin for sound, screens, network, power and notifications, with the buttons to Windows for all else. Only what Windows documents.
+   **Built** on 28/12/2026 as the skin `controls`. It changes volume, brightness, Wi-Fi and Bluetooth. It only shows the output for sound, the screens and the power mode, because Windows documents
+   no way for a program to choose the output or the power mode. The page of Windows for each is one click away.
 
 ## The wallpaper
 

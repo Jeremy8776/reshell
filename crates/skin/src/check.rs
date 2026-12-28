@@ -2,7 +2,7 @@
 //! nobody switches, values that nobody sets.
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
-use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, TRAY_FIELDS};
+use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
 use crate::feed::Origin;
 use crate::props::Place;
 use crate::read::Seen;
@@ -249,6 +249,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
     if of(&Source::Tray) {
         fields.extend(TRAY_FIELDS.iter().filter(|f| **f != "name" || !programs(skin)));
+    }
+    if of(&Source::Screens) {
+        fields.extend(SCREEN_FIELDS.iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     }
     let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
     let all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();

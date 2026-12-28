@@ -64,6 +64,20 @@ fn it_sees_the_readings() {
 }
 
 #[test]
+fn it_sees_where_the_power_and_the_sound_go() {
+    let mut d = Desk::empty();
+    d.data.controls.output = Some("Speakers".into());
+    d.data.controls.energy.battery = Some(40);
+    d.data.controls.energy.mode = Some("balanced");
+    d.start("my.out = data.sound_output\nmy.left = data.battery\nmy.mode = data.power_mode\nmy.none = data.power_plugged == nil")
+        .unwrap();
+    assert_eq!((&d.my["out"], &d.my["mode"]), (&Val::Text("Speakers".into()), &Val::Text("balanced".into())));
+    assert_eq!((d.num("left"), d.num("none")), (40.0, 1.0));
+    assert!(needs("my.x = data.battery_charging").energy && needs("my.x = data.power_mode").energy);
+    assert!(needs("my.x = data.sound_output").sound && !needs("my.power = 1").energy);
+}
+
+#[test]
 fn only_readings_that_a_script_names_are_read() {
     let n = needs("if data.cpu > 80 then set('hot') end");
     assert!(n.cpu && !n.memory && n.clock.is_none());

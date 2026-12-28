@@ -14,6 +14,7 @@ pub struct Reads {
     cpu: bool,
     memory: bool,
     pub language: bool,
+    pub screens: bool,
     /// Milliseconds between two looks at the processor and the memory.
     every: u32,
 }
@@ -31,7 +32,14 @@ impl Reads {
             }
         }
         let every = if n.load() { (every * 1000.0) as u32 } else { 0 };
-        Reads { clock: n.clock, cpu: n.cpu, memory: n.memory, language: n.language, every }
+        Reads {
+            clock: n.clock,
+            cpu: n.cpu,
+            memory: n.memory,
+            language: n.language,
+            screens: n.screens,
+            every,
+        }
     }
 }
 
@@ -50,6 +58,9 @@ impl App {
         }
         if now.language != old.language {
             self.follow_language(now.language);
+        }
+        if now.screens && !old.screens {
+            self.learn_screens();
         }
         if (now.cpu, now.memory, now.every) != (old.cpu, old.memory, old.every) {
             if now.every > 0 {
@@ -116,7 +127,14 @@ mod tests {
         // The one with 0.5 shows no load, so it does not count for that.
         assert_eq!(
             got,
-            Reads { clock: Some(ClockStep::Second), cpu: true, memory: true, language: false, every: 2000 }
+            Reads {
+                clock: Some(ClockStep::Second),
+                cpu: true,
+                memory: true,
+                language: false,
+                screens: false,
+                every: 2000
+            }
         );
     }
 }

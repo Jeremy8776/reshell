@@ -77,6 +77,8 @@ pub struct Data {
     pub controls: Controls,
     pub language: Option<Language>,
     pub taste: Option<Taste>,
+    /// From left to right, each with the fields of `screens`.
+    pub screens: Vec<Record>,
 }
 
 /// The colours that the person has chosen in Windows.
@@ -125,6 +127,10 @@ pub struct Needs {
     pub language: bool,
     /// The open windows. Everybody knows them, so nothing is read for this: it only says who shows them.
     pub apps: bool,
+    /// Battery, plug and power mode.
+    pub energy: bool,
+    /// The list of screens.
+    pub screens: bool,
 }
 
 impl Needs {
@@ -140,6 +146,8 @@ impl Needs {
         self.tray |= o.tray;
         self.apps |= o.apps;
         self.language |= o.language;
+        self.energy |= o.energy;
+        self.screens |= o.screens;
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
@@ -170,6 +178,11 @@ pub enum Name {
     MemoryTotal,
     Volume,
     Muted,
+    Output,
+    Battery,
+    Charging,
+    Plugged,
+    PowerMode,
     Brightness,
     Network,
     NetworkKind,
@@ -196,7 +209,8 @@ pub enum Name {
 }
 
 /// For error messages.
-pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, brightness, \
+pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, sound.output, brightness, \
+                         battery, battery.charging, power.plugged, power.mode, \
                          network, network.kind, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
                          hour, minute, weekday, day, month, time:HH:mm, item. and a name in a list, my. and a name of your own, \
                          ask. and what the person fills in, or data. with a source and what it says, such as data.song.title";
@@ -217,6 +231,11 @@ impl Name {
             "memory.total" => Name::MemoryTotal,
             "volume" => Name::Volume,
             "muted" => Name::Muted,
+            "sound.output" => Name::Output,
+            "battery" => Name::Battery,
+            "battery.charging" => Name::Charging,
+            "power.plugged" => Name::Plugged,
+            "power.mode" => Name::PowerMode,
             "brightness" => Name::Brightness,
             "network" => Name::Network,
             "network.kind" => Name::NetworkKind,
@@ -261,7 +280,10 @@ impl Name {
             }
             Name::Apps => Needs { apps: true, ..Default::default() },
             Name::Language | Name::LanguageName => Needs { language: true, ..Default::default() },
-            Name::Volume | Name::Muted => Needs { sound: true, ..Default::default() },
+            Name::Battery | Name::Charging | Name::Plugged | Name::PowerMode => {
+                Needs { energy: true, ..Default::default() }
+            }
+            Name::Volume | Name::Muted | Name::Output => Needs { sound: true, ..Default::default() },
             Name::Brightness => Needs { brightness: true, ..Default::default() },
             Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },
             Name::Wifi | Name::Bluetooth => Needs { radios: true, ..Default::default() },
@@ -289,6 +311,11 @@ impl Name {
             Name::MemoryTotal => gb(d.memory.map(|m| m.total)),
             Name::Volume => num(c.volume.map(f64::from)),
             Name::Muted => flag(c.muted),
+            Name::Output => c.output.as_ref().map_or(Val::Nothing, |o| Val::Text(o.clone())),
+            Name::Battery => num(c.energy.battery.map(f64::from)),
+            Name::Charging => flag(c.energy.charging),
+            Name::Plugged => flag(c.energy.plugged),
+            Name::PowerMode => c.energy.mode.map_or(Val::Nothing, |m| Val::Text(m.into())),
             Name::Brightness => num(c.brightness.map(f64::from)),
             Name::Network => net.map_or(Val::Nothing, |n| Val::Text(n.name.clone())),
             Name::NetworkKind => net.map_or(Val::Nothing, |n| Val::Text(n.kind.into())),
