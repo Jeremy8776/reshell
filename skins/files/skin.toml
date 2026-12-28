@@ -314,6 +314,7 @@ direction = "grid"
 columns = 5
 gap = 4
 align = "left"                              # also when they do not fill a row
+width = "fill"                              # so that you can drop files beside the last one too
 height = "fill"
 scroll = true
 radius = 14

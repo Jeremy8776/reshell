@@ -353,7 +353,10 @@ impl<'a> Layout<'_, 'a> {
             let natural = kids
                 .iter()
                 .fold((0f32, 0f32), |s, k| (s.0.max(k.size.0 * k.zoom), s.1.max(k.size.1 * k.zoom)));
-            let w = ((room.0 + gap) / across as f32 - gap).max(natural.0);
+            // In a wide grid the places that nobody has taken yet stay free, so nothing moves when more comes.
+            let share = |across: f32| (room.0 + gap) / across - gap;
+            let named = columns.map(share).filter(|w| *w >= natural.0);
+            let w = named.unwrap_or(share(across as f32).max(natural.0));
             for (i, k) in kids.into_iter().enumerate() {
                 let place = ((i % across) as f32 * (w + gap), (i / across) as f32 * (natural.1 + gap));
                 self.put(k, (w, natural.1), (at.0 + place.0, at.1 + place.1));

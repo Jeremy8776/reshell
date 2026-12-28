@@ -162,3 +162,18 @@ fn a_skin_has_to_ask_for_what_it_takes() {
     wrong(&own("drag"), "drag only works in a list of a source with from = \"folder\"");
     wrong(&own("drop"), "drop only works in a list of a source with from = \"folder\"");
 }
+
+#[test]
+fn files_can_be_dropped_beside_the_last_one_in_the_files_skin() {
+    let mut d = Desk::new(include_str!("../../../skins/files/skin.toml"));
+    d.session.hear("desk", &answer(&[], &["a.txt"]));
+    let (panel, list) = (d.node("files@7").touch, d.node("files@7/all").touch);
+    // Up to the padding of the panel, though there is only one file.
+    assert!(panel.w > 400.0 && list.w >= panel.w - 30.0, "{panel:?} {list:?}");
+    // And that one stays where it is when more come.
+    let at = |d: &Desk| d.node(&format!("files@7/all/file:{}", mark("a.txt").id)).touch.x;
+    let alone = at(&d);
+    assert!(alone < list.x + 10.0, "{alone} {list:?}");
+    d.session.hear("desk", &answer(&[], &["a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"]));
+    assert_eq!(at(&d), alone);
+}

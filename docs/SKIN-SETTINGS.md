@@ -192,7 +192,7 @@ They also count for panels, except `align`, `near` and `mouse`.
 ### Holders: `"row"`, `"column"`, `"grid"`, `"stack"`
 
 They hold other parts in `content`: beside each other, below each other, in a grid, or on top of each other.
-`gap` is the space between them (default 6), `columns` belongs to a grid, and `stagger` lets them move one after
+`gap` is the space between them (default 6), `columns` belongs to a grid (in a wide one, places that are not taken stay free), and `stagger` lets them move one after
 the other.
 
 `scroll` set to true on a row, column, grid or list keeps it inside the room there is. The mouse wheel moves what does not
@@ -852,6 +852,7 @@ each = "file"
 none = "empty"
 drag = true
 drop = true
+width = "fill"
 border = "none"
 when.receiving = { border = "#ffffff" }
 
@@ -864,7 +865,8 @@ text = "Drop files here"
 ```
 
 - **Pulling a file carries the file, and pulling anything else moves the panel.** So leave some room in the panel beside the files, such as a line at its top. In a list without `drag` pulling a file moves the panel as well.
-- A file that is [chosen](#several-files-at-once) takes all the others with it that are chosen. Esc stops it.
+- **Files land in a list only where the list is.** It is no wider than its files, so give it `width = "fill"`, or nothing can be dropped beside them.
+- A file that is [chosen](#several-files-at-once) takes all the others with it that are chosen. Esc stops it. Reshell has the keyboard meanwhile, and gives it back.
 - **It moves on the same disk and is copied to another one**, as in Explorer. Ctrl copies, Shift moves. The sign at the mouse says what will happen. No shortcuts are made.
 - Files that you drop go into the folder that the list shows, or into the folder in it that is under the mouse. All rules for [changing files](#changing-files) hold: nothing is written over, and `"undo change"` in the panel that got them takes it back.
 - `drop` needs the folder in `change`, and your yes. Until you have answered, dropping asks. After a No the sign at the mouse says that nothing can be dropped.
