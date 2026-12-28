@@ -10,7 +10,9 @@ mod ask_facts;
 pub mod editor;
 mod edits;
 mod facts;
+pub mod frame;
 mod key_facts;
+mod packs;
 #[cfg(test)]
 mod pages;
 mod save;
@@ -114,7 +116,10 @@ impl App {
             let key = format!("{name}@{}", screen.id);
             let who = Who { panel: MAIN, screen: screen.id, key, app: None, event: Record::new() };
             a.run(&[Action::Panel(Switch::On, MAIN)], &who);
-            a.desk.views.iter().for_each(|v| v.raise());
+            a.desk.views.iter().for_each(|v| {
+                v.restore();
+                v.raise();
+            });
             if !a.desk.views.is_empty() {
                 a.take_keys(0);
             }
@@ -352,6 +357,7 @@ impl App {
             "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
+            "skins_folder" => menu::folder(packs::root_of(&self.desk.file)),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
             "allow" | "refuse" => {
                 let done = self.desk.permits.set(&self.desk.live.skin().asks, order == "allow");
@@ -392,7 +398,7 @@ impl App {
 mod tests {
     use super::*;
 
-    const ORDERS: [&str; 21] = [
+    const ORDERS: [&str; 22] = [
         "pick",
         "switch",
         "put_back",
@@ -407,6 +413,7 @@ mod tests {
         "startup",
         "edit",
         "folder",
+        "skins_folder",
         "allow",
         "refuse",
         "allow_change",

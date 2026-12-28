@@ -27,7 +27,7 @@ impl Tray {
             uID: 1,
             uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP,
             uCallbackMessage: TRAY_NEWS,
-            hIcon: picture(),
+            hIcon: picture(SM_CXSMICON, SM_CYSMICON),
             ..Default::default()
         };
         let folder = home::folder();
@@ -64,10 +64,10 @@ impl Tray {
     }
 }
 
-/// Our icon in the size that Windows wants beside the clock. Windows keeps it, so nobody has to give it back.
-fn picture() -> HICON {
+/// Our icon in one of the sizes that Windows wants, such as the one beside the clock. Windows keeps it, so nobody has to give it back.
+pub fn picture(wide: SYSTEM_METRICS_INDEX, high: SYSTEM_METRICS_INDEX) -> HICON {
     unsafe {
-        let (wide, high) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+        let (wide, high) = (GetSystemMetrics(wide), GetSystemMetrics(high));
         GetModuleHandleW(None)
             .and_then(|us| LoadImageW(Some(us.into()), PICTURE, IMAGE_ICON, wide, high, LR_SHARED))
             .map(|h| HICON(h.0))
@@ -90,6 +90,6 @@ mod tests {
     #[test]
     fn our_own_icon_is_in_the_program() {
         // Not the plain one, which would hide that ours is missing.
-        assert_ne!(picture(), unsafe { LoadIconW(None, IDI_APPLICATION) }.unwrap());
+        assert_ne!(picture(SM_CXSMICON, SM_CYSMICON), unsafe { LoadIconW(None, IDI_APPLICATION) }.unwrap());
     }
 }

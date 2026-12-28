@@ -1,5 +1,6 @@
 //! The skins there are: every folder with a skin.toml in the folders called `skins` that are within reach,
 //! and beside the chosen skin and those that are on. And how to tell them apart: by their place, and by their colours.
+use super::packs::{self, Group, root_of};
 use crate::args;
 use crate::watch::{self, plain};
 use reshell_skin::{Color, LiveSkin, PAPER, Paint, Skin};
@@ -14,6 +15,7 @@ const GREY: f32 = 0.15;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub file: PathBuf,
+    pub group: Group,
     /// The name of its folder.
     pub folder: String,
     /// What it calls itself. Empty when it cannot be read.
@@ -25,9 +27,9 @@ pub struct Found {
 }
 
 impl Found {
-    /// The folder that its own folder is in.
+    /// The folder that it was put into, by itself or with its pack.
     pub fn place(&self) -> &Path {
-        place_of(&self.file)
+        root_of(&self.file)
     }
 }
 
@@ -58,13 +60,13 @@ impl Tile {
     }
 }
 
-/// Place after place, each in the order of its folders. `chosen` is the file of the skin the control panel is
+/// Place after place, each with its groups one after the other, in the order of their folders. `chosen` is the file of the skin the control panel is
 /// about, `on` those of the skins that are on; they are there even when they stand elsewhere. `places` are those
 /// from before: nothing may move or go because of a click.
 pub fn list(places: &mut Vec<PathBuf>, chosen: &Path, on: &[PathBuf]) -> Vec<Found> {
     let used: Vec<&Path> = on.iter().map(PathBuf::as_path).chain([chosen]).collect();
     let near = args::places().into_iter().take(1);
-    for p in used.iter().map(|u| place_of(u).to_path_buf()).chain(near) {
+    for p in used.iter().map(|u| root_of(u).to_path_buf()).chain(near) {
         if !places.iter().any(|known| plain(known) == plain(&p)) {
             places.push(p);
         }
@@ -72,21 +74,15 @@ pub fn list(places: &mut Vec<PathBuf>, chosen: &Path, on: &[PathBuf]) -> Vec<Fou
     from(places, &used)
 }
 
-fn place_of(file: &Path) -> &Path {
-    file.parent().and_then(Path::parent).unwrap_or(Path::new(""))
-}
-
 fn from(places: &[PathBuf], used: &[&Path]) -> Vec<Found> {
     let mut been = HashSet::new();
     let mut files: Vec<PathBuf> = vec![];
     for p in places {
-        let all = std::fs::read_dir(p).into_iter().flatten().flatten().take(MOST);
-        let its = all.map(|e| e.path().join("skin.toml")).filter(|f| f.is_file());
         // Those in use under the names by which they are in use.
-        let named = used.iter().filter(|u| plain(p) == plain(place_of(u))).map(|u| u.to_path_buf());
-        let its = named.chain(its);
+        let named = used.iter().filter(|u| plain(p) == plain(root_of(u))).map(|u| u.to_path_buf());
+        let its = named.chain(packs::files_in(p, MOST));
         let mut its: Vec<PathBuf> = its.filter(|f| been.insert(plain(f))).collect();
-        its.sort_by_key(|f| folder_of(f).to_lowercase());
+        its.sort_by_cached_key(|f| (packs::group_of(f), folder_of(f).to_lowercase()));
         files.extend(its);
     }
     // Those in use may be anywhere in the order, and they have to stay.
@@ -112,6 +108,7 @@ fn look(file: PathBuf) -> Found {
     let mistakes = live.problems().map_or(0, |p| p.0.len());
     let skin = live.skin();
     Found {
+        group: packs::group_of(&file),
         folder: folder_of(&file),
         name: skin.name.clone(),
         about: skin.about.clone(),

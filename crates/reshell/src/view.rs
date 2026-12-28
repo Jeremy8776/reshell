@@ -52,6 +52,8 @@ pub struct View {
     /// Something of it is to be seen, unless a full-screen program covers the screen.
     shown: bool,
     covered: bool,
+    /// Only its button on the taskbar is there.
+    minimised: bool,
     /// When it came up the last time.
     pub since: Instant,
     /// When the next part that leaves is gone.
@@ -68,8 +70,17 @@ pub fn attach(gfx: &Gfx, w: &Window, root: &Visual, top: bool) -> Result<Desktop
 }
 
 impl View {
-    pub fn new(key: String, panel: usize, layer: Layer, screen: Screen, c: &Ctx) -> Result<View> {
-        let (show, input) = (window::glass_window(layer)?, window::input_window(layer)?);
+    /// `framed`: it has a button on the taskbar.
+    pub fn new(
+        key: String,
+        panel: usize,
+        layer: Layer,
+        framed: bool,
+        screen: Screen,
+        c: &Ctx,
+    ) -> Result<View> {
+        let show = window::glass_window(layer)?;
+        let input = if framed { window::frame_window(layer)? } else { window::input_window(layer)? };
         let sheet = Sheet::new(c)?;
         let origin = c.gfx.compositor.CreateContainerVisual()?;
         origin.Children()?.InsertAtTop(&sheet.root)?;
@@ -94,6 +105,7 @@ impl View {
             behind: false,
             shown: false,
             covered: false,
+            minimised: false,
             since: c.now,
             sweep: None,
             tree,
@@ -123,12 +135,35 @@ impl View {
         }
     }
     fn windows(&self, on: bool) {
+        // Showing it would bring it back.
+        if on && self.minimised {
+            return;
+        }
         for w in [&self.show, &self.input] {
             window::show(w, on);
             if on {
                 window::lift(w, self.layer);
             }
         }
+    }
+    /// Windows has minimised the one that takes the mouse, or brought it back. The other one follows.
+    /// True: it has to be put in place again.
+    pub fn minimised(&mut self, on: bool) -> bool {
+        if self.minimised == on {
+            return false;
+        }
+        self.minimised = on;
+        if on {
+            window::show(&self.show, false);
+        } else {
+            // The panel may have changed its place or its shape meanwhile.
+            (self.behind, self.shape) = (true, vec![]);
+            self.windows(self.shown && !self.covered);
+        }
+        !on
+    }
+    pub fn restore(&self) {
+        window::restore(&self.input);
     }
     /// Above whatever has come to its layer since.
     pub fn raise(&self) {

@@ -108,6 +108,10 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
   most colourful colour it has a name for. The skins stand under the name of their place when there is more than one.
   The folder is named only when two skins of one place have the same name.
+- **The list has groups**: those that come with Reshell, the person's own, then each pack. A pack is a folder of skins, so adding one is copying a folder,
+  and removing it is deleting that. A copy of a skin in a pack goes beside the pack, because it is the person's own.
+- **It is a window with a button on the taskbar.** So it can be found, minimised and closed like any other, and the skins that list windows have it too.
+  Closing it there closes only the control panel. Reshell goes on.
 - What a skin says about itself (`about`) stands under its name. It is a setting of the format and may be left out.
 - A long path loses its middle, not its end. A screen reader gets all of it.
 - **Orders, not scripts.** A button of the control panel leaves an order such as `taskbar`, and `own/mod.rs` carries it out.
