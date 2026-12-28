@@ -74,6 +74,9 @@ There are also `tuck`, a bar that slides away when you do not need it, `player` 
 
 ## Make it yours
 
+One click gives all skins the same colours: a theme, chosen in the control panel. A light and a dark one come with it, and your own is
+[one small file](docs/SKIN-SETTINGS.md#themes).
+
 The control panel has sliders and colour pickers for every skin. Or open the file. These are four versions of the same one, `quick`:
 
 <p align="center">
