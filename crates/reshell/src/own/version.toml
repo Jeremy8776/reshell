@@ -1,0 +1,103 @@
+# ---- New versions of Reshell. This file goes on where settings.toml ends. ----
+# The rows are made like those there. What the buttons do is in update/mod.rs.
+
+[part.version_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "version_row"]
+
+[part.version_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["version_label", "version_side"]
+
+[part.version_label]
+text = "Version"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.version_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["version_text", "version_buttons"]
+when."my.update_newer" = { content = ["version_text", "version_newer", "version_buttons"] }
+
+[part.version_text]
+text = "{my.update_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.version_newer]
+type = "row"
+align = "left"
+gap = 6
+content = ["update_page", "update_skip"]
+when."my.update_skipped" = { content = ["update_page"] }
+
+[part.update_page]
+text = "See what is new"
+label = "See what is new in that version, in the browser"
+padding = [8, 13]
+radius = 9
+text_weight = 600
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run update_page"
+when.hover = { background = "#a9c8fb" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.update_skip]
+text = "Skip this version"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run update_skip"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.version_buttons]
+type = "row"
+align = "left"
+gap = 6
+content = ["update_check", "update_daily"]
+
+[part.update_check]
+text = "Check now"
+label = "Check for a new version now"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run update_check"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.update_daily]
+text = "Look once a day"
+label = "Look for new versions once a day"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run update_daily"
+when."my.update_daily" = { text = "Stop looking", label = "Stop looking for new versions once a day" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

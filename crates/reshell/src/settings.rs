@@ -2,6 +2,7 @@
 //! no skin may decide what happens to the taskbar.
 use crate::combo::Combo;
 use crate::store::{self, broken_name, line};
+use crate::update::Version;
 use std::path::{Path, PathBuf};
 
 const NAME: &str = "settings.toml";
@@ -26,6 +27,10 @@ pub struct Settings {
     pub theme: Option<PathBuf>,
     /// It may change the wallpaper.
     pub theme_wallpaper: bool,
+    /// Whether to ask GitHub once a day for a newer Reshell. `None`: the person has not said yet, so nobody asks.
+    pub look_for_updates: Option<bool>,
+    /// The person does not want to hear of this version again.
+    pub skip_version: Option<Version>,
 }
 
 /// Text as a TOML file writes it.
@@ -86,6 +91,11 @@ impl Settings {
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
+            "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
+            "skip_version" => {
+                let version = value.as_str().and_then(Version::parse);
+                self.skip_version = Some(version.ok_or("skip_version must be a version such as \"0.2.0\"")?);
+            }
             "theme" => {
                 let file = value.as_str().ok_or("theme must be the path of a file")?;
                 self.theme = Some(file.into());
@@ -166,6 +176,13 @@ impl Settings {
         if self.alt_tab {
             text += "\n# Alt and Tab open the panel of a skin with alt_tab = true, in place of Windows' own.\nalt_tab = true\n";
         }
+        if let Some(look) = self.look_for_updates {
+            text += "\n# Ask GitHub once a day whether there is a newer Reshell. Without this line Reshell asks you first.\n";
+            text += &format!("look_for_updates = {look}\n");
+        }
+        if let Some(v) = self.skip_version {
+            text += &format!("\n# Say nothing about this version.\nskip_version = \"{v}\"\n");
+        }
         // Last, because everything below the name of a table belongs to it.
         if !self.skin_shortcuts.is_empty() {
             text += "\n# Keys that open the panel of one skin only, by its file.\n[skin_shortcuts]\n";
@@ -193,6 +210,7 @@ mod tests {
             let own = |f: &str| (PathBuf::from(f), Combo::parse("alt+f1").unwrap());
             let skin_shortcuts =
                 if hide_taskbar { vec![own(r"C:\my skins\a.b\skin.toml"), own("b")] } else { vec![] };
+            let skins_said = skins.is_some();
             let s = Settings {
                 hide_taskbar,
                 hide_desktop_icons: hide_taskbar,
@@ -203,6 +221,8 @@ mod tests {
                 alt_tab: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 theme_wallpaper: hide_taskbar,
+                look_for_updates: skins_said.then_some(hide_taskbar),
+                skip_version: Version::parse("0.2.0").filter(|_| hide_taskbar),
             };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
@@ -236,6 +256,9 @@ mod tests {
             ("windows_key = 'yes'", "true or false"),
             ("alt_tab = 1", "true or false"),
             ("theme_wallpaper = 1", "true or false"),
+            ("look_for_updates = 'daily'", "true or false"),
+            ("skip_version = 'new'", "0.2.0"),
+            ("skip_version = 2", "0.2.0"),
             ("theme = true", "path"),
             ("hide = true", "hide"),
             ("x", ""),
@@ -278,7 +301,7 @@ mod tests {
 
     #[test]
     fn a_skin_cannot_hide_the_taskbar_or_the_icons_or_change_the_wallpaper() {
-        for name in ["hide_taskbar", "hide_desktop_icons", "theme_wallpaper"] {
+        for name in ["hide_taskbar", "hide_desktop_icons", "theme_wallpaper", "look_for_updates"] {
             for table in ["", "[panel.a]\n", "[data]\n"] {
                 let text = format!("{table}{name} = true");
                 assert!(reshell_skin::parse(&text).is_err(), "{text}");

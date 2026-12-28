@@ -41,6 +41,7 @@ impl App {
         let listen = self.skins().any(|d| d.listens);
         self.clicks.listen(listen, &self.control);
         self.refresh_panel()?;
+        self.refresh_offer()?;
         self.tell_theme()?;
         self.pile_up();
         self.follow_tiling();
@@ -159,7 +160,7 @@ impl App {
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
                     Some(i) => i,
                     None => {
-                        let mut v = View::new(key, p, panel.layer, self.desk.own, screen, &c)?;
+                        let mut v = View::new(key, p, panel.layer, self.desk.control_panel(), screen, &c)?;
                         v.cover(self.covered.contains(&id));
                         self.desk.views.push(v);
                         self.desk.views.len() - 1

@@ -24,7 +24,7 @@ As long as nobody has switched a skin on or off, a start by hand opens the contr
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, and quitting. The control panel is not part of any skin, so it also
+the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, new versions, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -104,6 +104,11 @@ and shuts down, and Reshell asks before each of them.
 sign in, with the skins and settings it had last, also with a hidden taskbar and the Windows key if those are on. It opens no
 terminal and no control panel. You can switch it off there or in Windows Settings, Apps, Startup. What you switch off in Windows can only
 be switched on again in Windows. If you move the folder, start Reshell once by hand and it puts the entry right.
+
+**Reshell can tell you about new versions.** Soon after the first start a small window at the bottom right asks whether it may look. After a yes it asks GitHub
+once a day. When there is a newer version, the same window says so: "See what is new" opens its page in the browser, "Not now" is quiet until the next start,
+and "Skip this version" is quiet until there is a still newer one. It never takes the keyboard. "Version", near the end of the settings of the control panel, has the
+same, with "Check now" and the switch. An update replaces the skins that come with Reshell, so make a copy of one before you change it.
 
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. What you filled in for them is in `answers.toml`, keys encrypted for your Windows account. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
