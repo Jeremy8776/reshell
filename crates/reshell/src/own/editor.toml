@@ -81,7 +81,7 @@ width = "fill"
 height = "fill"
 padding = [16, 14, 14, 24]
 gap = 8
-content = ["editor_top", "knobs", "picker", "words", "editor_note"]
+content = ["editor_top", "knobs", "picker", "words", "theme_note", "editor_note"]
 
 [part.editor_top]
 type = "row"
@@ -484,6 +484,19 @@ when.hover = { background = "raised" }
 when."item.active" = { background = "lit", label = "{item.name}, chosen" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
+
+[part.theme_note]
+type = "column"
+width = "fill"
+content = []
+when."my.theme_note" = { content = ["theme_off"] }
+
+[part.theme_off]
+text = "{my.theme_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
 
 [part.editor_note]
 type = "column"

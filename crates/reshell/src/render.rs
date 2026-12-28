@@ -121,22 +121,23 @@ impl Sample {
 }
 
 /// `file` is the skin, `to` the picture. `open`: with all panels open, also those that a click opens.
-/// Gives the texts that did not fit. This thread needs a dispatcher queue and COM.
-pub fn render(file: &Path, to: &Path, open: bool) -> Result<Vec<String>, String> {
+/// `theme`: the colours that lie over its own. Gives the texts that did not fit. This thread needs a dispatcher queue and COM.
+pub fn render(file: &Path, to: &Path, open: bool, theme: &Colors) -> Result<Vec<String>, String> {
     if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         return Err(format!("The picture is a .png file, and {} is not called that", to.display()));
     }
     let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
     // From here on they are collected.
     gfx.shared.cut();
-    let made = picture(&gfx, file, open)?;
+    let made = picture(&gfx, file, open, theme)?;
     flat::save(&made, to).map_err(|e| format!("{} cannot be written: {e}", to.display()))?;
     Ok(gfx.shared.cut())
 }
 
-fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool) -> Result<IWICBitmap, String> {
+fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> Result<IWICBitmap, String> {
     let wrong = |p: &Problems| format!("{}\n{p}", file.display());
     let mut live = LiveSkin::new(parse("").map_err(|e| e.to_string())?);
+    live.set_theme(theme);
     live.offer(watch::folder(file), &reshell_script::check);
     if let Some(p) = live.problems() {
         return Err(wrong(p));
@@ -192,11 +193,11 @@ mod tests {
         let empty = std::env::temp_dir().join(format!("reshell-render-{}", std::process::id()));
         std::fs::create_dir_all(&empty).unwrap();
         std::fs::write(empty.join("skin.toml"), "").unwrap();
-        let nothing = pixels(&picture(&gfx, &empty.join("skin.toml"), true).unwrap());
+        let nothing = pixels(&picture(&gfx, &empty.join("skin.toml"), true, &Colors::new()).unwrap());
         let mut seen = 0;
         for skin in std::fs::read_dir(skins).unwrap().flatten() {
             let file = skin.path().join("skin.toml");
-            let made = picture(&gfx, &file, true).unwrap_or_else(|e| panic!("{e}"));
+            let made = picture(&gfx, &file, true, &Colors::new()).unwrap_or_else(|e| panic!("{e}"));
             assert!(differ(&pixels(&made), &nothing) > 1000, "{} is empty", file.display());
             seen += 1;
         }
@@ -205,13 +206,13 @@ mod tests {
         // The same skin always gives the same picture.
         let starter = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skins/starter/skin.toml");
         let to = empty.join("made.png");
-        render(&starter, &to, false).unwrap();
-        let made = pixels(&picture(&gfx, &starter, false).unwrap());
+        render(&starter, &to, false, &Colors::new()).unwrap();
+        let made = pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap());
         // Pictures are made smaller when they are read, so only the size is compared.
         let read = crate::paint::picture(&to).unwrap();
         assert_eq!((read.w, read.h), (1024, 576));
-        assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false).unwrap())), 0);
-        assert!(render(&starter, &empty.join("made.jpg"), false).is_err());
+        assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap())), 0);
+        assert!(render(&starter, &empty.join("made.jpg"), false, &Colors::new()).is_err());
         std::fs::remove_dir_all(empty).unwrap();
     }
 
@@ -223,7 +224,7 @@ mod tests {
         let skin = "[panel.a]\ncontent=['b','c']\n[part.b]\ntext='Much too long for this'\nwidth=40\nwrap=false\n\
                     [part.c]\ntext='Short'\n";
         std::fs::write(folder.join("skin.toml"), skin).unwrap();
-        let cut = render(&folder.join("skin.toml"), &folder.join("a.png"), false).unwrap();
+        let cut = render(&folder.join("skin.toml"), &folder.join("a.png"), false, &Colors::new()).unwrap();
         assert_eq!(cut, ["Much too long for this"]);
         std::fs::remove_dir_all(folder).unwrap();
     }
@@ -242,7 +243,7 @@ mod tests {
         std::fs::write(&file, "[panel.a]\ncontent=['b']\n[part.b]\ntext='\u{76f4}'\ntext_size=60\n").unwrap();
         let made = |tag| {
             gfx.shared.set_locale(tag);
-            pixels(&picture(&gfx, &file, false).unwrap())
+            pixels(&picture(&gfx, &file, false, &Colors::new()).unwrap())
         };
         assert!(differ(&made("ja-JP"), &made("zh-CN")) > 100);
         std::fs::remove_dir_all(folder).unwrap();
@@ -259,7 +260,7 @@ mod tests {
                      shadow=0\nbackdrop='none'\nbackground='#000000'\ncontent=['b']\n[part.b]\ntype='shape'\nalign='top'\n";
         let at = |part: &str, x: usize, y: usize| {
             std::fs::write(&file, format!("{panel}{part}")).unwrap();
-            let px = pixels(&picture(&gfx, &file, true).unwrap());
+            let px = pixels(&picture(&gfx, &file, true, &Colors::new()).unwrap());
             let i = (y * SCREEN.0 as usize + x) * 4;
             [px[i + 2], px[i + 1], px[i]]
         };

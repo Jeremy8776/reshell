@@ -9,8 +9,9 @@ use crate::read_on;
 use crate::read_part::read_part;
 use crate::read_props::{self, Names, Sort, spring};
 use crate::read_tiles;
-use crate::reader::{Problems, Reader, Section, did_you_mean};
+use crate::reader::{Problems, Reader, Section, color, did_you_mean};
 use crate::skin::*;
+use crate::theme::Colors;
 use crate::value::{Name, Record, Val};
 use smooth_shapes::color::Color;
 use std::cell::RefCell;
@@ -35,22 +36,29 @@ pub struct Seen {
     pub actions: RefCell<Vec<(usize, Action)>>,
 }
 
+/// The file as TOML. A mistake in that is the only one that can be told.
+pub fn table<'s>(rd: &Reader, src: &'s str) -> Result<Spanned<DeTable<'s>>, Problems> {
+    DeTable::parse(src).map_err(|e| {
+        // The parser may stop right after a line break; the mistake is on the line before.
+        let at = e.span().map_or(0, |s| s.start.min(src.len()));
+        let at = if at == src.len() { src.trim_end().len() } else { at };
+        let message = match e.message().trim() {
+            "duplicate key" => "this name is already set further up in the same section".into(),
+            m => m.replace('\n', ", "),
+        };
+        rd.report(at, message);
+        rd.problems().unwrap_or_else(|| Problems::general("unreadable"))
+    })
+}
+
 pub fn parse(src: &str) -> Result<Skin, Problems> {
+    parse_under(src, &Colors::new())
+}
+
+/// The same with the colours of a theme over those that the skin has under the same names.
+pub fn parse_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
     let mut rd = Reader::new(src);
-    let doc = match DeTable::parse(src) {
-        Ok(d) => d,
-        Err(e) => {
-            // The parser may stop right after a line break; the mistake is on the line before.
-            let at = e.span().map_or(0, |s| s.start.min(src.len()));
-            let at = if at == src.len() { src.trim_end().len() } else { at };
-            let message = match e.message().trim() {
-                "duplicate key" => "this name is already set further up in the same section".into(),
-                m => m.replace('\n', ", "),
-            };
-            rd.report(at, message);
-            return Err(rd.problems().unwrap_or_else(|| Problems::general("unreadable")));
-        }
-    };
+    let doc = table(&rd, src)?;
     let doc = doc.get_ref();
     if let Some(old) = first_format(doc) {
         rd.report(
@@ -60,7 +68,7 @@ pub fn parse(src: &str) -> Result<Skin, Problems> {
         );
         return Err(rd.problems().unwrap_or_else(|| Problems::general("format 1")));
     }
-    read_colors(&mut rd, doc);
+    rd.colors = read_colors(&rd, doc, theme);
     let (skin, seen) = read_skin(&rd, doc);
     if rd.problems().is_none() {
         check::check(&rd, src, &skin, &seen);
@@ -100,9 +108,10 @@ fn first_format(doc: &DeTable) -> Option<usize> {
     old.map(|(k, _)| k.span().start)
 }
 
-/// Colours may refer to colours defined above them.
-fn read_colors<'s>(rd: &mut Reader<'s>, doc: &DeTable<'s>) {
-    let Some(DeValue::Table(t)) = doc.get("colors").map(Spanned::get_ref) else { return };
+/// Colours may refer to colours defined above them, and then they follow the theme as those do.
+pub fn read_colors(rd: &Reader, doc: &DeTable, theme: &Colors) -> Colors {
+    let mut out = Colors::new();
+    let Some(DeValue::Table(t)) = doc.get("colors").map(Spanned::get_ref) else { return out };
     let mut in_order: Vec<_> = t.iter().collect();
     in_order.sort_by_key(|(k, _)| k.span().start);
     for (k, v) in in_order {
@@ -112,7 +121,7 @@ fn read_colors<'s>(rd: &mut Reader<'s>, doc: &DeTable<'s>) {
             continue;
         }
         let made = match v.get_ref() {
-            DeValue::String(s) => rd.parse_color(s),
+            DeValue::String(s) => color(s, &out),
             _ => Err("a colour is written in \"quotes\", such as \"#336699\"".into()),
         };
         // A stand-in keeps one bad colour from being reported again wherever it is used.
@@ -120,8 +129,9 @@ fn read_colors<'s>(rd: &mut Reader<'s>, doc: &DeTable<'s>) {
             rd.report(v.span().start, format!("{name}: {e}"));
             Color::WHITE
         });
-        rd.colors.insert(name.into(), c);
+        out.insert(name.into(), theme.get(name).copied().unwrap_or(c));
     }
+    out
 }
 
 fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {

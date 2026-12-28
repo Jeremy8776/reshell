@@ -1,7 +1,9 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
 use super::shelf::{self, Found, Tile};
+use super::theme_facts::{theme_note, theme_text, themes};
 use crate::combo::Combo;
+use crate::theme;
 use reshell_skin::{Asks, Edge, Problems, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
@@ -59,17 +61,23 @@ pub struct Facts<'a> {
     pub opens_tab: bool,
     pub tab_opener: Option<(String, bool)>,
     pub alt_tab: bool,
+    /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
+    /// wrong with the file.
+    pub themes: &'a [theme::Found],
+    pub theme: Option<&'a Path>,
+    pub theme_name: Option<String>,
+    pub theme_problems: Option<&'a Problems>,
 }
 
 pub fn text(s: impl Into<String>) -> Val {
     Val::Text(s.into())
 }
-fn count(n: usize) -> String {
+pub fn count(n: usize) -> String {
     if n == 1 { "1 mistake".into() } else { format!("{n} mistakes") }
 }
 
 /// The colours that stand for a skin. One that cannot be read has none.
-fn tile(t: Option<Tile>) -> Record {
+pub fn tile(t: Option<Tile>) -> Record {
     let one = |c: fn(&Tile) -> reshell_skin::Color| text(t.as_ref().map_or("none".into(), |t| c(t).hex()));
     Record::from([
         ("paper".into(), one(|t| t.paper)),
@@ -241,6 +249,9 @@ pub fn values(f: &Facts) -> Record {
         ("where".into(), text(place(f))),
         ("moved".into(), Val::Flag(f.shown && f.moved)),
         ("shortcuts".into(), Val::List(choices(f))),
+        ("themes".into(), Val::List(themes(f))),
+        ("theme_text".into(), text(theme_text(f))),
+        ("theme_note".into(), text(theme_note(f))),
     ]);
     out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
     out
@@ -295,6 +306,10 @@ pub mod tests {
             opens_tab: false,
             tab_opener: None,
             alt_tab: false,
+            themes: &[],
+            theme: None,
+            theme_name: None,
+            theme_problems: None,
         }
     }
 

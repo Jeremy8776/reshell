@@ -56,6 +56,8 @@ pub type Entry<'s> = Spanned<DeValue<'s>>;
 
 pub struct Reader<'s> {
     src: &'s str,
+    /// What kind of file it is, for messages.
+    pub what: &'static str,
     pub colors: BTreeMap<String, Color>,
     problems: RefCell<Vec<(usize, String)>>,
     /// Every setting that was looked for: (section, name).
@@ -64,7 +66,13 @@ pub struct Reader<'s> {
 
 impl<'s> Reader<'s> {
     pub fn new(src: &'s str) -> Self {
-        Reader { src, colors: BTreeMap::new(), problems: RefCell::default(), asked: RefCell::default() }
+        Reader {
+            src,
+            what: "a skin",
+            colors: BTreeMap::new(),
+            problems: RefCell::default(),
+            asked: RefCell::default(),
+        }
     }
     pub fn report(&self, at: usize, message: impl Into<String>) {
         self.problems.borrow_mut().push((at, message.into()));
@@ -272,7 +280,7 @@ impl<'r, 's> Section<'r, 's> {
             if known.contains(&k) || read(v.get_ref()) {
                 continue;
             }
-            let place = if self.name.is_empty() { "a skin".into() } else { format!("[{}]", self.name) };
+            let place = if self.name.is_empty() { self.rd.what.into() } else { format!("[{}]", self.name) };
             let hint = nearest(k, known.iter().copied())
                 .map_or(format!(". Known here: {}", known.join(", ")), |n| {
                     format!(". Did you mean \"{n}\"?")

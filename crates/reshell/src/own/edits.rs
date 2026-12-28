@@ -69,6 +69,8 @@ impl App {
             self.editor = None;
             self.news_for_panel = true;
         }
+        // What is changed is seen as it is in the file.
+        self.lay_theme();
     }
 
     /// Back to the page about the skin. What is not saved yet is saved now.
@@ -79,7 +81,7 @@ impl App {
         self.end_swing();
         self.save_edits(true);
         self.editor = None;
-        self.news_for_panel = true;
+        self.lay_theme();
     }
 
     fn edit_order(&mut self, order: &str, who: &Who) -> Done {
@@ -273,6 +275,8 @@ impl App {
         if self.desk.live.problems().is_some() && self.editor.is_some() {
             self.end_editor();
         }
+        // It also ends when the file is no text any more. Then the theme belongs over the skin again.
+        self.lay_theme();
     }
 
     /// Let everything hop that moves by this spring.

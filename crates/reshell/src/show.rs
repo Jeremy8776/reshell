@@ -41,6 +41,7 @@ impl App {
         let listen = self.skins().any(|d| d.listens);
         self.clicks.listen(listen, &self.control);
         self.refresh_panel()?;
+        self.tell_theme()?;
         self.pile_up();
         self.follow_tiling();
         self.at_skins(|a| {
@@ -218,6 +219,7 @@ impl App {
             self.keep_panel_in_place(&before);
             // Some may be gone, and others back.
             self.recall_all();
+            self.themes.untold = true;
             for d in self.desks_mut().filter(|d| d.shown) {
                 d.hold = Default::default();
                 let s = &mut d.session;
@@ -269,8 +271,8 @@ impl App {
         self.use_font("");
         let old = self.desk.notice.take();
         // Those of other skins stay where they are.
-        let others: Vec<Rect> =
-            self.desks().filter_map(|d| d.notice.as_ref()).map(|n| n.1.place(&screen)).collect();
+        let theirs = self.desks().filter_map(|d| d.notice.as_ref()).map(|n| &n.1);
+        let others: Vec<Rect> = theirs.chain(&self.themes.notice).map(|n| n.place(&screen)).collect();
         let done = match old {
             Some((_, mut n)) => n.fill(&self.gfx, &message, &screen, beside, &others).map(|_| n),
             None => Notice::show(&self.gfx, &message, &screen, beside, &others),

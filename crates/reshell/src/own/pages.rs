@@ -104,6 +104,16 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
 static CHANGES: LazyLock<Vec<(String, Option<bool>)>> =
     LazyLock::new(|| vec![("Desktop".into(), Some(true)), (r"D:\A folder\with a long name".into(), None)]);
 
+static THEMES: LazyLock<Vec<crate::theme::Found>> = LazyLock::new(|| {
+    let one = |i| crate::theme::Found {
+        file: PathBuf::from(format!("themes/t{i}/theme.toml")),
+        name: "A theme with a very long name that says a lot".into(),
+        mistakes: i,
+        colors: Default::default(),
+    };
+    (0..3).map(one).collect()
+});
+
 fn skins(n: usize) -> Vec<super::shelf::Found> {
     let one = |i| super::shelf::Found {
         file: PathBuf::from(format!("skins/s{i}/skin.toml")),
@@ -122,7 +132,8 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let opener = Some(("Another long name of a skin".into(), false));
     let row = Some((Edge::Bottom, 2));
     let changes = &*CHANGES;
-    Facts { ever: true, changes, asks: &ASKS, about, row, moved: true, opener, ..facts(skins, None) }
+    let themes = &*THEMES;
+    Facts { ever: true, changes, asks: &ASKS, about, row, moved: true, opener, themes, ..facts(skins, None) }
 }
 
 #[test]
@@ -133,7 +144,7 @@ fn each_page_has_what_belongs_to_it() {
     let skin = skin.into_iter().chain(change).chain(change);
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
-    let settings = ["to_settings", "close"].into_iter().chain(["choice"; 6]);
+    let settings = ["to_settings", "close"].into_iter().chain(["theme"; 4]).chain(["choice"; 6]);
     let settings = settings.chain(["windows_key", "alt_tab", "taskbar", "icons", "quit"]);
     let settings: Vec<&str> = settings.collect();
     p.click("to_settings");

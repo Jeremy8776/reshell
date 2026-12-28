@@ -133,7 +133,7 @@ pub fn folder(file: &Path) -> Files {
 }
 
 /// Never reads more than one byte past the limit. A file that is being written is tried again.
-fn read(file: &Path) -> Got {
+pub fn read(file: &Path) -> Got {
     let once = || -> std::io::Result<Vec<u8>> {
         let mut out = vec![];
         std::fs::File::open(file)?.take(MAX_BYTES as u64 + 1).read_to_end(&mut out)?;

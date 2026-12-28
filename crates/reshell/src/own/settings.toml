@@ -39,7 +39,76 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["choice_part", "key_part", "tab_part", "bar_part", "icons_part", "quit_part"]
+content = ["theme_part", "choice_part", "key_part", "tab_part", "bar_part", "icons_part", "quit_part"]
+
+# One set of colours over all skins that are on.
+
+[part.theme_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "theme_row"]
+
+[part.theme_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["theme_label", "theme_side"]
+
+[part.theme_label]
+text = "Colours"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.theme_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["theme_text", "themes"]
+
+[part.theme_text]
+text = "{my.theme_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.themes]
+type = "list"
+of = "my.themes"
+each = "theme"
+direction = "grid"
+columns = 2
+align = "left"
+gap = 6
+
+[part.theme]
+type = "row"
+gap = 10
+padding = [6, 8]
+radius = 8
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+label = "{item.label}"
+content = ["tile", "theme_name"]
+on.click = "run theme"
+when."item.own" = { content = ["theme_name"], padding = [12, 8] }
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "{item.label}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.theme_name]
+text = "{item.name}"
+width = 130
+text_size = 12.5
+text_align = "left"
+wrap = false
 
 [part.choice_part]
 type = "column"

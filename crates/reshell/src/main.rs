@@ -57,6 +57,7 @@ mod sources;
 mod store;
 mod strip;
 mod takeover;
+mod theme;
 mod tiling;
 mod tray;
 mod tray_icons;
@@ -100,9 +101,10 @@ fn main() -> ExitCode {
         Ok(Todo::Restore) => takeover::restore()
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
-        Ok(Todo::Render { skin, to, open }) => args::find(&skin).and_then(|file| {
+        Ok(Todo::Render { skin, to, open, theme }) => args::find(&skin).and_then(|file| {
+            let theme = theme.map(|t| args::find_theme(&t).and_then(|f| theme::colors_of(&f))).transpose()?;
             let _queue = ready().map_err(|e| e.to_string())?;
-            for text in render::render(&file, &to, open)? {
+            for text in render::render(&file, &to, open, &theme.unwrap_or_default())? {
                 println!("Does not fit: {text}");
             }
             println!("{}", std::path::absolute(&to).unwrap_or(to).display());

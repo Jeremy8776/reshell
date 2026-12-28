@@ -8,16 +8,17 @@ Reshell shows panels on the screen. A skin file decides what they are.
                             without a name, all that were on the last time
   reshell --panel [skins]   the same with the control panel open, also when Reshell is running already
   reshell --check [skin]    look for mistakes in a skin without showing it
-  reshell --render skin [file.png] [--open]
+  reshell --render skin [file.png] [--open] [--theme name]
                             paint a picture of a skin without showing it, with made-up windows and programs.
-                            --open: also the panels that a click opens
+                            --open: also the panels that a click opens. --theme: in the colours of this theme
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
 
-A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
-The control panel switches skins on and off, shows mistakes, hides or shows the taskbar and Windows' icons on
-the desktop, and quits. Click the icon beside the clock, or Shift and right-click a panel.";
+A skin is the name of a folder in skins, or the path of a folder with a skin.toml. A theme is the same with themes
+and theme.toml.
+The control panel switches skins on and off, chooses a theme, shows mistakes, hides or shows the taskbar and
+Windows' icons on the desktop, and quits. Click the icon beside the clock, or Shift and right-click a panel.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Todo {
@@ -32,6 +33,7 @@ pub enum Todo {
         skin: String,
         to: PathBuf,
         open: bool,
+        theme: Option<String>,
     },
     Restore,
     /// Two that Reshell itself starts, never a person: the guard, and the step before it.
@@ -40,14 +42,16 @@ pub enum Todo {
     Help,
 }
 
-pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
+pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
+    let mut theme = None;
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
-    for a in args {
+    while let Some(a) = args.next() {
         match a.as_str() {
             "--check" => check = true,
             "--panel" => panel = true,
             "--render" => render = true,
             "--open" => open = true,
+            "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
             "--guard" => return Ok(Todo::Guard),
@@ -59,6 +63,12 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
     if open && !render {
         return Err("--open belongs to --render".into());
     }
+    if theme.is_some() && !render {
+        return Err(
+            "--theme belongs to --render. The control panel chooses the theme of the skins that are on"
+                .into(),
+        );
+    }
     if render {
         let to = match &skins[..] {
             [one] => Path::new(one).file_name().map(|n| format!("{}.png", n.to_string_lossy()).into()),
@@ -66,7 +76,7 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ => None,
         };
         let to = to.filter(|_| !check && !panel).ok_or("--render wants a skin, and the name of a picture")?;
-        return Ok(Todo::Render { skin: skins.swap_remove(0), to, open });
+        return Ok(Todo::Render { skin: skins.swap_remove(0), to, open, theme });
     }
     if !check {
         return Ok(Todo::Show { skins, panel });
@@ -100,6 +110,18 @@ pub fn find(skin: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("There is no skin \"{skin}\": no folder skins/{skin} with a skin.toml"))
 }
 
+/// The theme.toml meant by a name or a path, in the folders called `themes` beside those with skins.
+pub fn find_theme(theme: &str) -> Result<PathBuf, String> {
+    let given = Path::new(theme);
+    let direct = if given.is_file() { given.to_path_buf() } else { given.join("theme.toml") };
+    let beside = places().into_iter().filter_map(|p| Some(p.parent()?.join("themes")));
+    std::iter::once(direct)
+        .chain(beside.map(|p| p.join(theme).join("theme.toml")))
+        .find(|p| p.is_file())
+        .and_then(|p| std::path::absolute(p).ok())
+        .ok_or_else(|| format!("There is no theme \"{theme}\": no folder themes/{theme} with a theme.toml"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,10 +140,19 @@ mod tests {
         assert_eq!(p("mine"), show(&["mine"], false));
         assert_eq!(p("dock --panel notes"), show(&["dock", "notes"], true));
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
-        let render = |to: &str, open| Ok(Todo::Render { skin: "a/dock".into(), to: to.into(), open });
+        let render =
+            |to: &str, open| Ok(Todo::Render { skin: "a/dock".into(), to: to.into(), open, theme: None });
         assert_eq!(p("--render a/dock"), render("dock.png", false));
         assert_eq!(p("--render a/dock b/c.png --open"), render("b/c.png", true));
         assert!(p("--render").is_err() && p("--render a b c").is_err() && p("dock --open").is_err());
+        let paper = Todo::Render {
+            skin: "dock".into(),
+            to: "dock.png".into(),
+            open: false,
+            theme: Some("paper".into()),
+        };
+        assert_eq!(p("--render dock --theme paper"), Ok(paper));
+        assert!(p("--render dock --theme").is_err() && p("dock --theme paper").is_err());
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());
@@ -131,5 +162,7 @@ mod tests {
     fn the_starter_skin_is_found() {
         assert!(find("starter").unwrap().ends_with("skins/starter/skin.toml"));
         assert!(find("no such skin").is_err());
+        assert!(find_theme("paper").unwrap().ends_with("themes/paper/theme.toml"));
+        assert!(find_theme("no such theme").is_err());
     }
 }
