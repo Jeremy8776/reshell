@@ -56,7 +56,7 @@ To quit, use the control panel or right-click that icon.
     <td width="33%"><img src="docs/art/skin-quick.png" alt=""><br><b>quick</b><br>Volume, brightness, network and Bluetooth</td>
   </tr>
   <tr>
-    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter</td>
+    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter. It also does sums</td>
     <td><img src="docs/art/skin-notes.png" alt=""><br><b>notes</b><br>A list whose items fall into place</td>
     <td><img src="docs/art/skin-bubble.png" alt=""><br><b>bubble</b><br>A clock that bubbles out of the bar</td>
   </tr>
@@ -68,7 +68,8 @@ To quit, use the control panel or right-click that icon.
 </table>
 
 There are also `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
-`desktop`, which puts them on the wallpaper in place of Windows' own icons,
+`desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification or the volume,
+`calendar` with the month on the desktop,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
 

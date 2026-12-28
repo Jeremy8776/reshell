@@ -19,12 +19,14 @@ What each one shows:
 | [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
-| [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter |
+| [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
+| [island](../skins/island/skin.toml) | One pill whose content changes with what goes on: a song, a notification, the volume |
+| [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
 | [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
@@ -163,7 +165,7 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `opacity` | 0 to 1. | 1 |
 | `radius` | Roundness of the corners. | 0 |
 | `background` | One colour, or two for top and bottom: `["#223", "#112"]`. | none |
-| `border`, `border_width` | Colour and thickness of the outline. | none, 1 |
+| `border`, `border_width` | Colour and thickness of the outline. Two colours are for top and bottom, like light on glass: `["#ffffff70", "#ffffff10"]`. With one colour a panel fades to a third of it at the bottom, and a part does not. | none, 1 |
 | `padding` | Space inside. | 0 |
 | `align` | Its place across the row or column, or in the stack: "left", "center", "right", "top", "bottom", a corner, "start", "end" or "fill". | "center" |
 | `label` | What a screen reader says. | its text |
