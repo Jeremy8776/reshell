@@ -1,4 +1,5 @@
 //! Writing a skin file without ever leaving half of one behind, and copying a skin.
+use super::packs::root_of;
 use reshell_skin::MAX_BYTES;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -55,7 +56,8 @@ pub fn write(file: &Path, was: &[u8], new: &[u8]) -> Result<(), Fault> {
 const MOST: usize = 99;
 const MOST_FILES: usize = 500;
 
-/// Copy the skin with its scripts, pictures and `sample.json` to a new folder beside it. Returns the new skin file.
+/// Copy the skin with its scripts, pictures and `sample.json` to a new folder beside it, or beside its pack: the copy is
+/// the person's own. Returns the new skin file.
 pub fn copy(file: &Path) -> Result<PathBuf, String> {
     let fail = |e: std::io::Error| format!("The skin cannot be copied: {e}");
     let from = file.parent().ok_or("The skin has no folder")?;
@@ -63,7 +65,7 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
     let mut to = None;
     for i in 1..=MOST {
         let place =
-            from.with_file_name(if i == 1 { format!("{name}-mine") } else { format!("{name}-mine{i}") });
+            root_of(file).join(if i == 1 { format!("{name}-mine") } else { format!("{name}-mine{i}") });
         // Fails when there is one already, so nothing is ever written over.
         match std::fs::create_dir(&place) {
             Ok(()) => {

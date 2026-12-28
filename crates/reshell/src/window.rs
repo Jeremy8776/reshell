@@ -4,10 +4,12 @@
 //! - Glass: shows everything and lets clicks through.
 //! - Input: shows nothing, has the shape of the panel and takes the mouse. It only takes the
 //!   keyboard while someone types in a text field.
+//! - Frame: the same for the control panel, which has a button on the taskbar.
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
 use crate::events::{Event, Mouse, post};
+use crate::own::frame::Frame;
 use crate::{clicks, home, shortcut, uia};
 use reshell_skin::Layer;
 use reshell_taskbar::BAR_NEWS;
@@ -26,6 +28,7 @@ use windows::core::*;
 const CONTROL: &str = "Control";
 const GLASS: &str = "Glass";
 const INPUT: &str = "Input";
+const FRAME: &str = "Frame";
 const NEWS: &str = "News";
 const COVER: &str = "Cover";
 const MARKER: &str = "Marker";
@@ -71,6 +74,7 @@ pub fn register() -> Result<()> {
             (CONTROL, control as _),
             (GLASS, glass as _),
             (INPUT, input as _),
+            (FRAME, frame as _),
             (NEWS, news as _),
             (COVER, cover as _),
             (MARKER, marker as _),
@@ -82,6 +86,12 @@ pub fn register() -> Result<()> {
                 hInstance: instance,
                 lpszClassName: PCWSTR(name.as_ptr()),
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
+                // On the button of the control panel. The others have none.
+                hIcon: if kind == FRAME {
+                    crate::tray::picture(SM_CXICON, SM_CYICON)
+                } else {
+                    HICON::default()
+                },
                 ..Default::default()
             };
             if RegisterClassW(&class) == 0 {
@@ -166,6 +176,25 @@ pub fn glass_window(layer: Layer) -> Result<Window> {
 
 pub fn input_window(layer: Layer) -> Result<Window> {
     create(INPUT, above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
+}
+
+/// The same for the control panel, with a button on the taskbar.
+pub fn frame_window(layer: Layer) -> Result<Window> {
+    let w = create(FRAME, above(layer) | WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP)?;
+    unsafe {
+        // Without these the button does not minimise it, and has no "Close window".
+        SetWindowLongPtrW(w.0, GWL_STYLE, (WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU).0 as isize);
+        // What is to be seen is in another window, so a preview would be empty. Windows shows the icon instead.
+        let on = BOOL(1);
+        let _ = DwmSetWindowAttribute(w.0, DWMWA_FORCE_ICONIC_REPRESENTATION, &raw const on as _, 4);
+    }
+    Ok(w)
+}
+
+pub fn restore(w: &Window) {
+    if unsafe { IsIconic(w.0) }.as_bool() {
+        let _ = unsafe { ShowWindow(w.0, SW_SHOWNOACTIVATE) };
+    }
 }
 
 pub fn news_window() -> Result<Window> {
@@ -314,6 +343,28 @@ extern "system" fn glass(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         WM_NCHITTEST => LRESULT(HTTRANSPARENT as isize),
         _ => rest(h, m, wp, lp),
     }
+}
+
+/// The window of the control panel that takes the mouse. Unlike a panel it can be minimised, and closing it closes only it.
+extern "system" fn frame(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match m {
+        WM_CLOSE => post(Event::Frame(Frame::Close)),
+        WM_SYSCOMMAND if wp.0 as u32 & 0xfff0 == SC_CLOSE => post(Event::Frame(Frame::Close)),
+        WM_SIZE => match wp.0 as u32 {
+            SIZE_MINIMIZED => post(Event::Frame(Frame::Minimised(true))),
+            SIZE_RESTORED => post(Event::Frame(Frame::Minimised(false))),
+            _ => {}
+        },
+        WM_ACTIVATE => {
+            if wp.0 as u32 & 0xffff != WA_INACTIVE && wp.0 >> 16 == 0 {
+                post(Event::Frame(Frame::Front));
+            }
+            // Windows gives it the keyboard here.
+            return unsafe { DefWindowProcW(h, m, wp, lp) };
+        }
+        _ => return input(h, m, wp, lp),
+    }
+    LRESULT(0)
 }
 
 extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {

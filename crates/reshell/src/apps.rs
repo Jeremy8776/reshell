@@ -109,11 +109,18 @@ fn covers(w: &RECT, s: &RECT) -> bool {
     w.left <= s.left && w.top <= s.top && w.right >= s.right && w.bottom >= s.bottom
 }
 
+fn ours(id: isize) -> bool {
+    let mut process = 0;
+    unsafe { GetWindowThreadProcessId(hwnd(id), Some(&mut process)) };
+    process == std::process::id()
+}
+
 /// Screens whose topmost window fills them.
 pub fn covered(all: &[Found]) -> Vec<isize> {
     let mut seen = vec![];
     let mut out = vec![];
-    for w in all.iter().filter(|w| !w.minimised) {
+    // The control panel may lie over a film, and that still fills the screen.
+    for w in all.iter().filter(|w| !w.minimised && !ours(w.id)) {
         let on = w.fills.unwrap_or(w.screen);
         if !seen.contains(&on) {
             seen.push(on);

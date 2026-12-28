@@ -8,6 +8,17 @@ Reshell's control panel shows it as well. Check a skin without showing it: `carg
 A picture of it, with made-up windows and programs: `cargo run -p reshell -- --render starter starter.png --open`.
 It also says which texts do not fit where they stand.
 
+A pack is a folder in `skins` that holds skins, such as `skins/neon/clock` and `skins/neon/dock`. The control panel lists it under its own name,
+apart from the skins that come with Reshell and from your own. What is in it is up to whoever made it: a skin is a set of panels, and those can be anything.
+A file `pack.toml` in the folder of the pack may say more, and nothing else can be in it:
+
+```toml
+name = "Neon"
+author = "Ann"
+```
+
+"Add skins" in the control panel opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
+
 To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
 What each one shows:
 

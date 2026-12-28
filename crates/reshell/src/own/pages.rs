@@ -121,6 +121,7 @@ static THEMES: LazyLock<Vec<crate::theme::Found>> = LazyLock::new(|| {
 
 fn skins(n: usize) -> Vec<super::shelf::Found> {
     let one = |i| super::shelf::Found {
+        group: super::packs::Group::Yours,
         file: PathBuf::from(format!("skins/s{i}/skin.toml")),
         folder: format!("s{i}"),
         name: "The same very long name for each and every one of them".into(),
@@ -183,14 +184,14 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
-    let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy"];
+    let skin = ["add_skins", "to_settings", "close", "screen_switch", "put_back", "look", "copy"];
     let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
     let skin =
         skin.into_iter().chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
-    let settings = ["to_settings", "close"].into_iter().chain(["theme"; 4]);
+    let settings = ["add_skins", "to_settings", "close"].into_iter().chain(["theme"; 4]);
     let settings = settings.chain(["wallpaper", "light_page"]).chain(["choice"; 6]);
     let settings = settings.chain(["windows_key", "alt_tab", "taskbar", "icons", "startup", "quit"]);
     let settings: Vec<&str> = settings.collect();
@@ -221,14 +222,18 @@ fn a_copy_has_no_button_for_starting_with_windows() {
 #[test]
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops(), ["to_settings", "close", "screen_switch", "look", "copy", "edit", "folder"]);
+    assert_eq!(
+        p.stops(),
+        ["add_skins", "to_settings", "close", "screen_switch", "look", "copy", "edit", "folder"]
+    );
     // There is nothing to remove yet.
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops()[5..9], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
+    assert_eq!(p.stops()[6..10], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // One that wants nothing but to show what was copied has that one question.
     let p =
         Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
     let one = [
+        "add_skins",
         "to_settings",
         "close",
         "screen_switch",
@@ -247,7 +252,10 @@ fn a_page_has_no_more_than_the_skin_needs() {
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);
-    assert_eq!(p.stops(), ["to_settings", "close", "edit", "folder", "screen_switch", "look", "copy"]);
+    assert_eq!(
+        p.stops(),
+        ["add_skins", "to_settings", "close", "edit", "folder", "screen_switch", "look", "copy"]
+    );
 }
 
 #[test]

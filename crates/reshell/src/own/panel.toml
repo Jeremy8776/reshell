@@ -90,7 +90,7 @@ height = "fill"
 padding = [16, 8, 10, 10]
 gap = 6
 background = "side"
-content = ["title", "skins", "rule", "to_settings"]
+content = ["title", "skins", "add_skins", "rule", "to_settings"]
 
 [part.title]
 text = "Reshell"
@@ -222,6 +222,34 @@ size = 14
 background = "quiet"
 move = "calm"
 when."item.on" = { background = "on_accent" }
+
+# A skin or a pack is added by putting its folder there. The list has it when the person comes back.
+[part.add_skins]
+type = "row"
+width = "fill"
+gap = 10
+padding = [8, 10, 8, 8]
+radius = 9
+border = "none"
+move = "calm"
+label = "Add skins: open the folder that they are in"
+content = ["add_skins_icon", "add_skins_text"]
+on.click = "run skins_folder"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.add_skins_icon]
+type = "icon"
+symbol = "E710"
+width = 28
+height = 16
+color = "quiet"
+
+[part.add_skins_text]
+text = "Add skins"
+align = "left"
+text_align = "left"
 
 [part.to_settings]
 type = "row"

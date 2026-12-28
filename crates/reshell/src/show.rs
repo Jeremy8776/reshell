@@ -159,7 +159,7 @@ impl App {
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
                     Some(i) => i,
                     None => {
-                        let mut v = View::new(key, p, panel.layer, screen, &c)?;
+                        let mut v = View::new(key, p, panel.layer, self.desk.own, screen, &c)?;
                         v.cover(self.covered.contains(&id));
                         self.desk.views.push(v);
                         self.desk.views.len() - 1
