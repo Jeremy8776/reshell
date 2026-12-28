@@ -250,7 +250,9 @@ Looking for files, in the `launcher`, by a script on 28/12/2026 on a made-up fol
 No the list waits and programs are still found. With one letter after the `/` nothing is read. With more, three files in folders up to four deep were there after 0.1 seconds, and other letters took as
 long. A hidden `.git` folder and `node_modules` stay out. The skin has the name of the file and of its folder, and no path. Enter opens a file, a right click (with the real mouse) shows it in
 Explorer, marked, and both close the panel. The names took about 3 MB of memory. Files that are only online stay there: that is a test with a made-up service, not tried with OneDrive itself.
-Not tried live: the real folders of a person, a slow or very large disk, the ends at 10 seconds and 200,000 names, the arrow keys in the list of files, and changing the answer in the control panel.
+The arrow keys and Enter open the entry that is picked. "Do not allow" and "Allow" in the control panel count at once, without another question, and the answer is there after a new start.
+On the six folders of this PC, with a word that no file has: 64,730 names in 4,666 folders were looked through in 0.7 seconds, just after another program had read them, and took 14 MB of memory. The ends at
+10 seconds and 200,000 names are covered by a test. Not tried: OneDrive itself, because none of these folders is in it on this PC, and a slow disk.
 Themes, with the real mouse from a script on 28/12/2026, on skins made for the test: a click on `Paper` or `Moss` changes the colours in a movement, and the skin goes on with
 its count and its open panel. A theme with a mistake is refused with a message. A new colour in the file of the chosen theme is followed. With a mistake in that file, or without the
 file, the last good colours stay and a message says so, until it is mended. The skin editor shows the skin without the theme, and it is back afterwards. After a new start the theme is there

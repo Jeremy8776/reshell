@@ -295,6 +295,33 @@ mod tests {
         assert!(follow(next, vec![], later).is_empty(), "and let go of in the end");
     }
 
+    /// Both ends of a walk: too many names, and too long a time.
+    #[test]
+    fn a_walk_that_has_to_stop_says_so() {
+        let home = std::env::temp_dir().join(format!("reshell search ends {}", std::process::id()));
+        std::fs::create_dir_all(home.join("in")).unwrap();
+        for f in ["boat 1", "boat 2", r"in\boat 3"] {
+            std::fs::write(home.join(f), b"").unwrap();
+        }
+        let rank: Rank = |names, words| (0..names.len()).filter(|i| names[*i].contains(words)).collect();
+        // What is kept, whether all was found, and how many names there are, when so many were there at the start.
+        let walk = |before: usize, begun: Instant| {
+            let mut h = Hunt::new(quest(home.to_str().unwrap(), "boat"), begun);
+            h.walk.names = vec![(Raw::made("a", Kind::File, "", 0, 0), 0); before];
+            h.walk.go(Instant::now() + LONGEST);
+            let got = h.answer(rank).unwrap();
+            assert!(!got.busy);
+            (got.hits.len(), got.whole, h.walk.names.len() - before)
+        };
+        let now = Instant::now();
+        let long_ago = now.checked_sub(LONGEST).unwrap();
+        let (all, late, full) = (walk(0, now), walk(0, long_ago), walk(MOST_NAMES - 1, now));
+        std::fs::remove_dir_all(&home).unwrap();
+        assert_eq!(all, (3, true, 4));
+        assert_eq!(late, (2, false, 3), "the folder at the top, and no more");
+        assert_eq!((full.1, full.2), (false, 1), "one more name, and no more");
+    }
+
     #[test]
     fn some_folders_are_not_gone_into() {
         let of = |name: &str, kind| enters(&Raw::made(name, kind, "", 0, 0));
