@@ -1,10 +1,10 @@
 -- Shows the volume for a moment each time it changes.
 local STAYS = 1500 -- milliseconds
-local last = nil   -- the volume that was there before
+local last = data.volume -- what it was before. Nothing yet when Windows has not said it
 local turn = 0
 
 function loud()
-	-- The first reading after the start is no change.
+	-- The first reading is no change.
 	local before = last
 	last = data.volume
 	if before == nil or last == nil then

@@ -123,8 +123,8 @@ fn the_calendar_knows_its_months() {
 #[test]
 fn the_island_shows_the_volume_only_when_it_changes() {
     let mut d = Desk::empty();
-    d.data.controls.volume = Some(40);
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
+    d.data.controls.volume = Some(40);
     d.call("loud").unwrap();
     assert_eq!(d.out.todo, vec![], "the first reading is no change");
     d.data.controls.volume = Some(42);
@@ -135,4 +135,11 @@ fn the_island_shows_the_volume_only_when_it_changes() {
     d.call("loud").unwrap();
     assert!(d.wait(600).is_some() && d.out.todo.is_empty());
     assert!(d.wait(1000).is_some() && d.out.todo.len() == 1);
+    // Known from the start: then the first call is a change.
+    let mut d = Desk::empty();
+    d.data.controls.volume = Some(40);
+    d.start(include_str!("../../../skins/island/island.luau")).unwrap();
+    d.data.controls.volume = Some(41);
+    d.call("loud").unwrap();
+    assert_eq!(d.out.todo.len(), 1);
 }

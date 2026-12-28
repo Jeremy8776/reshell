@@ -59,6 +59,7 @@ when.loud = { content = ["sound"], padding = [10, 18], radius = 20 }
 
 [part.idle]
 text = "{time:HH:mm}"
+on.change = { of = "muted", do = "run loud" }   # a panel can watch one value, so its content watches this one
 text_size = 13
 text_weight = 600
 move = "arrive"
@@ -68,6 +69,7 @@ when.new = { opacity = 0, scale = 0.7 }
 
 [part.today]
 type = "column"
+on.change = { of = "muted", do = "run loud" }
 gap = 2
 move = "arrive"
 content = ["big", "date"]
@@ -86,6 +88,7 @@ color = "quiet"
 
 [part.now]
 type = "row"
+on.change = { of = "muted", do = "run loud" }
 gap = 9
 move = "arrive"
 label = "{data.song.title}, {data.song.artist}"
@@ -112,6 +115,7 @@ color = "quiet"
 
 [part.player]
 type = "row"
+on.change = { of = "muted", do = "run loud" }
 gap = 14
 move = "arrive"
 content = ["cover", "words"]
@@ -269,6 +273,7 @@ color = "quiet"
 
 [part.sound]
 type = "row"
+on.change = { of = "muted", do = "run loud" }
 gap = 12
 move = "arrive"
 content = ["sound_sign", "level", "number"]
@@ -297,4 +302,3 @@ text = "{volume}"
 width = 26
 text_weight = 600
 text_align = "right"
-on.change = { of = "muted", do = "run loud" }
