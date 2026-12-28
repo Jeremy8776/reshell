@@ -1,11 +1,12 @@
 //! Asks Windows for what the data sources of skins show: performance counters, what is playing,
-//! the names in folders, and notifications.
+//! the names in folders, and notifications. JSON and pictures from the web it gets itself.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
 //!
 //! Invariants:
-//! - Nothing here goes online, writes to the disk or changes anything on the computer, apart from the buttons of a
+//! - Only `web` goes online, and only to hosts that it is given by name. See `fetch` and `wire`.
+//! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`] and from [`Notices::dismiss`].
 //! - No file in a folder is ever opened, and nothing outside the folder that was asked for is read. See `listing`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
@@ -13,7 +14,9 @@
 //!   the names of files and for what notifications say.
 mod alarm;
 mod counters;
+mod fetch;
 mod folders;
+mod json;
 mod listing;
 mod media;
 mod notices;
@@ -22,13 +25,17 @@ mod pdh;
 mod players;
 mod stamp;
 mod wait;
+mod web;
+mod wire;
 
 pub use counters::{Counter, Counters, Join, Reading};
 pub use folders::Folders;
+pub use json::{Cut, Fact, Facts, Found, Path};
 pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
 pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program};
 pub use stamp::Stamp;
+pub use web::{Page, Picture, Web, WebNews};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 

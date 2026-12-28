@@ -1,0 +1,206 @@
+use super::server::{Server, ok, says};
+use super::*;
+use std::io::Write;
+
+fn url(s: &str) -> Url {
+    Url::parse(s).unwrap_or_else(|e| panic!("{s}: {e}"))
+}
+fn key() -> Vec<(String, String)> {
+    vec![("Authorization".into(), "Bearer hunter2".into())]
+}
+/// With the key, and allowed to go to the host of `at` and to `more`.
+fn get(at: &str, more: &[&str]) -> Result<Vec<u8>, Trouble> {
+    let u = url(at);
+    let allowed: Vec<Host> = more.iter().map(|m| url(m).host).chain([u.host.clone()]).collect();
+    fetch_by(&u, &key(), &allowed, Duration::from_secs(3), None)
+}
+fn why(r: Result<Vec<u8>, Trouble>) -> String {
+    let e = r.map(|b| b.len()).unwrap_err().why;
+    assert!(!e.contains("hunter2") && !e.contains("/secret"), "{e}");
+    e
+}
+
+#[test]
+fn the_question_says_nothing_about_the_person() {
+    let s = Server::new(|_, _| ok("hello"));
+    assert_eq!(get(&format!("{}/a/b?c=d%20e", s.at), &[]).unwrap(), b"hello");
+    let asked = s.asked();
+    let mut lines: Vec<&str> = asked[0].trim_end().lines().collect();
+    assert_eq!(lines.remove(0), "GET /a/b?c=d%20e HTTP/1.1");
+    lines.sort();
+    let want = [
+        "Accept-Encoding: gzip, deflate".to_string(),
+        "Authorization: Bearer hunter2".into(),
+        "Connection: Keep-Alive".into(),
+        format!("Host: localhost:{}", s.port),
+        "User-Agent: Reshell".into(),
+    ];
+    assert_eq!(lines, want);
+}
+
+#[test]
+fn no_cookie_is_kept_and_nobody_is_signed_in() {
+    let s = Server::new(|q, _| match q.contains("/set") {
+        true => says("302 Found", "Set-Cookie: a=b\r\nLocation: /next\r\n"),
+        false => says("401 Unauthorized", "WWW-Authenticate: Negotiate\r\nWWW-Authenticate: NTLM\r\n"),
+    });
+    assert!(why(get(&format!("{}/set", s.at), &[])).contains("does not let us in"));
+    let asked = s.asked();
+    // A sign-in would come as a third question.
+    assert_eq!(asked.len(), 2);
+    assert!(asked.iter().all(|a| !a.contains("Cookie") && !a.contains("Negotiate") && !a.contains("NTLM")));
+    assert!(asked[1].contains("hunter2"), "the same host");
+}
+
+#[test]
+fn sent_on_only_to_allowed_hosts() {
+    let other = Server::new(|_, _| ok("other"));
+    let at = other.at.clone();
+    let s = Server::new(move |q, _| {
+        let to = match q.split(' ').nth(1).unwrap() {
+            "/other" => format!("{at}/secret"),
+            "/public" => "https://example.org/secret".into(),
+            "/file" => "file:///C:/secret".into(),
+            "/plain" => "http://example.org/secret".into(),
+            "/name" => at.replace("localhost", "127.0.0.1"),
+            "/none" => String::new(),
+            "/round" => "/round".into(),
+            _ => return ok("here"),
+        };
+        says("302 Found", &format!("Location: {to}\r\n"))
+    });
+    let from = |p: &str| format!("{}{p}", s.at);
+    assert!(why(get(&from("/other"), &[])).contains("another host"));
+    assert_eq!(other.connections(), 0);
+    assert_eq!(get(&from("/other"), &[&other.at]).unwrap(), b"other");
+    // The key stays with the one it was for.
+    assert!(s.asked().iter().all(|a| a.contains("hunter2")));
+    assert!(other.asked().iter().all(|a| !a.contains("hunter2")));
+    assert!(why(get(&from("/public"), &[])).contains("another host"));
+    // The same computer under another name is another host.
+    assert!(why(get(&from("/name"), &[&other.at])).contains("another host"));
+    for p in ["/file", "/plain"] {
+        assert!(why(get(&from(p), &[])).contains("nowhere"), "{p}");
+    }
+    assert!(why(get(&from("/round"), &[])).contains("in circles"));
+    assert_eq!(other.connections(), 1);
+}
+
+#[test]
+fn a_public_name_that_leads_home_is_not_asked() {
+    let s = Server::new(|_, _| ok("home"));
+    // As if the name server of example.org said that it is on this computer.
+    for home in ["127.0.0.1", "localhost", "::1"] {
+        let u = url(&format!("https://example.org:{}/secret", s.port));
+        let r = fetch_by(&u, &key(), std::slice::from_ref(&u.host), Duration::from_secs(5), Some(home));
+        let e = why(r);
+        assert!(e.contains("leads to a device at home") || e.contains("proxy"), "{e}");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!((s.asked().len(), s.connections()), (0, 0), "{home}");
+    }
+    // A name can lead somewhere else a moment later. Then somebody may hear a knock, and nothing is said.
+    let u = url(&format!("https://example.org:{}/secret", s.port));
+    let until = Instant::now() + Duration::from_secs(5);
+    let e = wire::go(&u, &key(), MOST, until, Some("127.0.0.1")).map(|r| r.status).unwrap_err();
+    assert!(e.contains("leads to a device at home"), "{e}");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(s.asked().len(), 0);
+    // Nor is this computer anywhere else.
+    let u = url(&format!("http://localhost:{}/", s.port));
+    let r = fetch_by(&u, &[], std::slice::from_ref(&u.host), Duration::from_secs(2), Some("192.0.2.1"));
+    assert!(why(r).contains("not where it should be"));
+}
+
+#[test]
+fn a_megabyte_and_not_one_byte_more() {
+    let s = Server::new(|q, c| match q.split(' ').nth(1).unwrap() {
+        "/fits" => ok(&"a".repeat(MOST)),
+        "/over" => ok(&"a".repeat(MOST + 1)),
+        _ => {
+            // Without an end, and without saying how long it is.
+            let _ = c.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+            while c.write_all(&[b'a'; 65536]).is_ok() {}
+            vec![]
+        }
+    });
+    assert_eq!(get(&format!("{}/fits", s.at), &[]).unwrap().len(), MOST);
+    for p in ["/over", "/endless"] {
+        assert!(why(get(&format!("{}{p}", s.at), &[])).contains("larger than 1 MB"), "{p}");
+    }
+}
+
+#[test]
+fn slow_ones_are_left() {
+    let s = Server::new(|q, c| {
+        let drip = |c: &mut std::net::TcpStream, what: &[u8]| {
+            for _ in 0..200 {
+                if c.write_all(what).is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        match q.split(' ').nth(1).unwrap() {
+            "/silent" => std::thread::sleep(Duration::from_secs(6)),
+            "/headers" => {
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\nX: ");
+                drip(c, b"a");
+            }
+            _ => {
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n");
+                drip(c, b"a");
+            }
+        }
+        vec![]
+    });
+    let all = ["/silent", "/headers", "/body"].map(|p| {
+        let at = format!("{}{p}", s.at);
+        std::thread::spawn(move || {
+            let began = Instant::now();
+            let u = url(&at);
+            let r = fetch_by(&u, &[], std::slice::from_ref(&u.host), Duration::from_secs(1), None);
+            (why(r), began.elapsed())
+        })
+    });
+    for t in all {
+        let (e, took) = t.join().unwrap();
+        assert!(e.contains("longer than"), "{e}");
+        assert!(took < Duration::from_millis(1800), "{took:?}");
+    }
+}
+
+#[test]
+fn odd_servers_do_no_harm() {
+    let s = Server::new(|q, _| match q.split(' ').nth(1).unwrap() {
+        "/nothing" => vec![],
+        "/noise" => vec![0xff; 300],
+        "/short" => b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nabc".to_vec(),
+        "/headers" => format!("HTTP/1.1 200 OK\r\nX: {}\r\n\r\n", "a".repeat(300_000)).into(),
+        "/gzip" => b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
+        "/empty" => says("204 No Content", ""),
+        "/later" => says("503 Busy", "Retry-After: 120\r\n"),
+        "/much_later" => says("429 Slow", "Retry-After: 99999999\r\n"),
+        "/date" => says("503 Busy", "Retry-After: Sat, 01 Jan 2000 00:00:00 GMT\r\n"),
+        _ => says("404 Not Found", ""),
+    });
+    let from = |p: &str| get(&format!("{}{p}", s.at), &[]);
+    for p in ["/nothing", "/noise", "/headers"] {
+        why(from(p));
+    }
+    for p in ["/short", "/gzip"] {
+        // Windows may give what there is, or say that it broke off. Both end here.
+        let _ = from(p);
+    }
+    assert_eq!(from("/empty").unwrap(), b"");
+    assert!(why(from("/x")).contains("(404)"));
+    let wait = |p: &str| from(p).unwrap_err().wait.map(|w| w.as_secs());
+    let day = LONGEST_WAIT.as_secs();
+    assert_eq!(
+        [wait("/later"), wait("/much_later"), wait("/date"), wait("/x")],
+        [Some(120), Some(day), Some(0), None]
+    );
+
+    // Nobody is there.
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    assert!(why(get(&format!("http://127.0.0.1:{port}/secret"), &[])).contains("does not answer"));
+}
