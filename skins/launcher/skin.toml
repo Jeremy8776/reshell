@@ -1,10 +1,10 @@
-# Launcher: click "Search" on the bar, type a few letters and press Enter to start a program. No script.
+# Launcher: click "Search" on the bar, type a few letters and press Enter to start a program. It also does sums: type 12*4.
 # The settings of the control panel have a shortcut for it, such as Alt and Space. It is off until you choose one.
-# Shows: the installed programs as a list, searching in a list, the picked entry, and permission to start them.
+# Shows: the installed programs as a list, searching in a list, the picked entry, permission to start them, and a script that reckons.
 
 format = 2
 name = "Launcher"
-about = "Click Search on the bar, type a few letters and press Enter to start a program."
+about = "Click Search on the bar, type a few letters and press Enter to start a program. It also does sums."
 
 # Reshell asks you once, the first time you start a program from here.
 # It covers only programs of the list below that you choose yourself.
@@ -26,6 +26,7 @@ calm = { speed = 26, damping = 1 }
 # Text that is typed is kept in a value of the skin.
 [my]
 search = ""
+answer = ""                                 # of a sum, from the script
 
 # The bar
 
@@ -85,7 +86,9 @@ background = "paper"
 border = "#ffffff1c"
 text_color = "ink"
 move = "pop"
+script = "launcher.luau"                    # beside this file: it does the sums
 content = ["field", "found"]
+when."my.answer" = { content = ["field", "sum", "found"] }
 on.open = "empty my.search"                 # start with nothing typed
 on.click_outside = "close launcher"
 
@@ -112,6 +115,39 @@ label = "Search for a program"
 width = "fill"
 text_size = 17
 border = "none"
+on.change = { of = "my.search", do = "run reckon" }
+
+# The answer, while a sum is typed. A click puts it into the field, to go on with it or to copy it with Ctrl and C.
+
+[part.sum]
+type = "row"
+width = "fill"
+padding = [10, 16]
+gap = 12
+radius = 14
+background = "lit"
+border = "none"
+move = "calm"
+label = "{my.answer}"
+content = ["equals", "answer"]
+on.click = "run take"
+when.new = { opacity = 0, y = -10 }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.equals]
+text = "="
+text_size = 20
+color = "accent"
+
+[part.answer]
+text = "{my.answer}"
+width = "fill"
+text_size = 20
+text_weight = 600
+text_align = "left"
+wrap = false
 
 # The programs. Those you started last come first, and with something typed the best match.
 
