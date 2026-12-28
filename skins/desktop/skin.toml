@@ -1,0 +1,479 @@
+# Desktop: the files of your desktop, right on the wallpaper, in place of Windows' own icons. Those of all users come below.
+# Hide Windows' icons in Reshell's own settings: a skin cannot do that. The Recycle Bin and This PC are not files, so they
+# are not here. Shows: a panel without a background, two folders in one column, and a menu for the empty space. No script.
+
+format = 2
+name = "Desktop"
+about = "The files of your desktop on the wallpaper. Click one to open it, right-click it for more, or right-click the space beside it for a new folder. To hide Windows' own icons, go to Reshell's settings."
+
+# Reshell asks you once, as soon as the panel is there. A skin sees the names in these folders and in those inside them,
+# and nothing else. It only asks to change files in your own, when you first click something that does.
+[permissions]
+folders = ["Desktop", 'C:\Users\Public\Desktop']
+change = ["Desktop"]
+
+[data.mine]
+from = "folder"
+folder = "Desktop"
+sort = "kind"                               # or "name", "changed", "size"
+
+[data.shared]                               # what programs put on the desktop for everybody who uses this computer
+from = "folder"
+folder = 'C:\Users\Public\Desktop'
+sort = "kind"
+
+[colors]
+paper = "#181b22d9"
+behind = "#00000066"                        # behind the names, so they can be read on any wallpaper
+raised = "#ffffff1c"
+lit = "#ffffff30"
+ink = "#f4f6fa"
+quiet = "#f4f6fab0"
+line = "#ffffff1c"
+
+[springs]
+calm = { speed = 24, damping = 1 }
+glide = { speed = 16, damping = 0.85 }
+
+[panel.desktop]
+place = "top left"
+layer = "desktop"                           # below all windows
+width = 404                                 # the wallpaper beside it stays free, and so does Windows' own menu there
+height = "fill"
+padding = [8, 6]
+gap = 0
+background = "none"
+backdrop = "none"
+border = "none"
+shadow = 0
+text_color = "ink"
+label = "Desktop"
+content = ["head", "all"]
+
+# Only there inside a folder: the way back, and where we are
+
+[part.head]
+type = "row"
+width = "fill"
+height = 0
+opacity = 0
+gap = 8
+move = "calm"
+content = ["back", "here"]
+when."data.mine.depth > 0" = { height = 44, opacity = 1 }
+
+[part.back]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "behind"
+border = "none"
+move = "calm"
+label = "Back"
+content = ["arrow"]
+on.click = "up mine"                        # never above the folder that you allowed
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.arrow]
+type = "icon"
+symbol = "E72B"
+size = 13
+
+[part.here]
+text = "{data.mine.here}"
+padding = [5, 12]
+radius = 16
+background = "behind"
+text_size = 15
+text_weight = 600
+wrap = false
+
+# The files
+
+[part.all]
+type = "column"
+width = "fill"
+height = "fill"
+align = "top"
+gap = 4
+scroll = true
+content = ["mine", "shared", "left_out"]
+on.right_click = "open space"               # beside and below the files
+
+[part.mine]
+type = "list"
+of = "data.mine"
+each = "file"
+none = "nothing"
+most = 400
+choose = true                               # Ctrl or Shift and a click choose several
+drag = true                                 # pull a file to another panel or program
+drop = true                                 # and drop files here. It needs "change" in the permissions
+direction = "grid"
+columns = 4
+gap = 4
+align = "left"
+width = "fill"                              # so that you can drop files beside the last one too
+radius = 14
+border = "none"
+move = "calm"
+when."data.mine.failed" = { opacity = 0.4 }   # the names from before
+when.receiving = { border = "quiet" }         # what you carry would go into this folder
+
+[part.shared]                               # to look at and to open. Windows wants an administrator to change them
+type = "list"
+of = "data.shared"
+each = "shared_file"
+most = 200
+drag = true
+direction = "grid"
+columns = 4
+gap = 4
+align = "left"
+width = "fill"
+when."data.mine.depth > 0" = { height = 0, opacity = 0 }   # not while you look into a folder
+
+[part.file]
+type = "column"
+width = 94
+height = 100
+padding = [10, 4, 4, 4]
+gap = 6
+radius = 12
+border = "none"
+move = "glide"                              # files glide to their new places
+label = "{item.name}"
+content = ["icon", "name"]
+on.click = "enter item"                     # goes into a folder, and opens anything else
+on.right_click = "open menu"
+when.new = { opacity = 0, scale = 0.7 }
+when.gone = { opacity = 0, scale = 0.7 }
+when.hover = { background = "raised" }
+when.chosen = { background = "lit", border = "quiet" }
+when.pressed = { background = "lit", scale = 0.96 }
+when.focus = { border = "quiet" }
+when.receiving = { background = "lit", border = "ink" }     # it would go into this one
+
+[part.shared_file]
+type = "column"
+width = 94
+height = 100
+padding = [10, 4, 4, 4]
+gap = 6
+radius = 12
+border = "none"
+move = "glide"
+label = "{item.name}, for all users"
+content = ["icon", "name"]
+on.click = "open item"
+on.right_click = "open shared_menu"
+when.new = { opacity = 0, scale = 0.7 }
+when.gone = { opacity = 0, scale = 0.7 }
+when.hover = { background = "raised" }
+when.pressed = { background = "lit", scale = 0.96 }
+when.focus = { border = "quiet" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 40
+
+[part.name]
+text = "{item.name}"
+width = 88
+height = 36                                 # two lines
+padding = [1, 4]
+radius = 7
+background = "behind"
+text_size = 12
+text_align = "center"
+wrap = true
+
+[part.nothing]
+text = "Nothing in here"
+padding = [6, 12]
+radius = 14
+background = "behind"
+when."data.mine.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+
+[part.left_out]                             # only for a folder with more than 2,000 files
+text = "{data.mine.more} more are not shown"
+height = 0
+opacity = 0
+radius = 9
+background = "behind"
+text_size = 12
+when."data.mine.more > 0" = { height = 20, opacity = 1 }
+
+# The menu of the empty space
+
+[panel.space]
+open = false
+place = "mouse"
+width = 200
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Menu of the desktop"
+keys = true                                 # arrows and Enter choose, Esc closes
+move = "calm"
+content = ["new_folder", "paste", "undo"]
+on.click_outside = "close space"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.new_folder]
+text = "New folder"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close space", "new_folder mine"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.paste]
+text = "Paste"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close space", "paste mine"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.undo]
+text = "Undo the last change"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+color = "quiet"
+on.click = ["close space", "undo change"]
+when.undoable = { color = "ink" }           # bright when there is something to undo
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# The menu of a file
+
+[panel.menu]
+of = "item"                                 # it is about the file that opened it, so item works in here too
+open = false
+place = "mouse"
+width = 200
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Menu of {item.name}"
+keys = true                                 # arrows and Enter choose, Esc closes
+move = "calm"
+content = ["about", "open", "show", "cut", "copy", "rename", "bin"]
+on.click_outside = "close menu"
+when."item.chosen > 1" = { content = ["about", "open", "show", "cut", "copy", "bin"] }
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.about]
+text = "{item.name}"
+width = "fill"
+padding = [6, 10, 6, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+when."item.chosen > 1" = { text = "{item.chosen} chosen" }
+
+[part.open]
+text = "Open"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "open item"]
+when."item.chosen > 1" = { text = "Open this one" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.cut]
+text = "Cut"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "cut item"]        # it moves when you paste it, here or in Explorer
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.copy]
+text = "Copy"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "copy item"]      # paste it anywhere with Ctrl+V
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show]
+text = "Show in Explorer"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "reveal item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.rename]
+text = "Rename"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["open naming", "close menu"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.bin]
+text = "Move to Recycle Bin"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "recycle item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# The new name of a file
+
+[panel.naming]
+of = "item"                                 # opened by the menu, it is about the same file
+open = false
+place = "mouse"
+width = 280
+padding = 10
+gap = 8
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "New name"
+keys = true                                 # type at once, Esc closes
+move = "calm"
+content = ["naming_head", "new_name"]
+on.click_outside = "close naming"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.naming_head]
+text = "New name, then Enter"
+width = "fill"
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.new_name]
+type = "field"
+value = "item.name"                         # only here: what you type becomes the name with "rename item"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+radius = 9
+background = "raised"
+border = "line"
+label = "New name"
+on.enter = ["rename item", "close naming"]
+when.focus = { border = "quiet" }
+
+# The menu of a file that is there for all users: nothing that changes it
+
+[panel.shared_menu]
+of = "item"
+open = false
+place = "mouse"
+width = 200
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Menu of {item.name}"
+keys = true
+move = "calm"
+content = ["shared_about", "shared_open", "shared_show", "shared_copy"]
+on.click_outside = "close shared_menu"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.shared_about]
+text = "{item.name}, for all users"
+width = "fill"
+padding = [6, 10, 6, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+
+[part.shared_open]
+text = "Open"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close shared_menu", "open item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.shared_show]
+text = "Show in Explorer"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close shared_menu", "reveal item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.shared_copy]
+text = "Copy"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close shared_menu", "copy item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
