@@ -469,6 +469,7 @@ An action is one of these. A list of them is done one after the other.
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
+| `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. Only in `on.click` and `on.right_click`. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"dismiss item"` | Dismisses the notification of this list entry. Only in `on.click` and `on.right_click`. |
@@ -736,7 +737,7 @@ text = "Show {item.name} in Explorer"
 on.click = ["close menu", "reveal item"]
 ```
 
-- With `of = "item"`, `item` works everywhere in the panel as it does in the list, and so do `"open item"` and `"reveal item"`. Write `"open item"` there and not `"enter item"`,
+- With `of = "item"`, `item` works everywhere in the panel as it does in the list, and so do `"open item"`, `"reveal item"` and `"copy item"`. Write `"open item"` there and not `"enter item"`,
   because each panel has a place of its own.
 - It works for entries of every source under `data`, so also for notifications. Not for windows, programs or a list of the skin's own.
 - The panel keeps the entry that was clicked, also when the list shows something else by then. When the file is gone, nothing opens.

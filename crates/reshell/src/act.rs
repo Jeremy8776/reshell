@@ -78,7 +78,7 @@ impl App {
                     Effect::Launch(id) => self.launch(id),
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),
-                    Effect::Open { feed, place, file, reveal } => self.open_file(&feed, place, file, reveal),
+                    Effect::Open { feed, place, file, how } => self.use_file(&feed, place, file, how),
                     Effect::OpenSender(id) => self.open_sender(id),
                     Effect::Dismiss(ids) => self.dismiss(&ids),
                     Effect::WindowsStart => self.windows_start(),

@@ -8,7 +8,7 @@ use crate::desk::Desk;
 use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
 use crate::permit;
-use reshell_skin::{Origin, Record, Val};
+use reshell_skin::{FileUse, Origin, Record, Val};
 use reshell_sources::{Item, Kind, Listing, Look, path_of};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeSet, HashSet};
@@ -145,21 +145,24 @@ impl App {
         }
     }
 
-    /// Open a file that was clicked, or show it in Explorer, if the person allows the skin to.
-    pub fn open_file(&mut self, feed: &str, place: Vec<String>, file: String, reveal: bool) {
+    /// Open, show or copy a file that was clicked, if the person allows the skin to.
+    pub fn use_file(&mut self, feed: &str, place: Vec<String>, file: String, how: FileUse) {
         let skin = self.desk.live.skin();
         let Some(Origin::Folder { folder, .. }) = skin.feed(feed).map(|f| &f.from) else { return };
         let root = folder.clone();
         // The skin was checked for this, but it costs nothing to be sure.
         if !skin.asks.folders.contains(&root)
-            || self.files.again(self.files.number((&root, &place, &file)), Instant::now())
+            || how != FileUse::Copy
+                && self.files.again(self.files.number((&root, &place, &file)), Instant::now())
             || !self.allowed()
         {
             return;
         }
-        self.expect_window();
+        if how != FileUse::Copy {
+            self.expect_window();
+        }
         if self.desk.permits.not_too_often() {
-            permit::open_file(reveal, move || path_of(&root, &place, &file));
+            permit::use_file(how, move || path_of(&root, &place, &file));
         } else {
             self.handover = None;
         }

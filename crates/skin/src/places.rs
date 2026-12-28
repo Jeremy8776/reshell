@@ -7,7 +7,7 @@
 //!   So a double click does the same as a click.
 use crate::entry::FileMark;
 use crate::feed::{Answer, Fed, Origin};
-use crate::session::{Effect, Session, Who};
+use crate::session::{Effect, FileUse, Session, Who};
 use crate::skin::{Skin, Source};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -118,12 +118,12 @@ impl Session {
         Some((feed.clone(), &a.place, a.files.get(i)?))
     }
 
-    /// `"reveal item"`. A notification is nowhere in Explorer.
-    pub(crate) fn reveal_file(&mut self, skin: &Skin, who: &Who) {
+    /// `"reveal item"` and `"copy item"`. A notification is no file.
+    pub(crate) fn point_at_file(&mut self, skin: &Skin, who: &Who, how: FileUse) {
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
         if skin.feed(&feed).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
             let (place, file) = (place.to_vec(), f.file.clone());
-            self.effects.push(Effect::Open { feed, place, file, reveal: true });
+            self.effects.push(Effect::Open { feed, place, file, how });
         }
     }
 
@@ -136,7 +136,7 @@ impl Session {
         }
         let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
         if !(enter && folder) {
-            self.effects.push(Effect::Open { feed, place, file, reveal: false });
+            self.effects.push(Effect::Open { feed, place, file, how: FileUse::Open });
         } else if place.len() < DEEPEST {
             place.push(file);
             self.go(panel_of(&who.key), &feed, place);

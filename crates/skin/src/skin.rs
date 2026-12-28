@@ -284,6 +284,8 @@ pub enum Action {
     EnterItem,
     /// Show the file or folder of the list entry in Explorer, marked.
     RevealItem,
+    /// Put it on the clipboard, as Explorer does.
+    CopyItem,
     /// Out of the folder that this source shows in the panel.
     Up(String),
     /// Take the notification of the list entry out of Windows' notification centre.

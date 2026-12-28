@@ -183,8 +183,10 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let what = "only works in a list of a source with from = \"folder\" or \"notifications\"";
             rd.report(at, format!("\"open item\" {what}"));
         }
-        Action::RevealItem if !listed(&folder) => {
-            rd.report(at, "\"reveal item\" only works in a list of a source with from = \"folder\"");
+        Action::RevealItem | Action::CopyItem if !listed(&folder) => {
+            let word = if *a == Action::CopyItem { "copy" } else { "reveal" };
+            let what = "only works in a list of a source with from = \"folder\"";
+            rd.report(at, format!("\"{word} item\" {what}"));
         }
         Action::EnterItem if !listed(&folder) => {
             rd.report(at, "\"enter item\" only works in a list of a source with from = \"folder\"");

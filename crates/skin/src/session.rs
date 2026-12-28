@@ -25,6 +25,16 @@ pub struct Who {
     pub event: Record,
 }
 
+/// What is to be done with a file that was clicked. Nothing here changes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FileUse {
+    Open,
+    /// In Explorer, marked.
+    Show,
+    /// To the clipboard.
+    Copy,
+}
+
 /// What an action needs from the rest of the program.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
@@ -44,8 +54,7 @@ pub enum Effect {
         feed: String,
         place: Vec<String>,
         file: String,
-        /// Only show it in Explorer.
-        reveal: bool,
+        how: FileUse,
     },
     /// The program that sent this notification.
     OpenSender(u64),
@@ -316,7 +325,8 @@ impl Session {
                 Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
                 Action::OpenItem => self.use_file(skin, &who, false),
                 Action::EnterItem => self.use_file(skin, &who, true),
-                Action::RevealItem => self.reveal_file(skin, &who),
+                Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
+                Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),

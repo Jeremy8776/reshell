@@ -133,7 +133,7 @@ on.click = "open item"
 - An entry has `name`, `kind` ("folder", "file" or "link"), `ending`, `size` and `changed`. A skin sees names, never paths, as with programs.
 - `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out.
 - `"open item"` opens it as Explorer would, with all of Windows' own warnings. Only in `on.click`.
-- `"reveal item"` shows it in Explorer, marked. In `on.click` and `on.right_click`.
+- `"reveal item"` shows it in Explorer, marked, and `"copy item"` puts it on the clipboard. In `on.click` and `on.right_click`.
 - `"enter item"` goes into a folder and `"up desk"` back out, never above the folder that was allowed. `{data.desk.here}` is the name of the
   one that is shown, and `{data.desk.depth}` how many folders below the allowed one it is. Each panel has a place of its own, so two panels can show two folders.
 - **OneDrive files that are only online stay there** until somebody opens one. Names and sizes come from the listing alone. Such files get the icon of their kind,

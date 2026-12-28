@@ -61,7 +61,7 @@ pub use read_on::state_name;
 pub use reader::{Problem, Problems, did_you_mean};
 pub use scene::*;
 pub use screens::{Seat, seats};
-pub use session::{Effect, Focus, Session, Who};
+pub use session::{Effect, FileUse, Focus, Session, Who};
 pub use skin::*;
 pub use swing::{movers, swing};
 pub use template::Template;

@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 25] = [
+const ACTIONS: [&str; 26] = [
     "open",
     "close",
     "toggle",
@@ -45,6 +45,7 @@ const ACTIONS: [&str; 25] = [
     "pin",
     "enter",
     "reveal",
+    "copy",
     "up",
     "windows",
     "power",
@@ -166,13 +167,13 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if what == "open" { Action::OpenItem } else { Action::EnterItem }
         }
-        "reveal" if with == "item" => {
+        "reveal" | "copy" if with == "item" => {
             if !matches!(key, "click" | "right_click") {
-                return Err("\"reveal item\" only works in on.click and on.right_click".into());
+                return Err(format!("\"{text}\" only works in on.click and on.right_click"));
             }
-            Action::RevealItem
+            if what == "copy" { Action::CopyItem } else { Action::RevealItem }
         }
-        "reveal" => return Err("reveal is written as \"reveal item\"".into()),
+        "reveal" | "copy" => return Err(format!("{what} is written as \"{what} item\"")),
         "enter" => return Err("enter is written as \"enter item\"".into()),
         "up" => {
             need("the name of a source with from = \"folder\"")?;

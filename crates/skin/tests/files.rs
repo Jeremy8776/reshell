@@ -83,7 +83,7 @@ fn has(d: &Desk, key: &str) -> bool {
 }
 fn opened(d: &mut Desk) -> Vec<(Vec<String>, String)> {
     let one = |e| match e {
-        Effect::Open { feed, place, file, reveal: false } if feed == "desk" => (place, file),
+        Effect::Open { feed, place, file, how: FileUse::Open } if feed == "desk" => (place, file),
         other => panic!("{other:?}"),
     };
     d.session.effects().into_iter().map(one).collect()
@@ -246,7 +246,7 @@ fn a_right_click_can_show_it_in_explorer() {
     for name in ["in/", "a.txt"] {
         d.trigger(&key("a", name), Trigger::RightClick, Instant::now());
         let file = name.trim_end_matches('/').to_string();
-        let shown = Effect::Open { feed: "desk".into(), place: vec![], file, reveal: true };
+        let shown = Effect::Open { feed: "desk".into(), place: vec![], file, how: FileUse::Show };
         assert_eq!(d.session.effects(), [shown]);
     }
     // A folder is shown, not entered.
@@ -261,9 +261,9 @@ fn a_right_click_can_show_it_in_explorer() {
 fn a_menu_is_about_the_file_that_opened_it() {
     let row = "on.click = \"enter item\"\n";
     let src = SKIN.replace(row, &format!("{row}on.right_click = \"open menu\"\n"));
-    let menu = "[panel.menu]\nof = 'item'\nopen = false\ncontent = ['what', 'show', 'do']\n\
+    let menu = "[panel.menu]\nof = 'item'\nopen = false\ncontent = ['what', 'show', 'do', 'copy']\n\
         [part.what]\ntext = '{item.name}'\n[part.show]\ntext = 'Show'\non.click = 'reveal item'\n\
-        [part.do]\ntext = 'Open'\non.click = 'open item'\n";
+        [part.do]\ntext = 'Open'\non.click = 'open item'\n[part.copy]\ntext = 'Copy'\non.click = 'copy item'\n";
     let src = format!("{src}{menu}");
     let mut d = Desk::new(&src);
     d.session.hear("desk", &answer(&[], &["in/", "a.txt", "b.txt"]));
@@ -279,13 +279,18 @@ fn a_menu_is_about_the_file_that_opened_it() {
     click(&mut d, &key("a", "in/"));
     d.session.hear("desk", &answer(&["in"], &["c.txt"]));
     click(&mut d, "menu@7/show");
-    let shown = Effect::Open { feed: "desk".into(), place: vec![], file: "b.txt".into(), reveal: true };
+    let shown = Effect::Open { feed: "desk".into(), place: vec![], file: "b.txt".into(), how: FileUse::Show };
     assert_eq!(d.session.effects(), [shown]);
+    click(&mut d, "menu@7/copy");
+    let copied =
+        Effect::Open { feed: "desk".into(), place: vec![], file: "b.txt".into(), how: FileUse::Copy };
+    assert_eq!(d.session.effects(), [copied]);
     // The person takes the permission back: nothing is known of it any more.
     d.session.forget("desk");
     assert_eq!(says(&d, "menu@7/what"), "");
     click(&mut d, "menu@7/do");
     assert!(d.session.effects().is_empty());
+    wrong(&src.replace("on.click = 'copy item'", "on.click = 'copy all'"), "copy is written as");
     wrong(&src.replace("of = 'item'", "of = 'data.desk'"), "must be \"item\" in a panel");
 }
 

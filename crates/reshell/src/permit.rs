@@ -4,11 +4,15 @@ use crate::home;
 use crate::question;
 use crate::settings::quoted;
 use crate::store;
-use reshell_skin::{Asks, Control};
+use reshell_skin::{Asks, Control, FileUse};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
+use windows::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IDataObject,
+};
+use windows::Win32::System::Ole::{OleFlushClipboard, OleInitialize, OleSetClipboard, OleUninitialize};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
@@ -97,9 +101,9 @@ impl Permits {
     }
 }
 
-/// Opens a file as Explorer would, with all of Windows' own questions and warnings, or only shows it there. `find` gives its path, on the same
+/// Opens a file as Explorer would, with all of Windows' own questions and warnings, or shows it there, or copies it. `find` gives its path, on the same
 /// thread, because the folder may be on a disk that sleeps.
-pub fn open_file(reveal: bool, find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static) {
+pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static) {
     let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         // It went away after the click. The panel shows that by itself.
@@ -109,8 +113,11 @@ pub fn open_file(reveal: bool, find: impl FnOnce() -> Result<PathBuf, String> + 
         if item.is_null() {
             return;
         }
-        if reveal {
-            let _ = SHOpenFolderAndSelectItems(item, None, 0);
+        if how != FileUse::Open {
+            let _ = match how {
+                FileUse::Copy => copy(item),
+                _ => SHOpenFolderAndSelectItems(item, None, 0),
+            };
             return ILFree(Some(item));
         }
         let folder = HSTRING::from(path.parent().unwrap_or(&path));
@@ -126,6 +133,22 @@ pub fn open_file(reveal: bool, find: impl FnOnce() -> Result<PathBuf, String> + 
         let _ = ShellExecuteExW(&mut i);
         ILFree(Some(item));
     });
+}
+
+/// Puts a file on the clipboard with everything that Explorer gives, so it can be pasted wherever files can.
+unsafe fn copy(item: *const ITEMIDLIST) -> windows::core::Result<()> {
+    unsafe {
+        OleInitialize(None)?;
+        let one: windows::core::Result<IShellItem> = SHCreateItemFromIDList(item);
+        let done =
+            one.and_then(|i| i.BindToHandler::<_, IDataObject>(None, &BHID_DataObject)).and_then(|d| {
+                OleSetClipboard(&d)?;
+                // It has to stay when this thread ends.
+                OleFlushClipboard()
+            });
+        OleUninitialize();
+        done
+    }
 }
 
 /// On a thread of its own, because finding a program can take long.

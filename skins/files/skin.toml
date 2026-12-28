@@ -104,7 +104,7 @@ text_color = "ink"
 label = "Menu of {item.name}"
 keys = true                                 # arrows and Enter choose, Esc closes
 move = "calm"
-content = ["about", "open", "show"]
+content = ["about", "open", "copy", "show"]
 on.click_outside = "close menu"
 when.closed = { opacity = 0, scale = 0.95 }
 
@@ -126,6 +126,18 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "open item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.copy]
+text = "Copy"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "copy item"]      # paste it anywhere with Ctrl+V
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
