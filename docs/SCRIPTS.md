@@ -57,6 +57,7 @@ end
 - Of a folder you get `data.desk.here`, `data.desk.more` and the files, up to 2,000: `data.desk[1].name`. It is the folder that the panel of the script shows.
   A script sees names and never paths. It cannot open or change a file or go into another folder: only a click does that.
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
+- Of a search for files you get `data.hits.count`, `data.hits.busy`, `data.hits.whole`, `data.hits.idle` and the files: `data.hits[1].name` and `data.hits[1].folder`. A script cannot open one.
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
 - Of what was copied you get `data.copied.count` and the entries: `data.copied[1].text`. A script cannot put one back or take one out.
 - Of a source from the web you get the names in `pick`, and the entries of `rows` by number: `data.weather.temp`, `data.weather[1].high`. What the person filled in

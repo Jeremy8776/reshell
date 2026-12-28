@@ -56,7 +56,7 @@ To quit, use the control panel or right-click that icon.
     <td width="33%"><img src="docs/art/skin-quick.png" alt=""><br><b>quick</b><br>Volume, brightness, network and Bluetooth</td>
   </tr>
   <tr>
-    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter. It also does sums, and finds what you copied</td>
+    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter. It also does sums, and finds what you copied and your files</td>
     <td><img src="docs/art/skin-notes.png" alt=""><br><b>notes</b><br>A list whose items fall into place</td>
     <td><img src="docs/art/skin-bubble.png" alt=""><br><b>bubble</b><br>A clock that bubbles out of the bar</td>
   </tr>
@@ -174,7 +174,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 |---|---|
 | `crates/skin` | The format: checking, states, layout and movement. No Windows code |
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
-| `crates/sources` | Reads counters, what is playing, the names in folders, notifications, the clipboard history and JSON from the web, for the data sources of skins |
+| `crates/sources` | Reads counters, what is playing, the names in folders, files by a part of their name, notifications, the clipboard history and JSON from the web, for the data sources of skins |
 | `crates/address` | Which web addresses a skin may name, and what may be behind them |
 | `crates/files` | Renames, moves and copies files, puts them into the Recycle Bin, and takes that back |
 | `crates/taskbar` | Hides the taskbar and the icons on the desktop, gives them back, and keeps room for bars |

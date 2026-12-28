@@ -53,7 +53,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `toss` | Take the widget on the desktop and throw it |
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
-| `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V |
+| `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V. Type `/` and a part of a name to find a file: Enter opens it, a right click shows it in Explorer. Each of the two asks you once |
 | `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
 | `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel |
 | `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
@@ -110,7 +110,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, notifications, the clipboard history and the web are built. Your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history and the web are built. Your own programs are a design so far.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
@@ -244,6 +244,13 @@ What was copied, in the `launcher`, by a script on 28/12/2026 with made-up texts
 After a Yes, `;` and a few letters show the texts, the newest first, and one that is copied while the panel is open was there after 0.3 seconds. One with the mark of password managers never
 came. A click puts a text on the clipboard and closes the panel, and it is still there after Reshell was ended by force. The cross takes one out of Windows' history. Nothing copied was in
 Reshell's own files. The clipboard and the history were as before afterwards.
+After it was joined with the web sources on that day, again by a script on separate copies: answers from before the two were joined still count, and no question comes twice. A click puts a text back, and
+so does Enter. (Enter and the arrows did nothing behind the `;` at first, which is mended.) `weather` with the real service: another unit, another place, a new start and a latitude of 95.
+Looking for files, in the `launcher`, by a script on 28/12/2026 on a made-up folder with 20,000 files, on a separate copy: after the answers from before only the question for this is new. After a
+No the list waits and programs are still found. With one letter after the `/` nothing is read. With more, three files in folders up to four deep were there after 0.1 seconds, and other letters took as
+long. A hidden `.git` folder and `node_modules` stay out. The skin has the name of the file and of its folder, and no path. Enter opens a file, a right click (with the real mouse) shows it in
+Explorer, marked, and both close the panel. The names took about 3 MB of memory. Files that are only online stay there: that is a test with a made-up service, not tried with OneDrive itself.
+Not tried live: the real folders of a person, a slow or very large disk, the ends at 10 seconds and 200,000 names, the arrow keys in the list of files, and changing the answer in the control panel.
 Themes, with the real mouse from a script on 28/12/2026, on skins made for the test: a click on `Paper` or `Moss` changes the colours in a movement, and the skin goes on with
 its count and its open panel. A theme with a mistake is refused with a message. A new colour in the file of the chosen theme is followed. With a mistake in that file, or without the
 file, the last good colours stay and a message says so, until it is mended. The skin editor shows the skin without the theme, and it is back afterwards. After a new start the theme is there

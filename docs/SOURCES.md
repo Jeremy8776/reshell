@@ -1,9 +1,9 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications` and `clipboard`, which this design had left out.** Helpers are still a design. His three
+**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, `clipboard` and `search`, which this design had left out.** Helpers are still a design. His three
 decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
 
-What step 3 decided beyond this design is in the [decisions](DECISIONS.md#the-web).
+What step 3 decided beyond this design is in the [decisions](DECISIONS.md#the-web), and so is [looking for files](DECISIONS.md#looking-for-files).
 
 Today a skin can only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
 anything: the weather, the song that is playing, the load of the graphics card, a folder, or what a program of your own says.
