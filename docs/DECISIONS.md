@@ -605,6 +605,15 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
   after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
 - Nothing is sent anywhere. The guard gives the taskbar back as before.
 
+## In place of Explorer
+
+Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are in [EXPLORER.md](EXPLORER.md).
+
+- **Our own window, not a changed Explorer.** From outside only the frame of Explorer can be changed, and code inside it breaks with updates, can take the taskbar down and looks like malware.
+- **It opens by news about windows, not by the registry.** An entry in the registry would outlive Reshell, and folders would no longer open. This way everything is as before as soon as Reshell ends.
+- **Explorer keeps what is no folder on a disk**, and is always one click away.
+- **"Computer" is a folder like any other for a skin**, with the disks as the first names on the way. So the rule that nobody gets out of the allowed folder holds without an exception.
+
 ## Themes
 
 - **A theme goes in where the names of the colours are read**, before anything uses them. So it reaches every place where a skin says
