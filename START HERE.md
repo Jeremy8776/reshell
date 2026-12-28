@@ -229,4 +229,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 7 in `BRIEF.md`: files and menus. All of step 6 is built, see [Windows](docs/WINDOWS.md).
+Step 7 in `BRIEF.md`: files and menus. All of step 6 is built, see [Windows](docs/WINDOWS.md). The design for step 7 waits for answers: [Files and menus](docs/FILES.md).
