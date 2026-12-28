@@ -138,6 +138,7 @@ And quick ones, with any setting:
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
 - **Changing files in the `files` skin** (new on 28/12/2026) with your own desktop. Begin with a file that you do not need. Only a folder made for the test was tried, see [Files](docs/FILES.md).
+  Dragging was tried there too. Not tried: other programs than Explorer, such as a mail or a browser window, files dragged to another disk, and panels on screens with different scales.
   Also not tried: files in OneDrive that are only online, a large file that is moved to another disk, and quitting Reshell meanwhile.
 - The `player` skin after sleep and wake.
 - The launcher with a program that asks for administrator rights.

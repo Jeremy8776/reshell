@@ -41,6 +41,9 @@ Each can be used by itself. The first two change nothing on the disk.
    folder, and files copied in Explorer whose name was taken here. Each change was taken back as well. The questions were in front. A No and a Yes in the control panel count at once.
 4. **Dragging.** Files between two panels of ours and between us and other programs, in both directions.
    **Built** on 28/12/2026, in the `files` skin: see [dragging files](SKIN-SETTINGS.md#dragging-files). How it works is below.
+   Tried with the real mouse and keys on folders made for the test, with two panels and an Explorer window: the questions at the first pull and the first drop, a move to the other panel, a name that is taken,
+   a copy with Ctrl, onto a folder, into its own folder (nothing happens), Esc, two chosen files together, a move to Explorer and back, a copy from Explorer into a folder, and moving the panel by its title. All but the changes that
+   Explorer made were taken back with "Undo". Two faults were found and mended: nothing could be dropped beside the last file, and Esc went to the program in front instead of stopping the carrying.
 5. **The desktop.** A skin with the files of the desktop, where Windows' own icons are hidden. Hiding them is a setting of Reshell and is given back like the taskbar.
 
 ## How dragging works
@@ -52,6 +55,7 @@ Each can be used by itself. The first two change nothing on the disk.
   person lets the skin change files in that folder. Without that they can copy them. The answer is needed before the pull begins, so the first pull asks.
 - **Some programs take a copy and tell us to delete the original.** We never do, or a mistake of theirs would cost the file.
 - **We never say "moved" to a program whose files are dropped here.** It might delete them while we are still busy, or after the person said No. We move them ourselves.
+- **A panel does not take the keyboard, so Esc would go to the program in front.** Reshell takes it for as long as files are carried, and gives it back.
 - Windows does the carrying in a loop of its own on our main thread. A timer lets our own work go on meanwhile. See `crates/reshell/src/carry`.
 
 ## What makes it hard
