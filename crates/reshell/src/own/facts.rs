@@ -6,7 +6,7 @@ use crate::combo::Combo;
 use crate::startup;
 use crate::theme;
 use crate::theme_wall::Heard;
-use reshell_skin::{Asks, Edge, Problems, Record, Val, whose};
+use reshell_skin::{Asks, Edge, LeftOut, Problems, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
@@ -30,6 +30,8 @@ pub struct Facts<'a> {
     /// Another skin arranges the windows on a screen where this one would.
     pub instead: Option<String>,
     pub problems: Option<&'a Problems>,
+    /// Names in it that no part has.
+    pub left_out: &'a [LeftOut],
     /// A version of the file has worked.
     pub ever: bool,
     /// A script that was stopped, as a sentence.
@@ -229,8 +231,18 @@ pub fn values(f: &Facts) -> Record {
         }
         None if f.stopped.is_some() => "A script was stopped".into(),
         None if !f.silent.is_empty() => "A source does not answer".into(),
+        None if f.left_out.iter().any(|l| l.typo) => "Something is missing".into(),
+        None if !f.left_out.is_empty() => {
+            let more = f.left_out.len() - 1;
+            let more = if more > 0 { format!(", and {more} more") } else { String::new() };
+            format!("No mistakes. In {}{more}", f.left_out[0].what)
+        }
         None => "No mistakes".into(),
     };
+    // One that was deleted on purpose is said beside the file. It is no reason to turn the page round.
+    if f.problems.is_none() {
+        lines.extend(f.left_out.iter().filter(|l| l.typo).take(MOST).map(|l| l.what.to_string()));
+    }
     lines.extend(f.stopped.clone());
     lines.extend(f.silent.iter().cloned());
     let answer = match f.answer {
@@ -332,6 +344,7 @@ pub mod tests {
             moved: false,
             instead: None,
             problems,
+            left_out: &[],
             ever: false,
             stopped: None,
             silent: vec![],
@@ -379,6 +392,20 @@ pub mod tests {
         assert_eq!(v["state"].show(), "1 mistake, so the built-in skin is shown");
         let all = list(&v, "mistakes");
         assert!(all[0]["text"].show().starts_with("line 2"), "{all:?}");
+    }
+
+    #[test]
+    fn a_deleted_part_is_no_mistake_and_a_slip_is_shown() {
+        let of = |content: &str| {
+            let src = format!("[panel.a]\ncontent = [{content}]\n[part.clock]\ntext = 'x'\n");
+            let left_out = reshell_skin::parse_telling(&src, &Default::default()).unwrap().1;
+            let v = values(&Facts { left_out: &left_out, ..facts(&[], None) });
+            (v["state"].show(), v["broken"].clone(), list(&v, "mistakes").len())
+        };
+        let (state, broken, lines) = of("'clock', 'search'");
+        assert_eq!((broken, lines), (Val::Flag(false), 0));
+        assert!(state.starts_with("No mistakes. In line 2, column 21: there is no [part.search]"), "{state}");
+        assert_eq!(of("'clok'"), ("Something is missing".into(), Val::Flag(true), 1));
     }
 
     #[test]

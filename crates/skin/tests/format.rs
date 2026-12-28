@@ -73,12 +73,45 @@ fn every_mistake_is_reported_in_order() {
          [part.x]\ntype = \"clock\"\n[part.clock]\ntext = \"{tme}\"\n",
     );
     let lines: Vec<_> = p.iter().map(|p| p.0).collect();
-    assert_eq!(lines, [2, 3, 4, 5, 6, 8, 10], "{p:?}");
+    assert_eq!(lines, [2, 3, 4, 5, 8, 10], "{p:?}");
     assert!(p[0].1.contains("Did you mean \"height\""), "{}", p[0].1);
     assert!(p[1].1.contains("\"bottom\""), "{}", p[1].1);
-    assert!(p[4].1.contains("Did you mean \"clock\""), "{}", p[4].1);
-    assert!(p[5].1.contains("\"meter\"") || p[5].1.contains("meter"), "{}", p[5].1);
-    assert!(p[6].1.contains("\"tme\""), "{}", p[6].1);
+    assert!(p[4].1.contains("\"meter\"") || p[4].1.contains("meter"), "{}", p[4].1);
+    assert!(p[5].1.contains("\"tme\""), "{}", p[5].1);
+}
+
+/// What a person does to be rid of a clock: delete `[part.clock]`, and nothing else.
+#[test]
+fn a_part_can_be_deleted_without_its_name_in_content() {
+    let bar = "[panel.bar]\nplace = 'bottom'\ncontent = ['bell', 'clock']\n[part.bell]\ntext = '1'\n";
+    let (s, left_out) = parse_telling(bar, &Colors::new()).unwrap();
+    assert_eq!(s.panels[0].base.content.as_deref(), Some(&[0][..]));
+    assert_eq!((left_out[0].what.line, left_out[0].what.column, left_out[0].typo), (3, 20, false));
+    assert!(left_out[0].what.message.contains("[part.clock], so it is left out"), "{left_out:?}");
+
+    let typo = |content: &str| {
+        let parts = "[part.row1]\ntext='1'\n[part.row2]\ntext='2'\n";
+        parse_telling(&format!("[panel.a]\ncontent = [{content}]\n{parts}"), &Colors::new()).unwrap().1[0]
+            .typo
+    };
+    assert!(typo("'row1', 'rwo2'"), "row2 is what was meant");
+    assert!(!typo("'row1', 'row2', 'row3'"), "row3 was deleted, its neighbours only have similar names");
+
+    // Where nothing sensible is left without it, it is still a mistake.
+    says("[part.a]\ntype = 'list'\nof = 'apps'\neach = 'app'\n", "there is no [part.app]");
+    says("[panel.a]\nplace = 'top'\n[panel.b]\nplace = 'beside a.clock'\n", "clock");
+}
+
+#[test]
+fn what_is_left_out_is_followed_with_each_save() {
+    let ok = |s: &str| Files::only(Ok(s.as_bytes().to_vec()));
+    let mut live = LiveSkin::new(parse("").unwrap());
+    let part = "[part.a]\ntext='1'\n";
+    assert_eq!(live.offer(ok(&format!("[panel.p]\ncontent=['a','gone']\n{part}")), &no_check), Change::Skin);
+    assert_eq!((live.problems(), live.left_out().len()), (None, 1));
+    // The skin is the same without the name, so nothing in it starts again.
+    assert_eq!(live.offer(ok(&format!("[panel.p]\ncontent=['a']\n{part}")), &no_check), Change::Problem);
+    assert!(live.left_out().is_empty());
 }
 
 #[test]

@@ -52,6 +52,15 @@ impl fmt::Display for Problems {
     }
 }
 
+/// A name in a `content` that no part has. It is left out and the rest is shown, so that a part can be deleted
+/// without looking for every place that holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    pub what: Problem,
+    /// Another part has nearly this name, so it was hardly deleted on purpose.
+    pub typo: bool,
+}
+
 pub type Entry<'s> = Spanned<DeValue<'s>>;
 
 pub struct Reader<'s> {
@@ -60,6 +69,7 @@ pub struct Reader<'s> {
     pub what: &'static str,
     pub colors: BTreeMap<String, Color>,
     problems: RefCell<Vec<(usize, String)>>,
+    left_out: RefCell<Vec<(usize, String, bool)>>,
     /// Every setting that was looked for: (section, name).
     asked: RefCell<Vec<(String, String)>>,
 }
@@ -71,11 +81,21 @@ impl<'s> Reader<'s> {
             what: "a skin",
             colors: BTreeMap::new(),
             problems: RefCell::default(),
+            left_out: RefCell::default(),
             asked: RefCell::default(),
         }
     }
     pub fn report(&self, at: usize, message: impl Into<String>) {
         self.problems.borrow_mut().push((at, message.into()));
+    }
+    pub fn leave_out(&self, at: usize, message: String, typo: bool) {
+        self.left_out.borrow_mut().push((at, message, typo));
+    }
+    /// In the order of the file.
+    pub fn left_out(&self) -> Vec<LeftOut> {
+        let mut all = self.left_out.borrow().clone();
+        all.sort_by_key(|l| l.0);
+        all.into_iter().map(|(at, m, typo)| LeftOut { what: self.problem(at, m), typo }).collect()
     }
     pub fn asked(self) -> Vec<(String, String)> {
         self.asked.into_inner()
@@ -84,18 +104,18 @@ impl<'s> Reader<'s> {
         let mut all = self.problems.borrow().clone();
         all.sort_by_key(|p| p.0);
         all.dedup();
-        let list = all.into_iter().map(|(at, message)| {
-            let before = &self.src.as_bytes()[..at.min(self.src.len())];
-            let start = before.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
-            Problem {
-                file: String::new(),
-                line: before.iter().filter(|b| **b == b'\n').count() + 1,
-                column: String::from_utf8_lossy(&before[start..]).chars().count() + 1,
-                message,
-            }
-        });
-        let list: Vec<_> = list.collect();
+        let list: Vec<_> = all.into_iter().map(|(at, message)| self.problem(at, message)).collect();
         (!list.is_empty()).then_some(Problems(list))
+    }
+    fn problem(&self, at: usize, message: String) -> Problem {
+        let before = &self.src.as_bytes()[..at.min(self.src.len())];
+        let start = before.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
+        Problem {
+            file: String::new(),
+            line: before.iter().filter(|b| **b == b'\n').count() + 1,
+            column: String::from_utf8_lossy(&before[start..]).chars().count() + 1,
+            message,
+        }
     }
 
     pub fn parse_color(&self, s: &str) -> Result<Color, String> {

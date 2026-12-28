@@ -3,6 +3,7 @@
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
 
 If the file has a mistake, the last good version stays and a message shows the line to fix.
+To be rid of a part, delete it, or only its name in `content`. A name in `content` without a part is left out, and the rest is shown.
 Reshell's control panel shows it as well. Check a skin without showing it: `cargo run -p reshell -- --check starter`.
 A picture of it, with made-up windows and programs: `cargo run -p reshell -- --render starter starter.png --open`.
 It also says which texts do not fit where they stand.

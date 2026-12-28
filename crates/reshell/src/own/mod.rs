@@ -170,6 +170,7 @@ impl App {
             moved: self.was_moved(),
             instead: self.arranges_instead(),
             problems: self.desk.live.problems(),
+            left_out: self.desk.live.left_out(),
             ever: self.desk.ever,
             stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
             silent: self.desk.silent_sources(),

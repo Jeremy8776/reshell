@@ -43,6 +43,24 @@ impl Names<'_> {
     pub fn part(&self, s: &Section, (name, at): (&str, usize)) -> Option<usize> {
         find(s, name, at, &self.parts, "part")
     }
+    /// The parts in a `content`. A name that no part has is left out, and that is told without refusing the file.
+    pub fn held(&self, s: &Section, all: &[(&str, usize)]) -> Rc<[usize]> {
+        let known = |name: &str| self.parts.iter().position(|n| *n == name);
+        let missing = |name: &str, at: usize| {
+            // One that is in this list already is not what was meant: beside "row1" and "row2", "row3" was deleted.
+            let free = self.parts.iter().copied().filter(|n| all.iter().all(|a| a.0 != *n));
+            let hint = did_you_mean(name, free);
+            let message = format!("there is no [part.{name}], so it is left out{hint}");
+            s.rd.leave_out(at, message, !hint.is_empty());
+        };
+        let find = |(name, at): &(&str, usize)| {
+            known(name).or_else(|| {
+                missing(name, *at);
+                None
+            })
+        };
+        all.iter().filter_map(find).collect()
+    }
     pub fn panel(&self, s: &Section, (name, at): (&str, usize)) -> Option<usize> {
         find(s, name, at, &self.panels, "panel")
     }
@@ -112,9 +130,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
         p.bar = paint(s, "bar");
     }
     if holder && sort != List {
-        p.content = s
-            .texts("content")
-            .map(|all| all.into_iter().filter_map(|n| names.part(s, n)).collect::<Rc<[usize]>>());
+        p.content = s.texts("content").map(|all| names.held(s, &all));
     }
     if is(&[Grid, List, Panel]) {
         p.columns = s.number("columns", 1.0..=100.0).map(f32::round);
