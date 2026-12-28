@@ -1,6 +1,7 @@
 //! What is going on: which panels are open, which states are on, where the mouse is, what waits. The skin
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
+use crate::about::About;
 use crate::control::Order;
 use crate::feed::Fed;
 use crate::place::{Moved, Stand};
@@ -79,6 +80,8 @@ pub struct Session {
     pub fed: Fed,
     /// Those panels, by name.
     pub(crate) rooms: BTreeMap<String, Room>,
+    /// What panels with `of = "item"` are about, by name.
+    pub(crate) about: BTreeMap<String, About>,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
@@ -137,7 +140,14 @@ impl Session {
     /// for a panel comes from this, or windows would change size whenever it does.
     pub fn at_rest(&self) -> Session {
         let (open, my) = (self.open.clone(), self.my.clone());
-        Session { open, my, fed: self.fed.clone(), rooms: self.rooms.clone(), ..Default::default() }
+        Session {
+            open,
+            my,
+            fed: self.fed.clone(),
+            rooms: self.rooms.clone(),
+            about: self.about.clone(),
+            ..Default::default()
+        }
     }
 
     /// Where a bar was dragged to. A skin that has turned it on its side since makes that meaningless.
@@ -182,6 +192,7 @@ impl Session {
         // A source with the same name can be another one now.
         self.fed.clear();
         self.rooms.clear();
+        self.about.clear();
         self.waiting.clear();
         self.effects.clear();
     }
@@ -193,7 +204,9 @@ impl Session {
 
     /// The entry of a list of the skin's own or of a source that the part with this key belongs to.
     pub fn entry(&self, skin: &Skin, key: &str) -> Option<&Record> {
-        let (list, i) = self.entry_at(skin, key)?;
+        let Some((list, i)) = self.entry_at(skin, key) else {
+            return self.about.get(panel_of(key)).map(|a| &a.entry);
+        };
         self.records(panel_of(key), list).get(i)
     }
     pub(crate) fn entry_at<'a>(&self, skin: &'a Skin, key: &str) -> Option<(&'a Source, usize)> {
@@ -266,10 +279,14 @@ impl Session {
                 Action::Panel(s, p) => {
                     let was = self.is_open(skin, p);
                     let now_open = s.apply(was);
+                    let panel = &skin.panels[p];
+                    let other = now_open && self.tell_about(skin, p, &who.key);
                     if was == now_open {
+                        if other {
+                            self.home.insert(panel.name.clone(), (who.screen, self.mouse));
+                        }
                         continue;
                     }
-                    let panel = &skin.panels[p];
                     self.open.insert(panel.name.clone(), now_open);
                     if now_open {
                         self.home.insert(panel.name.clone(), (who.screen, self.mouse));

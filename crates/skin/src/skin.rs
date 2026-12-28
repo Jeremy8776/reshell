@@ -46,6 +46,8 @@ pub struct Panel {
     /// A bar that is only there while somebody needs it.
     pub slide_away: bool,
     pub drag: bool,
+    /// It is about the entry of a list that opened it. See `about.rs`.
+    pub about: bool,
     /// Takes the keyboard when the person opens it.
     pub keys: bool,
     /// Opened and closed by the shortcut that the person has chosen, if any.

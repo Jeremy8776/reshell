@@ -117,6 +117,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `open` | false starts with the panel closed. | true |
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
+| `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, or on the page of the skin for this skin alone. They are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
@@ -700,6 +701,47 @@ text = "{item.name}"
 - Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`.
+
+#### A menu for a file
+
+```toml
+[permissions]
+folders = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[panel.files]
+content = ["all"]
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+on.right_click = "open menu"
+
+[panel.menu]
+of = "item"
+open = false
+place = "mouse"
+content = ["show"]
+on.click_outside = "close menu"
+
+[part.show]
+text = "Show {item.name} in Explorer"
+on.click = ["close menu", "reveal item"]
+```
+
+- With `of = "item"`, `item` works everywhere in the panel as it does in the list, and so do `"open item"` and `"reveal item"`. Write `"open item"` there and not `"enter item"`,
+  because each panel has a place of its own.
+- It works for entries of every source under `data`, so also for notifications. Not for windows, programs or a list of the skin's own.
+- The panel keeps the entry that was clicked, also when the list shows something else by then. When the file is gone, nothing opens.
+- Opened in another way, such as by a shortcut, it is about nothing, and `item` is empty.
+- The [files](../skins/files/skin.toml) skin has such a menu.
 
 ### Notifications: `from = "notifications"`
 

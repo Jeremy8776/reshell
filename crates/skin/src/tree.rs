@@ -184,7 +184,8 @@ impl<'a> Builder<'a> {
 
     pub fn root(&mut self) -> Root<'a> {
         let panel = &self.skin.panels[self.panel];
-        let scope = self.scope(None);
+        let item = self.session.about(&panel.name);
+        let scope = self.scope(item);
         let now = self.resolve(&panel.base, &panel.when, &scope, None);
         let own = |of: Option<&str>| of.is_none_or(|n| n == panel.name);
         let mut open = panel.base.clone();
@@ -206,7 +207,7 @@ impl<'a> Builder<'a> {
             }
         }
         let letters = letters(&open, LETTERS, &scope, self.skin);
-        let kids = self.kids(&open, panel.flow, letters, None, None);
+        let kids = self.kids(&open, panel.flow, letters, item, None);
         let glides = self.glides(&panel.glide, &kids, None);
         Root { key: self.key.clone(), now, open, scope, flow: panel.flow, kids, glides, closed_look }
     }

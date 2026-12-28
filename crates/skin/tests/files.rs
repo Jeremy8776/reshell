@@ -258,6 +258,38 @@ fn a_right_click_can_show_it_in_explorer() {
 }
 
 #[test]
+fn a_menu_is_about_the_file_that_opened_it() {
+    let row = "on.click = \"enter item\"\n";
+    let src = SKIN.replace(row, &format!("{row}on.right_click = \"open menu\"\n"));
+    let menu = "[panel.menu]\nof = 'item'\nopen = false\ncontent = ['what', 'show', 'do']\n\
+        [part.what]\ntext = '{item.name}'\n[part.show]\ntext = 'Show'\non.click = 'reveal item'\n\
+        [part.do]\ntext = 'Open'\non.click = 'open item'\n";
+    let src = format!("{src}{menu}");
+    let mut d = Desk::new(&src);
+    d.session.hear("desk", &answer(&[], &["in/", "a.txt", "b.txt"]));
+    let right = |d: &mut Desk, n: &str| d.trigger(&key("a", n), Trigger::RightClick, Instant::now());
+    right(&mut d, "a.txt");
+    assert_eq!(says(&d, "menu@7/what"), "a.txt");
+    click(&mut d, "menu@7/do");
+    assert_eq!(opened(&mut d), [(vec![], "a.txt".to_string())]);
+    // The menu of another one, without closing it first.
+    right(&mut d, "b.txt");
+    assert_eq!(says(&d, "menu@7/what"), "b.txt");
+    // The list goes elsewhere. What was clicked is still meant, where it was.
+    click(&mut d, &key("a", "in/"));
+    d.session.hear("desk", &answer(&["in"], &["c.txt"]));
+    click(&mut d, "menu@7/show");
+    let shown = Effect::Open { feed: "desk".into(), place: vec![], file: "b.txt".into(), reveal: true };
+    assert_eq!(d.session.effects(), [shown]);
+    // The person takes the permission back: nothing is known of it any more.
+    d.session.forget("desk");
+    assert_eq!(says(&d, "menu@7/what"), "");
+    click(&mut d, "menu@7/do");
+    assert!(d.session.effects().is_empty());
+    wrong(&src.replace("of = 'item'", "of = 'data.desk'"), "must be \"item\" in a panel");
+}
+
+#[test]
 fn a_panel_that_opens_begins_at_the_top() {
     let mut d = desk();
     let enter = |d: &mut Desk| {

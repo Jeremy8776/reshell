@@ -49,7 +49,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
-| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click shows it in Explorer |
+| `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click opens a menu |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |

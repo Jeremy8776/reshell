@@ -7,6 +7,7 @@
 //! Flow: files of a skin -> [`LiveSkin::offer`] -> [`Skin`]; with a [`Session`] and a [`World`] ->
 //! [`Stage::build`] -> [`Scene`]. What the person does goes into the session, and a new scene follows.
 
+mod about;
 mod build;
 mod check;
 mod condition;

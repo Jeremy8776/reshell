@@ -100,6 +100,7 @@ impl Session {
     /// Everything that this source has said, as if it had never been asked.
     pub fn forget(&mut self, feed: &str) {
         self.fed.remove(feed);
+        self.about.retain(|_, a| a.feed != feed);
         for r in self.rooms.values_mut() {
             r.at.remove(feed);
             r.fed.remove(feed);
@@ -108,7 +109,11 @@ impl Session {
 
     /// The file behind the part with this key: its source, where that was when it said so, and the file.
     pub fn file(&self, skin: &Skin, key: &str) -> Option<(String, &[String], &FileMark)> {
-        let (Source::Data(feed), i) = self.entry_at(skin, key)? else { return None };
+        let Some((of, i)) = self.entry_at(skin, key) else {
+            let a = self.about.get(panel_of(key))?;
+            return Some((a.feed.clone(), &a.place, a.file.as_ref()?));
+        };
+        let Source::Data(feed) = of else { return None };
         let a = self.fed_of(panel_of(key)).get(feed)?;
         Some((feed.clone(), &a.place, a.files.get(i)?))
     }

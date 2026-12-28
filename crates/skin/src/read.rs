@@ -344,6 +344,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         slide_away: s.flag("slide_away").unwrap_or(false),
         // A bar belongs where the person wants it.
         drag: s.flag("drag").unwrap_or(at_edge && open),
+        about: about(&s),
         keys: s.flag("keys").unwrap_or(false),
         shortcut: s.flag("shortcut").unwrap_or(false),
         windows_key: s.flag("windows_key").unwrap_or(false),
@@ -362,6 +363,15 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
 
 pub const FLOWS: [(&str, Flow); 4] =
     [("row", Flow::Row), ("column", Flow::Column), ("grid", Flow::Grid), ("stack", Flow::Stack)];
+
+/// `of = "item"`.
+fn about(s: &Section) -> bool {
+    let Some((t, at)) = s.text("of") else { return false };
+    if t != "item" {
+        s.rd.report(at, "of must be \"item\" in a panel: the entry of a list that opens it");
+    }
+    t == "item"
+}
 
 fn script(s: &Section) -> Option<String> {
     let (t, at) = s.text("script")?;
