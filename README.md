@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/art/banner.png" alt="Reshell. A whole desktop for Windows 11 that you can shape in any way." width="100%">
+  <img src="docs/art/banner.svg" alt="Reshell. A Windows 11 desktop made of text files. One line is edited, and the dock and the clock move, change shape and change colour." width="100%">
 </p>
 
 Your bar, dock, Start panel, launcher and widgets, made of text files that you can change. Save a file, and the screen changes at
