@@ -64,7 +64,7 @@ fn effect(d: &IDataObject) -> Option<DROPEFFECT> {
 }
 
 /// These files, as any program understands them.
-pub(crate) fn data(all: &[PathBuf], effect: DROPEFFECT) -> std::result::Result<IDataObject, Problem> {
+pub(crate) fn object(all: &[PathBuf]) -> std::result::Result<IDataObject, Problem> {
     let items = all.iter().map(|p| shell_item(p)).collect::<std::result::Result<Vec<_>, _>>()?;
     let make = || unsafe {
         let ids = items.iter().map(|i| SHGetIDListFromObject(i)).collect::<Result<Vec<_>>>();
@@ -72,11 +72,16 @@ pub(crate) fn data(all: &[PathBuf], effect: DROPEFFECT) -> std::result::Result<I
         let of: Vec<_> = ids.iter().map(|i| *i as *const _).collect();
         let array = SHCreateShellItemArrayFromIDLists(&of);
         ids.iter().for_each(|i| ILFree(Some(*i)));
-        let d: IDataObject = array?.BindToHandler(None, &BHID_DataObject)?;
-        set_effect(&d, effect)?;
-        Ok::<_, windows::core::Error>(d)
+        array?.BindToHandler(None, &BHID_DataObject)
     };
-    make().map_err(busy)
+    make().map_err(|e| Problem::Other(format!("Windows cannot hand these files over: {}", e.message())))
+}
+
+/// The same with a word on whether they are cut or copied.
+pub(crate) fn data(all: &[PathBuf], effect: DROPEFFECT) -> std::result::Result<IDataObject, Problem> {
+    let d = object(all)?;
+    set_effect(&d, effect).map_err(busy)?;
+    Ok(d)
 }
 
 fn busy(e: windows::core::Error) -> Problem {

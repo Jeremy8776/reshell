@@ -11,6 +11,8 @@ use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO
 use windows::Win32::System::Ole::{DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
 use windows::core::{GUID, HSTRING, PCWSTR};
 
+mod carried;
+
 /// Gone when the test is over, also when it failed.
 struct Folder(PathBuf);
 

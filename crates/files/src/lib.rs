@@ -10,6 +10,7 @@
 //! - Only what lies in the folder of the order is changed. The folder is held while it happens, so no other one can get its place.
 //! - What was done can be taken back with [`Order::Undo`], and that keeps to the same rules.
 mod bin;
+mod carry;
 mod clip;
 mod cloud;
 mod engine;
@@ -17,6 +18,7 @@ mod engine;
 mod tests;
 mod undo;
 
+pub use carry::{Fit, Keys, Way, carried, load};
 use engine::{Engine, Todo};
 use reshell_sources::{Held, Stamp, hold, plain};
 use std::path::{Path, PathBuf};
@@ -59,6 +61,12 @@ pub enum Order {
     Paste {
         at: Place,
     },
+    /// These files, which were carried here with the mouse.
+    Bring {
+        at: Place,
+        files: Vec<PathBuf>,
+        moves: bool,
+    },
     NewFolder {
         at: Place,
     },
@@ -93,6 +101,8 @@ pub enum Problem {
     NothingToPaste,
     /// Windows deleted it for good although it was told not to.
     Lost(String),
+    /// It was there when it was dropped, and is gone now.
+    Vanished(String),
     /// The place it was in before is gone.
     NoWayBack(String),
     TooLong,
@@ -129,6 +139,11 @@ impl std::fmt::Display for Problem {
                     "Windows has not put \"{n}\" into the Recycle Bin. It cannot be brought back from here."
                 )
             }
+            Problem::Vanished(n) => write!(
+                f,
+                "\"{n}\" is not there any more. Some programs, such as those for ZIP files, take a file away again as soon as \
+                 it is dropped. Unpack it first."
+            ),
             Problem::NoWayBack(n) => {
                 write!(f, "\"{n}\" cannot go back, because the folder it was in is not there any more.")
             }
@@ -167,6 +182,7 @@ pub fn carry_out(order: Order, person: &Person) -> Outcome {
         Order::Recycle { at, what } => recycle(&at, &what, person, &mut steps),
         Order::Cut { at, what } => cut(&at, &what),
         Order::Paste { at } => paste(&at, person, &mut steps),
+        Order::Bring { at, files, moves } => bring_carried(&at, files, moves, person, &mut steps),
         Order::NewFolder { at } => new_folder(&at, person, &mut steps),
         Order::Undo(done) => undo::undo(done.0, person, &mut steps),
     };
@@ -271,6 +287,19 @@ fn paste(at: &Place, person: &Person, steps: &mut Vec<Step>) -> Tried {
         clip::empty(number);
     }
     done
+}
+
+fn bring_carried(
+    at: &Place,
+    files: Vec<PathBuf>,
+    moves: bool,
+    person: &Person,
+    steps: &mut Vec<Step>,
+) -> Tried {
+    if let Some(p) = files.iter().find(|p| p.symlink_metadata().is_err()) {
+        return Err(Problem::Vanished(name_of(p)));
+    }
+    bring(at, clip::Found { files, moves, number: 0 }, person, steps)
 }
 
 fn bring(at: &Place, mut found: clip::Found, person: &Person, steps: &mut Vec<Step>) -> Tried {
