@@ -30,6 +30,8 @@ pub struct Skin {
     pub my: Record,
     /// What it needs the permission of the person for.
     pub asks: Asks,
+    /// The folders among those in which it changes files when the person says so. Each needs a permission of its own.
+    pub change: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -288,6 +290,17 @@ pub enum Action {
     RevealItem,
     /// Put it on the clipboard, as Explorer does.
     CopyItem,
+    /// Give the file of this panel the name that was typed in it. See `change.rs` for this one and the next five.
+    RenameItem,
+    /// Put it into the Recycle Bin.
+    RecycleItem,
+    /// Put it on the clipboard, to be moved to where it is pasted.
+    CutItem,
+    /// Bring what is on the clipboard into the folder that this source shows.
+    Paste(String),
+    NewFolder(String),
+    /// Take the last change back.
+    UndoChange,
     /// Out of the folder that this source shows in the panel.
     Up(String),
     /// Take the notification of the list entry out of Windows' notification centre.

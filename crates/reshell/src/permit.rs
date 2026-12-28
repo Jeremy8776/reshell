@@ -4,7 +4,7 @@ use crate::home;
 use crate::question;
 use crate::settings::quoted;
 use crate::store;
-use reshell_skin::{Asks, Control, FileUse};
+use reshell_skin::{Asks, Control, FileUse, whose};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
@@ -29,6 +29,22 @@ struct Answer {
     folder: String,
     asks: Asks,
     allowed: bool,
+}
+
+/// The same for changing files in one folder. It stands apart, so an answer from before to what is shown still counts.
+#[derive(Clone, Debug, PartialEq)]
+struct ChangeAnswer {
+    skin: String,
+    /// As the skin names it.
+    folder: String,
+    allowed: bool,
+}
+
+/// All answers in the file.
+#[derive(Debug, Default, PartialEq)]
+struct Kept {
+    skins: Vec<Answer>,
+    changes: Vec<ChangeAnswer>,
 }
 
 pub struct Permits {
@@ -73,14 +89,49 @@ impl Permits {
     /// What the person has said about this list. `None`: nobody has asked yet.
     pub fn answer(&self, asks: &Asks) -> Result<Option<bool>, String> {
         let known = answers(&self.place)?;
-        Ok(known.iter().find(|a| a.folder == self.folder && a.asks == *asks).map(|a| a.allowed))
+        Ok(known.skins.iter().find(|a| a.folder == self.folder && a.asks == *asks).map(|a| a.allowed))
     }
 
     /// Remember an answer in place of any earlier one for this skin.
     pub fn set(&self, asks: &Asks, allowed: bool) -> Result<(), String> {
         let mut all = answers(&self.place).unwrap_or_default();
-        all.retain(|a| a.folder != self.folder);
-        all.push(Answer { folder: self.folder.clone(), asks: asks.clone(), allowed });
+        all.skins.retain(|a| a.folder != self.folder);
+        all.skins.push(Answer { folder: self.folder.clone(), asks: asks.clone(), allowed });
+        write(&self.place, &all)
+    }
+
+    /// Whether the person lets the skin change files in this folder. Asks when they have not said yet.
+    pub fn may_change(&self, owner: HWND, skin: &str, folder: &str) -> Result<bool, String> {
+        if let Some(a) = self.change_answer(folder)? {
+            return Ok(a);
+        }
+        let text = format!(
+            "The skin \"{skin}\" wants to change files in {} and in all folders inside it:\n\n    \
+             give them another name\n    move them\n    put them into the Recycle Bin\n    \
+             copy files into it\n    make new folders\n\n\
+             It does so only when you click that in it, and nothing is deleted for good.\n\n\
+             The skin is in the folder {}.\n\nIf you allow it, you are not asked again. \
+             To change your answer, open Reshell's control panel.\n\nAllow it?",
+            whose(folder),
+            self.folder
+        );
+        let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
+        let title = w!("Reshell: may this skin change files?");
+        let allowed = question::show(owner, &text, title, kind) == IDYES;
+        self.set_change(folder, allowed)?;
+        Ok(allowed)
+    }
+
+    /// What the person has said about changing files in this folder.
+    pub fn change_answer(&self, folder: &str) -> Result<Option<bool>, String> {
+        let known = answers(&self.place)?.changes;
+        Ok(known.iter().find(|a| a.skin == self.folder && a.folder == folder).map(|a| a.allowed))
+    }
+
+    pub fn set_change(&self, folder: &str, allowed: bool) -> Result<(), String> {
+        let mut all = answers(&self.place).unwrap_or_default();
+        all.changes.retain(|a| a.skin != self.folder || a.folder != folder);
+        all.changes.push(ChangeAnswer { skin: self.folder.clone(), folder: folder.into(), allowed });
         write(&self.place, &all)
     }
 
@@ -173,19 +224,18 @@ fn launch(program: String) {
 }
 
 /// An answer that cannot be understood allows nothing, so the person is asked again. The others stay.
-fn answers(place: &Path) -> Result<Vec<Answer>, String> {
+fn answers(place: &Path) -> Result<Kept, String> {
     let file = place.join(NAME);
     match std::fs::read(&file) {
         Ok(t) => Ok(parse(&String::from_utf8_lossy(&t)).0),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kept::default()),
         Err(e) => Err(format!("{} cannot be read: {e}", file.display())),
     }
 }
 
 /// The answers, and whether everything made sense.
-fn parse(text: &str) -> (Vec<Answer>, bool) {
-    let Ok(all) = toml::de::DeTable::parse(text) else { return (vec![], false) };
-    let Some(list) = all.get_ref().get("skin") else { return (vec![], true) };
+fn parse(text: &str) -> (Kept, bool) {
+    let Ok(all) = toml::de::DeTable::parse(text) else { return (Kept::default(), false) };
     let one = |v: &toml::de::DeValue| {
         let t = v.as_table()?;
         let texts = |v: &toml::de::DeValue| -> Option<Vec<String>> {
@@ -209,15 +259,33 @@ fn parse(text: &str) -> (Vec<Answer>, bool) {
             allowed: t.get("allowed")?.get_ref().as_bool()?,
         })
     };
+    let change = |v: &toml::de::DeValue| {
+        let t = v.as_table()?;
+        let text = |n| Some(t.get(n)?.get_ref().as_str()?.to_string());
+        let allowed = t.get("allowed")?.get_ref().as_bool()?;
+        Some(ChangeAnswer { skin: text("skin")?, folder: text("folder")?, allowed })
+    };
+    let (skins, whole) = list(all.get_ref(), "skin", one);
+    let (changes, also) = list(all.get_ref(), "change", change);
+    (Kept { skins, changes }, whole && also)
+}
+
+/// All in this list that make sense, and whether that is all of them.
+fn list<T>(
+    all: &toml::de::DeTable,
+    name: &str,
+    one: impl Fn(&toml::de::DeValue) -> Option<T>,
+) -> (Vec<T>, bool) {
+    let Some(list) = all.get(name) else { return (vec![], true) };
     let Some(list) = list.get_ref().as_array() else { return (vec![], false) };
-    let good: Vec<Answer> = list.iter().filter_map(|v| one(v.get_ref())).collect();
+    let good: Vec<T> = list.iter().filter_map(|v| one(v.get_ref())).collect();
     let whole = good.len() == list.len();
     (good, whole)
 }
 
-fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
+fn write(place: &Path, all: &Kept) -> Result<(), String> {
     let mut text = String::from("# What each skin may do. Reshell writes this file when you answer.\n");
-    for a in all {
+    for a in &all.skins {
         let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
         let folders: Vec<String> = a.asks.folders.iter().map(|f| quoted(f)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
@@ -234,6 +302,10 @@ fn write(place: &Path, all: &[Answer]) -> Result<(), String> {
             a.allowed
         );
     }
+    for c in &all.changes {
+        let (skin, folder) = (quoted(&c.skin), quoted(&c.folder));
+        text += &format!("\n[[change]]\nskin = {skin}\nfolder = {folder}\nallowed = {}\n", c.allowed);
+    }
     store::write(place, NAME, &text, |old| parse(old).1)
 }
 
@@ -244,7 +316,7 @@ mod tests {
     #[test]
     fn answers_are_kept_as_they_were_given() {
         let place = std::env::temp_dir().join(format!("reshell-permits-{}", std::process::id()));
-        assert_eq!(answers(&place), Ok(vec![]));
+        assert_eq!(answers(&place), Ok(Kept::default()));
         let one = |folder: &str, allowed| Answer {
             folder: folder.into(),
             asks: Asks {
@@ -258,7 +330,12 @@ mod tests {
             },
             allowed,
         };
-        let all = vec![one(r"E:\skins\it's", true), one(r"\\?\C:\new", false)];
+        let change =
+            |folder: &str, allowed| ChangeAnswer { skin: r"E:\it's".into(), folder: folder.into(), allowed };
+        let all = Kept {
+            skins: vec![one(r"E:\skins\it's", true), one(r"\\?\C:\new", false)],
+            changes: vec![change("Desktop", true), change(r"D:\a b", false)],
+        };
         write(&place, &all).unwrap();
         assert_eq!(answers(&place), Ok(all));
         std::fs::remove_dir_all(place).unwrap();
@@ -272,14 +349,36 @@ mod tests {
             "[[skin]]\nfolder = 'a'",
             "[[skin]]\nfolder='a'\nprograms=[1]\nallowed=true",
             "[[skin]]\nfolder='a'\nprograms=[]\ncontrol=['all']\nallowed=true",
+            "change = 1",
+            "[[change]]\nskin='a'\nallowed=true",
+            "[[change]]\nskin='a'\nfolder='b'\nallowed='yes'",
         ] {
-            assert_eq!(parse(text), (vec![], false), "{text}");
+            assert_eq!(parse(text), (Kept::default(), false), "{text}");
         }
-        assert_eq!(parse(""), (vec![], true));
+        assert_eq!(parse(""), (Kept::default(), true));
         // One that makes no sense takes no other with it.
         let (good, whole) = parse("[[skin]]\nfolder='a'\n[[skin]]\nfolder='b'\nprograms=[]\nallowed=true");
-        assert_eq!((good.len(), &good[0].folder[..], whole), (1, "b", false));
+        assert_eq!((good.skins.len(), &good.skins[0].folder[..], whole), (1, "b", false));
         let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").0;
-        assert_eq!(old[0].asks, Asks { programs: vec!["b".into()], ..Default::default() });
+        assert_eq!(old.skins[0].asks, Asks { programs: vec!["b".into()], ..Default::default() });
+    }
+
+    #[test]
+    fn changing_files_is_an_answer_of_its_own_for_each_folder() {
+        let place = std::env::temp_dir().join(format!("reshell-changes-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let looks = Asks { folders: vec!["Desktop".into()], ..Default::default() };
+        a.set(&looks, true).unwrap();
+        assert_eq!(a.change_answer("Desktop"), Ok(None), "to look is not to change");
+        a.set_change("Desktop", true).unwrap();
+        a.set_change("Music", true).unwrap();
+        a.set_change("Music", false).unwrap();
+        assert_eq!([a.change_answer("Desktop"), a.change_answer("Music")], [Ok(Some(true)), Ok(Some(false))]);
+        assert_eq!((b.change_answer("Desktop"), a.answer(&looks)), (Ok(None), Ok(Some(true))));
+        // Neither answer takes the other away.
+        a.set(&looks, false).unwrap();
+        assert_eq!(a.change_answer("Desktop"), Ok(Some(true)));
+        std::fs::remove_dir_all(place).unwrap();
     }
 }

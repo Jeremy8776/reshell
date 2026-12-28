@@ -47,7 +47,16 @@ fn answer(ids: &[u64], fresh: bool) -> Rc<Answer> {
             ("text".into(), text("Hello".into())),
             ("time".into(), text("2026-12-27T12:30:05".into())),
         ]);
-        (r, FileMark { id: *id, file: String::new(), folder: false, icon: (*id == 5).then_some((99, 4)) })
+        (
+            r,
+            FileMark {
+                id: *id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: (*id == 5).then_some((99, 4)),
+            },
+        )
     };
     let (list, files) = ids.iter().map(one).unzip();
     let values =

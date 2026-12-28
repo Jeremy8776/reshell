@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 26] = [
+const ACTIONS: [&str; 32] = [
     "open",
     "close",
     "toggle",
@@ -46,6 +46,12 @@ const ACTIONS: [&str; 26] = [
     "enter",
     "reveal",
     "copy",
+    "rename",
+    "recycle",
+    "cut",
+    "paste",
+    "new_folder",
+    "undo",
     "up",
     "windows",
     "power",
@@ -139,6 +145,10 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
         };
         match action(s, key, text, at, names) {
             Ok(Some(a)) => {
+                if changes_files(&a) && out.iter().any(|a| matches!(a, Action::Wait(_))) {
+                    // What the person sees at the click can be something else later.
+                    s.rd.report(at, format!("\"{text}\" cannot come after a wait"));
+                }
                 seen.actions.borrow_mut().push((at, a.clone()));
                 out.push(a);
             }
@@ -147,6 +157,21 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
         }
     }
     out
+}
+
+fn changes_files(a: &Action) -> bool {
+    use Action::*;
+    matches!(a, RenameItem | RecycleItem | CutItem | Paste(_) | NewFolder(_) | UndoChange)
+}
+
+/// Files are only changed by a click or a key. `enter`: also with Enter in a field.
+fn by_the_person(key: &str, text: &str, enter: bool) -> Result<(), String> {
+    match key {
+        "click" | "right_click" => Ok(()),
+        "enter" if enter => Ok(()),
+        _ if enter => Err(format!("\"{text}\" only works in on.click, on.right_click and on.enter")),
+        _ => Err(format!("\"{text}\" only works in on.click and on.right_click")),
+    }
 }
 
 fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Result<Option<Action>, String> {
@@ -173,6 +198,25 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if what == "copy" { Action::CopyItem } else { Action::RevealItem }
         }
+        "rename" | "recycle" | "cut" if with == "item" => {
+            by_the_person(key, text, what == "rename")?;
+            match what {
+                "rename" => Action::RenameItem,
+                "recycle" => Action::RecycleItem,
+                _ => Action::CutItem,
+            }
+        }
+        "rename" | "recycle" | "cut" => return Err(format!("{what} is written as \"{what} item\"")),
+        "paste" | "new_folder" => {
+            need("the name of a source with from = \"folder\"")?;
+            by_the_person(key, text, false)?;
+            if what == "paste" { Action::Paste(with.into()) } else { Action::NewFolder(with.into()) }
+        }
+        "undo" if with == "change" => {
+            by_the_person(key, text, false)?;
+            Action::UndoChange
+        }
+        "undo" => return Err("undo is written as \"undo change\"".into()),
         "reveal" | "copy" => return Err(format!("{what} is written as \"{what} item\"")),
         "enter" => return Err("enter is written as \"enter item\"".into()),
         "up" => {

@@ -237,6 +237,7 @@ dependencies = [
 name = "reshell"
 version = "0.1.0"
 dependencies = [
+ "reshell-files",
  "reshell-script",
  "reshell-skin",
  "reshell-sources",

@@ -8,6 +8,7 @@
 //! complete at any time.
 use crate::act::Clock;
 use crate::app::{App, FIRST_WAKE, OWN_WAKE};
+use crate::changes::Changes;
 use crate::draw::Images;
 use crate::edges::Row;
 use crate::hand::Hold;
@@ -50,6 +51,8 @@ pub struct Desk {
     pub clock: Clock,
     pub scripts: Scripts,
     pub permits: Permits,
+    /// Of files, that the person can take back.
+    pub changes: Changes,
     /// What the person has said about all that the skin asks for, as far as it is known here. `permits` has the last word.
     pub leave: Option<bool>,
     /// The answer could not be read or kept. The person knows, and is not asked again until they do something.
@@ -87,6 +90,7 @@ impl Desk {
             own: false,
             number,
             permits: Permits::new(&place),
+            changes: Changes::default(),
             leave: None,
             vain: false,
             scripts: Scripts::default(),

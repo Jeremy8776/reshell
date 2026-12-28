@@ -129,6 +129,8 @@ pub enum Event {
     Control(News),
     /// A data source has something new.
     Source(Box<crate::sources::News>),
+    /// A change of files is over.
+    Changed(Box<crate::changes::Went>),
     /// What is installed.
     Programs(Vec<Installed>),
     /// The icons beside the clock.

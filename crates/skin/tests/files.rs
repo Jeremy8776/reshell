@@ -52,7 +52,7 @@ fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {
             ("size".into(), if folder { Val::Nothing } else { Val::Num(2048.0) }),
         ]);
         let icon = (!folder).then_some((99, 4));
-        (r, FileMark { id: id(n), file: name.into(), folder, icon })
+        (r, FileMark { id: id(n), file: name.into(), folder, stamp: [id(n), 0], icon })
     };
     let (list, files) = all.iter().map(one).unzip();
     let here = place.last().copied().unwrap_or("Desktop");

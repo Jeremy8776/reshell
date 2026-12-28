@@ -26,7 +26,7 @@ pub struct Typing {
 }
 
 impl App {
-    /// Start typing in this field, with all of its text selected.
+    /// Start typing in this field, with all of its text selected. Of the name of a file, its ending is not.
     pub fn type_in(&mut self, key: &str) {
         let Some(name) = self.field(key) else { return };
         if self.desk.session.focus.as_ref().is_some_and(|f| f.key == key) {
@@ -39,7 +39,12 @@ impl App {
         self.desk.typing.half = None;
         self.desk.typing.with_panel = false;
         self.desk.session.at = None;
-        self.desk.session.focus = Some(Focus { key: key.into(), edit: Edit::new(&text) });
+        let mut edit = Edit::new(&text);
+        if let Some(n) = self.desk.session.stem(self.desk.live.skin(), key) {
+            edit.place(0, false);
+            edit.place(n, true);
+        }
+        self.desk.session.focus = Some(Focus { key: key.into(), edit });
         self.desk.changed = true;
     }
 

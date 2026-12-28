@@ -68,6 +68,8 @@ pub struct FileMark {
     /// As it is called on the disk. Empty for a notification.
     pub file: String,
     pub folder: bool,
+    /// What the disk says to tell it from another one that gets its name later. Nothing here reads it.
+    pub stamp: [u64; 2],
     /// The number of its picture, and which version of it. `None` while there is none yet. A notification has the
     /// one of its program.
     pub icon: Option<(u64, u32)>,

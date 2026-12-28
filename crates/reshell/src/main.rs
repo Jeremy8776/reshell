@@ -9,6 +9,7 @@ mod apps;
 mod args;
 mod attention;
 mod bars;
+mod changes;
 mod clicks;
 mod clipboard;
 mod combo;
@@ -187,7 +188,10 @@ fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
     // Programs that a skin starts are not looked for in the folder Reshell was started from.
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let _ = home.map(std::env::set_current_dir);
-    run(files, fallback, panel).map_err(|e| {
+    let done = run(files, fallback, panel);
+    // Everything of ours is gone, and the taskbar is back. A file that is just being copied is not left half done.
+    changes::finish();
+    done.map_err(|e| {
         crash::stopped(e.code().0);
         format!("Reshell stopped: {e}")
     })

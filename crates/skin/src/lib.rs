@@ -9,6 +9,7 @@
 
 mod about;
 mod build;
+mod change;
 mod check;
 mod choose;
 mod condition;
@@ -49,6 +50,7 @@ mod value;
 pub mod write;
 
 pub use build::{Area, PAPER, Stage};
+pub use change::FileChange;
 pub use condition::Cond;
 pub use control::*;
 pub use entry::*;

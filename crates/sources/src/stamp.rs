@@ -17,6 +17,18 @@ pub struct Stamp {
     born: i64,
 }
 
+/// As two plain numbers, for those who only carry it along.
+impl From<Stamp> for [u64; 2] {
+    fn from(s: Stamp) -> [u64; 2] {
+        [s.number, s.born as u64]
+    }
+}
+impl From<[u64; 2]> for Stamp {
+    fn from(n: [u64; 2]) -> Stamp {
+        Stamp { number: n[0], born: n[1] as i64 }
+    }
+}
+
 impl Stamp {
     pub fn new(number: u64, born: i64) -> Stamp {
         // Some disks say "all ones" for a number that they do not have.

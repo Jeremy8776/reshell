@@ -8,6 +8,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - Text sizes come in through a trait, so tests need no window.
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
 - `crates/sources`: performance counters and what is playing, for the data sources. It knows nothing about skins.
+- `crates/files`: changes files through Windows, and takes that back. It knows nothing about skins or permissions. See [Files and menus](FILES.md).
 - `crates/taskbar`: hiding the taskbar, giving it back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.

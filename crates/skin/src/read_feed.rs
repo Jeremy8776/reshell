@@ -111,6 +111,26 @@ pub fn folders(s: &Section) -> Vec<String> {
     all.into_iter().map(|f| f.0.to_string()).collect()
 }
 
+/// Those of them in which it wants to change files. The person is asked for each.
+pub fn change(s: &Section, folders: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for (f, at) in s.texts("change").unwrap_or_default() {
+        if !folders.iter().any(|a| a == f) {
+            let hint = did_you_mean(f, folders.iter().map(String::as_str));
+            s.rd.report(at, format!("change can only name what is in folders as well, not \"{f}\"{hint}"));
+        } else if !out.iter().any(|o| o == f) {
+            out.push(f.into());
+        }
+    }
+    out
+}
+
+/// A folder as it stands in a skin. Between double quotes a \ would have to stand twice.
+pub fn written(folder: &str) -> String {
+    let single = folder.contains('\\') && !folder.contains('\'');
+    if single { format!("'{folder}'") } else { format!("{folder:?}") }
+}
+
 /// Whether this can be a folder of a source. The person is asked about exactly this text, so it has to say plainly which
 /// one is meant, and nothing in it may be hidden from sight.
 fn folder_name(f: &str) -> Result<(), String> {
@@ -212,9 +232,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         }
         let Origin::Folder { folder, .. } = &f.from else { continue };
         if !skin.asks.folders.contains(folder) {
-            // Between double quotes a \ would have to stand twice.
-            let single = folder.contains('\\') && !folder.contains('\'');
-            let name = if single { format!("'{folder}'") } else { format!("{folder:?}") };
+            let name = written(folder);
             rd.report(*at, format!("this needs permission: add folders = [{name}] under [permissions]"));
         }
     }

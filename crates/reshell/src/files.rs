@@ -9,7 +9,7 @@ use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
 use crate::permit;
 use reshell_skin::{FileUse, Origin, Record, Val};
-use reshell_sources::{Item, Kind, Listing, Look, path_of};
+use reshell_sources::{Item, Kind, Listing, Look, Stamp, path_of};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeSet, HashSet};
 use std::hash::{BuildHasher, Hash, RandomState};
@@ -40,6 +40,8 @@ pub struct Card {
     pub id: u64,
     pub file: String,
     pub folder: bool,
+    /// Tells it from another one that gets its name later.
+    pub stamp: Stamp,
     /// The number of its picture. Files of one kind share theirs.
     pub picture: u64,
     pub whose: Whose,
@@ -80,7 +82,15 @@ impl Files {
             Whose::Ending(i.ending.clone())
         };
         let id = self.number((&l.root, &l.inside, &i.file));
-        Card { id, file: i.file.clone(), folder, picture: self.number(&whose), whose, notice: None }
+        Card {
+            id,
+            file: i.file.clone(),
+            folder,
+            stamp: i.stamp,
+            picture: self.number(&whose),
+            whose,
+            notice: None,
+        }
     }
 
     pub fn seen(&self, l: &Look, got: Listing) -> Seen {
@@ -231,6 +241,7 @@ mod tests {
             changed: "2026-12-27T12:30:05".into(),
             online: false,
             dressed: false,
+            stamp: Stamp::new(1, 2),
         }
     }
     fn look(inside: &[&str]) -> Look {

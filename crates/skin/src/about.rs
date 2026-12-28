@@ -9,7 +9,10 @@ use crate::{Entry, FileMark, Record, Session, Skin, Source, Val};
 pub(crate) struct About {
     pub feed: String,
     pub place: Vec<String>,
+    /// With the name that the person has typed for it, if any. See `change.rs`.
     pub entry: Record,
+    /// The name as the list showed it.
+    pub name: String,
     pub file: Option<FileMark>,
     /// All that were chosen with it.
     pub others: Vec<FileMark>,
@@ -22,7 +25,7 @@ impl Session {
         if !p.about || belongs(from, &p.name) {
             return false;
         }
-        let found = self.entry_at(skin, from).and_then(|(of, i)| {
+        let from_list = self.entry_at(skin, from).and_then(|(of, i)| {
             let Source::Data(feed) = of else { return None };
             let a = self.fed_of(panel_of(from)).get(feed)?;
             let (mut entry, file) = (a.list.get(i)?.clone(), a.files.get(i).cloned());
@@ -30,7 +33,16 @@ impl Session {
             if file.is_some() {
                 entry.insert("chosen".into(), Val::Num(others.len().max(1) as f64));
             }
-            Some(About { feed: feed.clone(), place: a.place.clone(), entry, file, others })
+            let name = entry.get("name").map(Val::show).unwrap_or_default();
+            Some(About { feed: feed.clone(), place: a.place.clone(), entry, name, file, others })
+        });
+        // From a menu it goes on about the same thing, such as a panel for its new name.
+        let found = from_list.or_else(|| {
+            let mut a = self.about.get(panel_of(from))?.clone();
+            if a.file.is_some() {
+                a.entry.insert("name".into(), Val::Text(a.name.clone()));
+            }
+            Some(a)
         });
         let known = found.is_some();
         match found {

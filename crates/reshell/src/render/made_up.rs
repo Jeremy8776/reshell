@@ -41,7 +41,7 @@ fn notices() -> (Vec<Record>, Vec<FileMark>) {
     let one = |(id, (app, title, text, time)): (u64, (&str, &str, &str, &str))| {
         let all = [("app", app), ("title", title), ("text", text), ("time", time), ("id", &id.to_string())];
         let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
-        (r, FileMark { id, file: String::new(), folder: false, icon: Some((id, 0)) })
+        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
     };
     (NOTICES..).zip(SAID).map(one).unzip()
 }
@@ -75,7 +75,7 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
             ("size".into(), if folder { Val::Nothing } else { Val::Num(size) }),
             ("changed".into(), text(changed)),
         ]);
-        (r, FileMark { id, file: name.into(), folder, icon: Some((id, 0)) })
+        (r, FileMark { id, file: name.into(), folder, stamp: [0; 2], icon: Some((id, 0)) })
     };
     all.into_iter().map(one).unzip()
 }

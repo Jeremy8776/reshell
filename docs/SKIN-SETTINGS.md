@@ -91,7 +91,7 @@ text_size = 30
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -399,7 +399,8 @@ color = "#ff7a90"
 ```
 
 - Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
-  list, `picked` in a list with `find`, and `chosen` in a list with `choose`.
+  list, `picked` in a list with `find`, `chosen` in a list with `choose`, and `undoable` while there is a
+  [change of files](#changing-files) to take back.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -471,6 +472,12 @@ An action is one of these. A list of them is done one after the other.
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. Only in `on.click` and `on.right_click`. |
+| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one and the five below [change files](#changing-files). |
+| `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
+| `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
+| `"paste desk"` | Brings the files on the clipboard into the folder that the [source](#files-from--folder) `desk` shows here. |
+| `"new_folder desk"` | Makes a new folder there. |
+| `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"dismiss item"` | Dismisses the notification of this list entry. Only in `on.click` and `on.right_click`. |
@@ -756,6 +763,66 @@ Neither opens anything. Show what is chosen with `when.chosen` in the part that 
 - A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
 - At most 500 files at a time.
 
+#### Changing files
+
+```toml
+[permissions]
+folders = ["Desktop"]
+change = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[panel.files]
+content = ["all", "undo"]
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+on.right_click = "open naming"
+
+[part.undo]
+text = "Undo"
+opacity = 0
+on.click = "undo change"
+when.undoable = { opacity = 1 }
+
+[panel.naming]
+of = "item"
+open = false
+place = "mouse"
+keys = true
+content = ["name", "bin"]
+on.click_outside = "close naming"
+
+[part.name]
+type = "field"
+value = "item.name"
+on.enter = ["rename item", "close naming"]
+
+[part.bin]
+text = "Move to Recycle Bin"
+on.click = ["close naming", "recycle item"]
+```
+
+- **Each folder in `change` is a question of its own**, when you first click something that changes a file in it. The folder has to be in `folders` as well. Your answer is in the control panel, apart from the one about seeing the names.
+- **Only you change files**, with a click, or Enter in the field with the name. These actions work in `on.click` and `on.right_click` and nowhere else, not after a `wait`, and no script can use them.
+- **Nothing is deleted for good.** What cannot go into the Recycle Bin stays where it is, and you are told: on a USB stick, when the bin is switched off or too small, and files that are only online.
+- **Nothing is written over.** When a name is taken, what you paste gets another one. A new name that is taken is refused.
+- **It is about the file you saw.** When its name belongs to another file by now, nothing happens and you are told.
+- A field with `value = "item.name"` works in a panel with `of = "item"`. It changes only what stands in the field, until `"rename item"` uses it. The ending of a shortcut is not shown and stays. Another ending is asked about first.
+- A panel that is opened from a menu is about the same file as the menu. So "Rename" in a menu can open a panel for the name.
+- `"recycle item"` and `"cut item"` on a chosen file are about all that are chosen. `"rename item"` is about one.
+- `"paste desk"` and `"new_folder desk"` go into the folder that the panel shows, and in the menu of a file into the folder of that file.
+- `"undo change"` takes the last change back, then the one before, up to 20 while the skin is on. Copies and new folders go into the Recycle Bin. Nothing can be taken back while another change is still going on.
+- Windows does the work, so its own window shows the progress, and its messages say when a file is in use or you do not have the right. When something has to be downloaded first, Reshell asks you.
+- The [files](../skins/files/skin.toml) skin has all of it.
+
 ### Notifications: `from = "notifications"`
 
 This shows them, the newest first. A click opens the program, a right click dismisses:
@@ -878,6 +945,6 @@ several places covers all of them, and they have to make one box. A point is an 
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot move, rename or delete them either. Without your permission it cannot see
-their names, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Without your permission it cannot see
+their names, rename or move them, put them into the Recycle Bin, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key or Alt+Tab to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

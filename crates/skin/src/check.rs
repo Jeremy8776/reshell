@@ -356,6 +356,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::OpenItem | Action::EnterItem | Action::RevealItem | Action::CopyItem | Action::Up(_) => {
                 read_feed::entry_action(rd, skin, *at, a)
             }
+            Action::RenameItem
+            | Action::RecycleItem
+            | Action::CutItem
+            | Action::Paste(_)
+            | Action::NewFolder(_)
+            | Action::UndoChange => crate::change::check(rd, skin, *at, a),
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
                 controls(rd, skin, *at, Control::Notifications);
@@ -374,6 +380,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             controls(rd, skin, *at, d.control());
         }
     }
+    let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
+    let about = skin.panels.iter().any(|p| p.about);
+    let mut in_lists = BTreeSet::new();
     for each in skin.parts.iter().filter_map(|p| match &p.kind {
         Kind::List { of: Source::My(_), .. } => None,
         Kind::List { each, .. } => Some(*each),
@@ -385,6 +394,16 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     "what is in this list cannot be changed. An \"item.\" value needs a list of your own";
                 rd.report(seen.parts[i], what);
             }
+            in_lists.insert(i);
+        }
+    }
+    for (i, p) in skin.parts.iter().enumerate().filter(|p| !own_lists && !in_lists.contains(&p.0)) {
+        let name = matches!(&p.kind, Kind::Field(Name::Item(n)) if n == "name" && about);
+        if let Kind::Slider(Name::Item(n)) | Kind::Field(Name::Item(n)) = &p.kind
+            && !name
+        {
+            let how = "Only a field with \"item.name\" does, in a panel with of = \"item\", for the new name of a file";
+            rd.report(seen.parts[i], format!("\"item.{n}\" changes nothing here. {how}"));
         }
     }
     let entries = skin.parts.iter().filter_map(|p| match &p.kind {

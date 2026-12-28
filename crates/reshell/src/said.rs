@@ -105,6 +105,7 @@ impl Said {
             id: c.id,
             file: c.file.clone(),
             folder: c.folder,
+            stamp: c.stamp.into(),
             icon: icon(c.picture).map(|v| (c.picture, v)),
         };
         Told {

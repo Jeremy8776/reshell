@@ -67,6 +67,11 @@ pub struct Asks {
     pub windows: bool,
 }
 
+/// How a folder is called when the person is asked about it.
+pub fn whose(folder: &str) -> String {
+    if FOLDERS.contains(&folder) { format!("your folder {folder}") } else { folder.into() }
+}
+
 impl Asks {
     pub fn nothing(&self) -> bool {
         *self == Asks::default()
@@ -83,7 +88,7 @@ impl Asks {
             self.tray.then(|| "pass your clicks on to the icons of programs beside the clock".to_string());
         let controls = self.controls.iter().map(|c| c.explained().to_string()).chain(launch).chain(tray);
         let folders = self.folders.iter().map(|f| {
-            let whose = if FOLDERS.contains(&f.as_str()) { format!("your folder {f}") } else { f.clone() };
+            let whose = whose(f);
             format!(
                 "see the names of the files in {whose} and in all folders inside it, and open those you click"
             )

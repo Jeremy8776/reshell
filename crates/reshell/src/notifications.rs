@@ -24,6 +24,7 @@ impl Files {
             folder: false,
             picture: self.number(&whose),
             whose,
+            stamp: Default::default(),
             notice: Some(n.id),
         }
     }

@@ -2,6 +2,7 @@
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
 use crate::about::About;
+use crate::change::FileChange;
 use crate::control::Order;
 use crate::feed::Fed;
 use crate::place::{Moved, Stand};
@@ -25,7 +26,7 @@ pub struct Who {
     pub event: Record,
 }
 
-/// What is to be done with a file that was clicked. Nothing here changes it.
+/// What is to be done with a file that was clicked. Nothing here changes it: see `FileChange` for that.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FileUse {
     Open,
@@ -58,6 +59,15 @@ pub enum Effect {
         more: Vec<String>,
         how: FileUse,
     },
+    /// Change files in the folder of this source, after this way down from there. Only a click or a key of the person
+    /// does this.
+    Change {
+        feed: String,
+        place: Vec<String>,
+        what: FileChange,
+    },
+    /// Take the last change back.
+    UndoChange,
     /// The program that sent this notification.
     OpenSender(u64),
     /// Take these notifications out of Windows' notification centre.
@@ -96,6 +106,8 @@ pub struct Session {
     /// The keys of the files that are chosen, and of the one that Shift counts from.
     pub(crate) chosen: BTreeSet<String>,
     pub(crate) last_chosen: Option<String>,
+    /// There is a change of files that can be taken back.
+    pub undoable: bool,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
@@ -160,6 +172,7 @@ impl Session {
             fed: self.fed.clone(),
             rooms: self.rooms.clone(),
             about: self.about.clone(),
+            undoable: self.undoable,
             ..Default::default()
         }
     }
@@ -187,6 +200,7 @@ impl Session {
             "hover" => of(&self.hover),
             "pressed" => of(&self.pressed),
             "dragged" => of(&self.dragged),
+            "undoable" => self.undoable,
             "chosen" => self.chosen.contains(key),
             "focus" => self.focused().is_some_and(|f| within(f, key)),
             _ => {
@@ -258,7 +272,12 @@ impl Session {
         match name {
             Name::My(n) => self.my.insert(n.clone(), to),
             Name::Item(n) => {
-                let Some((Source::My(list), i)) = self.entry_at(skin, key) else { return false };
+                let Some(at) = self.entry_at(skin, key) else {
+                    // The new name of a file, in a panel about it.
+                    let a = self.about.get_mut(panel_of(key)).filter(|a| a.file.is_some() && n == "name");
+                    return a.is_some_and(|a| a.entry.insert(n.clone(), to).is_some());
+                };
+                let (Source::My(list), i) = at else { return false };
                 let Some(Val::List(all)) = self.my.get_mut(list) else { return false };
                 all[i].insert(n.clone(), to)
             }
@@ -334,6 +353,12 @@ impl Session {
                 Action::EnterItem => self.use_file(skin, &who, true),
                 Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
                 Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
+                Action::RenameItem => self.rename(skin, &who),
+                Action::RecycleItem => self.change_files(skin, &who, FileChange::Recycle),
+                Action::CutItem => self.change_files(skin, &who, FileChange::Cut),
+                Action::Paste(feed) => self.change_here(skin, &who, feed, FileChange::Paste),
+                Action::NewFolder(feed) => self.change_here(skin, &who, feed, FileChange::NewFolder),
+                Action::UndoChange => self.effects.push(Effect::UndoChange),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),

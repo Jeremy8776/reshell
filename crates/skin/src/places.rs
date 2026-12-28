@@ -122,16 +122,26 @@ impl Session {
 
     /// `"reveal item"` and `"copy item"`. A notification is no file.
     pub(crate) fn point_at_file(&mut self, skin: &Skin, who: &Who, how: FileUse) {
-        let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
-        if skin.feed(&feed).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
-            let (place, file) = (place.to_vec(), f.file.clone());
-            let about =
-                self.about.get(panel_of(&who.key)).filter(|_| self.entry_at(skin, &who.key).is_none());
-            let mut all = about.map_or_else(|| self.chosen_with(skin, &who.key), |a| a.others.clone());
-            all.retain(|o| o.file != file);
-            let more = all.into_iter().map(|o| o.file).collect();
-            self.effects.push(Effect::Open { feed, place, file, more, how });
+        let Some((feed, place, f, others)) = self.files_at(skin, &who.key) else { return };
+        let more = others.into_iter().map(|o| o.file).collect();
+        self.effects.push(Effect::Open { feed, place, file: f.file, more, how });
+    }
+
+    /// The file behind the part with this key, and the others that are chosen with it: their source, and where that was.
+    /// A notification is no file.
+    pub(crate) fn files_at(
+        &self,
+        skin: &Skin,
+        key: &str,
+    ) -> Option<(String, Vec<String>, FileMark, Vec<FileMark>)> {
+        let (feed, place, f) = self.file(skin, key)?;
+        if !matches!(skin.feed(&feed)?.from, Origin::Folder { .. }) {
+            return None;
         }
+        let about = self.about.get(panel_of(key)).filter(|_| self.entry_at(skin, key).is_none());
+        let mut all = about.map_or_else(|| self.chosen_with(skin, key), |a| a.others.clone());
+        all.retain(|o| o.file != f.file);
+        Some((feed, place.to_vec(), f.clone(), all))
     }
 
     /// `"open item"` and `"enter item"`. What is no folder is opened by both. Of a notification the program is.

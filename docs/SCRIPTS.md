@@ -55,7 +55,7 @@ end
   Each entry has an `id`, so a copy of it in a list of your own glides.
 - A cover is only `true`, or `nil` when there is none.
 - Of a folder you get `data.desk.here`, `data.desk.more` and the files, up to 2,000: `data.desk[1].name`. It is the folder that the panel of the script shows.
-  A script sees names and never paths. It cannot open a file or go into another folder: only a click on the entry does that.
+  A script sees names and never paths. It cannot open or change a file or go into another folder: only a click does that.
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
 - **Write the name out in the script**, as `data.song`. A source that is only reached through `data[name]` is not read, and the script stops with a message.
