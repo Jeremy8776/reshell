@@ -101,6 +101,8 @@ gap = 14
 move = "calm"
 label = "{data.weather.temp:0} degrees, feels like {data.weather.feels:0}"
 content = ["sign", "temp", "flex", "words"]
+when."data.weather.code >= 71 and data.weather.code < 80" = { content = ["snow", "temp", "flex", "words"] }
+when."data.weather.code >= 85 and data.weather.code < 95" = { content = ["snow", "temp", "flex", "words"] }
 when."data.weather.failed" = { opacity = 0.5 }     # it is the last answer, and gets older
 
 [part.sign]
@@ -110,10 +112,14 @@ size = 34
 color = "accent"
 when."data.weather.code >= 2" = { symbol = "E753", color = "ink" }
 when."data.weather.code >= 51" = { symbol = "EB42" }
-when."data.weather.code >= 71" = { symbol = "E9CA" }
-when."data.weather.code >= 80" = { symbol = "EB42" }
-when."data.weather.code >= 85" = { symbol = "E9CA" }
 when."data.weather.code >= 95" = { symbol = "E945", color = "accent" }
+
+# The icon font of Windows has no snow, so this is a letter of another font. The
+# better known snowflake would come as an emoji, with colours of its own.
+[part.snow]
+text = "❅"
+width = 34
+text_size = 44
 
 [part.temp]
 text = "{data.weather.temp:0}°"
@@ -176,6 +182,8 @@ width = "fill"
 gap = 10
 label = "{item.day:dddd}, {item.high:0} degrees, at night {item.low:0}"
 content = ["day_name", "day_sign", "flex", "day_high", "day_low"]
+when."item.code >= 71 and item.code < 80" = { content = ["day_name", "day_snow", "flex", "day_high", "day_low"] }
+when."item.code >= 85 and item.code < 95" = { content = ["day_name", "day_snow", "flex", "day_high", "day_low"] }
 
 [part.day_name]
 text = "{item.day:dddd}"
@@ -189,10 +197,13 @@ size = 16
 color = "accent"
 when."item.code >= 2" = { symbol = "E753", color = "ink" }
 when."item.code >= 51" = { symbol = "EB42" }
-when."item.code >= 71" = { symbol = "E9CA" }
-when."item.code >= 80" = { symbol = "EB42" }
-when."item.code >= 85" = { symbol = "E9CA" }
 when."item.code >= 95" = { symbol = "E945", color = "accent" }
+
+[part.day_snow]
+text = "❅"
+width = 16
+height = 16
+text_size = 21
 
 [part.day_high]
 text = "{item.high:0}°"
