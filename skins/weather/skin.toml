@@ -90,7 +90,7 @@ width = "fill"
 text_align = "left"
 wrap = true
 color = "quiet"
-when."data.weather.failed" = { text = "Open-Meteo cannot be reached. Reshell tries again by itself." }
+when."data.weather.failed" = { text = "Nothing came from Open-Meteo. Are the numbers of the place right? Reshell tries again by itself." }
 
 # Now
 
