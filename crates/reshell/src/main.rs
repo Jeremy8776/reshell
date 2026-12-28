@@ -250,7 +250,8 @@ fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> window
         let mut on = turn(&mut app, &events)?;
         if on && let Some(load) = app.lifting.take() {
             let mut last = Ok(true);
-            carry::out::carry(&load, &mut || {
+            let ours = app.control.0;
+            carry::out::carry(&load, ours, &mut || {
                 if let Ok(true) = last {
                     last = turn(&mut app, &events);
                 }
