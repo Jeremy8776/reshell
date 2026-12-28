@@ -253,7 +253,8 @@ pub fn go(
             .map_err(failed)?;
     }
     // Some servers pack their answers whatever they are asked. The limit below counts what comes out.
-    let unpack = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
+    // Never "deflate": Windows gives up (E_ABORT) on the form of it that the standard names and Open-Meteo sends.
+    let unpack = WINHTTP_DECOMPRESSION_FLAG_GZIP;
     let _ = set(&request, WINHTTP_OPTION_DECOMPRESSION, &unpack.to_ne_bytes());
     if let Some(name) = resolve {
         let name: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_ne_bytes).collect();

@@ -29,13 +29,30 @@ fn the_question_says_nothing_about_the_person() {
     assert_eq!(lines.remove(0), "GET /a/b?c=d%20e HTTP/1.1");
     lines.sort();
     let want = [
-        "Accept-Encoding: gzip, deflate".to_string(),
+        "Accept-Encoding: gzip".to_string(),
         "Authorization: Bearer hunter2".into(),
         "Connection: Keep-Alive".into(),
         format!("Host: localhost:{}", s.port),
         "User-Agent: Reshell".into(),
     ];
     assert_eq!(lines, want);
+}
+
+/// As Open-Meteo does: packed in the way that it likes best among those that are offered.
+#[test]
+fn a_packed_answer_is_unpacked() {
+    let s = Server::new(|q, _| {
+        let offered = q.lines().find(|l| l.starts_with("Accept-Encoding")).unwrap_or_default();
+        let (how, body): (_, &[u8]) = if offered.contains("deflate") {
+            ("deflate", b"x\x9c\xcbH\xcd\xc9\xc9\x07\x00\x06,\x02\x15")
+        } else {
+            ("gzip", b"\x1f\x8b\x08\0\0\0\0\0\x02\n\xcbH\xcd\xc9\xc9\x07\0\x86\xa6\x106\x05\0\0\0")
+        };
+        let head =
+            format!("HTTP/1.1 200 OK\r\nContent-Encoding: {how}\r\nContent-Length: {}\r\n\r\n", body.len());
+        [head.as_bytes(), body].concat()
+    });
+    assert_eq!(get(&s.at, &[]).unwrap(), b"hello");
 }
 
 #[test]
