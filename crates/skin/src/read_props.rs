@@ -5,7 +5,7 @@ use crate::reader::{Section, did_you_mean};
 use crate::value::Name;
 use smooth_motion::Spring;
 use smooth_shapes::color::Color;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use toml::de::DeValue;
 
@@ -36,6 +36,8 @@ pub enum Sort {
 pub struct Names<'a> {
     pub panels: Vec<&'a str>,
     pub parts: Vec<&'a str>,
+    /// Those that some `content` holds.
+    pub held: BTreeSet<&'a str>,
     pub springs: BTreeMap<&'a str, Spring>,
 }
 
@@ -47,8 +49,9 @@ impl Names<'_> {
     pub fn held(&self, s: &Section, all: &[(&str, usize)]) -> Rc<[usize]> {
         let known = |name: &str| self.parts.iter().position(|n| *n == name);
         let missing = |name: &str, at: usize| {
-            // One that is in this list already is not what was meant: beside "row1" and "row2", "row3" was deleted.
-            let free = self.parts.iter().copied().filter(|n| all.iter().all(|a| a.0 != *n));
+            // One that is held somewhere already is not what was meant: beside "row1" and "row2", "row3" was deleted, and
+            // so was a clock in a skin that shows its button "lock" elsewhere.
+            let free = self.parts.iter().copied().filter(|n| !self.held.contains(n));
             let hint = did_you_mean(name, free);
             let message = format!("there is no [part.{name}], so it is left out{hint}");
             s.rd.leave_out(at, message, !hint.is_empty());
