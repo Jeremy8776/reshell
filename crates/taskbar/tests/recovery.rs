@@ -374,7 +374,7 @@ fn main() {
             "guard" => step_out(play("guard outside", &bar.0)).unwrap(),
             "guard outside" => {
                 let claim = || (!bar.has("claimed")).then_some(());
-                wait_and_give_back(&bar, &bar.note(), claim).unwrap();
+                wait_and_give_back(|| give_back(&bar, &bar.note()), claim).unwrap();
             }
             "nothing" => {}
             "quits hung" => quits_hung(bar),

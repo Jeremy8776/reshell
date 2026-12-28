@@ -327,6 +327,12 @@ impl App {
                     self.taskbar_changed(done)?;
                 }
             }
+            Event::DesktopIcons => {
+                if let Some(Err(problem)) = self.takeover.icon_news() {
+                    menu::tell(self.control.0, &problem);
+                }
+                self.news_for_panel = true;
+            }
         }
         Ok(())
     }

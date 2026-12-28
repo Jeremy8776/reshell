@@ -97,7 +97,8 @@ fn main() -> ExitCode {
         }
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::GuardWaits) => takeover::guard_waits(),
-        Ok(Todo::Restore) => takeover::restore().map(|_| println!("The Windows taskbar is back.")),
+        Ok(Todo::Restore) => takeover::restore()
+            .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
         Ok(Todo::Render { skin, to, open }) => args::find(&skin).and_then(|file| {
             let _queue = ready().map_err(|e| e.to_string())?;

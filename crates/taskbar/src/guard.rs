@@ -1,10 +1,9 @@
-//! A second process that gives the taskbar back when the first one is gone.
+//! A second process that gives the taskbar and the icons on the desktop back when the first one is gone.
 //!
 //! It waits on a pipe that only the first process holds open. Windows closes it however that process
 //! ends, so there is nothing to poll and no process number that could be mistaken for another.
 //!
 //! The guard is not a child of the first process: a process in between starts it and ends at once.
-use crate::{Note, Taskbar, give_back};
 use std::io::{BufRead, BufReader, Read};
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command, Stdio};
@@ -86,11 +85,10 @@ pub fn step_out(mut command: Command) -> Result<(), String> {
     started.map(|_| ()).map_err(|e| format!("The guard cannot be started: {e}"))
 }
 
-/// The work of the guard. `claim` gives `None` while another Reshell is running: that one has read the
-/// note and looks after the taskbar now. Between two tries the claim is free, so that a new Reshell can start.
+/// The work of the guard. `give_back` says whether there was something to give back. `claim` gives `None` while another Reshell is running: that one has read the
+/// notes and looks after everything now. Between two tries the claim is free, so that a new Reshell can start.
 pub fn wait_and_give_back<T>(
-    bar: &impl Taskbar,
-    note: &Note,
+    give_back: impl Fn() -> Result<bool, String>,
     claim: impl Fn() -> Option<T>,
 ) -> Result<bool, String> {
     println!("{READY} {}", std::process::id());
@@ -99,7 +97,7 @@ pub fn wait_and_give_back<T>(
     loop {
         let done = match claim() {
             // Held until this try is over.
-            Some(_claimed) => match give_back(bar, note) {
+            Some(_claimed) => match give_back() {
                 Err(e) => Err(e),
                 done => return done,
             },

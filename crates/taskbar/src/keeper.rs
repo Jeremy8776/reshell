@@ -18,9 +18,9 @@ use windows::Win32::Foundation::RECT;
 /// Nobody notices this much. Explorer usually takes a few thousandths of a second.
 const SHORT: Duration = Duration::from_millis(300);
 /// At the start and at the end more is at stake: panels that jump, and a taskbar that is late.
-const LONG: Duration = Duration::from_secs(3);
+pub(crate) const LONG: Duration = Duration::from_secs(3);
 /// A guard that ends sooner than this will not do better the next time.
-const SOUND: Duration = Duration::from_secs(10);
+pub(crate) const SOUND: Duration = Duration::from_secs(10);
 
 /// The taskbars of other screens come and go up to a second after the main one, and Windows does not always say so.
 const LATER: Duration = Duration::from_secs(2);
@@ -68,6 +68,18 @@ pub struct News {
     /// Someone switched hiding on or off, so the next start has to do the same.
     pub remember: Option<bool>,
     pub problem: Option<String>,
+}
+
+impl News {
+    /// What nobody has read yet still counts.
+    pub(crate) fn after(self, old: Option<News>) -> News {
+        let old = old.unwrap_or_default();
+        let both = [old.problem, self.problem].into_iter().flatten().collect::<Vec<_>>();
+        News {
+            remember: self.remember.or(old.remember),
+            problem: (!both.is_empty()).then(|| both.join("\n\n")),
+        }
+    }
 }
 
 enum Todo {
@@ -248,14 +260,8 @@ impl<B: Taskbar, G: Fn() -> Command> Work<B, G> {
                 board.done = board.done.max(number);
                 let state = self.state();
                 if state != board.state || news != News::default() {
-                    // What nobody has read yet still counts.
-                    let old = board.news.take().unwrap_or_default();
-                    let both = [old.problem, news.problem].into_iter().flatten().collect::<Vec<_>>();
                     board.state = state;
-                    board.news = Some(News {
-                        remember: news.remember.or(old.remember),
-                        problem: (!both.is_empty()).then(|| both.join("\n\n")),
-                    });
+                    board.news = Some(news.after(board.news.take()));
                     drop(board);
                     tell();
                 } else {

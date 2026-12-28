@@ -1,6 +1,6 @@
 [package]
 name = "reshell-taskbar"
-description = "Hides the Windows taskbar in a way that can always be undone, and keeps room for the bar."
+description = "Hides the Windows taskbar in a way that can always be undone, and the icons on the desktop, and keeps room for the bar."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,9 +9,14 @@ publish.workspace = true
 [dependencies.windows]
 workspace = true
 features = [
-  "Win32_Foundation", "Win32_Security", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+  "Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_Threading", "Win32_System_Variant",
+  "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging",
 ]
 
 [[test]]
 name = "recovery"
+harness = false
+
+[[test]]
+name = "desktop_icons"
 harness = false

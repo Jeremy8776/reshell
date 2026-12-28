@@ -1,4 +1,4 @@
-//! Hides the Windows taskbar and gives it back. The design is in `docs/TASKBAR-RECOVERY.md`.
+//! Hides the Windows taskbar and gives it back, and in the same way the icons on the desktop (`icons`). The design is in `docs/TASKBAR-RECOVERY.md`.
 //!
 //! Invariants:
 //! - The only lasting changes are to two settings of Windows itself: "automatically hide the taskbar" and "show flashing
@@ -13,6 +13,7 @@ mod explorer;
 mod flashing;
 mod guard;
 mod hold;
+mod icons;
 mod keeper;
 mod room;
 mod wait;
@@ -22,6 +23,7 @@ pub use explorer::Explorer;
 pub use flashing::OFF;
 pub use guard::{Guard, step_out, wait_and_give_back};
 pub use hold::{Hidden, Note, give_back, hide, show};
+pub use icons::{Desktop, IconKeeper, Icons, give_icons_back, hide_icons};
 pub use keeper::{Keeper, Kept, News, State, Want};
 pub use room::{BAR_NEWS, Edge, Strip, thickness};
 pub use wait::within;

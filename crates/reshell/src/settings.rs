@@ -9,6 +9,8 @@ const NAME: &str = "settings.toml";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub hide_taskbar: bool,
+    /// Windows' own icons on the desktop.
+    pub hide_desktop_icons: bool,
     /// The files of the skins that are on, in the order in which they were switched on. `None`: nobody has said
     /// anything yet, so the starter skin. An empty list means that all were switched off.
     pub skins: Option<Vec<PathBuf>>,
@@ -76,6 +78,7 @@ impl Settings {
         let yes_or_no = || value.as_bool().ok_or(format!("{name} must be true or false"));
         match name {
             "hide_taskbar" => self.hide_taskbar = yes_or_no()?,
+            "hide_desktop_icons" => self.hide_desktop_icons = yes_or_no()?,
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
             "skins" => {
@@ -124,6 +127,10 @@ impl Settings {
              hide_taskbar = {}\n",
             self.hide_taskbar
         );
+        if self.hide_desktop_icons {
+            text += "\n# Hide Windows' own icons on the desktop while Reshell runs. The files stay where they are.\n";
+            text += "hide_desktop_icons = true\n";
+        }
         if let Some(all) = &self.skins {
             text += "\n# The skins that are on, by their files. The first has the first right to an edge and the shortcut.\n";
             let lines = all.iter().map(|s| format!("    {},\n", quoted(&s.display().to_string())));
@@ -171,6 +178,7 @@ mod tests {
                 if hide_taskbar { vec![own(r"C:\my skins\a.b\skin.toml"), own("b")] } else { vec![] };
             let s = Settings {
                 hide_taskbar,
+                hide_desktop_icons: hide_taskbar,
                 skins,
                 shortcut,
                 skin_shortcuts,
@@ -197,6 +205,7 @@ mod tests {
     fn mistakes_are_reported() {
         for (text, part) in [
             ("hide_taskbar = 1", "true or false"),
+            ("hide_desktop_icons = 'yes'", "true or false"),
             ("skin = 1", "path"),
             ("skins = 'a'", "list"),
             ("skins = ['a', 1]", "list"),
@@ -247,9 +256,12 @@ mod tests {
     }
 
     #[test]
-    fn a_skin_cannot_hide_the_taskbar() {
-        for text in ["hide_taskbar = true", "[panel.a]\nhide_taskbar = true", "[data]\nhide_taskbar = true"] {
-            assert!(reshell_skin::parse(text).is_err(), "{text}");
+    fn a_skin_cannot_hide_the_taskbar_or_the_icons() {
+        for name in ["hide_taskbar", "hide_desktop_icons"] {
+            for table in ["", "[panel.a]\n", "[data]\n"] {
+                let text = format!("{table}{name} = true");
+                assert!(reshell_skin::parse(&text).is_err(), "{text}");
+            }
         }
     }
 }

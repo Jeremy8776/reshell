@@ -11,13 +11,13 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell --render skin [file.png] [--open]
                             paint a picture of a skin without showing it, with made-up windows and programs.
                             --open: also the panels that a click opens
-  reshell --restore         give the Windows taskbar back and stop hiding it
+  reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml.
-The control panel switches skins on and off, shows mistakes, hides or shows the taskbar, and quits. Click
-the icon beside the clock, or Shift and right-click a panel.";
+The control panel switches skins on and off, shows mistakes, hides or shows the taskbar and Windows' icons on
+the desktop, and quits. Click the icon beside the clock, or Shift and right-click a panel.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Todo {

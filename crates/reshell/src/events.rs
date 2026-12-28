@@ -164,6 +164,8 @@ pub enum Event {
     Explorer,
     /// Something about hiding the taskbar is different, or did not work.
     Taskbar,
+    /// The same about Windows' own icons on the desktop.
+    DesktopIcons,
 }
 
 static QUEUE: OnceLock<(Sender<Event>, u32)> = OnceLock::new();

@@ -39,6 +39,7 @@ pub struct Facts<'a> {
     /// The folders in which it wants to change files, and what the person says to each.
     pub changes: &'a [(String, Option<bool>)],
     pub hidden: bool,
+    pub icons_hidden: bool,
     /// The skin has a panel for the shortcut.
     pub opens: bool,
     /// The name of the skin that answers to the shortcut now, and whether that is this one.
@@ -225,6 +226,7 @@ pub fn values(f: &Facts) -> Record {
         ("allowed".into(), Val::Flag(f.answer == Some(true))),
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
+        ("icons_hidden".into(), Val::Flag(f.icons_hidden)),
         ("opens".into(), Val::Flag(f.opens || f.opens_key || f.opens_tab)),
         ("key_text".into(), text(key_text(f))),
         ("windows_key".into(), Val::Flag(f.windows_key)),
@@ -280,6 +282,7 @@ pub mod tests {
             answer: None,
             changes: &[],
             hidden: false,
+            icons_hidden: false,
             opens: true,
             opener: Some(("Mine".into(), true)),
             shortcut: Combo::parse("alt+space").ok(),

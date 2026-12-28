@@ -19,7 +19,8 @@ Personalisation, Taskbar, Taskbar behaviours. \"Show flashing on taskbar apps\" 
 const FLASHING: &str = "TaskbarFlashing before: ";
 const NONE: &str = "none";
 
-/// Its presence means: automatic hiding is on because of us, and the person had it off.
+/// Its presence means: automatic hiding is on because of us, and the person had it off. The icons on the desktop have one
+/// of their own.
 #[derive(Clone, Debug)]
 pub struct Note(pub PathBuf);
 
@@ -35,17 +36,19 @@ impl Note {
             number => number.parse().ok().map(Some),
         }
     }
-    fn write(&self, flashing: Option<u32>) -> std::io::Result<()> {
-        if let Some(folder) = self.0.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        let mut f = std::fs::File::create(&self.0)?;
-        let flashing = flashing.map_or(NONE.into(), |n| n.to_string());
-        f.write_all(format!("{TEXT}{FLASHING}{flashing}\n").as_bytes())?;
-        // It has to survive a power cut that comes right after the change.
-        f.sync_all()
+    pub(crate) fn put(&self, text: &str) -> Result<(), String> {
+        let write = || {
+            if let Some(folder) = self.0.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            let mut f = std::fs::File::create(&self.0)?;
+            f.write_all(text.as_bytes())?;
+            // It has to survive a power cut that comes right after the change.
+            f.sync_all()
+        };
+        write().map_err(|e: std::io::Error| format!("{} cannot be written: {e}", self.0.display()))
     }
-    fn remove(&self) -> Result<(), String> {
+    pub(crate) fn remove(&self) -> Result<(), String> {
         match std::fs::remove_file(&self.0) {
             Err(e) if self.exists() => Err(format!("{} cannot be deleted: {e}", self.0.display())),
             _ => Ok(()),
@@ -71,7 +74,8 @@ pub fn hide(bar: &impl Taskbar, note: &Note) -> Result<Hidden, String> {
     }
     let known = note.flashing().is_some();
     if !known {
-        note.write(bar.flashing()).map_err(|e| format!("{} cannot be written: {e}", note.0.display()))?;
+        let before = bar.flashing().map_or(NONE.into(), |n| n.to_string());
+        note.put(&format!("{TEXT}{FLASHING}{before}\n"))?;
     }
     // The flashing first. So when hiding is on and the note knows the flashing, all of it was done before, and flashing
     // that is on again has been switched on by somebody since.

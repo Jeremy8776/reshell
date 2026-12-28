@@ -79,6 +79,8 @@ impl App {
             desk.typing.had = Some(vec![]);
             self.panel = Some(Box::new(desk));
         }
+        // Somebody may have switched them on in Windows' own menu, which tells nobody.
+        self.takeover.check_icons();
         self.show_facts();
         self.show_editor();
         let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
@@ -157,6 +159,7 @@ impl App {
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             changes: &changes,
             hidden: self.takeover.on(),
+            icons_hidden: self.takeover.icons_hidden(),
             opens: shortcut::panel(skin).is_some(),
             opener: opener.map(|d| (name(d), d.number == self.desk.number)),
             opens_key: winkey::panel(skin).is_some(),
@@ -318,6 +321,7 @@ impl App {
                 return Ok(self.desk.permits.set_change(&folder, order == "allow_change"));
             }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
+            "icons" => self.takeover.switch_icons(!self.takeover.icons_hidden()),
             "quit" => self.quit_now(),
             _ => debug_assert!(false, "nobody does \"{order}\""),
         }
@@ -330,7 +334,7 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 16] = [
+    const ORDERS: [&str; 17] = [
         "pick",
         "switch",
         "put_back",
@@ -346,6 +350,7 @@ mod tests {
         "allow_change",
         "refuse_change",
         "taskbar",
+        "icons",
         "quit",
     ];
 
@@ -383,9 +388,16 @@ mod tests {
     #[test]
     fn a_skin_does_not_reach_what_the_control_panel_does() {
         // Without a script of its own the words mean nothing, and there is no other action like them.
-        for a in
-            ["run taskbar", "run windows_key", "run quit", "run allow", "taskbar", "quit", "hide taskbar"]
-        {
+        for a in [
+            "run taskbar",
+            "run icons",
+            "run windows_key",
+            "run quit",
+            "run allow",
+            "taskbar",
+            "quit",
+            "hide taskbar",
+        ] {
             let skin = format!("[panel.a]\ncontent=['b']\n[part.b]\ntext='x'\non.click='{a}'\n");
             assert!(reshell_skin::parse(&skin).is_err(), "{a}");
         }

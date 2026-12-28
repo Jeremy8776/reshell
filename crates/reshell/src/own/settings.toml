@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["choice_part", "key_part", "tab_part", "bar_part", "quit_part"]
+content = ["choice_part", "key_part", "tab_part", "bar_part", "icons_part", "quit_part"]
 
 [part.choice_part]
 type = "column"
@@ -249,6 +249,57 @@ when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
 
+# Windows' own icons on the desktop. Nothing has to be asked first: a click gives them back.
+
+[part.icons_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "icons_row"]
+
+[part.icons_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["icons_label", "icons_side"]
+
+[part.icons_label]
+text = "Desktop icons"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.icons_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["icons_text", "icons"]
+
+[part.icons_text]
+text = "Windows shows its icons on the desktop. Reshell can hide them for as long as it runs, such as when the skin \"Desktop\" shows your files. The files stay where they are."
+width = "fill"
+text_align = "left"
+wrap = true
+when."my.icons_hidden" = { text = "Windows' own icons on the desktop are hidden while Reshell runs. The files are still there, in the folder Desktop." }
+
+[part.icons]
+text = "Hide them"
+label = "Hide Windows' icons on the desktop"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run icons"
+when."my.icons_hidden" = { text = "Show them", label = "Show Windows' icons on the desktop" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
 # Last and apart, because it ends everything.
 
 [part.quit_part]
@@ -283,7 +334,8 @@ text = "All panels go away. The same skins are on when Reshell starts again."
 width = "fill"
 text_align = "left"
 wrap = true
-when."my.hidden" = { text = "All panels go away, and the Windows taskbar comes back. The same skins are on when Reshell starts again." }
+when."my.hidden" = { text = "All panels go away, and what Reshell hides of Windows comes back. The same skins are on when Reshell starts again." }
+when."my.icons_hidden" = { text = "All panels go away, and what Reshell hides of Windows comes back. The same skins are on when Reshell starts again." }
 
 [part.quit]
 text = "Quit Reshell"

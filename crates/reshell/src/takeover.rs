@@ -1,5 +1,6 @@
 //! Taking the place of the taskbar while the program runs: hiding it, and giving everything back. Room for panels is
-//! kept in its place, or beside it while it shows. The design is in `docs/TASKBAR-RECOVERY.md`.
+//! kept in its place, or beside it while it shows. In the same way Windows' own icons on the
+//! desktop. The design is in `docs/TASKBAR-RECOVERY.md`.
 use crate::apps;
 use crate::events::{Event, post};
 use crate::home;
@@ -7,7 +8,9 @@ use crate::screens::Screen;
 use crate::settings::Settings;
 use crate::window::{self, Window};
 use reshell_skin::{Edge as SkinEdge, Layer};
-use reshell_taskbar::{self as taskbar, Claim, Edge, Explorer, Keeper, Note, State, Want};
+use reshell_taskbar::{
+    self as taskbar, Claim, Desktop, Edge, Explorer, IconKeeper, Keeper, News, Note, State, Want,
+};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -17,6 +20,22 @@ const COVER: f32 = 2.0;
 
 fn note(folder: &Path) -> Note {
     Note(folder.join("taskbar-is-hidden.txt"))
+}
+
+fn icon_note(folder: &Path) -> Note {
+    Note(folder.join("desktop-icons-are-hidden.txt"))
+}
+
+/// What a Reshell that is gone has left hidden. The one does not wait for the other to work.
+fn give_all_back() -> Result<bool, String> {
+    let folder = home::folder();
+    let bar = taskbar::give_back(&Explorer, &note(&folder));
+    let icons = taskbar::give_icons_back(&Desktop, &icon_note(&folder));
+    match (bar, icons) {
+        (Ok(a), Ok(b)) => Ok(a || b),
+        (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
+        (Err(e), _) | (_, Err(e)) => Err(e),
+    }
 }
 
 /// The right to run. Two copies with the same folder would lie on top of each other. Free again when the program ends.
@@ -33,32 +52,34 @@ pub fn guard() -> Result<(), String> {
 
 /// The guard's whole life after that. See [`taskbar::Guard`].
 pub fn guard_waits() -> Result<(), String> {
-    taskbar::wait_and_give_back(&Explorer, &note(&home::folder()), claim).map(|_| ())
+    taskbar::wait_and_give_back(give_all_back, claim).map(|_| ())
 }
 
-/// The command to get the taskbar back at any time, whoever hid it.
+/// The command to get the taskbar back at any time, whoever hid it, and the icons on the desktop if Reshell did.
 pub fn restore() -> Result<(), String> {
     let folder = home::folder();
-    taskbar::show(&Explorer, &note(&folder))?;
-    // A running Reshell sees this and stops hiding. Otherwise the next start must not hide it again.
-    match Settings::read(&folder) {
-        Ok(s) if !s.hide_taskbar => Ok(()),
-        read => Settings { hide_taskbar: false, ..read.unwrap_or_default() }.write(&folder),
-    }
+    let bar = taskbar::show(&Explorer, &note(&folder));
+    let icons = taskbar::give_icons_back(&Desktop, &icon_note(&folder));
+    // A running Reshell sees this and stops hiding. Otherwise the next start must not hide them again.
+    let kept = match Settings::read(&folder) {
+        Ok(s) if !s.hide_taskbar && !s.hide_desktop_icons => Ok(()),
+        read => Settings { hide_taskbar: false, hide_desktop_icons: false, ..read.unwrap_or_default() }
+            .write(&folder),
+    };
+    bar.and(icons.map(|_| ())).and(kept)
 }
 
 /// The session ends, and Windows may stop us at any moment: the only thing that cannot wait. Windows allows five
 /// seconds, and Explorer may not answer any more.
 pub fn session_ends() {
-    taskbar::within(Duration::from_secs(4), || {
-        let _ = taskbar::give_back(&Explorer, &note(&home::folder()));
-    });
+    taskbar::within(Duration::from_secs(4), || drop(give_all_back()));
 }
 
 pub struct Takeover {
     folder: PathBuf,
     /// Dropped before the windows of its rooms.
     keeper: Keeper,
+    icons: IconKeeper,
     /// What the keeper said last.
     state: State,
     asked: Vec<Want>,
@@ -77,14 +98,11 @@ pub struct Reserve {
 }
 
 impl Takeover {
-    /// Repairs what an earlier run may have left, and hides the taskbar if the settings say so. The text is what is
+    /// Repairs what an earlier run may have left, and hides the taskbar and the icons if the settings say so. The text is what is
     /// wrong with the settings.
     pub fn new() -> Result<(Takeover, Option<String>), String> {
         let folder = home::folder();
-        let (hide, wrong) = match Settings::look(&folder) {
-            Ok((s, wrong)) => (s.hide_taskbar, wrong),
-            Err(e) => (false, Some(e)),
-        };
+        let (settings, wrong) = Settings::look(&folder).unwrap_or_else(|e| (Settings::default(), Some(e)));
         let me = std::env::current_exe().map_err(|e| e.to_string())?;
         let guard = move || {
             let mut c = Command::new(&me);
@@ -95,10 +113,14 @@ impl Takeover {
             }
             c
         };
+        // Each has a guard of its own, and every guard gives back both.
+        let icons =
+            IconKeeper::start(Desktop, icon_note(&folder), guard.clone(), || post(Event::DesktopIcons))?;
+        icons.begin(settings.hide_desktop_icons);
         let mut keeper = Keeper::start(Explorer, note(&folder), guard, || post(Event::Taskbar))?;
-        keeper.begin(hide);
+        keeper.begin(settings.hide_taskbar);
         let state = keeper.state();
-        Ok((Takeover { folder, keeper, state, asked: vec![], windows: vec![], covers: vec![] }, wrong))
+        Ok((Takeover { folder, keeper, icons, state, asked: vec![], windows: vec![], covers: vec![] }, wrong))
     }
 
     pub fn on(&self) -> bool {
@@ -117,6 +139,22 @@ impl Takeover {
     /// Something about the taskbar may have changed.
     pub fn check(&mut self) {
         self.keeper.check();
+        self.check_icons();
+    }
+
+    /// Windows' own icons on the desktop are hidden.
+    pub fn icons_hidden(&self) -> bool {
+        self.icons.on()
+    }
+    /// The person's decision. What comes of it is told with an event, and so is what `check_icons` finds.
+    pub fn switch_icons(&self, hide: bool) {
+        if hide { self.icons.hide() } else { self.icons.show() }
+    }
+    pub fn check_icons(&self) {
+        self.icons.check();
+    }
+    pub fn icon_news(&self) -> Option<Result<(), String>> {
+        self.icons.news().map(|n| self.heard(n, |s, on| s.hide_desktop_icons = on))
     }
 
     /// What has happened since the last time. `None`: nothing. An answer that took long comes as an event.
@@ -127,13 +165,19 @@ impl Takeover {
             // The new taskbar would lie above the old ones.
             self.covers.clear();
         }
-        let kept = news.remember.map_or(Ok(()), |on| self.remember(on));
-        Some(news.problem.map_or(kept, Err))
+        Some(self.heard(news, |s, on| s.hide_taskbar = on))
     }
 
-    fn remember(&self, hide_taskbar: bool) -> Result<(), String> {
-        // A file that cannot be read is written anew: what it said about the taskbar must not stay.
-        Settings { hide_taskbar, ..self.settings().unwrap_or_default() }.write(&self.folder)
+    /// Keep what was decided, and say what went wrong.
+    fn heard(&self, news: News, set: impl FnOnce(&mut Settings, bool)) -> Result<(), String> {
+        let keep = |on| {
+            // A file that cannot be read is written anew: what it said about this must not stay.
+            let mut s = self.settings().unwrap_or_default();
+            set(&mut s, on);
+            s.write(&self.folder)
+        };
+        let kept = news.remember.map_or(Ok(()), keep);
+        news.problem.map_or(kept, Err)
     }
     /// The settings of the program, as they are in the file now.
     pub fn settings(&self) -> Result<Settings, String> {
@@ -213,6 +257,13 @@ impl Takeover {
             window::show(w, !full_screen.contains(screen));
             window::lift(w, Layer::Top);
         }
+    }
+}
+
+impl Drop for Takeover {
+    /// Both are given back at the same time. Then each is waited for, when it is dropped.
+    fn drop(&mut self) {
+        self.icons.end();
     }
 }
 
