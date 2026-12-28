@@ -1,6 +1,6 @@
 # Signing Reshell with SignPath
 
-A short guide for Jeremy. The repository, its licence and its README are there since 27/12/2026. There is no account at SignPath and no release yet.
+A short guide for Jeremy. The repository, its licence and its README are there since 27/12/2026. There is no account at SignPath yet.
 Read on 27/12/2026 from [the conditions](https://signpath.org/terms) and
 [the page about GitHub](https://docs.signpath.io/trusted-build-systems/github). SignPath calls its conditions a draft, so
 look at them again before you begin.
@@ -20,11 +20,11 @@ open source programs for free. Three things to know first:
 |---|---|
 | A public repository, with everything needed to build it | Done: https://github.com/Jeremy8776/reshell |
 | An open source licence approved by the OSI, for all parts, and no second commercial licence | Done: MIT or Apache-2.0 |
-| Already released, in the form that will be signed | Missing. An unsigned release comes first |
+| Already released, in the form that will be signed | Prepared: version 0.1.0, unsigned. It counts once it is published |
 | A page that says what the program does | Done: the README |
 | A page called "Code signing policy" | Missing. See below |
 | Sign-in with a second factor, on GitHub and SignPath | You |
-| Built by GitHub's own machines, from the source in the repository | Missing. See below |
+| Built by GitHub's own machines, from the source in the repository | Done: `.github/workflows/release.yml` |
 | Product name and version written in the program file, the same in every build | Done, in `crates/reshell/build.rs` |
 | Warns before it changes the system, and can be removed | Hiding the taskbar asks first and is undone at the end. An installer, if there is one, needs a way to uninstall |
 | Says what data it sends | It sends none. The policy has to say so |
@@ -51,8 +51,7 @@ for a version cannot be taken back for it.
 ## What we would add to the build
 
 - The publisher inside `reshell.exe`. The icon, product name and version are there.
-- A workflow on GitHub that builds the release, uploads it, has it signed and attaches it to the release. The part for
-  SignPath looks like this, where the words in capitals come from your SignPath page:
+- The step for SignPath in `.github/workflows/release.yml`, which builds, tests and packs the release already. It looks like this, where the words in capitals come from your SignPath page:
 
 ```yaml
 - id: upload

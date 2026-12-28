@@ -97,6 +97,10 @@ use windows::core::BOOL;
 /// Shown when no skin that is on can be used from the start.
 const BUILT_IN: &str = include_str!("../../../skins/starter/skin.toml");
 
+/// Explorer starts a program out of a ZIP file, but takes nothing along that lies beside it.
+const NO_SKINS: &str = "Reshell does not find its folder \"skins\", which has to lie beside reshell.exe.\n\nIf you opened \
+                        Reshell inside the ZIP file, extract all of it first. Then start reshell.exe from there.";
+
 fn main() -> ExitCode {
     only_windows_dlls();
     // Before the current folder changes.
@@ -122,7 +126,15 @@ fn main() -> ExitCode {
             Ok(())
         }),
         Ok(Todo::SignIn) => sign_in(),
-        Ok(Todo::Show { skins, panel }) => which(&skins).and_then(|f| show(f, !skins.is_empty(), panel)),
+        Ok(Todo::Show { skins, panel }) => {
+            let panel = panel || skins.is_empty() && first_start();
+            let done = which(&skins).and_then(|f| show(f, !skins.is_empty(), panel));
+            done.inspect_err(|e| {
+                if unheard() {
+                    menu::tell(HWND::default(), e)
+                }
+            })
+        }
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
     };
     match done {
@@ -173,7 +185,10 @@ fn which(named: &[String]) -> Result<Vec<PathBuf>, String> {
         all = last.unwrap_or_default();
         all.retain(|f| f.is_file());
         if all.is_empty() && !off {
-            all.push(args::find("starter")?);
+            all.push(
+                args::find("starter")
+                    .map_err(|e| if args::places().is_empty() { NO_SKINS.into() } else { e })?,
+            );
         }
     }
     let mut been = vec![];
@@ -187,6 +202,21 @@ fn which(named: &[String]) -> Result<Vec<PathBuf>, String> {
         return Err(skins::too_many());
     }
     Ok(all)
+}
+
+/// Nobody has switched a skin on or off yet, so nobody may know that there is a control panel.
+fn first_start() -> bool {
+    settings::Settings::read(&home::folder()).is_ok_and(|s| s.skins.is_none())
+}
+
+/// Nobody can read our text: started with a double click there is no terminal, or one that Windows has opened for us
+/// alone and closes with us. Not when the text goes into a file or to another program.
+fn unheard() -> bool {
+    let Some(to) = unsafe { GetStdHandle(STD_ERROR_HANDLE) }.ok().filter(|h| !h.is_invalid()) else {
+        return true;
+    };
+    let mut mode = CONSOLE_MODE::default();
+    unsafe { GetConsoleMode(to, &mut mode).is_ok() && GetConsoleProcessList(&mut [0; 2]) == 1 }
 }
 
 /// `named`: the skins were asked for by name. `panel`: open the control panel.

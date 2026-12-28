@@ -12,13 +12,28 @@ once. Reshell can also hide the Windows taskbar and take its place, and it alway
 <p align="center"><sub>Four of the skins that come with it. Reshell painted every frame with its own springs. The programs and the mouse are made up.</sub></p>
 
 > [!NOTE]
-> **Early version.** It has been used on one Windows 11 computer with three screens. There is no download yet, so you build it yourself.
+> **Early version.** It has been used on one Windows 11 computer with three screens. It is not signed yet, so Windows may warn about it.
 > Hiding the taskbar is off until you switch it on. See [what is tested](START%20HERE.md#not-tested-yet) and
 > [known limits](START%20HERE.md#known-limits).
 
 ## Start
 
-You need Windows 11, [Rust](https://rustup.rs) and Microsoft's C++ build tools:
+You need Windows 11.
+
+1. Download the ZIP file from the [newest release](https://github.com/Jeremy8776/reshell/releases/latest).
+2. Extract all of it to a folder that may stay, for example in your user folder.
+3. Double-click `reshell.exe`.
+
+The control panel opens. Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
+side. Later you find the control panel behind Reshell's icon beside the clock.
+
+To quit, use the control panel or right-click that icon. To update, quit and extract the new ZIP file to the same place. That replaces the
+skins that come with Reshell, but not your own copies.
+
+<details>
+<summary><b>Build it yourself</b></summary>
+
+You need [Rust](https://rustup.rs) and Microsoft's C++ build tools:
 
 ```powershell
 winget install Rustlang.Rustup
@@ -36,10 +51,7 @@ cd reshell
 cargo run -p reshell -- --panel
 ```
 
-The control panel opens. Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
-side. Later you find the control panel behind Reshell's icon beside the clock.
-
-To quit, use the control panel or right-click that icon.
+</details>
 
 ## The skins
 

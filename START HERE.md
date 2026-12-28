@@ -16,11 +16,11 @@ hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [rec
 
 ## Run it
 
-In this folder:
+From a [release](https://github.com/Jeremy8776/reshell/releases): extract the whole ZIP file and double-click `reshell.exe`. Or in this folder:
 
     cargo run -p reshell
 
-Then click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
+As long as nobody has switched a skin on or off, a start by hand opens the control panel by itself. Otherwise click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
@@ -122,6 +122,7 @@ or names of yours, so you can hand it on.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
+- [Making a release](docs/RELEASING.md): the steps, and what the ZIP file holds.
 - [Signing](docs/SIGNING.md): how Reshell can get a free signature, and what you would have to do. Nothing is done yet.
 - [Vendored code](vendor/README.md): what came from Smooth, and its licence.
 
@@ -288,6 +289,9 @@ A latitude that does not exist, such as 95, is accepted. The page then says that
 Once, the panels of the test copy were gone in the middle of a try. It did not happen again, and its cause is not known.
 The `controls` skin, by a script on 28/12/2026 on a separate copy, without the mouse: the panel opens and shows the real output for sound, the network, the volume, the brightness, the power mode, and
 all three screens with their names, sizes and rates, one of them upright. Not tried: its sliders, switches and links with the mouse, a change of the output or of the screens while it is open, and a computer with a battery.
+The ZIP file of a release, by a script on 28/12/2026, extracted to another folder and started as with a double click, on a separate copy: the control panel opens. `reshell.exe` alone, as Explorer starts it
+out of the ZIP file, says in a message that all of it has to be extracted (it ended without a word at first, which is mended). `restore-taskbar.cmd` with the mark that Windows gives to downloaded files, with a
+harmless script in place of the real one: Windows refused it at first, which is mended. Not tried: the warning of SmartScreen, and a PC on which nothing of ours was built.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
