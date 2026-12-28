@@ -7,7 +7,8 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/skin`: the panel format (step 3): validation, states, actions, layout and movement. No Windows code.
 - Text sizes come in through a trait, so tests need no window.
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
-- `crates/sources`: performance counters and what is playing, for the data sources. It knows nothing about skins.
+- `crates/sources`: performance counters, what is playing, folders, notifications and the web, for the data sources. Nothing else goes online. It knows nothing about skins.
+- `crates/address`: web addresses: which ones a skin may name, and which numbers may be behind a name. `skin` checks with it and `sources` asks with it, so both have the same rules. No Windows code.
 - `crates/files`: changes files through Windows, and takes that back. It knows nothing about skins or permissions. See [Files and menus](FILES.md).
 - `crates/taskbar`: hiding the taskbar and the icons on the desktop, giving them back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
@@ -69,7 +70,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 
 ## Reshell's own files
 
-`settings.toml`, `permissions.toml`, `places.toml`, `recent.txt` and `pinned.txt`, all in one folder (`store.rs` writes them).
+`settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt` and `pinned.txt`, all in one folder (`store.rs` writes them).
 
 - **One mistake takes nothing else with it.** A wrong or unknown setting has its default, the others count. The person is told
   the line at the start. So a file of a newer Reshell also works in an older one. The same holds for each answer about a skin (one that
@@ -363,7 +364,7 @@ about 1 second.
 
 ## Data sources
 
-The design is in `SOURCES.md`. Steps 1 and 2 are built: counters, what is playing, and the names in a folder. Notifications came after them.
+The design is in `SOURCES.md`. Steps 1 to 3 are built: counters, what is playing, the names in a folder, and the web. Notifications came in between.
 
 - Each kind has a thread of its own, which starts with the first source and sleeps while nobody shows one. Skins with the same counter and the
   same `join` share one reading, as often as the one that wants it most often.
@@ -423,6 +424,25 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
 - So nothing is left running, open or closed. Only a large folder that changes all the time costs something, and for as long as it does.
 - The memory of a large folder is that of the 300 files that the skin shows at most. A smaller `most` needs less.
 - One reading of 100,000 entries took 0.06 seconds.
+
+### The web
+
+- **WinHTTP, one request at a time and no session kept.** Cookies, redirects and signing in are switched off in it, and there is no client certificate. Reshell follows
+  a redirect itself, five at most, so it can look at each host. Headers go to the host that they were written for and to no other, also when the way leads back.
+- **Where a name leads is looked at twice**: before anything connects, and again when Windows does, because the answer of a name server can change in between.
+  In that second case the other side may notice that somebody knocked. It gets no request.
+- WinHTTP runs with callbacks, because only then can a request be ended at any moment. So 10 seconds are 10 seconds, also with a server that sends one letter now and then.
+- The answer is measured before it is read: 1 MB, 64 things inside each other, 200,000 values. `Windows.Data.Json` reads it, and only what `pick` and `row` name is kept.
+- **The time of the last question outlives the panel.** Opening and closing a panel ten times is one question for each `every`.
+- After a failure: one minute, then twice as long up to an hour, or as long as the server says, a day at most.
+- A page is known by everything that is asked: address, headers and paths. So two skins with the same source share one, and a new answer of the person is another page
+  whose old values are forgotten at once.
+- **A secret is encrypted by Windows for the account** (DPAPI), together with the skin file, the question and the host. If the skin names another host in `to`, or somebody moves the
+  line in `answers.toml`, it does not open. It is pasted in the control panel, never typed where a field would show it.
+- A copy of a skin gets the answers but not the secrets.
+- A page and what is asked have no way of being printed that shows more than the host. Messages about them name the host only.
+- Pictures are only read when they begin like a PNG, JPEG, GIF, BMP or WebP. Windows can have readers for other kinds from anybody. More than 64 million pixels are refused.
+- `ask.` works in text and conditions. Scripts do not see it: the skin can show an answer, and no script has needed one yet.
 
 ### Notifications
 
@@ -540,6 +560,7 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 
 ## A picture of a skin
 
+- What web sources say comes from `sample.json` beside the skin, in the shape that the server sends. It goes through the same reading as a real answer, so a picture also shows whether the paths are right.
 - `--render` paints a skin into a .png file without a window. The compositor's own result cannot be read back without one, so
   `flat.rs` lays the same pieces with Direct2D: the same text, symbols and places, at rest.
 - The wallpaper, the windows, the programs, the time and the readings are made up. So nobody's titles get into a picture,
@@ -577,6 +598,10 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 
 - A colour that a skin writes out in place of a name does not follow a theme. Of ours that is the violet at the top of `bubble`, the folded
   papers of `stack`, and the thin outline of a few buttons.
+
+- **No proxy.** When Windows is told to use one, web sources on the internet have `failed`. Behind a proxy Reshell could not see where a name leads.
+- An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
+- What was filled in stays in `answers.toml` when a skin is deleted.
 
 - A few programs, such as EarTrumpet, do not say again how they want their clicks. Their icon beside the clock is shown and
   does nothing.

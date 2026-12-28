@@ -22,7 +22,7 @@ In this folder:
 
 Then click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
-together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
+together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
 the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
@@ -56,6 +56,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field |
 | `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
 | `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel |
+| `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
 | `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Desktop icons" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
@@ -98,7 +99,7 @@ quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "
 and shuts down, and Reshell asks before each of them.
 
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
-in `permissions.toml` beside it. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
+in `permissions.toml` beside it. What you filled in for them is in `answers.toml`, keys encrypted for your Windows account. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
 left out, and your version is kept as `settings.toml.broken` when Reshell writes the file again.
 
 If Reshell ever ends by itself, look for `crash.txt` in the same folder. It says where it went wrong, and holds no titles, texts
@@ -109,7 +110,7 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, notifications and the web are built. Your own programs are a design so far.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.

@@ -1,10 +1,9 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Steps 1 and 2 are built: `counter`, `media` and `folder`. So are `notifications`, which this design had left out.** The web, `ask` and helpers are still a design. His three
+**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, which this design had left out.** Helpers are still a design. His three
 decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
 
-Left for step 3, because nothing before it needs them: `pick`, `rows`, `row`, a folder that the person chooses with `"{ask.place}"`, and answers of your own for `--render` from
-`sample.json`. Until then `--render` has built-in answers, the same for every skin.
+What step 3 decided beyond this design is in the [decisions](DECISIONS.md#the-web).
 
 Today a skin can only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
 anything: the weather, the song that is playing, the load of the graphics card, a folder, or what a program of your own says.
@@ -129,7 +128,7 @@ label = "{item.name}"
 on.click = "open item"
 ```
 
-- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or, from step 3 on, `"{ask.place}"`.
+- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or `"{ask.place}"`.
 - An entry has `name`, `kind` ("folder", "file" or "link"), `ending`, `size` and `changed`. A skin sees names, never paths, as with programs.
 - `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out.
 - `"open item"` opens it as Explorer would, with all of Windows' own warnings. Only in `on.click`.
@@ -285,7 +284,7 @@ skin shows, as any web page does.
 1. **Built.** The name, the states and the text codes, with **counter** and **media**. No new question to the person except for the media buttons.
    Skin: a player with the graphics card's load beside it.
 2. **Built.** **Folder.** Skins: `files`, the files of the desktop, and `stack`, which opens from a dock.
-3. **`ask` and web**, with `pick`, `rows` and `sample.json`. Skin: the weather.
+3. **Built.** **`ask` and web**, with `pick`, `rows` and `sample.json`. Skin: `weather`.
 4. **Helper.** Skin: temperatures.
 
 Signing should come before step 4 reaches other people: an unsigned program that starts hidden programs looks bad to virus scanners.
@@ -305,7 +304,7 @@ RSS and calendar files, sending data (POST), orders to a helper, and reading wha
 
 ## Decided by Jeremy on 27/12/2026
 
-1. **Reshell may go online, only to addresses that the person allowed.** When step 3 is built, the README changes from "no code that goes online" to
-   "only to addresses you allow". Until then its promise holds.
+1. **Reshell may go online, only to addresses that the person allowed.** Step 3 is built, so the README changed from "no code that goes online" to
+   "only to addresses you allow".
 2. **Skins never bring a program along.** Rainmeter lets them, which is easier for people who install a skin, and less safe.
 3. **Showing what is playing needs no question**, as with window titles, since nothing can get out.

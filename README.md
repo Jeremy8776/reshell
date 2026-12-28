@@ -69,7 +69,7 @@ To quit, use the control panel or right-click that icon.
 
 There are also `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
 `desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification or the volume,
-`calendar` with the month on the desktop,
+`calendar` with the month on the desktop, `weather` with the days to come,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
 
@@ -148,7 +148,7 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
 | **Alt+Tab** | Off until you choose it. Its hook holds back Tab and Esc while Alt is down, and only when Reshell has just said that it will act on them. When Reshell quits, hangs or crashes, Windows' own is back |
-| **Your data** | There is no telemetry, and Reshell has no code that goes online |
+| **Your data** | There is no telemetry. Reshell goes online only to addresses you allow, for a skin that shows something from there. Nothing that a skin sees on your computer can go along, only what you fill in for it. Until you allow one, nothing goes out at all |
 
 Reshell is not signed yet, so Windows or a virus scanner may warn about it.
 
@@ -173,7 +173,8 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 |---|---|
 | `crates/skin` | The format: checking, states, layout and movement. No Windows code |
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
-| `crates/sources` | Reads counters, what is playing and the names in folders, for the data sources of skins |
+| `crates/sources` | Reads counters, what is playing, the names in folders and JSON from the web, for the data sources of skins |
+| `crates/address` | Which web addresses a skin may name, and what may be behind them |
 | `crates/files` | Renames, moves and copies files, puts them into the Recycle Bin, and takes that back |
 | `crates/taskbar` | Hides the taskbar and the icons on the desktop, gives them back, and keeps room for bars |
 | `crates/tray` | Finds the icons beside the clock and passes clicks on |
