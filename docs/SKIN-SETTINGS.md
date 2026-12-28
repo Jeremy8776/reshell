@@ -467,6 +467,7 @@ An action is one of these. A list of them is done one after the other.
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
+| `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"dismiss item"` | Dismisses the notification of this list entry. Only in `on.click` and `on.right_click`. |

@@ -1,7 +1,7 @@
 # Files and menus: a design
 
-Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Not agreed with Jeremy yet, and
-nothing of it is built. What skins can do with folders today is in [data sources](SOURCES.md#folder).
+Step 7 of the [brief](../BRIEF.md): our own file manager, and the menus in it and on the desktop. Written on 28/12/2026. Not agreed with Jeremy yet.
+Only the first stage is built, which changes nothing. What skins can do with folders today is in [data sources](SOURCES.md#folder).
 
 ## The idea in five lines
 
@@ -17,7 +17,7 @@ nothing of it is built. What skins can do with folders today is in [data sources
 |---|---|
 | A folder as a list, sorted and filtered, with icons, up to 2,000 entries | More than one entry chosen at a time |
 | Going into a folder and back out, never above the allowed one | A menu for the entry that was clicked |
-| Opening a file as Explorer does | Showing it in Explorer, copying, renaming, moving, deleting |
+| Opening a file as Explorer does, and showing it there | Copying, renaming, moving, deleting |
 | The `files` and `stack` skins | A skin with two folders side by side, and dragging between them |
 
 ## Stages
@@ -25,6 +25,8 @@ nothing of it is built. What skins can do with folders today is in [data sources
 Each can be used by itself. The first two change nothing on the disk.
 
 1. **Show in Explorer.** An order `"reveal item"`: Explorer opens the folder with that file marked. It needs no other permission than `"open item"` does.
+   **Built** on 28/12/2026: a right click in the `files` and `stack` skins. Tried with the real mouse on a folder made for the test: a file with a comma and an umlaut in its name, a folder, and
+   a file one folder deeper. Explorer is in front with it marked within 0.2 s.
 2. **A menu for an entry.** A panel that opens at the mouse and knows which entry it is for, so `item` works in it as in the list. With it come `"copy item"`,
    which puts the file on the clipboard as Explorer does, and choosing several entries with Ctrl and Shift. The `files` skin gets such a menu.
 3. **Changes, with undo.** Rename, move to the Recycle Bin, new folder, paste. A permission of its own, `change = ["Desktop"]`, asked for each folder. Orders work only

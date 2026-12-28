@@ -97,9 +97,9 @@ impl Permits {
     }
 }
 
-/// Opens a file as Explorer would, with all of Windows' own questions and warnings. `find` gives its path, on the same
+/// Opens a file as Explorer would, with all of Windows' own questions and warnings, or only shows it there. `find` gives its path, on the same
 /// thread, because the folder may be on a disk that sleeps.
-pub fn open_file(find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static) {
+pub fn open_file(reveal: bool, find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static) {
     let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         // It went away after the click. The panel shows that by itself.
@@ -108,6 +108,10 @@ pub fn open_file(find: impl FnOnce() -> Result<PathBuf, String> + Send + 'static
         let item = ILCreateFromPathW(&HSTRING::from(path.as_path()));
         if item.is_null() {
             return;
+        }
+        if reveal {
+            let _ = SHOpenFolderAndSelectItems(item, None, 0);
+            return ILFree(Some(item));
         }
         let folder = HSTRING::from(path.parent().unwrap_or(&path));
         let mut i = SHELLEXECUTEINFOW {

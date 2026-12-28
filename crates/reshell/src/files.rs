@@ -145,8 +145,8 @@ impl App {
         }
     }
 
-    /// Open a file that was clicked, if the person allows the skin to.
-    pub fn open_file(&mut self, feed: &str, place: Vec<String>, file: String) {
+    /// Open a file that was clicked, or show it in Explorer, if the person allows the skin to.
+    pub fn open_file(&mut self, feed: &str, place: Vec<String>, file: String, reveal: bool) {
         let skin = self.desk.live.skin();
         let Some(Origin::Folder { folder, .. }) = skin.feed(feed).map(|f| &f.from) else { return };
         let root = folder.clone();
@@ -159,7 +159,7 @@ impl App {
         }
         self.expect_window();
         if self.desk.permits.not_too_often() {
-            permit::open_file(move || path_of(&root, &place, &file));
+            permit::open_file(reveal, move || path_of(&root, &place, &file));
         } else {
             self.handover = None;
         }
