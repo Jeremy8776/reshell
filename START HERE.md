@@ -4,7 +4,7 @@ A whole desktop for Windows 11 that you can shape in any way. Working name.
 
 Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the panel engine, and what you need to use it
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
-at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling and Alt+Tab so far.
+at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling, Alt+Tab and windows that glide.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from shortcuts, the Windows key and Alt+Tab
 if you choose so, and does not start with Windows.
@@ -100,7 +100,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder and notifications are built. Weather and your own programs are a design so far.
-- [Windows](docs/WINDOWS.md): the overview, tiling with gaps and Alt+Tab are built.
+- [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.
 - [Decisions](docs/DECISIONS.md): technical choices, measurements and known limits.
@@ -131,6 +131,7 @@ And quick ones, with any setting:
   By a script it was tried on windows made for the test, also with a list that scrolls and while the panel moves, see [Windows](docs/WINDOWS.md).
 - **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
   expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **Windows that glide** (new on 28/12/2026) with your own programs. Take the `#` away before `move` in `skins/tiles/skin.toml` and save.
 - **Alt+Tab** with your own programs, in a game, and after the lock screen. By a script it was tried on windows made for the test, see [Windows](docs/WINDOWS.md).
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
@@ -228,4 +229,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 6 in `BRIEF.md`: windows that glide to their place. A trial went well, nothing is built, see [Windows](docs/WINDOWS.md).
+Step 7 in `BRIEF.md`: files and menus. All of step 6 is built, see [Windows](docs/WINDOWS.md).

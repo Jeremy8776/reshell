@@ -805,6 +805,7 @@ several places covers all of them, and they have to make one box. A point is an 
 | `gap` | Space between two windows. | 8 |
 | `margin` | Space to the edges of the screen and to bars that keep room for themselves. | 8 |
 | `hold` | "shift", "ctrl" or "none". With zones: the key to hold to drop a window into one. With "none" they take every window that you drag. With a layout: the key to leave a window out. | "shift" |
+| `move` | How windows glide to their places: a name from `[springs]`, or a spring such as `{ speed = 18, damping = 1 }`. Longer than 1.5 seconds it never takes. When Windows is set to show no animations, windows are there at once. | "none" |
 | `color`, `radius` | How the places look while you drag a window. | "#7aa2f7", 8 |
 
 - **Reshell asks you once** before the skin may move windows. Until then, and after a No, nothing moves.

@@ -8,6 +8,7 @@
 //!   Unless the person has moved it since.
 mod book;
 mod drag;
+mod glide;
 mod mover;
 mod shown;
 
@@ -19,7 +20,7 @@ use crate::open_windows::Known;
 use crate::screens::Screen;
 use book::{Book, Held, Open};
 use mover::Home;
-use reshell_skin::{Arrangement, Rect};
+use reshell_skin::{Arrangement, Rect, Spring};
 use std::collections::HashMap;
 use windows::Win32::Foundation::RECT;
 
@@ -40,11 +41,25 @@ struct Plan {
     how: Arrangement,
 }
 
+/// A window has to go to a place.
+struct Order {
+    id: isize,
+    /// The lasting name of the screen.
+    screen: u64,
+    zone: Option<String>,
+    to: RECT,
+    /// Where it was, if somebody has looked already.
+    home: Option<Home>,
+    /// How it glides there.
+    moves: Option<Spring>,
+}
+
 #[derive(Default)]
 pub struct Tiling {
     plans: Vec<Plan>,
     book: Book,
     drag: Option<drag::Drag>,
+    glides: glide::Glides,
     /// Where the windows were when we last looked.
     last: HashMap<isize, Home>,
     /// Windows, screens or plans are different, so some window may belong somewhere else.
@@ -124,6 +139,7 @@ impl App {
         t.book.held.retain(|id, h| {
             let stays = on(&t.plans, h.screen).is_some_and(|p| p.takes_over(h, on(&old, h.screen).as_ref()));
             if !stays {
+                t.glides.stop(*id);
                 give_back(*id, h);
             }
             stays
@@ -142,7 +158,11 @@ impl App {
     /// The windows go back to where they were, because Reshell quits.
     pub fn put_windows_back(&mut self) {
         self.tiling.plans.clear();
-        self.tiling.book.held.drain().for_each(|(id, h)| give_back(id, &h));
+        let t = &mut self.tiling;
+        for (id, h) in t.book.held.drain() {
+            t.glides.stop(id);
+            give_back(id, &h);
+        }
     }
 
     fn open_now(&self) -> Vec<Open> {
@@ -166,7 +186,7 @@ impl App {
         let screens = &self.screens;
         let t = &mut self.tiling;
         t.book.meet(&all, mover::exists);
-        let mut todo: Vec<(isize, u64, Option<String>, RECT)> = vec![];
+        let mut todo: Vec<Order> = vec![];
         let mut wanted = vec![];
         for p in &t.plans {
             let mut its: Vec<(isize, Option<String>, RECT)> = vec![];
@@ -190,7 +210,9 @@ impl App {
             // One that is new or gone changes the places of others. Then all of them are looked at.
             let to = |id: &isize| t.book.held.get(id).and_then(|h| h.to);
             if its.iter().any(|(id, _, r)| to(id) != Some(*r)) {
-                todo.extend(its.into_iter().map(|(id, zone, r)| (id, p.screen.name, zone, r)));
+                let screen = p.screen.name;
+                let order = |(id, zone, to)| Order { id, screen, zone, to, home: None, moves: p.how.moves };
+                todo.extend(its.into_iter().map(order));
             }
         }
         // Whoever was carried off to a screen that nobody arranges stays there for good. One that is minimised, maximised or on
@@ -199,19 +221,23 @@ impl App {
             let Some(w) = all.iter().find(|w| w.id == *id && !w.down) else { return true };
             wanted.contains(id) || screens.iter().any(|s| s.id == w.screen && s.name == h.screen)
         });
-        for (id, screen, zone, to) in todo {
-            self.place_window(id, screen, zone, to, None);
-        }
+        todo.into_iter().for_each(|o| self.place_window(o));
     }
 
-    /// `home`: where it was, if somebody has looked already.
-    fn place_window(&mut self, id: isize, screen: u64, zone: Option<String>, to: RECT, home: Option<Home>) {
-        let book = &mut self.tiling.book;
+    fn place_window(&mut self, order: Order) {
+        let Order { id, screen, zone, to, home, moves } = order;
+        // The person may want no movements in Windows.
+        let moves = moves.filter(|_| self.effects.animation);
+        let Tiling { book, glides, .. } = &mut self.tiling;
         let first = book.held.get(&id).map(|h| h.home).or_else(|| book.home(id, mover::seen(id)));
         let home = first.or(home).unwrap_or_else(|| mover::home(id));
-        let there = mover::same(mover::seen(id), mover::aim(id, to));
+        let there = !glides.has(id) && mover::same(mover::seen(id), mover::aim(id, to));
         let rests = there.then(|| mover::seen(id));
-        if !there && !mover::put(id, to) {
+        let bring = || match moves {
+            Some(spring) => mover::bring(id, to, glides, spring),
+            None => mover::put(id, to),
+        };
+        if !there && !bring() {
             // Its program runs as administrator. The others share the room without it.
             book.stays.insert(id);
             book.held.remove(&id);
@@ -228,8 +254,14 @@ impl App {
     pub fn settle_windows(&mut self) {
         self.stop(SETTLE);
         let mut again = false;
+        let held = self.tiling.drag.as_ref().map(|d| d.id);
         for (id, h) in &mut self.tiling.book.held {
             let Some(to) = h.to.filter(|_| h.rests.is_none()) else { continue };
+            // On its way, or in the hand of the person.
+            if self.tiling.glides.has(*id) || held == Some(*id) {
+                again = true;
+                continue;
+            }
             if mover::minimised(*id) || apps::maximised(*id) {
                 // Again when it is back.
                 h.to = None;

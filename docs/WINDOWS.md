@@ -8,7 +8,7 @@ Built in this order. Each stage is of use without the next one.
 | 1 | **Overview.** Skins show live pictures of the open windows, those used last first. A click brings one to the front | Built |
 | 2 | **Tiling and gaps.** Zones to drop windows into, and layouts that arrange them by themselves | Built |
 | 3 | **Alt+Tab** of our own, as a switch in Reshell's settings | Built |
-| 4 | **Windows that glide** to their place | Trial went well, not built |
+| 4 | **Windows that glide** to their place | Built |
 
 ## 1. Overview
 
@@ -135,15 +135,32 @@ when asked: `$env:RESHELL_KEY_TEST=1; cargo test -p reshell-winkey --test tab`.
 
 ## 4. Windows that glide
 
-Not built. A trial on 28/12/2026 moved and resized two windows along a spring, one step for each frame of the screen, with `SetWindowPos` that does not wait
-for the other program. 425 to 427 frames each, 6.0 ms apart:
+Off by default. A skin that arranges windows says how they glide, with `move` in its `[windows.name]`, as for its own parts:
 
-| Window | Late frames | Behind where it should be | The call took, at most | Work for its program |
-|---|---|---|---|---|
-| Plain, moved | 0 | 0 px | 1.2 ms | 201 Mcycles |
-| Plain, resized | 1 | 0 px | 1.2 ms | 449 Mcycles |
-| Edge, moved | 0 | 0 px | 1.4 ms | 436 Mcycles |
-| Edge, resized | 0 | 0 px | 1.2 ms | 1105 Mcycles |
+```toml
+[windows.main]
+layout = "main"
+move = { speed = 18, damping = 1 }
+```
 
-So it is worth building, off by default. What the trial does not show: whether the content of a window keeps up while its size changes, because only the
-place of the frame was measured. Nor several windows at once, or a slow program. So the first version should move windows and give them their new size in one step.
+When Windows is set to show no animations, windows are there at once, whatever the skin says. The rules are in `crates/reshell/src/tiling/glide.rs`:
+
+- A thread moves the windows, one step for each frame of the screen, without waiting for the other program. It is there only while something moves,
+  so at rest it costs nothing.
+- A window gets its new size with the first step and then only moves, because many programs are slow to paint themselves in another size.
+- Whoever takes hold of a window on its way has it. It stays in the hand, and where it is let go.
+- One that is minimised or maximised on its way stays so. It gets its place when it is back.
+- When Reshell quits, or the skin is switched off, windows on their way go straight back to where they were.
+- One that is maximised, that hangs, or that goes to another screen does not glide. It is there at once.
+- No movement takes longer than 1.5 seconds.
+
+**Trial** on 28/12/2026, before it was built: a plain window and one of Edge, moved and resized along a spring for 2.5 seconds. About 425 frames each, 1 late frame in all four, never
+behind its place, and each call took 1.4 ms at most.
+
+**Tried** on the same day with real keys and the mouse, on windows made for the test: a window arrives after about half a second in 57 steps, with one size on the way. All of the tries of
+section 2 pass with gliding on, and so do taking hold of a window on its way, minimising it, and quitting.
+
+**Known limits**
+
+- When Reshell is ended by force, a window on its way stays where it is at that moment.
+- Not tried: many windows at once, programs that are slow to paint, and Jeremy's own programs.

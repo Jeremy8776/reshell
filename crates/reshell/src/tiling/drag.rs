@@ -4,7 +4,7 @@
 use super::book::{self, Open};
 use super::mover::{self, Home};
 use super::shown::Places;
-use super::{DRAG, Plan};
+use super::{DRAG, Order, Plan};
 use crate::app::App;
 use crate::hand;
 use reshell_skin::Hold;
@@ -16,7 +16,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 const LOOK_MS: u32 = 15;
 
 pub struct Drag {
-    id: isize,
+    pub id: isize,
     /// What could be seen of it before.
     before: RECT,
     home: Home,
@@ -62,6 +62,8 @@ impl App {
         if self.tiling.plans.is_empty() || !known || !mover::movable(id) {
             return;
         }
+        // From now on it is in the hand of the person.
+        self.tiling.glides.stop(id);
         let last = self.tiling.last.get(&id).copied();
         let (before, home) = (mover::seen(id), Home::before_drag(last, mover::home(id)));
         self.tiling.drag =
@@ -152,7 +154,8 @@ impl App {
             (h.screen, h.zone, h.to, h.rests) = (name, None, None, None);
         } else {
             let zone = p.how.zone_name(place).map(String::from);
-            self.place_window(id, name, zone, p.real(p.places(0)[place]), Some(d.home));
+            let (to, moves) = (p.real(p.places(0)[place]), p.how.moves);
+            self.place_window(Order { id, screen: name, zone, to, home: Some(d.home), moves });
         }
     }
 }

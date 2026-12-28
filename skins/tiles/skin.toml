@@ -17,6 +17,7 @@ screens = "primary"                         # "all" does the same on every scree
 layout = "main"                             # or "columns", "rows", "grid"
 share = 0.6                                 # how much of the screen the large one gets
 most = 4                                    # places. More windows than that lie on each other in the last one
+# move = { speed = 18, damping = 1 }        # windows glide to their places
 gap = 10
 margin = 10
 color = "accent"

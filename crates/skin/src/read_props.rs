@@ -68,7 +68,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     let letters = is(&[Text, Field]) || holder;
 
     p.opacity = num(s, "opacity", 0.0, 1.0);
-    p.movement = movement(s, names);
+    p.movement = movement(s, &names.springs);
     p.radius = num(s, "radius", 0.0, 4000.0);
     p.background = paints(s, "background");
     p.border = paint(s, "border");
@@ -287,7 +287,7 @@ pub fn spring(s: &Section) -> Spring {
     Spring::new(s.number("speed", 1.0..=200.0).unwrap_or(18.0), s.number("damping", 0.1..=4.0).unwrap_or(1.0))
 }
 
-fn movement(s: &Section, names: &Names) -> Option<Move> {
+pub fn movement(s: &Section, springs: &BTreeMap<&str, Spring>) -> Option<Move> {
     const KEY: &str = "move";
     let v = s.get(KEY)?;
     if let DeValue::Table(t) = v.get_ref() {
@@ -300,9 +300,9 @@ fn movement(s: &Section, names: &Names) -> Option<Move> {
     if name == "none" {
         return Some(Move(None));
     }
-    let found = names.springs.get(name).copied();
+    let found = springs.get(name).copied();
     if found.is_none() {
-        let hint = did_you_mean(name, names.springs.keys().copied());
+        let hint = did_you_mean(name, springs.keys().copied());
         s.rd.report(at, format!("there is no \"{name}\" in [springs]{hint}"));
     }
     found.map(|f| Move(Some(f)))

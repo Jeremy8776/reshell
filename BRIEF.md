@@ -66,7 +66,7 @@ acceptance list below. **4. Control panel, quick settings, launcher, skin editor
 Next:
 
 5. **Tray and notifications.** Done: the tray icons (26/12/2026) and the notifications (27/12/2026). Daily use without the Windows taskbar is possible.
-6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview. Agreed on 27/12/2026, see `docs/WINDOWS.md`. The overview, tiling with gaps and Alt+Tab are built.
+6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview. Agreed on 27/12/2026, see `docs/WINDOWS.md`. Done: the overview, tiling with gaps, Alt+Tab and windows that glide (28/12/2026).
 7. **Files and menus.** Our own file manager and the menus in it and on the desktop.
 8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
    that changes everything at once.

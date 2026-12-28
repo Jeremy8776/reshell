@@ -2,6 +2,7 @@
 //! places them by itself. Only the arithmetic: where each place is, and which one is meant by a point. `reshell` moves
 //! the windows, and only with the permission of the person.
 use crate::skin::Screens;
+use smooth_motion::Spring;
 use smooth_shapes::{Rect, color::Color, rect};
 use std::ops::Range;
 
@@ -19,6 +20,8 @@ pub struct Arrangement {
     /// How the places look while a window is dragged.
     pub color: Color,
     pub radius: f32,
+    /// How windows glide to their places. `None`: they are there at once.
+    pub moves: Option<Spring>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -246,6 +249,7 @@ mod tests {
         Arrangement {
             name: "a".into(),
             screens: Screens::All,
+            moves: None,
             way,
             gap: 20.0,
             margin: 10.0,

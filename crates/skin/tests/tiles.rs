@@ -71,3 +71,14 @@ fn mistakes_name_their_line() {
     says("zones='a b'\nmost=3", 2, "no setting \"most\"");
     says("zones='a a a a a a a a a a a a a'", 0, "at most 12 columns");
 }
+
+#[test]
+fn windows_glide_only_when_the_skin_says_so() {
+    assert_eq!(one("layout='main'\n").moves, None);
+    assert_eq!(one("layout='main'\nmove='none'\n").moves, None);
+    let own = one("layout='main'\nmove={ speed = 20, damping = 0.5 }\n").moves;
+    assert_eq!(own, Some(Spring::new(20.0, 0.5)));
+    let src = format!("{MAY}[springs]\nsoft={{ speed = 12 }}\n[windows.a]\nlayout='main'\nmove='soft'\n");
+    assert_eq!(parse(&src).unwrap().windows[0].moves, Some(Spring::new(12.0, 1.0)));
+    says("layout='main'\nmove='sofd'\n", 2, "there is no \"sofd\"");
+}
