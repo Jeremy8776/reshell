@@ -15,6 +15,10 @@ Any one of these is enough. They are in order of convenience.
 4. **Windows Settings, Personalisation, Taskbar, Taskbar behaviours: untick "Automatically hide the
    taskbar".** This needs nothing of ours, so it works when the whole folder is gone.
 
+If Reshell starts with Windows, it hides the taskbar again after the next sign-in, unless its own setting is off. Number 2 and `--restore`
+switch that setting off. So do number 3 and 4 while Reshell runs. To keep Reshell from starting at all: Windows Settings, Apps,
+Startup, and switch it off there.
+
 ## The rule
 
 > Only put the taskbar into a state that Windows itself can undo. Everything else we do must end by itself
@@ -99,9 +103,61 @@ thread (`keeper.rs`), and the rest of Reshell never waits for it without an end:
   [decisions](DECISIONS.md#icons-beside-the-clock)). It is not one of the things above that are given back: Windows removes
   it when Reshell ends. It passes everything on, is never made without a real taskbar, and ends when the real one goes. The
   code for hiding and giving back does not take it for the taskbar.
-- No startup entry, no scheduled task. So after a restart of the PC nothing of ours runs until
-  Jeremy starts it.
+- No scheduled task and no service. A startup entry only when the person switches it on. Otherwise nothing of ours runs after a
+  restart of the PC until it is started by hand. See [below](#starting-with-windows).
 - One hook for the Windows key and one for Alt+Tab, each only while its setting is on. See below, and [WINDOWS.md](WINDOWS.md#3-alttab).
+
+## Starting with Windows
+
+Off by default, with a button in the settings of the control panel. The code is in `crates/reshell/src/startup.rs`. A skin has no such
+setting, and the order `startup` can only come from the control panel.
+
+It is one line named `Reshell` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`: the path of `reshell.exe` with `--sign-in`.
+It belongs to one person's account, needs no administrator, and Windows shows it in Settings, Apps, Startup and in Task Manager.
+
+- **The line is the setting.** `settings.toml` says nothing about it, so the two can never disagree.
+- **What the person says in Windows holds.** Windows writes that decision beside the list (`Explorer\StartupApproved\Run`). Reshell
+  reads it and never writes it. The settings then say that it is off in Windows, and their button opens that page of Windows Settings.
+- **`reshell.exe` deleted:** Windows passes over a line to a file that is gone. Nothing starts, and the taskbar is as Windows has it.
+- **`reshell.exe` moved:** the next start by hand sees that the old file is gone and writes the new path. While the old file is still there, nothing
+  changes by itself. The settings name it and offer "Start this one instead".
+- **A copy with its own `RESHELL_HOME`** neither reads nor writes the line, and has no button.
+- **Signed in before the taskbar is there:** Reshell shows its panels and waits without a message. It hides the taskbar, or repairs what a power cut
+  has left, once Explorer says that there is one. It also looks by itself after 2 seconds, in case that came before it could hear it. Its
+  icon beside the clock is tried again for a minute.
+- `--sign-in` opens no control panel, also when all skins are off, and does nothing when Reshell runs already. What keeps it from starting is
+  said in a message, because there is no terminal.
+- **No terminal window**, because `reshell.manifest` asks Windows for none unless Reshell is started from one. Windows before 11 24H2 does not know
+  that, so there a window may flash up.
+
+The rule at the top holds as before: a guard is waiting before anything is hidden, and signing out gives the taskbar back.
+
+The tests use a registry in a file of their own (`RegLoadAppKeyW`), so they never touch the real one. Programs started from the Claude
+desktop app may see a private copy of the registry. So start Reshell from Explorer to try the button, and look at the entry in Windows
+Settings or Task Manager.
+
+### Tried on 28/12/2026
+
+By a script on Jeremy's PC, on separate copies with their own `RESHELL_HOME`, started by a program that has no terminal, as Explorer has none:
+
+| Case | Result |
+|---|---|
+| A start as with a double click | No terminal |
+| `--sign-in` with two skins on | The same two skins, no terminal, no control panel, no message |
+| `--sign-in` while that copy runs | Ends in 0.02 s, nothing changes |
+| A start by hand while that copy runs | The control panel opens |
+| `--sign-in` with all skins off | Runs and shows nothing |
+| `--sign-in` when no skin can be found | A message says so, and it ends after OK |
+| The settings of a copy | "This is a copy with a settings folder of its own", and no button |
+| The list of Windows and the taskbar | The same before and after |
+
+### Not tried yet
+
+These write into the real list, or need signing out, so they wait for Jeremy's yes:
+
+- The button in the real Reshell, and `reshell` in Windows Settings, Apps, Startup.
+- Signing out and in: the same skins, without a terminal and without the control panel. The same with a hidden taskbar and the Windows key.
+- Switching it off in Windows: the control panel says so, and Reshell does not start.
 
 ## The icons on the desktop
 
@@ -117,12 +173,13 @@ when Reshell's note says that it has hidden them.
 - **The same layers as for the taskbar**: Reshell gives them back when it quits, a guard after a crash or an end by force, the next start by a note
   (`desktop-icons-are-hidden.txt`), and the person with the menu. Taskbar and icons have a guard each, and every guard looks after both notes.
 - **A thread of its own** (`crates/taskbar/src/icons/keeper.rs`). Nothing on the screen has to wait for the icons, so only quitting does, for 3 seconds at most.
+- Without a desktop, such as shortly after signing in, it waits and looks again each second, without a message. That goes for hiding them and for giving back what a power cut has left.
 - Icons that are hidden already are the person's choice: Reshell changes nothing and gives nothing back.
 - When somebody switches them on in Windows' menu, that is a decision too, and Reshell's setting goes off. Windows does not always say so, so Reshell notices it with the next change of
   settings or screens, or when the control panel opens.
 - One copy of Reshell at a time hides them (`Reshell.DesktopIcons`).
 
-Tested with a stand-in: 15 cases with real processes, in `crates/taskbar/tests/desktop_icons.rs`. Then on 28/12/2026 on Jeremy's PC with the real desktop, by a script:
+Tested with a stand-in: 16 cases with real processes, in `crates/taskbar/tests/desktop_icons.rs`. Then on 28/12/2026 on Jeremy's PC with the real desktop, by a script:
 
 | Case | Result |
 |---|---|
@@ -182,9 +239,9 @@ taskbar and the key are safe then, as above.
 
 ## Tested on 26/12/2026
 
-First with a stand-in for the taskbar: 20 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
+First with a stand-in for the taskbar: 21 cases with real processes, in `crates/taskbar/tests/recovery.rs`. They
 run with `cargo test`. Besides quitting, crashing and an end by force, they play what is harder to bring about on a real PC: Explorer hangs
-or is away, "End process tree", giving back fails, someone else switches hiding off, a second copy, and the flashing in all its states. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
+or is away, "End process tree", giving back fails, someone else switches hiding off, a second copy, a start before the taskbar is there, and the flashing in all its states. Then on Jeremy's PC with the real taskbar on three screens, Windows build 26300:
 
 | Case | Result |
 |---|---|

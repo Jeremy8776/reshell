@@ -1,6 +1,6 @@
 //! The control panel: Reshell's own window. It has a list of the skins with a switch for each, a page about the
 //! chosen one (whether it is there, its look, what it may do, its file and its mistakes), a page with Reshell's
-//! own settings (shortcut, Windows key, Alt+Tab, Windows taskbar, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
+//! own settings (shortcut, Windows key, Alt+Tab, Windows taskbar, starting with Windows, quitting), and the skin editor. The panel engine draws it from a skin that is built into the program, so
 //! there is one way of drawing. `facts.rs` says what is on the pages, `shelf.rs` finds the skins.
 //!
 //! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
@@ -25,6 +25,7 @@ use crate::edges;
 use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
+use crate::startup;
 use crate::theme;
 use crate::winkey;
 use facts::{Facts, values};
@@ -144,6 +145,7 @@ impl App {
         if self.panel.is_none() {
             return;
         }
+        self.startup = startup::state();
         let on = self.switched_on();
         let skins = shelf::list(&mut self.places, &self.desk.file, &on);
         let name = |d: &Desk| d.live.skin().name.clone();
@@ -196,6 +198,7 @@ impl App {
             hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_none()),
             own_keys: self.shortcut.of(&self.desk.file),
             own_hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_some()),
+            startup: &self.startup,
         };
         let mut values = values(&facts);
         let Some(p) = &mut self.panel else { return };
@@ -341,6 +344,7 @@ impl App {
                 let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
                 return Ok(self.choose_theme(file));
             }
+            "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
@@ -383,7 +387,7 @@ impl App {
 mod tests {
     use super::*;
 
-    const ORDERS: [&str; 18] = [
+    const ORDERS: [&str; 19] = [
         "pick",
         "switch",
         "put_back",
@@ -393,6 +397,7 @@ mod tests {
         "windows_key",
         "alt_tab",
         "theme",
+        "startup",
         "edit",
         "folder",
         "allow",
@@ -443,10 +448,12 @@ mod tests {
             "run icons",
             "run theme",
             "run windows_key",
+            "run startup",
             "run quit",
             "run allow",
             "run fill_paste",
             "taskbar",
+            "startup",
             "quit",
             "hide taskbar",
         ] {

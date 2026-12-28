@@ -9,7 +9,14 @@ use windows::core::PCWSTR;
 /// The number of our icon in reshell.exe. `build.rs` puts it there.
 const PICTURE: PCWSTR = PCWSTR(1 as _);
 
-pub struct Tray(NOTIFYICONDATAW);
+pub struct Tray {
+    icon: NOTIFYICONDATAW,
+    there: bool,
+    tries: u32,
+}
+
+/// About a minute, with a second between two tries.
+const TRIES: u32 = 60;
 
 impl Tray {
     /// `owner` hears about clicks, as message [`TRAY_NEWS`].
@@ -32,13 +39,28 @@ impl Tray {
         for (to, from) in d.szTip.iter_mut().zip(tip.encode_utf16()) {
             *to = from;
         }
-        let t = Tray(d);
+        let mut t = Tray { icon: d, there: false, tries: 0 };
         t.add();
         t
     }
-    /// Also after Explorer was restarted. When there is no notification area it does nothing.
-    pub fn add(&self) {
-        let _ = unsafe { Shell_NotifyIconW(NIM_ADD, &self.0) };
+    /// Also after Explorer was restarted.
+    pub fn add(&mut self) {
+        self.tries = 0;
+        self.try_to_add();
+    }
+    fn try_to_add(&mut self) {
+        self.there = unsafe { Shell_NotifyIconW(NIM_ADD, &self.icon) }.as_bool();
+        self.tries += 1;
+    }
+    /// Shortly after signing in there may be no notification area yet, or it is too busy to answer.
+    pub fn try_again(&mut self) {
+        if self.waits() {
+            self.try_to_add();
+        }
+    }
+    /// It is not there, and another try is worth it.
+    pub fn waits(&self) -> bool {
+        !self.there && self.tries < TRIES
     }
 }
 
@@ -57,7 +79,7 @@ fn picture() -> HICON {
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &self.0) };
+        let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &self.icon) };
     }
 }
 

@@ -25,6 +25,7 @@ use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
+use crate::startup;
 use crate::takeover::{Reserve, Takeover};
 use crate::theme::Themes;
 use crate::tiling::{self, Tiling};
@@ -135,6 +136,8 @@ pub struct App {
     pub chosen: Option<Combo>,
     pub windows_key: WindowsKey,
     pub alt_tab: AltTab,
+    /// Whether Reshell starts with Windows, as the control panel shows it.
+    pub startup: startup::State,
     pub pictures: Pictures,
     /// The colours that lie over all skins.
     pub themes: Themes,
@@ -204,6 +207,7 @@ impl App {
             chosen: None,
             windows_key: WindowsKey::default(),
             alt_tab: AltTab::default(),
+            startup: startup::State::Off,
             pictures: HashMap::new(),
             themes: Themes::default(),
             tiling: Tiling::default(),
@@ -211,6 +215,9 @@ impl App {
             known_cargo: None,
             quit: false,
         };
+        if app.tray.waits() {
+            app.timer(EXPLORER, 1000);
+        }
         app.look_at_windows();
         app.focus();
         let settings = app.takeover.settings().unwrap_or_default();
@@ -253,6 +260,8 @@ impl App {
             Event::Attention(id) => self.asks_for_attention(id),
             Event::Focus(window) => {
                 self.other_in_front()?;
+                // The person may come back from Windows Settings.
+                self.news_for_panel |= self.panel.is_some() && self.startup != startup::state();
                 // Windows says so up to 15 ms before it gives that window as the answer. So ask once more.
                 if apps::in_front() != Some(window) {
                     self.timer(FRONT, 100);
@@ -399,6 +408,10 @@ impl App {
             EXPLORER => {
                 self.stop(EXPLORER);
                 self.desktop.renew();
+                self.tray.try_again();
+                if self.tray.waits() {
+                    self.timer(EXPLORER, 1000);
+                }
                 self.check_taskbar()?;
             }
             OWN_WAKE => self.aside(App::wake)?,

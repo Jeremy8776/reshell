@@ -7,7 +7,7 @@ daily without a terminal: the control panel, quick settings, the launcher and th
 at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling, Alt+Tab and windows that glide.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
 taskbar and take its place, which is off by default. It takes no keys, apart from shortcuts, the Windows key and Alt+Tab
-if you choose so, and does not start with Windows.
+if you choose so, and starts with Windows only if you switch that on.
 
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
 hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [recovery](docs/TASKBAR-RECOVERY.md).
@@ -24,7 +24,7 @@ Then click Reshell's icon beside the clock. Windows puts it behind the arrow at 
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, and quitting. The control panel is not part of any skin, so it also
+the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -98,6 +98,11 @@ stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows S
 quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "Power" button locks, sleeps, signs out, restarts
 and shuts down, and Reshell asks before each of them.
 
+**Reshell can start with Windows.** Click "Start with Windows" in the settings of the control panel. Reshell then starts each time you
+sign in, with the skins and settings it had last, also with a hidden taskbar and the Windows key if those are on. It opens no
+terminal and no control panel. You can switch it off there or in Windows Settings, Apps, Startup. What you switch off in Windows can only
+be switched on again in Windows. If you move the folder, start Reshell once by hand and it puts the entry right.
+
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. What you filled in for them is in `answers.toml`, keys encrypted for your Windows account. A skin cannot change them. If you change them by hand and one line is wrong, only that line is
 left out, and your version is kept as `settings.toml.broken` when Reshell writes the file again.
@@ -134,6 +139,9 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
+- **"Start with Windows"** (new on 28/12/2026): the button itself, the entry in Windows Settings, signing out and in, and switching it off in Windows. All of that changes
+  the real list of what starts with Windows, so no script has done it. Tests with a stand-in for the registry have, and the rest was tried on a separate copy, see below.
+  What is left is in [recovery](docs/TASKBAR-RECOVERY.md#not-tried-yet).
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
@@ -253,6 +261,9 @@ Explorer, marked, and both close the panel. The names took about 3 MB of memory.
 The arrow keys and Enter open the entry that is picked. "Do not allow" and "Allow" in the control panel count at once, without another question, and the answer is there after a new start.
 On the six folders of this PC, with a word that no file has: 64,730 names in 4,666 folders were looked through in 0.7 seconds, just after another program had read them, and took 14 MB of memory. The ends at
 10 seconds and 200,000 names are covered by a test. Not tried: OneDrive itself, because none of these folders is in it on this PC, and a slow disk.
+Starting with Windows, by a script on 28/12/2026 on separate copies, which leave the real list alone: started with `--sign-in`, as Windows would do it, the skins from the last time are there, without a
+terminal and without the control panel. A second start of that kind ends at once and changes nothing, and a start by hand opens the control panel. With all skins off it runs and shows nothing.
+When it cannot start, a message says why. The settings say that a copy cannot start with Windows, and have no button for it. The list of Windows and the taskbar were as before afterwards.
 Themes, with the real mouse from a script on 28/12/2026, on skins made for the test: a click on `Paper` or `Moss` changes the colours in a movement, and the skin goes on with
 its count and its open panel. A theme with a mistake is refused with a message. A new colour in the file of the chosen theme is followed. With a mistake in that file, or without the
 file, the last good colours stay and a message says so, until it is mended. The skin editor shows the skin without the theme, and it is back afterwards. After a new start the theme is there

@@ -15,6 +15,7 @@ mod guard;
 mod hold;
 mod icons;
 mod keeper;
+mod orders;
 mod room;
 mod wait;
 

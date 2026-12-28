@@ -92,6 +92,11 @@ pub fn register() -> Result<()> {
     Ok(())
 }
 
+/// Whether a Reshell with the same folder runs already.
+pub fn running() -> bool {
+    unsafe { FindWindowW(&class(CONTROL), None) }.is_ok()
+}
+
 /// Ask a Reshell that is running already to open its control panel. False: there is none.
 pub fn ask_running() -> bool {
     unsafe {

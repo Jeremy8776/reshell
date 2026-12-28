@@ -99,7 +99,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
 - **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
-  desktop and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
+  desktop, starting with Windows and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
@@ -229,6 +229,10 @@ The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
   after the main one. So Reshell asks for the place again with every news from Windows, and once more 2 s after making rooms.
   It takes only a place that differs from the last, or two copies would answer each other for ever.
 - **Reserved room** is the bar with its margin on both sides, and never more than a quarter of the screen.
+- **Starting with Windows is one line in the person's own startup list** (`Run`), not a task or a service. It needs no administrator, Windows shows it and has a
+  switch for it, and that switch wins. The line itself is the setting, so nothing of ours can say something else. See [the recovery page](TASKBAR-RECOVERY.md#starting-with-windows).
+- **After signing in, nothing that is not there yet is a mistake.** Reshell can be faster than Explorer. So the settings from before wait for the taskbar and for the desktop
+  without a message, both to hide them and to give back what a power cut has left. Only a click is answered at once.
 - **The switch is in the program**, in its menu, its control panel and its own `settings.toml`. Switching it on asks first.
 
 ## Script language: Luau
@@ -640,6 +644,7 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
   With the usual folder there is no mark. See `home.rs`.
 - Only one copy can hide the taskbar. Another one says so and leaves it alone. The Windows key is not shared either, so use it
   in one copy only. Two that read the icons beside the clock in the same second may each miss some.
+- A copy with its own `RESHELL_HOME` cannot start with Windows and leaves the entry of the real one alone.
 - Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window whose class begins with `Reshell.Input` to use a panel
   without the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
 - `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.

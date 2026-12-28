@@ -1,5 +1,5 @@
 //! Puts the icon and the name and version of the product into reshell.exe, where Windows looks for them, and says where
-//! Windows may look for its DLLs.
+//! Windows may look for its DLLs. `reshell.manifest` goes into every program of ours.
 const ICON: &str = "icon/reshell.ico";
 
 fn main() -> std::io::Result<()> {
@@ -14,6 +14,10 @@ fn main() -> std::io::Result<()> {
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d11.dll");
         println!("cargo:rustc-link-arg-bins=delayimp.lib");
     }
+    println!("cargo:rerun-if-changed=reshell.manifest");
+    let folder = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+    println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{folder}\\reshell.manifest");
     // It gets the number 1, by which `tray.rs` finds it. The version comes from Cargo.toml.
     // Windows shows the description as the name of the program, for example in the Task Manager.
     winresource::WindowsResource::new()

@@ -3,6 +3,7 @@ use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button
 use super::shelf::{self, Found, Tile};
 use super::theme_facts::{theme_note, theme_text, themes};
 use crate::combo::Combo;
+use crate::startup;
 use crate::theme;
 use reshell_skin::{Asks, Edge, Problems, Record, Val, whose};
 use std::path::{Path, PathBuf};
@@ -73,6 +74,7 @@ pub struct Facts<'a> {
     pub theme: Option<&'a Path>,
     pub theme_name: Option<String>,
     pub theme_problems: Option<&'a Problems>,
+    pub startup: &'a startup::State,
 }
 
 pub fn text(s: impl Into<String>) -> Val {
@@ -237,6 +239,7 @@ pub fn values(f: &Facts) -> Record {
     let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
     all_keys.extend(f.opens_key.then(|| windows_key(f).into()));
     all_keys.extend(f.opens_tab.then(|| alt_tab(f).into()));
+    let (startup, startup_does) = startup::words(f.startup, |p| shelf::short(p, PATH));
     // Of a skin that never worked only the folder is known.
     let folder = shelf::folder_of(f.chosen);
     let sought = (!f.search.0.is_empty()).then(|| search(f.search.0, f.search.1));
@@ -277,6 +280,9 @@ pub fn values(f: &Facts) -> Record {
         ("tab_text".into(), text(tab_text(f))),
         ("alt_tab".into(), Val::Flag(f.alt_tab)),
         ("choice_text".into(), text(choice_text(f))),
+        ("startup_text".into(), text(startup)),
+        ("startup_does".into(), text(startup_does)),
+        ("startup".into(), Val::Flag(!startup_does.is_empty())),
         ("can_have_keys".into(), Val::Flag(f.opens)),
         ("own_keys".into(), Val::Flag(f.opens && f.own_keys.is_some())),
         ("own_button".into(), text(own_button(f))),
@@ -350,6 +356,7 @@ pub mod tests {
             theme: None,
             theme_name: None,
             theme_problems: None,
+            startup: &startup::State::Off,
         }
     }
 

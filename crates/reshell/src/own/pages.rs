@@ -2,6 +2,7 @@
 //! reached on a small screen as well.
 use super::facts::{Facts, tests::facts, values};
 use super::{MAIN, editor::Editor, own_skin};
+use crate::startup::State;
 use reshell_skin::*;
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -190,7 +191,7 @@ fn each_page_has_what_belongs_to_it() {
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["theme"; 4]).chain(["choice"; 6]);
-    let settings = settings.chain(["windows_key", "alt_tab", "taskbar", "icons", "quit"]);
+    let settings = settings.chain(["windows_key", "alt_tab", "taskbar", "icons", "startup", "quit"]);
     let settings: Vec<&str> = settings.collect();
     p.click("to_settings");
     assert_eq!(p.stops(), settings);
@@ -207,6 +208,13 @@ fn each_page_has_what_belongs_to_it() {
         p.click("skin");
         assert_eq!(p.stops()[2..], skin, "{way}");
     }
+}
+
+#[test]
+fn a_copy_has_no_button_for_starting_with_windows() {
+    let mut p = Page::new(&Facts { startup: &State::NotOurs, ..full(&[]) }, LARGE);
+    p.click("to_settings");
+    assert!(p.stops().iter().any(|s| s == "taskbar") && p.stops().iter().all(|s| s != "startup"));
 }
 
 #[test]
@@ -246,10 +254,14 @@ fn everything_can_be_reached_on_every_screen() {
     let all = skins(30);
     let many = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let many = Problems(many.0.iter().cycle().take(40).cloned().collect());
+    let other =
+        State::Other("C:/a folder with a long name/and another one/in which it is/reshell.exe".into());
     for area in [LARGE, SMALL] {
-        for f in
-            [full(&all), Facts { hidden: true, ..full(&all) }, Facts { problems: Some(&many), ..full(&all) }]
-        {
+        for f in [
+            full(&all),
+            Facts { hidden: true, startup: &other, ..full(&all) },
+            Facts { problems: Some(&many), ..full(&all) },
+        ] {
             let mut p = Page::new(&f, area);
             p.all_in_reach();
             p.click("to_settings");
