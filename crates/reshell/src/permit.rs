@@ -1,4 +1,4 @@
-//! What a skin may do outside its own panels: start programs, show the names of files and notifications, move windows, go to web addresses, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, move windows, go to web addresses, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::home;
 use crate::question;
@@ -40,11 +40,19 @@ struct ChangeAnswer {
     allowed: bool,
 }
 
+/// And for showing what the person has copied.
+#[derive(Clone, Debug, PartialEq)]
+struct ClipAnswer {
+    skin: String,
+    allowed: bool,
+}
+
 /// All answers in the file.
 #[derive(Debug, Default, PartialEq)]
 struct Kept {
     skins: Vec<Answer>,
     changes: Vec<ChangeAnswer>,
+    clips: Vec<ClipAnswer>,
 }
 
 pub struct Permits {
@@ -132,6 +140,40 @@ impl Permits {
         let mut all = answers(&self.place).unwrap_or_default();
         all.changes.retain(|a| a.skin != self.folder || a.folder != folder);
         all.changes.push(ChangeAnswer { skin: self.folder.clone(), folder: folder.into(), allowed });
+        write(&self.place, &all)
+    }
+
+    /// Whether the person lets the skin show what they have copied. Asks when they have not said yet.
+    pub fn may_show_clips(&self, owner: HWND, skin: &str) -> Result<bool, String> {
+        if let Some(a) = self.clip_answer()? {
+            return Ok(a);
+        }
+        let text = format!(
+            "The skin \"{skin}\" wants to show your clipboard history: the texts that you have copied, in all programs. \
+             There can be passwords, codes and private messages among them.\n\n\
+             When you click that in it, it also puts one of them back on the clipboard, takes one out of the history, \
+             or empties the history.\n\n\
+             The history is the one of Windows. Reshell keeps no copy of it, and the skin cannot send it anywhere.\n\n\
+             The skin is in the folder {}.\n\nWhatever you answer, the rest of the skin goes on. If you allow it, you are \
+             not asked again. To change your answer, open Reshell's control panel.\n\nAllow it?",
+            self.folder
+        );
+        let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
+        let title = w!("Reshell: may this skin show what you have copied?");
+        let allowed = question::show(owner, &text, title, kind) == IDYES;
+        self.set_clips(allowed)?;
+        Ok(allowed)
+    }
+
+    /// What the person has said about showing what they have copied.
+    pub fn clip_answer(&self) -> Result<Option<bool>, String> {
+        Ok(answers(&self.place)?.clips.iter().find(|a| a.skin == self.folder).map(|a| a.allowed))
+    }
+
+    pub fn set_clips(&self, allowed: bool) -> Result<(), String> {
+        let mut all = answers(&self.place).unwrap_or_default();
+        all.clips.retain(|a| a.skin != self.folder);
+        all.clips.push(ClipAnswer { skin: self.folder.clone(), allowed });
         write(&self.place, &all)
     }
 
@@ -266,9 +308,15 @@ fn parse(text: &str) -> (Kept, bool) {
         let allowed = t.get("allowed")?.get_ref().as_bool()?;
         Some(ChangeAnswer { skin: text("skin")?, folder: text("folder")?, allowed })
     };
+    let clip = |v: &toml::de::DeValue| {
+        let t = v.as_table()?;
+        let skin = t.get("skin")?.get_ref().as_str()?.to_string();
+        Some(ClipAnswer { skin, allowed: t.get("allowed")?.get_ref().as_bool()? })
+    };
     let (skins, whole) = list(all.get_ref(), "skin", one);
     let (changes, also) = list(all.get_ref(), "change", change);
-    (Kept { skins, changes }, whole && also)
+    let (clips, too) = list(all.get_ref(), "clipboard", clip);
+    (Kept { skins, changes, clips }, whole && also && too)
 }
 
 /// All in this list that make sense, and whether that is all of them.
@@ -309,6 +357,9 @@ fn write(place: &Path, all: &Kept) -> Result<(), String> {
         let (skin, folder) = (quoted(&c.skin), quoted(&c.folder));
         text += &format!("\n[[change]]\nskin = {skin}\nfolder = {folder}\nallowed = {}\n", c.allowed);
     }
+    for c in &all.clips {
+        text += &format!("\n[[clipboard]]\nskin = {}\nallowed = {}\n", quoted(&c.skin), c.allowed);
+    }
     store::write(place, NAME, &text, |old| parse(old).1)
 }
 
@@ -339,6 +390,7 @@ mod tests {
         let all = Kept {
             skins: vec![one(r"E:\skins\it's", true), one(r"\\?\C:\new", false)],
             changes: vec![change("Desktop", true), change(r"D:\a b", false)],
+            clips: vec![ClipAnswer { skin: r"E:\it's".into(), allowed: true }],
         };
         write(&place, &all).unwrap();
         assert_eq!(answers(&place), Ok(all));
@@ -357,6 +409,7 @@ mod tests {
             "change = 1",
             "[[change]]\nskin='a'\nallowed=true",
             "[[change]]\nskin='a'\nfolder='b'\nallowed='yes'",
+            "[[clipboard]]\nskin='a'",
         ] {
             assert_eq!(parse(text), (Kept::default(), false), "{text}");
         }
@@ -366,6 +419,41 @@ mod tests {
         assert_eq!((good.skins.len(), &good.skins[0].folder[..], whole), (1, "b", false));
         let old = parse("[[skin]]\nfolder='a'\nprograms=['b']\nallowed=true").0;
         assert_eq!(old.skins[0].asks, Asks { programs: vec!["b".into()], ..Default::default() });
+    }
+
+    #[test]
+    fn answers_from_before_still_count() {
+        // As it was written before there was anything from the web, and before there was the clipboard.
+        let one = "folder='a'\nprograms=[]\ncontrol=['volume']\nlaunch=true\ntray=false\nfolders=['Desktop']\n\
+                   notifications=true\nwindows=false\nallowed=true";
+        let asks = Asks {
+            controls: vec![Control::Volume],
+            launch: true,
+            folders: vec!["Desktop".into()],
+            notifications: true,
+            ..Default::default()
+        };
+        let (old, whole) = parse(&format!("[[skin]]\n{one}\n[[clipboard]]\nskin='a'\nallowed=true"));
+        assert!(whole && old.skins[0].asks == asks && old.skins[0].allowed && old.clips[0].allowed);
+        let (old, whole) = parse(&format!("[[skin]]\n{one}\nweb=['a.example']"));
+        assert_eq!(old.skins[0].asks, Asks { web: vec!["a.example".into()], ..asks });
+        assert!(whole && old.clips.is_empty());
+    }
+
+    #[test]
+    fn showing_what_was_copied_is_an_answer_of_its_own() {
+        let place = std::env::temp_dir().join(format!("reshell-clips-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let starts = Asks { launch: true, ..Default::default() };
+        a.set(&starts, true).unwrap();
+        assert_eq!(a.clip_answer(), Ok(None), "a yes to something else is none to this");
+        a.set_clips(true).unwrap();
+        a.set_clips(false).unwrap();
+        // A no takes nothing else away, and counts for this skin only.
+        assert_eq!((a.clip_answer(), a.answer(&starts)), (Ok(Some(false)), Ok(Some(true))));
+        assert_eq!(b.clip_answer(), Ok(None));
+        std::fs::remove_dir_all(place).unwrap();
     }
 
     #[test]

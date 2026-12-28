@@ -4,7 +4,7 @@ use crate::feed::*;
 use crate::read::{Seen, named};
 use crate::read_web;
 use crate::reader::{Reader, Section, did_you_mean};
-use crate::skin::{Action, Kind, Part, Skin, Source};
+use crate::skin::{Action, Kind, Skin, Source};
 use crate::value::Name;
 use toml::de::DeValue;
 
@@ -44,24 +44,25 @@ fn one(s: &Section) -> Option<Origin> {
         Media,
         Folder,
         Notices,
+        Clips,
         Web,
     }
     if !s.has("from") {
-        s.rd.report(
-            s.at,
-            "a source needs from = \"counter\", \"media\", \"folder\", \"notifications\" or \"web\"",
-        );
+        let all = "\"counter\", \"media\", \"folder\", \"notifications\", \"clipboard\" or \"web\"";
+        s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
         ("counter", From::Counter),
         ("media", From::Media),
         ("folder", From::Folder),
         ("notifications", From::Notices),
+        ("clipboard", From::Clips),
         ("web", From::Web),
     ];
     Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
         From::Notices => Origin::Notices,
+        From::Clips => Origin::Clips,
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Folder => {
             let sort = s.choice("sort", &FileSort::ALL).unwrap_or(FileSort::Name);
@@ -198,15 +199,22 @@ fn counter(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Those of files and notifications: `"open item"`, `"enter item"`, `"up name"`, `"dismiss item"` and `"dismiss name"`.
+/// Whether this is the name of a source of this kind.
+fn is(skin: &Skin, n: &str, from: Origin) -> bool {
+    skin.feed(n).is_some_and(|f| f.from == from)
+}
+
+/// Whether a list shows a source that fits.
+fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
+    skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n)))
+}
+
+/// Those of files, notifications and copied texts: `"open item"`, `"enter item"`, `"up name"`, `"dismiss item"` and `"dismiss name"`.
 pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
-    let notices = |n: &str| skin.feed(n).is_some_and(|f| f.from == Origin::Notices);
+    let (notices, clips) = (|n: &str| is(skin, n, Origin::Notices), |n: &str| is(skin, n, Origin::Clips));
     let pages = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Web(w)) if w.link.is_some());
-    let listed = |fits: &dyn Fn(&str) -> bool| {
-        let one = |p: &Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n));
-        skin.parts.iter().any(one)
-    };
+    let listed = |fits: &dyn Fn(&str) -> bool| listed(skin, fits);
     match a {
         Action::Up(n) if !folder(n) => {
             let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| folder(n));
@@ -217,10 +225,12 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let what = "only works in a list of a source with from = \"folder\" or \"notifications\"";
             rd.report(at, format!("\"open item\" {what}"));
         }
-        Action::RevealItem | Action::CopyItem if !listed(&folder) => {
-            let word = if *a == Action::CopyItem { "copy" } else { "reveal" };
-            let what = "only works in a list of a source with from = \"folder\"";
-            rd.report(at, format!("\"{word} item\" {what}"));
+        Action::RevealItem if !listed(&folder) => {
+            rd.report(at, "\"reveal item\" only works in a list of a source with from = \"folder\"");
+        }
+        Action::CopyItem if !listed(&|n| folder(n) || clips(n)) => {
+            let what = "only works in a list of a source with from = \"folder\" or \"clipboard\"";
+            rd.report(at, format!("\"copy item\" {what}"));
         }
         Action::VisitItem if !listed(&pages) => {
             let what = "only works in a list of a source with from = \"web\" and link";
@@ -229,24 +239,33 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::EnterItem if !listed(&folder) => {
             rd.report(at, "\"enter item\" only works in a list of a source with from = \"folder\"");
         }
-        Action::DismissItem if !listed(&notices) => {
-            let what = "only works in a list of a source with from = \"notifications\"";
+        Action::DismissItem if !listed(&|n| notices(n) || clips(n)) => {
+            let what = "only works in a list of a source with from = \"notifications\" or \"clipboard\"";
             rd.report(at, format!("\"dismiss item\" {what}"));
         }
-        Action::DismissAll(n) if !notices(n) => {
-            let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| notices(n));
+        Action::DismissAll(n) if !notices(n) && !clips(n) => {
+            let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| notices(n) || clips(n));
             let hint = did_you_mean(n, all);
-            let what = format!("needs a source called \"{n}\" with from = \"notifications\"{hint}");
-            rd.report(at, format!("\"dismiss {n}\" {what}"));
+            let from = "from = \"notifications\" or \"clipboard\"";
+            rd.report(at, format!("\"dismiss {n}\" needs a source called \"{n}\" with {from}{hint}"));
         }
         _ => {}
     }
+}
+
+/// Whether this dismisses notifications, which is a thing to control. Taking out copied texts belongs to showing them.
+pub fn dismisses_notices(skin: &Skin, a: &Action) -> bool {
+    let notices = |n: &str| is(skin, n, Origin::Notices);
+    if let Action::DismissAll(n) = a { notices(n) } else { listed(skin, &notices) }
 }
 
 pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     for (f, at) in skin.feeds.iter().zip(&seen.feeds) {
         if f.from == Origin::Notices && !skin.asks.notifications {
             rd.report(*at, "this needs permission: add notifications = true under [permissions]");
+        }
+        if f.from == Origin::Clips && !skin.clipboard {
+            rd.report(*at, "this needs permission: add clipboard = true under [permissions]");
         }
         if let Origin::Web(w) = &f.from {
             read_web::check(rd, *at, skin, w);

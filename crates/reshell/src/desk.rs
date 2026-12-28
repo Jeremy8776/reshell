@@ -55,6 +55,8 @@ pub struct Desk {
     pub changes: Changes,
     /// What the person has said about all that the skin asks for, as far as it is known here. `permits` has the last word.
     pub leave: Option<bool>,
+    /// The same for showing what they have copied.
+    pub clips: Option<bool>,
     /// The answer could not be read or kept. The person knows, and is not asked again until they do something.
     pub vain: bool,
     pub images: Images,
@@ -94,6 +96,7 @@ impl Desk {
             permits: Permits::new(&place),
             changes: Changes::default(),
             leave: None,
+            clips: None,
             vain: false,
             scripts: Scripts::default(),
             images: Images::new(place),

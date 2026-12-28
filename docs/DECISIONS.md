@@ -7,7 +7,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/skin`: the panel format (step 3): validation, states, actions, layout and movement. No Windows code.
 - Text sizes come in through a trait, so tests need no window.
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
-- `crates/sources`: performance counters, what is playing, folders, notifications and the web, for the data sources. Nothing else goes online. It knows nothing about skins.
+- `crates/sources`: performance counters, what is playing, folders, notifications, the clipboard history and the web, for the data sources. Nothing else goes online. It knows nothing about skins.
 - `crates/address`: web addresses: which ones a skin may name, and which numbers may be behind a name. `skin` checks with it and `sources` asks with it, so both have the same rules. No Windows code.
 - `crates/files`: changes files through Windows, and takes that back. It knows nothing about skins or permissions. See [Files and menus](FILES.md).
 - `crates/taskbar`: hiding the taskbar and the icons on the desktop, giving them back, and keeping room for the bar.
@@ -319,6 +319,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   waits, its window keeps all keys to itself, still without a hook. So keys that another program has never get there, and nothing
   happens. The page says so. Signs such as `;` are written by their number (`ctrl+key186`), because they differ between keyboards.
 
+- **What was copied stands behind a `;`**, since 28/12/2026. The script tells the two apart, and the list is an ordinary one with `find`. Without the sign, a search for a
+  program would show copied texts to everybody who looks at the screen. Enter puts one on the clipboard and closes the panel, and the person pastes it. Reshell presses no Ctrl+V
+  for them, because it cannot know where that would land.
+
 ## Start panel
 
 - **It is a skin like any other**, made of the same programs in four lists. So a person can take it apart, and the launcher stays
@@ -474,6 +478,25 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 - One look costs about 40 of these, because Windows hands over all of them with all they say each time. This is the most expensive source, so it is 3 seconds and not 2.
 - The usual times of a process count in steps of 15.6 thousandths. That was too coarse here and made 2 and 3 seconds look the same.
 
+### Clipboard history
+
+Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:
+
+- **Windows' own history is enough, so Reshell keeps nothing.** A program without a package can read it with `Clipboard.GetHistoryItemsAsync`, put an entry back, take one out and
+  clear it. No file, no encryption and no limit in time were needed. After a restart there is what Windows still has.
+- Microsoft's pages say that a program may use the clipboard only while it is in front. The history could be read without that, also in the background. So it works and is not
+  promised, as with the notifications: if a later Windows ends it, the source has `failed` and the rest goes on.
+- **It needs a thread with messages** (a single-threaded apartment). From another one it fails with 0x8000001D. So this source has a thread of its own kind, and
+  `HistoryChanged` wakes it: nothing looks again and again.
+- **What a program marks as not for the history never gets there.** Windows itself leaves out `ExcludeClipboardContentFromMonitorProcessing` and
+  `CanIncludeInClipboardHistory` with 0, both tried with made-up text. Reshell looks for both marks once more before it reads an entry.
+- **The old mark "Clipboard Viewer Ignore" is not honoured by Windows.** It keeps the copy and drops the mark, so Reshell cannot know of it. A program that sets only this one is
+  shown, as it is with the Windows key and V.
+- Only texts, at most 100 of them, and 1000 characters of each are shown. Putting one back gives the whole of it, with its formats, because Windows does that by the entry.
+- What was copied is only in memory, only after the yes, and is dropped when nobody shows it. The type that holds it prints no text, so none can get into a message or `crash.txt`.
+- `ClearHistory` leaves what is pinned with the Windows key and V, and Reshell shows what is left.
+- If the history is switched off, the source has `failed`. Reshell never switches it on. A skin can open the page with `"settings clipboard"`.
+
 ### Live pictures of windows
 
 - `DwmRegisterThumbnail`, documented, in `mirror.rs`. The design and what was tried is in `WINDOWS.md`.
@@ -487,6 +510,10 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
   one answer.
 - Switching radios and opening pages counts with starting programs: at most 5 in 10 seconds. So a skin with a timer
   cannot flicker Bluetooth.
+
+- **What was copied has a question and an answer of its own**, `[[clipboard]]` in `permissions.toml`. It can hold passwords, so it does not hide in a list of other things. A No there
+  does not stop the skin from starting programs, and an answer from before `launcher` had it still counts. It comes when the skin is switched on, not while someone types,
+  because a letter could answer the box.
 
 ## Programs that a skin starts
 

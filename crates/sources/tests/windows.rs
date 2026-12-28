@@ -81,3 +81,19 @@ fn windows_says_which_notifications_there_are() {
     }
     n.watch(false);
 }
+
+#[test]
+fn windows_says_what_is_in_the_clipboard_history() {
+    let (tx, news) = channel();
+    let mut c = Clips::new(move |a: Answer<Vec<Clip>>| {
+        let _ = tx.send(a.map(|a| a.iter().all(|c| c.time.len() == 19 && !c.text.is_empty())));
+    });
+    c.watch(false);
+    c.watch(true);
+    // It may be switched off, and a server has none.
+    match news.recv_timeout(LONGEST).expect("an answer") {
+        Ok(got) => assert!(got),
+        Err(e) => assert!(e.contains("clipboard history"), "{e}"),
+    }
+    c.watch(false);
+}

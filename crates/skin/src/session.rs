@@ -71,8 +71,12 @@ pub enum Effect {
     UndoChange,
     /// The program that sent this notification.
     OpenSender(u64),
-    /// Take these notifications out of Windows' notification centre.
+    /// Take these notifications out of Windows' notification centre, or these texts out of the clipboard history.
     Dismiss(Vec<u64>),
+    /// Put this text of the clipboard history on the clipboard again.
+    PutBack(u64),
+    /// Empty the clipboard history, but for what is pinned.
+    ClearClips,
     /// This page, in the browser.
     Visit(String),
     WindowsStart,

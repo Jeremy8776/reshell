@@ -271,7 +271,7 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
         }
         "pin" => return Err("pin is written as \"pin item\"".into()),
         "dismiss" => {
-            need("\"item\", or the name of a source with from = \"notifications\"")?;
+            need("\"item\", or the name of a source with from = \"notifications\" or \"clipboard\"")?;
             if !matches!(key, "click" | "right_click") {
                 return Err(format!("\"{text}\" only works in on.click and on.right_click"));
             }

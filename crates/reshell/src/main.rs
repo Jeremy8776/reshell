@@ -14,6 +14,7 @@ mod carry;
 mod changes;
 mod clicks;
 mod clipboard;
+mod clips;
 mod combo;
 mod controls;
 mod crash;

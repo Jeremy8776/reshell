@@ -159,10 +159,11 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let row = Some((Edge::Bottom, 2));
     let changes = &*CHANGES;
     let themes = &*THEMES;
-    let fills = fills(true);
+    let (fills, clips) = (fills(true), Some(None));
     Facts {
         ever: true,
         changes,
+        clips,
         asks: &ASKS,
         about,
         row,
@@ -180,7 +181,8 @@ fn each_page_has_what_belongs_to_it() {
     let skin = ["to_settings", "close", "screen_switch", "put_back", "look", "copy"];
     let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
-    let skin = skin.into_iter().chain(fill).chain(["refuse", "allow"]).chain(change).chain(change);
+    let skin =
+        skin.into_iter().chain(fill).chain(["refuse", "allow"]).chain([change; 3].into_iter().flatten());
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["theme"; 4]).chain(["choice"; 6]);
@@ -210,6 +212,21 @@ fn a_page_has_no_more_than_the_skin_needs() {
     // There is nothing to remove yet.
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[5..9], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
+    // One that wants nothing but to show what was copied has that one question.
+    let p =
+        Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
+    let one = [
+        "to_settings",
+        "close",
+        "screen_switch",
+        "look",
+        "copy",
+        "refuse_change",
+        "allow_change",
+        "edit",
+        "folder",
+    ];
+    assert_eq!(p.stops(), one);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);

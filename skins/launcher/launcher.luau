@@ -1,4 +1,5 @@
--- Does the sum that is typed in the search field, such as 12*4, (3+4)/2, 2^10 or 15% of 80.
+-- Does the sum that is typed in the search field, such as 12*4, (3+4)/2, 2^10 or 15% of 80. After a ; it is no sum but a search
+-- in what was copied, and this only tells the skin so.
 -- It reads the sum sign by sign. Nothing that is typed is ever run as a program.
 local DEEP = 40 -- brackets in brackets
 
@@ -131,8 +132,11 @@ local function answer(typed)
 	return if out == "-0" then "0" else out
 end
 
-function reckon()
-	my.answer = answer(my.search or "")
+function typed()
+	local all = my.search or ""
+	my.copies = string.sub(all, 1, 1) == ";"
+	my.wanted = if my.copies then string.sub(all, 2) else ""
+	my.answer = if my.copies then "" else answer(all)
 end
 
 function take()

@@ -15,7 +15,7 @@ fn the_launcher_does_sums() {
     let mut d = Desk::new(include_str!("../../../skins/launcher/launcher.luau"));
     let mut answer = |typed: &str| {
         d.my.insert("search".into(), Val::Text(typed.into()));
-        d.call("reckon").unwrap_or_else(|p| panic!("{typed:.40}: {}", p.message));
+        d.call("typed").unwrap_or_else(|p| panic!("{typed:.40}: {}", p.message));
         text(&d, "answer")
     };
     for (typed, want) in [
@@ -70,9 +70,28 @@ fn the_launcher_does_sums() {
 
 fn answer_taken(d: &mut Desk) {
     d.my.insert("search".into(), Val::Text("6*7".into()));
-    d.call("reckon").unwrap();
+    d.call("typed").unwrap();
     d.call("take").unwrap();
     assert_eq!((text(d, "search"), text(d, "answer")), ("42".into(), "".into()));
+}
+
+#[test]
+fn the_launcher_tells_copies_from_programs() {
+    let mut d = Desk::new(include_str!("../../../skins/launcher/launcher.luau"));
+    for (typed, copies, wanted, answer) in [
+        (";", true, "", ""),
+        (";lane", true, "lane", ""),
+        // After the sign it is no sum.
+        ("; 12*4", true, " 12*4", ""),
+        ("12*4", false, "", "48"),
+        ("a;b", false, "", ""),
+        ("", false, "", ""),
+    ] {
+        d.my.insert("search".into(), Val::Text(typed.into()));
+        d.call("typed").unwrap();
+        assert_eq!(d.my.get("copies"), Some(&Val::Flag(copies)), "{typed}");
+        assert_eq!((&text(&d, "wanted")[..], &text(&d, "answer")[..]), (wanted, answer), "{typed}");
+    }
 }
 
 /// The calendar on this day, whose weekday is given.

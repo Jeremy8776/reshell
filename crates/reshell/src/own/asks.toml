@@ -28,7 +28,8 @@ type = "column"
 width = "fill"
 align = "top"
 gap = 10
-content = ["asks_list", "asks_line", "changes"]
+content = ["changes"]
+when."my.wants" = { content = ["asks_list", "asks_line", "changes"] }
 
 [part.asks_list]
 text = "{my.wants}"
@@ -79,7 +80,7 @@ when.focus = { border = "ink" }
 text = "{my.answer}"
 color = "quiet"
 
-# Changing files is a question of its own, for each folder.
+# Changing files is a question of its own, for each folder, and so is showing what was copied.
 [part.changes]
 type = "list"
 of = "my.changes"

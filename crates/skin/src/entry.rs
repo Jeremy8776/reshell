@@ -60,12 +60,12 @@ pub struct TrayIcon {
     pub icon: Option<u32>,
 }
 
-/// What a skin does not see of a file, a folder or a notification in a list.
+/// What a skin does not see of a file, a folder, a notification or a copied text in a list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileMark {
     /// Never the same as the one of a window, an installed program or an icon beside the clock.
     pub id: u64,
-    /// As it is called on the disk. Empty for a notification.
+    /// As it is called on the disk. Empty for a notification and a copied text.
     pub file: String,
     pub folder: bool,
     /// What the disk says to tell it from another one that gets its name later. Nothing here reads it.
@@ -125,7 +125,7 @@ impl<'a> Entry<'a> {
             Entry::Program(p) => Some(Thing::plain(p.id, &p.name, p.icon)),
             Entry::Tray(t) => Some(Thing::plain(t.id, &t.name, t.icon)),
             Entry::File(r, f) => {
-                let name = r.get("name").or_else(|| r.get("app"));
+                let name = ["name", "app", "text"].iter().find_map(|n| r.get(*n));
                 let name = name.map_or("", |n| if let Val::Text(t) = n { t } else { "" });
                 Some(Thing { icon: f.icon, ..Thing::plain(f.id, name, None) })
             }

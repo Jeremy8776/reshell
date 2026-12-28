@@ -19,7 +19,7 @@ What each one shows:
 | [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
-| [launcher](../skins/launcher/skin.toml) | A search for programs, with the arrows and Enter, and a script that does sums |
+| [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
@@ -96,7 +96,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -479,7 +479,7 @@ An action is one of these. A list of them is done one after the other.
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
-| `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. Only in `on.click` and `on.right_click`. |
+| `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
 | `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one and the five below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
@@ -489,8 +489,8 @@ An action is one of these. A list of them is done one after the other.
 | `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
-| `"dismiss item"` | Dismisses the notification of this list entry. Only in `on.click` and `on.right_click`. |
-| `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. Only in `on.click` and `on.right_click`. |
+| `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history. Only in `on.click` and `on.right_click`. |
+| `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. With a source of [what you have copied](#what-you-have-copied-from--clipboard) it empties the history. Only in `on.click` and `on.right_click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
@@ -528,7 +528,7 @@ when."not wifi" = { opacity = 0.5 }
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
-| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, and `home` for its first page |
+| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, `clipboard`, and `home` for its first page |
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 | `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
 | `"notifications"` | `"dismiss item"` and `"dismiss news"`, for your [notifications](#notifications-from--notifications) |
@@ -613,6 +613,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "counter" | A performance counter of Windows: graphics card, disks, network traffic | `every` so many seconds, 1 to 3600. Default 2 |
 | "folder" | The names in a folder, never what is in the files | When it changes |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
+| "clipboard" | The texts in Windows' clipboard history | When it changes |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
@@ -947,6 +948,51 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
 - For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
   until you switch them off in Windows.
 
+### What you have copied: `from = "clipboard"`
+
+This shows the texts in Windows' own clipboard history, the one of the Windows key and V. The newest comes first. A click puts one on the
+clipboard again, and Ctrl and V pastes it:
+
+```toml
+[permissions]
+clipboard = true
+
+[data.copied]
+from = "clipboard"
+
+[panel.copied]
+content = ["list", "clear"]
+
+[part.list]
+type = "list"
+of = "data.copied"
+each = "one"
+
+[part.one]
+text = "{item.time:HH:mm} {item.text}"
+on.click = "copy item"
+on.right_click = "dismiss item"
+
+[part.clear]
+text = "Clear all {data.copied.count}"
+on.click = "dismiss copied"
+```
+
+`data.copied.count` is how many there are. An entry has `item.text`, up to 1,000 characters, and `item.time`. A search with `find` looks at the text.
+
+- **Reshell asks you first**, once for the skin, and says that passwords and codes can be among them. This question stands apart from all others
+  that the skin has: after a no the rest of it goes on. Until you have said yes, the source stays `waiting`. That one yes is for showing, putting back, taking out and clearing.
+- **Reshell keeps nothing of it.** Windows has the history. Reshell reads it while an open panel shows it, and forgets it after that. What you copy is never in a message, in `crash.txt`
+  or in a picture of a skin.
+- **What a program marks as not for the history is not there**, as password managers do. Windows leaves it out, and Reshell looks for the marks once more. A program that only uses the old mark
+  `Clipboard Viewer Ignore` is not known to Windows. What you copy there is in the history, here and with the Windows key and V.
+- Texts only. Pictures and files are left out. A long text is cut off in the list, and all of it is put back.
+- `"dismiss item"` takes one out of Windows' history, also when it is pinned. `"dismiss copied"` empties it as "Clear all" in Windows does: pictures go too, and what
+  is pinned stays. Neither can be taken back.
+- Windows keeps the last 25, and those that you pin. After a restart only the pinned ones are left.
+- The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
+  with `"settings clipboard"`.
+
 ### Web: `from = "web"`
 
 This shows the temperature and the next days, from the free service Open-Meteo:
@@ -1144,5 +1190,5 @@ These names are the usual ones. Use them in your skin, and it fits every theme:
 ## What a skin cannot do
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see
-their names, rename or move them, put them into the Recycle Bin, see your notifications, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+their names, rename or move them, put them into the Recycle Bin, see your notifications or what you have copied, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key or Alt+Tab to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

@@ -368,7 +368,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::UndoChange => crate::change::check(rd, skin, *at, a),
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
-                controls(rd, skin, *at, Control::Notifications);
+                if read_feed::dismisses_notices(skin, a) {
+                    controls(rd, skin, *at, Control::Notifications);
+                }
             }
             Action::SwitchItem | Action::ShowItem if !windows => {
                 let word = if *a == Action::ShowItem { "show" } else { "switch" };

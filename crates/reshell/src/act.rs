@@ -84,7 +84,12 @@ impl App {
                     Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
                     Effect::UndoChange => self.undo_change(),
                     Effect::OpenSender(id) => self.open_sender(id),
-                    Effect::Dismiss(ids) => self.dismiss(&ids),
+                    Effect::Dismiss(ids) => {
+                        self.dismiss(&ids);
+                        self.remove_clips(&ids);
+                    }
+                    Effect::PutBack(id) => self.put_back_clip(id),
+                    Effect::ClearClips => self.clear_clips(),
                     Effect::WindowsStart => self.windows_start(),
                     Effect::ShowDesktop => crate::desktop::toggle(),
                     Effect::NextLanguage => self.next_language(),

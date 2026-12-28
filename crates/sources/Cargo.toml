@@ -1,6 +1,6 @@
 [package]
 name = "reshell-sources"
-description = "Reads performance counters, what is playing, the names in folders, notifications and JSON from the web, for the data sources of skins."
+description = "Reads performance counters, what is playing, the names in folders, notifications, the clipboard history and JSON from the web, for the data sources of skins."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,13 +14,13 @@ windows-future = "0.3.2"
 [dependencies.windows]
 workspace = true
 features = [
-  "ApplicationModel", "Data_Json", "Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams", "UI_Notifications",
+  "ApplicationModel", "ApplicationModel_DataTransfer", "Data_Json", "Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams", "UI_Notifications",
   "UI_Notifications_Management", "Win32_Foundation", "Win32_Networking_WinHttp", "Win32_Security",
   "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Performance", "Win32_System_SystemInformation", "Win32_System_Threading",
-  "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+  "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging",
 ]
 
-# Makes files that are only online, to see that they stay there, players that play nothing, and silent notifications.
+# Makes files that are only online, to see that they stay there, players that play nothing, silent notifications, and copies.
 [dev-dependencies.windows]
 workspace = true
-features = ["Data_Xml_Dom", "Media_Playback", "Win32_Storage_CloudFilters", "Win32_System_CorrelationVector", "Win32_System_Registry"]
+features = ["Data_Xml_Dom", "Media_Playback", "Win32_Storage_CloudFilters", "Win32_System_CorrelationVector", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Registry"]

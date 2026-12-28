@@ -102,6 +102,8 @@ impl App {
         // It may ask for something else now.
         let answer = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
         self.desk.answered(answer);
+        let clips = self.desk.permits.clip_answer().unwrap_or_default();
+        self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
         self.hear(None);
         self.recall_places();
         self.start_scripts();

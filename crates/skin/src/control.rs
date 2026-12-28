@@ -202,7 +202,7 @@ impl Level {
 const NOTICE_ACCESS: &str = "ms-settings:privacy-notifications";
 
 /// Pages of Windows Settings, by the name a skin uses. Nothing outside this list can be opened.
-pub const PAGES: [(&str, &str); 9] = [
+pub const PAGES: [(&str, &str); 10] = [
     ("home", "ms-settings:"),
     ("network", "ms-settings:network-status"),
     ("wifi", "ms-settings:network-wifi"),
@@ -212,6 +212,7 @@ pub const PAGES: [(&str, &str); 9] = [
     ("power", "ms-settings:powersleep"),
     ("notifications", "ms-settings:notifications"),
     ("notification_access", NOTICE_ACCESS),
+    ("clipboard", "ms-settings:clipboard"),
 ];
 
 /// Ways to leave the computer. Reshell asks before each of them, every time.

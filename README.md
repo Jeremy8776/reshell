@@ -56,7 +56,7 @@ To quit, use the control panel or right-click that icon.
     <td width="33%"><img src="docs/art/skin-quick.png" alt=""><br><b>quick</b><br>Volume, brightness, network and Bluetooth</td>
   </tr>
   <tr>
-    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter. It also does sums</td>
+    <td><img src="docs/art/skin-launcher.png" alt=""><br><b>launcher</b><br>Type a few letters, press Enter. It also does sums, and finds what you copied</td>
     <td><img src="docs/art/skin-notes.png" alt=""><br><b>notes</b><br>A list whose items fall into place</td>
     <td><img src="docs/art/skin-bubble.png" alt=""><br><b>bubble</b><br>A clock that bubbles out of the bar</td>
   </tr>
@@ -145,6 +145,7 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **Skins** | A skin cannot hide the taskbar or the icons on the desktop, or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
+| **What you have copied** | A skin sees it only after a yes to a question of its own. It is the history of Windows itself: Reshell saves nothing of it, and never switches it on. What a password manager keeps out of that history is never shown |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
 | **Alt+Tab** | Off until you choose it. Its hook holds back Tab and Esc while Alt is down, and only when Reshell has just said that it will act on them. When Reshell quits, hangs or crashes, Windows' own is back |
@@ -173,7 +174,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 |---|---|
 | `crates/skin` | The format: checking, states, layout and movement. No Windows code |
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
-| `crates/sources` | Reads counters, what is playing, the names in folders and JSON from the web, for the data sources of skins |
+| `crates/sources` | Reads counters, what is playing, the names in folders, notifications, the clipboard history and JSON from the web, for the data sources of skins |
 | `crates/address` | Which web addresses a skin may name, and what may be behind them |
 | `crates/files` | Renames, moves and copies files, puts them into the Recycle Bin, and takes that back |
 | `crates/taskbar` | Hides the taskbar and the icons on the desktop, gives them back, and keeps room for bars |

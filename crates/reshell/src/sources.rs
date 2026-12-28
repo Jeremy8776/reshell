@@ -9,8 +9,8 @@ use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::web::{Answered, read_picture};
 use reshell_skin::{Feed, FileSort, Origin, Skin};
 use reshell_sources::{
-    Answer, Button, Counter, Counters, Folders, Found, Join, Listing, Look, Media, Noticed, Notices, Page,
-    Picture, Playing, Reading, Sort, Web, WebNews,
+    Answer, Button, Clip, Clips, Counter, Counters, Folders, Found, Join, Listing, Look, Media, Noticed,
+    Notices, Page, Picture, Playing, Reading, Sort, Web, WebNews,
 };
 use smooth_compose::Bitmap;
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +28,7 @@ pub enum About {
     /// With the way into it.
     Folder(Look),
     Notices,
+    Clips,
     /// With everything that is asked there.
     Web(Page),
 }
@@ -43,6 +44,7 @@ pub enum News {
     Media(Answer<(Playing, Vec<(u64, Image)>)>),
     Folder(Look, Answer<Listing>),
     Notices(Answer<Noticed>),
+    Clips(Answer<Vec<Clip>>),
     Page(Page, Answer<Found>),
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
@@ -56,6 +58,7 @@ struct Wanted {
     media: Option<bool>,
     folders: BTreeSet<Look>,
     notices: bool,
+    clips: bool,
     pages: Vec<(Page, Duration)>,
 }
 
@@ -64,6 +67,7 @@ pub struct Sources {
     media: Media,
     folders: Folders,
     notices: Notices,
+    pub clips: Clips,
     wanted: Wanted,
     said: BTreeMap<About, Said>,
     asks: Web,
@@ -85,6 +89,7 @@ impl Default for Sources {
         });
         let folders = Folders::new(|(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
         let notices = Notices::new(|a| post(Event::Source(Box::new(News::Notices(a)))));
+        let clips = Clips::new(|a| post(Event::Source(Box::new(News::Clips(a)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
                 WebNews::Page(p, a) => News::Page(p, a),
@@ -100,6 +105,7 @@ impl Default for Sources {
             media,
             folders,
             notices,
+            clips,
             wanted: Wanted::default(),
             said: BTreeMap::new(),
             asks,
@@ -112,7 +118,7 @@ impl Sources {
     pub fn dismiss(&mut self, all: Vec<u32>) {
         self.notices.dismiss(all);
     }
-    /// All files and notifications that are known.
+    /// All files, notifications and copied texts that are known.
     pub fn cards(&self) -> impl Iterator<Item = &Card> {
         self.said.values().flat_map(|s| &s.cards)
     }
@@ -131,6 +137,7 @@ fn about(f: &Feed, inside: &[String], pages: &Pages) -> Option<About> {
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
         Origin::Media => About::Media,
         Origin::Notices => About::Notices,
+        Origin::Clips => About::Clips,
         Origin::Folder { folder, sort, only } => About::Folder(Look {
             root: folder.clone(),
             inside: inside.into(),
@@ -158,6 +165,7 @@ pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
         Origin::Media => "what is playing, when it changes".to_string(),
         Origin::Notices => "the notifications of Windows, looked for every 3 s".to_string(),
+        Origin::Clips => "the texts in the clipboard history of Windows, when it changes".to_string(),
         Origin::Folder { folder, .. } => format!("the names in the folder {folder}, when they change"),
         Origin::Counter { path, every, .. } if f.from.lists() => {
             format!("the counters {path}, as a list every {every} s")
@@ -179,7 +187,7 @@ pub struct Shows {
     pub feed: usize,
     /// Whether they show how far the song is.
     pub position: bool,
-    /// Where they are in the folder, each place once. Notifications have the first place only. Empty for other sources.
+    /// Where they are in the folder, each place once. Notifications and copied texts have the first place only. Empty for other sources.
     pub places: Vec<Vec<String>>,
 }
 
@@ -187,7 +195,7 @@ pub struct Shows {
 fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>) -> Wanted {
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
-    let (mut folders, mut notices) = (BTreeSet::new(), false);
+    let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, false);
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
@@ -201,6 +209,7 @@ fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>) -> 
                     folders.extend(s.places.iter().map(|p| Look { inside: p.clone(), ..l.clone() }));
                 }
                 (About::Notices, _) => notices = true,
+                (About::Clips, _) => clips = true,
                 (About::Web(p), _) => {
                     let every = pages[&feed.name].1;
                     let least = asked.entry(p).or_insert(every);
@@ -212,7 +221,7 @@ fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>) -> 
     }
     let every = |(c, s)| (c, Duration::from_secs_f32(s));
     let pages = asked.into_iter().collect();
-    Wanted { counters: counters.into_iter().map(every).collect(), media, folders, notices, pages }
+    Wanted { counters: counters.into_iter().map(every).collect(), media, folders, notices, clips, pages }
 }
 
 impl Desk {
@@ -233,7 +242,7 @@ impl Desk {
             }
             if s.feed.from.private() {
                 // Without the leave of the person nothing is read.
-                if self.leave != Some(true) {
+                if !self.may_see(&s.feed.from) {
                     return None;
                 }
                 for p in &open {
@@ -265,7 +274,7 @@ impl Desk {
         for (i, feed) in self.live.skin().feeds.iter().enumerate() {
             let shown = self.feeding.iter().find(|f| f.feed == i);
             let private = feed.from.private();
-            if private && self.leave != Some(true) {
+            if !self.may_see(&feed.from) {
                 // Another skin may have been allowed to see the same.
                 continue;
             }
@@ -277,7 +286,7 @@ impl Desk {
                 }
                 let Some(s) = said.get_mut(&about) else { continue };
                 let new = match about {
-                    About::Folder(_) | About::Notices => s.told_files(place, icon),
+                    About::Folder(_) | About::Notices | About::Clips => s.told_files(place, icon),
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
                 self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
@@ -320,6 +329,11 @@ impl App {
             s.notices.watch(now.notices);
             // What they said is not kept for later.
             s.said.remove(&About::Notices);
+        }
+        if now.clips != s.wanted.clips {
+            s.clips.watch(now.clips);
+            // Neither is what was copied.
+            s.said.remove(&About::Clips);
         }
         s.wanted = now;
         if pages {
@@ -370,13 +384,15 @@ impl App {
             }
             News::Notices(_) if !self.hub.sources.wanted.notices => return,
             News::Notices(a) => (About::Notices, a.map(|a| self.files.noticed(a))),
+            News::Clips(_) if !self.hub.sources.wanted.clips => return,
+            News::Clips(a) => (About::Clips, a.map(|a| self.files.clipped(a))),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
                 (About::Web(p), said)
             }
         };
-        let files = matches!(about, About::Folder(_) | About::Notices);
+        let files = matches!(about, About::Folder(_) | About::Notices | About::Clips);
         let said = self.hub.sources.said.entry(about.clone()).or_default();
         let failed = said.failed.clone();
         said.news(got);
@@ -478,6 +494,39 @@ mod tests {
         assert_eq!(of(&[]), Wanted::default());
         assert_eq!(of(&shows), Wanted { notices: true, ..Default::default() });
         assert_eq!(explained(&skin.feeds[0]), "data.n: the notifications of Windows, looked for every 3 s");
+    }
+
+    #[test]
+    fn what_was_copied_is_read_only_with_a_yes_of_its_own() {
+        let src = "[permissions]\nclipboard=true\nlaunch=true\n[data.c]\nfrom='clipboard'\n[panel.a]\nplace='top'\n\
+                   content=['t']\n[part.t]\ntext='{data.c.count}'";
+        let mut d = Desk::new(Default::default(), parse(src).unwrap_or_else(|e| panic!("{e}")), 1);
+        assert_eq!(
+            explained(&d.live.skin().feeds[0]),
+            "data.c: the texts in the clipboard history of Windows, when it changes"
+        );
+        let told = Rc::new(reshell_skin::Answer { known: true, ..Default::default() });
+        // The answer about everything else says nothing about this.
+        for (leave, clips, may) in [
+            (None, None, false),
+            (Some(true), None, false),
+            (Some(false), Some(true), true),
+            (Some(true), Some(false), false),
+        ] {
+            d.answered(leave);
+            d.answered_clips(clips);
+            assert_eq!((d.may_see(&Origin::Clips), d.asks_for_clips()), (may, clips.is_none()));
+        }
+        d.answered_clips(Some(true));
+        d.session.hear("c", &told);
+        d.answered(Some(false));
+        assert!(d.session.fed.contains_key("c"));
+        d.answered_clips(Some(false));
+        assert!(d.session.fed.is_empty(), "after a no it is forgotten");
+        let shows = [Shows { feed: 0, position: false, places: vec![vec![]] }];
+        let none = Pages::new();
+        let of = |s: &[Shows]| wanted([(d.live.skin(), &none, s)].into_iter());
+        assert_eq!((of(&[]).clips, of(&shows)), (false, Wanted { clips: true, ..Default::default() }));
     }
 
     #[test]
