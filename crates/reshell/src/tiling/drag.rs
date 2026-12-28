@@ -9,7 +9,9 @@ use crate::app::App;
 use crate::hand;
 use reshell_skin::Hold;
 use windows::Win32::Foundation::RECT;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_SHIFT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_RBUTTON, VK_SHIFT,
+};
 
 const LOOK_MS: u32 = 15;
 
@@ -23,11 +25,21 @@ pub struct Drag {
     /// The key says that it stays where it is dropped, on a screen with a layout.
     out: bool,
     places: Option<Places>,
+    /// It is dragged with the mouse, and not with the arrows.
+    mouse: bool,
+}
+
+fn down(k: u16) -> bool {
+    unsafe { GetAsyncKeyState(k.into()) < 0 }
+}
+
+/// A button of the mouse, whichever is the main one.
+fn pressed() -> bool {
+    down(VK_LBUTTON.0) || down(VK_RBUTTON.0)
 }
 
 /// Whether the key is held that this arrangement waits for. Without one it is as if it always were.
 fn held(key: Hold) -> bool {
-    let down = |k: u16| unsafe { GetAsyncKeyState(k.into()) } < 0;
     match key {
         Hold::Shift => down(VK_SHIFT.0),
         Hold::Ctrl => down(VK_CONTROL.0),
@@ -52,7 +64,8 @@ impl App {
         }
         let last = self.tiling.last.get(&id).copied();
         let (before, home) = (mover::seen(id), Home::before_drag(last, mover::home(id)));
-        self.tiling.drag = Some(Drag { id, before, home, lit: None, out: false, places: None });
+        self.tiling.drag =
+            Some(Drag { id, before, home, lit: None, out: false, places: None, mouse: pressed() });
         self.timer(DRAG, LOOK_MS);
     }
 
@@ -60,6 +73,12 @@ impl App {
         let Some(mut d) = self.tiling.drag.take() else { return self.stop(DRAG) };
         if !mover::exists(d.id) {
             return self.stop(DRAG);
+        }
+        if d.mouse && !pressed() {
+            // It has been let go, and a slow program has not said so yet. What counts is how it was at that moment, because
+            // by now the key may be up too.
+            self.tiling.drag = Some(d);
+            return;
         }
         (d.lit, d.out) = (None, false);
         let mouse = hand::cursor();
