@@ -127,8 +127,8 @@ And quick ones, with any setting:
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
-- **The `overview` skin** (new on 27/12/2026) with your own windows: whether the pictures keep to the panel as it opens and closes, many windows so that
-  the list scrolls, and each of your screens. By a script only two windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **The `overview` skin** (new on 27/12/2026) with your own windows, and on each of your screens.
+  By a script it was tried on windows made for the test, also with a list that scrolls and while the panel moves, see [Windows](docs/WINDOWS.md).
 - **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
   expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
 - **Alt+Tab** with your own programs, in a game, and after the lock screen. By a script it was tried on windows made for the test, see [Windows](docs/WINDOWS.md).
@@ -228,4 +228,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 6 in `BRIEF.md`: windows that glide to their place, to be tried without a promise, see [Windows](docs/WINDOWS.md).
+Step 6 in `BRIEF.md`: windows that glide to their place. A trial went well, nothing is built, see [Windows](docs/WINDOWS.md).

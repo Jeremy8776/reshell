@@ -8,7 +8,7 @@ Built in this order. Each stage is of use without the next one.
 | 1 | **Overview.** Skins show live pictures of the open windows, those used last first. A click brings one to the front | Built |
 | 2 | **Tiling and gaps.** Zones to drop windows into, and layouts that arrange them by themselves | Built |
 | 3 | **Alt+Tab** of our own, as a switch in Reshell's settings | Built |
-| 4 | **Windows that glide** to their place | To be tried last, no promise |
+| 4 | **Windows that glide** to their place | Trial went well, not built |
 
 ## 1. Overview
 
@@ -33,7 +33,15 @@ The `overview` skin was tried on 27/12/2026 with the real mouse and keys from a 
 - Reshell uses no measurable processor time while it lies open and nothing changes, the same as with icons in place of the pictures. One run of three
   showed about 28 million cycles a second. Somebody touched the PC in that run. The cause is not known.
 
-Not tried: how closely the pictures keep to a panel that moves, a list long enough to scroll, and screens with different scales.
+In the night to 28/12/2026 a script tried two more things on test windows:
+
+- **A list that scrolls**, with 26 windows of the test and the others that were open. The wheel, back to the top, the keyboard to the last row and Enter all work. The pictures are cut
+  off at the edge of the panel, and nothing sticks out. At rest it costs nothing, also when it is scrolled.
+- **A panel that moves.** As the skin opens, each picture is at most 1 pixel off its tile. On a skin made to be hard, whose panel comes from 380 pixels away
+  on a slow, bouncing spring, it was up to 8 pixels off, mostly under 5, for about a third of a second. A **known limit**: a skin with live pictures
+  should open with a small movement, as `overview` does.
+
+Not tried: screens with different scales.
 
 ## 2. Tiling
 
@@ -124,3 +132,18 @@ when asked: `$env:RESHELL_KEY_TEST=1; cargo test -p reshell-winkey --test tab`.
 - The arrows do not move in the panel while Alt is held.
 - When Alt comes up where nobody hears it, such as on the lock screen, the panel stays open until the next key or click.
 - Windows can drop a hook that was too slow, and does not say so. It is set again each time the computer wakes.
+
+## 4. Windows that glide
+
+Not built. A trial on 28/12/2026 moved and resized two windows along a spring, one step for each frame of the screen, with `SetWindowPos` that does not wait
+for the other program. 425 to 427 frames each, 6.0 ms apart:
+
+| Window | Late frames | Behind where it should be | The call took, at most | Work for its program |
+|---|---|---|---|---|
+| Plain, moved | 0 | 0 px | 1.2 ms | 201 Mcycles |
+| Plain, resized | 1 | 0 px | 1.2 ms | 449 Mcycles |
+| Edge, moved | 0 | 0 px | 1.4 ms | 436 Mcycles |
+| Edge, resized | 0 | 0 px | 1.2 ms | 1105 Mcycles |
+
+So it is worth building, off by default. What the trial does not show: whether the content of a window keeps up while its size changes, because only the
+place of the frame was measured. Nor several windows at once, or a slow program. So the first version should move windows and give them their new size in one step.
