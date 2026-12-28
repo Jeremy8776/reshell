@@ -139,6 +139,8 @@ And quick ones, with any setting:
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `island` skin** (new on 28/12/2026) with your own songs and notifications, and the mouse on it. By a script it was seen resting and with the volume, on a copy in which a timer stood in for a change.
 - **Bent glass** (new on 28/12/2026): the edge of the `calendar` bends the wallpaper. Seen on the first screen only, with a wallpaper spread over all screens. Not tried: dragging it, the other ways to lay a wallpaper, a slide show.
+- **The `weather` skin** (new on 28/12/2026) with your own place, on your own wallpaper. By a script it was tried with the real Open-Meteo and two places picked for the test, see below.
+  Not tried: after sleep and wake, a connection that comes back, behind a proxy, and a second skin that shares its answer.
 - **The `calendar` skin and the sums of the `launcher`** (new on 28/12/2026) with the mouse and the keyboard. The scripts have tests, and the calendar was seen on the screen.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
 - **The `overview` skin** (new on 27/12/2026) with your own windows, and on each of your screens.
@@ -242,6 +244,17 @@ file, the last good colours stay and a message says so, until it is mended. The 
 at once, without the colours of the skin first. If the file has a mistake at the start, or is gone, each skin has its own colours, with a message. Three skins together, one of them switched on
 later, all have it. "Those of each skin" takes it away, and the file of the skin is not touched. Not tried live: saving a change in the skin editor while a theme is chosen, a theme
 chosen with the keyboard, and panels on the other screens.
+The `weather` skin and sources from the web, by a script on 28/12/2026, on copies made for the test, partly with the real mouse and keys. Not filled in, it shows what to do, asks nothing, and
+nothing goes out. `abc` as a latitude is refused with a message. The question names the address and that it sees the internet address. After a No nothing goes out, after
+"Allow" the numbers of Open-Meteo are there within half a second, the same as the service itself gives. (No answer came at all at first, because Windows cannot unpack what that server sends,
+which is mended.) Another unit and another place: the old numbers go at once, and the new ones come without another question. With a small server on this computer in place of
+Open-Meteo: switched off and on three times, it is asked once. When the server goes away, the last numbers stay and turn pale after a minute, and the page of the skin says why without
+the address. When it is back, so are the numbers, a minute later. A key: "Paste" takes it, it arrives at the server and at no picture, it is in no file as plain text,
+a copy of the skin does not get it, and "Remove" takes it away. Pictures come from allowed hosts only, each once (one came twice at first, which is mended). A link to a page with `https`
+opens in the browser. A link into the home network or to a program opens nothing.
+"Choose..." for a folder opens Windows' own dialog in front. Esc changes nothing, a chosen folder is named in the question, its files are shown after a Yes, and "Remove" takes them away.
+A latitude that does not exist, such as 95, is accepted. The page then says that the service has no answer (400), and the skin says to look at the numbers.
+Once, the panels of the test copy were gone in the middle of a try. It did not happen again, and its cause is not known.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.

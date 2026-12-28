@@ -431,6 +431,9 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
   a redirect itself, five at most, so it can look at each host. Headers go to the host that they were written for and to no other, also when the way leads back.
 - **Where a name leads is looked at twice**: before anything connects, and again when Windows does, because the answer of a name server can change in between.
   In that second case the other side may notice that somebody knocked. It gets no request.
+- **Servers are offered `gzip` and never `deflate`.** Found out live on 28/12/2026: when both are offered, Open-Meteo picks `deflate` in the zlib form that the standard
+  names, and WinHTTP ends the request with E_ABORT (0x80004004) when it unpacks that. So no answer came at all. A server that sends `deflate` without being asked still fails.
+- A picture that has come is remembered until nobody wants it any more. An order that already waits in the line can still name it, and would ask for it a second time.
 - WinHTTP runs with callbacks, because only then can a request be ended at any moment. So 10 seconds are 10 seconds, also with a server that sends one letter now and then.
 - The answer is measured before it is read: 1 MB, 64 things inside each other, 200,000 values. `Windows.Data.Json` reads it, and only what `pick` and `row` name is kept.
 - **The time of the last question outlives the panel.** Opening and closing a panel ten times is one question for each `every`.
