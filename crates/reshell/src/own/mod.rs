@@ -177,6 +177,7 @@ impl App {
             changes: &changes,
             fills: self.fills(),
             clips: skin.clipboard.then(|| self.desk.permits.clip_answer().unwrap_or_default()),
+            search: (&skin.search, self.desk.permits.search_answer(&skin.search).unwrap_or_default()),
             hidden: self.takeover.on(),
             icons_hidden: self.takeover.icons_hidden(),
             opens: shortcut::panel(skin).is_some(),
@@ -353,6 +354,13 @@ impl App {
             "allow_change" | "refuse_change" => {
                 let Some(folder) = self.entry_id(who) else { return Ok(Ok(())) };
                 let allowed = order == "allow_change";
+                if folder == facts::SEARCH {
+                    let done = self.desk.permits.set_search(&self.desk.live.skin().search, allowed);
+                    if done.is_ok() {
+                        self.desk.answered_search(Some(allowed));
+                    }
+                    return Ok(done);
+                }
                 if folder != facts::CLIPS {
                     return Ok(self.desk.permits.set_change(&folder, allowed));
                 }

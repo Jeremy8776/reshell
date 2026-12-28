@@ -156,6 +156,13 @@ pub fn answer(from: &Origin) -> Answer {
             values.insert("more".into(), Val::Num(0.0));
             (list, marks) = files(*sort, only);
         }
+        Origin::Search { .. } => {
+            (list, marks) = files(FileSort::Changed, &[]);
+            list.iter_mut().for_each(|r| _ = r.insert("folder".into(), Val::Text("Documents".into())));
+            values.insert("count".into(), Val::Num(list.len() as f64));
+            let flags = [("busy", false), ("whole", true), ("idle", false)];
+            values.extend(flags.map(|(n, on)| (n.to_string(), Val::Flag(on))));
+        }
         Origin::Counter { path, .. } => {
             // Whether it is a share or an amount only shows in its name.
             let by = if path.to_lowercase().contains("bytes") { 100_000.0 } else { 1.0 };
@@ -187,7 +194,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[data.e]\nfrom='notifications'\n[permissions]\nclipboard=true\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

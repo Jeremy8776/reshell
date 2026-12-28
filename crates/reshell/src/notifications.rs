@@ -27,6 +27,7 @@ impl Files {
             stamp: Default::default(),
             notice: Some(n.id),
             clip: None,
+            found: None,
         }
     }
 

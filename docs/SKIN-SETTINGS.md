@@ -96,7 +96,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -213,7 +213,7 @@ One copy of a part for every entry.
 | `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "programs" for the installed programs (see below), "tray" for the icons beside the clock, a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
-| `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. |
+| `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
 | `choose` | true lets you choose several files with Ctrl and Shift. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
 | `drag` | true lets you pull files out of the list, to another panel or program. Only for a source with `from = "folder"`. See [dragging files](#dragging-files). Default false. |
@@ -477,7 +477,7 @@ An action is one of these. A list of them is done one after the other.
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
-| `"open item"` | Opens the file or folder of this list entry, as Explorer would, or the program that sent this notification. Only in `on.click`. |
+| `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
@@ -612,6 +612,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "media" | What is playing | When it changes |
 | "counter" | A performance counter of Windows: graphics card, disks, network traffic | `every` so many seconds, 1 to 3600. Default 2 |
 | "folder" | The names in a folder, never what is in the files | When it changes |
+| "search" | The names of files in some folders and in all folders inside them | When other letters are typed |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
@@ -884,6 +885,74 @@ text = "Drop files here"
 - **What another program moves, only that program can bring back**, such as Explorer with Ctrl and Z. Reshell cannot undo it.
 - Some programs take a copy and expect the original to be deleted. Reshell does not do that, so it stays.
 - Only files that are on a disk can be dropped. An attachment in a mail or a picture in a web page may not be one yet: save it first. Programs for ZIP files may take a file away again too soon, and then you are told.
+
+### Files by a part of their name: `from = "search"`
+
+This looks for what is typed, in the folders that you name and in all folders inside them. A click opens the file, a right click shows it in Explorer:
+
+```toml
+[permissions]
+search = ["Documents", "Downloads"]
+
+[my]
+search = ""
+
+[data.hits]
+from = "search"
+folders = ["Documents", "Downloads"]
+find = "my.search"
+
+[panel.search]
+keys = true
+content = ["field", "list"]
+
+[part.field]
+type = "field"
+value = "my.search"
+placeholder = "Two letters or more"
+
+[part.list]
+type = "list"
+of = "data.hits"
+find = "my.search"
+each = "one"
+none = "nothing"
+
+[part.one]
+text = "{item.name}, in {item.folder}"
+on.click = "open item"
+on.right_click = "reveal item"
+
+[part.nothing]
+text = "No file with these letters"
+when."data.hits.idle" = { text = "Type a part of the name" }
+when."data.hits.busy" = { text = "Looking..." }
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `folders` | Where to look, up to 20, written as `folder` of a [folder source](#files-from--folder). Write the same in `search` under `permissions`. | required |
+| `find` | The text of your own to look for, such as "my.search". Give the list the same `find`, so that Enter opens the first one. | required |
+
+| Value | Meaning |
+|---|---|
+| `data.hits.count` | How many were found, at most 200 |
+| `data.hits.idle` | Fewer than two letters are typed, so nothing is looked for |
+| `data.hits.busy` | It is still looking. What is found so far is there already |
+| `data.hits.whole` | Every folder was looked into and every hit is in the list |
+
+An entry has what a [file in a folder](#files-from--folder) has, and `item.folder`: the name of the folder that it is in, and never the way to it.
+
+- **Reshell asks you first**, once for the skin. This question stands apart from all others that the skin has: after a no the rest of it goes on.
+- **Nothing is read while nobody searches.** It begins with the second letter. The names are kept while you search, so that the next letter
+  is quick, and forgotten when the panel closes or the field is empty.
+- Only names are looked at, never what is in a file. The names of folders are found too.
+- The best names come first, in the same order as the programs in a list with `find`. Folders near the top are looked into first.
+- **A search has an end**: 200 hits, 200,000 names or 10 seconds. `whole` is false when something was left out, so say it in the skin.
+- **Files that are only online are found and stay there** until you open one. A folder whose names are only online is not looked into, because that would fetch them.
+- Left out are hidden files and folders, folders that begin with a dot or are called `node_modules`, and what a link leads to.
+- `"open item"`, `"reveal item"` and `"copy item"` work here. To rename, move or delete, show the file in Explorer, or use a folder source.
+- The [launcher](../skins/launcher/skin.toml) does this after a `/`.
 
 ### Notifications: `from = "notifications"`
 
@@ -1190,5 +1259,5 @@ These names are the usual ones. Use them in your skin, and it fits every theme:
 ## What a skin cannot do
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see
-their names, rename or move them, put them into the Recycle Bin, see your notifications or what you have copied, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+their names or look for them, rename or move them, put them into the Recycle Bin, see your notifications or what you have copied, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
 Hiding the taskbar and giving the Windows key or Alt+Tab to Reshell are in the settings of Reshell's own control panel, which no skin can change or use.

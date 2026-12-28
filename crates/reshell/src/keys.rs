@@ -245,17 +245,20 @@ impl App {
     fn followers(&self, field: &str) -> Option<(usize, String, Vec<String>, usize)> {
         let name = self.field(field)?;
         let view = self.desk.views.iter().position(|v| within(field, &v.key))?;
-        let mut found = None;
+        let (mut lists, mut fields) = (vec![], 0);
         self.desk.views[view].scene.as_ref()?.body.walk(&mut |n| {
             let kind = n.part.map(|p| &self.desk.live.skin().parts[p].kind);
-            if let Some(Kind::List { find: Some(f), each, .. }) = kind
-                && matches!(&name, Name::My(n) if n == f)
-            {
-                let its = n.kids.iter().filter(|k| k.part == Some(*each));
-                found.get_or_insert((n.key.clone(), its.map(|k| k.key.clone()).collect::<Vec<_>>()));
+            match kind {
+                Some(Kind::Field(_)) => fields += 1,
+                Some(Kind::List { find: Some(f), each, .. }) => {
+                    let its = n.kids.iter().filter(|k| k.part == Some(*each));
+                    lists.push((f.as_str(), n.key.clone(), its.map(|k| k.key.clone()).collect::<Vec<_>>()));
+                }
+                _ => {}
             }
         });
-        let (list, all) = found?;
+        let finds: Vec<&str> = lists.iter().map(|l| l.0).collect();
+        let (_, list, all) = lists.swap_remove(follower(&name, &finds, fields == 1)?);
         let at = self.desk.session.picks.get(&list).copied().unwrap_or(0).min(all.len().saturating_sub(1));
         Some((view, list, all, at))
     }
@@ -287,9 +290,29 @@ impl App {
     }
 }
 
+/// Which of these lists, by what they look for, a field moves in: the one that looks for its text. With only one field in the panel the first
+/// list will do as well, because then a script gives it the letters, such as those after the ; of the launcher.
+fn follower(field: &Name, finds: &[&str], alone: bool) -> Option<usize> {
+    let Name::My(typed) = field else { return None };
+    finds.iter().position(|f| f == typed).or((alone && !finds.is_empty()).then_some(0))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::step;
+    use super::{follower, step};
+    use reshell_skin::Name;
+
+    #[test]
+    fn a_field_moves_in_the_list_that_gets_its_letters() {
+        let field = Name::My("search".into());
+        assert_eq!(follower(&field, &["other", "search"], true), Some(1));
+        // The launcher after a sign: a script takes the sign away and hands the rest on.
+        assert_eq!(follower(&field, &["file"], true), Some(0));
+        // It could belong to the other field.
+        assert_eq!(follower(&field, &["file"], false), None);
+        assert_eq!(follower(&field, &[], true), None);
+        assert_eq!(follower(&Name::Item("name".into()), &["file"], true), None);
+    }
 
     #[test]
     fn tab_goes_round() {

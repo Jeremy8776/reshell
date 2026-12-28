@@ -105,6 +105,9 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
 static CHANGES: LazyLock<Vec<(String, Option<bool>)>> =
     LazyLock::new(|| vec![("Desktop".into(), Some(true)), (r"D:\A folder\with a long name".into(), None)]);
 
+static SEARCH: LazyLock<Vec<String>> =
+    LazyLock::new(|| vec!["Documents".into(), r"D:\A folder\with a long name\and more in it".into()]);
+
 static THEMES: LazyLock<Vec<crate::theme::Found>> = LazyLock::new(|| {
     let one = |i| crate::theme::Found {
         file: PathBuf::from(format!("themes/t{i}/theme.toml")),
@@ -164,6 +167,7 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
         ever: true,
         changes,
         clips,
+        search: (&SEARCH, None),
         asks: &ASKS,
         about,
         row,
@@ -182,7 +186,7 @@ fn each_page_has_what_belongs_to_it() {
     let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
     let skin =
-        skin.into_iter().chain(fill).chain(["refuse", "allow"]).chain([change; 3].into_iter().flatten());
+        skin.into_iter().chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
     let settings = ["to_settings", "close"].into_iter().chain(["theme"; 4]).chain(["choice"; 6]);
@@ -226,6 +230,10 @@ fn a_page_has_no_more_than_the_skin_needs() {
         "edit",
         "folder",
     ];
+    assert_eq!(p.stops(), one);
+    let folders = ["Music".to_string()];
+    let p =
+        Page::new(&Facts { ever: true, opens: false, search: (&folders, None), ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops(), one);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();

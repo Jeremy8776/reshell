@@ -104,6 +104,8 @@ impl App {
         self.desk.answered(answer);
         let clips = self.desk.permits.clip_answer().unwrap_or_default();
         self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
+        let search = self.desk.permits.search_answer(&self.desk.live.skin().search).unwrap_or_default();
+        self.desk.answered_search(search.filter(|_| !self.desk.live.skin().search.is_empty()));
         self.hear(None);
         self.recall_places();
         self.start_scripts();

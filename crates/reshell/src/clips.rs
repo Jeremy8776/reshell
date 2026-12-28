@@ -25,6 +25,7 @@ impl Files {
                 stamp: Default::default(),
                 notice: None,
                 clip: Some(c.id),
+                found: None,
             };
             let r = Record::from([
                 ("id".into(), Val::Text(card.id.to_string())),

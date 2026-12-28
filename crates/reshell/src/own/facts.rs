@@ -44,6 +44,8 @@ pub struct Facts<'a> {
     pub changes: &'a [(String, Option<bool>)],
     /// Whether it wants to show what the person has copied, and what they say to that.
     pub clips: Option<Option<bool>>,
+    /// The folders in which it wants to look for files. None: it does not. And what they say to that.
+    pub search: (&'a [String], Option<bool>),
     pub hidden: bool,
     pub icons_hidden: bool,
     /// The skin has a panel for the shortcut.
@@ -175,6 +177,8 @@ const LATER: &str = "It asks you when it first needs to.";
 
 /// The number of the row about the clipboard history among those about folders. No folder of a skin can be called that.
 pub const CLIPS: &str = "clipboard";
+/// The same for the row about looking for files.
+pub const SEARCH: &str = "search";
 
 /// A question that stands apart from the others, with what follows from a yes and from a no.
 fn apart(id: &str, what: String, answer: Option<bool>, yes: &str, no: &str) -> Record {
@@ -191,6 +195,12 @@ fn apart(id: &str, what: String, answer: Option<bool>, yes: &str, no: &str) -> R
 fn clips(answer: Option<bool>) -> Record {
     let what = "show the texts that you have copied, put one back on the clipboard, and take them out of Windows' history";
     apart(CLIPS, what.into(), answer, "It can see your clipboard history.", "It sees nothing of it.")
+}
+
+fn search(folders: &[String], answer: Option<bool>) -> Record {
+    let all: Vec<String> = folders.iter().map(|f| whose(f)).collect();
+    let what = format!("look for files by their names in {}, and in all folders inside", all.join(", "));
+    apart(SEARCH, what, answer, "It does so while you type.", "It looks for none.")
 }
 
 /// What it wants to do with the files in this folder.
@@ -229,6 +239,7 @@ pub fn values(f: &Facts) -> Record {
     all_keys.extend(f.opens_tab.then(|| alt_tab(f).into()));
     // Of a skin that never worked only the folder is known.
     let folder = shelf::folder_of(f.chosen);
+    let sought = (!f.search.0.is_empty()).then(|| search(f.search.0, f.search.1));
     let mut out = Record::from([
         ("skins".into(), Val::List(shelf(f.skins, f.on, f.chosen))),
         ("name".into(), text(if f.ever { f.name } else { &folder })),
@@ -241,12 +252,17 @@ pub fn values(f: &Facts) -> Record {
             "mistakes".into(),
             Val::List(lines.into_iter().map(|l| Record::from([("text".into(), text(l))])).collect()),
         ),
-        ("asks".into(), Val::Flag(f.ever && !(f.asks.nothing() && f.clips.is_none()))),
+        (
+            "asks".into(),
+            Val::Flag(f.ever && !(f.asks.nothing() && f.clips.is_none() && f.search.0.is_empty())),
+        ),
         ("wants".into(), text(f.asks.lines().join("\n"))),
         ("answer".into(), text(answer)),
         (
             "changes".into(),
-            Val::List(f.clips.map(clips).into_iter().chain(f.changes.iter().map(change)).collect()),
+            Val::List(
+                f.clips.map(clips).into_iter().chain(sought).chain(f.changes.iter().map(change)).collect(),
+            ),
         ),
         ("has_fills".into(), Val::Flag(f.ever && !f.fills.is_empty())),
         ("fills".into(), Val::List(super::ask_facts::fields(f))),
@@ -315,6 +331,7 @@ pub mod tests {
             changes: &[],
             fills: vec![],
             clips: None,
+            search: (&[], None),
             hidden: false,
             icons_hidden: false,
             opens: true,

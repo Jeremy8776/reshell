@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
-use crate::permit;
+use crate::use_file;
 use reshell_skin::{FileUse, Origin, Record, Val};
 use reshell_sources::{Item, Kind, Listing, Look, Stamp, path_of};
 use smooth_compose::Bitmap;
@@ -49,6 +49,8 @@ pub struct Card {
     pub notice: Option<u32>,
     /// And when it is a copied text.
     pub clip: Option<String>,
+    /// Where it is, when a search has found it: the allowed folder, and the way down from there.
+    pub found: Option<(String, Vec<String>)>,
 }
 
 /// What a skin gets to see of a folder or of the notifications: the values, the entries, and what each of them stands for.
@@ -66,13 +68,13 @@ impl Files {
         last.is_some_and(|(l, t)| l == id && now.duration_since(t) < within)
     }
 
-    fn card(&self, l: &Look, i: &Item) -> Card {
+    pub fn card(&self, root: &str, inside: &[String], i: &Item) -> Card {
         let folder = i.kind == Kind::Folder;
         // To look into one that is only online would fetch it.
         let whose = if !i.online && (i.dressed || !folder && dressed(&i.ending)) {
             Whose::Own {
-                root: l.root.clone(),
-                inside: l.inside.clone(),
+                root: root.into(),
+                inside: inside.into(),
                 file: i.file.clone(),
                 changed: i.changed.clone(),
                 folder,
@@ -83,7 +85,7 @@ impl Files {
         } else {
             Whose::Ending(i.ending.clone())
         };
-        let id = self.number((&l.root, &l.inside, &i.file));
+        let id = self.number((root, inside, &i.file));
         Card {
             id,
             file: i.file.clone(),
@@ -93,38 +95,47 @@ impl Files {
             whose,
             notice: None,
             clip: None,
+            found: None,
         }
     }
 
     pub fn seen(&self, l: &Look, got: Listing) -> Seen {
-        let text = |t: &str| if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) };
-        let cards: Vec<Card> = got.items.iter().map(|i| self.card(l, i)).collect();
-        let entry = |(i, c): (&Item, &Card)| {
-            let kind = match i.kind {
-                Kind::Folder => "folder",
-                Kind::File => "file",
-                Kind::Link => "link",
-            };
-            Record::from([
-                ("id".into(), Val::Text(c.id.to_string())),
-                ("name".into(), text(i.name())),
-                ("kind".into(), text(kind)),
-                ("ending".into(), text(&i.ending)),
-                ("size".into(), i.size.map_or(Val::Nothing, |n| Val::Num(n as f64))),
-                ("changed".into(), text(&i.changed)),
-            ])
-        };
-        let list = got.items.iter().zip(&cards).map(entry).collect();
-        // Of a path only the last name. A whole disk is called after its letter.
-        let root = l.root.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
-        let here = l.inside.last().map_or(root, String::as_str);
+        let cards: Vec<Card> = got.items.iter().map(|i| self.card(&l.root, &l.inside, i)).collect();
+        let list = got.items.iter().zip(&cards).map(|(i, c)| record(i, c)).collect();
         let values = [
-            ("here".into(), text(here)),
+            ("here".into(), text(called(&l.root, &l.inside))),
             ("depth".into(), Val::Num(l.inside.len() as f64)),
             ("more".into(), Val::Num(got.more as f64)),
         ];
         (Record::from(values), list, cards)
     }
+}
+
+fn text(t: &str) -> Val {
+    if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) }
+}
+
+/// What a skin gets to see of a file.
+pub fn record(i: &Item, c: &Card) -> Record {
+    let kind = match i.kind {
+        Kind::Folder => "folder",
+        Kind::File => "file",
+        Kind::Link => "link",
+    };
+    Record::from([
+        ("id".into(), Val::Text(c.id.to_string())),
+        ("name".into(), text(i.name())),
+        ("kind".into(), text(kind)),
+        ("ending".into(), text(&i.ending)),
+        ("size".into(), i.size.map_or(Val::Nothing, |n| Val::Num(n as f64))),
+        ("changed".into(), text(&i.changed)),
+    ])
+}
+
+/// Of a path only the last name. A whole disk is called after its letter.
+pub fn called<'a>(root: &'a str, inside: &'a [String]) -> &'a str {
+    let root = root.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+    inside.last().map_or(root, String::as_str)
 }
 
 impl Desk {
@@ -143,10 +154,18 @@ impl Desk {
         }
         self.forget_secrets();
     }
+    /// And about looking for files.
+    pub fn answered_search(&mut self, allowed: Option<bool>) {
+        if std::mem::replace(&mut self.search, allowed) != allowed {
+            self.changed |= self.shown;
+        }
+        self.forget_secrets();
+    }
     /// Whether the skin may be told what this source says.
     pub fn may_see(&self, from: &Origin) -> bool {
         match from {
             Origin::Clips => self.clips == Some(true),
+            Origin::Search { .. } => self.search == Some(true),
             f => !f.private() || self.leave == Some(true),
         }
     }
@@ -160,14 +179,20 @@ impl Desk {
     /// everything that it would read waits for something to be filled in: nobody knows yet whether it will ever be.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
-        // What was copied has a question of its own.
-        let its = || self.live.skin().feeds.iter().filter(|f| f.from.private() && f.from != Origin::Clips);
+        // What was copied and a search have questions of their own.
+        let other = |f: &Origin| matches!(f, Origin::Clips | Origin::Search { .. });
+        let its = || self.live.skin().feeds.iter().filter(|f| f.from.private() && !other(&f.from));
         let reads = !asks.folders.is_empty() || asks.notifications || !asks.web.is_empty();
         let reads = reads && (its().next().is_none() || its().any(|f| self.ready(f)));
         self.leave.is_none() && !self.vain && (reads || asks.windows)
     }
     pub fn asks_for_clips(&self) -> bool {
         self.live.skin().clipboard && self.clips.is_none() && !self.vain
+    }
+    pub fn asks_for_search(&self) -> bool {
+        let skin = self.live.skin();
+        let ready = skin.feeds.iter().any(|f| matches!(f.from, Origin::Search { .. }) && self.ready(f));
+        ready && self.search.is_none() && !self.vain
     }
 }
 
@@ -182,6 +207,9 @@ impl App {
         }
         if self.desk.asks_for_clips() && self.desk.visible() {
             self.may_show_clips();
+        }
+        if self.desk.asks_for_search() && self.desk.visible() {
+            self.may_search();
         }
     }
 
@@ -200,16 +228,28 @@ impl App {
         // The skin was checked for this, but it costs nothing to be sure.
         if !skin.asks.folders.contains(&root)
             || how != FileUse::Copy
-                && self.files.again(self.files.number((&root, &place, &file)), Instant::now())
+                && self.files.again(self.files.number((&root[..], &place[..], &file)), Instant::now())
             || !self.allowed()
         {
             return;
         }
+        self.hand_over(how, root, place, file, more);
+    }
+
+    /// The person has said yes, and this is where it is.
+    pub fn hand_over(
+        &mut self,
+        how: FileUse,
+        root: String,
+        place: Vec<String>,
+        file: String,
+        more: Vec<String>,
+    ) {
         if how != FileUse::Copy {
             self.expect_window();
         }
         if self.desk.permits.not_too_often() {
-            permit::use_file(how, move || {
+            use_file::use_file(how, move || {
                 let first = path_of(&root, &place, &file)?;
                 // One of the others may have gone meanwhile.
                 Ok([first]
@@ -352,7 +392,7 @@ mod tests {
     #[test]
     fn files_of_a_kind_share_a_picture() {
         let f = Files::default();
-        let of = |i: &Item| f.card(&look(&[]), i);
+        let of = |i: &Item| f.card(r"D:\My Photos", &[], i);
         let (a, b) = (of(&item("a.txt", Kind::File)), of(&item("b.txt", Kind::File)));
         assert!(a.picture == b.picture && a.id != b.id && is_file(a.picture));
         let exe = |name| item(name, Kind::File);

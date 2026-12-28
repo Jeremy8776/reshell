@@ -37,6 +37,8 @@ pub struct Skin {
     pub change: Vec<String>,
     /// Whether it shows what the person has copied. That needs a permission of its own as well, so that a No takes nothing else away.
     pub clipboard: bool,
+    /// The folders in which it looks for files, with a permission of its own for the same reason.
+    pub search: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

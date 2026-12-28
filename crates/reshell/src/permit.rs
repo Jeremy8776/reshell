@@ -1,21 +1,17 @@
-//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, move windows, go to web addresses, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, look for files, move windows, go to web addresses, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and everything on its list. The answer is kept beside the settings of the program, out of reach of any skin.
 use crate::home;
 use crate::question;
 use crate::settings::quoted;
 use crate::store;
-use reshell_skin::{Asks, Control, FileUse, whose};
+use reshell_skin::{Asks, Control, whose};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IDataObject,
-};
-use windows::Win32::System::Ole::{OleFlushClipboard, OleInitialize, OleSetClipboard, OleUninitialize};
-use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::*;
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{HSTRING, w};
 
 const NAME: &str = "permissions.toml";
 /// A timer that starts programs or switches radios must not bury the screen: this many in this time.
@@ -47,12 +43,22 @@ struct ClipAnswer {
     allowed: bool,
 }
 
+/// And for looking for files, for just these folders.
+#[derive(Clone, Debug, PartialEq)]
+struct SearchAnswer {
+    skin: String,
+    /// As the skin names them.
+    folders: Vec<String>,
+    allowed: bool,
+}
+
 /// All answers in the file.
 #[derive(Debug, Default, PartialEq)]
 struct Kept {
     skins: Vec<Answer>,
     changes: Vec<ChangeAnswer>,
     clips: Vec<ClipAnswer>,
+    searches: Vec<SearchAnswer>,
 }
 
 pub struct Permits {
@@ -177,6 +183,42 @@ impl Permits {
         write(&self.place, &all)
     }
 
+    /// Whether the person lets the skin look for files in these folders. Asks when they have not said yet.
+    pub fn may_search(&self, owner: HWND, skin: &str, folders: &[String]) -> Result<bool, String> {
+        if let Some(a) = self.search_answer(folders)? {
+            return Ok(a);
+        }
+        let all: Vec<String> = folders.iter().map(|f| whose(f)).collect();
+        let text = format!(
+            "The skin \"{skin}\" wants to look for files by their names in these folders and in all folders inside them:\n\n    {}\n\n\
+             It sees the names, sizes and dates of what fits the letters that you type, and never what is in a file. \
+             When you click one, it opens, is shown in Explorer or is copied.\n\n\
+             Reshell reads the names only while you search, and keeps none of them.\n\n\
+             The skin is in the folder {}.\n\nWhatever you answer, the rest of the skin goes on. If you allow it, you are \
+             not asked again. To change your answer, open Reshell's control panel.\n\nAllow it?",
+            all.join("\n    "),
+            self.folder
+        );
+        let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
+        let title = w!("Reshell: may this skin look for your files?");
+        let allowed = question::show(owner, &text, title, kind) == IDYES;
+        self.set_search(folders, allowed)?;
+        Ok(allowed)
+    }
+
+    /// What the person has said about looking for files in just these folders.
+    pub fn search_answer(&self, folders: &[String]) -> Result<Option<bool>, String> {
+        let known = answers(&self.place)?.searches;
+        Ok(known.iter().find(|a| a.skin == self.folder && a.folders == folders).map(|a| a.allowed))
+    }
+
+    pub fn set_search(&self, folders: &[String], allowed: bool) -> Result<(), String> {
+        let mut all = answers(&self.place).unwrap_or_default();
+        all.searches.retain(|a| a.skin != self.folder);
+        all.searches.push(SearchAnswer { skin: self.folder.clone(), folders: folders.into(), allowed });
+        write(&self.place, &all)
+    }
+
     /// Ask, and remember the answer.
     fn ask(&self, owner: HWND, skin: &str, asks: &Asks) -> Result<bool, String> {
         let text = format!(
@@ -191,68 +233,6 @@ impl Permits {
         let allowed = question::show(owner, &text, title, kind) == IDYES;
         self.set(asks, allowed)?;
         Ok(allowed)
-    }
-}
-
-/// Opens a file as Explorer would, with all of Windows' own questions and warnings, or shows it there, or copies it. `find` gives its path, on the same
-/// thread, because the folder may be on a disk that sleeps.
-pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String> + Send + 'static) {
-    let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        // It went away after the click. The panel shows that by itself.
-        let Ok(paths) = find() else { return };
-        // The file itself, and not its name: Windows would look for a name in other places too, and with other endings.
-        let all =
-            paths.iter().map(|p| ILCreateFromPathW(&HSTRING::from(p.as_path()))).filter(|i| !i.is_null());
-        let all: Vec<*mut ITEMIDLIST> = all.collect();
-        let (Some(first), Some(path)) = (all.first(), paths.first()) else { return };
-        match how {
-            FileUse::Copy => _ = copy(&all),
-            FileUse::Show => _ = show(&all),
-            FileUse::Open => {
-                let folder = HSTRING::from(path.parent().unwrap_or(path));
-                let mut i = SHELLEXECUTEINFOW {
-                    cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-                    // This thread ends right after.
-                    fMask: SEE_MASK_IDLIST | SEE_MASK_NOASYNC,
-                    lpIDList: *first as _,
-                    lpDirectory: PCWSTR(folder.as_ptr()),
-                    nShow: SW_SHOWNORMAL.0,
-                    ..Default::default()
-                };
-                let _ = ShellExecuteExW(&mut i);
-            }
-        }
-        all.iter().for_each(|i| ILFree(Some(*i)));
-    });
-}
-
-/// In Explorer, all marked. They are in one folder.
-unsafe fn show(all: &[*mut ITEMIDLIST]) -> windows::core::Result<()> {
-    unsafe {
-        let folder = ILClone(all[0]);
-        let _ = ILRemoveLastID(Some(folder));
-        let inside: Vec<*const ITEMIDLIST> = all.iter().map(|i| ILFindLastID(*i) as _).collect();
-        let done = SHOpenFolderAndSelectItems(folder, Some(&inside), 0);
-        ILFree(Some(folder));
-        done
-    }
-}
-
-/// Puts files on the clipboard with everything that Explorer gives, so they can be pasted wherever files can.
-unsafe fn copy(all: &[*mut ITEMIDLIST]) -> windows::core::Result<()> {
-    unsafe {
-        OleInitialize(None)?;
-        let all: Vec<*const ITEMIDLIST> = all.iter().map(|i| *i as _).collect();
-        let done = SHCreateShellItemArrayFromIDLists(&all)
-            .and_then(|a| a.BindToHandler::<_, IDataObject>(None, &BHID_DataObject))
-            .and_then(|d| {
-                OleSetClipboard(&d)?;
-                // It has to stay when this thread ends.
-                OleFlushClipboard()
-            });
-        OleUninitialize();
-        done
     }
 }
 
@@ -313,10 +293,18 @@ fn parse(text: &str) -> (Kept, bool) {
         let skin = t.get("skin")?.get_ref().as_str()?.to_string();
         Some(ClipAnswer { skin, allowed: t.get("allowed")?.get_ref().as_bool()? })
     };
+    let search = |v: &toml::de::DeValue| {
+        let t = v.as_table()?;
+        let folders = t.get("folders")?.get_ref().as_array()?.iter();
+        let folders = folders.map(|f| Some(f.get_ref().as_str()?.to_string())).collect::<Option<_>>()?;
+        let skin = t.get("skin")?.get_ref().as_str()?.to_string();
+        Some(SearchAnswer { skin, folders, allowed: t.get("allowed")?.get_ref().as_bool()? })
+    };
     let (skins, whole) = list(all.get_ref(), "skin", one);
     let (changes, also) = list(all.get_ref(), "change", change);
     let (clips, too) = list(all.get_ref(), "clipboard", clip);
-    (Kept { skins, changes, clips }, whole && also && too)
+    let (searches, last) = list(all.get_ref(), "search", search);
+    (Kept { skins, changes, clips, searches }, whole && also && too && last)
 }
 
 /// All in this list that make sense, and whether that is all of them.
@@ -360,6 +348,11 @@ fn write(place: &Path, all: &Kept) -> Result<(), String> {
     for c in &all.clips {
         text += &format!("\n[[clipboard]]\nskin = {}\nallowed = {}\n", quoted(&c.skin), c.allowed);
     }
+    for s in &all.searches {
+        let folders: Vec<String> = s.folders.iter().map(|f| quoted(f)).collect();
+        let (skin, folders) = (quoted(&s.skin), folders.join(", "));
+        text += &format!("\n[[search]]\nskin = {skin}\nfolders = [{folders}]\nallowed = {}\n", s.allowed);
+    }
     store::write(place, NAME, &text, |old| parse(old).1)
 }
 
@@ -391,6 +384,11 @@ mod tests {
             skins: vec![one(r"E:\skins\it's", true), one(r"\\?\C:\new", false)],
             changes: vec![change("Desktop", true), change(r"D:\a b", false)],
             clips: vec![ClipAnswer { skin: r"E:\it's".into(), allowed: true }],
+            searches: vec![SearchAnswer {
+                skin: r"E:\it's".into(),
+                folders: vec!["Music".into(), r"D:\it's".into()],
+                allowed: false,
+            }],
         };
         write(&place, &all).unwrap();
         assert_eq!(answers(&place), Ok(all));
@@ -410,6 +408,8 @@ mod tests {
             "[[change]]\nskin='a'\nallowed=true",
             "[[change]]\nskin='a'\nfolder='b'\nallowed='yes'",
             "[[clipboard]]\nskin='a'",
+            "[[search]]\nskin='a'\nallowed=true",
+            "[[search]]\nskin='a'\nfolders=[1]\nallowed=true",
         ] {
             assert_eq!(parse(text), (Kept::default(), false), "{text}");
         }
@@ -453,6 +453,26 @@ mod tests {
         // A no takes nothing else away, and counts for this skin only.
         assert_eq!((a.clip_answer(), a.answer(&starts)), (Ok(Some(false)), Ok(Some(true))));
         assert_eq!(b.clip_answer(), Ok(None));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn looking_for_files_is_an_answer_of_its_own_for_these_folders() {
+        let place = std::env::temp_dir().join(format!("reshell-searches-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let (some, more) = (["Music".to_string()], ["Music".to_string(), "Desktop".to_string()]);
+        let looks = Asks { folders: more.to_vec(), ..Default::default() };
+        a.set(&looks, true).unwrap();
+        a.set_clips(true).unwrap();
+        assert_eq!(a.search_answer(&more), Ok(None), "to show a folder is not to look through all inside it");
+        a.set_search(&some, true).unwrap();
+        // Another folder is another question.
+        assert_eq!([a.search_answer(&some), a.search_answer(&more)], [Ok(Some(true)), Ok(None)]);
+        a.set_search(&more, false).unwrap();
+        assert_eq!([a.search_answer(&some), a.search_answer(&more)], [Ok(None), Ok(Some(false))]);
+        assert_eq!((a.answer(&looks), a.clip_answer()), (Ok(Some(true)), Ok(Some(true))));
+        assert_eq!(b.search_answer(&some), Ok(None));
         std::fs::remove_dir_all(place).unwrap();
     }
 

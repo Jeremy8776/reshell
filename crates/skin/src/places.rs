@@ -9,11 +9,16 @@ use crate::entry::FileMark;
 use crate::feed::{Answer, Fed, Origin};
 use crate::session::{Effect, FileUse, Session, Who};
 use crate::skin::{Skin, Source};
+use crate::value::Val;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 /// Folders inside each other. The crate `sources` has the same limit.
 const DEEPEST: usize = 40;
+/// Letters that a search needs. One alone would find half of all files.
+const LEAST_SOUGHT: usize = 2;
+/// Letters that it looks at.
+const LONGEST_SOUGHT: usize = 100;
 
 /// A panel that has gone into a folder.
 #[derive(Clone, Default)]
@@ -120,12 +125,29 @@ impl Session {
         Some((feed.clone(), &a.place, a.files.get(i)?))
     }
 
+    /// What a source has to look for now. `None`: it is no search, or too little is typed.
+    pub fn sought(&self, from: &Origin) -> Option<String> {
+        let Origin::Search { find, .. } = from else { return None };
+        let typed = self.my.get(find).map(Val::show)?;
+        let typed: String = typed.trim().chars().take(LONGEST_SOUGHT).collect();
+        (typed.chars().count() >= LEAST_SOUGHT).then_some(typed)
+    }
+
+    /// The number of the file behind the part with this key, when a search has found it.
+    fn found(&self, skin: &Skin, key: &str) -> Option<u64> {
+        let (feed, _, f) = self.file(skin, key)?;
+        matches!(skin.feed(&feed)?.from, Origin::Search { .. }).then_some(f.id)
+    }
+
     /// `"reveal item"` and `"copy item"`. A notification is no file, and a copied text is put back on the clipboard.
     pub(crate) fn point_at_file(&mut self, skin: &Skin, who: &Who, how: FileUse) {
         let from = |feed: &str| skin.feed(feed).map(|f| &f.from);
         let clip = self.file(skin, &who.key).filter(|f| from(&f.0) == Some(&Origin::Clips)).map(|f| f.2.id);
         if let Some(id) = clip.filter(|_| how == FileUse::Copy) {
             return self.effects.push(Effect::PutBack(id));
+        }
+        if let Some(id) = self.found(skin, &who.key) {
+            return self.effects.push(Effect::UseFound(id, how));
         }
         let Some((feed, place, f, others)) = self.files_at(skin, &who.key) else { return };
         let more = others.into_iter().map(|o| o.file).collect();
@@ -151,6 +173,9 @@ impl Session {
 
     /// `"open item"` and `"enter item"`. What is no folder is opened by both. Of a notification the program is.
     pub(crate) fn use_file(&mut self, skin: &Skin, who: &Who, enter: bool) {
+        if let Some(id) = self.found(skin, &who.key) {
+            return self.effects.push(Effect::UseFound(id, FileUse::Open));
+        }
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
         if skin.feed(&feed).is_some_and(|f| f.from == Origin::Notices) {
             let id = f.id;

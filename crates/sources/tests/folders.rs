@@ -1,13 +1,12 @@
 //! Folders on a real disk, made for this and deleted again.
+mod cloud;
+use cloud::Cloud;
 use reshell_sources::*;
 use std::fs::{create_dir, create_dir_all, remove_dir, remove_dir_all, rename, write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
-use windows::Win32::Storage::CloudFilters::*;
-use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO};
-use windows::core::{GUID, HSTRING, PCWSTR};
 
 const LONGEST: Duration = Duration::from_secs(30);
 
@@ -230,58 +229,6 @@ fn a_hundred_thousand_entries() {
     assert_eq!((all.items.len(), all.more), (MOST_FILES, ALL - MOST_FILES));
     assert!(all.items.iter().enumerate().all(|(i, e)| e.file == format!("f{i}")), "the first by name");
     assert!(time < Duration::from_secs(10), "{time:?}");
-}
-
-/// A folder that Windows takes for one of a service such as OneDrive.
-struct Cloud(HSTRING);
-
-impl Cloud {
-    /// `None` where Windows does not have it.
-    fn new(p: &Path) -> Option<Cloud> {
-        let name = HSTRING::from("Reshell test");
-        let r = CF_SYNC_REGISTRATION {
-            StructSize: size_of::<CF_SYNC_REGISTRATION>() as u32,
-            ProviderName: PCWSTR(name.as_ptr()),
-            ProviderVersion: PCWSTR(name.as_ptr()),
-            ProviderId: GUID::from_u128(0x5f2b_7f0e_4f0c_4c1e_9b57_2f6d_0a5c_7e11),
-            ..Default::default()
-        };
-        let mut how =
-            CF_SYNC_POLICIES { StructSize: size_of::<CF_SYNC_POLICIES>() as u32, ..Default::default() };
-        how.Hydration.Primary = CF_HYDRATION_POLICY_FULL;
-        how.Population.Primary = CF_POPULATION_POLICY_ALWAYS_FULL;
-        let at = HSTRING::from(p);
-        unsafe { CfRegisterSyncRoot(&at, &r, &how, CF_REGISTER_FLAG_NONE) }.ok()?;
-        Some(Cloud(at))
-    }
-    fn file(&self, name: &str, size: i64) {
-        let (name, id) = (HSTRING::from(name), [1u8]);
-        // The first second of 2026.
-        let time = 134_116_992_000_000_000;
-        let one = CF_PLACEHOLDER_CREATE_INFO {
-            RelativeFileName: PCWSTR(name.as_ptr()),
-            FsMetadata: CF_FS_METADATA {
-                BasicInfo: FILE_BASIC_INFO {
-                    CreationTime: time,
-                    LastAccessTime: time,
-                    LastWriteTime: time,
-                    ChangeTime: time,
-                    FileAttributes: FILE_ATTRIBUTE_NORMAL.0,
-                },
-                FileSize: size,
-            },
-            FileIdentity: id.as_ptr() as _,
-            FileIdentityLength: 1,
-            Flags: CF_PLACEHOLDER_CREATE_FLAG_MARK_IN_SYNC,
-            ..Default::default()
-        };
-        unsafe { CfCreatePlaceholders(&self.0, &mut [one], CF_CREATE_FLAG_NONE, None) }.unwrap();
-    }
-}
-impl Drop for Cloud {
-    fn drop(&mut self) {
-        let _ = unsafe { CfUnregisterSyncRoot(&self.0) };
-    }
 }
 
 /// Nobody is there to deliver these files, so whoever opened one to look inside would fail or hang.

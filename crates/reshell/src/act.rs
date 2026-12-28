@@ -81,6 +81,7 @@ impl App {
                     Effect::Open { feed, place, file, more, how } => {
                         self.use_file(&feed, place, file, more, how)
                     }
+                    Effect::UseFound(id, how) => self.use_found(id, how),
                     Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
                     Effect::UndoChange => self.undo_change(),
                     Effect::OpenSender(id) => self.open_sender(id),

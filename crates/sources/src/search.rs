@@ -1,0 +1,307 @@
+//! Files by a part of their name, in some folders and all folders inside them.
+//!
+//! The first question walks through the folders and keeps the names, so each further letter only looks through those. When
+//! nobody searches any more, the names are let go of. Windows' own index is not used: it can be off or leave folders out,
+//! and it also looks into files.
+//!
+//! Invariants:
+//! - Nothing is read while nobody searches.
+//! - Only names are read, as in `listing`: no file is ever opened. A folder whose content is only online is not gone
+//!   into, because that would fetch it. It can be found itself.
+//! - A link to a folder is not followed, so the walk never leaves the allowed folders and never goes round in a circle.
+//! - A walk has an end: in names, in depth and in time. Folders near the top come first, so what is left out lies deep.
+use crate::entries::Raw;
+use crate::listing::{self, Item, Kind};
+use crate::{Answer, Tell, Worker};
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+use std::time::{Duration, Instant};
+
+/// Files that one question gets.
+pub const MOST_HITS: usize = 200;
+/// Names that are kept while somebody searches.
+const MOST_NAMES: usize = 200_000;
+/// All the time that one walk gets.
+const LONGEST: Duration = Duration::from_secs(10);
+/// After this a new word begins a new walk, because files may have come or gone.
+const FRESH: Duration = Duration::from_secs(60);
+/// A new word is heard at least this often during a walk.
+const SLICE: Duration = Duration::from_millis(20);
+/// During a walk there is something to see this soon, and then again and again.
+const FIRST: Duration = Duration::from_millis(150);
+const AGAIN: Duration = Duration::from_millis(400);
+
+/// What somebody looks for. Whoever wants the same gets the same answer.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Quest {
+    /// Each as the root of a [`listing::Look`].
+    pub roots: Vec<String>,
+    pub words: String,
+}
+
+/// A file or folder with a name that fits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hit {
+    pub root: String,
+    /// The way from there to the folder that it is in.
+    pub inside: Vec<String>,
+    pub item: Item,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Hits {
+    /// The best first.
+    pub hits: Vec<Hit>,
+    /// The walk goes on, and there may be more in a moment.
+    pub busy: bool,
+    /// Nothing was left out: neither folders nor names that fit.
+    pub whole: bool,
+}
+
+/// The places of the names that fit these words, the best first. Those that fit equally well keep their order.
+pub type Rank = fn(&[&str], &str) -> Vec<usize>;
+
+type News = (Quest, Answer<Hits>);
+
+pub struct Searches {
+    rank: Rank,
+    worker: Worker<(Rank, Vec<Quest>), News>,
+}
+
+impl Searches {
+    /// `tell` gets the first answer to each question, and then only what is different.
+    pub fn new(rank: Rank, tell: impl Fn(News) + Send + 'static) -> Searches {
+        Searches { rank, worker: Worker::new("searches", work, Box::new(tell)) }
+    }
+    /// From now on these, and nothing else.
+    pub fn watch(&mut self, all: Vec<Quest>) {
+        if !all.is_empty() || self.worker.started() {
+            self.worker.send((self.rank, all));
+        }
+    }
+}
+
+struct Place {
+    /// Which of the roots.
+    root: usize,
+    inside: Vec<String>,
+}
+
+/// The way through all folders, and the names on it.
+struct Walk {
+    /// Where the roots really are. `None`: not there, or inside another one, which finds the same.
+    homes: Vec<Option<PathBuf>>,
+    places: Vec<Place>,
+    /// Those of them that are still to be looked into.
+    line: VecDeque<usize>,
+    /// Each with its place.
+    names: Vec<(Raw, usize)>,
+    begun: Instant,
+    /// Something was left out.
+    cut: bool,
+}
+
+impl Walk {
+    fn new(roots: &[String], now: Instant) -> Walk {
+        let mut homes: Vec<Option<PathBuf>> = roots.iter().map(|r| listing::home(r)).collect();
+        for i in 0..homes.len() {
+            let within = |j: usize| {
+                let (Some(a), Some(b)) = (&homes[i], &homes[j]) else { return false };
+                i != j && a.starts_with(b) && (a != b || j < i)
+            };
+            if (0..homes.len()).any(within) {
+                homes[i] = None;
+            }
+        }
+        let there = homes.iter().enumerate().filter(|h| h.1.is_some());
+        let places: Vec<Place> = there.map(|(root, _)| Place { root, inside: vec![] }).collect();
+        Walk { homes, line: (0..places.len()).collect(), places, names: vec![], begun: now, cut: false }
+    }
+
+    fn lost(&self) -> bool {
+        self.places.is_empty()
+    }
+
+    /// Look into folders until then.
+    fn go(&mut self, until: Instant) {
+        while let Some(n) = self.line.pop_front() {
+            self.step(n);
+            let now = Instant::now();
+            if self.names.len() >= MOST_NAMES || now >= self.begun + LONGEST {
+                self.cut |= !self.line.is_empty() || self.names.len() >= MOST_NAMES;
+                self.line.clear();
+            }
+            if now >= until {
+                return;
+            }
+        }
+    }
+
+    fn step(&mut self, n: usize) {
+        let place = &self.places[n];
+        let (root, inside) = (place.root, place.inside.clone());
+        let Some(home) = &self.homes[root] else { return };
+        let (names, places, line) = (&mut self.names, &mut self.places, &mut self.line);
+        // One that cannot be read has nothing for this person.
+        let _ = listing::names(home, &inside, &mut |r| {
+            if names.len() >= MOST_NAMES {
+                return;
+            }
+            if enters(&r) {
+                if inside.len() < listing::DEEPEST {
+                    let inside = inside.iter().chain([&r.file]).cloned().collect();
+                    line.push_back(places.len());
+                    places.push(Place { root, inside });
+                } else {
+                    self.cut = true;
+                }
+            }
+            names.push((r, n));
+        });
+    }
+}
+
+/// Whether to look for more in it. Programs fill some folders with thousands of names that no person has given.
+fn enters(r: &Raw) -> bool {
+    let theirs = r.file.starts_with('.') || r.key == "node_modules";
+    r.kind == Kind::Folder && !r.online() && !theirs && listing::plain(&r.file)
+}
+
+/// One question on its way.
+struct Hunt {
+    quest: Quest,
+    walk: Walk,
+    /// When to look through the names. `None`: that is done.
+    due: Option<Instant>,
+    told: Option<Answer<Hits>>,
+}
+
+impl Hunt {
+    fn new(quest: Quest, now: Instant) -> Hunt {
+        Hunt { walk: Walk::new(&quest.roots, now), quest, due: Some(now + FIRST), told: None }
+    }
+
+    fn walks(&self) -> bool {
+        !self.walk.line.is_empty()
+    }
+
+    fn look(&mut self, rank: Rank) -> Option<Answer<Hits>> {
+        let begin = Instant::now();
+        let got = self.answer(rank);
+        let now = Instant::now();
+        // Looking through many names must not hold up the walk.
+        self.due = self.walks().then(|| now + AGAIN.max((now - begin) * 4));
+        if self.told.as_ref() == Some(&got) {
+            return None;
+        }
+        self.told = Some(got.clone());
+        Some(got)
+    }
+
+    fn answer(&self, rank: Rank) -> Answer<Hits> {
+        if self.walk.lost() {
+            return Err("None of the folders is there, or Windows does not let you read them".into());
+        }
+        let names: Vec<&str> = self.walk.names.iter().map(|n| n.0.name()).collect();
+        let found = rank(&names, &self.quest.words);
+        let hit = |i: &usize| {
+            let (raw, place) = &self.walk.names[*i];
+            let place = &self.walk.places[*place];
+            let root = self.quest.roots[place.root].clone();
+            Hit { root, inside: place.inside.clone(), item: listing::item(raw.clone()) }
+        };
+        let busy = self.walks();
+        let whole = !busy && !self.walk.cut && found.len() <= MOST_HITS;
+        Ok(Hits { hits: found.iter().take(MOST_HITS).map(hit).collect(), busy, whole })
+    }
+}
+
+/// Another word in the same folders goes on with the names that are there.
+fn follow(mut had: Vec<Hunt>, wanted: Vec<Quest>, now: Instant) -> Vec<Hunt> {
+    let one = |q: Quest| {
+        let same = had.iter().position(|h| h.quest == q);
+        let Some(i) = same.or_else(|| had.iter().position(|h| h.quest.roots == q.roots)) else {
+            return Hunt::new(q, now);
+        };
+        let mut h = had.swap_remove(i);
+        if h.quest == q {
+            return h;
+        }
+        if !h.walks() && now >= h.walk.begun + FRESH {
+            return Hunt::new(q, now);
+        }
+        (h.quest, h.told, h.due) = (q, None, Some(now));
+        h
+    };
+    wanted.into_iter().map(one).collect()
+}
+
+fn work(line: Receiver<(Rank, Vec<Quest>)>, _: Sender<(Rank, Vec<Quest>)>, tell: Tell<News>) {
+    let mut hunts: Vec<Hunt> = vec![];
+    let mut rank: Rank = |_, _| vec![];
+    loop {
+        let news = match hunts.iter().any(|h| h.due.is_some()) {
+            true => line.try_recv(),
+            false => line.recv().map_err(|_| TryRecvError::Disconnected),
+        };
+        match news {
+            // Only the last word counts.
+            Ok(n) => {
+                let (r, wanted) = line.try_iter().last().unwrap_or(n);
+                rank = r;
+                hunts = follow(hunts, wanted, Instant::now());
+            }
+            Err(TryRecvError::Disconnected) => return,
+            Err(TryRecvError::Empty) => {}
+        }
+        for h in &mut hunts {
+            h.walk.go(Instant::now() + SLICE);
+            // The end of a walk is always told.
+            if h.due.is_some_and(|t| !h.walks() || t <= Instant::now())
+                && let Some(got) = h.look(rank)
+            {
+                tell((h.quest.clone(), got));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quest(root: &str, words: &str) -> Quest {
+        Quest { roots: vec![root.into()], words: words.into() }
+    }
+
+    #[test]
+    fn another_word_goes_on_with_the_same_names() {
+        let now = Instant::now();
+        let nowhere = r"C:\reshell has no such folder";
+        let mut had = follow(vec![], vec![quest(nowhere, "a")], now);
+        had[0].walk.names.push((Raw::made("a", Kind::File, "", 0, 0), 0));
+        had[0].due = None;
+        let same = follow(had, vec![quest(nowhere, "a")], now);
+        assert!(same[0].due.is_none() && same[0].walk.names.len() == 1, "nothing new to do");
+        let next = follow(same, vec![quest(nowhere, "ab")], now);
+        assert!(next[0].due == Some(now) && next[0].told.is_none() && next[0].walk.names.len() == 1);
+        // Names that are old are read again, and only when there is a new word.
+        let later = now + FRESH;
+        let next = follow(next, vec![quest(nowhere, "ab")], later);
+        assert_eq!(next[0].walk.names.len(), 1);
+        let next = follow(next, vec![quest(nowhere, "abc")], later);
+        assert!(next[0].walk.names.is_empty());
+        assert!(follow(next, vec![], later).is_empty(), "and let go of in the end");
+    }
+
+    #[test]
+    fn some_folders_are_not_gone_into() {
+        let of = |name: &str, kind| enters(&Raw::made(name, kind, "", 0, 0));
+        assert!(of("Letters", Kind::Folder) && of("a.b", Kind::Folder));
+        for name in [".git", "Node_Modules", "ends with a point."] {
+            assert!(!of(name, Kind::Folder), "{name}");
+        }
+        assert!(!of("Letters", Kind::Link) && !of("Letters", Kind::File));
+    }
+}

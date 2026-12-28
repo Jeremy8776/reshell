@@ -51,6 +51,7 @@ mod render;
 mod said;
 mod screens;
 mod scripts;
+mod searches;
 mod settings;
 mod shortcut;
 mod show;
@@ -65,8 +66,10 @@ mod tray;
 mod tray_icons;
 mod typing;
 mod uia;
+mod use_file;
 mod view;
 mod wallpaper;
+mod wanted;
 mod watch;
 mod web;
 mod window;
@@ -147,7 +150,7 @@ fn check(file: PathBuf) -> Result<(), String> {
             let feeds = &live.skin().feeds;
             if !feeds.is_empty() {
                 println!("It reads these, which was not done now:");
-                feeds.iter().for_each(|f| println!("  {}", sources::explained(f)));
+                feeds.iter().for_each(|f| println!("  {}", wanted::explained(f)));
             }
             Ok(())
         }

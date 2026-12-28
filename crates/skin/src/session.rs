@@ -60,6 +60,8 @@ pub enum Effect {
         more: Vec<String>,
         how: FileUse,
     },
+    /// The same for one that a search has found, by its number.
+    UseFound(u64, FileUse),
     /// Change files in the folder of this source, after this way down from there. Only a click or a key of the person
     /// does this.
     Change {

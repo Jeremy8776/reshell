@@ -270,11 +270,13 @@ impl Skin {
             }
         };
         for f in &mut self.feeds {
-            if let Origin::Folder { folder, .. } = &mut f.from {
-                real(folder);
+            match &mut f.from {
+                Origin::Folder { folder, .. } => real(folder),
+                Origin::Search { folders, .. } => folders.iter_mut().for_each(real),
+                _ => {}
             }
         }
-        for all in [&mut self.asks.folders, &mut self.change] {
+        for all in [&mut self.asks.folders, &mut self.change, &mut self.search] {
             all.iter_mut().for_each(real);
             let mut seen = vec![];
             all.retain(|f| {
@@ -291,6 +293,7 @@ impl Skin {
         let names = match from {
             Origin::Web(w) => w.asks(),
             Origin::Folder { folder, .. } => placeholder(folder).into_iter().collect(),
+            Origin::Search { folders, .. } => folders.iter().filter_map(|f| placeholder(f)).collect(),
             _ => vec![],
         };
         names.into_iter().filter(|n| !has(n)).filter_map(|n| self.asked(n)).collect()

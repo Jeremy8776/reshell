@@ -43,18 +43,21 @@ fn one(s: &Section) -> Option<Origin> {
         Counter,
         Media,
         Folder,
+        Search,
         Notices,
         Clips,
         Web,
     }
     if !s.has("from") {
-        let all = "\"counter\", \"media\", \"folder\", \"notifications\", \"clipboard\" or \"web\"";
+        let all =
+            "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"clipboard\" or \"web\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
         ("counter", From::Counter),
         ("media", From::Media),
         ("folder", From::Folder),
+        ("search", From::Search),
         ("notifications", From::Notices),
         ("clipboard", From::Clips),
         ("web", From::Web),
@@ -73,6 +76,28 @@ fn one(s: &Section) -> Option<Origin> {
             let (folder, at) = s.text("folder")?;
             known_folder(folder).unwrap_or_else(|e| s.rd.report(at, e));
             Origin::Folder { folder: folder.into(), sort, only }
+        }
+        From::Search => {
+            if !s.has("folders") {
+                s.rd.report(s.at, "a search needs its folders, such as folders = [\"Documents\"]");
+            }
+            let folders = folders(s, "folders");
+            if s.has("folders") && folders.is_empty() {
+                s.rd.report(s.at, "a search needs at least one folder");
+            }
+            if !s.has("find") {
+                s.rd.report(
+                    s.at,
+                    "a search needs the text that has the letters, such as find = \"my.search\"",
+                );
+            }
+            let (find, at) = s.text("find")?;
+            let Ok(Name::My(find)) = Name::parse(find) else {
+                let what = "find must be a text of your own, such as \"my.search\"";
+                s.rd.report(at, format!("{what}, not \"{find}\""));
+                return None;
+            };
+            Origin::Search { folders, find }
         }
         From::Counter => {
             let join = s.choice("join", &Join::ALL);
@@ -108,11 +133,11 @@ fn endings(s: &Section) -> Vec<String> {
     all.into_iter().map(|e| e.0.to_lowercase()).collect()
 }
 
-/// What the skin wants to be allowed.
-pub fn folders(s: &Section) -> Vec<String> {
-    let all = s.texts("folders").unwrap_or_default();
+/// The folders in this list: what the skin wants to be allowed, or where a source looks.
+pub fn folders(s: &Section, list: &'static str) -> Vec<String> {
+    let all = s.texts(list).unwrap_or_default();
     if let Some(f) = all.get(MOST_FEEDS) {
-        s.rd.report(f.1, format!("a skin can ask for at most {MOST_FEEDS} folders"));
+        s.rd.report(f.1, format!("{list} can have at most {MOST_FEEDS} folders"));
     }
     for (f, at) in &all {
         known_folder(f).unwrap_or_else(|e| s.rd.report(*at, e));
@@ -212,6 +237,7 @@ fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
 /// Those of files, notifications and copied texts: `"open item"`, `"enter item"`, `"up name"`, `"dismiss item"` and `"dismiss name"`.
 pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
+    let search = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Search { .. }));
     let (notices, clips) = (|n: &str| is(skin, n, Origin::Notices), |n: &str| is(skin, n, Origin::Clips));
     let pages = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Web(w)) if w.link.is_some());
     let listed = |fits: &dyn Fn(&str) -> bool| listed(skin, fits);
@@ -221,15 +247,17 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let hint = did_you_mean(n, all);
             rd.report(at, format!("\"up {n}\" needs a source called \"{n}\" with from = \"folder\"{hint}"));
         }
-        Action::OpenItem if !listed(&|n| folder(n) || notices(n)) => {
-            let what = "only works in a list of a source with from = \"folder\" or \"notifications\"";
+        Action::OpenItem if !listed(&|n| folder(n) || search(n) || notices(n)) => {
+            let what =
+                "only works in a list of a source with from = \"folder\", \"search\" or \"notifications\"";
             rd.report(at, format!("\"open item\" {what}"));
         }
-        Action::RevealItem if !listed(&folder) => {
-            rd.report(at, "\"reveal item\" only works in a list of a source with from = \"folder\"");
+        Action::RevealItem if !listed(&|n| folder(n) || search(n)) => {
+            let what = "only works in a list of a source with from = \"folder\" or \"search\"";
+            rd.report(at, format!("\"reveal item\" {what}"));
         }
-        Action::CopyItem if !listed(&|n| folder(n) || clips(n)) => {
-            let what = "only works in a list of a source with from = \"folder\" or \"clipboard\"";
+        Action::CopyItem if !listed(&|n| folder(n) || search(n) || clips(n)) => {
+            let what = "only works in a list of a source with from = \"folder\", \"search\" or \"clipboard\"";
             rd.report(at, format!("\"copy item\" {what}"));
         }
         Action::VisitItem if !listed(&pages) => {
@@ -269,6 +297,13 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         }
         if let Origin::Web(w) = &f.from {
             read_web::check(rd, *at, skin, w);
+        }
+        if let Origin::Search { folders, .. } = &f.from {
+            for folder in folders.iter().filter(|f| !skin.search.contains(f)) {
+                let name = written(folder);
+                rd.report(*at, format!("this needs permission: add search = [{name}] under [permissions]"));
+            }
+            folders.iter().for_each(|f| check_folder(rd, skin, *at, f));
         }
         let Origin::Folder { folder, .. } = &f.from else { continue };
         check_folder(rd, skin, *at, folder);

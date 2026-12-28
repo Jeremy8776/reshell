@@ -57,6 +57,8 @@ pub struct Desk {
     pub leave: Option<bool>,
     /// The same for showing what they have copied.
     pub clips: Option<bool>,
+    /// And for looking for files.
+    pub search: Option<bool>,
     /// The answer could not be read or kept. The person knows, and is not asked again until they do something.
     pub vain: bool,
     pub images: Images,
@@ -71,7 +73,7 @@ pub struct Desk {
     /// The part of it that open panels show and somebody has to watch.
     pub watched: Needs,
     /// The sources of its skin that open panels show.
-    pub feeding: Vec<crate::sources::Shows>,
+    pub feeding: Vec<crate::wanted::Shows>,
     /// What the sources ask with the answers of the person.
     pub filled: crate::web::Filled,
     /// An open panel wants to hear about clicks beside it.
@@ -97,6 +99,7 @@ impl Desk {
             changes: Changes::default(),
             leave: None,
             clips: None,
+            search: None,
             vain: false,
             scripts: Scripts::default(),
             images: Images::new(place),

@@ -3,6 +3,7 @@
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, TRAY_FIELDS};
+use crate::feed::Origin;
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
@@ -282,7 +283,11 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         Kind::List { find: Some(n), .. } => Some(Name::My(n.clone())),
         _ => None,
     });
-    for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches) {
+    let sought = skin.feeds.iter().filter_map(|f| match &f.from {
+        Origin::Search { find, .. } => Some(Name::My(find.clone())),
+        _ => None,
+    });
+    for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches).chain(sought) {
         let (full, hint) = match &n {
             Name::My(n) if !scripts && !own.contains(n.as_str()) => {
                 (format!("my.{n}"), did_you_mean(n, own.iter().copied()))

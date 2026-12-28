@@ -76,6 +76,30 @@ fn answer_taken(d: &mut Desk) {
 }
 
 #[test]
+fn the_launcher_tells_files_from_programs() {
+    let mut d = Desk::new(include_str!("../../../skins/launcher/launcher.luau"));
+    for (typed, files, file, wanted, answer) in [
+        ("/", true, "", "", ""),
+        ("/red boat", true, "red boat", "", ""),
+        // After the sign it is no sum, and only the first sign counts.
+        ("/12*4", true, "12*4", "", ""),
+        ("/;a", true, ";a", "", ""),
+        (";/a", false, "", "/a", ""),
+        ("12/4", false, "", "", "3"),
+        ("", false, "", "", ""),
+    ] {
+        d.my.insert("search".into(), Val::Text(typed.into()));
+        d.call("typed").unwrap();
+        assert_eq!(d.my["files"], Val::Flag(files), "{typed}");
+        assert_eq!(
+            [text(&d, "file"), text(&d, "wanted"), text(&d, "answer")],
+            [file, wanted, answer],
+            "{typed}"
+        );
+    }
+}
+
+#[test]
 fn the_launcher_tells_copies_from_programs() {
     let mut d = Desk::new(include_str!("../../../skins/launcher/launcher.luau"));
     for (typed, copies, wanted, answer) in [

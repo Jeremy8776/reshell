@@ -7,7 +7,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/skin`: the panel format (step 3): validation, states, actions, layout and movement. No Windows code.
 - Text sizes come in through a trait, so tests need no window.
 - `crates/script`: runs the scripts of a skin and holds them to their limits. No Windows code.
-- `crates/sources`: performance counters, what is playing, folders, notifications, the clipboard history and the web, for the data sources. Nothing else goes online. It knows nothing about skins.
+- `crates/sources`: performance counters, what is playing, folders, files by a part of their name, notifications, the clipboard history and the web, for the data sources. Nothing else goes online. It knows nothing about skins.
 - `crates/address`: web addresses: which ones a skin may name, and which numbers may be behind a name. `skin` checks with it and `sources` asks with it, so both have the same rules. No Windows code.
 - `crates/files`: changes files through Windows, and takes that back. It knows nothing about skins or permissions. See [Files and menus](FILES.md).
 - `crates/taskbar`: hiding the taskbar and the icons on the desktop, giving them back, and keeping room for the bar.
@@ -322,6 +322,7 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - **What was copied stands behind a `;`**, since 28/12/2026. The script tells the two apart, and the list is an ordinary one with `find`. Without the sign, a search for a
   program would show copied texts to everybody who looks at the screen. Enter puts one on the clipboard and closes the panel, and the person pastes it. Reshell presses no Ctrl+V
   for them, because it cannot know where that would land.
+- **Files stand behind a `/`**, since 28/12/2026, for the same reason and one more: without a sign every search for a program would read through the folders of the person.
 
 ## Start panel
 
@@ -429,6 +430,28 @@ Measured on 27/12/2026 with made-up files, for 20 seconds with a still mouse, in
 - The memory of a large folder is that of the 300 files that the skin shows at most. A smaller `most` needs less.
 - One reading of 100,000 entries took 0.06 seconds.
 
+### Looking for files
+
+Built on 28/12/2026, after an idea of Jeremy's inspiration, lickintosh (ideas only, none of its code).
+
+- **A source of its own, `from = "search"`, and not a setting of `folder`.** A folder source shows one folder and follows its changes. A search goes through all folders below, and only
+  while there is something to look for. Any skin can use it. The launcher has no special right.
+- **Windows' own index is not used.** It covers only what the person has chosen in Windows Settings, it can be off or behind, and it would also answer with what is in the files.
+  Reading the names from the disk is quick enough: 20,000 files in 400 folders took 0.07 seconds in a test, right after they were made, so with the disk's own memory warm.
+- **A walk begins with the second letter.** One letter fits nearly everything. The names stay in memory while somebody searches, so more letters only pick among them. After 60 seconds a
+  new word reads them again, and when nobody searches they are forgotten. Nothing is written to the disk.
+- **Folders near the top come first**, all of one depth before the next. So when an end is reached, what is missing lies deep. The ends: 200 hits, 200,000 names, 10 seconds and 40 folders
+  deep. The source says so with `whole`, because a list that is silently short would look like "there is no such file".
+- What was found is shown after 150 milliseconds and then every 400, so a large folder does not look like a stuck one.
+- **It leaves out what belongs to programs**: hidden files, folders that begin with a dot, and `node_modules`. Links to folders are not followed, so it never leaves the allowed
+  folders and never goes round in a circle.
+- **Files that are only online are found by the name that Windows keeps here**, and not opened. A folder whose names are only online is found but not gone into, because Windows would ask
+  the service for them. A test makes both, with nobody there to deliver them.
+- The order is the one of the programs in the launcher, from the same code: a name that begins with the letters is before one that has them in the middle.
+- **A skin gets the name and the name of the folder around it.** Two files can have one name, so without the folder nobody could choose. The way to it stays in Reshell, and a click
+  names the file by a number.
+- **It is only for finding**: open, show in Explorer, copy. Renaming and deleting belong to a folder that the person sees, not to a list that changes with each letter.
+
 ### The web
 
 - **WinHTTP, one request at a time and no session kept.** Cookies, redirects and signing in are switched off in it, and there is no client certificate. Reshell follows
@@ -514,6 +537,8 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
 - **What was copied has a question and an answer of its own**, `[[clipboard]]` in `permissions.toml`. It can hold passwords, so it does not hide in a list of other things. A No there
   does not stop the skin from starting programs, and an answer from before `launcher` had it still counts. It comes when the skin is switched on, not while someone types,
   because a letter could answer the box.
+- **Looking for files has a question of its own too**, `[[search]]`, for just the folders that the skin names. To show the names in the Desktop folder is not to look through everything
+  in Documents, so a yes for `folders` does not count here. Other folders are another question. It comes when the skin is on, after the one about copied texts.
 
 ## Programs that a skin starts
 

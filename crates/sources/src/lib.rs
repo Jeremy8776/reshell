@@ -1,5 +1,5 @@
 //! Asks Windows for what the data sources of skins show: performance counters, what is playing,
-//! the names in folders, notifications, and the texts in Windows' clipboard history. JSON and pictures from the web it gets itself.
+//! the names in folders, files by a part of their name, notifications, and the texts in Windows' clipboard history. JSON and pictures from the web it gets itself.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
@@ -8,13 +8,14 @@
 //! - Only `web` goes online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], from [`Notices::dismiss`], and from what [`Clips`] does when it is told to.
-//! - No file in a folder is ever opened, and nothing outside the folder that was asked for is read. See `listing`.
+//! - No file in a folder is ever opened, and nothing outside the folder that was asked for is read. See `listing` and `search`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
 //!   the names of files, for what notifications say and for what was copied.
 mod alarm;
 mod clips;
 mod counters;
+mod entries;
 mod fetch;
 mod folders;
 mod json;
@@ -24,6 +25,7 @@ mod notices;
 mod order;
 mod pdh;
 mod players;
+mod search;
 mod stamp;
 mod wait;
 mod web;
@@ -36,6 +38,7 @@ pub use json::{Cut, Fact, Facts, Found, Path};
 pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
 pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program};
+pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};
 pub use stamp::Stamp;
 pub use web::{Page, Picture, Web, WebNews};
 

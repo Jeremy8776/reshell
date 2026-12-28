@@ -52,6 +52,9 @@ const FOLDER_VALUES: [&str; 3] = ["here", "depth", "more"];
 const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
 const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
 const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
+/// `idle`: too little is typed. `whole`: nothing was left out.
+const SEARCH_VALUES: [&str; 4] = ["count", "busy", "whole", "idle"];
+const SEARCH_FIELDS: [&str; 6] = ["name", "kind", "ending", "size", "changed", "folder"];
 const CLIP_VALUES: [&str; 1] = ["count"];
 const CLIP_FIELDS: [&str; 2] = ["text", "time"];
 /// The folders of Windows that go by their name.
@@ -85,6 +88,13 @@ pub enum Origin {
     },
     /// The notifications of Windows.
     Notices,
+    /// Files with these letters in their name, in these folders and all folders inside them.
+    Search {
+        /// Each as in `Folder`.
+        folders: Vec<String>,
+        /// The text of the skin, in `my.`, that has the letters.
+        find: String,
+    },
     /// The texts in the clipboard history of Windows.
     Clips,
     /// JSON from one web address.
@@ -130,6 +140,7 @@ impl Origin {
             Origin::Media => MEDIA_FIELDS.to_vec(),
             Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
             Origin::Notices => NOTICE_VALUES.to_vec(),
+            Origin::Search { .. } => SEARCH_VALUES.to_vec(),
             Origin::Clips => CLIP_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
@@ -142,6 +153,7 @@ impl Origin {
             Origin::Media => MEDIA_FIELDS.to_vec(),
             Origin::Folder { .. } => FILE_FIELDS.to_vec(),
             Origin::Notices => NOTICE_FIELDS.to_vec(),
+            Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
             Origin::Clips => CLIP_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
@@ -159,14 +171,18 @@ impl Origin {
     /// Whether a list can show it.
     pub fn lists(&self) -> bool {
         match self {
-            Origin::Media | Origin::Folder { .. } | Origin::Notices | Origin::Clips => true,
+            Origin::Media
+            | Origin::Folder { .. }
+            | Origin::Search { .. }
+            | Origin::Notices
+            | Origin::Clips => true,
             Origin::Web(w) => w.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
     }
     /// Whether nothing of it may be read for a skin before the person has said yes.
     pub fn private(&self) -> bool {
-        matches!(self, Origin::Folder { .. } | Origin::Notices | Origin::Clips | Origin::Web(_))
+        !matches!(self, Origin::Media | Origin::Counter { .. })
     }
 }
 

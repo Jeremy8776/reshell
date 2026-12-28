@@ -1,22 +1,31 @@
 # Launcher: click "Search" on the bar, type a few letters and press Enter to start a program. It also does sums: type 12*4.
 # And it finds what you have copied: type ; and a few letters of it. Enter puts it on the clipboard again, for Ctrl and V.
+# And it finds files: type / and a part of the name. Enter opens the file, a right click shows it in Explorer.
 # The settings of the control panel have a shortcut for it, such as Alt and Space. It is off until you choose one.
 # Shows: the installed programs as a list, searching in a list, the picked entry, permission to start them, the clipboard history,
-# and a script that reckons and tells the two lists apart.
+# a search for files, and a script that reckons and tells the three lists apart.
 
 format = 2
 name = "Launcher"
-about = "Click Search on the bar, type a few letters and press Enter to start a program. It also does sums, and finds what you have copied."
+about = "Click Search on the bar, type a few letters and press Enter to start a program. It also does sums, and finds what you have copied and your files."
 
 # Reshell asks you once, the first time you start a program from here.
 # It covers only programs of the list below that you choose yourself.
 [permissions]
 launch = true
 clipboard = true                            # a question of its own. After a No the rest goes on. Without it, take out [data.copied] too
+# Where it looks for files. This is a question of its own as well. Take folders out or add some, here and in [data.files].
+search = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
 
 # What you have copied, from Windows' own clipboard history (Windows and V). Reshell keeps none of it.
 [data.copied]
 from = "clipboard"
+
+# Files in these folders and in all folders inside them, by a part of their name. Nothing is read before two letters are typed after the /.
+[data.files]
+from = "search"
+folders = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
+find = "my.file"
 
 [colors]
 paper = "#16151bee"
@@ -36,6 +45,8 @@ search = ""
 answer = ""                                 # of a sum, from the script
 copies = false                              # whether ; was typed, from the script
 wanted = ""                                 # what comes after it
+files = false                               # whether / was typed, from the script
+file = ""                                   # what comes after it
 
 # The bar
 
@@ -99,6 +110,7 @@ script = "launcher.luau"                    # beside this file: it does the sums
 content = ["field", "found"]
 when."my.answer" = { content = ["field", "sum", "found"] }
 when."my.copies" = { content = ["field", "copies"] }
+when."my.files" = { content = ["field", "files"] }
 on.open = "empty my.search"                 # start with nothing typed
 on.click_outside = "close launcher"
 
@@ -120,8 +132,8 @@ content = ["glass", "search"]
 [part.search]
 type = "field"
 value = "my.search"
-placeholder = "Search for a program, or type ; for what you copied"
-label = "Search for a program, or type ; for what you copied"
+placeholder = "Search. First ; for what you copied, / for a file"
+label = "Search for a program, or type ; for what you copied, or / for a file"
 width = "fill"
 text_size = 17
 border = "none"
@@ -207,6 +219,64 @@ text_size = 14
 text = "No program with these letters"
 color = "quiet"
 padding = 24
+
+# The files, those with the best name first. A click or Enter opens one, a right click shows it in Explorer.
+
+[part.files]
+type = "list"
+of = "data.files"
+find = "my.file"
+most = 40
+each = "file"
+none = "no_file"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 2
+align = "top"
+glide.picked = { background = "lit", radius = 12, move = "calm" }
+
+[part.file]
+type = "row"
+width = "fill"
+padding = [6, 12]
+gap = 12
+radius = 12
+border = "none"
+move = "calm"
+label = "{item.name} in {item.folder}"
+content = ["icon", "about_file"]
+on.click = ["open item", "close launcher"]
+on.right_click = ["reveal item", "close launcher"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.about_file]
+type = "column"
+width = "fill"
+gap = 1
+align = "left"
+content = ["name", "file_place"]
+
+[part.file_place]
+text = "{item.folder}, {item.changed:d MMMM yyyy}"
+width = "fill"
+text_align = "left"
+wrap = false
+text_size = 11
+color = "quiet"
+
+[part.no_file]
+text = "No file with these letters"
+color = "quiet"
+padding = 24
+when."not data.files.whole" = { text = "No file with these letters where I looked. Not all folders were looked into, because there are too many." }
+when."data.files.busy" = { text = "Looking…" }
+when."data.files.idle" = { text = "Type two letters or more of the name of a file" }
+when."data.files.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.files.failed" = { text = "None of the folders can be read" }
 
 # What was copied, the newest first. A click or Enter puts it on the clipboard again, the cross takes it out of the history.
 

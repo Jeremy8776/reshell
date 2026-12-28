@@ -1,6 +1,7 @@
 //! The order of the entries of a folder. As in Explorer, a number in a name counts as a number: "Page 9" comes before
 //! "Page 10". It is worked out here and not by Windows, because sorting needs an order that never contradicts itself.
-use crate::listing::{Kind, Raw, Sort};
+use crate::entries::Raw;
+use crate::listing::{Kind, Sort};
 use std::cmp::Ordering;
 use std::iter::Peekable;
 use std::str::Chars;
