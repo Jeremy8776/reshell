@@ -101,12 +101,14 @@ struct Kept {
     /// What the server said the last time.
     wait: Duration,
     busy: bool,
+    /// A picture that has come. It is not asked for again until nobody wants it any more.
+    here: bool,
 }
 
 impl Kept {
     /// When it may be asked again. `None`: not at all, for now.
     fn due(&self, now: Instant) -> Option<Instant> {
-        let every = self.every.filter(|_| !self.busy)?;
+        let every = self.every.filter(|_| !self.busy && !self.here)?;
         let Some(last) = self.last else { return Some(now) };
         let rest = match self.failures {
             0 => every,
@@ -128,6 +130,8 @@ fn follow(all: &mut BTreeMap<What, Kept>, wanted: Vec<(What, Duration)>) {
     for (what, every) in wanted {
         all.entry(what).or_default().every = Some(every);
     }
+    // Whoever has a picture does not want it. When it was forgotten and is wanted again, it is asked for at once.
+    all.retain(|_, k| !k.here || k.every.is_some());
     // Forget those that were asked longest ago.
     while all.len() > MOST_KEPT {
         let idle = all.iter().filter(|(_, k)| k.every.is_none() && !k.busy);
@@ -163,10 +167,9 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<WebNews>) {
             Some(Order::Watch(wanted)) => follow(&mut all, wanted),
             Some(Order::Done(done)) => {
                 let (what, how, news) = *done;
-                // Whoever has a picture does not need it again until it was forgotten, and then at once.
-                if matches!((&what, &how), (What::Picture(_), Ok(()))) {
-                    all.remove(&what);
-                } else if let Some(k) = all.get_mut(&what) {
+                if let Some(k) = all.get_mut(&what) {
+                    // An order that still names it can be on its way, so it is not forgotten here.
+                    k.here = how.is_ok() && matches!(what, What::Picture(_));
                     k.done(how, Instant::now());
                 }
                 tell(news);
@@ -269,5 +272,25 @@ mod tests {
         let all: Vec<_> = (0..7).map(|_| rx.recv_timeout(Duration::from_secs(9)).unwrap()).collect();
         assert_eq!(all.iter().filter(|n| matches!(n, WebNews::Picture(_, Ok(_)))).count(), 1);
         assert_eq!(s.most_at_once(), 4);
+    }
+
+    #[test]
+    fn a_picture_that_came_is_not_asked_for_again() {
+        let s = Server::new(|_, _| ok("a picture"));
+        let (tx, rx) = channel();
+        let mut web = Web::new(move |n| drop(tx.send(n)));
+        let url = Url::parse(&format!("{}/pic", s.at)).unwrap();
+        let picture = Picture { allowed: vec![url.host.clone()], url };
+        let come = |most| rx.recv_timeout(Duration::from_millis(most)).is_ok();
+        web.watch(vec![], vec![picture.clone()]);
+        assert!(come(9000));
+        // Whoever wants it said so once more before hearing that it is here.
+        web.watch(vec![], vec![picture.clone()]);
+        assert!(!come(300));
+        // Forgotten since then, and wanted again.
+        web.watch(vec![], vec![]);
+        web.watch(vec![], vec![picture]);
+        assert!(come(9000));
+        assert_eq!(s.asked().len(), 2);
     }
 }
