@@ -151,11 +151,25 @@ By a script on Jeremy's PC, on separate copies with their own `RESHELL_HOME`, st
 | The settings of a copy | "This is a copy with a settings folder of its own", and no button |
 | The list of Windows and the taskbar | The same before and after |
 
+The real button, on the same day with Jeremy's yes, by a script that ran outside the Claude app. It used the usual folder, the real list, and no skins:
+
+| Case | Result |
+|---|---|
+| A start by hand | Writes nothing into the list |
+| "Start with Windows" | The line is there, with the right path and `--sign-in`, and the settings say that it is on |
+| Windows Settings, Apps, Startup | Shows "Reshell", switched on |
+| Quitting | The line stays |
+| That very line, started as it stands in the list | Reshell runs, without a terminal, a control panel or a message |
+| The same line while Reshell runs | Ends by itself |
+| "Do not start with Windows" | The line is gone, and the settings say that it is off |
+| The list, the taskbar and Reshell's own files | The same before and after |
+
+A page of Windows Settings that is already open still shows Reshell after the line has gone. Opened anew, it does not.
+
 ### Not tried yet
 
-These write into the real list, or need signing out, so they wait for Jeremy's yes:
+These need signing out, or a switch in Windows Settings, so they wait for Jeremy:
 
-- The button in the real Reshell, and `reshell` in Windows Settings, Apps, Startup.
 - Signing out and in: the same skins, without a terminal and without the control panel. The same with a hidden taskbar and the Windows key.
 - Switching it off in Windows: the control panel says so, and Reshell does not start.
 

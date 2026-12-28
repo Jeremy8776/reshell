@@ -139,8 +139,7 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
-- **"Start with Windows"** (new on 28/12/2026): the button itself, the entry in Windows Settings, signing out and in, and switching it off in Windows. All of that changes
-  the real list of what starts with Windows, so no script has done it. Tests with a stand-in for the registry have, and the rest was tried on a separate copy, see below.
+- **"Start with Windows"** (new on 28/12/2026): signing out and in, and switching it off in Windows. The button itself and the entry in Windows Settings were tried by a script, see below.
   What is left is in [recovery](docs/TASKBAR-RECOVERY.md#not-tried-yet).
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
@@ -264,6 +263,8 @@ On the six folders of this PC, with a word that no file has: 64,730 names in 4,6
 Starting with Windows, by a script on 28/12/2026 on separate copies, which leave the real list alone: started with `--sign-in`, as Windows would do it, the skins from the last time are there, without a
 terminal and without the control panel. A second start of that kind ends at once and changes nothing, and a start by hand opens the control panel. With all skins off it runs and shows nothing.
 When it cannot start, a message says why. The settings say that a copy cannot start with Windows, and have no button for it. The list of Windows and the taskbar were as before afterwards.
+The real button on the same day, with Jeremy's yes: it writes the right line, Windows Settings shows "Reshell" as on, that line starts Reshell without a terminal and without the control panel, and the button
+takes it out again. The list was as before afterwards.
 Themes, with the real mouse from a script on 28/12/2026, on skins made for the test: a click on `Paper` or `Moss` changes the colours in a movement, and the skin goes on with
 its count and its open panel. A theme with a mistake is refused with a message. A new colour in the file of the chosen theme is followed. With a mistake in that file, or without the
 file, the last good colours stay and a message says so, until it is mended. The skin editor shows the skin without the theme, and it is back afterwards. After a new start the theme is there
