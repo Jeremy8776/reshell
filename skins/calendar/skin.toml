@@ -11,7 +11,6 @@ raised = "#ffffff14"
 lit = "#ffffff2b"
 ink = "#ffffff"
 quiet = "#ffffffa6"
-faint = "#ffffff40"
 today = "#ff5f57"
 glint = "#ffffff8c"                         # the light on the upper edge
 shade = "#ffffff14"                         # and what is left of it below
@@ -194,5 +193,5 @@ when."item.today" = { background = "today" }
 text = "{item.text}"
 text_size = 12
 text_weight = 500
-when."item.other" = { color = "faint" }
+when."item.other" = { opacity = 0.35 }
 when."item.today" = { text_weight = 700 }

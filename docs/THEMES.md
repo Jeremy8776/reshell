@@ -22,7 +22,7 @@ paper = "#f6f4efd9"
 ink = "#20242c"
 ```
 
-- **A skin takes part by using the same names.** Of our 18 skins 16 say `paper` and `ink`, and most of them `quiet`, `raised` and `line`. The other two only draw a hint in their `accent`. A theme changes the colours that a skin has under such a
+- **A skin takes part by using the same names.** Of our 20 skins 18 say `paper` and `ink`, and most of them `quiet`, `raised` and `line`. The other two only draw a hint in their `accent`. A theme changes the colours that a skin has under such a
   name, and adds none. A name that only one skin has stays as it is.
 - **The files of the skins stay as they are.** The theme lies over them while Reshell reads them. Switching it off brings back what the skin says.
 - **Everything changes in one movement**: each part goes to its new colour with its own `move`.
