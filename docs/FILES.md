@@ -82,9 +82,11 @@ On 28/12/2026 Jeremy said yes to building stage 3 as it stands here: a skin may 
 
 On the same day he said yes to stage 4, and to stage 5 with hiding Windows' own icons as a setting that is off by default.
 
-## Questions for Jeremy
+On the evening of the same day he took the advice for the last two questions:
 
-| Question | Advice |
+| Question | Answer |
 |---|---|
-| The entries of other programs, such as 7-Zip, in our menu? | Later, as "More..." in a process of its own. The first menus have only our own entries. |
+| The entries of other programs, such as 7-Zip, in our menu? | Later, as "More..." in a process of its own. Until then the menus have only our own entries. |
 | Should our file manager open in place of Explorer, such as with Windows and E? | No, not in this step. It would change settings of Windows, and Explorer has to stay as the way out. |
+
+So step 7 is done as far as it is agreed.

@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::Endpoints::*;
 use windows::Win32::Media::Audio::*;
+use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::System::Com::*;
 use windows::core::*;
 
@@ -70,6 +71,21 @@ impl IMMNotificationClient_Impl for Outputs_Impl {
 struct Output {
     volume: IAudioEndpointVolume,
     heard: Option<IAudioEndpointVolumeCallback>,
+    name: Option<String>,
+}
+
+/// As Windows Settings calls it, such as "Speakers (USB Audio)".
+fn name(device: &IMMDevice) -> Option<String> {
+    // PKEY_Device_FriendlyName, whose own place in the bindings would add a large part of them.
+    const NAME: PROPERTYKEY =
+        PROPERTYKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 14 };
+    unsafe {
+        let text = PropVariantToStringAlloc(&device.OpenPropertyStore(STGM_READ).ok()?.GetValue(&NAME).ok()?);
+        let text = text.ok()?;
+        let out = text.to_string().ok().filter(|t| !t.is_empty());
+        CoTaskMemFree(Some(text.0 as _));
+        out
+    }
 }
 
 impl Output {
@@ -81,7 +97,7 @@ impl Output {
             if let Some(h) = &heard {
                 volume.RegisterControlChangeNotify(h)?;
             }
-            Ok(Output { volume, heard })
+            Ok(Output { volume, heard, name: name(&device) })
         }
     }
     fn tell(&self) {
@@ -148,8 +164,14 @@ pub fn work(line: Receiver<Todo>, own: Sender<Todo>) {
 fn look(all: &IMMDeviceEnumerator) -> Option<Output> {
     let found = Output::find(all, true).ok();
     match &found {
-        Some(o) => o.tell(),
-        None => tell(News::Sound { volume: None, muted: None }),
+        Some(o) => {
+            o.tell();
+            tell(News::Output(o.name.clone()));
+        }
+        None => {
+            tell(News::Sound { volume: None, muted: None });
+            tell(News::Output(None));
+        }
     }
     found
 }
@@ -169,6 +191,7 @@ mod tests {
             let (was, muted) = (o.volume.GetMasterVolumeLevelScalar().unwrap(), o.volume.GetMute().unwrap());
             o.volume.SetMasterVolumeLevelScalar(was, &OURS).unwrap();
             o.volume.SetMute(muted.as_bool(), &OURS).unwrap();
+            println!("{:?}", o.name);
             assert!((o.volume.GetMasterVolumeLevelScalar().unwrap() - was).abs() < 0.005);
         }
     }

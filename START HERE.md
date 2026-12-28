@@ -43,6 +43,7 @@ first if you want to keep the example as it is.
 **One set of colours for all skins:** click a theme beside "Colours" in the settings of the control panel. `Paper` is light, `Moss` is dark green.
 It lies over the skins that are on and leaves their files as they are, and "Those of each skin" takes it away again. To make your own, copy
 a folder in `themes`, change the colours in it and choose it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
+Both bring a wallpaper too. It gets on the desktop only when you switch on "Wallpaper" there, and yours comes back when you switch that off, choose another theme, or quit Reshell.
 
 Or open the skin file from there, change something and save. The skins to begin with:
 
@@ -53,6 +54,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `toss` | Take the widget on the desktop and throw it |
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
+| `controls` | Click the sliders on the bar: sound, screens, network and power in one panel. A click on a title opens that page of Windows Settings |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V. Type `/` and a part of a name to find a file: Enter opens it, a right click shows it in Explorer. Each of the two asks you once |
 | `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
 | `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel |
@@ -156,6 +158,8 @@ And quick ones, with any setting:
   By a script it was tried on windows made for the test, also with a list that scrolls and while the panel moves, see [Windows](docs/WINDOWS.md).
 - **The `zones` and `tiles` skins** (new on 27/12/2026) with your own programs: which of them do not take their place, and whether a window goes where you
   expect it. Also screens with different scales, and a program that runs as administrator. By a script only windows made for the test were tried, see [Windows](docs/WINDOWS.md).
+- **The wallpaper of a theme** (new on 28/12/2026). By a script it was tried on your three screens, and yours came back both times, see [Themes](docs/THEMES.md).
+  How it looks is not seen yet: while Wallpaper Engine runs, its own picture lies over any wallpaper.
 - **`{system.light}` and `{system.accent}`** (new on 28/12/2026): change the mode or the accent colour in Windows Settings while a skin that uses them is on. It should follow at once.
 - **Windows that glide** (new on 28/12/2026) with your own programs. Take the `#` away before `move` in `skins/tiles/skin.toml` and save.
 - **Alt+Tab** with your own programs, in a game, and after the lock screen. By a script it was tried on windows made for the test, see [Windows](docs/WINDOWS.md).
@@ -282,6 +286,8 @@ opens in the browser. A link into the home network or to a program opens nothing
 "Choose..." for a folder opens Windows' own dialog in front. Esc changes nothing, a chosen folder is named in the question, its files are shown after a Yes, and "Remove" takes them away.
 A latitude that does not exist, such as 95, is accepted. The page then says that the service has no answer (400), and the skin says to look at the numbers.
 Once, the panels of the test copy were gone in the middle of a try. It did not happen again, and its cause is not known.
+The `controls` skin, by a script on 28/12/2026 on a separate copy, without the mouse: the panel opens and shows the real output for sound, the network, the volume, the brightness, the power mode, and
+all three screens with their names, sizes and rates, one of them upright. Not tried: its sliders, switches and links with the mouse, a change of the output or of the screens while it is open, and a computer with a battery.
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
@@ -303,4 +309,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them, and the desktop are built. All of step 6 is built, see [Windows](docs/WINDOWS.md). Of step 8, themes for the colours of all skins are built. The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).
+Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them, and the desktop are built. All of step 6 is built, see [Windows](docs/WINDOWS.md). Of step 7, entries of other programs in our menu are for later, see [Files and menus](docs/FILES.md). All of step 8 is built, see [Settings and themes](docs/THEMES.md): what is left there is to try it.

@@ -48,7 +48,15 @@ impl Sample {
                 network: Some(network),
                 wifi: Some(true),
                 bluetooth: Some(false),
+                output: Some("Speakers".into()),
+                energy: Energy {
+                    battery: Some(82),
+                    charging: Some(false),
+                    plugged: Some(false),
+                    mode: Some("balanced"),
+                },
             },
+            screens: made_up::screens(),
             language: Some(Language { short: "EN".into(), name: "English (United Kingdom)".into() }),
             taste: Some(Taste { light: false, accent: [0, 120, 212] }),
         };

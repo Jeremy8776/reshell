@@ -75,6 +75,12 @@ impl Themes {
         self.good.as_ref().map(|t| t.colors.clone()).unwrap_or_default()
     }
 
+    /// The picture that it brings for the desktop.
+    pub fn wallpaper(&self) -> Option<PathBuf> {
+        let name = self.good.as_ref()?.wallpaper.as_ref()?;
+        std::path::absolute(self.chosen.as_ref()?.parent()?.join(name)).ok()
+    }
+
     /// The name of the one that lies over the skins now.
     pub fn name(&self) -> Option<String> {
         Some(called(self.chosen.as_ref()?, &self.good.as_ref()?.name))
@@ -172,6 +178,7 @@ impl App {
             let its = if edited == Some(d.number) { &none } else { &colors };
             d.changed |= d.live.set_theme(its);
         }
+        self.follow_wallpaper();
         self.news_for_panel = true;
     }
 
@@ -219,7 +226,9 @@ mod tests {
         }
         t.offer(&bytes("name = 'Mine'\n[colors]\nink = '#123456'"));
         assert_eq!((t.name().as_deref(), t.message()), (Some("Mine"), None));
-        assert_eq!(Themes::default().name(), None);
+        assert_eq!((Themes::default().name(), t.wallpaper()), (None, None));
+        t.offer(&bytes("wallpaper = 'a.jpg'\n[colors]\nink = '#123456'"));
+        assert!(t.wallpaper().is_some_and(|w| w.is_absolute() && w.ends_with("themes/mine/a.jpg")));
     }
 
     #[test]

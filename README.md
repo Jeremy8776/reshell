@@ -67,7 +67,7 @@ To quit, use the control panel or right-click that icon.
   </tr>
 </table>
 
-There are also `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
+There are also `controls` with sound, screens, network and power in one panel, `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
 `desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification or the volume,
 `calendar` with the month on the desktop, `weather` with the days to come,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,

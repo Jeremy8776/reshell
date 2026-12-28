@@ -1,5 +1,6 @@
 # Moss: dark green colours for all skins that are on. What the names are for is said in the theme Paper.
 name = "Moss"
+wallpaper = "moss.jpg"
 
 [colors]
 paper = "#15201af0"

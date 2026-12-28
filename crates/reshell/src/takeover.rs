@@ -13,6 +13,7 @@ use reshell_taskbar::{
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::Duration;
 
 /// Thickness of the strip that keeps the mouse from calling the taskbar, at 100% scale.
@@ -69,9 +70,16 @@ pub fn restore() -> Result<(), String> {
     bar.and(icons.map(|_| ())).and(kept)
 }
 
+static SESSION_IS_OVER: AtomicBool = AtomicBool::new(false);
+
+pub fn session_is_over() -> bool {
+    SESSION_IS_OVER.load(Relaxed)
+}
+
 /// The session ends, and Windows may stop us at any moment: the only thing that cannot wait. Windows allows five
 /// seconds, and Explorer may not answer any more.
 pub fn session_ends() {
+    SESSION_IS_OVER.store(true, Relaxed);
     taskbar::within(Duration::from_secs(4), || drop(give_all_back()));
 }
 

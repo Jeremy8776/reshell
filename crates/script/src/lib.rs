@@ -88,7 +88,8 @@ pub fn needs(source: &str) -> Needs {
     for word in words(source) {
         n.cpu |= word == "cpu";
         n.memory |= word == "memory" || word.starts_with("memory_");
-        n.sound |= word == "volume" || word == "muted";
+        n.sound |= word == "volume" || word == "muted" || word == "sound_output";
+        n.energy |= word.starts_with("battery") || word == "power_plugged" || word == "power_mode";
         n.brightness |= word == "brightness";
         n.network |= word == "network" || word == "network_kind";
         n.language |= word == "language" || word == "language_name";

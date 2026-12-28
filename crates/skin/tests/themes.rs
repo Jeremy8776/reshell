@@ -59,6 +59,9 @@ fn it_hides_no_mistake_of_the_skin() {
 fn a_theme_is_data_only_and_says_what_is_wrong() {
     let t = Theme::parse("name = 'T'\n[colors]\nink = '#112'\nquiet = 'ink'").unwrap();
     assert_eq!((&t.name[..], t.colors["quiet"].hex()), ("T", "#111122".into()));
+    assert_eq!(t.wallpaper, None);
+    let t = Theme::parse("wallpaper = 'My hills.JPG'\n[colors]\nink = '#112'").unwrap();
+    assert_eq!(t.wallpaper.as_deref(), Some("My hills.JPG"));
     let ok = "[colors]\nink = '#112233'\n";
     for (text, part) in [
         ("name = 'T'", "needs colours"),
@@ -66,6 +69,9 @@ fn a_theme_is_data_only_and_says_what_is_wrong() {
         ("colors = 1", "group of settings"),
         ("[colors]\nink = 'blu'", "line 2, column 7: ink: \"blu\" is not a colour"),
         ("[colors]\nink = 3", "in \"quotes\""),
+        (&format!("wallpaper = '../a.jpg'\n{ok}"), "line 1, column 13: wallpaper must be the name of"),
+        (&format!("wallpaper = 'C:a.jpg'\n{ok}"), "in the folder of the theme"),
+        (&format!("wallpaper = 'a.exe'\n{ok}"), "a .png or .jpg picture"),
         ("[colors]\nink = '#111'\nink = '#222'", "already set"),
         ("[colors", "line 1"),
         (&format!("nam = 'T'\n{ok}"), "a theme has no setting \"nam\". Did you mean \"name\"?"),
@@ -130,6 +136,8 @@ fn the_examples_fit_the_skins_and_can_be_read() {
     for (name, text) in &themes {
         let t = Theme::parse(text).unwrap_or_else(|p| panic!("{name}\n{p}"));
         let own: Vec<Skin> = skins.iter().map(|s| parse(&s.1).unwrap()).collect();
+        let picture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes").join(name);
+        assert!(picture.join(t.wallpaper.as_ref().unwrap()).is_file(), "{name} has no picture");
         for c in t.colors.keys() {
             assert!(own.iter().any(|s| s.colors.contains_key(c)), "{name}: no skin has {c}");
         }

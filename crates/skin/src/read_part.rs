@@ -103,7 +103,7 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
             missing(
                 s,
                 "of",
-                "a list needs of = \"apps\", \"programs\" or \"tray\", or a list of your own such as \"my.notes\"",
+                "a list needs of = \"apps\", \"programs\", \"tray\" or \"screens\", or a list of your own such as \"my.notes\"",
             );
             None
         }

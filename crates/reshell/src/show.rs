@@ -216,6 +216,7 @@ impl App {
         };
         let screens = self.takeover.arrange(&self.reserved, screens::list())?;
         self.news.follow_pile(self.takeover.below_covers());
+        self.check_wallpaper();
         let effects = screens::effects();
         let repaint = self.gfx.recover() | self.walls.stale(&screens);
         if screens != self.screens || effects != self.effects || repaint {
@@ -239,7 +240,19 @@ impl App {
             // There may be new covers.
             self.look_at_windows();
         }
+        // Also when only the name or the rate is another one.
+        if self.reads.screens {
+            self.learn_screens();
+        }
         Ok(())
+    }
+
+    /// Windows' own icons on the desktop went or came back, or did not.
+    pub fn icons_changed(&mut self) {
+        if let Some(Err(problem)) = self.takeover.icon_news() {
+            menu::tell(self.control.0, &problem);
+        }
+        self.news_for_panel = true;
     }
 
     /// Show the panels where they belong now, and say what went wrong.

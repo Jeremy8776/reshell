@@ -316,6 +316,10 @@ impl<'a> Builder<'a> {
                 all.into_iter().map(|p| (p.id.to_string(), Entry::Program(p))).collect()
             }
             Source::Tray => world.tray.iter().map(|t| (t.id.to_string(), Entry::Tray(t))).collect(),
+            Source::Screens => {
+                let all = &world.data.screens;
+                crate::session::entry_ids(all).into_iter().zip(all.iter().map(Entry::Own)).collect()
+            }
             Source::My(_) | Source::Data(_) => {
                 let all = session.records(&self.skin.panels[self.panel].name, of);
                 let answer = if let Source::Data(n) = of { self.fed().get(n) } else { None };

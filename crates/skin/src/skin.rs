@@ -149,6 +149,7 @@ pub enum Source {
     Programs(Which),
     /// The icons of programs beside the clock.
     Tray,
+    Screens,
     My(String),
     /// What a source of the skin gives.
     Data(String),
@@ -169,7 +170,7 @@ pub enum Which {
 
 impl Source {
     /// As written after `of`, apart from the lists of the skin's own.
-    pub const NAMED: [(&str, Source); 8] = [
+    pub const NAMED: [(&str, Source); 9] = [
         ("apps", Source::Apps { here: false, recent: false }),
         ("apps.here", Source::Apps { here: true, recent: false }),
         ("apps.recent", Source::Apps { here: false, recent: true }),
@@ -178,6 +179,7 @@ impl Source {
         ("programs.pinned", Source::Programs(Which::Pinned)),
         ("programs.recent", Source::Programs(Which::Recent)),
         ("tray", Source::Tray),
+        ("screens", Source::Screens),
     ];
 }
 
@@ -384,6 +386,7 @@ impl Skin {
                 if let Kind::List { of, .. } = &self.parts[p].kind {
                     n.programs |= matches!(of, Source::Programs(_));
                     n.tray |= matches!(of, Source::Tray);
+                    n.screens |= matches!(of, Source::Screens);
                     n.apps |= matches!(of, Source::Apps { .. });
                 }
             }

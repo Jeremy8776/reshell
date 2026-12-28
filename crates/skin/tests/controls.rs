@@ -110,3 +110,55 @@ fn a_slider_and_a_field_in_a_list_change_their_own_entry() {
     // Windows are not a list of the skin.
     assert!(wrong(&list.replace("my.all", "apps")).contains("cannot be changed"));
 }
+
+/// What Windows would say about one screen.
+fn screen(name: &str, main: bool) -> Record {
+    let numbers = [("width", 1920.0), ("height", 1080.0), ("scale", 125.0), ("hertz", 60.0), ("number", 1.0)];
+    let mut r: Record = numbers.map(|(n, v)| (n.to_string(), Val::Num(v))).into();
+    r.extend([("name".into(), Val::Text(name.into())), ("main".into(), Val::Flag(main))]);
+    r
+}
+
+#[test]
+fn the_controls_show_sound_screens_and_power() {
+    let mut d = Desk::new(include_str!("../../../skins/controls/skin.toml"));
+    let (bar, panel) = (d.skin.panel("bar").unwrap(), d.skin.panel("controls").unwrap());
+    let closed = d.skin.needs_of([bar].into_iter());
+    assert!(!closed.energy && !closed.screens && !closed.sound, "nothing is read while it is closed");
+    let open = d.skin.needs_of([panel].into_iter());
+    assert!(open.energy && open.screens && open.sound && open.brightness && open.network && open.radios);
+
+    d.session.run(&d.skin, &[Action::Panel(Switch::On, panel)], &who(panel), Instant::now());
+    let text = |d: &Desk, end: &str| {
+        let mut out = vec![];
+        d.scene("controls").body.walk(&mut |n| {
+            if let (true, Art::Text(t)) = (n.key.ends_with(end), &n.art) {
+                out.push(t.lines.iter().map(|l| l.0.trim()).collect::<Vec<_>>().join(" "));
+            }
+        });
+        out
+    };
+    assert_eq!(text(&d, "/output"), ["No output for sound"]);
+    assert_eq!(text(&d, "/mode"), ["Mode: –"]);
+    d.data.controls.output = Some("Speakers".into());
+    d.data.controls.energy = Energy { mode: Some("balanced"), ..Default::default() };
+    d.data.screens = vec![screen("Left", false), screen("Right", true)];
+    assert_eq!(text(&d, "/output"), ["Speakers"]);
+    assert_eq!(text(&d, "/mode"), ["Mode: balanced"]);
+    assert_eq!(text(&d, "/screen_name"), ["Left", "Right, main screen"]);
+    assert_eq!(text(&d, "/screen_size")[0], "1920 × 1080, 125%, 60 Hz");
+    let e = &mut d.data.controls.energy;
+    (e.battery, e.charging) = (Some(40), Some(false));
+    assert_eq!(text(&d, "/mode"), ["Battery 40%, mode: balanced"]);
+    d.data.controls.energy.charging = Some(true);
+    assert_eq!(text(&d, "/mode"), ["Battery 40%, charging, mode: balanced"]);
+}
+
+#[test]
+fn a_field_that_no_screen_has_is_a_mistake() {
+    let list = "[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='screens'\neach='s'\n[part.s]\ntext='{item.FIELD}'\n";
+    for f in SCREEN_FIELDS {
+        parse(&list.replace("FIELD", f)).unwrap();
+    }
+    assert!(wrong(&list.replace("FIELD", "heigth")).contains("height"));
+}

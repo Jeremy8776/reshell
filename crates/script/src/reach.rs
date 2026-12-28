@@ -176,6 +176,11 @@ pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
     let c = &d.controls;
     data.raw_set("volume", c.volume)?;
     data.raw_set("muted", c.muted)?;
+    data.raw_set("sound_output", c.output.as_deref())?;
+    data.raw_set("battery", c.energy.battery)?;
+    data.raw_set("battery_charging", c.energy.charging)?;
+    data.raw_set("power_plugged", c.energy.plugged)?;
+    data.raw_set("power_mode", c.energy.mode)?;
     data.raw_set("brightness", c.brightness)?;
     data.raw_set("network", c.network.as_ref().map(|n| n.name.as_str()))?;
     data.raw_set("network_kind", c.network.as_ref().map(|n| n.kind))?;

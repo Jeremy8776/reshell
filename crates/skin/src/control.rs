@@ -201,8 +201,11 @@ impl Level {
 /// Where Windows says whether programs may see notifications.
 const NOTICE_ACCESS: &str = "ms-settings:privacy-notifications";
 
+/// Where Windows is made light or dark.
+pub const COLORS: &str = "ms-settings:personalization-colors";
+
 /// Pages of Windows Settings, by the name a skin uses. Nothing outside this list can be opened.
-pub const PAGES: [(&str, &str); 10] = [
+pub const PAGES: [(&str, &str); 12] = [
     ("home", "ms-settings:"),
     ("network", "ms-settings:network-status"),
     ("wifi", "ms-settings:network-wifi"),
@@ -213,6 +216,8 @@ pub const PAGES: [(&str, &str); 10] = [
     ("notifications", "ms-settings:notifications"),
     ("notification_access", NOTICE_ACCESS),
     ("clipboard", "ms-settings:clipboard"),
+    ("colors", COLORS),
+    ("background", "ms-settings:personalization-background"),
 ];
 
 /// Ways to leave the computer. Reshell asks before each of them, every time.
@@ -282,11 +287,36 @@ pub struct Controls {
     /// In per cent.
     pub volume: Option<u8>,
     pub muted: Option<bool>,
+    /// The output for sound that is in use.
+    pub output: Option<String>,
     pub brightness: Option<u8>,
     pub network: Option<Network>,
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,
+    pub energy: Energy,
 }
+
+/// Where the power comes from, and what Windows does with it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Energy {
+    /// In per cent. `None`: there is no battery.
+    pub battery: Option<u8>,
+    pub charging: Option<bool>,
+    pub plugged: Option<bool>,
+    /// One of [`MODES`].
+    pub mode: Option<&'static str>,
+}
+
+/// The power modes in the order in which Windows counts them, as people read them.
+pub const MODES: [&str; 7] = [
+    "battery saver",
+    "best power efficiency",
+    "balanced",
+    "better performance",
+    "best performance",
+    "game mode",
+    "mixed reality",
+];
 
 /// The connection to the internet.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -210,7 +210,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "programs" for the installed programs (see below), "tray" for the icons beside the clock, a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
+| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "programs" for the installed programs (see below), "tray" for the icons beside the clock, "screens" for the [screens](#the-screens), a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
@@ -271,6 +271,17 @@ when.picked = { color = "#8ab4f8" }
 One entry of such a list is `picked`, the first one to begin with. The up and down arrows in the field pick another,
 and Enter clicks it unless the field has an `on.enter` of its own. The programs you started last come first until
 something is typed.
+
+### The screens
+
+A list with `of = "screens"` has one entry for each screen, from left to right. It needs no permission and changes nothing.
+
+| Write | Shows |
+|---|---|
+| `{item.name}` | Its name, such as "MSI MAG272CQR", or "Screen 2" when it does not say |
+| `{item.number}`, `{item.main}` | Its number as in `screens`, and whether it is the main one |
+| `{item.width}`, `{item.height}` | Its size in pixels |
+| `{item.scale}`, `{item.hertz}` | The scale in per cent, and how often it draws in a second |
 
 ### The icons beside the clock
 
@@ -528,7 +539,7 @@ when."not wifi" = { opacity = 0.5 }
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
-| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, `clipboard`, and `home` for its first page |
+| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, `clipboard`, `colors` for light and dark, `background` for the wallpaper, and `home` for its first page |
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 | `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
 | `"notifications"` | `"dismiss item"` and `"dismiss news"`, for your [notifications](#notifications-from--notifications) |
@@ -548,7 +559,10 @@ when."not wifi" = { opacity = 0.5 }
 | `{cpu}`, `{memory}` | Processor load and memory in use, in per cent |
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
 | `{volume}`, `{muted}` | Volume in per cent, and whether the sound is off |
+| `{sound.output}` | The name of the output for sound that is in use, such as "Speakers (USB Audio)" |
 | `{brightness}` | Brightness in per cent, of the main screen if it answers |
+| `{battery}`, `{battery.charging}` | The battery in per cent, and whether it is charging. A dash without one, so `battery >= 0` is true when there is one |
+| `{power.plugged}`, `{power.mode}` | Whether the computer is plugged in, and the power mode: "battery saver", "best power efficiency", "balanced", "better performance", "best performance", "game mode" or "mixed reality" |
 | `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none". Without the internet behind it, only "wifi" and "mobile" count as a connection |
 | `{wifi}`, `{bluetooth}` | Whether it is switched on |
 | `{time:HH:mm}` | The time or date in a format of your choice |
@@ -1238,7 +1252,9 @@ accent = "#ffa45c"
 - The files of the skins stay as they are. Without the theme everything is as before.
 - Each part goes to its new colour with its own `move`. What is open, typed or running in a skin goes on.
 - Save the file of the chosen theme, and the skins follow. With a mistake in it the last good version stays, and a message names the line.
-- It has a name and colours, and nothing else: no scripts and no permissions.
+- It can bring a wallpaper: `wallpaper = "evening.jpg"` above `[colors]`, a .png or .jpg picture beside its file. It gets on the desktop only when
+  you say so in the control panel, under Settings, "Wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
+- It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
 - The control panel keeps its own colours.
 - A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`.

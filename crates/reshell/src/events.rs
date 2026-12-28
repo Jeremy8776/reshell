@@ -3,6 +3,7 @@
 use crate::carry::{Cargo, Step as CargoStep};
 use crate::controls::{News, Seen};
 use crate::programs::Installed;
+use crate::theme_wall::Heard;
 use reshell_files::Keys;
 use reshell_skin::Files;
 use reshell_winkey::Step;
@@ -166,6 +167,8 @@ pub enum Event {
     Taskbar,
     /// The same about Windows' own icons on the desktop.
     DesktopIcons,
+    /// And about the wallpaper of a theme.
+    Wallpaper(Heard),
 }
 
 static QUEUE: OnceLock<(Sender<Event>, u32)> = OnceLock::new();

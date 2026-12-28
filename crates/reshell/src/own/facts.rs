@@ -1,10 +1,11 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
 use super::shelf::{self, Found, Tile};
-use super::theme_facts::{theme_note, theme_text, themes};
+use super::theme_facts::{theme_note, theme_text, themes, wall_text};
 use crate::combo::Combo;
 use crate::startup;
 use crate::theme;
+use crate::theme_wall::Heard;
 use reshell_skin::{Asks, Edge, Problems, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
@@ -74,6 +75,8 @@ pub struct Facts<'a> {
     pub theme: Option<&'a Path>,
     pub theme_name: Option<String>,
     pub theme_problems: Option<&'a Problems>,
+    /// Whether a theme may change the wallpaper, whether this one has any, and how that went.
+    pub wall: (bool, bool, Option<&'a Heard>),
     pub startup: &'a startup::State,
 }
 
@@ -294,6 +297,8 @@ pub fn values(f: &Facts) -> Record {
         ("themes".into(), Val::List(themes(f))),
         ("theme_text".into(), text(theme_text(f))),
         ("theme_note".into(), text(theme_note(f))),
+        ("wall_text".into(), text(wall_text(f))),
+        ("wallpaper".into(), Val::Flag(f.wall.0)),
     ]);
     out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
     out
@@ -356,6 +361,7 @@ pub mod tests {
             theme: None,
             theme_name: None,
             theme_problems: None,
+            wall: (false, false, None),
             startup: &startup::State::Off,
         }
     }

@@ -340,15 +340,21 @@ fn symbol(s: &Section) -> Option<char> {
     code
 }
 
-/// A picture beside the skin file. A skin must not reach other folders, or the network.
+/// A picture beside the skin file.
 fn file(s: &Section) -> Option<String> {
-    let (t, at) = s.text("file")?;
+    picture(s, "file", "skin")
+}
+
+/// A picture beside the file that names it. Neither a skin nor a theme may reach other folders, or the network.
+pub fn picture(s: &Section, name: &'static str, whose: &str) -> Option<String> {
+    let (t, at) = s.text(name)?;
     let plain = !t.is_empty()
         && !t.starts_with('.')
         && t.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'));
     let picture = [".png", ".jpg", ".jpeg"].iter().any(|e| t.to_lowercase().ends_with(e));
     if !plain || !picture {
-        s.rd.report(at, "file must be the name of a .png or .jpg picture in the folder of the skin");
+        let what = format!("{name} must be the name of a .png or .jpg picture in the folder of the {whose}");
+        s.rd.report(at, what);
         return None;
     }
     Some(t.into())

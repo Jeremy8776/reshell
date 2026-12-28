@@ -40,6 +40,7 @@ const SKIN: &str = concat!(
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
+    include_str!("themes.toml"),
     include_str!("editor.toml")
 );
 /// The only panel in it.
@@ -194,6 +195,7 @@ impl App {
             theme: self.themes.chosen.as_deref(),
             theme_name: self.themes.name(),
             theme_problems: self.themes.problems.as_ref(),
+            wall: (self.wall.on, self.themes.wallpaper().is_some(), self.wall.heard.as_ref()),
             shortcut: self.chosen,
             hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_none()),
             own_keys: self.shortcut.of(&self.desk.file),
@@ -344,6 +346,8 @@ impl App {
                 let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
                 return Ok(self.choose_theme(file));
             }
+            "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
+            "light_page" => self.open(reshell_skin::COLORS),
             "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
@@ -387,7 +391,7 @@ impl App {
 mod tests {
     use super::*;
 
-    const ORDERS: [&str; 19] = [
+    const ORDERS: [&str; 21] = [
         "pick",
         "switch",
         "put_back",
@@ -397,6 +401,8 @@ mod tests {
         "windows_key",
         "alt_tab",
         "theme",
+        "wallpaper",
+        "light_page",
         "startup",
         "edit",
         "folder",
@@ -447,6 +453,7 @@ mod tests {
             "run taskbar",
             "run icons",
             "run theme",
+            "run wallpaper",
             "run windows_key",
             "run startup",
             "run quit",
