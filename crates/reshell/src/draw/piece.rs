@@ -202,14 +202,16 @@ impl Piece {
         self.nums.set(N::Turn, l.rotate, way)?;
         self.nums.set(N::Opacity, l.opacity, calm)?;
         self.nums.set(N::Radius, l.radius * k, calm)?;
-        let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Border, l.border), (C::Ink, l.ink)];
+        let edge = [(C::Border, l.border), (C::Under, l.under)];
+        edge.into_iter().try_for_each(|(c, to)| self.nums.color(c, to, calm))?;
+        let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Ink, l.ink)];
         colours.into_iter().try_for_each(|(c, to)| self.nums.color(c, to, calm))
     }
 
     /// Make the box once it has a colour.
     fn dress(&mut self, n: &Node, k: f32, c: &Ctx) -> Result<()> {
         let looks = [Some(&n.look), n.from.as_ref().map(|f| &f.0)].into_iter().flatten();
-        let seen = |l: &Look| l.top.a > 0.0 || l.bottom.a > 0.0 || l.border.a > 0.0;
+        let seen = |l: &Look| l.top.a > 0.0 || l.bottom.a > 0.0 || l.border.a > 0.0 || l.under.a > 0.0;
         if self.boxed.is_none() && looks.into_iter().any(seen) {
             let v = rounded(&self.nums, c, false)?;
             self.root.Children()?.InsertAtBottom(&v)?;
@@ -250,10 +252,7 @@ pub fn rounded(nums: &Numbers, c: &Ctx, sheet: bool) -> Result<ShapeVisual> {
     v.Shapes()?.Append(&shape)?;
 
     let line = comp.CreateSpriteShapeWithGeometry(&comp.CreateRoundedRectangleGeometry()?)?;
-    let plain = tone(C::Border);
-    // The light on the edge of a panel comes from above.
-    let below = plain.replacen("Clamp(p.la, 0, 255)", "Clamp(p.la, 0, 255) * 0.3", 1);
-    line.SetStrokeBrush(&gradient(nums, c, [&plain, if sheet { &below } else { &plain }])?)?;
+    line.SetStrokeBrush(&gradient(nums, c, [&tone(C::Border), &tone(C::Under)])?)?;
     v.Shapes()?.Append(&line)?;
     Ok(v)
 }

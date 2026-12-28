@@ -318,3 +318,29 @@ fn a_skin_can_follow_the_colours_of_windows() {
     assert_eq!(look(&d).opacity, 1.0);
     assert_ne!(format!("{:?}", look(&d).top), blue);
 }
+
+#[test]
+fn a_border_can_have_two_colours() {
+    let src = "[panel.a]\ncontent = ['t', 'u']\nborder = ['#ff0000', '#00ff0080']\n\
+        [panel.b]\nborder = '#ffffff'\n\
+        [part.t]\ntext = 'x'\nborder = ['#ffffff', '#00000000']\non.click = 'set off'\nwhen.off = { border = '#0000ff' }\n\
+        [part.u]\ntext = 'x'\nborder = '#ffffff'\n";
+    let mut d = Desk::new(src);
+    let edge =
+        |l: Look| [l.border, l.under].map(|c| [c.r, c.g, c.b, c.a].map(|v| (v * 100.0).round() as i32));
+    let part = |d: &Desk, k: &str| d.scene("a").body.find(k).unwrap().look;
+    assert_eq!(edge(d.scene("a").body.look), [[100, 0, 0, 100], [0, 100, 0, 50]]);
+    assert_eq!(
+        edge(d.scene("b").body.look),
+        [[100; 4], [100, 100, 100, 30]],
+        "a panel with one fades by itself"
+    );
+    assert_eq!(edge(part(&d, "a@7/t")), [[100; 4], [0; 4]]);
+    assert_eq!(edge(part(&d, "a@7/u")), [[100; 4]; 2], "a part with one does not fade");
+    assert!(d.trigger("a@7/t", Trigger::Click, Instant::now()));
+    assert_eq!(
+        edge(part(&d, "a@7/t")),
+        [[0, 0, 100, 100]; 2],
+        "one colour of a state takes the place of both"
+    );
+}

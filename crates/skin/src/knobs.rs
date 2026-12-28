@@ -262,7 +262,7 @@ impl Page<'_, '_> {
             }
             let group = heading.unwrap_or(group);
             let sides: &[&str] = match (key, v) {
-                ("background", Some(DeValue::Array(_))) => &["top", "bottom"],
+                ("background" | "border", Some(DeValue::Array(_))) => &["top", "bottom"],
                 ("padding", Some(DeValue::Array(a))) if a.len() == 2 => &["above, below", "left, right"],
                 ("padding", Some(DeValue::Array(_))) => &["above", "right", "below", "left"],
                 _ => {

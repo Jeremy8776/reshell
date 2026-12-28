@@ -24,6 +24,8 @@ pub struct Look {
     pub top: Color,
     pub bottom: Color,
     pub border: Color,
+    /// The border at the bottom. It goes over from one to the other.
+    pub under: Color,
     /// Of text, symbols, rings and figures.
     pub ink: Color,
 }

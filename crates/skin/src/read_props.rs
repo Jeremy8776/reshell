@@ -71,7 +71,10 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     p.movement = movement(s, &names.springs);
     p.radius = num(s, "radius", 0.0, 4000.0);
     p.background = paints(s, "background");
-    p.border = paint(s, "border");
+    p.border = match s.get("border").map(|v| v.get_ref()) {
+        Some(DeValue::Array(_)) => paints(s, "border").map(|(a, b)| (a, Some(b))),
+        _ => paint(s, "border").map(|c| (c, None)),
+    };
     p.border_width = s.number("border_width", 0.0..=40.0);
     if sort == Glide {
         return p;

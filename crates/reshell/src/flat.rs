@@ -163,8 +163,7 @@ impl Flat<'_> {
             if s.clip {
                 self.to.PopLayer();
             }
-            let below = Color { a: l.border.a * 0.3, ..l.border };
-            self.line(at, radius, b.border_width * self.scale, [l.border, below])?;
+            self.line(at, radius, b.border_width * self.scale, [l.border, l.under])?;
             if faded {
                 self.to.PopLayer();
             }
@@ -190,7 +189,7 @@ impl Flat<'_> {
             self.to.SetTransform(&here);
             let faded = self.fade(l.opacity);
             self.fill(own, l.radius * k, [l.top, l.bottom])?;
-            self.line(own, l.radius * k, n.border_width * k, [l.border; 2])?;
+            self.line(own, l.radius * k, n.border_width * k, [l.border, l.under])?;
             self.art(n)?;
             if n.scroll.is_some() {
                 self.to.PushAxisAlignedClip(&edges(own), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);

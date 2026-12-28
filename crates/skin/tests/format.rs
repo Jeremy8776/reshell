@@ -95,6 +95,8 @@ fn colours_must_exist() {
     // One bad definition is one problem, not one per use.
     assert_eq!(only("[colors]\na = '#ff'\n[panel.a]\nborder = 'a'\n").0, 2);
     assert_eq!(only("[panel.a]\nbackground = ['#fff']\n").0, 2);
+    assert_eq!(only("[panel.a]\nborder = ['#fff', '#fff', '#fff']\n").0, 2);
+    assert_eq!(only("[panel.a]\nborder = ['#fff', 'nope']\n").0, 2);
 }
 
 #[test]

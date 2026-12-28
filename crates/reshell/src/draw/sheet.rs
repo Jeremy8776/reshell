@@ -122,7 +122,7 @@ impl Sheet {
         self.nums.set(N::Opacity, l.opacity, calm)?;
         // A panel that swings in size has corners that swing along.
         self.nums.set(N::Radius, l.radius * k, way)?;
-        let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Border, l.border)];
+        let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Border, l.border), (C::Under, l.under)];
         colours.into_iter().try_for_each(|(n, to)| self.nums.color(n, to, calm))
     }
 

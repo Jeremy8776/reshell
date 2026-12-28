@@ -41,9 +41,11 @@ pub enum C {
     Bottom = 16,
     Border = 20,
     Ink = 24,
+    /// The border at the bottom.
+    Under = 28,
 }
 
-const COUNT: usize = 28;
+const COUNT: usize = 32;
 const NAMES: [&HSTRING; COUNT] = [
     h!("x"),
     h!("y"),
@@ -73,6 +75,10 @@ const NAMES: [&HSTRING; COUNT] = [
     h!("ir"),
     h!("ig"),
     h!("ib"),
+    h!("ua"),
+    h!("ur"),
+    h!("ug"),
+    h!("ub"),
 ];
 
 /// Less than this is the same place.

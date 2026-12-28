@@ -31,6 +31,8 @@ impl Nodes<'_, '_> {
     fn look(&self, p: &Props, s: &Scope, size: (f32, f32), ink: Color, back: Color, radius: f32) -> Look {
         let (x, y) = self.xy(p, s);
         let both = p.background.clone().map(|(a, b)| (Some(a), Some(b))).unwrap_or_default();
+        let (over, under) = p.border.clone().map(|(a, b)| (Some(a), b)).unwrap_or_default();
+        let border = self.paint(&over, s).unwrap_or(NONE);
         Look {
             x,
             y,
@@ -40,13 +42,18 @@ impl Nodes<'_, '_> {
             radius: self.num(&p.radius, s, radius).min(size.0 / 2.0).min(size.1 / 2.0).max(0.0),
             top: self.paint(&both.0, s).unwrap_or(back),
             bottom: self.paint(&both.1, s).unwrap_or(back),
-            border: self.paint(&p.border, s).unwrap_or(NONE),
+            border,
+            under: self.paint(&under, s).unwrap_or(border),
             ink,
         }
     }
 
     pub fn panel_look(&self, root: &Root, size: (f32, f32)) -> Look {
-        self.look(&root.now, &root.scope, size, NONE, PAPER, 14.0)
+        let look = self.look(&root.now, &root.scope, size, NONE, PAPER, 14.0);
+        // The light on the edge of a panel comes from above, unless the skin has a colour for below.
+        let own = root.now.border.as_ref().is_some_and(|b| b.1.is_some());
+        let under = if own { look.under } else { Color { a: look.border.a * 0.3, ..look.border } };
+        Look { under, ..look }
     }
 
     /// Children of one holder, with its highlights below them. `at` is where its inside begins on the
@@ -350,7 +357,7 @@ impl Nodes<'_, '_> {
 
 /// Without place, turn or size of its own.
 fn still(l: Look) -> Look {
-    Look { x: 0.0, y: 0.0, scale: 1.0, rotate: 0.0, opacity: 1.0, border: NONE, ..l }
+    Look { x: 0.0, y: 0.0, scale: 1.0, rotate: 0.0, opacity: 1.0, border: NONE, under: NONE, ..l }
 }
 
 fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {

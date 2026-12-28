@@ -31,6 +31,7 @@ fn look(n: &Numbers, (k, now): Moment) -> Look {
         top: color(n, C::Top, now),
         bottom: color(n, C::Bottom, now),
         border: color(n, C::Border, now),
+        under: color(n, C::Under, now),
         ink: color(n, C::Ink, now),
     }
 }

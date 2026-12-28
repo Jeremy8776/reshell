@@ -141,7 +141,8 @@ props! {
     radius: Num,
     /// Top and bottom; the same twice for a plain one.
     background: (Paint, Paint),
-    border: Paint,
+    /// Top and bottom. Without the second it is up to what has the border: see `Nodes::look`.
+    border: (Paint, Option<Paint>),
     border_width: f32,
     // Movement.
     movement: Move,
@@ -196,9 +197,8 @@ impl Props {
             }
         }
         let (top, bottom) = self.background.as_ref().map_or((None, None), |b| (Some(&b.0), Some(&b.1)));
-        for p in
-            [top, bottom, self.border.as_ref(), self.color.as_ref(), self.fill.as_ref(), self.bar.as_ref()]
-        {
+        let (over, under) = self.border.as_ref().map_or((None, None), |b| (Some(&b.0), b.1.as_ref()));
+        for p in [top, bottom, over, under, self.color.as_ref(), self.fill.as_ref(), self.bar.as_ref()] {
             if let Some(Paint::Live(n)) = p {
                 out.push(n);
             }
