@@ -1,7 +1,7 @@
 # Settings and themes: a design
 
 Step 8 of the [brief](../BRIEF.md): our own app for the everyday settings, links to Windows for the rest, and a switch that changes everything at once.
-Written on 28/12/2026. The first two stages are built, and neither changes anything in Windows. Jeremy agreed to the first on 28/12/2026, and to the rest on the evening of that day, as it stands under [Answered](#answered).
+Written on 28/12/2026. The first four stages are built. Only the third changes something in Windows, the wallpaper, and only after a yes. Jeremy agreed to the first on 28/12/2026, and to the rest on the evening of that day, as it stands under [Answered](#answered).
 
 ## What is there already
 
@@ -10,11 +10,10 @@ Written on 28/12/2026. The first two stages are built, and neither changes anyth
 
 ## Themes
 
-A theme is one small file that lies over the skins that are on. It names colours. A font, a wallpaper and light or dark, as here, are for later:
+A theme is one small file that lies over the skins that are on. It names colours, and a wallpaper if it brings one. A font is for later:
 
-```text
+```toml
 name = "Paper"
-base = "light"
 wallpaper = "paper.jpg"
 
 [colors]
@@ -35,8 +34,23 @@ ink = "#20242c"
 2. **Follow Windows:** `{system.accent}` and `when."system.light"` for skins, read from `UISettings`, which Windows documents. Reads only.
    **Built** on 28/12/2026. What a skin shows is the same as what Windows has. A change of the colours in Windows while Reshell runs is not tried: that needs a change of Windows' settings.
 3. **The wallpaper**, by `IDesktopWallpaper`, which is documented. The one from before is kept and given back.
+   **Built** on 28/12/2026: "Wallpaper" in the settings of the control panel, off by default. How it works is [below](#the-wallpaper). Tested on a made-up desktop only.
 4. **Light and dark for programs.** Windows documents no call for it. Others write two values in the registry and tell all windows. It can stop working with an update.
+   So there is only a button to that page of Windows Settings. **Built** on 28/12/2026, in the control panel and as `"settings colors"` for skins.
 5. **Our own settings app**, a skin for sound, screens, network, power and notifications, with the buttons to Windows for all else. Only what Windows documents.
+
+## The wallpaper
+
+- **What was there is written down first**, for each screen, in `wallpaper-before.toml` beside Reshell's settings: the file, how it lay, and that there was only a colour. A picture that Windows or
+  another program writes over is copied too.
+- **What could not be given back is not replaced.** That is a slide show, Windows Spotlight, and a picture whose file is gone. The control panel says so.
+- **It comes back** with a theme that has none, when the person takes the yes back, and when Reshell quits. It stays over signing out, a restart and a crash, or the picture would change twice with
+  every signing in. The next start goes on with it, or gives the old one back.
+- **A wallpaper that somebody chooses meanwhile stays**, and counts as a no. One on a single screen stays as well, and the other screens still get theirs back.
+- **Reshell gone for good?** Then the picture of the theme stays until you choose another one in Windows Settings, Personalisation, Background.
+- **Programs that draw the desktop themselves**, such as Wallpaper Engine, lie over any wallpaper. The one of a theme is not seen while they run, and they may put their own back.
+- The picture is a file in the folder of the theme, not behind a link, no larger than 64 MB, and Reshell has to be able to read it before Explorer gets it.
+- The two pictures are drawn by `tools/make-wallpapers.py`.
 
 ## Answered
 

@@ -1,0 +1,170 @@
+# ---- How everything looks: the theme, its wallpaper, and light or dark. ----
+# The first rows of the page with the settings, which settings.toml puts together.
+
+# One set of colours over all skins that are on.
+
+[part.theme_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "theme_row"]
+
+[part.theme_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["theme_label", "theme_side"]
+
+[part.theme_label]
+text = "Colours"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.theme_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["theme_text", "themes"]
+
+[part.theme_text]
+text = "{my.theme_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.themes]
+type = "list"
+of = "my.themes"
+each = "theme"
+direction = "grid"
+columns = 2
+align = "left"
+gap = 6
+
+[part.theme]
+type = "row"
+gap = 10
+padding = [6, 8]
+radius = 8
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+label = "{item.label}"
+content = ["tile", "theme_name"]
+on.click = "run theme"
+when."item.own" = { content = ["theme_name"], padding = [12, 8] }
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "{item.label}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.theme_name]
+text = "{item.name}"
+width = 130
+text_size = 12.5
+text_align = "left"
+wrap = false
+
+# The picture that a theme brings. Nothing has to be asked first: a click gives the old one back.
+
+[part.wall_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "wall_row"]
+
+[part.wall_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["wall_label", "wall_side"]
+
+[part.wall_label]
+text = "Wallpaper"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.wall_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["wall_text", "wallpaper"]
+
+[part.wall_text]
+text = "{my.wall_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.wallpaper]
+text = "Let themes change it"
+label = "Let themes change the wallpaper"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run wallpaper"
+when."my.wallpaper" = { text = "Keep my own", label = "Keep my own wallpaper" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Only the way to that page of Windows. Reshell does not switch it.
+
+[part.mode_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "mode_row"]
+
+[part.mode_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["mode_label", "mode_side"]
+
+[part.mode_label]
+text = "Light or dark"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.mode_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["mode_text", "light_page"]
+
+[part.mode_text]
+text = "Windows decides whether programs are light or dark, and a theme does not change that. Skins can follow it."
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.light_page]
+text = "Choose in Windows..."
+label = "Choose light or dark in Windows Settings"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run light_page"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

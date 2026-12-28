@@ -1,6 +1,7 @@
 //! What the pages of the control panel say about the theme that lies over the skins.
 use super::facts::{Facts, count, text, tile};
 use super::shelf::Tile;
+use crate::theme_wall::Heard;
 use reshell_skin::{Record, Val};
 
 /// One button for each, with its file: first none, so that each skin has its own colours.
@@ -54,6 +55,30 @@ pub fn theme_note(f: &Facts) -> String {
     f.theme_name.as_ref().map(off).unwrap_or_default()
 }
 
+/// About the wallpaper that a theme may bring.
+pub fn wall_text(f: &Facts) -> String {
+    let name = f.theme_name.as_deref().unwrap_or_default();
+    match f.wall {
+        (_, _, Some(Heard::Refused(why))) => format!("{why} So it stays as it is."),
+        (_, _, Some(Heard::Failed(why))) => why.clone(),
+        (_, _, Some(Heard::Theirs)) => {
+            "Another wallpaper was chosen outside Reshell. That one stays, and themes leave it alone.".into()
+        }
+        (true, true, _) => {
+            format!("{name} brings its own. Yours comes back with another theme, and when Reshell quits.")
+        }
+        (true, false, _) if name.is_empty() => "A theme that brings one may lay it on your screens.".into(),
+        (true, false, _) => format!("{name} brings none, so yours stays."),
+        (false, true, _) => format!(
+            "{name} brings its own, but yours stays until you say otherwise. Reshell gives it back afterwards."
+        ),
+        (false, false, _) => {
+            "Some themes bring one, but yours stays until you say otherwise. Reshell gives it back afterwards."
+                .into()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::facts::tests::facts;
@@ -90,5 +115,22 @@ mod tests {
         assert!(theme_text(&f).contains("last good version of Moss stays: line 2"));
         f.theme_name = None;
         assert!(theme_text(&f).contains("cannot be used") && theme_note(&f).is_empty());
+    }
+
+    #[test]
+    fn the_wallpaper_says_whose_it_is() {
+        let mut f = facts(&[], None);
+        assert!(wall_text(&f).starts_with("Some themes bring one, but yours stays"));
+        f.wall.0 = true;
+        assert!(wall_text(&f).starts_with("A theme that brings one"));
+        f.theme_name = Some("Moss".into());
+        assert_eq!(wall_text(&f), "Moss brings none, so yours stays.");
+        f.wall.1 = true;
+        assert!(wall_text(&f).starts_with("Moss brings its own. Yours comes back"));
+        let (theirs, refused) = (Heard::Theirs, Heard::Refused("A slide show.".into()));
+        f.wall = (false, true, Some(&theirs));
+        assert!(wall_text(&f).contains("outside Reshell"));
+        f.wall.2 = Some(&refused);
+        assert_eq!(wall_text(&f), "A slide show. So it stays as it is.");
     }
 }

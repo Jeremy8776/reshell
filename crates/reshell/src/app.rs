@@ -28,6 +28,7 @@ use crate::shortcut::Shortcut;
 use crate::startup;
 use crate::takeover::{Reserve, Takeover};
 use crate::theme::Themes;
+use crate::theme_wall::ThemeWall;
 use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
@@ -141,6 +142,8 @@ pub struct App {
     pub pictures: Pictures,
     /// The colours that lie over all skins.
     pub themes: Themes,
+    /// The wallpaper that one of them brings.
+    pub wall: ThemeWall,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
     /// Files that the person has just begun to carry away. The main loop does it, because it takes long.
@@ -210,6 +213,7 @@ impl App {
             startup: startup::State::Off,
             pictures: HashMap::new(),
             themes: Themes::default(),
+            wall: ThemeWall::default(),
             tiling: Tiling::default(),
             lifting: None,
             known_cargo: None,
@@ -226,6 +230,7 @@ impl App {
         app.alt_tab.wanted = settings.alt_tab;
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::of(settings.theme);
+        app.begin_wallpaper(settings.theme_wallpaper);
         for file in files {
             let new = app.new_desk(file, true);
             app.rest.push(new);
@@ -352,12 +357,8 @@ impl App {
                     self.taskbar_changed(done)?;
                 }
             }
-            Event::DesktopIcons => {
-                if let Some(Err(problem)) = self.takeover.icon_news() {
-                    menu::tell(self.control.0, &problem);
-                }
-                self.news_for_panel = true;
-            }
+            Event::DesktopIcons => self.icons_changed(),
+            Event::Wallpaper(heard) => self.wallpaper_heard(heard),
         }
         Ok(())
     }

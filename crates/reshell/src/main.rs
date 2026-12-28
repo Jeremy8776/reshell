@@ -62,6 +62,7 @@ mod store;
 mod strip;
 mod takeover;
 mod theme;
+mod theme_wall;
 mod tiling;
 mod tray;
 mod tray_icons;
@@ -312,6 +313,7 @@ fn turn(app: &mut app::App, events: &Receiver<events::Event>) -> windows::core::
     if app.quit() {
         app.save_edits(true);
         app.put_windows_back();
+        app.end_wallpaper();
         return Ok(false);
     }
     app.refresh()?;

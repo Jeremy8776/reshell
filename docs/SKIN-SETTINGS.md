@@ -528,7 +528,7 @@ when."not wifi" = { opacity = 0.5 }
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
-| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, `clipboard`, and `home` for its first page |
+| `"settings"` | `"settings wifi"` opens that page of Windows Settings. The others: `network`, `bluetooth`, `sound`, `display`, `power`, `notifications`, `notification_access`, `clipboard`, `colors` for light and dark, `background` for the wallpaper, and `home` for its first page |
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 | `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
 | `"notifications"` | `"dismiss item"` and `"dismiss news"`, for your [notifications](#notifications-from--notifications) |
@@ -1238,7 +1238,9 @@ accent = "#ffa45c"
 - The files of the skins stay as they are. Without the theme everything is as before.
 - Each part goes to its new colour with its own `move`. What is open, typed or running in a skin goes on.
 - Save the file of the chosen theme, and the skins follow. With a mistake in it the last good version stays, and a message names the line.
-- It has a name and colours, and nothing else: no scripts and no permissions.
+- It can bring a wallpaper: `wallpaper = "evening.jpg"` above `[colors]`, a .png or .jpg picture beside its file. It gets on the desktop only when
+  you say so in the control panel, under Settings, "Wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
+- It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
 - The control panel keeps its own colours.
 - A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`.

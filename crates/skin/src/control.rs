@@ -201,8 +201,11 @@ impl Level {
 /// Where Windows says whether programs may see notifications.
 const NOTICE_ACCESS: &str = "ms-settings:privacy-notifications";
 
+/// Where Windows is made light or dark.
+pub const COLORS: &str = "ms-settings:personalization-colors";
+
 /// Pages of Windows Settings, by the name a skin uses. Nothing outside this list can be opened.
-pub const PAGES: [(&str, &str); 10] = [
+pub const PAGES: [(&str, &str); 12] = [
     ("home", "ms-settings:"),
     ("network", "ms-settings:network-status"),
     ("wifi", "ms-settings:network-wifi"),
@@ -213,6 +216,8 @@ pub const PAGES: [(&str, &str); 10] = [
     ("notifications", "ms-settings:notifications"),
     ("notification_access", NOTICE_ACCESS),
     ("clipboard", "ms-settings:clipboard"),
+    ("colors", COLORS),
+    ("background", "ms-settings:personalization-background"),
 ];
 
 /// Ways to leave the computer. Reshell asks before each of them, every time.

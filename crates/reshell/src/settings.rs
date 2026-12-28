@@ -24,6 +24,8 @@ pub struct Settings {
     pub alt_tab: bool,
     /// The file of the theme that lies over all skins.
     pub theme: Option<PathBuf>,
+    /// It may change the wallpaper.
+    pub theme_wallpaper: bool,
 }
 
 /// Text as a TOML file writes it.
@@ -83,6 +85,7 @@ impl Settings {
             "hide_desktop_icons" => self.hide_desktop_icons = yes_or_no()?,
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
+            "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "theme" => {
                 let file = value.as_str().ok_or("theme must be the path of a file")?;
                 self.theme = Some(file.into());
@@ -147,6 +150,10 @@ impl Settings {
             text += "\n# The colours that lie over all skins that are on. The files of the skins stay as they are.\n";
             text += &format!("theme = {}\n", quoted(&theme.display().to_string()));
         }
+        if self.theme_wallpaper {
+            text += "\n# The theme may bring a wallpaper. Yours is given back when it goes, and when Reshell quits.\n";
+            text += "theme_wallpaper = true\n";
+        }
         if let Some(keys) = &self.shortcut {
             text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher. Any keys with\n";
             text += "# win, ctrl or alt, such as \"ctrl+alt+k\".\n";
@@ -195,6 +202,7 @@ mod tests {
                 windows_key: hide_taskbar,
                 alt_tab: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
+                theme_wallpaper: hide_taskbar,
             };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
@@ -227,6 +235,7 @@ mod tests {
             ("skin_shortcuts = { 'a' = 'win' }", "the keys of a"),
             ("windows_key = 'yes'", "true or false"),
             ("alt_tab = 1", "true or false"),
+            ("theme_wallpaper = 1", "true or false"),
             ("theme = true", "path"),
             ("hide = true", "hide"),
             ("x", ""),
@@ -268,8 +277,8 @@ mod tests {
     }
 
     #[test]
-    fn a_skin_cannot_hide_the_taskbar_or_the_icons() {
-        for name in ["hide_taskbar", "hide_desktop_icons"] {
+    fn a_skin_cannot_hide_the_taskbar_or_the_icons_or_change_the_wallpaper() {
+        for name in ["hide_taskbar", "hide_desktop_icons", "theme_wallpaper"] {
             for table in ["", "[panel.a]\n", "[data]\n"] {
                 let text = format!("{table}{name} = true");
                 assert!(reshell_skin::parse(&text).is_err(), "{text}");
