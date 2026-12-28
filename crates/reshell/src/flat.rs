@@ -2,7 +2,7 @@
 //! (`draw`), and what it makes cannot be read back without a window. So this lays the same pieces in the same order
 //! with Direct2D: the same text, symbols, boxes and lines, at rest and without motion.
 //!
-//! What is behind a panel is a plain wallpaper, so a blurred backdrop is that wallpaper again.
+//! What is behind a panel is a plain wallpaper, so a blurred or bent backdrop is that wallpaper again.
 use crate::draw::{Images, figure};
 use crate::paint;
 use crate::tiling::{EDGE, INSIDE};
@@ -143,7 +143,7 @@ impl Flat<'_> {
             self.to.SetTransform(&here);
             let faded = self.fade(l.opacity);
             self.shadow(at, radius, s.shadow)?;
-            if s.backdrop == Backdrop::Blur {
+            if s.backdrop != Backdrop::None {
                 let shape = self.gfx.factory.cast::<ID2D1Factory>()?;
                 let shape = shape.CreateRoundedRectangleGeometry(&round(at, radius))?;
                 let there =

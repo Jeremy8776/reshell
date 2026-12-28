@@ -4,7 +4,7 @@
 //! move over them, and only covers and uncovers what is there.
 use super::drive::{C, N, Numbers, tone};
 use super::piece::{CORNER, Kids, border, rounded};
-use super::{Ctx, Way};
+use super::{Ctx, Way, bent};
 use reshell_skin::flight::Flight;
 use reshell_skin::{Backdrop, Look, Scene};
 use smooth_compose::effect::Effect;
@@ -20,6 +20,8 @@ pub struct Sheet {
     pub(super) nums: Numbers,
     shadow: SpriteVisual,
     backdrop: SpriteVisual,
+    /// In place of it, for bent glass.
+    bent: ContainerVisual,
     /// Holds the parts, and cuts them off at the edge of the panel if the skin wants that.
     inside: ContainerVisual,
     face: ShapeVisual,
@@ -60,7 +62,7 @@ impl Sheet {
             comp.CreateGeometricClipWithGeometry(&geo)
         };
         let shadow = comp.CreateSpriteVisual()?;
-        let backdrop = comp.CreateSpriteVisual()?;
+        let (backdrop, bent) = (comp.CreateSpriteVisual()?, comp.CreateContainerVisual()?);
         nums.tie(&backdrop, h!("Offset"), "Vector3(p.x, p.y, 0)")?;
         nums.tie(&backdrop, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
         backdrop.SetClip(&clip("Vector2(0, 0)")?)?;
@@ -73,6 +75,7 @@ impl Sheet {
         let all = root.Children()?;
         all.InsertAtTop(&shadow)?;
         all.InsertAtTop(&backdrop)?;
+        all.InsertAtTop(&bent)?;
         all.InsertAtTop(&face)?;
         all.InsertAtTop(&inside)?;
         all.InsertAtTop(&rim)?;
@@ -83,6 +86,7 @@ impl Sheet {
             nums,
             shadow,
             backdrop,
+            bent,
             inside,
             face,
             rim,
@@ -127,9 +131,12 @@ impl Sheet {
     }
 
     fn dress(&mut self, s: &Scene, c: &Ctx) -> Result<()> {
+        // Without the wallpaper, or without transparency, it is like any other glass.
+        let wall = c.wall.filter(|_| s.backdrop == Backdrop::Bent && c.effects.transparency);
+        let plain = s.backdrop == Backdrop::Bent && wall.is_none();
         let d = Dress {
             shadow: s.shadow,
-            backdrop: s.backdrop,
+            backdrop: if plain { Backdrop::Blur } else { s.backdrop },
             clear: c.effects.transparency,
             dark: s.body.look.top.luminance() < 0.4,
             clip: s.clip,
@@ -160,6 +167,10 @@ impl Sheet {
         }
         self.shadow.SetIsVisible(d.shadow > 0.0)?;
         self.face.SetIsVisible(true)?;
+        self.bent.Children()?.RemoveAll()?;
+        if let Some((wall, off)) = wall {
+            bent::fill(&self.bent, wall, off, &self.nums, c.gfx, c.scale)?;
+        }
         match (d.backdrop, d.clear) {
             (Backdrop::Blur, true) => {
                 let behind = comp.CreateHostBackdropBrush()?;
@@ -180,7 +191,7 @@ impl Sheet {
                 self.nums.tie(&brush, h!("Color"), &solid)?;
                 self.backdrop.SetBrush(&brush)?;
             }
-            (Backdrop::None, _) => {}
+            (Backdrop::None | Backdrop::Bent, _) => {}
         }
         self.backdrop.SetIsVisible(d.backdrop == Backdrop::Blur)
     }

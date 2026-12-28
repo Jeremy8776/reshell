@@ -330,6 +330,7 @@ impl Studio {
                     effects: Effects { animation: true, transparency: true, taste: None },
                     pictures: &HashMap::new(),
                     images: &actor.images,
+                    wall: None,
                     first,
                     repaint: false,
                     held,

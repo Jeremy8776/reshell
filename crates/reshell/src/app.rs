@@ -28,6 +28,7 @@ use crate::takeover::{Reserve, Takeover};
 use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
+use crate::wallpaper::Walls;
 use crate::window::{self, Window};
 use crate::winkey::WindowsKey;
 use reshell_skin::{App as Button, Data, Skin, Who};
@@ -95,6 +96,7 @@ pub struct App {
     /// The font that is in use for measuring and painting.
     pub font: String,
     pub gfx: Rc<Gfx>,
+    pub walls: Walls,
     pub control: Window,
     pub takeover: Takeover,
     /// The room that panels have asked for.
@@ -167,6 +169,7 @@ impl App {
             fallback,
             font: String::new(),
             gfx: crate::paint::painter()?,
+            walls: Walls::default(),
             tray: Tray::new(&control),
             control,
             takeover,

@@ -162,7 +162,8 @@ fn panel(s: &Section, names: &Names, p: &mut Props) {
     p.place = place(s, names);
     p.margin = s.number("margin", 0.0..=2000.0);
     p.shadow = num(s, "shadow", 0.0, 1.0);
-    p.backdrop = s.choice("backdrop", &[("blur", Backdrop::Blur), ("none", Backdrop::None)]);
+    let backdrops = [("blur", Backdrop::Blur), ("bent", Backdrop::Bent), ("none", Backdrop::None)];
+    p.backdrop = s.choice("backdrop", &backdrops);
     p.clip = s.flag("clip");
 }
 

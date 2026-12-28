@@ -3,9 +3,11 @@
 //! - `drive`: the numbers a visual is made of, and how they get to a new value.
 //! - `piece`: one part with everything in it. Painted only when its content changes.
 //! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
+//! - `bent`: glass at whose edge the wallpaper is bent.
 //! - `windows`: where the live pictures of windows belong.
 //! - `art`: text, symbols, icons, pictures, rings and figures.
 mod art;
+mod bent;
 mod drive;
 pub mod figure;
 mod piece;
@@ -20,6 +22,7 @@ pub use windows::Spot;
 
 use crate::paint::Pictures;
 use crate::screens::Effects;
+use crate::wallpaper::Wall;
 use reshell_skin::{Motion, Spring};
 use smooth_compose::Gfx;
 use std::rc::Rc;
@@ -35,6 +38,8 @@ pub struct Ctx<'a> {
     pub effects: Effects,
     pub pictures: &'a Pictures,
     pub images: &'a Images,
+    /// The wallpaper, for a panel of bent glass, and where the usable part of the screen begins on it.
+    pub wall: Option<(&'a Wall, (f32, f32))>,
     /// The panel appears for the first time: everything is in its place at once.
     pub first: bool,
     /// Fonts, pictures or the graphics device are new, so the same content has to be painted again.

@@ -63,6 +63,7 @@ mod tray_icons;
 mod typing;
 mod uia;
 mod view;
+mod wallpaper;
 mod watch;
 mod window;
 mod winkey;

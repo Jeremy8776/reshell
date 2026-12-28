@@ -3,7 +3,7 @@
 use crate::check;
 use crate::condition::Cond;
 use crate::control::{Asks, Control};
-use crate::props::Props;
+use crate::props::{Backdrop, Props};
 use crate::read_feed;
 use crate::read_on;
 use crate::read_part::read_part;
@@ -321,6 +321,12 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
     let when = read_when(&s.sub("when"), Sort::Panel, names, seen);
     let glide = read_when(&s.sub("glide"), Sort::Glide, names, seen);
     let layers = [("desktop", Layer::Desktop), ("normal", Layer::Normal), ("top", Layer::Top)];
+    let layer = s.choice("layer", &layers).unwrap_or(Layer::Top);
+    let bent = std::iter::once(&base).chain(when.iter().map(|w| &w.1));
+    if layer != Layer::Desktop && bent.into_iter().any(|p| p.backdrop == Some(Backdrop::Bent)) {
+        let at = s.text("backdrop").map_or(s.at, |t| t.1);
+        s.rd.report(at, "backdrop = \"bent\" shows the wallpaper, so the panel needs layer = \"desktop\"");
+    }
     let at_edge = matches!(base.place, Some(crate::Place::Edge(_)));
     let side = matches!(base.place, Some(crate::Place::Edge(e)) if !e.vertical());
     let throw = s.get("throw").and_then(|v| match v.get_ref() {
@@ -340,7 +346,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
     let panel = Panel {
         name: name.into(),
         screens: screens(&s),
-        layer: s.choice("layer", &layers).unwrap_or(Layer::Top),
+        layer,
         open,
         reserve: s.flag("reserve").unwrap_or(false),
         slide_away: s.flag("slide_away").unwrap_or(false),

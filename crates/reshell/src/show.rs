@@ -8,7 +8,7 @@ use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
 use crate::screens;
 use crate::view::View;
-use reshell_skin::{Area, Layer, Place, Rect, Scene, Seat, Session, Stage, World, seats, within};
+use reshell_skin::{Area, Backdrop, Layer, Place, Rect, Scene, Seat, Session, Stage, World, seats, within};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 use windows::core::Result;
@@ -137,6 +137,11 @@ impl App {
             let scene = make(&self.desk.session);
             let key = key(p, id);
             if scene.open || shown(&self.desk.views, &key) {
+                let wall = (scene.backdrop == Backdrop::Bent)
+                    .then(|| self.walls.of(&self.gfx, &screen, &self.screens))
+                    .flatten();
+                let (work, full) = (screen.work, screen.full);
+                let off = ((work.left - full.left) as f32, (work.top - full.top) as f32);
                 let mut c = Ctx {
                     gfx: &self.gfx,
                     scale: screen.scale,
@@ -144,6 +149,7 @@ impl App {
                     effects: self.effects,
                     pictures: &self.pictures,
                     images: &self.desk.images,
+                    wall: wall.as_deref().map(|w| (w, off)),
                     first: false,
                     repaint: self.desk.repaint,
                     held: self.desk.hold.carries(&key),
@@ -210,8 +216,9 @@ impl App {
         let screens = self.takeover.arrange(&self.reserved, screens::list())?;
         self.news.follow_pile(self.takeover.below_covers());
         let effects = screens::effects();
-        let repaint = self.gfx.recover();
+        let repaint = self.gfx.recover() | self.walls.stale(&screens);
         if screens != self.screens || effects != self.effects || repaint {
+            self.walls.forget();
             let before = std::mem::replace(&mut self.screens, screens);
             self.effects = effects;
             self.data.taste = effects.taste;

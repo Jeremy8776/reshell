@@ -100,6 +100,14 @@ fn colours_must_exist() {
 }
 
 #[test]
+fn bent_glass_belongs_on_the_desktop() {
+    assert!(parse("[panel.a]\nbackdrop='bent'\nlayer='desktop'\n").is_ok());
+    let (line, m) = only("[panel.a]\nlayer='top'\nbackdrop='bent'\n");
+    assert!(line == 3 && m.contains("layer = \"desktop\""), "{m}");
+    says("[panel.a]\n[panel.a.when.hover]\nbackdrop='bent'\n", "needs layer");
+}
+
+#[test]
 fn names_have_to_lead_somewhere() {
     let part = "[part.t]\ntext='x'\n";
     says(&format!("[panel.a]\nplace='beside b'\n{part}"), "b");

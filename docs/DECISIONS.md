@@ -191,6 +191,22 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A text field takes the keyboard after a click on it, or when a panel with `keys` opens, by the ordinary focus of
   Windows.
 
+## Bent glass
+
+`backdrop = "bent"`, since 28/12/2026 (`draw/bent.rs`, `wallpaper.rs`).
+
+- **It bends our own copy of the wallpaper**, not the screen. Microsoft's list of effects for the compositor has none that moves
+  pixels, and Windows gives no picture of what is behind a window that we could bend. On the desktop only the wallpaper is behind a
+  panel, so a skin may only use it there.
+- **13 rings, one on the other**, each with the wallpaper a little less enlarged. Their places are formulas about the panel, so
+  they follow it without work of ours. The rings are closer together outside, or lines in the wallpaper look doubled.
+- **One copy for each screen, at half its size**, and only while a skin shows bent glass. It is made again when Windows says that settings
+  have changed and the wallpaper is another one.
+- It does not see moving wallpapers of other programs, or icons and other panels behind it. If Windows cannot tell the wallpaper, or it cannot be
+  read, the panel is blurred as usual.
+- Measured on the screen: straight lines in the flat part were at the expected pixel, also after another picture had come.
+  At rest it used no processor time in 2 seconds.
+
 ## Hiding the taskbar
 
 The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
@@ -509,6 +525,7 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
   `flat.rs` lays the same pieces with Direct2D: the same text, symbols and places, at rest.
 - The wallpaper, the windows, the programs, the time and the readings are made up. So nobody's titles get into a picture,
   and the same skin always gives the same picture.
+- Known difference: bent glass is painted as plain glass, since there is no wallpaper to bend.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
 
 ## Which DLLs it loads

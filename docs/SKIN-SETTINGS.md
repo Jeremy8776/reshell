@@ -128,7 +128,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `reserve` | true keeps room at the edge, so maximised windows end where it begins, whether the Windows taskbar is hidden or not. | false |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
-| `backdrop` | "blur" blurs what is behind it, "none" does not. | "blur" |
+| `backdrop` | "blur" blurs what is behind it, "none" does not. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
 | `clip` | false lets parts stick out of the panel. | true |
 | `text_color` | Colour of the text in it. | "#f4f4f6" |
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |

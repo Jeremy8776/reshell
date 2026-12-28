@@ -92,6 +92,8 @@ pub enum Place {
 pub enum Backdrop {
     /// What is behind the panel, blurred.
     Blur,
+    /// The wallpaper, bent at the edge of the panel. Only on the desktop, where nothing else is behind it.
+    Bent,
     None,
 }
 
