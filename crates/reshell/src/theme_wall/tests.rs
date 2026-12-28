@@ -152,7 +152,7 @@ fn a_theme_with_a_broken_picture_gives_the_old_one_back() {
     {
         let got = lay(&desk, &f, &file);
         assert!(matches!(&got, Ok(Heard::Failed(e)) if e.contains(part)), "{got:?}");
-        assert_eq!(desk.files(), [a.clone()]);
+        assert_eq!(desk.files(), std::slice::from_ref(&a));
     }
     std::fs::remove_dir_all(f).unwrap();
 }
