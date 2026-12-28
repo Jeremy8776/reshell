@@ -134,7 +134,7 @@ pub enum Event {
     /// The icons beside the clock.
     Tray(Vec<Seen>),
     /// The keys that the person has chosen were pressed.
-    Shortcut,
+    Shortcut(i32),
     /// The Windows key is down, and may be pressed alone. Presses are numbered.
     WindowsKeyDown(u32),
     /// It was pressed alone, and we have said that we would answer.

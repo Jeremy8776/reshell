@@ -6,7 +6,7 @@ Status on 27/12/2026: steps 1 to 5 are done: the bar, hiding the taskbar, the pa
 daily without a terminal: the control panel, quick settings, the launcher and the skin editor. Several skins can be on
 at the same time. Step 5 added the icons beside the clock and the notifications. Step 6, windows, has the overview, tiling and Alt+Tab so far.
 Everything on screen is a panel described by a skin file: shapes, places, states, movement and small safe scripts. It can hide the Windows
-taskbar and take its place, which is off by default. It takes no keys, apart from one shortcut, the Windows key and Alt+Tab
+taskbar and take its place, which is off by default. It takes no keys, apart from shortcuts, the Windows key and Alt+Tab
 if you choose so, and does not start with Windows.
 
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
@@ -32,7 +32,7 @@ widgets. **Put it back** on the page of a skin undoes that. Only when an edge is
 further in, and its page says so.
 
 **When two skins want the same shortcut, the Windows key or Alt+Tab, the one that was switched on first gets it.** To change who is first, switch the
-first one off and on again.
+first one off and on again. Or give one of them keys of its own: click "Keys of its own..." on its page in the control panel and press them.
 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"

@@ -118,7 +118,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
-| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, and they are off until then. | false |
+| `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, or on the page of the skin for this skin alone. They are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `alt_tab` | true lets Alt+Tab open this panel in place of Windows' own. It needs a list with `of = "apps.recent"`. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so maximised windows end where it begins, whether the Windows taskbar is hidden or not. | false |
@@ -140,7 +140,7 @@ first keeps its place**:
   "bottom", "left" and "right" that are open from the start. When there is no more room, a bar stands in a second row,
   further in. A person can drag bars to other places, and the others make way. `drag = false` keeps yours from being
   dragged.
-- **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys.
+- **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys. One with keys of its own leaves the shortcut to the next.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 
 Which panel lies on top is another matter: the skin that was used last, within its `layer`. A switched-off skin forgets

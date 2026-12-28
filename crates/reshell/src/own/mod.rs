@@ -162,7 +162,9 @@ impl App {
             tab_opener: tab_opener.map(|d| (name(d), d.number == self.desk.number)),
             alt_tab: self.alt_tab.wanted,
             shortcut: self.chosen,
-            hint: self.shortcut.hint.as_deref(),
+            hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_none()),
+            own_keys: self.shortcut.of(&self.desk.file),
+            own_hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_some()),
         };
         let values = values(&facts);
         let Some(p) = &mut self.panel else { return };
@@ -251,6 +253,16 @@ impl App {
         Some(self.entry(who)?.get("id")?.show())
     }
 
+    /// Wait for the keys of this skin, or for the shortcut in the settings, or stop that.
+    fn wait_for_keys(&mut self, on: bool, skin: Option<PathBuf>) -> Result<()> {
+        self.listen(on);
+        self.shortcut.waits_for = skin.filter(|_| on);
+        self.aside(|a| {
+            a.take_keys(0);
+            Ok(())
+        })
+    }
+
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
         let was_listening = shortcut::listening();
         self.listen(false);
@@ -273,15 +285,17 @@ impl App {
             "shortcut" => {
                 let id = self.entry_id(who).unwrap_or_default();
                 if id == OWN {
-                    self.listen(!was_listening);
-                    return self
-                        .aside(|a| {
-                            a.take_keys(0);
-                            Ok(())
-                        })
-                        .map(Ok);
+                    return self.wait_for_keys(!was_listening, None).map(Ok);
                 }
                 return Ok(self.choose_shortcut(Combo::parse(&id).ok()));
+            }
+            "own_keys" => {
+                let file = self.desk.file.clone();
+                return self.wait_for_keys(!was_listening, Some(file)).map(Ok);
+            }
+            "own_keys_off" => {
+                let file = self.desk.file.clone();
+                return Ok(self.choose_own_shortcut(&file, None));
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
@@ -308,11 +322,13 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 12] = [
+    const ORDERS: [&str; 14] = [
         "pick",
         "switch",
         "put_back",
         "shortcut",
+        "own_keys",
+        "own_keys_off",
         "windows_key",
         "alt_tab",
         "edit",

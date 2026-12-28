@@ -51,11 +51,27 @@ pub fn choice_text(f: &Facts) -> String {
 
 /// What the shortcut does for this skin.
 pub fn keys(f: &Facts) -> String {
+    if let Some(hint) = f.own_hint {
+        return hint.into();
+    }
+    if let Some(own) = f.own_keys {
+        let when = if f.shown { "" } else { " when it is on" };
+        return format!("{} opens it{when}. No other skin has these keys", own.show());
+    }
     match (f.shortcut.map(|s| s.show()), &f.opener) {
         (None, _) => "No shortcut is chosen".into(),
         (Some(c), Some((_, true))) => format!("{c} opens it"),
         (Some(c), Some((other, _))) => format!("{c} opens {other}, which was on first"),
         (Some(c), None) => format!("{c} opens it when it is on"),
+    }
+}
+
+/// The button for keys that are for this skin only.
+pub fn own_button(f: &Facts) -> &'static str {
+    match (f.own_hint, f.own_keys) {
+        (Some(_), _) => "Press them now",
+        (None, Some(_)) => "Other keys...",
+        (None, None) => "Keys of its own...",
     }
 }
 
@@ -135,6 +151,21 @@ mod tests {
         assert_eq!(of(Some(("Mine".into(), true))), "Alt + Space opens it");
         assert_eq!(of(Some(("Launcher".into(), false))), "Alt + Space opens Launcher, which was on first");
         assert_eq!(of(None), "Alt + Space opens it when it is on");
+    }
+
+    #[test]
+    fn a_skin_can_have_keys_of_its_own() {
+        let of = |shown, own: Option<&str>, own_hint| {
+            let own_keys = own.and_then(|k| Combo::parse(k).ok());
+            let v = values(&Facts { shown, own_keys, own_hint, ..facts(&[], None) });
+            (v["keys"].show(), v["own_button"].show(), v["own_keys"].holds())
+        };
+        let none = of(true, None, None);
+        assert_eq!((&*none.1, none.2), ("Keys of its own...", false));
+        let some = of(true, Some("alt+f1"), None);
+        assert!(some.0.starts_with("Alt + F1 opens it. ") && some.2);
+        assert!(of(false, Some("alt+f1"), None).0.contains("when it is on"));
+        assert_eq!(of(true, None, Some("Press")), ("Press".into(), "Press them now".into(), false));
     }
 
     #[test]

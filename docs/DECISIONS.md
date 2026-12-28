@@ -36,7 +36,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     full edge opens a second row, further in, and the skin that was switched on first chooses first. Only bars that are
     open from the start count, in their size at rest. A popup at an edge pushes nobody away.
   - **Room in place of the taskbar** reaches from the edge as far as the last bar that asks for it.
-  - **The shortcut, the Windows key and Alt+Tab** open the panel of the first skin that has one for them.
+  - **The shortcut, the Windows key and Alt+Tab** open the panel of the first skin that has one for them. A skin with keys of its own leaves the shortcut
+    to the next one.
 - **What lies on top is the skin that was used last**, by a click or because a panel of it came up, within the layers that
   the skins ask for. A panel that only moves or grows stays where it is in the pile. The control panel stays above them.
 - **The keyboard** is with the panel that was opened or clicked last, as with ordinary windows. When it closes, the
@@ -288,6 +289,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   ready to click, and "Your own..." takes the keys that are pressed next. A skin only says which panel it opens. It is
   registered with Windows (`RegisterHotKey`), so no hook, and only while a skin that is on has such a panel. A taken shortcut
   is reported and the one before stays.
+- **A skin can also have keys of its own**, since 28/12/2026, because `launcher` and `overview` wanted the same shortcut. The person sets them on the page of
+  the skin, off at first. They are kept in Reshell's settings under the path of the skin's file, so a skin cannot bring any, and a copy or a moved folder has none.
+  They are registered only while that skin is on. A skin with keys of its own no longer answers to the shortcut in the settings, so the next skin gets that
+  one. The same keys cannot open two skins: the page says who has them. Tried on the same day with real keys from a script, also after an end by force.
 - **Your own shortcut can be nearly any key** with Ctrl, Alt or the Windows key. Refused are Escape and Tab (Ctrl and Esc brings the
   taskbar back), Ctrl with A, C, V, X or Z, and Alt+F4, because taking them would break every other program. While the control panel
   waits, its window keeps all keys to itself, still without a hook. So keys that another program has never get there, and nothing

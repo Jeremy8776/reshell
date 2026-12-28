@@ -381,6 +381,40 @@ width = "fill"
 align = "top"
 gap = 10
 content = ["keys_text", "keys_change"]
+when."my.can_have_keys" = { content = ["keys_text", "keys_buttons"] }
+
+[part.keys_buttons]
+type = "row"
+align = "left"
+gap = 10
+content = ["keys_change", "own_keys"]
+when."my.own_keys" = { content = ["own_keys", "own_keys_off"] }
+
+[part.own_keys]
+text = "{my.own_button}"
+label = "Keys that open only this skin: {my.own_button}"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run own_keys"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.own_keys_off]
+text = "Remove"
+label = "Remove the keys of this skin"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run own_keys_off"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
 
 [part.keys_text]
 text = "{my.keys}"
