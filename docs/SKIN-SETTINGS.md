@@ -90,7 +90,7 @@ text_size = 30
 
 | Section | Holds |
 |---|---|
-| `colors` | Colours with names of your own, such as `accent = "#7aa2f7"`. |
+| `colors` | Colours with names of your own, such as `accent = "#7aa2f7"`. With the usual names a skin takes part in [themes](#themes). |
 | `springs` | Movements with names of your own, such as `soft = { speed = 12, damping = 1 }`. |
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
@@ -998,6 +998,47 @@ several places covers all of them, and they have to make one box. A point is an 
 - Windows of programs that run as administrator stay where they are. Windows does not let us move them.
 - FancyZones of PowerToys also places windows that are dragged with Shift. Use `hold = "ctrl"` beside it, or switch it off.
 - "Change its look" does not have these settings yet. Change them in the file.
+
+## Themes
+
+A theme is one set of colours that lies over all skins that are on. Choose it in the control panel, under Settings, "Colours".
+Two come with Reshell: [paper](../themes/paper/theme.toml), a light one, and [moss](../themes/moss/theme.toml), a dark green one.
+
+A theme is a folder in `themes`, beside `skins`, with a file called `theme.toml`. This is a whole one:
+
+```toml
+name = "Evening"
+
+[colors]
+paper = "#2b1d2ef0"
+ink = "#ffeede"
+quiet = "#ffeedea0"
+accent = "#ffa45c"
+```
+
+- **It changes the colours that a skin has under the same name** in its own `[colors]`, and adds none. A colour that is written
+  out in a part, such as `background = "#ffffff"`, stays as it is.
+- A colour of a skin that refers to another one, such as `soft = "ink"`, goes with it.
+- The files of the skins stay as they are. Without the theme everything is as before.
+- Each part goes to its new colour with its own `move`. What is open, typed or running in a skin goes on.
+- Save the file of the chosen theme, and the skins follow. With a mistake in it the last good version stays, and a message names the line.
+- It has a name and colours, and nothing else: no scripts and no permissions.
+- While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
+- The control panel keeps its own colours.
+- A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`.
+
+These names are the usual ones. Use them in your skin, and it fits every theme:
+
+| Name | What it is for |
+|---|---|
+| `paper` | The ground of a panel |
+| `ink`, `quiet` | Text and symbols, and those that matter less. Without a colour text is white, so give the panel `text_color = "ink"` |
+| `raised`, `lit` | Something on the ground, such as a button, and the same with the mouse on it |
+| `line` | Outlines and lines between things |
+| `accent` | The one strong colour |
+| `glow`, `call` | A dot that says that something is there, and one that wants you |
+| `tip` | The ground of a small text beside something |
+| `behind` | The ground of names that stand on the wallpaper |
 
 ## What a skin cannot do
 

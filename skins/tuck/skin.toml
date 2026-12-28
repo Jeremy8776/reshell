@@ -11,6 +11,7 @@ paper = "#1d2126e0"
 ink = "#f2f4f5"
 quiet = "#f2f4f5a0"
 line = "#ffffff24"
+raised = "#ffffff1a"
 accent = "#8fd3b6"
 call = "#ff8a75"
 
@@ -29,6 +30,7 @@ padding = [0, 6, 0, 14]                     # the desktop button ends close to t
 gap = 10
 radius = 14
 background = "paper"
+text_color = "ink"
 backdrop = "blur"
 border = "line"
 shadow = 0.5
@@ -43,7 +45,7 @@ none = "nothing"
 more = "more"
 gap = 2
 [part.apps.glide.hover]
-background = "#ffffff1a"
+background = "raised"
 radius = 9
 
 [part.app]
@@ -95,7 +97,7 @@ label = "Keyboard: {language.name}"
 content = ["short"]
 on.click = "next language"
 [part.language.when.hover]
-background = "#ffffff1a"
+background = "raised"
 [part.language.when.pressed]
 scale = 0.9
 move = "press"

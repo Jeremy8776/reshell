@@ -22,6 +22,8 @@ pub struct Settings {
     pub windows_key: bool,
     /// Alt+Tab opens a panel of a skin.
     pub alt_tab: bool,
+    /// The file of the theme that lies over all skins.
+    pub theme: Option<PathBuf>,
 }
 
 /// Text as a TOML file writes it.
@@ -81,6 +83,10 @@ impl Settings {
             "hide_desktop_icons" => self.hide_desktop_icons = yes_or_no()?,
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
+            "theme" => {
+                let file = value.as_str().ok_or("theme must be the path of a file")?;
+                self.theme = Some(file.into());
+            }
             "skins" => {
                 let wrong = "skins must be a list of paths, such as [\"C:/skins/dock/skin.toml\"]";
                 let all = value.as_array().ok_or(wrong)?;
@@ -137,6 +143,10 @@ impl Settings {
             let lines = lines.collect::<String>();
             text += &if all.is_empty() { "skins = []\n".into() } else { format!("skins = [\n{lines}]\n") };
         }
+        if let Some(theme) = &self.theme {
+            text += "\n# The colours that lie over all skins that are on. The files of the skins stay as they are.\n";
+            text += &format!("theme = {}\n", quoted(&theme.display().to_string()));
+        }
         if let Some(keys) = &self.shortcut {
             text += "\n# The keys that open the panel of a skin with shortcut = true, such as a launcher. Any keys with\n";
             text += "# win, ctrl or alt, such as \"ctrl+alt+k\".\n";
@@ -184,6 +194,7 @@ mod tests {
                 skin_shortcuts,
                 windows_key: hide_taskbar,
                 alt_tab: hide_taskbar,
+                theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
             };
             s.write(&folder).unwrap();
             assert_eq!(Settings::read(&folder), Ok(s));
@@ -216,6 +227,7 @@ mod tests {
             ("skin_shortcuts = { 'a' = 'win' }", "the keys of a"),
             ("windows_key = 'yes'", "true or false"),
             ("alt_tab = 1", "true or false"),
+            ("theme = true", "path"),
             ("hide = true", "hide"),
             ("x", ""),
         ] {

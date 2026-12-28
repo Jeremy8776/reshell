@@ -1,0 +1,15 @@
+# Moss: dark green colours for all skins that are on. What the names are for is said in the theme Paper.
+name = "Moss"
+
+[colors]
+paper = "#15201af0"
+ink = "#ecf4e8"
+quiet = "#ecf4e8a0"
+raised = "#ecf4e814"
+lit = "#ecf4e828"
+line = "#ecf4e820"
+accent = "#b4d66c"
+glow = "#e9c46a"
+call = "#ff8f70"
+tip = "#223029fa"
+behind = "#0a110d88"

@@ -14,6 +14,8 @@ quiet = "#f4f4f6a0"
 accent = "#7aa2f7"
 call = "#ff7a6b"
 line = "#ffffff28"
+raised = "#ffffff1a"
+lit = "#ffffff24"
 
 # Name a movement once. A higher speed arrives sooner. Damping 1 stops cleanly, lower values bounce.
 [springs]
@@ -33,6 +35,7 @@ padding = [0, 12]           # above and below, left and right
 gap = 12
 radius = 14
 background = "paper"
+text_color = "ink"
 backdrop = "blur"
 border = "line"
 shadow = 0.5
@@ -49,11 +52,11 @@ more = "more"               # stands in for the ones that do not fit
 gap = 2
 
 [part.apps.glide.hover]     # one highlight that glides to the button under the mouse
-background = "#ffffff1a"
+background = "raised"
 radius = 8
 
 [part.apps.glide."item.active"]
-background = "#ffffff24"
+background = "lit"
 radius = 8
 
 [part.app]

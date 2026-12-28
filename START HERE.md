@@ -24,7 +24,7 @@ Then click Reshell's icon beside the clock. Windows puts it behind the arrow at 
 the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, answer for what it may do, open its
 file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
-the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, and quitting. The control panel is not part of any skin, so it also
+the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -39,6 +39,10 @@ first one off and on again. Or give one of them keys of its own: click "Keys of 
 **Change its look** in the control panel changes the colours, sizes, places and movement of the skin with sliders and colour
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
 first if you want to keep the example as it is.
+
+**One set of colours for all skins:** click a theme beside "Colours" in the settings of the control panel. `Paper` is light, `Moss` is dark green.
+It lies over the skins that are on and leaves their files as they are, and "Those of each skin" takes it away again. To make your own, copy
+a folder in `themes`, change the colours in it and choose it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
 
 Or open the skin file from there, change something and save. The skins to begin with:
 
@@ -70,6 +74,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 - Check a skin without showing it: `cargo run -p reshell -- --check mine`
 - Paint a picture of a skin without showing it: `cargo run -p reshell -- --render mine mine.png --open`. The windows,
   programs and readings in it are made up. Without `--open` it has only the panels that are open from the start.
+  `--theme paper` paints it in the colours of that theme.
 - A second copy beside the first, with settings of its own: `$env:RESHELL_HOME = "$env:TEMP\reshell-try"` and then
   `cargo run -p reshell -- dock`. Its icon says "Reshell (reshell-try)". It cannot hide the taskbar while the first does
 - Hiding the taskbar: start `target\debug\reshell.exe` directly after building, not through `cargo run`
@@ -234,6 +239,8 @@ which programs were open on the other screens.
 
 ## Known limits
 
+- A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
+
 - The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
 - There are no previews. Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
 - A panel with `layer = "top"` can cover Windows' own window that says that a file is in use. The `files` skin is below all windows, so it does not.
@@ -247,4 +254,4 @@ More of them are in [the decisions](docs/DECISIONS.md).
 
 ## Next
 
-Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them, and the desktop are built. All of step 6 is built, see [Windows](docs/WINDOWS.md). The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).
+Step 7 in `BRIEF.md`: files and menus. Looking at files, changing and dragging them, and the desktop are built. All of step 6 is built, see [Windows](docs/WINDOWS.md). Of step 8, themes for the colours of all skins are built. The rest of steps 7 and 8 waits for answers: [Files and menus](docs/FILES.md), [Settings and themes](docs/THEMES.md).

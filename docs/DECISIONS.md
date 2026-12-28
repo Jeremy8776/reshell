@@ -519,6 +519,25 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
   after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
 - Nothing is sent anywhere. The guard gives the taskbar back as before.
 
+## Themes
+
+- **A theme goes in where the names of the colours are read**, before anything uses them. So it reaches every place where a skin says
+  that name, also colours that refer to another one, and no other part of the program knows about themes.
+- **It cannot break a skin.** It only gives another value to a name that is there. A mistake in the skin is reported as before,
+  also in a colour that the theme lies over.
+- **The skin goes on.** After a change of its file a skin begins again: its scripts start, and what was chosen is forgotten. A
+  theme changes nothing but colours, so none of that happens. The last good text of the skin is kept and read again with the new colours.
+- **The skin in the editor is without the theme.** The editor writes the colours of the file. Under a theme one would pull a
+  slider and see nothing happen.
+- **The tiles in the list of skins show the skin's own colours**, because they are there to tell skins apart. Under a theme all would look the same.
+- **The control panel is not part of it.** It has to be readable when a theme is not.
+- **The theme is read before the skins** when Reshell starts, so no skin shows up in other colours first.
+- **`--render` paints a skin in its own colours**, whatever theme is chosen, so the same skin still gives the same picture. `--theme` says otherwise.
+- **An unknown setting is a mistake**, as in a skin. So the font, the wallpaper and light and dark can come later without an older version
+  passing over them in silence.
+- Some of our skins were changed to take part: `bubble`, `dock`, `notes`, `starter` and `tuck` use the usual names now. Without a theme they look
+  the same, apart from text that was pure white and has the `ink` of its skin now.
+
 ## A picture of a skin
 
 - `--render` paints a skin into a .png file without a window. The compositor's own result cannot be read back without one, so
@@ -555,6 +574,9 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 - Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
 
 ## Known limits
+
+- A colour that a skin writes out in place of a name does not follow a theme. Of ours that is the violet at the top of `bubble`, the folded
+  papers of `stack`, and the thin outline of a few buttons.
 
 - A few programs, such as EarTrumpet, do not say again how they want their clicks. Their icon beside the clock is shown and
   does nothing.

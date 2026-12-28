@@ -40,6 +40,7 @@ impl App {
         self.numbers += 1;
         let mut d = Desk::new(file, self.fallback.clone(), self.numbers);
         d.on = on;
+        d.live.set_theme(&self.themes.colors());
         // The skin file with everything beside it is read now, and again after each change.
         match watch::start(d.file.clone()) {
             Ok(w) => d.watch = Some(w),

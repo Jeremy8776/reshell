@@ -14,6 +14,7 @@ mod key_facts;
 mod pages;
 mod save;
 mod shelf;
+mod theme_facts;
 
 use crate::alt_tab;
 use crate::app::App;
@@ -23,6 +24,7 @@ use crate::edges;
 use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
+use crate::theme;
 use crate::winkey;
 use facts::{Facts, values};
 use key_facts::OWN;
@@ -141,6 +143,7 @@ impl App {
         let skin = self.desk.live.skin();
         let may = |f: &String| (f.clone(), self.desk.permits.change_answer(f).unwrap_or_default());
         let changes: Vec<_> = skin.change.iter().map(may).collect();
+        let themes = theme::list(&self.places, self.themes.chosen.as_deref());
         let facts = Facts {
             skins: &skins,
             on: &on,
@@ -168,6 +171,10 @@ impl App {
             opens_tab: alt_tab::panel(skin).is_some(),
             tab_opener: tab_opener.map(|d| (name(d), d.number == self.desk.number)),
             alt_tab: self.alt_tab.wanted,
+            themes: &themes,
+            theme: self.themes.chosen.as_deref(),
+            theme_name: self.themes.name(),
+            theme_problems: self.themes.problems.as_ref(),
             shortcut: self.chosen,
             hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_none()),
             own_keys: self.shortcut.of(&self.desk.file),
@@ -306,6 +313,10 @@ impl App {
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
+            "theme" => {
+                let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
+                return Ok(self.choose_theme(file));
+            }
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
@@ -334,7 +345,7 @@ mod tests {
     use super::*;
     use reshell_skin::Val;
 
-    const ORDERS: [&str; 17] = [
+    const ORDERS: [&str; 18] = [
         "pick",
         "switch",
         "put_back",
@@ -343,6 +354,7 @@ mod tests {
         "own_keys_off",
         "windows_key",
         "alt_tab",
+        "theme",
         "edit",
         "folder",
         "allow",
@@ -391,6 +403,7 @@ mod tests {
         for a in [
             "run taskbar",
             "run icons",
+            "run theme",
             "run windows_key",
             "run quit",
             "run allow",

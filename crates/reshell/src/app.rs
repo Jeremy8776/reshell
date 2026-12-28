@@ -25,6 +25,7 @@ use crate::readings::Reads;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::takeover::{Reserve, Takeover};
+use crate::theme::Themes;
 use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
@@ -132,6 +133,8 @@ pub struct App {
     pub windows_key: WindowsKey,
     pub alt_tab: AltTab,
     pub pictures: Pictures,
+    /// The colours that lie over all skins.
+    pub themes: Themes,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
     /// Files that the person has just begun to carry away. The main loop does it, because it takes long.
@@ -198,6 +201,7 @@ impl App {
             windows_key: WindowsKey::default(),
             alt_tab: AltTab::default(),
             pictures: HashMap::new(),
+            themes: Themes::default(),
             tiling: Tiling::default(),
             lifting: None,
             known_cargo: None,
@@ -209,6 +213,8 @@ impl App {
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         app.shortcut.of_skins = settings.skin_shortcuts;
         app.alt_tab.wanted = settings.alt_tab;
+        // Before the skins, so that they show up in its colours.
+        app.themes = Themes::of(settings.theme);
         for file in files {
             let new = app.new_desk(file, true);
             app.rest.push(new);
@@ -294,6 +300,9 @@ impl App {
                 self.start_clock();
                 self.renew_windows_key();
                 self.renew_alt_tab();
+            }
+            Event::File { file, read } if self.themes.chosen.as_ref() == Some(&file) => {
+                self.theme_read(&read.skin)
             }
             Event::File { file, read } => {
                 // There may be none any more: the last word about a skin that was switched off.
