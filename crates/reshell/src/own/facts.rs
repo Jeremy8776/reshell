@@ -40,6 +40,8 @@ pub struct Facts<'a> {
     pub answer: Option<bool>,
     /// The folders in which it wants to change files, and what the person says to each.
     pub changes: &'a [(String, Option<bool>)],
+    /// Whether it wants to show what the person has copied, and what they say to that.
+    pub clips: Option<Option<bool>>,
     pub hidden: bool,
     pub icons_hidden: bool,
     /// The skin has a panel for the shortcut.
@@ -169,21 +171,31 @@ fn shelf(skins: &[Found], on: &[PathBuf], chosen: &Path) -> Vec<Record> {
 
 const LATER: &str = "It asks you when it first needs to.";
 
+/// The number of the row about the clipboard history among those about folders. No folder of a skin can be called that.
+pub const CLIPS: &str = "clipboard";
+
+/// A question that stands apart from the others, with what follows from a yes and from a no.
+fn apart(id: &str, what: String, answer: Option<bool>, yes: &str, no: &str) -> Record {
+    let said = answer.map_or(LATER, |a| if a { yes } else { no });
+    Record::from([
+        ("id".into(), text(id)),
+        ("text".into(), text(what)),
+        ("answer".into(), text(said)),
+        ("allowed".into(), Val::Flag(answer == Some(true))),
+        ("refused".into(), Val::Flag(answer == Some(false))),
+    ])
+}
+
+fn clips(answer: Option<bool>) -> Record {
+    let what = "show the texts that you have copied, put one back on the clipboard, and take them out of Windows' history";
+    apart(CLIPS, what.into(), answer, "It can see your clipboard history.", "It sees nothing of it.")
+}
+
 /// What it wants to do with the files in this folder.
 fn change((folder, answer): &(String, Option<bool>)) -> Record {
     let what = "change files in {}: rename and move them, put them into the Recycle Bin, copy into it and make folders";
-    let said = match answer {
-        Some(true) => "It does so when you click that in it.",
-        Some(false) => "It can only show them.",
-        None => LATER,
-    };
-    Record::from([
-        ("id".into(), text(folder)),
-        ("text".into(), text(what.replace("{}", &whose(folder)))),
-        ("answer".into(), text(said)),
-        ("allowed".into(), Val::Flag(*answer == Some(true))),
-        ("refused".into(), Val::Flag(*answer == Some(false))),
-    ])
+    let what = what.replace("{}", &whose(folder));
+    apart(folder, what, *answer, "It does so when you click that in it.", "It can only show them.")
 }
 
 pub fn values(f: &Facts) -> Record {
@@ -227,10 +239,13 @@ pub fn values(f: &Facts) -> Record {
             "mistakes".into(),
             Val::List(lines.into_iter().map(|l| Record::from([("text".into(), text(l))])).collect()),
         ),
-        ("asks".into(), Val::Flag(f.ever && !f.asks.nothing())),
+        ("asks".into(), Val::Flag(f.ever && !(f.asks.nothing() && f.clips.is_none()))),
         ("wants".into(), text(f.asks.lines().join("\n"))),
         ("answer".into(), text(answer)),
-        ("changes".into(), Val::List(f.changes.iter().map(change).collect())),
+        (
+            "changes".into(),
+            Val::List(f.clips.map(clips).into_iter().chain(f.changes.iter().map(change)).collect()),
+        ),
         ("allowed".into(), Val::Flag(f.answer == Some(true))),
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
@@ -292,6 +307,7 @@ pub mod tests {
             asks: &NOTHING,
             answer: None,
             changes: &[],
+            clips: None,
             hidden: false,
             icons_hidden: false,
             opens: true,

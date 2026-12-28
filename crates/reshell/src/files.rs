@@ -16,7 +16,7 @@ use std::hash::{BuildHasher, Hash, RandomState};
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 
-/// Tells files, notifications and their pictures from windows, programs, the icons beside the clock and covers.
+/// Tells files, notifications, copied texts and their pictures from windows, programs, the icons beside the clock and covers.
 pub const FILE: u64 = 1 << 60;
 
 pub fn is_file(id: u64) -> bool {
@@ -34,7 +34,7 @@ pub struct Files {
     opened: Option<(u64, Instant)>,
 }
 
-/// What Reshell knows about a file or a notification and the skin does not.
+/// What Reshell knows about a file, a notification or a copied text and the skin does not.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Card {
     pub id: u64,
@@ -47,6 +47,8 @@ pub struct Card {
     pub whose: Whose,
     /// What Windows calls it, when it is a notification.
     pub notice: Option<u32>,
+    /// And when it is a copied text.
+    pub clip: Option<String>,
 }
 
 /// What a skin gets to see of a folder or of the notifications: the values, the entries, and what each of them stands for.
@@ -90,6 +92,7 @@ impl Files {
             picture: self.number(&whose),
             whose,
             notice: None,
+            clip: None,
         }
     }
 
@@ -128,19 +131,38 @@ impl Desk {
     /// What the person has said about everything that this skin asks for now. `None`: nothing yet.
     pub fn answered(&mut self, allowed: Option<bool>) {
         self.vain = false;
-        if allowed != Some(true) {
-            let private = self.live.skin().feeds.iter().filter(|f| f.from.private());
-            // What it was told stays with it only as long as it may know.
-            private.for_each(|f| self.session.forget(&f.name));
-        }
         if std::mem::replace(&mut self.leave, allowed) != allowed {
             self.changed |= self.shown;
         }
+        self.forget_secrets();
+    }
+    /// And about showing what they have copied.
+    pub fn answered_clips(&mut self, allowed: Option<bool>) {
+        if std::mem::replace(&mut self.clips, allowed) != allowed {
+            self.changed |= self.shown;
+        }
+        self.forget_secrets();
+    }
+    /// Whether the skin may be told what this source says.
+    pub fn may_see(&self, from: &Origin) -> bool {
+        match from {
+            Origin::Clips => self.clips == Some(true),
+            f => !f.private() || self.leave == Some(true),
+        }
+    }
+    /// What it was told stays with it only as long as it may know.
+    fn forget_secrets(&mut self) {
+        let feeds = self.live.skin().feeds.iter();
+        let secret: Vec<String> = feeds.filter(|f| !self.may_see(&f.from)).map(|f| f.name.clone()).collect();
+        secret.iter().for_each(|f| self.session.forget(f));
     }
     /// Whether to ask the person about its folders, notifications or windows without a click.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
         self.leave.is_none() && !self.vain && (!asks.folders.is_empty() || asks.notifications || asks.windows)
+    }
+    pub fn asks_for_clips(&self) -> bool {
+        self.live.skin().clipboard && self.clips.is_none() && !self.vain
     }
 }
 
@@ -152,6 +174,9 @@ impl App {
         let there = self.desk.visible() || self.desk.shown && self.desk.live.skin().asks.windows;
         if self.desk.asks_by_itself() && there {
             self.allowed();
+        }
+        if self.desk.asks_for_clips() && self.desk.visible() {
+            self.may_show_clips();
         }
     }
 

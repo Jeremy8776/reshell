@@ -161,6 +161,7 @@ impl App {
             asks: &skin.asks,
             answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
             changes: &changes,
+            clips: skin.clipboard.then(|| self.desk.permits.clip_answer().unwrap_or_default()),
             hidden: self.takeover.on(),
             icons_hidden: self.takeover.icons_hidden(),
             opens: shortcut::panel(skin).is_some(),
@@ -329,7 +330,15 @@ impl App {
             }
             "allow_change" | "refuse_change" => {
                 let Some(folder) = self.entry_id(who) else { return Ok(Ok(())) };
-                return Ok(self.desk.permits.set_change(&folder, order == "allow_change"));
+                let allowed = order == "allow_change";
+                if folder != facts::CLIPS {
+                    return Ok(self.desk.permits.set_change(&folder, allowed));
+                }
+                let done = self.desk.permits.set_clips(allowed);
+                if done.is_ok() {
+                    self.desk.answered_clips(Some(allowed));
+                }
+                return Ok(done);
             }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
             "icons" => self.takeover.switch_icons(!self.takeover.icons_hidden()),

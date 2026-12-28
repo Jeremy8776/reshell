@@ -86,7 +86,7 @@ fn words(t: &str) -> Vec<u8> {
     t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
 }
 fn text_of(all: &Forms) -> Option<String> {
-    let units = all.iter().find(|f| f.0 == TEXT)?.1.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+    let units = all.iter().find(|f| f.0 == TEXT)?.1.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c));
     Some(String::from_utf16_lossy(&units.take_while(|c| *c != 0).collect::<Vec<_>>()))
 }
 

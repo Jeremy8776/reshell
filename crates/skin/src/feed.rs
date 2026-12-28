@@ -51,6 +51,8 @@ const FOLDER_VALUES: [&str; 3] = ["here", "depth", "more"];
 const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
 const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
 const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
+const CLIP_VALUES: [&str; 1] = ["count"];
+const CLIP_FIELDS: [&str; 2] = ["text", "time"];
 /// The folders of Windows that go by their name.
 pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
 
@@ -82,6 +84,8 @@ pub enum Origin {
     },
     /// The notifications of Windows.
     Notices,
+    /// The texts in the clipboard history of Windows.
+    Clips,
 }
 
 /// The order of the files in a folder.
@@ -123,6 +127,7 @@ impl Origin {
             Origin::Media => &MEDIA_FIELDS,
             Origin::Folder { .. } => &FOLDER_VALUES,
             Origin::Notices => &NOTICE_VALUES,
+            Origin::Clips => &CLIP_VALUES,
             _ if self.lists() => &[],
             _ => &["value"],
         }
@@ -133,6 +138,7 @@ impl Origin {
             Origin::Media => &MEDIA_FIELDS,
             Origin::Folder { .. } => &FILE_FIELDS,
             Origin::Notices => &NOTICE_FIELDS,
+            Origin::Clips => &CLIP_FIELDS,
             _ if self.lists() => &["name", "value"],
             _ => &[],
         }
@@ -140,13 +146,13 @@ impl Origin {
     /// Whether a list can show it.
     pub fn lists(&self) -> bool {
         match self {
-            Origin::Media | Origin::Folder { .. } | Origin::Notices => true,
+            Origin::Media | Origin::Folder { .. } | Origin::Notices | Origin::Clips => true,
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
     }
     /// Whether nothing of it may be read for a skin before the person has said yes.
     pub fn private(&self) -> bool {
-        matches!(self, Origin::Folder { .. } | Origin::Notices)
+        matches!(self, Origin::Folder { .. } | Origin::Notices | Origin::Clips)
     }
 }
 

@@ -26,6 +26,7 @@ impl Files {
             whose,
             stamp: Default::default(),
             notice: Some(n.id),
+            clip: None,
         }
     }
 
@@ -69,12 +70,12 @@ impl App {
 
     /// Dismiss these, if the person allows the skin to. Only a click gets here.
     pub fn dismiss(&mut self, ids: &[u64]) {
-        if !self.desk.live.skin().asks.controls.contains(&Control::Notifications) || !self.allowed() {
-            return;
-        }
         let cards = self.hub.sources.cards().filter(|c| ids.contains(&c.id));
         let all: Vec<u32> = cards.filter_map(|c| c.notice).collect();
-        if !all.is_empty() {
+        if !all.is_empty()
+            && self.desk.live.skin().asks.controls.contains(&Control::Notifications)
+            && self.allowed()
+        {
             self.hub.sources.dismiss(all);
         }
     }

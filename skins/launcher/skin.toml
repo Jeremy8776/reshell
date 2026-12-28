@@ -1,15 +1,22 @@
 # Launcher: click "Search" on the bar, type a few letters and press Enter to start a program. It also does sums: type 12*4.
+# And it finds what you have copied: type ; and a few letters of it. Enter puts it on the clipboard again, for Ctrl and V.
 # The settings of the control panel have a shortcut for it, such as Alt and Space. It is off until you choose one.
-# Shows: the installed programs as a list, searching in a list, the picked entry, permission to start them, and a script that reckons.
+# Shows: the installed programs as a list, searching in a list, the picked entry, permission to start them, the clipboard history,
+# and a script that reckons and tells the two lists apart.
 
 format = 2
 name = "Launcher"
-about = "Click Search on the bar, type a few letters and press Enter to start a program. It also does sums."
+about = "Click Search on the bar, type a few letters and press Enter to start a program. It also does sums, and finds what you have copied."
 
 # Reshell asks you once, the first time you start a program from here.
 # It covers only programs of the list below that you choose yourself.
 [permissions]
 launch = true
+clipboard = true                            # a question of its own. After a No the rest goes on. Without it, take out [data.copied] too
+
+# What you have copied, from Windows' own clipboard history (Windows and V). Reshell keeps none of it.
+[data.copied]
+from = "clipboard"
 
 [colors]
 paper = "#16151bee"
@@ -27,6 +34,8 @@ calm = { speed = 26, damping = 1 }
 [my]
 search = ""
 answer = ""                                 # of a sum, from the script
+copies = false                              # whether ; was typed, from the script
+wanted = ""                                 # what comes after it
 
 # The bar
 
@@ -89,6 +98,7 @@ move = "pop"
 script = "launcher.luau"                    # beside this file: it does the sums
 content = ["field", "found"]
 when."my.answer" = { content = ["field", "sum", "found"] }
+when."my.copies" = { content = ["field", "copies"] }
 on.open = "empty my.search"                 # start with nothing typed
 on.click_outside = "close launcher"
 
@@ -110,12 +120,12 @@ content = ["glass", "search"]
 [part.search]
 type = "field"
 value = "my.search"
-placeholder = "Search for a program"
-label = "Search for a program"
+placeholder = "Search for a program, or type ; for what you copied"
+label = "Search for a program, or type ; for what you copied"
 width = "fill"
 text_size = 17
 border = "none"
-on.change = { of = "my.search", do = "run reckon" }
+on.change = { of = "my.search", do = "run typed" }
 
 # The answer, while a sum is typed. A click puts it into the field, to go on with it or to copy it with Ctrl and C.
 
@@ -197,3 +207,98 @@ text_size = 14
 text = "No program with these letters"
 color = "quiet"
 padding = 24
+
+# What was copied, the newest first. A click or Enter puts it on the clipboard again, the cross takes it out of the history.
+
+[part.copies]
+type = "column"
+width = "fill"
+height = "fill"
+gap = 8
+content = ["copied", "clear"]
+when."not data.copied.count" = { content = ["copied"] }
+
+[part.copied]
+type = "list"
+of = "data.copied"
+find = "my.wanted"
+most = 40
+each = "copy"
+none = "no_copy"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 2
+align = "top"
+glide.picked = { background = "lit", radius = 12, move = "calm" }
+
+[part.copy]
+type = "row"
+width = "fill"
+padding = [8, 6, 8, 12]
+gap = 12
+radius = 12
+border = "none"
+move = "calm"
+label = "Copy again: {item.text}"
+content = ["words", "when", "forget"]
+on.click = ["copy item", "close launcher"]
+when.gone = { opacity = 0, x = 40 }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.words]
+text = "{item.text}"
+width = "fill"
+height = 38                                 # two lines, and dots when there is more
+text_align = "left"
+wrap = true
+text_size = 14
+
+[part.when]
+text = "{item.time:HH:mm}"
+text_size = 12
+color = "quiet"
+
+[part.forget]
+type = "stack"
+width = 26
+height = 26
+radius = 13
+opacity = 0.5
+border = "none"
+move = "calm"
+label = "Take it out of the history"
+content = ["cross"]
+on.click = "dismiss item"
+when.hover = { background = "lit", opacity = 1 }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "accent", opacity = 1 }
+
+[part.cross]
+type = "icon"
+symbol = "E711"
+size = 10
+
+[part.clear]                                # as "Clear all" of Windows and V: what is pinned there stays
+text = "Clear all"
+padding = [8, 14]
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+text_size = 12
+on.click = "dismiss copied"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.no_copy]
+text = "Nothing you copied has these letters"
+color = "quiet"
+padding = 24
+when."not data.copied.count" = { text = "You have copied no text yet" }
+when."data.copied.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.copied.failed" = { text = "The clipboard history of Windows is off. You can switch it on in Windows Settings, System, Clipboard." }

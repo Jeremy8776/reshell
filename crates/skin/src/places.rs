@@ -120,8 +120,13 @@ impl Session {
         Some((feed.clone(), &a.place, a.files.get(i)?))
     }
 
-    /// `"reveal item"` and `"copy item"`. A notification is no file.
+    /// `"reveal item"` and `"copy item"`. A notification is no file, and a copied text is put back on the clipboard.
     pub(crate) fn point_at_file(&mut self, skin: &Skin, who: &Who, how: FileUse) {
+        let from = |feed: &str| skin.feed(feed).map(|f| &f.from);
+        let clip = self.file(skin, &who.key).filter(|f| from(&f.0) == Some(&Origin::Clips)).map(|f| f.2.id);
+        if let Some(id) = clip.filter(|_| how == FileUse::Copy) {
+            return self.effects.push(Effect::PutBack(id));
+        }
         let Some((feed, place, f, others)) = self.files_at(skin, &who.key) else { return };
         let more = others.into_iter().map(|o| o.file).collect();
         self.effects.push(Effect::Open { feed, place, file: f.file, more, how });
@@ -161,16 +166,23 @@ impl Session {
     }
 
     /// `"dismiss item"`, and `"dismiss name"` for all that this panel was told of. What came a moment ago stays, because
-    /// nobody has seen it.
+    /// nobody has seen it. The clipboard history is emptied by Windows, which leaves what is pinned.
     pub(crate) fn dismiss(&mut self, skin: &Skin, who: &Who, all: Option<&str>) {
-        let notices = |n: &str| skin.feed(n).is_some_and(|f| f.from == Origin::Notices);
+        let from = |n: &str, o: Origin| skin.feed(n).is_some_and(|f| f.from == o);
+        let notices = |n: &str| from(n, Origin::Notices);
+        if all.is_some_and(|n| from(n, Origin::Clips)) {
+            return self.effects.push(Effect::ClearClips);
+        }
         let ids: Vec<u64> = match all {
             Some(feed) if notices(feed) => {
                 let a = self.fed_of(panel_of(&who.key)).get(feed);
                 a.map_or(vec![], |a| a.files.iter().map(|f| f.id).collect())
             }
             Some(_) => vec![],
-            None => self.file(skin, &who.key).filter(|f| notices(&f.0)).map(|f| f.2.id).into_iter().collect(),
+            None => {
+                let f = self.file(skin, &who.key).filter(|f| notices(&f.0) || from(&f.0, Origin::Clips));
+                f.map(|f| f.2.id).into_iter().collect()
+            }
         };
         if !ids.is_empty() {
             self.effects.push(Effect::Dismiss(ids));

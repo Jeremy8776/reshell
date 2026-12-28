@@ -32,6 +32,8 @@ pub struct Skin {
     pub asks: Asks,
     /// The folders among those in which it changes files when the person says so. Each needs a permission of its own.
     pub change: Vec<String>,
+    /// Whether it shows what the person has copied. That needs a permission of its own as well, so that a No takes nothing else away.
+    pub clipboard: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -291,7 +293,7 @@ pub enum Action {
     EnterItem,
     /// Show the file or folder of the list entry in Explorer, marked.
     RevealItem,
-    /// Put it on the clipboard, as Explorer does.
+    /// Put it on the clipboard, as Explorer does. An entry of the clipboard history is put back there.
     CopyItem,
     /// Give the file of this panel the name that was typed in it. See `change.rs` for this one and the next five.
     RenameItem,
@@ -306,7 +308,7 @@ pub enum Action {
     UndoChange,
     /// Out of the folder that this source shows in the panel.
     Up(String),
-    /// Take the notification of the list entry out of Windows' notification centre.
+    /// Take the notification of the list entry out of Windows' notification centre, or a text out of the clipboard history.
     DismissItem,
     /// And all that this source has.
     DismissAll(String),

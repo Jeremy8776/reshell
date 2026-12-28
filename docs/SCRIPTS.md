@@ -58,6 +58,7 @@ end
   A script sees names and never paths. It cannot open or change a file or go into another folder: only a click does that.
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
+- Of what was copied you get `data.copied.count` and the entries: `data.copied[1].text`. A script cannot put one back or take one out.
 - **Write the name out in the script**, as `data.song`. A source that is only reached through `data[name]` is not read, and the script stops with a message.
 - A name that is not in the source, such as `data.song.titel`, is a mistake and stops the script.
 

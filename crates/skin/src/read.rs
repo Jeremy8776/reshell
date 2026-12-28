@@ -168,6 +168,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         windows: asks.flag("windows").unwrap_or(false),
     };
     let change = read_feed::change(&asks, &wants.folders);
+    let clipboard = asks.flag("clipboard").unwrap_or(false);
     asks.finish();
     let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens, &springs).into_iter().unzip();
 
@@ -206,6 +207,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         my,
         asks: wants,
         change,
+        clipboard,
     };
     top.finish();
     (skin, seen)
