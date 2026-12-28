@@ -23,7 +23,8 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - Settings are read by hand from the parsed file, not with derived code. That way every mistake is
   reported at once with its line, and a typo gets a suggestion.
 - **A part can simply be deleted.** A name in a `content` that no part has is left out, and the rest of the skin counts. The control
-  panel says so. A message on the screen comes only when another part has nearly that name, because then it is a slip. What needs the part
+  panel says so. A message on the screen comes only when a part that nothing holds has nearly that name, because then it is a slip.
+  A similar part with a place of its own does not count: without `clock`, `start` still has its `lock`. What needs the part
   to mean anything, such as `each` of a list or a place beside it, is still a mistake.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
 - Limits: 32 panels and 400 parts for each skin, one font for all of it.
