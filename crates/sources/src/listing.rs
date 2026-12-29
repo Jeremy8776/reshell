@@ -3,8 +3,10 @@
 //!
 //! Invariant: what is read lies in the allowed folder. Windows says where an opened folder really is, and the
 //! names are read from that same opened folder. So neither `..` nor a link that somebody puts there leads out.
+use crate::binned::{self, Binned, PUT_BACK_FIRST};
 use crate::drives::{self, Disk};
 use crate::entries::{Raw, entries};
+use crate::far;
 use crate::groups::{Days, Filter, Groups};
 use crate::order;
 use crate::search::Rank;
@@ -62,9 +64,30 @@ pub struct Look {
     /// One of many that are shown together, one in the other. It is not held open, because while it is nobody could give the folders
     /// around it another name. News of it come a little later.
     pub loose: bool,
+    /// Also what lies on other computers. Without it nothing is ever asked there.
+    pub far: bool,
 }
 
 impl Look {
+    /// Only the names of the folders that another computer shares.
+    pub(crate) fn is_server(&self) -> bool {
+        self.root == drives::COMPUTER && matches!(&self.inside[..], [one] if far::is_server(one))
+    }
+    pub(crate) fn is_bin(&self) -> bool {
+        drives::is_bin(&self.root, &self.inside)
+    }
+    /// Whether another computer has to be asked for it.
+    pub fn is_far(&self) -> bool {
+        self.root == drives::COMPUTER && self.inside.first().is_some_and(|f| far::is_far(f))
+    }
+    /// What answers late together, and holds up nothing else. Empty: the disks of this computer.
+    pub(crate) fn lane(&self) -> String {
+        match self.inside.first() {
+            Some(first) if self.is_far() => first.to_lowercase(),
+            _ if self.is_bin() => binned::RECYCLE_BIN.into(),
+            _ => String::new(),
+        }
+    }
     /// The list of disks itself, and no folder on one of them.
     pub(crate) fn is_computer(&self) -> bool {
         self.root == drives::COMPUTER && self.inside.is_empty()
@@ -100,7 +123,7 @@ pub enum Kind {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
-    /// As it is called on the disk.
+    /// As it is called on the disk. In the Recycle Bin, its whole path there.
     pub file: String,
     pub kind: Kind,
     /// In small letters, without the point. Empty for a folder.
@@ -117,6 +140,8 @@ pub struct Item {
     /// Tells it from another one that gets its name later.
     pub stamp: Stamp,
     pub disk: Option<Disk>,
+    /// What it was before it came into the Recycle Bin. Then `changed` is when that was.
+    pub binned: Option<Binned>,
     /// What the group is called that it stands in. Empty without groups.
     pub group: &'static str,
     /// The way from the folder that is shown to the one that it is in, when it was found further down.
@@ -124,21 +149,25 @@ pub struct Item {
 }
 
 impl Item {
+    /// The whole name, also of something in the Recycle Bin.
+    fn whole(&self) -> &str {
+        self.binned.as_ref().map_or(&self.file, |b| &b.name)
+    }
     /// Without its ending, as Windows shows it to those who want none.
     pub fn short(&self) -> &str {
         let end = match self.kind {
             Kind::Folder => None,
             _ => self
-                .file
+                .whole()
                 .len()
                 .checked_sub(self.ending.len() + 1)
                 .filter(|n| *n > 0 && !self.ending.is_empty()),
         };
-        end.and_then(|n| self.file.get(..n)).unwrap_or_else(|| self.name())
+        end.and_then(|n| self.whole().get(..n)).unwrap_or_else(|| self.name())
     }
     /// As people know it: Windows never shows the ending of a shortcut.
     pub fn name(&self) -> &str {
-        self.disk.as_ref().map_or_else(|| name(&self.file, self.kind, &self.ending), |d| &d.name)
+        self.disk.as_ref().map_or_else(|| name(self.whole(), self.kind, &self.ending), |d| &d.name)
     }
 }
 
@@ -225,13 +254,27 @@ fn first(from: &str, firm: bool) -> Result<(File, PathBuf), String> {
 
 /// The folder that is wanted, opened, and where it is.
 fn reach(from: &str, inside: &[String], firm: bool) -> Result<(File, PathBuf), String> {
-    let disk = drives::begin(from, inside);
-    let (from, inside) = disk.as_ref().map_or((from, inside), |(d, rest)| (d.as_str(), *rest));
-    let (first, home) = first(from, firm)?;
+    if drives::is_bin(from, inside) {
+        return Err(PUT_BACK_FIRST.into());
+    }
+    let ((first, home), inside) = match drives::begin(from, inside) {
+        Some((at, rest)) => {
+            let f = open(Path::new(&at), firm).map_err(|e| refused(&at, &e))?;
+            let home = really(&f).ok_or(GONE)?;
+            ((f, home), rest)
+        }
+        None => (first(from, firm)?, inside),
+    };
     if inside.is_empty() {
         return Ok((first, home));
     }
     below(&home, inside, firm)
+}
+
+/// Why a disk or the folder of another computer cannot be opened.
+fn refused(at: &str, e: &std::io::Error) -> String {
+    let far = far::is_far(at.strip_suffix('\\').unwrap_or(at));
+    if far { far::why(e) } else { GONE }.into()
 }
 
 /// The folder at the end of this way down from `home`, which is where the allowed one really is.
@@ -273,6 +316,9 @@ pub(crate) fn names(
 
 /// When something in the folder came, went or got another name. `None`: nobody knows.
 pub(crate) fn turned(look: &Look) -> Option<std::time::SystemTime> {
+    if look.is_bin() {
+        return binned::turned();
+    }
     reach(&look.root, &look.inside, false).ok()?.0.metadata().ok()?.modified().ok()
 }
 
@@ -287,6 +333,9 @@ pub(crate) fn places(look: &Look) -> (Option<PathBuf>, Option<PathBuf>) {
 
 /// The full path of something in a folder, for opening it. An error when the folder is no longer inside the allowed one.
 pub fn path_of(root: &str, inside: &[String], file: &str) -> Result<PathBuf, String> {
+    if drives::is_bin(root, inside) {
+        return binned::path(file);
+    }
     if root == drives::COMPUTER && inside.is_empty() {
         return drives::path(file).ok_or_else(|| GONE.into());
     }
@@ -330,21 +379,30 @@ fn fitting<T>(all: Vec<T>, name: impl Fn(&T) -> &str, look: &Look, rank: Rank) -
 
 pub(crate) fn read(look: &Look, rank: Rank) -> Result<Listing, String> {
     if look.is_computer() {
-        let all = drives::read();
+        let all = drives::read(look.far);
         return Ok(Listing { items: fitting(all.items, Item::name, look, rank), ..all });
     }
-    let (f, _) = reach(&look.root, &look.inside, false)?;
+    if look.is_far() && !look.far {
+        return Err("The folder is on another computer".into());
+    }
     let hides = |r: &Raw| r.hidden() && !look.hidden;
     let wanted = |r: &Raw| r.kind == Kind::Folder || look.only.is_empty() || look.only.contains(&r.ending);
     let days = Days::now();
     let filter = Filter::new(&look.filter, &days);
     let mut all = vec![];
-    entries(&f, true, &mut |r| {
+    let mut take = |r: Raw| {
         if !hides(&r) && wanted(&r) && filter.takes(&r) {
             all.push(r);
         }
-    })
-    .map_err(|e| format!("The folder cannot be read: {e}"))?;
+    };
+    if look.is_bin() {
+        binned::each(&mut take);
+    } else if look.is_server() {
+        far::shares(&look.inside[0], &mut take)?;
+    } else {
+        let (f, _) = reach(&look.root, &look.inside, false)?;
+        entries(&f, true, &mut take).map_err(|e| format!("The folder cannot be read: {e}"))?;
+    }
     let mut all = fitting(all, Raw::name, look, rank);
     let more = all.len().saturating_sub(MOST);
     let groups = look.groups(days);
@@ -357,7 +415,7 @@ pub(crate) fn item(r: Raw) -> Item {
     let has = |a: FILE_FLAGS_AND_ATTRIBUTES| r.attributes & a.0 != 0;
     Item {
         size: (!has(FILE_ATTRIBUTE_DIRECTORY)).then_some(r.size),
-        changed: local(r.time).unwrap_or_default(),
+        changed: if r.time == 0 { None } else { local(r.time) }.unwrap_or_default(),
         online: r.online(),
         hidden: r.hidden(),
         // How Windows marks a folder that somebody has given another look.
@@ -366,6 +424,7 @@ pub(crate) fn item(r: Raw) -> Item {
         kind: r.kind,
         ending: r.ending,
         stamp: r.stamp,
+        binned: r.binned.map(|b| *b),
         ..Default::default()
     }
 }

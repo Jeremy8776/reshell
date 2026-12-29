@@ -7,6 +7,7 @@ use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, IDataObject,
 };
 use windows::Win32::System::Ole::{OleFlushClipboard, OleInitialize, OleSetClipboard, OleUninitialize};
+use windows::Win32::System::SystemServices::SFGAO_FOLDER;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -53,6 +54,30 @@ pub fn use_file(
             }
         }
         all.iter().for_each(|i| ILFree(Some(*i)));
+    });
+}
+
+/// A folder in a window of Explorer. `name`: its path, or one of the names that Windows has for its own, such as `shell:RecycleBinFolder`.
+pub fn in_explorer(name: String) {
+    let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        let (mut id, mut is) = (std::ptr::null_mut(), 0);
+        let folder = SFGAO_FOLDER.0;
+        if SHParseDisplayName(&HSTRING::from(name), None, &mut id, folder, Some(&mut is)).is_err() {
+            return;
+        }
+        // A program could have come in its place, and nothing is to be started here.
+        if is & folder != 0 {
+            let mut i = SHELLEXECUTEINFOW {
+                cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+                fMask: SEE_MASK_IDLIST | SEE_MASK_NOASYNC,
+                lpIDList: id as _,
+                nShow: SW_SHOWNORMAL.0,
+                ..Default::default()
+            };
+            let _ = ShellExecuteExW(&mut i);
+        }
+        ILFree(Some(id));
     });
 }
 

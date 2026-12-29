@@ -106,6 +106,7 @@ impl App {
             Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
             Effect::UndoChange => self.undo_change(),
             Effect::Go { panel, feed, to, into } => self.go_to(panel, feed, to, into),
+            Effect::InExplorer(feed, place) => self.in_explorer(&feed, &place),
             Effect::Another { window, at } => self.another(window, at),
             Effect::Answer(id, button) => self.answer(id, button),
             Effect::OpenSender(id) => self.open_sender(id),

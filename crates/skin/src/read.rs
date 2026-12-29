@@ -186,7 +186,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         controls: read_controls(&asks),
         launch: asks.flag("launch").unwrap_or(false),
         tray: asks.flag("tray").unwrap_or(false),
-        folders: read_feed::folders(&asks, "folders"),
+        folders: read_feed::allowed(&asks),
         web: crate::read_web::hosts(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
         windows: asks.flag("windows").unwrap_or(false),
@@ -197,6 +197,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let change = read_feed::change(&asks, &wants.folders);
     let clipboard = asks.flag("clipboard").unwrap_or(false);
     let search = read_feed::folders(&asks, "search");
+    read_feed::no_bin(&asks, "search");
     asks.finish();
     let remember = crate::remember::read(&top, &my, clipboard || wants.notifications);
     let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens, &springs).into_iter().unzip();

@@ -8,7 +8,7 @@
 //! - A skin says a name or shows a field, and the program finds the folder. It comes back through [`Session::arrive`].
 use crate::branches::{files_of, whole as is_computer};
 use crate::effect::Effect;
-use crate::feed::{Answer, COMPUTER, FOLDERS, Fed, Origin, source_of};
+use crate::feed::{Answer, COMPUTER, FOLDERS, Fed, Origin, RECYCLE_BIN, source_of};
 use crate::places::{DEEPEST, panel_of};
 use crate::reader::{Reader, did_you_mean};
 use crate::session::{Session, Who};
@@ -22,8 +22,8 @@ use std::rc::Rc;
 /// Places that a panel remembers in each direction.
 const MOST_STEPS: usize = 100;
 
-/// Flags of a folder that depend on the panel.
-pub(crate) const STEPS: [&str; 2] = ["back", "forward"];
+/// Flags of a folder that depend on the panel. `going`: it waits for a folder that was named or typed.
+pub(crate) const STEPS: [&str; 3] = ["back", "forward", "going"];
 /// What each entry of a way knows.
 pub(crate) const WAY_FIELDS: [&str; 2] = ["name", "last"];
 
@@ -34,7 +34,7 @@ pub enum To {
     Item,
     /// What is typed in this text of the skin.
     My(String),
-    /// "Computer", or one of [`FOLDERS`].
+    /// "Computer", "Recycle Bin", or one of [`FOLDERS`].
     Known(String),
     /// The folder that is shown.
     Here,
@@ -64,6 +64,7 @@ pub enum Whither {
 pub(crate) struct Steps {
     back: Vec<Vec<String>>,
     forward: Vec<Vec<String>>,
+    going: bool,
 }
 
 /// The name under which the way of a source is kept.
@@ -159,11 +160,30 @@ impl Session {
         let Some(r) = self.rooms.get_mut(panel) else { return };
         let Some(s) = r.steps.get(feed) else { return };
         let any = |all: &[Vec<String>]| Val::Flag(all.iter().any(|p| *p != now));
-        let values = Record::from([("back".into(), any(&s.back)), ("forward".into(), any(&s.forward))]);
+        let values = Record::from([
+            ("back".into(), any(&s.back)),
+            ("forward".into(), any(&s.forward)),
+            ("going".into(), Val::Flag(s.going)),
+        ]);
         let known = r.fed.get(&steps_name(feed)).is_some_and(|a| a.values == values);
         if !known {
             r.fed.insert(steps_name(feed), Rc::new(Answer { values, known: true, ..Default::default() }));
         }
+    }
+
+    /// The program looks for the folder that this panel wants to show, or has stopped looking.
+    pub fn going(&mut self, panel: &str, feed: &str, yes: bool) {
+        // It may have closed meanwhile.
+        if yes || self.rooms.contains_key(panel) {
+            self.steps(panel, feed).going = yes;
+            self.tell_steps(panel, feed);
+        }
+    }
+
+    /// `"explorer name"`: the folder that is shown, in Windows' own Explorer.
+    pub(crate) fn in_explorer(&mut self, who: &Who, feed: &str) {
+        let place = self.place(&self.goes_in(&who.key), feed).to_vec();
+        self.effects.push(Effect::InExplorer(feed.into(), place));
     }
 
     /// `"go name …"`.
@@ -268,11 +288,14 @@ pub(crate) fn read_to(to: &str, how: &str) -> Result<To, String> {
         "item" => To::Item,
         "here" => To::Here,
         "around" => To::Around,
-        t if t == COMPUTER || FOLDERS.contains(&t) => To::Known(t.into()),
+        t if [COMPUTER, RECYCLE_BIN].contains(&t) || FOLDERS.contains(&t) => To::Known(t.into()),
         t => match Name::parse(t) {
             Ok(Name::My(n)) => To::My(n),
             _ => {
-                let hint = did_you_mean(t, FOLDERS.into_iter().chain([COMPUTER, "item", "here", "around"]));
+                let hint = did_you_mean(
+                    t,
+                    FOLDERS.into_iter().chain([COMPUTER, RECYCLE_BIN, "item", "here", "around"]),
+                );
                 return Err(format!("there is no way to go to \"{t}\"{hint}. {how}"));
             }
         },
@@ -288,12 +311,19 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::Go(n, _) => ("go", n),
         Action::Tab(n, _) => ("tab", n),
         Action::Another(_, Some((n, _))) => ("another", n),
+        Action::Explorer(n) => ("explorer", n),
         _ => return,
     };
     if !folder(feed) {
         let hint = did_you_mean(feed, skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| folder(n)));
         let what = format!("needs a source called \"{feed}\" with from = \"folder\"{hint}");
         return rd.report(at, format!("\"{word} {feed}\" {what}"));
+    }
+    if matches!(a, Action::Explorer(_)) {
+        if !is_computer(skin, feed) {
+            rd.report(at, format!("\"explorer {feed}\" needs a source with folder = \"Computer\""));
+        }
+        return;
     }
     let to = match a {
         Action::Go(_, to) | Action::Tab(_, TabDo::New { to, .. }) | Action::Another(_, Some((_, to)))
@@ -325,6 +355,10 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     if !own_way && !is_computer(skin, feed) {
         let what = "only a source with folder = \"Computer\" can go to any folder";
         return rd.report(at, format!("\"go {feed}\": {what}. Use \"enter item\" and \"up {feed}\" here"));
+    }
+    if matches!(to, To::Known(n) if n == RECYCLE_BIN) && !skin.asks.folders.iter().any(|f| f == RECYCLE_BIN) {
+        let what = "needs permission: add \"Recycle Bin\" to folders under [permissions]";
+        return rd.report(at, format!("\"{word} {feed} {RECYCLE_BIN}\" {what}"));
     }
     let own_list = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     if *to == To::Item && !own_way && !own_list && !lists(&|n| is_computer(skin, files_of(n))) {

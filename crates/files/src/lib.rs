@@ -17,6 +17,7 @@ mod compress;
 mod engine;
 mod link;
 mod progress;
+mod restore;
 #[cfg(test)]
 mod tests;
 mod undo;
@@ -98,6 +99,8 @@ pub enum Order {
         at: Place,
         ending: String,
     },
+    /// These go out of the Recycle Bin, back to where they were. Their names are the ones that they have there.
+    Restore(Vec<Named>),
     Undo(Done),
 }
 
@@ -223,6 +226,7 @@ pub fn carry_out(order: Order, person: &Person) -> Outcome {
         Order::Bring { at, files, moves } => bring_carried(&at, files, moves, person, &mut steps),
         Order::NewFolder { at } => new(&at, "New folder".into(), true, person, &mut steps),
         Order::NewFile { at, ending } => new_file(&at, &ending, person, &mut steps),
+        Order::Restore(what) => restore::restore(&what, person, &mut steps),
         Order::Undo(done) => undo::undo(done.0, person, &mut steps),
     };
     unsafe { OleUninitialize() };

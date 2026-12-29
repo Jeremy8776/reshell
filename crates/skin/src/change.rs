@@ -27,6 +27,8 @@ pub enum FileChange {
     Cut(Vec<FileMark>),
     /// A shortcut to each, beside it.
     Link(Vec<FileMark>),
+    /// Out of the Recycle Bin, back to where they were.
+    Restore(Vec<FileMark>),
     /// Into a ZIP file beside the first one.
     Compress(Vec<FileMark>),
     /// Out of these ZIP files, each into a folder beside it.
@@ -67,7 +69,7 @@ impl Session {
         self.change(skin, feed, place, FileChange::Rename { what, to });
     }
 
-    /// `"recycle item"`, `"cut item"`, `"link item"`, `"compress item"` and `"extract item"`: the file that was clicked, and those that are chosen with it.
+    /// `"recycle item"`, `"restore item"`, `"cut item"`, `"link item"`, `"compress item"` and `"extract item"`: the file that was clicked, and those that are chosen with it.
     pub(crate) fn change_files(&mut self, skin: &Skin, who: &Who, how: fn(Vec<FileMark>) -> FileChange) {
         let Some((feed, place, first, others)) = self.files_at(skin, &who.key) else { return };
         let all = std::iter::once(first).chain(others).collect();
@@ -114,6 +116,7 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let word = match a {
         Action::RenameItem => "rename item".to_string(),
         Action::RecycleItem => "recycle item".into(),
+        Action::RestoreItem => "restore item".into(),
         Action::CutItem => "cut item".into(),
         Action::LinkItem => "link item".into(),
         Action::CompressItem => "compress item".into(),

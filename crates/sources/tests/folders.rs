@@ -352,3 +352,65 @@ fn a_folder_can_show_less_and_in_groups() {
     assert_eq!(got, want.map(|w| (w.0.to_string(), w.1)));
     assert!(see(all()).iter().all(|e| e.1.is_empty()));
 }
+
+/// Another computer, for which this one stands. Windows shares each disk by itself, unless somebody has switched that off.
+#[test]
+fn a_folder_of_another_computer() {
+    let p = Place::new("far");
+    create_dir(p.join("In")).unwrap();
+    write(p.join("In").join("a.txt"), b"1").unwrap();
+    let here = p.0.to_str().unwrap().to_string();
+    let far = format!(r"\\LocalHost\{}${}", &here[..1], &here[2..]);
+    if !Path::new(&far).is_dir() {
+        return eprintln!("left out: this computer shares nothing");
+    }
+    let way = way_of(&format!(r"{far}\in")).unwrap();
+    assert_eq!((way[0].as_str(), way.last().unwrap().as_str()), (r"\\localhost", "In"));
+    assert_eq!(way_of(&format!(r"{far}\In\a.txt")).as_ref(), Ok(&way), "the folder of a file");
+    assert!(is_far(&way) && written(&way).eq_ignore_ascii_case(&format!(r"{far}\In")));
+    let look = |inside: &[String], far| Look {
+        root: COMPUTER.into(),
+        inside: inside.into(),
+        far,
+        ..Default::default()
+    };
+    let l = look(&way, true);
+    assert_eq!(names(&once(&l).unwrap()), ["a.txt"]);
+    assert!(once(&look(&way, false)).is_err(), "without the leave for it");
+    // The folders that it shares. Those of Windows itself count as hidden.
+    let all = once(&Look { hidden: true, ..look(&way[..1], true) }).unwrap();
+    assert!(all.items.iter().any(|i| i.file.eq_ignore_ascii_case(&way[1]) && i.kind == Kind::Folder));
+    // News come from there as well, and what is there can be held and opened.
+    let w = Watcher::new(&[&l]);
+    w.next().unwrap();
+    write(p.join("In").join("b.txt"), b"2").unwrap();
+    w.until("a new file", |n| n.as_ref().is_ok_and(|l| names(l) == ["a.txt", "b.txt"]));
+    drop(w);
+    assert!(hold(COMPUTER, &way).is_ok() && path_of(COMPUTER, &way, "a.txt").unwrap().is_file());
+    assert!(way_of(&format!(r"{far}\none")).is_err() && way_of(r"\\localhost\no such share\a").is_err());
+}
+
+/// An address that nobody has: it takes Windows 20 seconds to give up.
+#[test]
+fn a_computer_that_is_silent_holds_up_no_other_folder() {
+    let p = Place::new("silent");
+    write(p.join("a.txt"), b"1").unwrap();
+    let far = [r"\\192.0.2.1".to_string(), "a".into()];
+    let silent = Look { root: COMPUTER.into(), inside: far.into(), far: true, ..Default::default() };
+    let begin = Instant::now();
+    let w = Watcher::new(&[&silent, &look(&p.0, &[])]);
+    let (l, first) = w.1.recv_timeout(LONGEST).unwrap();
+    assert!(l != silent && names(&first.unwrap()) == ["a.txt"] && begin.elapsed() < Duration::from_secs(3));
+}
+
+/// The names of what is really in the bin are never written anywhere.
+#[test]
+fn the_bin_can_be_read_like_a_folder() {
+    let by = |root: &str, inside: &[&str]| look(Path::new(root), inside);
+    let (own, through) = (once(&by(RECYCLE_BIN, &[])).unwrap(), once(&by(COMPUTER, &[RECYCLE_BIN])).unwrap());
+    assert!(own == through, "both ways lead to the same");
+    assert!(own.items.iter().all(|i| i.binned.is_some() && !i.name().starts_with("$R")));
+    assert!(own.items.iter().all(|i| path_of(COMPUTER, &[RECYCLE_BIN.into()], &i.file).is_ok()));
+    assert!(hold(COMPUTER, &[RECYCLE_BIN.into()]).is_err() && hold(RECYCLE_BIN, &[]).is_err());
+    assert!(path_of(RECYCLE_BIN, &[], r"C:\Windows\win.ini").is_err());
+}

@@ -5,7 +5,7 @@
 //! - The text says all that a yes covers. What is not in it is another question.
 //! - A skin chooses its own name, so a name is shown as a name: on one line, not long, and with nothing in it that hides
 //!   or turns round what stands beside it.
-use reshell_skin::{Asks, COMPUTER, Needs, Origin, Skin, whose};
+use reshell_skin::{Asks, COMPUTER, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
 
 /// Letters of the name of a skin in a question.
 const LONGEST_NAME: usize = 40;
@@ -20,10 +20,12 @@ pub enum Wish {
     Clips,
     /// Look for files in just these folders.
     Search(Vec<String>),
+    /// Go to this other computer, such as `\\server`. It only comes up when the person names one.
+    Server(String),
 }
 
 impl Wish {
-    /// All that this skin can ever ask for, the most general first.
+    /// All that this skin can ever ask for, the most general first. But for other computers, which nobody knows before.
     pub fn all(skin: &Skin) -> Vec<Wish> {
         let first = (!skin.asks.nothing()).then(|| Wish::Skin(skin.asks.clone()));
         let clips = skin.clipboard.then_some(Wish::Clips);
@@ -36,8 +38,14 @@ impl Wish {
     pub fn lines(&self) -> Vec<String> {
         match self {
             Wish::Skin(asks) => asks.lines(),
+            Wish::Change(folder) if folder == RECYCLE_BIN => {
+                vec!["put things in the Recycle Bin back to where they were".into()]
+            }
+            Wish::Server(server) => {
+                vec![format!("show the folders that the computer {} shares, and open the files there that you click", name(server))]
+            }
             Wish::Change(folder) => {
-                let inside = if folder == COMPUTER { "" } else { " and in all folders inside it" };
+                let inside = if [COMPUTER, NETWORK].contains(&&folder[..]) { "" } else { " and in all folders inside it" };
                 vec![format!(
                     "change files in {}{inside}: give them another name, move them, put them into the Recycle Bin, copy \
                      files into it and make new files and folders",
@@ -65,6 +73,9 @@ impl Wish {
         match self {
             Wish::Skin(_) => "",
             Wish::Change(_) => "Only when you click that in it, and nothing is deleted for good.",
+            Wish::Server(_) => {
+                "Windows signs in there with your account, and that computer sees what you open. Allow it only for one that you know."
+            }
             Wish::Clips => "Changes only when you click them. Reshell keeps no copy.",
             Wish::Search(_) => {
                 "It sees names, sizes and dates, and never what is in a file. Reshell reads them only while you search."

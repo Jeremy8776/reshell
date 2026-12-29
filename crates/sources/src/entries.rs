@@ -1,5 +1,6 @@
 //! What Windows keeps in the list of an opened folder: a name, a size, a time, a kind and a mark for each entry. Asking for that opens no
 //! file, so one that is only online stays there.
+use crate::binned::Binned;
 use crate::listing::{Kind, name};
 use crate::stamp::Stamp;
 use std::fs::File;
@@ -18,12 +19,14 @@ pub(crate) struct Raw {
     pub time: i64,
     pub stamp: Stamp,
     pub attributes: u32,
+    /// It is in the Recycle Bin. Then `file` is its whole path there, and the rest is as it was before.
+    pub binned: Option<Box<Binned>>,
 }
 
 impl Raw {
     /// As people know it.
     pub fn name(&self) -> &str {
-        name(&self.file, self.kind, &self.ending)
+        name(self.binned.as_ref().map_or(&self.file, |b| &b.name), self.kind, &self.ending)
     }
     /// Windows does not show it, unless the person wants to see such files.
     pub fn hidden(&self) -> bool {
@@ -50,6 +53,7 @@ impl Raw {
             time,
             stamp: Stamp::default(),
             attributes: 0,
+            binned: None,
         }
     }
 }
@@ -154,6 +158,7 @@ fn take_one(h: &Head, file: String, take: &mut dyn FnMut(Raw)) {
         stamp: h.stamp,
         attributes: h.attributes,
         file,
+        binned: None,
     });
 }
 

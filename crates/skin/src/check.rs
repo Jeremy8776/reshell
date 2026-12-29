@@ -467,9 +467,11 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::Back(_)
             | Action::Forward(_)
             | Action::Tab(..)
+            | Action::Explorer(_)
             | Action::Another(_, Some(_)) => crate::go::check(rd, skin, *at, a),
             Action::RenameItem
             | Action::RecycleItem
+            | Action::RestoreItem
             | Action::CutItem
             | Action::LinkItem
             | Action::CompressItem

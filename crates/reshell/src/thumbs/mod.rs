@@ -176,6 +176,8 @@ impl Thumbs {
 /// Where the file of this entry is: the allowed folder, the way down from there, and its name.
 fn way<'a>(about: &'a About, c: &'a Card) -> Option<(&'a str, &'a [String], &'a str)> {
     match (about, &c.found) {
+        // Another computer can keep us waiting.
+        (About::Folder(l), _) if l.is_far() => None,
         (About::Folder(l), _) => Some((&l.root, &l.inside, &c.file)),
         (About::Search(_), Some((root, inside))) => Some((root, inside, &c.file)),
         _ => None,

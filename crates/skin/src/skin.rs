@@ -372,6 +372,10 @@ pub enum Action {
     RenameItem,
     /// Put it into the Recycle Bin.
     RecycleItem,
+    /// Out of the Recycle Bin.
+    RestoreItem,
+    /// The folder that this source shows, in Windows' own Explorer.
+    Explorer(String),
     /// Put it on the clipboard, to be moved to where it is pasted.
     CutItem,
     /// Bring what is on the clipboard into the folder that this source shows.

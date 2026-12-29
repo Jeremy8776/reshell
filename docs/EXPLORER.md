@@ -25,7 +25,8 @@ Off by default, a setting of Reshell and not of a skin. Only while it is on:
 
 1. Windows tells us that Explorer shows a window (`SetWinEventHook`, outside of Explorer, as for all other news about windows).
 2. Reshell makes that window see-through and asks which folder is in it (`IShellWindows`, documented). Then it opens our window at that folder and closes the other one.
-3. Anything that is no folder on a disk stays with Explorer: Control Panel, a phone, the Recycle Bin, search results, other computers.
+3. Anything that is no folder on a disk stays with Explorer: Control Panel, a phone, search results, the list of computers. The Recycle Bin and the folders of
+   another computer open in ours if the person has allowed the skin to go there. Until then Explorer keeps them, and nobody is asked because a window has opened.
    A file that a program has chosen in the folder, as "Show in Explorer" does, is chosen in ours as well.
    Home and This PC open as "Computer".
 
@@ -97,11 +98,13 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | ZIP files: extract, compress | Built: "Extract all" and "Compress to ZIP", with Undo. A ZIP file does not open as a folder: a click opens it in Explorer | 8 |
 | "Show in Explorer" with the file marked | Built: our window opens the folder and chooses the file. "Show in Explorer" in our own menu still goes to Explorer | 8 |
 | Snap at the screen edges | Built: halves, quarters and the whole screen by dragging, halves by Ctrl+Shift and an arrow. Not with the Windows key, and without Windows' menu of layouts | 8 |
-| Folders on other computers | Stay with Explorer | 9 |
-| Recycle Bin: look into it, put back | Stays with Explorer | 9 |
+| Folders on other computers | Built: `\\name` in the address bar, and disks with a letter. One question for each computer, because Windows signs in there. A computer that does not answer holds up nothing | 9 |
+| A computer that wants a name and a password | Stays with Explorer: a password has no business in a skin. Once it is open there, it opens here | 9 |
+| Recycle Bin: look into it, put back | Built: "Recycle Bin" at the side, "Put back" in its menu, with Undo | 9 |
 | Recycle Bin: empty it. Deleting for good (Shift+Delete) | Stays with Explorer, until Jeremy decides otherwise | |
-| Phones and cameras | Stay with Explorer | 9 |
-| Control Panel, Network, Linux, libraries | Stay with Explorer: they are no folders on a disk | |
+| Phones and cameras | Stay with Explorer: what is on a phone has no path. Undo, telling files apart and holding a folder still all rest on one, so changes there could not be as safe. "Open in Windows Explorer" in the menu "View" leads there | 9 |
+| Control Panel, the list of computers under Network, libraries | Stay with Explorer: they are no folders on a disk. The folders in a library can be pinned | |
+| Linux | `\\wsl.localhost` in the address bar is a computer like any other. Not tried, there is none on this PC | 9 |
 
 ## Stages
 
@@ -113,7 +116,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 6. **Finding** (built): in all folders inside, filters, groups, panes.
 7. **Places** (built): a tree, pins, recent files, new files.
 8. **With others** (built): "More...", ZIP files, a marked file, snapping.
-9. **Elsewhere**: other computers, the Recycle Bin, phones.
+9. **Elsewhere** (built): other computers and the Recycle Bin. Phones stay with Explorer.
 
 Each row says "Built" only when its stage has tests and was tried.
 
@@ -170,3 +173,12 @@ With others, in the same way:
 - "More..." for a file and a folder: the menu is there after 0.9 s, without the four that ours has, "Properties" out of it, and the process ends with its last window. Entries of other programs were seen in it and not used.
 - The left and right half, two quarters and the whole screen, with the place shown before the hand lets go, and the old size after pulling it away. The halves by key.
 - From outside: a folder, a second one as a new tab, a file chosen by `explorer /select`. "Show in Explorer" from our menu went to Explorer, and the next folder was ours again.
+
+Elsewhere, in the same way, on 29/12/2026, with this PC as the other computer (`\\localhost`):
+
+- The question comes before anything is asked there, and without an answer nothing is shown.
+- The made-up folder by its way through the network, a folder in it, and a new file, which shows after 10 seconds at most.
+- An address where nobody answers: Windows needs 21 seconds to give up. The window says that it looks for the folder, and three other folders opened meanwhile as fast as ever.
+- A made-up file into the Recycle Bin, found there, opened (Reshell says to put it back first), put back by its menu.
+
+Not tried of that: a real second computer, one that is switched off while its folder is shown, a disk with a letter that is a folder of another computer, and a computer that wants a password.

@@ -137,6 +137,8 @@ pub struct App {
     pub clicks: Clicks,
     /// A program was started and has not shown a window yet.
     pub handover: Option<Handover>,
+    /// The panel that waits for a folder that was named or typed.
+    pub goer: Option<crate::going::Asker>,
     pub screens: Vec<Screen>,
     /// The screens with a full-screen program.
     pub covered: Vec<isize>,
@@ -238,6 +240,7 @@ impl App {
             reserved: vec![],
             clicks: Clicks::default(),
             handover: None,
+            goer: None,
             screens: screens::list(),
             covered: vec![],
             effects,

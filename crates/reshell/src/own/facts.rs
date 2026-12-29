@@ -5,10 +5,11 @@ use super::shelf::{self, Found, Tile};
 use super::shelves::{self, Browse};
 use super::theme_facts::{theme_note, theme_text, themes, wall_text};
 use crate::combo::Combo;
+use crate::permit::Wish;
 use crate::startup;
 use crate::theme;
 use crate::theme_wall::Heard;
-use reshell_skin::{Asks, Edge, LeftOut, Problems, Record, Val, whose};
+use reshell_skin::{Asks, Edge, LeftOut, Problems, RECYCLE_BIN, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
@@ -178,6 +179,17 @@ fn search(folders: &[String], answer: Option<bool>) -> Record {
 
 /// What it wants to do with the files in this folder.
 fn change((folder, answer): &(String, Option<bool>)) -> Record {
+    if folder == RECYCLE_BIN || folder.starts_with(r"\\") {
+        let what = Wish::Change(folder.clone());
+        let what = if folder == RECYCLE_BIN { what } else { Wish::Server(folder.clone()) };
+        return apart(
+            folder,
+            what.lines().join(" "),
+            *answer,
+            "It does so when you click that in it.",
+            "It does not.",
+        );
+    }
     let what = "change files in {}: rename and move them, put them into the Recycle Bin, copy into it and make folders";
     let what = what.replace("{}", &whose(folder));
     apart(folder, what, *answer, "It does so when you click that in it.", "It can only show them.")

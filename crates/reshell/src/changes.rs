@@ -14,8 +14,8 @@ use crate::menu;
 use crate::permit::Wish;
 use crate::question;
 use reshell_files::{Done, Named, Order, Outcome, Person, Place, Problem, Question, carry_out};
-use reshell_skin::{FileChange, FileMark, Origin};
-use reshell_sources::Stamp;
+use reshell_skin::{COMPUTER, FileChange, FileMark, NETWORK, Origin};
+use reshell_sources::{Stamp, is_bin, is_far};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -87,6 +87,7 @@ fn order(at: Place, what: FileChange) -> Order {
     match what {
         FileChange::Rename { what, to } => Order::Rename { at, what: named(what), to },
         FileChange::Recycle(w) => Order::Recycle { at, what: all(w) },
+        FileChange::Restore(w) => Order::Restore(all(w)),
         FileChange::Cut(w) => Order::Cut { at, what: all(w) },
         FileChange::Link(w) => Order::Link { at, what: all(w) },
         FileChange::Compress(w) => Order::Compress { at, what: all(w) },
@@ -147,6 +148,11 @@ impl Desk {
     }
 }
 
+/// Which question covers changes here: other computers have one of their own.
+pub fn change_in(root: &str, inside: &[String]) -> String {
+    if root == COMPUTER && is_far(inside) { NETWORK } else { root }.into()
+}
+
 impl App {
     /// Whether the person lets this skin change files in this folder. The first time that is a question.
     pub fn may_change(&mut self, folder: &str) -> bool {
@@ -163,14 +169,24 @@ impl App {
         let Some(Origin::Folder { folder, .. }) = self.desk.live.skin().feed(feed).map(|f| &f.from) else {
             return;
         };
-        let folder = folder.clone();
+        let root = folder.clone();
+        let folder = change_in(&root, &inside);
+        if is_bin(&root, &inside) != matches!(what, FileChange::Restore(_)) {
+            if !matches!(what, FileChange::Restore(_)) {
+                menu::tell(self.control.0, "In the Recycle Bin, things can only be put back.");
+            }
+            return;
+        }
+        if folder == NETWORK && !self.desk.live.skin().change.contains(&folder) {
+            return menu::tell(self.control.0, "This skin does not change files on other computers.");
+        }
         if self.desk.changes.again(Some(&what), Instant::now()) || !self.may_change(&folder) {
             return;
         }
         if matches!(what, FileChange::Recycle(_)) {
             self.remember_neighbour();
         }
-        let at = Place { root: folder.clone(), inside };
+        let at = Place { root, inside };
         self.desk.carry_out(folder, order(at, what));
     }
 

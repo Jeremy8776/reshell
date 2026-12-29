@@ -1,8 +1,9 @@
 //! The names in folders, read again when something changes in them.
 use crate::alarm::Alarm;
+use crate::lanes::Lanes;
 use crate::listing::{self, Listing, Look};
 use crate::search::Rank;
-use crate::{Answer, TRY_AGAIN, Tell, Worker};
+use crate::{Answer, TRY_AGAIN, Tell};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -18,10 +19,13 @@ const DISKS: Duration = Duration::from_secs(5);
 
 /// How often the time of a folder is looked at that is not held open. That reads nothing in it.
 const GLANCE: Duration = Duration::from_secs(2);
+/// The same for a folder of another computer that does not say when something changes in it.
+const FAR: Duration = Duration::from_secs(10);
 
 type News = (Look, Answer<Listing>);
 
-pub struct Folders(Rank, Worker<Todo, News>);
+/// With a thread for each other computer, because one that is switched off lets everybody wait who asks it.
+pub struct Folders(Rank, Lanes<Todo, News>);
 
 pub enum Todo {
     /// With what says which names fit some letters.
@@ -32,14 +36,13 @@ pub enum Todo {
 
 impl Folders {
     /// `tell` gets what is in a folder, and then only what is different from the last time.
-    pub fn new(rank: Rank, tell: impl Fn(News) + Send + 'static) -> Folders {
-        Folders(rank, Worker::new("folders", work, Box::new(tell)))
+    pub fn new(rank: Rank, tell: impl Fn(News) + Send + Sync + 'static) -> Folders {
+        Folders(rank, Lanes::new("folders", work, tell))
     }
     /// From now on these, and nothing else.
     pub fn watch(&mut self, all: Vec<Look>) {
-        if !all.is_empty() || self.1.started() {
-            self.1.send(Todo::Watch(self.0, all));
-        }
+        let rank = self.0;
+        self.1.share(all, Look::lane, |all| Todo::Watch(rank, all));
     }
 }
 
@@ -60,7 +63,9 @@ impl Watched {
     fn look(&mut self, own: &Sender<Todo>, rank: Rank) -> Option<Answer<Listing>> {
         let begin = Instant::now();
         // Before reading, so that nothing gets lost in between.
-        if self.what.loose {
+        // Of the bin, too, only the time is looked at: it lies on several disks.
+        let glances = self.what.loose || self.what.is_bin();
+        if glances {
             let turned = listing::turned(&self.what);
             // Not every disk keeps the time of its folders.
             let same = self.turned.is_some_and(|(t, read)| Some(t) == turned && begin - read < TRY_AGAIN);
@@ -82,7 +87,8 @@ impl Watched {
         // A stick that is put back in changes no folder that could be watched.
         let again = match &self.what {
             w if w.is_computer() => DISKS,
-            w if w.loose => GLANCE,
+            _ if glances => GLANCE,
+            w if w.is_far() => FAR,
             _ => TRY_AGAIN,
         };
         self.due = (got.is_err() || self.alarm.is_none()).then(|| now + again);

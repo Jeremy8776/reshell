@@ -6,7 +6,7 @@ mod kept;
 mod wish;
 
 use crate::home;
-use kept::{Answer, ChangeAnswer, ClipAnswer, SearchAnswer, answers, write};
+use kept::{Answer, ChangeAnswer, ClipAnswer, SearchAnswer, ServerAnswer, answers, write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
@@ -70,10 +70,19 @@ impl Permits {
             Wish::Search(f) => {
                 all.searches.iter().find(|a| a.skin == *me && a.folders == *f).map(|a| a.allowed)
             }
+            Wish::Server(s) => {
+                all.servers.iter().find(|a| a.skin == *me && a.server == *s).map(|a| a.allowed)
+            }
         })
     }
 
-    /// Remember an answer in place of any earlier one of the same kind. Of changes there is one for each folder.
+    /// The other computers that the person has been asked about, with what they said.
+    pub fn servers(&self) -> Vec<(String, Option<bool>)> {
+        let all = answers(&self.place).unwrap_or_default().servers.into_iter();
+        all.filter(|a| a.skin == self.folder).map(|a| (a.server, Some(a.allowed))).collect()
+    }
+
+    /// Remember an answer in place of any earlier one of the same kind. Of changes there is one for each folder, and of other computers one for each.
     pub fn say(&self, wish: &Wish, allowed: bool) -> Result<(), String> {
         let mut all = answers(&self.place).unwrap_or_default();
         let me = &self.folder;
@@ -93,6 +102,10 @@ impl Permits {
             Wish::Search(f) => {
                 all.searches.retain(|a| a.skin != *me);
                 all.searches.push(SearchAnswer { skin: me.clone(), folders: f.clone(), allowed });
+            }
+            Wish::Server(s) => {
+                all.servers.retain(|a| a.skin != *me || a.server != *s);
+                all.servers.push(ServerAnswer { skin: me.clone(), server: s.clone(), allowed });
             }
         }
         write(&self.place, &all)
@@ -151,6 +164,20 @@ mod tests {
         assert_eq!([a.said(&some), a.said(&more)], [Ok(None), Ok(Some(false))]);
         assert_eq!((a.said(&looks), a.said(&Wish::Clips)), (Ok(Some(true)), Ok(Some(true))));
         assert_eq!(b.said(&some), Ok(None));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn each_other_computer_is_a_question_of_its_own() {
+        let place = std::env::temp_dir().join(format!("reshell-servers-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let to = |s: &str| Wish::Server(s.into());
+        a.say(&to(r"\\nas"), true).unwrap();
+        a.say(&to(r"\\old"), false).unwrap();
+        assert_eq!([a.said(&to(r"\\nas")), a.said(&to(r"\\old"))], [Ok(Some(true)), Ok(Some(false))]);
+        assert_eq!([a.said(&to(r"\\new")), b.said(&to(r"\\nas"))], [Ok(None), Ok(None)]);
+        assert_eq!((a.servers().len(), b.servers().len()), (2, 0));
         std::fs::remove_dir_all(place).unwrap();
     }
 

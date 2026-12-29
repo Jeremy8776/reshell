@@ -10,8 +10,11 @@ fn main() -> std::io::Result<()> {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
         // The flag does not reach what those DLLs need themselves: `d3d11.dll` takes a `dxgi.dll` that lies beside the program.
-        // So Direct3D is loaded when it is first used, which is after `main` has set the same rule for everything.
-        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:d3d11.dll");
+        // So Direct3D is loaded when it is first used, which is after `main` has set the same rule for everything. The other
+        // two are for the folders of other computers.
+        for dll in ["d3d11", "netapi32", "mpr"] {
+            println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
+        }
         println!("cargo:rustc-link-arg-bins=delayimp.lib");
     }
     println!("cargo:rerun-if-changed=reshell.manifest");

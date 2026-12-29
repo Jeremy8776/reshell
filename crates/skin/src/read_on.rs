@@ -30,7 +30,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 57] = [
+const ACTIONS: [&str; 59] = [
     "open",
     "close",
     "toggle",
@@ -69,6 +69,8 @@ const ACTIONS: [&str; 57] = [
     "type",
     "rename",
     "recycle",
+    "restore",
+    "explorer",
     "cut",
     "paste",
     "new_folder",
@@ -210,6 +212,7 @@ fn by_sight(a: &Action) -> bool {
         VisitItem
             | RenameItem
             | RecycleItem
+            | RestoreItem
             | CutItem
             | LinkItem
             | CompressItem
@@ -299,19 +302,25 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 None => return Ok(None),
             }
         }
-        "rename" | "recycle" | "cut" | "link" | "compress" | "extract" if with == "item" => {
+        "rename" | "recycle" | "restore" | "cut" | "link" | "compress" | "extract" if with == "item" => {
             by_the_person(key, text, what == "rename")?;
             match what {
                 "rename" => Action::RenameItem,
                 "recycle" => Action::RecycleItem,
+                "restore" => Action::RestoreItem,
                 "link" => Action::LinkItem,
                 "compress" => Action::CompressItem,
                 "extract" => Action::ExtractItem,
                 _ => Action::CutItem,
             }
         }
-        "rename" | "recycle" | "cut" | "link" | "compress" | "extract" => {
+        "rename" | "recycle" | "restore" | "cut" | "link" | "compress" | "extract" => {
             return Err(format!("{what} is written as \"{what} item\""));
+        }
+        "explorer" => {
+            need("the name of a source with folder = \"Computer\"")?;
+            by_the_person(key, text, false)?;
+            Action::Explorer(with.into())
         }
         "paste" | "new_folder" => {
             need("the name of a source with from = \"folder\"")?;

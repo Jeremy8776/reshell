@@ -180,7 +180,9 @@ impl App {
         for d in seats.filter(|d| d.shown && !d.vain) {
             let skin = d.live.skin();
             let mine = self.leave.asked.iter().any(|a| a.0 == d.number);
-            for wish in Wish::all(skin) {
+            // Another computer is only known once the person has named it.
+            let its = self.leave.asked.iter().filter(|a| a.0 == d.number && matches!(a.1, Wish::Server(_)));
+            for wish in Wish::all(skin).into_iter().chain(its.map(|a| a.1.clone())) {
                 let asked = self.leave.waits(d.number, &wish);
                 // What it wants may have been answered in the control panel meanwhile.
                 let first = d.twin.is_none();

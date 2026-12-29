@@ -42,6 +42,15 @@ pub struct SearchAnswer {
     pub allowed: bool,
 }
 
+/// And for going to another computer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ServerAnswer {
+    pub skin: String,
+    /// Such as `\\server`, in small letters.
+    pub server: String,
+    pub allowed: bool,
+}
+
 /// All answers in the file.
 #[derive(Debug, Default, PartialEq)]
 pub struct Kept {
@@ -49,6 +58,7 @@ pub struct Kept {
     pub changes: Vec<ChangeAnswer>,
     pub clips: Vec<ClipAnswer>,
     pub searches: Vec<SearchAnswer>,
+    pub servers: Vec<ServerAnswer>,
 }
 
 /// An answer that cannot be understood allows nothing, so the person is asked again. The others stay.
@@ -112,11 +122,18 @@ fn parse(text: &str) -> (Kept, bool) {
         let skin = t.get("skin")?.get_ref().as_str()?.to_string();
         Some(SearchAnswer { skin, folders, allowed: t.get("allowed")?.get_ref().as_bool()? })
     };
+    let server = |v: &toml::de::DeValue| {
+        let t = v.as_table()?;
+        let text = |n| Some(t.get(n)?.get_ref().as_str()?.to_string());
+        let allowed = t.get("allowed")?.get_ref().as_bool()?;
+        Some(ServerAnswer { skin: text("skin")?, server: text("name")?, allowed })
+    };
     let (skins, whole) = list(all.get_ref(), "skin", one);
     let (changes, also) = list(all.get_ref(), "change", change);
     let (clips, too) = list(all.get_ref(), "clipboard", clip);
-    let (searches, last) = list(all.get_ref(), "search", search);
-    (Kept { skins, changes, clips, searches }, whole && also && too && last)
+    let (searches, more) = list(all.get_ref(), "search", search);
+    let (servers, last) = list(all.get_ref(), "computer", server);
+    (Kept { skins, changes, clips, searches, servers }, whole && also && too && more && last)
 }
 
 /// All in this list that make sense, and whether that is all of them.
@@ -168,6 +185,10 @@ pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
         let (skin, folders) = (quoted(&s.skin), folders.join(", "));
         text += &format!("\n[[search]]\nskin = {skin}\nfolders = [{folders}]\nallowed = {}\n", s.allowed);
     }
+    for s in &all.servers {
+        let (skin, name) = (quoted(&s.skin), quoted(&s.server));
+        text += &format!("\n[[computer]]\nskin = {skin}\nname = {name}\nallowed = {}\n", s.allowed);
+    }
     store::write(place, NAME, &text, |old| parse(old).1)
 }
 
@@ -206,6 +227,7 @@ mod tests {
                 folders: vec!["Music".into(), r"D:\it's".into()],
                 allowed: false,
             }],
+            servers: vec![ServerAnswer { skin: r"E:\it's".into(), server: r"\\nas".into(), allowed: true }],
         };
         write(&place, &all).unwrap();
         assert_eq!(answers(&place), Ok(all));
@@ -225,6 +247,7 @@ mod tests {
             "[[change]]\nskin='a'\nallowed=true",
             "[[change]]\nskin='a'\nfolder='b'\nallowed='yes'",
             "[[clipboard]]\nskin='a'",
+            "[[computer]]\nskin='a'\nallowed=true",
             "[[search]]\nskin='a'\nallowed=true",
             "[[search]]\nskin='a'\nfolders=[1]\nallowed=true",
         ] {

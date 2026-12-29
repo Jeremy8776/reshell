@@ -60,8 +60,10 @@ const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "
 
 /// `busy`: it is still looking in the folders inside. `whole`: nothing that fits was left out. `deep`: these are from the folders
 /// inside as well. The panel knows the last ones.
-const FOLDER_VALUES: [&str; 11] =
-    ["here", "depth", "count", "more", "busy", "whole", "deep", STEPS[0], STEPS[1], CHOSEN[0], CHOSEN[1]];
+const FOLDER_VALUES: [&str; 12] = [
+    "here", "depth", "count", "more", "busy", "whole", "deep", STEPS[0], STEPS[1], STEPS[2], CHOSEN[0],
+    CHOSEN[1],
+];
 /// `short`: the name without its ending. `online`: what is in it is not on this computer.
 /// `folder`: the way to it from the folder that is shown, when it is further down. `group`: what it stands together with, and
 /// `group_count` how many those are.
@@ -82,6 +84,8 @@ const FILE_FIELDS: [&str; 11] = [
 const COMPUTER_VALUES: [&str; 1] = ["path"];
 /// And of its disks: the bytes that are free, and how full it is, from 0 to 1.
 const DISK_FIELDS: [&str; 2] = ["free", "used"];
+/// And of what is in the Recycle Bin: the folder that it was in. Its `changed` is when it was deleted.
+const BIN_FIELD: &str = "from";
 const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
 const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
 /// Buttons of one question.
@@ -106,6 +110,10 @@ pub const FOLDERS: [&str; 7] = ["Desktop", "Documents", "Downloads", "Pictures",
 pub const RECENT: &str = "Recent";
 /// The folder that has all disks of this computer in it.
 pub const COMPUTER: &str = "Computer";
+/// The one with everything that is in the Recycle Bin.
+pub const RECYCLE_BIN: &str = "Recycle Bin";
+/// Under `[permissions]`, beside [`COMPUTER`]: also the folders of other computers.
+pub const NETWORK: &str = "Network";
 
 /// One `[data.name]`.
 #[derive(Clone, Debug, PartialEq)]
@@ -127,7 +135,7 @@ pub enum Origin {
     Media,
     /// The names in a folder.
     Folder {
-        /// One of [`FOLDERS`], a full path or [`COMPUTER`]. The person allows exactly this.
+        /// One of [`FOLDERS`], a full path, [`COMPUTER`] or [`RECYCLE_BIN`]. The person allows exactly this.
         folder: String,
         /// Files with these endings only, in small letters. Empty: all.
         only: Vec<String>,
@@ -203,7 +211,10 @@ impl Origin {
         match self {
             Origin::Media => MEDIA_FIELDS.to_vec(),
             Origin::Folder { folder, .. } if folder == COMPUTER => {
-                FILE_FIELDS.into_iter().chain(DISK_FIELDS).collect()
+                FILE_FIELDS.into_iter().chain(DISK_FIELDS).chain([BIN_FIELD]).collect()
+            }
+            Origin::Folder { folder, .. } if folder == RECYCLE_BIN => {
+                FILE_FIELDS.into_iter().chain([BIN_FIELD]).collect()
             }
             Origin::Folder { .. } => FILE_FIELDS.to_vec(),
             Origin::Notices => NOTICE_FIELDS.to_vec(),

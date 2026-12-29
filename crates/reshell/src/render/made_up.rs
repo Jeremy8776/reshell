@@ -1,7 +1,7 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
 //! person listens to, keeps, copies or is told never gets into one.
 use reshell_items::Day;
-use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, Record, SortBy, Val, crumbs};
+use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs};
 use reshell_sources::NewKind;
 
 /// The pictures from the web. This and the number of the letter that stands for one.
@@ -336,6 +336,7 @@ pub fn answer(from: &Origin) -> Answer {
             way = crumbs(first, place);
             values.insert("back".into(), Val::Flag(true));
             values.insert("forward".into(), Val::Flag(false));
+            values.insert("going".into(), Val::Flag(false));
             values.insert("depth".into(), Val::Num(place.len() as f64));
             values.extend(["more", "chosen"].map(|n| (n.to_string(), Val::Num(0.0))));
             values.insert("chosen_size".into(), Val::Nothing);
@@ -350,6 +351,10 @@ pub fn answer(from: &Origin) -> Answer {
                 ("group_count", Val::Num(list.len() as f64)),
             ];
             list.iter_mut().for_each(|r| r.extend(group.clone().map(|(n, v)| (n.to_string(), v))));
+            if folder == RECYCLE_BIN {
+                let from = Val::Text(r"C:\Users\You\Documents".into());
+                list.iter_mut().for_each(|r| _ = r.insert("from".into(), from.clone()));
+            }
         }
         Origin::Items(i) => (values, list) = items(i),
         Origin::Search { .. } => {
@@ -390,7 +395,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

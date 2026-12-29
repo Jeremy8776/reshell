@@ -196,7 +196,8 @@ The skin also needs your permission to see the names of all files and folders.
 
 - A folder that opens while the window is there gets a new [tab](#tabs-and-more-windows) in it. With several windows, in the one that you used last.
 - Home and This PC open as "Computer".
-- What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file and other computers.
+- The Recycle Bin and the folders of a computer that you have allowed open here as well, if the skin has the [permission for them](#other-computers).
+- What stays with Explorer: the Control Panel, a phone, a ZIP file, the list of computers under "Network", and any computer that you have not allowed yet.
 - "Show in Explorer" of another program opens the folder here, with the file chosen. `"reveal item"` in this window itself still goes to Explorer.
 - With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
 - With several such skins, the one that was switched on first opens the folders.
@@ -727,9 +728,10 @@ An action is one of these. A list of them is done one after the other.
 | `"undo remove"` | Puts back the one that was removed last. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
 | `"link item"` | Makes a shortcut to the file or folder, beside it. |
-| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the seven below [change files](#changing-files). |
+| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the eight below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
 | `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
+| `"restore item"` | Puts this list entry of the [Recycle Bin](#the-recycle-bin) back to where it was. |
 | `"paste desk"` | Brings the files on the clipboard into the folder that the [source](#files-from--folder) `desk` shows here. |
 | `"new_folder desk"` | Makes a new folder there. |
 | `"new_file desk txt"`, `"new_file desk item"` | Makes a new file there with this ending, or of the kind of this entry of a list of [new files](#new-files). |
@@ -741,9 +743,10 @@ An action is one of these. A list of them is done one after the other.
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"back desk"`, `"forward desk"` | To the folder that this panel showed before, and forward again. See [the whole computer](#the-whole-computer). |
 | `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. In a list of your own it goes to the `path` of the entry. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
-| `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
+| `"go files Downloads"` | To one of Windows' own folders, to "Computer" or to the ["Recycle Bin"](#the-recycle-bin). Only for a source with `folder = "Computer"`. |
 | `"go files around"` | To the folder that this file was [found in](#finding-files-in-the-folders-inside). |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
+| `"explorer files"` | Opens the folder that is shown in Windows' own Explorer. Only for a source with `folder = "Computer"`, and only by a click or a key. |
 | `"tab files new item"` | The folder of this list entry in a new tab. There is more, see [tabs](#tabs-and-more-windows). Only by a click or a key, as the next one. |
 | `"another window"` | The panel `window` once more, in a [window of its own](#tabs-and-more-windows). |
 | `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history, or puts this question away without an answer. Only in `on.click` and `on.right_click`. |
@@ -1003,7 +1006,7 @@ text = "{item.name}"
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent" for [what was opened lately](#places-of-your-own), or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
+| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent" for [what was opened lately](#places-of-your-own), or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it, and "Recycle Bin" [what was deleted](#the-recycle-bin). Write the same in `folders` under `permissions`. | required |
 | `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
 | `hidden` | true shows what Windows hides as well. Or a value of your own, such as "my.hidden", that says so. | false |
@@ -1023,6 +1026,7 @@ text = "{item.name}"
 | `item.size` | Bytes. Show it as `{item.size:size}`. A folder has none |
 | `item.changed` | When, for codes such as `{item.changed:dd/MM HH:mm}` |
 | `item.folder` | Where a file that was found in a folder inside lies, such as "2026\Rome". Empty for one that is right here |
+| `item.from` | The folder that something in the [Recycle Bin](#the-recycle-bin) was in. Only in "Computer" and "Recycle Bin" |
 | `item.group`, `item.group_count` | The name of its group, and how many are in that |
 | `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
@@ -1188,8 +1192,59 @@ on.click = "enter item"
   meter wants it.
 - What is typed can be a path, `%TEMP%` and the like, or the name of one of Windows' own folders. For a file it is the folder where the file is. When
   there is no such folder, Reshell says so.
-- Folders on other computers in the network are not part of it. Neither is a drive with nothing in it. A disk that comes or goes shows after 5 seconds at most.
+- A drive with nothing in it is left out. A disk that comes or goes shows after 5 seconds at most.
+- `data.files.going` holds while Reshell looks for a folder that was named or typed. Another computer can take long to answer.
+- For other computers and the Recycle Bin the skin needs [more than this permission](#other-computers).
 - No [search](#files-by-a-part-of-their-name-from--search) looks through all of "Computer".
+
+#### Other computers
+
+```toml
+[permissions]
+folders = ["Computer", "Network"]
+change = ["Computer", "Network"]
+```
+
+- With `"Network"` beside `"Computer"`, what is typed can be a path such as `\\nas\Photos`, and `\\nas` alone has all folders that this computer shares.
+- **Reshell asks you once for each computer**, before anything is asked there. Windows signs in there with your account, and that computer sees which folders are
+  opened. So no skin can go to a computer that you have not named and allowed. You can take that back in the control panel.
+- Disks that are such a folder, with a letter that you have given them in Explorer, stand among the others. They have no `item.size` and no `item.free`.
+- Changing files there is a question of its own, `change = ["Network"]`. Most of these folders have no Recycle Bin. Then Reshell deletes nothing and says so.
+- A computer that is slow or switched off holds up nothing else: the window goes on, and `data.files.going` or `data.files.waiting` holds meanwhile.
+- Files there have the icon of their kind and no thumbnail. A list is read again every 10 seconds, because other computers do not always say when something changes.
+- Reshell does not ask for a name and a password. When a computer wants one, open it in Explorer once: `"explorer files"` is the way there.
+- Reshell does not look for the computers around you. Explorer has them under "Network".
+
+#### The Recycle Bin
+
+```toml
+[permissions]
+folders = ["Recycle Bin"]
+change = ["Recycle Bin"]
+
+[data.bin]
+from = "folder"
+folder = "Recycle Bin"
+sort = "changed"
+
+[panel.bin]
+content = ["all"]
+
+[part.all]
+type = "list"
+of = "data.bin"
+each = "one"
+
+[part.one]
+text = "{item.name}, was in {item.from}"
+on.right_click = "restore item"
+```
+
+- It has what you have deleted on all disks of this computer. `item.changed` is when it was deleted, and `item.from` the folder that it was in.
+- With `folder = "Computer"` and both names in `folders`, `"go files Recycle Bin"` shows the same in a file window. Putting back then needs `change = ["Computer"]`.
+- `"restore item"` puts it back, with all that are chosen. A folder that is gone is made again, and when the name is taken it gets another one. "Undo" takes it back.
+- Nothing in it can be opened, copied or changed before it is back. A preview shows what is in a file.
+- Reshell does not empty it and deletes nothing in it. `"explorer files"` opens it in Windows' own Explorer, which can.
 
 #### A tree of folders
 

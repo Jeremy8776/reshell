@@ -190,7 +190,7 @@ impl App {
         let skin = self.desk.live.skin();
         let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
         let may = |f: &String| (f.clone(), said(Wish::Change(f.clone())));
-        let changes: Vec<_> = skin.change.iter().map(may).collect();
+        let changes: Vec<_> = skin.change.iter().map(may).chain(self.desk.permits.servers()).collect();
         let themes = theme::list(&self.places, self.themes.chosen.as_deref());
         let facts = Facts {
             skins: &skins,
@@ -460,6 +460,7 @@ impl App {
                 let wish = match &id[..] {
                     facts::SEARCH => Wish::Search(self.desk.live.skin().search.clone()),
                     facts::CLIPS => Wish::Clips,
+                    server if server.starts_with(r"\\") => Wish::Server(id),
                     _ => Wish::Change(id),
                 };
                 return Ok(self.answer_here(wish, order == "allow_change"));

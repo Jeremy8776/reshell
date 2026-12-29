@@ -193,9 +193,10 @@ impl Desk {
                 });
                 places = places_of(open.iter().filter_map(asks).chain(trees));
             }
+            let far = self.goes_far();
             let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
-            Some(Shows { feed, position: s.position, places, sought, span, view })
+            Some(Shows { feed, position: s.position, places, sought, span, view, far })
         };
         skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
@@ -224,7 +225,11 @@ impl Desk {
                 self.changed |= self.session.hear(&feed.name, &Rc::new(a)) && shown.is_some();
                 continue;
             }
-            let unseen = || Shows { view: self.session.view_of(&feed.from), ..Default::default() };
+            let unseen = || Shows {
+                view: self.session.view_of(&feed.from),
+                far: self.goes_far(),
+                ..Default::default()
+            };
             let now = shown.cloned().unwrap_or_else(unseen);
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
@@ -420,7 +425,7 @@ impl App {
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                let now = Shows { view: d.session.view_of(&f.from), ..Default::default() };
+                let now = Shows { view: d.session.view_of(&f.from), far: d.goes_far(), ..Default::default() };
                 if about(f, &l.inside, &now, &d.filled.pages) == Some(About::Folder(l.clone())) {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;

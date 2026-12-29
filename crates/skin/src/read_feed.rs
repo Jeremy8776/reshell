@@ -100,6 +100,7 @@ fn one(s: &Section) -> Option<Origin> {
                     "a search needs the text that has the letters, such as find = \"my.search\"",
                 );
             }
+            no_bin(s, "folders");
             Origin::Search { folders, find: crate::read_manner::find(s)? }
         }
         From::Counter => {
@@ -138,14 +139,36 @@ fn endings(s: &Section) -> Vec<String> {
 
 /// The folders in this list: what the skin wants to be allowed, or where a source looks.
 pub fn folders(s: &Section, list: &'static str) -> Vec<String> {
+    folder_names(s, list, known_folder)
+}
+
+fn folder_names(s: &Section, list: &'static str, known: fn(&str) -> Result<(), String>) -> Vec<String> {
     let all = s.texts(list).unwrap_or_default();
     if let Some(f) = all.get(MOST_FEEDS) {
         s.rd.report(f.1, format!("{list} can have at most {MOST_FEEDS} folders"));
     }
     for (f, at) in &all {
-        known_folder(f).unwrap_or_else(|e| s.rd.report(*at, e));
+        known(f).unwrap_or_else(|e| s.rd.report(*at, e));
     }
     all.into_iter().map(|f| f.0.to_string()).collect()
+}
+
+/// The Recycle Bin has no folders to look in, and nothing in it can be opened.
+pub fn no_bin(s: &Section, list: &'static str) {
+    for (_, at) in s.texts(list).unwrap_or_default().iter().filter(|f| f.0 == RECYCLE_BIN) {
+        s.rd.report(*at, "a search cannot look in the Recycle Bin. Use from = \"folder\" with find");
+    }
+}
+
+/// What the skin wants to be allowed to show. Only here other computers can be named: no source begins at them.
+pub fn allowed(s: &Section) -> Vec<String> {
+    let all = s.texts("folders").unwrap_or_default();
+    if let Some((_, at)) =
+        all.iter().find(|f| f.0 == NETWORK).filter(|_| !all.iter().any(|f| f.0 == COMPUTER))
+    {
+        s.rd.report(*at, "\"Network\" only means something together with \"Computer\"");
+    }
+    folder_names(s, "folders", |f| if f == NETWORK { Ok(()) } else { known_folder(f) })
 }
 
 /// Those of them in which it wants to change files. The person is asked for each.
@@ -176,7 +199,7 @@ fn known_folder(f: &str) -> Result<(), String> {
 /// Whether this can be a folder of a source. The person is asked about exactly this text, so it has to say plainly which
 /// one is meant, and nothing in it may be hidden from sight.
 pub(crate) fn folder_name(f: &str) -> Result<(), String> {
-    if f == COMPUTER || FOLDERS.contains(&f) {
+    if [COMPUTER, RECYCLE_BIN].contains(&f) || FOLDERS.contains(&f) {
         return Ok(());
     }
     let odd =
@@ -184,10 +207,10 @@ pub(crate) fn folder_name(f: &str) -> Result<(), String> {
     let rest = match f.as_bytes() {
         [d, b':', b'\\', ..] if d.is_ascii_alphabetic() => &f[3..],
         _ => {
-            let hint = did_you_mean(f, FOLDERS.into_iter().chain([COMPUTER]));
+            let hint = did_you_mean(f, FOLDERS.into_iter().chain([COMPUTER, RECYCLE_BIN]));
             let how = r"or a full path on this computer in 'single quotes', such as 'D:\Photos'";
             return Err(format!(
-                "\"{f}\" is not a folder. Use {}, {COMPUTER}, {how}{hint}",
+                "\"{f}\" is not a folder. Use {}, {COMPUTER}, {RECYCLE_BIN}, {how}{hint}",
                 FOLDERS.join(", ")
             ));
         }

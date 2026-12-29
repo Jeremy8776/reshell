@@ -73,6 +73,7 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
             group: now.view.group.map(|g| (sort(g.0), g.1)),
             // The first one can be shown anywhere else as well.
             loose: now.view.tree && !inside.is_empty(),
+            far: now.far,
         }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
             path: path.clone(),
@@ -150,6 +151,8 @@ pub struct Shows {
     pub span: Option<Span>,
     /// How a folder is shown.
     pub view: FolderView,
+    /// The skin may go to other computers.
+    pub far: bool,
 }
 
 /// Where the panels that ask for one source are in it, each place once. `true`: it is on the screen there. `false`: only the

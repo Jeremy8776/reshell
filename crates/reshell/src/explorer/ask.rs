@@ -1,5 +1,6 @@
 //! Asks Explorer which folder is in one of its windows, with the interfaces that Microsoft documents for that (`IShellWindows`).
 //! Explorer answers from another process and may be busy, so nobody who must not wait calls this.
+use reshell_sources::RECYCLE_BIN;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, IServiceProvider};
 use windows::Win32::System::Ole::READYSTATE_COMPLETE;
 use windows::Win32::System::Variant::VARIANT;
@@ -12,6 +13,8 @@ const MOST: u32 = 50;
 /// The names of Home and of This PC, which are no folders on a disk.
 const START: [&str; 2] =
     ["::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}", "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"];
+
+const BIN: &str = "::{645FF040-5081-101B-9F08-00AA002F954E}";
 
 #[derive(Debug, PartialEq)]
 pub enum Answer {
@@ -92,6 +95,9 @@ fn judge(name: &str, chosen: Vec<String>) -> Answer {
         // A disk that a program shows there. It has no name that our list knows.
         return if chosen.is_empty() { Answer::Folder(vec![], chosen) } else { Answer::Other };
     }
+    if BIN.eq_ignore_ascii_case(name) && chosen.is_empty() {
+        return Answer::Folder(vec![RECYCLE_BIN.into()], chosen);
+    }
     // A ZIP file is a folder for Explorer, but not for us.
     if !std::path::Path::new(name).is_dir() {
         return Answer::Other;
@@ -112,10 +118,10 @@ mod tests {
             assert_eq!(judge(start, vec![]), Answer::Folder(vec![], vec![]));
         }
         let file = format!(r"{here}\Cargo.toml");
-        let bin = "::{645FF040-5081-101B-9F08-00AA002F954E}";
+        assert_eq!(judge(BIN, vec![]), Answer::Folder(vec![RECYCLE_BIN.into()], vec![]));
         let phone =
             r"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\\\?\usb#vid_1#{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
-        for other in [&file, bin, phone, r"\\localhost\C$", "search-ms:query=a", ""] {
+        for other in [&file, phone, r"\\?\Volume{a}\", "search-ms:query=a", ""] {
             assert_eq!(judge(other, vec![]), Answer::Other, "{other}");
         }
     }

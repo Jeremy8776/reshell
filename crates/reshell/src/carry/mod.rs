@@ -10,12 +10,14 @@ pub mod out;
 pub mod pad;
 
 use crate::app::App;
-use crate::changes::named;
+use crate::changes::{change_in, named};
+use crate::going::answers_soon;
 use crate::hand::Hold;
 use crate::menu;
 use crate::permit::Wish;
 use reshell_files::{Fit, Keys, Order, Place, Problem, Way};
 use reshell_skin::{Landing, Origin};
+use reshell_sources::is_bin;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
@@ -68,7 +70,8 @@ impl App {
             self.known_cargo = None;
             if let Some((_, folder, way)) = found {
                 let (files, moves) = (c.files.clone(), way == Way::Move);
-                let (root, order) = (folder.root.clone(), Order::Bring { at: folder, files, moves });
+                let (root, order) =
+                    (change_in(&folder.root, &folder.inside), Order::Bring { at: folder, files, moves });
                 if self.may_change(&root) {
                     self.desk.carry_out(root, order);
                 } else {
@@ -105,11 +108,17 @@ impl App {
         let to = self.desk.session.landing(self.desk.live.skin(), key)?;
         let Origin::Folder { folder, .. } = &self.desk.live.skin().feed(&to.feed)?.from else { return None };
         let at = Place { root: folder.clone(), inside: to.place.clone() };
+        // Things come into the Recycle Bin with Delete.
+        if is_bin(&at.root, &at.inside) {
+            return None;
+        }
         let same = |n: &Known| Arc::ptr_eq(&n.cargo, c) && n.desk == self.desk.number && n.at == at;
         if !self.known_cargo.as_ref().is_some_and(same) {
             // After a No the sign at the mouse says so from the start.
-            let refused = self.desk.permits.said(&Wish::Change(folder.clone())) == Ok(Some(false));
-            let fit = if refused { None } else { Fit::of(&c.files, &at) };
+            let own = Wish::Change(change_in(folder, &at.inside));
+            let refused = self.desk.permits.said(&own) == Ok(Some(false));
+            let there = || answers_soon(&at.root, &at.inside, c.files.first().map(PathBuf::as_path));
+            let fit = if refused || !there() { None } else { Fit::of(&c.files, &at) };
             self.known_cargo = Some(Known { cargo: c.clone(), desk: self.desk.number, at: at.clone(), fit });
         }
         let way = self.known_cargo.as_ref()?.fit?.way(k, c.copy, c.moves)?;
@@ -134,11 +143,13 @@ impl App {
         let skin = self.desk.live.skin();
         let Some(l) = self.desk.session.lift(skin, key) else { return };
         let Some(Origin::Folder { folder, .. }) = skin.feed(&l.feed).map(|f| &f.from) else { return };
-        let (folder, changes) = (folder.clone(), skin.changes(&l.feed));
-        if !self.allowed() {
+        let (root, changes) = (folder.clone(), skin.changes(&l.feed));
+        let folder = change_in(&root, &l.place);
+        if !self.allowed() || is_bin(&root, &l.place) || !answers_soon(&root, &l.place, None) {
             return;
         }
         let moves = changes
+            && self.desk.live.skin().change.contains(&folder)
             && match self.desk.permits.said(&Wish::Change(folder.clone())) {
                 Ok(Some(a)) => a,
                 // The next pull is the first that counts.
@@ -148,7 +159,7 @@ impl App {
                 }
             };
         let what: Vec<_> = l.files.into_iter().map(named).collect();
-        match reshell_files::load(&Place { root: folder, inside: l.place }, &what) {
+        match reshell_files::load(&Place { root, inside: l.place }, &what) {
             Ok(data) => self.lifting = Some(out::Load { data, moves }),
             // The panel shows by itself that it is gone.
             Err(Problem::Vanished(_)) => {}

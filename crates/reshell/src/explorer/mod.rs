@@ -156,6 +156,13 @@ impl App {
             return Ok(());
         }
         let Some(seat) = self.folder_window() else { return Ok(()) };
+        // Nobody is asked for a leave because a window has opened. Explorer shows it, as ever.
+        if self.desk_at(seat).is_none_or(|d| d.may_go(&way).is_err()) {
+            if let Some(w) = &self.folders.watch {
+                w.held.give_back(window);
+            }
+            return Ok(());
+        }
         self.at(seat, |a| {
             let skin = a.desk.live.skin();
             let Some((p, feed)) = panel(skin) else { return Ok(()) };

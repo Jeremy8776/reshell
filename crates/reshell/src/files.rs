@@ -10,7 +10,7 @@ use crate::file_icons::{Whose, dressed};
 use crate::permit::Wish;
 use crate::use_file;
 use reshell_skin::{FileUse, Origin, Record, Val, within};
-use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, path_of, written};
+use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, is_bin, is_far, path_of, written};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeSet, HashSet};
 use std::hash::{BuildHasher, Hash, RandomState};
@@ -116,10 +116,25 @@ impl Files {
         }
     }
 
+    /// The same for something on another computer. Nothing is asked there for its picture, because that could take long and hold
+    /// up the others.
+    fn far_card(&self, root: &str, inside: &[String], i: &Item) -> Card {
+        let whose = if i.kind == Kind::Folder { Whose::Folder } else { Whose::Ending(i.ending.clone()) };
+        let plain = Item { online: true, ..i.clone() };
+        Card { picture: self.number(&whose), whose, ..self.card(root, inside, &plain) }
+    }
+
     pub fn seen(&self, l: &Look, got: Listing) -> Seen {
+        let (far, bin) = (l.is_far(), is_bin(&l.root, &l.inside));
         let one = |i: &Item| {
             let inside = [&l.inside[..], &i.below].concat();
-            Card { below: i.below.clone(), ..self.card(&l.root, &inside, i) }
+            let its = if far || i.disk.is_some() && is_far(std::slice::from_ref(&i.file)) {
+                self.far_card(&l.root, &inside, i)
+            } else {
+                self.card(&l.root, &inside, i)
+            };
+            // Nobody can go into a folder that is in the Recycle Bin.
+            Card { below: i.below.clone(), folder: its.folder && !bin, ..its }
         };
         let cards: Vec<Card> = got.items.iter().map(one).collect();
         let mut list: Vec<Record> = got.items.iter().zip(&cards).map(|(i, c)| record(i, c)).collect();
@@ -172,6 +187,9 @@ pub fn record(i: &Item, c: &Card) -> Record {
         ("hidden".into(), Val::Flag(i.hidden)),
         ("online".into(), Val::Flag(i.online)),
     ]);
+    if let Some(b) = &i.binned {
+        r.insert("from".into(), text(&b.from));
+    }
     if let (Some(d), Some(all)) = (&i.disk, i.size.filter(|n| *n > 0)) {
         r.insert("free".into(), Val::Num(d.free as f64));
         r.insert("used".into(), Val::Num(1.0 - d.free.min(all) as f64 / all as f64));
@@ -217,7 +235,7 @@ impl Desk {
                 self.answered_search(Some(allowed))
             }
             Wish::Clips => self.answered_clips(Some(allowed)),
-            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) => {}
+            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) | Wish::Server(_) => {}
         }
     }
     /// Whether it makes sense to ask about this before the skin does. Not while it waits for something to be filled in.
@@ -227,7 +245,7 @@ impl Desk {
             Wish::Skin(asks) => asks.folders.iter().all(chosen) && self.can_read(),
             Wish::Search(folders) => folders.iter().all(chosen),
             Wish::Change(f) => chosen(f),
-            Wish::Clips => true,
+            Wish::Clips | Wish::Server(_) => true,
         }
     }
     /// Whether the skin may be told what this source says.
@@ -319,6 +337,10 @@ impl App {
         file: String,
         more: Vec<(Vec<String>, String)>,
     ) {
+        if is_bin(&root, &place) && !matches!(how, FileUse::Properties) {
+            self.handover = None;
+            return crate::menu::tell(self.control.0, "This is in the Recycle Bin. Put it back first.");
+        }
         if !how.quiet() {
             self.expect_window();
         }

@@ -7,6 +7,7 @@
 //! - A question ends with whoever asks it. When Reshell ends, the asker gets no answer.
 //! - Without an answer of the person there is none. Nothing here makes one up.
 use crate::ask_wire::Question;
+use crate::person::{number, person};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
@@ -16,8 +17,7 @@ use windows::Win32::Security::Authorization::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Pipes::*;
-use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-use windows::core::{HSTRING, PWSTR, Result};
+use windows::core::{HSTRING, Result};
 
 /// Questions at the same time, from all programs.
 const MOST: u32 = 20;
@@ -78,31 +78,12 @@ fn place(name: &str) -> HSTRING {
     HSTRING::from(format!(r"\\.\pipe\{name}"))
 }
 
-/// The person that this program runs for, as Windows writes it.
-fn person() -> Result<Vec<u8>> {
-    unsafe {
-        let mut token = HANDLE::default();
-        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)?;
-        let token = Pipe(token);
-        let mut size = 0;
-        let _ = GetTokenInformation(token.0, TokenUser, None, 0, &mut size);
-        let mut all = vec![0u8; size as usize];
-        GetTokenInformation(token.0, TokenUser, Some(all.as_mut_ptr() as _), size, &mut size)?;
-        let sid = (all.as_ptr() as *const TOKEN_USER).read_unaligned().User.Sid;
-        Ok(std::slice::from_raw_parts(sid.0 as *const u8, GetLengthSid(sid) as usize).to_vec())
-    }
-}
-
 /// It belongs to this person, and nobody else may touch it.
 struct Ours(PSECURITY_DESCRIPTOR);
 impl Ours {
     fn new() -> Result<Ours> {
-        let sid = person()?;
+        let written = person()?;
         unsafe {
-            let mut text = PWSTR::null();
-            ConvertSidToStringSidW(PSID(sid.as_ptr() as _), &mut text)?;
-            let written = text.to_string().unwrap_or_default();
-            LocalFree(Some(HLOCAL(text.0 as _)));
             let (rule, mut made) =
                 (format!("O:{written}D:P(A;;GA;;;{written})"), PSECURITY_DESCRIPTOR::default());
             ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -242,7 +223,7 @@ fn belongs_to_us(p: &Pipe) -> bool {
         let got =
             GetSecurityInfo(p.0, SE_KERNEL_OBJECT, info, Some(&mut owner), None, None, None, Some(&mut all));
         let ours =
-            got == ERROR_SUCCESS && person().is_ok_and(|s| EqualSid(owner, PSID(s.as_ptr() as _)).is_ok());
+            got == ERROR_SUCCESS && number().is_ok_and(|s| EqualSid(owner, PSID(s.as_ptr() as _)).is_ok());
         LocalFree(Some(HLOCAL(all.0)));
         ours
     }

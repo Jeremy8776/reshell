@@ -16,11 +16,12 @@ remember = ["view", "sort", "hidden", "endings", "group", "deep", "pane", "pins"
 
 # Reshell asks you once. This is more than for one folder: the skin sees the names of all your files and folders and where they
 # are. It never sees what is in a file, and has no way to send anything anywhere. "Recent" is what you opened lately, in any program.
-# Take it out here, and [data.recent] below, if you do not want that.
+# Take it out here, and [data.recent] below, if you do not want that. "Network" is for the folders of other computers: type
+# \\name in the address bar. Each computer is one more question. "Recycle Bin" shows what is in there, and puts it back.
 # "change" is a question of its own, when you first click something that changes files. Nothing is ever deleted for good.
 [permissions]
-folders = ["Computer", "Recent"]
-change = ["Computer"]
+folders = ["Computer", "Recent", "Network", "Recycle Bin"]
+change = ["Computer", "Network"]
 
 [my]
 sort = "name"                               # "kind", "changed" or "size", and "-name" for the other way round
@@ -508,7 +509,7 @@ align = "top"
 scroll = true
 bar = "none"
 border = "none"
-content = ["computer", "desktop", "downloads", "documents", "pictures", "music", "videos", "pins", "disks_head", "disks"]
+content = ["computer", "desktop", "downloads", "documents", "pictures", "music", "videos", "pins", "disks_head", "disks", "trash"]
 
 [part.computer]
 type = "row"
@@ -738,6 +739,7 @@ on.click = "go files item"
 on.middle_click = "tab files behind item"
 on.right_click = "open menu"
 when."item.kind == 'disk'" = { content = ["turn", "branch_sign", "disk"], label = "{item.name}, {item.free:size} free" }
+when."item.kind == 'disk' and not item.size" = { content = ["turn", "branch_sign", "branch_name"], label = "{item.name}" }    # on another computer
 when.hover = { background = "raised" }
 when.pressed = { background = "lit" }
 when.focus = { border = "quiet" }
@@ -793,6 +795,34 @@ height = 4
 radius = 2
 background = "lit"
 fill = "accent"
+
+[part.trash]                                # what is in the Recycle Bin
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Recycle Bin"
+content = ["trash_sign", "trash_name"]
+on.click = "go files Recycle Bin"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.path == 'Recycle Bin'" = { background = "lit" }
+
+[part.trash_sign]
+type = "icon"
+symbol = "E74D"
+size = 15
+color = "accent"
+
+[part.trash_name]
+text = "Recycle Bin"
+width = "fill"
+text_align = "left"
 
 [part.pins]                                 # folders that you have pinned, with "Pin to the side" in the menu of a folder
 type = "list"
@@ -924,6 +954,9 @@ width = "fill"
 text_align = "left"
 color = "quiet"
 when."item.kind == 'disk'" = { text = "{item.free:size} free" }
+when."item.kind == 'disk' and not item.size" = { text = "On another computer" }
+when."not item.changed and item.kind != 'disk'" = { text = "" }
+when."item.from" = { text = "Deleted: {item.changed:dd/MM/yyyy HH:mm}" }
 
 [part.about_folder]
 text = ""
@@ -932,6 +965,7 @@ text_align = "left"
 color = "quiet"
 wrap = true
 when."item.folder" = { text = "In: {item.folder}" }
+when."item.from" = { text = "Was in: {item.from}" }
 
 [part.look_chosen]
 type = "list"
@@ -1104,6 +1138,9 @@ when.hover = { color = "ink" }
 when.focus = { border = "quiet" }
 when."my.sort == 'changed'" = { text = "Changed ↓", color = "ink" }
 when."my.sort == '-changed'" = { text = "Changed ↑", color = "ink" }
+when."data.files.path == 'Recycle Bin'" = { text = "Deleted" }
+when."data.files.path == 'Recycle Bin' and my.sort == 'changed'" = { text = "Deleted ↓" }
+when."data.files.path == 'Recycle Bin' and my.sort == '-changed'" = { text = "Deleted ↑" }
 
 [part.head_kind]
 text = "Type"
@@ -1196,7 +1233,9 @@ when.chosen = { background = "lit", border = "accent" }
 when.focus = { border = "ink" }
 when.receiving = { background = "lit", border = "ink" }
 when."item.hidden" = { opacity = 0.5 }
-when."item.folder" = { label = "{item.name}, in {item.folder}", content = ["line_icon", "line_name", "line_where", "line_changed", "line_kind", "line_size"] }
+when."item.folder or item.from" = { content = ["line_icon", "line_name", "line_where", "line_changed", "line_kind", "line_size"] }
+when."item.folder" = { label = "{item.name}, in {item.folder}" }
+when."item.from" = { label = "{item.name}, was in {item.from}" }
 when."my.view == 'List'" = { width = 230, content = ["line_icon", "line_name"] }
 when."my.view == 'Tiles'" = { width = 250, height = 64, content = ["line_picture", "line_words"] }
 when."my.view == 'Content'" = { height = 56, content = ["line_picture", "line_words", "line_changed"] }
@@ -1230,7 +1269,9 @@ wrap = false
 when."item.kind == 'folder'" = { text = "folder" }
 when."item.kind == 'link'" = { text = "link" }
 when."item.kind == 'disk'" = { text = "{item.free:size} free of {item.size:size}" }
+when."item.kind == 'disk' and not item.size" = { text = "on another computer" }
 when."item.folder" = { text = "in {item.folder}" }
+when."item.from" = { text = "was in {item.from}" }
 
 [part.line_name]
 text = "{item.name}"
@@ -1239,8 +1280,9 @@ text_align = "left"
 wrap = false
 when."not my.endings" = { text = "{item.short}" }
 
-[part.line_where]                           # only for what was found in a folder further down
+[part.line_where]                           # only for what was found in a folder further down, or is in the Recycle Bin
 text = "{item.folder}"
+when."item.from" = { text = "{item.from}" }
 width = "fill"
 text_size = 12
 text_align = "left"
@@ -1255,6 +1297,8 @@ text_align = "left"
 color = "quiet"
 wrap = false
 when."item.kind == 'disk'" = { text = "{item.free:size} free" }
+when."item.kind == 'disk' and not item.size" = { text = "" }
+when."not item.changed and item.kind != 'disk'" = { text = "" }
 
 [part.line_kind]
 text = "{item.ending}"
@@ -1283,7 +1327,8 @@ padding = 24
 color = "quiet"
 when."my.find != '' or my.filter != ''" = { text = "Nothing fits" }
 when."data.files.busy" = { text = "Looking in the folders inside" }
-when."data.files.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.files.path == 'Recycle Bin'" = { text = "The Recycle Bin is empty" }
+when."data.files.waiting" = { text = "Waiting for your permission, or for a slow computer. You can change your answer in Reshell's control panel." }
 
 # What was opened lately, below the disks on the first page
 
@@ -1364,6 +1409,7 @@ when."data.files.deep and not data.files.whole" = { text = "{data.files.count} f
 when."data.files.busy" = { text = "{data.files.count} found, still looking" }
 when."data.files.chosen > 0" = { text = "{data.files.count} entries, {data.files.chosen} chosen, {data.files.chosen_size:size}" }
 when."data.files.chosen > 0 and not data.files.chosen_size" = { text = "{data.files.count} entries, {data.files.chosen} chosen" }
+when."data.files.going" = { text = "Looking for that folder" }                 # another computer can take long
 
 [part.undo]
 type = "stack"
@@ -1399,7 +1445,7 @@ label = "New"
 content = ["new_sign"]
 on.click = "toggle new"
 opacity = 0.35
-when."data.files.depth > 0" = { opacity = 1 }
+when."data.files.depth > 0 and data.files.path != 'Recycle Bin'" = { opacity = 1 }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
@@ -1421,7 +1467,7 @@ label = "Paste"
 content = ["paste_sign"]
 on.click = "paste files"
 opacity = 0.35
-when."data.files.depth > 0" = { opacity = 1 }
+when."data.files.depth > 0 and data.files.path != 'Recycle Bin'" = { opacity = 1 }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
@@ -1448,7 +1494,7 @@ label = "View"
 keys = true
 move = "calm"
 script = "explorer.luau"
-content = ["view_list", "views_line", "show_details", "show_preview", "views_line_2", "show_deep", "show_hidden", "show_endings"]
+content = ["view_list", "views_line", "show_details", "show_preview", "views_line_2", "show_deep", "show_hidden", "show_endings", "views_line_3", "in_windows"]
 on.click_outside = "close views"
 when.closed = { opacity = 0, scale = 0.95 }
 
@@ -1635,6 +1681,25 @@ when."my.endings" = { opacity = 1 }
 text = "Endings, as in .png"
 width = "fill"
 text_align = "left"
+
+[part.views_line_3]
+type = "shape"
+shape = "box"
+width = "fill"
+height = 1
+background = "line"
+
+[part.in_windows]                           # for what only Windows has: phones, a list of all computers, emptying the Recycle Bin
+text = "Open in Windows Explorer"
+width = "fill"
+padding = [7, 10, 7, 32]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["explorer files", "close views"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
 
 # The order of the files, and what stands together
 
@@ -1961,6 +2026,7 @@ when."item.folder and item.ending == 'zip'" = { content = ["about", "open", "pla
 when."item.kind == 'folder'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "cut", "copy", "as_path", "link", "zip_up", "rename", "bin", "more", "properties"] }
 when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "as_path", "more", "properties"] }
 when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "zip_up", "bin", "more", "properties"] }
+when."item.from" = { content = ["about", "back_out", "look_into", "properties"] }    # it is in the Recycle Bin
 when.closed = { opacity = 0, scale = 0.95 }
 
 [part.about]
@@ -1983,6 +2049,19 @@ text_align = "left"
 move = "calm"
 on.click = ["close menu", "open item"]
 when."item.chosen > 1" = { text = "Open this one" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.back_out]
+text = "Put back"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "restore item"]   # to where it was. Undo puts it into the Recycle Bin again
+when."item.chosen > 1" = { text = "Put all of these back" }
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
@@ -2262,7 +2341,7 @@ when.focus = { background = "raised" }
 [panel.new]
 label = "New"
 content = ["new_head", "new_folder", "offers", "paste", "undo_it"]
-when."data.files.depth == 0" = { content = ["new_nowhere"] }
+when."data.files.depth == 0 or data.files.path == 'Recycle Bin'" = { content = ["new_nowhere"] }
 open = false
 place = "mouse"
 width = 210

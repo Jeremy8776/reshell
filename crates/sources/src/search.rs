@@ -15,9 +15,10 @@
 //! somebody is in, with everything that they have said about how to show it, and gets all that fit in that order.
 use crate::entries::Raw;
 use crate::groups::{Days, Filter};
+use crate::lanes::Lanes;
 use crate::listing::{self, Item, Kind, Listing, Look};
-use crate::{Answer, Tell, Worker};
-use crate::{drives, order};
+use crate::{Answer, Tell};
+use crate::{drives, far, order};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
@@ -52,7 +53,8 @@ pub struct Quest {
 impl Quest {
     /// `None`: this look wants only what is in the folder itself.
     pub fn below(look: &Look) -> Option<Quest> {
-        let deep = look.deep && !look.find.is_empty();
+        // Nothing in the Recycle Bin is gone into.
+        let deep = look.deep && !look.find.is_empty() && !look.is_bin();
         deep.then(|| Quest { roots: vec![], words: look.find.clone(), within: Some(look.clone()) })
     }
     /// Whether both look through the same folders.
@@ -100,7 +102,8 @@ type News = (Quest, Answer<Hits>);
 
 pub struct Searches {
     rank: Rank,
-    worker: Worker<Todo, News>,
+    /// Each other computer has its own thread.
+    lanes: Lanes<Todo, News>,
 }
 
 pub enum Todo {
@@ -110,20 +113,18 @@ pub enum Todo {
 
 impl Searches {
     /// `tell` gets the first answer to each question, and then only what is different.
-    pub fn new(rank: Rank, tell: impl Fn(News) + Send + 'static) -> Searches {
-        Searches { rank, worker: Worker::new("searches", work, Box::new(tell)) }
+    pub fn new(rank: Rank, tell: impl Fn(News) + Send + Sync + 'static) -> Searches {
+        Searches { rank, lanes: Lanes::new("searches", work, tell) }
     }
     /// From now on these, and nothing else.
     pub fn watch(&mut self, all: Vec<Quest>) {
-        if !all.is_empty() || self.worker.started() {
-            self.worker.send(Todo::Find(self.rank, all));
-        }
+        let rank = self.rank;
+        let lane = |q: &Quest| q.within.as_ref().map(Look::lane).unwrap_or_default();
+        self.lanes.share(all, lane, |all| Todo::Find(rank, all));
     }
     /// Files have come or gone. What was found stays until everything has been looked through again.
     pub fn again(&mut self) {
-        if self.worker.started() {
-            self.worker.send(Todo::Again);
-        }
+        self.lanes.each(|| Todo::Again);
     }
 }
 
@@ -152,9 +153,21 @@ impl Start {
     fn all(quest: &Quest) -> Vec<Start> {
         match &quest.within {
             Some(l) if l.is_computer() => {
-                let disks = drives::read().items.into_iter();
+                // Without other computers. Somebody who wants to look there goes there first.
+                let disks = drives::read(false).items.into_iter();
                 disks.filter_map(|d| Start::at(&Look { inside: vec![d.file], ..l.clone() })).collect()
             }
+            Some(l) if l.is_server() => {
+                let mut all = vec![];
+                let _ = far::shares(&l.inside[0], &mut |r| {
+                    if l.hidden || !r.hidden() {
+                        all.push(r.file);
+                    }
+                });
+                let one = |share| Start::at(&Look { inside: vec![l.inside[0].clone(), share], ..l.clone() });
+                all.into_iter().filter_map(one).collect()
+            }
+            Some(l) if l.is_far() && !l.far => vec![],
             Some(l) => Start::at(l).into_iter().collect(),
             None => {
                 let one = |r: &String| Start::at(&Look { root: r.clone(), ..Default::default() });

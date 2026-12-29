@@ -89,6 +89,8 @@ pub enum Effect {
         to: String,
         into: Whither,
     },
+    /// The folder of this source at this place, in Windows' own Explorer.
+    InExplorer(String, Vec<String>),
     /// This panel once more, in a window of its own, with this source at this place.
     Another {
         window: usize,
