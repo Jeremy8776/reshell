@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 33] = [
+const ACTIONS: [&str; 36] = [
     "open",
     "close",
     "toggle",
@@ -54,6 +54,9 @@ const ACTIONS: [&str; 33] = [
     "new_folder",
     "undo",
     "up",
+    "go",
+    "back",
+    "forward",
     "windows",
     "power",
     "media",
@@ -228,14 +231,29 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
         "undo" => return Err("undo is written as \"undo change\"".into()),
         "reveal" | "copy" => return Err(format!("{what} is written as \"{what} item\"")),
         "enter" => return Err("enter is written as \"enter item\"".into()),
-        "up" => {
+        "up" | "back" | "forward" => {
             need("the name of a source with from = \"folder\"")?;
-            Action::Up(with.into())
+            match what {
+                "up" => Action::Up(with.into()),
+                "back" => Action::Back(with.into()),
+                _ => Action::Forward(with.into()),
+            }
+        }
+        "go" => {
+            by_the_person(key, text, true)?;
+            crate::go::read(with)?
         }
         "open" | "close" | "toggle" => {
             need("the name of a panel")?;
             match names.panel(s, (with, at)) {
                 Some(p) => Action::Panel(switch, p),
+                None => return Ok(None),
+            }
+        }
+        "minimise" => {
+            need("the name of a panel with window = true")?;
+            match names.panel(s, (with, at)) {
+                Some(p) => Action::Minimise(p),
                 None => return Ok(None),
             }
         }

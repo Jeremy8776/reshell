@@ -100,7 +100,10 @@ fn wrong(src: &str, what: &str) {
 fn a_folder_is_read_as_it_is_written() {
     let s = parse(SKIN).unwrap_or_else(|e| panic!("{e}"));
     let only = vec!["png".to_string(), "txt".to_string()];
-    assert_eq!(s.feeds[0].from, Origin::Folder { folder: "Desktop".into(), sort: FileSort::Changed, only });
+    assert_eq!(
+        s.feeds[0].from,
+        Origin::Folder { folder: "Desktop".into(), sort: SortBy::Is(FileSort::Changed), only }
+    );
     let line = &s.asks.lines()[0];
     assert!(
         line.contains("names of the files in your folder Desktop") && line.contains("open those"),
@@ -141,7 +144,7 @@ fn mistakes_about_folders_are_explained() {
         (&list("on.hover='enter item'"), "only works in on.click"),
         (&list("on.timer={every=1,do='open item'}"), "only works in on.click"),
         (&list("").replace("item.name", "item.path"), "item.path"),
-        (&list("").replace("item.name", "data.d.path"), "It has here, depth, more"),
+        (&list("").replace("item.name", "data.d.path"), "It has here, depth, count, more"),
     ] {
         wrong(src, what);
     }
@@ -365,6 +368,41 @@ fn several_can_be_chosen_with_ctrl_and_shift() {
     assert!(!pick(&mut d, "a.txt", true, false));
     let own = "[my]\nl = []\n[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='my.l'\neach='t'\nchoose=true\n[part.t]\ntext='x'\n";
     wrong(own, "from = \"folder\"");
+}
+
+#[test]
+fn a_click_chooses_where_it_takes_two_to_open() {
+    let src = SKIN.replace("each = \"file\"\n", "each = \"file\"\nchoose = \"click\"\n").replace(
+        "on.click = \"enter item\"\n",
+        "on.click = \"enter item\"\nwhen.chosen = { opacity = 0.5 }\n",
+    );
+    let mut d = Desk::new(&src);
+    d.session.hear("desk", &answer(&[], &["in/", "a.txt", "b.txt", "c.txt"]));
+    let chosen = |d: &Desk| {
+        let all = ["in/", "a.txt", "b.txt", "c.txt"];
+        all.into_iter().filter(|n| d.node(&key("a", n)).look.opacity < 0.9).collect::<Vec<_>>()
+    };
+    let pick =
+        |d: &mut Desk, n: &str, ctrl, shift| d.session.choose(&d.skin, &(key("a", n) + "/icon"), ctrl, shift);
+    let deep = key("a", "a.txt") + "/icon";
+    assert_eq!(d.session.takes_two(&d.skin, &deep), Some(key("a", "a.txt").as_str()));
+    assert!(pick(&mut d, "a.txt", false, false) && pick(&mut d, "b.txt", false, false));
+    assert_eq!(chosen(&d), ["b.txt"], "that one alone");
+    assert!(pick(&mut d, "in/", false, true));
+    assert_eq!(chosen(&d), ["in/", "a.txt", "b.txt"], "Shift counts from the one that was clicked");
+    assert!(pick(&mut d, "c.txt", true, false));
+    assert_eq!(chosen(&d).len(), 4);
+    d.session.choose_for_menu(&d.skin, &key("a", "a.txt"));
+    assert_eq!(chosen(&d).len(), 4, "the menu of a chosen one is about all of them");
+    assert!(pick(&mut d, "a.txt", false, false));
+    d.session.choose_for_menu(&d.skin, &key("a", "c.txt"));
+    assert_eq!(chosen(&d), ["c.txt"], "and that of another one chooses it");
+    // Beside the entries a click lets go of all.
+    assert!(!d.session.choose(&d.skin, "a@7", false, false) && chosen(&d).is_empty());
+    wrong(
+        &src.replace("choose = \"click\"", "choose = \"twice\""),
+        "choose must be true, false or \"click\"",
+    );
 }
 
 #[test]

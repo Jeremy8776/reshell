@@ -3,7 +3,7 @@
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
-use crate::feed::Origin;
+use crate::feed::{Origin, SortBy};
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
@@ -151,6 +151,7 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     for (p, at) in skin.panels.iter().zip(&seen.panels).filter(|p| p.0.windows_key).skip(1) {
         rd.report(*at, format!("only one panel can have the Windows key, so [panel.{}] cannot", p.name));
     }
+    opens_folders(rd, skin, seen);
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate().filter(|p| p.1.0.alt_tab) {
         let recent = Source::Apps { here: false, recent: true };
         let lists = |i: usize| matches!(&skin.parts[i].kind, Kind::List { of, .. } if *of == recent);
@@ -162,8 +163,17 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
         let free = p.base.place == Some(Place::Free);
-        if p.drag && !free && skin.edge(i).is_none() {
+        if p.drag && !p.window && !free && skin.edge(i).is_none() {
             rd.report(*at, "drag needs place = \"free\" or an edge, such as \"bottom\"");
+        }
+        if p.window && !free {
+            rd.report(*at, "window = true needs place = \"free\", or no place at all");
+        }
+        if p.window && p.layer == Layer::Desktop {
+            rd.report(*at, "window = true needs layer = \"normal\" or \"top\"");
+        }
+        if p.window && p.screens.is_some() {
+            rd.report(*at, "a panel with window = true is there once, so leave out screens");
         }
         if p.throw.is_some() && !free {
             rd.report(*at, "throw needs place = \"free\"");
@@ -188,6 +198,28 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
                 rd.report(*at, format!("[panel.{}] would stand beside itself", p.name));
             }
         }
+    }
+}
+
+/// The one that opens in place of Explorer.
+fn opens_folders(rd: &Reader, skin: &Skin, seen: &Seen) {
+    let mut before = false;
+    for (p, at) in skin.panels.iter().zip(&seen.panels) {
+        let Some(feed) = &p.explorer else { continue };
+        let whole =
+            |f: &crate::Feed| matches!(&f.from, crate::Origin::Folder { folder, .. } if folder == "Computer");
+        if before {
+            rd.report(
+                *at,
+                format!("only one panel can open in place of Explorer, so [panel.{}] cannot", p.name),
+            );
+        } else if !p.window {
+            rd.report(*at, "explorer needs window = true");
+        } else if !skin.feed(feed).is_some_and(whole) {
+            let what = "explorer must be the name of a source with folder = \"Computer\", such as \"files\"";
+            rd.report(*at, format!("{what}, not \"{feed}\""));
+        }
+        before = true;
     }
 }
 
@@ -262,7 +294,10 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         fields.extend(SCREEN_FIELDS.iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     }
     let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
-    let all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();
+    let mut all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();
+    if skin.feeds.iter().any(|f| of(&Source::Data(crate::go::way_name(&f.name)))) {
+        all.extend(crate::go::WAY_FIELDS);
+    }
     fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     if windows(skin) || fields.is_empty() {
         fields.extend(APP_FIELDS);
@@ -278,11 +313,14 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     });
     let own: BTreeSet<&str> = skin.my.keys().map(String::as_str).chain(by_hand).collect();
     for (at, a) in seen.actions.borrow().iter() {
-        if let Action::Empty(n) = a
-            && !own.contains(n.as_str())
-        {
+        let (n, word) = match a {
+            Action::Empty(n) => (n, "to empty"),
+            Action::Go(_, crate::go::To::My(n)) => (n, "to go to"),
+            _ => continue,
+        };
+        if !own.contains(n.as_str()) {
             let hint = did_you_mean(n, own.iter().copied());
-            rd.report(*at, format!("there is no \"my.{n}\" to empty{hint}"));
+            rd.report(*at, format!("there is no \"my.{n}\" {word}{hint}"));
         }
     }
     let lists = skin.parts.iter().filter_map(|p| match &p.kind {
@@ -295,7 +333,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         _ => None,
     });
     let sought = skin.feeds.iter().filter_map(|f| match &f.from {
-        Origin::Search { find, .. } => Some(Name::My(find.clone())),
+        Origin::Search { find: own, .. } | Origin::Folder { sort: SortBy::Own(own), .. } => {
+            Some(Name::My(own.clone()))
+        }
         _ => None,
     });
     for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches).chain(sought) {
@@ -364,6 +404,10 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     rd.report(*at, format!("\"{word} item\" {how}"));
                 }
             }
+            Action::Minimise(p) if !skin.panels[*p].window => {
+                let name = &skin.panels[*p].name;
+                rd.report(*at, format!("\"minimise {name}\" needs window = true in [panel.{name}]"));
+            }
             Action::PressItem(_) if !tray => {
                 rd.report(*at, "\"press item\" only works in a list of \"tray\"");
             }
@@ -376,6 +420,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::CopyItem
             | Action::VisitItem
             | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
+            Action::Go(..) | Action::Back(_) | Action::Forward(_) => crate::go::check(rd, skin, *at, a),
             Action::RenameItem
             | Action::RecycleItem
             | Action::CutItem

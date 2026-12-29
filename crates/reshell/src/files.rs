@@ -9,7 +9,7 @@ use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
 use crate::use_file;
 use reshell_skin::{FileUse, Origin, Record, Val};
-use reshell_sources::{Item, Kind, Listing, Look, Stamp, path_of};
+use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, path_of, written};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeSet, HashSet};
 use std::hash::{BuildHasher, Hash, RandomState};
@@ -32,6 +32,8 @@ pub struct Files {
     pub news: bool,
     /// The file that was opened last.
     opened: Option<(u64, Instant)>,
+    /// The entry of a list that was clicked last, where it takes two clicks to open it.
+    clicked: Option<(String, Instant)>,
 }
 
 /// What Reshell knows about a file, a notification or a copied text and the skin does not.
@@ -66,6 +68,17 @@ impl Files {
         let within = Duration::from_millis(unsafe { GetDoubleClickTime() }.into());
         let last = self.opened.replace((id, now));
         last.is_some_and(|(l, t)| l == id && now.duration_since(t) < within)
+    }
+
+    /// Whether this click on an entry is the second of a double click. A third one begins anew.
+    pub fn twice(&mut self, entry: &str, now: Instant) -> bool {
+        let within = Duration::from_millis(unsafe { GetDoubleClickTime() }.into());
+        let last = self.clicked.take();
+        let second = last.is_some_and(|(l, t)| l == entry && now.duration_since(t) < within);
+        if !second {
+            self.clicked = Some((entry.into(), now));
+        }
+        second
     }
 
     pub fn card(&self, root: &str, inside: &[String], i: &Item) -> Card {
@@ -105,9 +118,14 @@ impl Files {
         let values = [
             ("here".into(), text(called(&l.root, &l.inside))),
             ("depth".into(), Val::Num(l.inside.len() as f64)),
+            ("count".into(), Val::Num(got.items.len() as f64)),
             ("more".into(), Val::Num(got.more as f64)),
         ];
-        (Record::from(values), list, cards)
+        let mut values = Record::from(values);
+        if l.root == COMPUTER {
+            values.insert("path".into(), text(&written(&l.inside)));
+        }
+        (values, list, cards)
     }
 }
 
@@ -118,18 +136,24 @@ fn text(t: &str) -> Val {
 /// What a skin gets to see of a file.
 pub fn record(i: &Item, c: &Card) -> Record {
     let kind = match i.kind {
+        _ if i.disk.is_some() => "disk",
         Kind::Folder => "folder",
         Kind::File => "file",
         Kind::Link => "link",
     };
-    Record::from([
+    let mut r = Record::from([
         ("id".into(), Val::Text(c.id.to_string())),
         ("name".into(), text(i.name())),
         ("kind".into(), text(kind)),
         ("ending".into(), text(&i.ending)),
         ("size".into(), i.size.map_or(Val::Nothing, |n| Val::Num(n as f64))),
         ("changed".into(), text(&i.changed)),
-    ])
+    ]);
+    if let (Some(d), Some(all)) = (&i.disk, i.size.filter(|n| *n > 0)) {
+        r.insert("free".into(), Val::Num(d.free as f64));
+        r.insert("used".into(), Val::Num(1.0 - d.free.min(all) as f64 / all as f64));
+    }
+    r
 }
 
 /// Of a path only the last name. A whole disk is called after its letter.
@@ -312,11 +336,12 @@ mod tests {
             online: false,
             dressed: false,
             stamp: Stamp::new(1, 2),
+            disk: None,
         }
     }
     fn look(inside: &[&str]) -> Look {
         let inside = inside.iter().map(|s| s.to_string()).collect();
-        Look { root: r"D:\My Photos".into(), inside, sort: Sort::Name, only: vec![] }
+        Look { root: r"D:\My Photos".into(), inside, sort: Sort::Name, turned: false, only: vec![] }
     }
 
     #[test]
@@ -415,5 +440,7 @@ mod tests {
         assert!(!f.again(1, now) && f.again(1, now));
         assert!(!f.again(2, now), "another file");
         assert!(!f.again(2, now + Duration::from_secs(6)), "later it is meant");
+        let clicks = ["a", "a", "a", "b", "b"].map(|e| f.twice(e, now));
+        assert_eq!(clicks, [false, true, false, false, true]);
     }
 }

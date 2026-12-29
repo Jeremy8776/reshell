@@ -80,10 +80,12 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 }
 
 fn list(s: &Section, names: &Names) -> Option<Kind> {
-    // `data.song` alone is no value, but it is a list.
+    // `data.song` alone is no value, but it is a list. So is the way to a folder, `data.files.way`.
     let data = |t: &str| {
-        let n = t.strip_prefix("data.").filter(|n| !n.is_empty() && !n.contains('.'))?;
-        Some(Source::Data(n.into()))
+        let n = t.strip_prefix("data.")?;
+        let (n, way) = n.strip_suffix(".way").map_or((n, false), |n| (n, true));
+        let good = !n.is_empty() && !n.contains(['.', '/']);
+        good.then(|| Source::Data(if way { crate::go::way_name(n) } else { n.into() }))
     };
     let of = match s.text("of") {
         Some((t, at)) => match (Source::NAMED.iter().find(|n| n.0 == t), Name::parse(t)) {
@@ -120,9 +122,23 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
         }
     });
     let most = s.number("most", 1.0..=500.0).unwrap_or(200.0) as usize;
-    let [choose, drag, drop] = ["choose", "drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
+    let choose = choosing(s);
+    let [drag, drop] = ["drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
     let flow = s.choice("direction", &FLOWS[..3]);
     Some(Kind::List { of: of?, each: each?, more, none, find, most, choose, drag, drop, flow })
+}
+
+/// true, false or "click".
+fn choosing(s: &Section) -> Choosing {
+    match s.get("choose").map(|v| (v.get_ref(), v.span().start)) {
+        None | Some((DeValue::Boolean(false), _)) => Choosing::No,
+        Some((DeValue::Boolean(true), _)) => Choosing::Keys,
+        Some((DeValue::String(t), _)) if t == "click" => Choosing::Click,
+        Some((_, at)) => {
+            s.rd.report(at, "choose must be true, false or \"click\"");
+            Choosing::No
+        }
+    }
 }
 
 fn missing(s: &Section, key: &str, message: &str) {

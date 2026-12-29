@@ -66,7 +66,7 @@ impl Stage<'_> {
         let mut builder = Builder::new(self.skin, self.session, self.world, panel, area.id);
         let mut root = builder.root();
         let is_open = self.session.is_open(self.skin, panel);
-        let margin = root.open.margin.unwrap_or(8.0);
+        let margin = root.open.margin.unwrap_or(if def.window { 0.0 } else { 8.0 });
         let limit = ((area.size.0 - 2.0 * margin).max(1.0), (area.size.1 - 2.0 * margin).max(1.0));
         let gap = root.open.gap.unwrap_or(10.0);
         let columns = root.open.columns;
@@ -79,7 +79,9 @@ impl Stage<'_> {
             Some(Size::Is(n)) => n.get(&root.scope).map(|n| n.min(most)),
             _ => None,
         };
-        let want = (number(&root.open.width, limit.0), number(&root.open.height, limit.1));
+        let said = (number(&root.open.width, limit.0), number(&root.open.height, limit.1));
+        let sized = self.session.sizes.get(&def.name).filter(|_| def.window);
+        let want = sized.map_or(said, |s| (Some(s.0.min(limit.0)), Some(s.1.min(limit.1))));
         let room = inner((want.0.unwrap_or(limit.0), want.1.unwrap_or(limit.1)), pad);
         let mut layout = Layout { m: self.m, builder: &mut builder, cut: false };
         let frame = Frame { flow: root.flow, gap, columns, room, pad, want, limit };
@@ -109,6 +111,9 @@ impl Stage<'_> {
         let mut at = spot(&place, open_size);
         // All of it is moved by this much: a bar that makes way, or a panel that was dragged.
         let free = place == Place::Free;
+        // An ordinary window begins in the middle, unless its skin says where.
+        let middle = def.window && free && root.open.x.is_none() && root.open.y.is_none();
+        let middle = middle && !self.session.spots.contains_key(&def.name);
         let (rx, ry) = Nodes(self).xy(&def.base, &root.scope);
         let by = match edge {
             Some(e) => {
@@ -118,14 +123,16 @@ impl Stage<'_> {
                 (to.0 - at.0, to.1 - at.1)
             }
             None if free => match self.session.spots.get(&def.name) {
-                // One that is thrown lands wherever it lands.
-                Some(s) if self.session.on_grid && def.drag && def.throw.is_none() => {
+                // One that is thrown lands wherever it lands. An ordinary window is as free as those of other programs, and
+                // on the grid its far edges would jump while a near one is pulled.
+                Some(s) if self.session.on_grid && def.drag && def.throw.is_none() && !def.window => {
                     let one = |at, long, all| grid::snap(at, long, all, grid::STEP);
                     (one(s.0, open_size.0, area.size.0), one(s.1, open_size.1, area.size.1))
                 }
                 Some(s) if self.session.dragged.as_ref() == Some(&root.key) => *s,
                 // The screen may have become smaller since, or its scale higher.
                 Some(s) => place::on_screen(*s, open_size, area.size),
+                None if middle => ((area.size.0 - open_size.0) / 2.0, (area.size.1 - open_size.1) / 2.0),
                 None => (rx, ry),
             },
             None => (0.0, 0.0),
@@ -148,8 +155,8 @@ impl Stage<'_> {
         }
 
         let body_size = grown((
-            number(&root.now.width, limit.0).unwrap_or(open_size.0),
-            number(&root.now.height, limit.1).unwrap_or(open_size.1),
+            number(&root.now.width, limit.0).filter(|_| sized.is_none()).unwrap_or(open_size.0),
+            number(&root.now.height, limit.1).filter(|_| sized.is_none()).unwrap_or(open_size.1),
         ));
         let body_at = if root.now == root.open {
             at
@@ -159,7 +166,7 @@ impl Stage<'_> {
         let nodes = Nodes(self);
         let mut look = nodes.panel_look(&root, body_size);
         join.face.iter().for_each(|f| f.onto(&mut look));
-        if !free {
+        if !free || middle {
             (look.x, look.y) = (look.x + by.0, look.y + by.1);
         } else if self.session.spots.contains_key(&def.name) {
             (look.x, look.y) = by;

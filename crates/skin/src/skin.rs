@@ -55,6 +55,10 @@ pub struct Panel {
     /// A bar that is only there while somebody needs it.
     pub slide_away: bool,
     pub drag: bool,
+    /// An ordinary window: on the taskbar, in Alt+Tab, and with a size that the person changes. See `size.rs`.
+    pub window: bool,
+    /// It opens in place of Explorer, if the person wants that, and this source shows the folder.
+    pub explorer: Option<String>,
     /// It is about the entry of a list that opened it. See `about.rs`.
     pub about: bool,
     /// Takes the keyboard when the person opens it.
@@ -85,6 +89,16 @@ pub struct Part {
     pub on: On,
 }
 
+/// Whether files of a list can be chosen. See `choose.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choosing {
+    No,
+    /// Several, with Ctrl and Shift. A click alone does what the skin says.
+    Keys,
+    /// A click alone chooses as well, and a double click does what the skin says.
+    Click,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
     Text,
@@ -100,8 +114,7 @@ pub enum Kind {
         find: Option<String>,
         /// How many of them.
         most: usize,
-        /// Several can be chosen with Ctrl and Shift. See `choose.rs`.
-        choose: bool,
+        choose: Choosing,
         /// Files can be carried out of it, and into it. See `carry.rs`.
         drag: bool,
         drop: bool,
@@ -282,6 +295,8 @@ pub enum Press {
 pub enum Action {
     /// Open, close or toggle a panel.
     Panel(Switch, usize),
+    /// Down to the taskbar, for a panel with `window = true`.
+    Minimise(usize),
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
     /// Bring the window of the list entry to the front, or minimise it when it is there.
@@ -317,6 +332,10 @@ pub enum Action {
     UndoChange,
     /// Out of the folder that this source shows in the panel.
     Up(String),
+    /// To another folder of this source. See `go.rs` for this one and the next two.
+    Go(String, crate::go::To),
+    Back(String),
+    Forward(String),
     /// Take the notification of the list entry out of Windows' notification centre, or a text out of the clipboard history.
     DismissItem,
     /// And all that this source has.

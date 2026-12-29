@@ -271,3 +271,32 @@ fn a_long_text_stays_in_the_height_that_it_has() {
     assert_eq!(of("height=80"), of(""));
     assert_eq!(of("height=5"), ["ab cd ef gh"], "one line is always there");
 }
+
+#[test]
+fn a_grid_has_as_many_columns_as_fit() {
+    let src = |w: u32| {
+        format!(
+            "[my]\nall=['a','b','c','d','e']\n[panel.p]\nwidth={w}\nheight=300\npadding=0\ncontent=['l']\n[part.l]\ntype='list'\nof='my.all'\n\
+             each='t'\ndirection='grid'\ncolumns='fit'\ngap=10\nwidth='fill'\nheight='fill'\nscroll=true\n[part.t]\ntext='x'\nwidth=90\nheight=40\n"
+        )
+    };
+    let at = |w: u32| {
+        let d = Desk::new(&src(w));
+        let mut all = vec![];
+        d.node("p@7").walk(&mut |n| {
+            if n.key.contains("/t:") {
+                all.push((n.touch.x - d.node("p@7").rect.x, n.touch.y - d.node("p@7").rect.y));
+            }
+        });
+        all
+    };
+    let two = at(200);
+    assert_eq!([two[1], two[2], two[4]].map(|a| a.1), [0.0, 50.0, 100.0], "{two:?}");
+    let four = at(430);
+    assert_eq!([four[3], four[4]].map(|a| a.1), [0.0, 50.0], "{four:?}");
+    // With room for more than there are, they do not spread out.
+    let wide = at(990);
+    assert!(wide[4].1 == 0.0 && wide[1].0 - wide[0].0 < 112.0, "{wide:?}");
+    assert_eq!(at(60).len(), 5, "one column at least");
+    assert!(parse(&src(200).replace("'fit'", "'many'")).is_err());
+}

@@ -13,6 +13,7 @@ use crate::controls::Hub;
 use crate::desk::Desk;
 use crate::desktop::Desktop;
 use crate::events::Event;
+use crate::explorer::Folders;
 use crate::files::{Files, is_file};
 use crate::grid::Grid;
 use crate::handover::Handover;
@@ -145,6 +146,8 @@ pub struct App {
     pub chosen: Option<Combo>,
     pub windows_key: WindowsKey,
     pub alt_tab: AltTab,
+    /// Our own window for folders, in place of Explorer's.
+    pub folders: Folders,
     /// Whether Reshell starts with Windows, as the control panel shows it.
     pub startup: startup::State,
     pub pictures: Pictures,
@@ -224,6 +227,7 @@ impl App {
             chosen: None,
             windows_key: WindowsKey::default(),
             alt_tab: AltTab::default(),
+            folders: Folders::default(),
             startup: startup::State::Off,
             pictures: HashMap::new(),
             themes: Themes::default(),
@@ -244,12 +248,14 @@ impl App {
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         app.shortcut.of_skins = settings.skin_shortcuts;
         app.alt_tab.wanted = settings.alt_tab;
+        app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::of(settings.theme);
         app.begin_wallpaper(settings.theme_wallpaper);
         for file in files {
-            let new = app.new_desk(file, true);
+            let mut new = app.new_desk(file, true);
+            new.quiet = app.folders.wanted;
             app.rest.push(new);
         }
         app.desk = if app.rest.is_empty() {
@@ -328,7 +334,7 @@ impl App {
             })?,
             Event::Menu(window) => self.menu(window)?,
             Event::Icon => self.open_panel()?,
-            Event::Frame(what) => self.framed(what)?,
+            Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.
             Event::Settings => self.timer(SETTINGS, 200),
@@ -353,6 +359,8 @@ impl App {
             Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),
             Event::Changed(went) => self.changed_files(*went)?,
+            Event::Arrived(a) => self.arrived(*a),
+            Event::Folder(n) => self.folder_news(n)?,
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),
             Event::Shortcut(number) => self.shortcut_pressed(number)?,
@@ -432,6 +440,7 @@ impl App {
                 if self.tray.waits() {
                     self.timer(EXPLORER, 1000);
                 }
+                self.renew_folders();
                 self.check_taskbar()?;
             }
             OWN_WAKE => self.aside(App::wake)?,
@@ -443,34 +452,6 @@ impl App {
             },
         }
         Ok(())
-    }
-
-    /// Another window came to the front. Panels that close on a click beside them close, unless it is one of ours.
-    fn other_in_front(&mut self) -> Result<()> {
-        self.focus();
-        if !apps::ours_in_front() {
-            self.at_skins(|a| {
-                a.outside(None, &[]);
-                Ok(())
-            })?;
-        }
-        self.gather();
-        if self.reads.language {
-            self.look_at_language();
-        }
-        Ok(())
-    }
-
-    fn focus(&mut self) {
-        let now = apps::focused();
-        self.news.follow(now);
-        if now != self.active {
-            self.active = now;
-            self.handover_focus();
-            self.attention_given();
-            now.into_iter().for_each(|w| self.window_used(w));
-            self.look_again(|n| n.apps);
-        }
     }
 
     /// Hiding asks first, every time.

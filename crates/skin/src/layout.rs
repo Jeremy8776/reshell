@@ -1,6 +1,6 @@
 //! Sizes and places inside a panel. First every part says how large it wants to be (`measure`), then each
 //! holder shares out what there is (`arrange`).
-use crate::props::{Align, Num, Size};
+use crate::props::{AS_FIT, Align, Num, Size};
 use crate::scene::Measure;
 use crate::skin::{Flow, Kind, Shape};
 use crate::tree::{Builder, Inst};
@@ -146,7 +146,7 @@ impl<'a> Layout<'_, 'a> {
                     cell = (cell.0.max(w), cell.1.max(h));
                 }
                 let n = kids.iter().filter(|k| there(k)).count();
-                let across = columns_for(n, columns);
+                let across = columns_for(n, columns, (room.0, cell.0, gap)).min(n.max(1));
                 let down = n.div_ceil(across.max(1));
                 let all = |n: usize, one: f32| if n == 0 { 0.0 } else { n as f32 * (one + gap) - gap };
                 (all(across, cell.0), all(down, cell.1))
@@ -248,7 +248,8 @@ impl<'a> Layout<'_, 'a> {
         let most = turn(flow, room).0 + 0.01;
         if flow == Flow::Grid {
             let (_, h) = self.line(&mut n.kids, flow, gap, columns, room);
-            let across = columns_for(n.kids.len(), columns);
+            let cell = n.kids.iter().map(|k| k.size.0 * k.zoom).fold(0.0, f32::max);
+            let across = columns_for(n.kids.len(), columns, (room.0, cell, gap)).min(n.kids.len().max(1));
             let down = n.kids.len().div_ceil(across.max(1)).max(1);
             let one = (h + gap) / down as f32;
             let places = ((room.1 + gap + 0.01) / one).floor().max(1.0) as usize * across;
@@ -349,13 +350,14 @@ impl<'a> Layout<'_, 'a> {
         let kids: Vec<&mut Inst<'a>> = kids.iter_mut().filter(|k| !k.absent).collect();
         let n = kids.len();
         if flow == Flow::Grid {
-            let across = columns_for(n, columns);
             let natural = kids
                 .iter()
                 .fold((0f32, 0f32), |s, k| (s.0.max(k.size.0 * k.zoom), s.1.max(k.size.1 * k.zoom)));
+            let all = columns_for(n, columns, (room.0, natural.0, gap));
+            let across = all.min(n.max(1));
             // In a wide grid the places that nobody has taken yet stay free, so nothing moves when more comes.
             let share = |across: f32| (room.0 + gap) / across - gap;
-            let named = columns.map(share).filter(|w| *w >= natural.0);
+            let named = columns.map(|_| share(all as f32)).filter(|w| *w >= natural.0);
             let w = named.unwrap_or(share(across as f32).max(natural.0));
             for (i, k) in kids.into_iter().enumerate() {
                 let place = ((i % across) as f32 * (w + gap), (i / across) as f32 * (natural.1 + gap));
@@ -408,9 +410,14 @@ impl<'a> Layout<'_, 'a> {
     }
 }
 
-fn columns_for(n: usize, columns: Option<f32>) -> usize {
-    let square = (n as f32).sqrt().ceil().max(1.0) as usize;
-    columns.map_or(square, |c| c as usize).min(n.max(1)).max(1)
+/// How many columns there is place for, also when there are fewer entries. `fit`: the room, the widest entry and the gap.
+fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) -> usize {
+    let (room, one, gap) = fit;
+    match columns {
+        Some(AS_FIT) => (((room + gap + 0.01) / (one + gap).max(1.0)) as usize).max(1),
+        Some(c) => c as usize,
+        None => ((n as f32).sqrt().ceil() as usize).max(1),
+    }
 }
 
 /// Texts that may shrink get at most this much room. None of them stay when that is nothing.

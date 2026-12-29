@@ -96,6 +96,9 @@ fn a_part_can_be_deleted_without_its_name_in_content() {
     };
     assert!(typo("'row1', 'rwo2'"), "row2 is what was meant");
     assert!(!typo("'row1', 'row2', 'row3'"), "row3 was deleted, its neighbours only have similar names");
+    let start = "[panel.a]\ncontent = ['clock']\n[panel.b]\ncontent = ['lock']\n[part.lock]\ntext='1'\n";
+    let left_out = parse_telling(start, &Colors::new()).unwrap().1;
+    assert!(!left_out[0].typo, "another panel holds the lock, so the clock was deleted: {left_out:?}");
 
     // The same when the similar one has its place somewhere else, such as in a list or in another state.
     for holder in [
@@ -339,7 +342,7 @@ fn the_guide_explains_every_setting() {
 #[test]
 fn the_examples_in_the_guide_work() {
     let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
-    assert_eq!(all.len(), 19);
+    assert_eq!(all.len(), 21);
     let (packs, skins): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|t| t.contains("author = "));
     assert_eq!(packs.len(), 1);
     assert_eq!(Pack::parse(packs[0]).unwrap().name, "Neon");

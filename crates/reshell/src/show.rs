@@ -56,6 +56,7 @@ impl App {
             a.ask_by_itself();
             Ok(())
         })?;
+        self.follow_folders()?;
         // With an answer there is more to read.
         if self.skins().any(|d| d.shown && d.changed) {
             self.at_skins(App::refresh_desk)?;
@@ -103,8 +104,11 @@ impl App {
         let skin = self.desk.live.skin();
         let key = |p: usize, id: isize| format!("{}@{id}", skin.panels[p].name);
         self.desk.views.retain(|v| {
-            places.iter().any(|(p, id)| v.key == key(*p, *id) && v.layer() == skin.panels[*p].layer)
-                && self.screens.contains(&v.screen)
+            places.iter().any(|(p, id)| {
+                v.key == key(*p, *id)
+                    && v.layer() == skin.panels[*p].layer
+                    && v.window == skin.panels[*p].window
+            }) && self.screens.contains(&v.screen)
         });
         let shown = |views: &[View], key: &str| views.iter().any(|v| v.key == key && v.shown());
 
@@ -155,7 +159,7 @@ impl App {
                     gfx: &self.gfx,
                     scale: screen.scale,
                     now,
-                    effects: self.effects,
+                    effects: self.desk.hold.effects(&key, self.effects),
                     pictures: &self.pictures,
                     images: &self.desk.images,
                     wall: wall.as_deref().map(|w| (w, off)),
@@ -167,7 +171,13 @@ impl App {
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
                     Some(i) => i,
                     None => {
-                        let mut v = View::new(key, p, panel.layer, self.desk.control_panel(), screen, &c)?;
+                        let ordinary = self.desk.control_panel() || panel.window;
+                        let mut v = View::new(key, p, panel.layer, ordinary, screen, &c)?;
+                        if panel.window {
+                            v.window = true;
+                            crate::sizing::mark(v.input().0);
+                        }
+                        self.desk.session.minimised.remove(&panel.name);
                         v.cover(self.covered.contains(&id));
                         self.desk.views.push(v);
                         self.desk.views.len() - 1

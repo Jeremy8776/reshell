@@ -3,6 +3,7 @@
 //!
 //! Invariant: what is read lies in the allowed folder. Windows says where an opened folder really is, and the
 //! names are read from that same opened folder. So neither `..` nor a link that somebody puts there leads out.
+use crate::drives::{self, Disk};
 use crate::entries::{Raw, entries};
 use crate::order;
 use crate::stamp::Stamp;
@@ -35,12 +36,22 @@ const KNOWN: [(&str, GUID); 6] = [
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Look {
     /// One of Windows' own folders by its English name, such as "Desktop", or a full path. Nothing outside it is read.
+    /// "Computer" has all disks of this computer in it.
     pub root: String,
     /// The way from there to the folder that is wanted, one name after the other.
     pub inside: Vec<String>,
     pub sort: Sort,
+    /// The other way round. Where folders come first they still do.
+    pub turned: bool,
     /// Files with these endings only, in small letters. Empty: all of them. Folders always stay.
     pub only: Vec<String>,
+}
+
+impl Look {
+    /// The list of disks itself, and no folder on one of them.
+    pub(crate) fn is_computer(&self) -> bool {
+        self.root == drives::COMPUTER && self.inside.is_empty()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -80,12 +91,13 @@ pub struct Item {
     pub dressed: bool,
     /// Tells it from another one that gets its name later.
     pub stamp: Stamp,
+    pub disk: Option<Disk>,
 }
 
 impl Item {
     /// As people know it: Windows never shows the ending of a shortcut.
     pub fn name(&self) -> &str {
-        name(&self.file, self.kind, &self.ending)
+        self.disk.as_ref().map_or_else(|| name(&self.file, self.kind, &self.ending), |d| &d.name)
     }
 }
 
@@ -144,7 +156,7 @@ pub(crate) fn open(p: &Path, firm: bool) -> std::io::Result<File> {
 }
 
 /// Where it really is, after all links.
-fn really(f: &File) -> Option<PathBuf> {
+pub(crate) fn really(f: &File) -> Option<PathBuf> {
     let mut buf = vec![0u16; 32_768];
     let n = unsafe { GetFinalPathNameByHandleW(HANDLE(f.as_raw_handle()), &mut buf, FILE_NAME_NORMALIZED) };
     let all = buf.get(..n as usize).filter(|b| !b.is_empty())?;
@@ -165,6 +177,8 @@ fn first(from: &str, firm: bool) -> Result<(File, PathBuf), String> {
 
 /// The folder that is wanted, opened, and where it is.
 fn reach(from: &str, inside: &[String], firm: bool) -> Result<(File, PathBuf), String> {
+    let disk = drives::begin(from, inside);
+    let (from, inside) = disk.as_ref().map_or((from, inside), |(d, rest)| (d.as_str(), *rest));
     let (first, home) = first(from, firm)?;
     if inside.is_empty() {
         return Ok((first, home));
@@ -210,6 +224,9 @@ pub(crate) fn places(look: &Look) -> (Option<PathBuf>, Option<PathBuf>) {
 
 /// The full path of something in a folder, for opening it. An error when the folder is no longer inside the allowed one.
 pub fn path_of(root: &str, inside: &[String], file: &str) -> Result<PathBuf, String> {
+    if root == drives::COMPUTER && inside.is_empty() {
+        return drives::path(file).ok_or_else(|| GONE.into());
+    }
     if !plain(file) {
         return Err("Windows cannot open a file with this name".into());
     }
@@ -217,7 +234,7 @@ pub fn path_of(root: &str, inside: &[String], file: &str) -> Result<PathBuf, Str
 }
 
 /// Without Windows' own way to write a path that can be long. The shell does not understand it.
-fn for_shell(at: PathBuf) -> PathBuf {
+pub(crate) fn for_shell(at: PathBuf) -> PathBuf {
     match at.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
         Some(p) => p.strip_prefix(r"UNC\").map_or(PathBuf::from(p), |p| PathBuf::from(format!(r"\\{p}"))),
         None => at,
@@ -238,6 +255,9 @@ pub fn hold(root: &str, inside: &[String]) -> Result<Held, String> {
 }
 
 pub(crate) fn read(look: &Look) -> Result<Listing, String> {
+    if look.is_computer() {
+        return Ok(drives::read());
+    }
     let (f, _) = reach(&look.root, &look.inside, false)?;
     let wanted = |r: &Raw| r.kind == Kind::Folder || look.only.is_empty() || look.only.contains(&r.ending);
     let mut all = vec![];
@@ -248,7 +268,7 @@ pub(crate) fn read(look: &Look) -> Result<Listing, String> {
     })
     .map_err(|e| format!("The folder cannot be read: {e}"))?;
     let more = all.len().saturating_sub(MOST);
-    order::first(&mut all, look.sort, MOST);
+    order::first(&mut all, (look.sort, look.turned), MOST);
     Ok(Listing { items: all.into_iter().map(item).collect(), more })
 }
 
@@ -264,6 +284,7 @@ pub(crate) fn item(r: Raw) -> Item {
         kind: r.kind,
         ending: r.ending,
         stamp: r.stamp,
+        disk: None,
     }
 }
 
@@ -324,6 +345,7 @@ mod tests {
             online: false,
             dressed: false,
             stamp: Stamp::default(),
+            disk: None,
         };
         assert_eq!(one("Game.lnk", "lnk", Kind::Link).name(), "Game");
         assert_eq!(one("Page.URL", "url", Kind::Link).name(), "Page");

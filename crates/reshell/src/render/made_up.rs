@@ -1,6 +1,6 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
 //! person listens to, keeps, copies or is told never gets into one.
-use reshell_skin::{Answer, FileMark, FileSort, Origin, Record, Val};
+use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, Record, SortBy, Val, crumbs};
 
 /// The pictures from the web. This and the number of the letter that stands for one.
 pub const WEB: u64 = 1000;
@@ -110,6 +110,24 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
     all.into_iter().map(one).unzip()
 }
 
+/// The same for the disks of a computer.
+fn disks() -> (Vec<Record>, Vec<FileMark>) {
+    let one = |(id, (letter, name, all, free)): (u64, (&str, &str, f64, f64))| {
+        let text = |t: &str| Val::Text(t.into());
+        let r = Record::from([
+            ("id".into(), Val::Text(id.to_string())),
+            ("name".into(), Val::Text(format!("{name} ({letter})"))),
+            ("kind".into(), text("disk")),
+            ("size".into(), Val::Num(all)),
+            ("free".into(), Val::Num(free)),
+            ("used".into(), Val::Num(1.0 - free / all)),
+        ]);
+        (r, FileMark { id, file: letter.into(), folder: true, stamp: [0; 2], icon: Some((id, 0)) })
+    };
+    let all = [("C:", "Windows", 1.0e12, 3.1e11), ("D:", "Photos", 2.0e12, 1.5e12)];
+    (FILES..).zip(all).map(one).unzip()
+}
+
 /// What stands in place of a picture.
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
@@ -141,7 +159,7 @@ fn song(i: usize) -> Record {
 
 /// What a source says. One of the web says nothing by itself, because only its skin knows what it is about.
 pub fn answer(from: &Origin) -> Answer {
-    let (mut values, mut list, mut marks) = (Record::new(), vec![], vec![]);
+    let (mut values, mut list, mut marks, mut way) = (Record::new(), vec![], vec![], vec![]);
     match from {
         Origin::Web(_) => return Answer::default(),
         Origin::Media => {
@@ -159,11 +177,24 @@ pub fn answer(from: &Origin) -> Answer {
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::Folder { folder, sort, only } => {
-            let here = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+            // A file window is in a folder. The disks beside it are not.
+            let inside = folder == COMPUTER && !matches!(sort, SortBy::Is(_));
+            let place = ["C:", "Users", "You", "Documents"].map(String::from);
+            let place = if inside { &place[..] } else { &[] };
+            let first = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+            let here = place.last().map_or(first, |p| p);
             values.insert("here".into(), Val::Text(here.into()));
-            values.insert("depth".into(), Val::Num(0.0));
+            if folder == COMPUTER {
+                values.insert("path".into(), Val::Text(place.join("\\")));
+            }
+            way = crumbs(first, place);
+            values.insert("back".into(), Val::Flag(true));
+            values.insert("forward".into(), Val::Flag(false));
+            values.insert("depth".into(), Val::Num(place.len() as f64));
             values.insert("more".into(), Val::Num(0.0));
-            (list, marks) = files(*sort, only);
+            let sort = if let SortBy::Is(s) = sort { *s } else { FileSort::Name };
+            (list, marks) = if folder == COMPUTER && !inside { disks() } else { files(sort, only) };
+            values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::Search { .. } => {
             (list, marks) = files(FileSort::Changed, &[]);
@@ -191,7 +222,7 @@ pub fn answer(from: &Origin) -> Answer {
             }
         }
     }
-    Answer { values, list, files: marks, known: true, ..Default::default() }
+    Answer { values, list, files: marks, way, known: true, ..Default::default() }
 }
 
 #[cfg(test)]

@@ -18,6 +18,8 @@ The bar is one thing you can make with it. It is not the thing itself.
 - 26/12/2026: go for the whole desktop, built on free panels and safe scripts, in the order below.
 - 27/12/2026: it is a replacement for people who want to reskin their Windows entirely. Hiding the Windows taskbar for good and
   using only our own panels has to be a full choice. Keeping the taskbar beside them stays possible.
+- 28/12/2026: File Explorer is reskinned with a window of our own, which can open in place of Explorer's. No code goes into Explorer and no
+  setting of Windows is changed. See `docs/EXPLORER.md`.
 
 ## Principles
 
@@ -67,7 +69,7 @@ Next:
 
 5. **Tray and notifications.** Done: the tray icons (26/12/2026) and the notifications (27/12/2026). Daily use without the Windows taskbar is possible.
 6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview. Agreed on 27/12/2026, see `docs/WINDOWS.md`. Done: the overview, tiling with gaps, Alt+Tab and windows that glide (28/12/2026).
-7. **Files and menus.** Our own file manager and the menus in it and on the desktop.
+7. **Files and menus.** Our own file manager and the menus in it and on the desktop. Going on since 28/12/2026 with a window in place of Explorer's, see `docs/EXPLORER.md`.
 8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
    that changes everything at once.
 9. **True shell mode.** Optional.

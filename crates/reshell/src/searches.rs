@@ -103,6 +103,7 @@ mod tests {
             online: false,
             dressed: false,
             stamp: Stamp::new(1, 2),
+            disk: None,
         };
         Hit {
             root: r"D:\Private\Papers".into(),

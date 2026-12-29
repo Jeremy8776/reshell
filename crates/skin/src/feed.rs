@@ -3,6 +3,7 @@
 //!
 //! In the code a source is a feed, because `Source` is where the entries of a list come from.
 use crate::entry::FileMark;
+use crate::go::{STEPS, steps_name, way_of};
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
@@ -53,8 +54,12 @@ pub const SCRIPT_DATA: [&str; 28] = [
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
-const FOLDER_VALUES: [&str; 3] = ["here", "depth", "more"];
+const FOLDER_VALUES: [&str; 6] = ["here", "depth", "count", "more", STEPS[0], STEPS[1]];
 const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
+/// What the folder "Computer" says as well: the whole path of the one that is shown.
+const COMPUTER_VALUES: [&str; 1] = ["path"];
+/// And of its disks: the bytes that are free, and how full it is, from 0 to 1.
+const DISK_FIELDS: [&str; 2] = ["free", "used"];
 const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
 const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
 /// `idle`: too little is typed. `whole`: nothing was left out.
@@ -64,6 +69,8 @@ const CLIP_VALUES: [&str; 1] = ["count"];
 const CLIP_FIELDS: [&str; 2] = ["text", "time"];
 /// The folders of Windows that go by their name.
 pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+/// The folder that has all disks of this computer in it.
+pub const COMPUTER: &str = "Computer";
 
 /// One `[data.name]`.
 #[derive(Clone, Debug, PartialEq)]
@@ -85,9 +92,9 @@ pub enum Origin {
     Media,
     /// The names in a folder.
     Folder {
-        /// One of [`FOLDERS`], or a full path. The person allows exactly this.
+        /// One of [`FOLDERS`], a full path or [`COMPUTER`]. The person allows exactly this.
         folder: String,
-        sort: FileSort,
+        sort: SortBy,
         /// Files with these endings only, in small letters. Empty: all.
         only: Vec<String>,
     },
@@ -106,9 +113,19 @@ pub enum Origin {
     Web(Box<Web>),
 }
 
+/// Who says the order of the files in a folder.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SortBy {
+    Is(FileSort),
+    /// This text of the skin, in `my.`: one of the names in [`FileSort::ALL`], or with a `-` before it for the other way
+    /// round.
+    Own(String),
+}
+
 /// The order of the files in a folder.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FileSort {
+    #[default]
     Name,
     /// The newest first.
     Changed,
@@ -124,6 +141,11 @@ impl FileSort {
         ("size", FileSort::Size),
         ("kind", FileSort::Kind),
     ];
+    /// `true`: the other way round. What is no order is the one by name.
+    pub fn parse(text: &str) -> (FileSort, bool) {
+        let (name, turned) = text.strip_prefix('-').map_or((text, false), |n| (n, true));
+        FileSort::ALL.iter().find(|s| s.0 == name).map_or((FileSort::Name, false), |s| (s.1, turned))
+    }
 }
 
 /// How one number is made of many.
@@ -143,6 +165,9 @@ impl Origin {
     pub fn values(&self) -> Vec<&str> {
         match self {
             Origin::Media => MEDIA_FIELDS.to_vec(),
+            Origin::Folder { folder, .. } if folder == COMPUTER => {
+                FOLDER_VALUES.into_iter().chain(COMPUTER_VALUES).collect()
+            }
             Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
             Origin::Notices => NOTICE_VALUES.to_vec(),
             Origin::Search { .. } => SEARCH_VALUES.to_vec(),
@@ -156,6 +181,9 @@ impl Origin {
     pub fn fields(&self) -> Vec<&str> {
         match self {
             Origin::Media => MEDIA_FIELDS.to_vec(),
+            Origin::Folder { folder, .. } if folder == COMPUTER => {
+                FILE_FIELDS.into_iter().chain(DISK_FIELDS).collect()
+            }
             Origin::Folder { .. } => FILE_FIELDS.to_vec(),
             Origin::Notices => NOTICE_FIELDS.to_vec(),
             Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
@@ -205,6 +233,8 @@ pub struct Answer {
     pub age: u32,
     /// Of a folder: the way to this one from the one that the skin names.
     pub place: Vec<String>,
+    /// The same with a name for each step, to show it. See `crumbs`.
+    pub way: Vec<Record>,
     /// And what each entry of `list` stands for.
     pub files: Vec<FileMark>,
 }
@@ -224,8 +254,13 @@ impl Answer {
 }
 
 /// Something that a source said.
-pub(crate) fn get(fed: &Fed, source: &str, field: &str) -> Val {
-    fed.get(source).map_or_else(|| Answer::default().get(field), |a| a.get(field))
+pub fn said(fed: &Fed, source: &str, field: &str) -> Val {
+    let own = fed.get(source);
+    // The panel knows these, and a page from the web can have a value with such a name.
+    if STEPS.contains(&field) && own.is_none_or(|a| !a.values.contains_key(field)) {
+        return fed.get(&steps_name(source)).map_or(Val::Flag(false), |a| a.get(field));
+    }
+    own.map_or_else(|| Answer::default().get(field), |a| a.get(field))
 }
 
 /// A source that is on the screen.
@@ -251,7 +286,7 @@ impl Skin {
             .iter()
             .flat_map(|p| crate::check::parts_of(self, *p))
             .filter_map(|p| match &self.parts[p].kind {
-                Kind::List { of: Source::Data(n), .. } => Some(n.as_str()),
+                Kind::List { of: Source::Data(n), .. } => Some(way_of(n).unwrap_or(n)),
                 _ => None,
             })
             .collect();
@@ -304,6 +339,6 @@ mod tests {
         assert_eq!(get(&a), [Val::Flag(true), Val::Flag(true), Val::Nothing, Val::Nothing]);
         (a.known, a.failed) = (true, None);
         assert_eq!(get(&a)[..3], [Val::Flag(false), Val::Flag(false), Val::Num(3.0)]);
-        assert_eq!(super::get(&Fed::new(), "x", "waiting"), Val::Flag(true));
+        assert_eq!(super::said(&Fed::new(), "x", "waiting"), Val::Flag(true));
     }
 }

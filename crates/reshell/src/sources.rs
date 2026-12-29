@@ -3,7 +3,7 @@
 use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
-use crate::files::Card;
+use crate::files::{Card, called};
 use crate::paint;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
@@ -143,7 +143,8 @@ impl Desk {
                     places.push(vec![]);
                 }
             }
-            Some(Shows { feed, position: s.position, places, sought: self.session.sought(&s.feed.from) })
+            let (sought, sort) = (self.session.sought(&s.feed.from), self.session.sorted(&s.feed.from));
+            Some(Shows { feed, position: s.position, places, sought, sort })
         };
         skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
@@ -168,9 +169,10 @@ impl Desk {
                 self.changed |= self.session.hear(&feed.name, &Rc::new(searches::idle())) && shown.is_some();
                 continue;
             }
+            let sort = shown.map_or_else(|| self.session.sorted(&feed.from), |s| s.sort);
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
-                let Some(about) = about(feed, place, sought, &self.filled.pages) else { continue };
+                let Some(about) = about(feed, place, sought, sort, &self.filled.pages) else { continue };
                 if only.is_some_and(|o| *o != about) {
                     continue;
                 }
@@ -182,9 +184,8 @@ impl Desk {
                     continue;
                 };
                 let new = match about {
-                    About::Folder(_) | About::Notices | About::Clips | About::Search(_) => {
-                        s.told_files(place, icon)
-                    }
+                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), icon),
+                    About::Notices | About::Clips | About::Search(_) => s.told_files(place, "", icon),
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
                 self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
@@ -322,7 +323,9 @@ impl App {
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                if about(f, &l.inside, None, &d.filled.pages) == Some(About::Folder(l.clone())) {
+                if about(f, &l.inside, None, d.session.sorted(&f.from), &d.filled.pages)
+                    == Some(About::Folder(l.clone()))
+                {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;
                 }

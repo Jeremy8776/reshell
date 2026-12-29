@@ -10,6 +10,7 @@ mod ask_facts;
 pub mod editor;
 mod edits;
 mod facts;
+mod folder_facts;
 pub mod frame;
 mod key_facts;
 mod packs;
@@ -198,6 +199,8 @@ impl App {
             opens_tab: alt_tab::panel(skin).is_some(),
             tab_opener: tab_opener.map(|d| (name(d), d.number == self.desk.number)),
             alt_tab: self.alt_tab.wanted,
+            folders: self.folders.wanted,
+            folder_opener: self.folder_opener(),
             on_grid: self.grid.snaps,
             grid_lines: self.grid.shown,
             themes: &themes,
@@ -352,6 +355,7 @@ impl App {
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
+            "folders" => return Ok(self.choose_folders(!self.folders.wanted)),
             "grid" => return Ok(self.choose_grid(!self.grid.snaps)),
             "grid_lines" => return Ok(self.show_grid(!self.grid.shown)),
             "theme" => {
@@ -405,7 +409,7 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 24] = [
+    const ORDERS: [&str; 25] = [
         "pick",
         "switch",
         "put_back",
@@ -414,6 +418,7 @@ mod tests {
         "own_keys_off",
         "windows_key",
         "alt_tab",
+        "folders",
         "grid",
         "grid_lines",
         "theme",
@@ -474,6 +479,7 @@ mod tests {
             "run theme",
             "run wallpaper",
             "run windows_key",
+            "run folders",
             "run startup",
             "run quit",
             "run allow",

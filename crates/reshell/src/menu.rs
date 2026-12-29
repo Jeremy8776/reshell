@@ -32,7 +32,7 @@ pub struct Clicked {
     file: PathBuf,
     /// Its own name.
     panel: String,
-    /// Whether it is pinned. `None`: it cannot be dragged anyway.
+    /// Whether it is pinned. `None`: it cannot be dragged anyway, or is an ordinary window.
     pinned: Option<bool>,
     joined: bool,
 }
@@ -148,7 +148,7 @@ impl App {
             name: d.live.skin().name.clone(),
             file: d.file.clone(),
             panel: panel.name.clone(),
-            pinned: panel.drag.then(|| self.is_pinned(&panel.name)),
+            pinned: (panel.drag && !panel.window).then(|| self.is_pinned(&panel.name)),
             joined: self.is_joined(&panel.name),
         })
     }

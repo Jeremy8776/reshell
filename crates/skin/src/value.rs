@@ -342,7 +342,7 @@ impl Name {
             Name::Item(n) => s.item.map_or(Val::Nothing, |i| i.get(n)),
             Name::My(n) => s.my.get(n).cloned().unwrap_or_default(),
             Name::Ask(n) => s.ask.get(n).cloned().unwrap_or_default(),
-            Name::Data(source, field) => feed::get(s.fed, source, field),
+            Name::Data(source, field) => feed::said(s.fed, source, field),
             Name::More => Val::Num(s.more as f64),
         }
     }

@@ -344,11 +344,15 @@ pub fn read_when(s: &Section, sort: Sort, names: &Names, seen: &Seen) -> Vec<(Co
 }
 
 fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
-    let base = read_props::read(&s, Sort::Panel, names);
+    let mut base = read_props::read(&s, Sort::Panel, names);
+    let window = s.flag("window").unwrap_or(false);
+    if window {
+        base.place.get_or_insert(crate::Place::Free);
+    }
     let when = read_when(&s.sub("when"), Sort::Panel, names, seen);
     let glide = read_when(&s.sub("glide"), Sort::Glide, names, seen);
     let layers = [("desktop", Layer::Desktop), ("normal", Layer::Normal), ("top", Layer::Top)];
-    let layer = s.choice("layer", &layers).unwrap_or(Layer::Top);
+    let layer = s.choice("layer", &layers).unwrap_or(if window { Layer::Normal } else { Layer::Top });
     let bent = std::iter::once(&base).chain(when.iter().map(|w| &w.1));
     if layer != Layer::Desktop && bent.into_iter().any(|p| p.backdrop == Some(Backdrop::Bent)) {
         let at = s.text("backdrop").map_or(s.at, |t| t.1);
@@ -378,9 +382,11 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         reserve: s.flag("reserve").unwrap_or(false),
         slide_away: s.flag("slide_away").unwrap_or(false),
         // A bar belongs where the person wants it.
-        drag: s.flag("drag").unwrap_or(at_edge && open),
+        drag: s.flag("drag").unwrap_or(window || at_edge && open),
+        window,
+        explorer: s.text("explorer").map(|t| t.0.to_string()),
         about: about(&s),
-        keys: s.flag("keys").unwrap_or(false),
+        keys: s.flag("keys").unwrap_or(window),
         shortcut: s.flag("shortcut").unwrap_or(false),
         windows_key: s.flag("windows_key").unwrap_or(false),
         alt_tab: s.flag("alt_tab").unwrap_or(false),

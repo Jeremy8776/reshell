@@ -59,7 +59,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   - **Dragged panels snap to a grid** (`grid.rs` in `reshell-skin`) of 16 from both ends, 8 in from the edge. The ends and
     the middle pull harder. The place where a panel was dropped is what is kept, and it snaps when it is drawn, so
     switching the grid off brings back exactly that place. Close to another bar the hand decides, not the grid. A panel
-    with `throw` does not snap.
+    with `throw` does not snap. Nor does an ordinary window (`window = true`), which cannot be pinned either: it is moved and
+    pulled like those of other programs.
   - **The lines of the grid** can be shown on every screen: above programs, below the panels, and clicks go through. They
     come from the same numbers, so what snapped touches a line.
   - **Pinned** means that the mouse cannot drag it and no other bar pushes it. What it is joined to is pinned with it.
@@ -636,6 +637,15 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
   put together while running is left out, apart from a few of Rust itself, and those only up to the first quotation mark:
   after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
 - Nothing is sent anywhere. The guard gives the taskbar back as before.
+
+## In place of Explorer
+
+Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are in [EXPLORER.md](EXPLORER.md).
+
+- **Our own window, not a changed Explorer.** From outside only the frame of Explorer can be changed, and code inside it breaks with updates, can take the taskbar down and looks like malware.
+- **It opens by news about windows, not by the registry.** An entry in the registry would outlive Reshell, and folders would no longer open. This way everything is as before as soon as Reshell ends.
+- **Explorer keeps what is no folder on a disk**, and is always one click away.
+- **"Computer" is a folder like any other for a skin**, with the disks as the first names on the way. So the rule that nobody gets out of the allowed folder holds without an exception.
 
 ## Themes
 

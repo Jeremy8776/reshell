@@ -1,10 +1,11 @@
 //! Reads `[data.name]`, and looks for mistakes about sources that only show when the whole file has been read.
 use crate::ask::{check_folder, placeholder};
 use crate::feed::*;
+use crate::go::way_of;
 use crate::read::{Seen, named};
 use crate::read_web;
 use crate::reader::{Reader, Section, did_you_mean};
-use crate::skin::{Action, Kind, Skin, Source};
+use crate::skin::{Action, Choosing, Kind, Skin, Source};
 use crate::value::Name;
 use toml::de::DeValue;
 
@@ -68,7 +69,7 @@ fn one(s: &Section) -> Option<Origin> {
         From::Clips => Origin::Clips,
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Folder => {
-            let sort = s.choice("sort", &FileSort::ALL).unwrap_or(FileSort::Name);
+            let sort = order(s);
             let only = endings(s);
             if !s.has("folder") {
                 s.rd.report(s.at, "a folder needs its name, such as folder = \"Desktop\"");
@@ -112,6 +113,15 @@ fn one(s: &Section) -> Option<Origin> {
             Origin::Counter { path: path.into(), join, every }
         }
     })
+}
+
+/// One of the orders, or a text of the skin that names one.
+fn order(s: &Section) -> SortBy {
+    let own = s.get("sort").and_then(|v| v.get_ref().as_str()).map(Name::parse);
+    match own {
+        Some(Ok(Name::My(n))) => SortBy::Own(n),
+        _ => SortBy::Is(s.choice("sort", &FileSort::ALL).unwrap_or_default()),
+    }
 }
 
 fn endings(s: &Section) -> Vec<String> {
@@ -173,7 +183,7 @@ fn known_folder(f: &str) -> Result<(), String> {
 /// Whether this can be a folder of a source. The person is asked about exactly this text, so it has to say plainly which
 /// one is meant, and nothing in it may be hidden from sight.
 pub(crate) fn folder_name(f: &str) -> Result<(), String> {
-    if FOLDERS.contains(&f) {
+    if f == COMPUTER || FOLDERS.contains(&f) {
         return Ok(());
     }
     let odd =
@@ -181,9 +191,12 @@ pub(crate) fn folder_name(f: &str) -> Result<(), String> {
     let rest = match f.as_bytes() {
         [d, b':', b'\\', ..] if d.is_ascii_alphabetic() => &f[3..],
         _ => {
-            let hint = did_you_mean(f, FOLDERS.into_iter());
+            let hint = did_you_mean(f, FOLDERS.into_iter().chain([COMPUTER]));
             let how = r"or a full path on this computer in 'single quotes', such as 'D:\Photos'";
-            return Err(format!("\"{f}\" is not a folder. Use {}, {how}{hint}", FOLDERS.join(", ")));
+            return Err(format!(
+                "\"{f}\" is not a folder. Use {}, {COMPUTER}, {how}{hint}",
+                FOLDERS.join(", ")
+            ));
         }
     };
     let good = |n: &str| !n.is_empty() && !n.contains(odd) && !n.ends_with(['.', ' ']) && !n.starts_with(' ');
@@ -304,6 +317,12 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
                 rd.report(*at, format!("this needs permission: add search = [{name}] under [permissions]"));
             }
             folders.iter().for_each(|f| check_folder(rd, skin, *at, f));
+            if folders.iter().any(|f| f == COMPUTER) {
+                rd.report(
+                    *at,
+                    "a search in all of \"Computer\" would take too long. Name the folders to look in",
+                );
+            }
         }
         let Origin::Folder { folder, .. } = &f.from else { continue };
         check_folder(rd, skin, *at, folder);
@@ -319,13 +338,21 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
     for (p, at) in skin.parts.iter().zip(&seen.parts) {
         reserved(rd, &p.name, *at);
-        if let Kind::List { of, choose: true, .. } = &p.kind
+        if let Kind::List { of, choose: Choosing::Keys | Choosing::Click, .. } = &p.kind
             && !matches!(of, Source::Data(n) if skin.feed(n).is_none_or(|f| matches!(f.from, Origin::Folder { .. })))
         {
             rd.report(*at, "choose only works in a list of a source with from = \"folder\"");
         }
         crate::carry::check(rd, skin, *at, &p.kind);
         match &p.kind {
+            Kind::List { of: Source::Data(n), .. } if way_of(n).is_some() => {
+                let of = way_of(n).unwrap_or(n);
+                if !skin.feed(of).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
+                    let what =
+                        format!("\"data.{of}.way\" needs a source called \"{of}\" with from = \"folder\"");
+                    rd.report(*at, format!("{what}{}", hint(of)));
+                }
+            }
             Kind::List { of: Source::Data(n), .. } => match skin.feed(n) {
                 None => rd.report(*at, missing(n)),
                 Some(f) if !f.from.lists() => {

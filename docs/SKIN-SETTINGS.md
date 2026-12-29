@@ -128,7 +128,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `padding` | Space inside. One number, two (above and below, left and right) or four (clockwise from the top). | 12 |
 | `gap` | Space between the parts. | 10 |
 | `direction` | "row", "column", "grid" or "stack". | "row" at the top or bottom edge, else "column" |
-| `columns` | How many columns a grid has. | as square as it gets |
+| `columns` | How many columns a grid has, or "fit" for as many as there is room for. | as square as it gets |
 | `layer` | "desktop" below all windows, "normal" among them, "top" above them. | "top" |
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
@@ -140,6 +140,8 @@ solid), `"none"`, or a name from `[colors]`.
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `alt_tab` | true lets Alt+Tab open this panel in place of Windows' own. It needs a list with `of = "apps.recent"`. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so maximised windows end where it begins, whether the Windows taskbar is hidden or not. | false |
+| `window` | true makes it [an ordinary window](#an-ordinary-window): with a button on the taskbar, in Alt+Tab, and with a size that you change at its edges. | false |
+| `explorer` | The name of a source with `folder = "Computer"`, such as "files". This window then opens in place of Explorer and shows the folder there, if you have [switched that on](#in-place-of-explorer). One panel at most, and only with `window = true`. | |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
@@ -148,6 +150,48 @@ solid), `"none"`, or a name from `[colors]`.
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
 
 A panel has a dark see-through `background` and a `radius` of 14 unless you say otherwise.
+
+### An ordinary window
+
+```toml
+[panel.files]
+window = true
+label = "My files"
+width = 900
+height = 600
+content = ["down", "shut"]
+
+[part.down]
+text = "Minimise"
+on.click = "minimise files"
+
+[part.shut]
+text = "Close"
+on.click = "close files"
+```
+
+- It has a button on the taskbar and is in Alt+Tab, under the name in `label`. Other windows lie over it and it over them, whichever was used last.
+- You move it by any place in it that does nothing else, and pull its edges and corners to change its size. Reshell keeps both. `width` and `height` are what it has at first.
+  "Put it back" on the page of the skin in the control panel forgets them.
+- It starts out with `place = "free"` in the middle of the screen, `layer = "normal"`, `drag = true`, `keys = true` and `margin = 0`. `x` and `y` give it another place at first.
+- Give the parts inside `width = "fill"` or `height = "fill"`, or they do not follow when its size changes.
+- Esc does not close it. `"open files"` also brings it back from the taskbar.
+- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own maximising and snapping do not work.
+
+### In place of Explorer
+
+A panel with `window = true` and `explorer = "files"` can open wherever Windows would open a folder in Explorer: from the desktop, from another program, or with Windows and E.
+`files` is the name of a source with `folder = "Computer"`. The skin `explorer` does this.
+
+**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders". That is `replace_explorer = true` in `settings.toml`, and it is off until then.
+The skin also needs your permission to see the names of all files and folders.
+
+- A folder that opens while the window is there goes into the same window. `"back files"` leads to the folder from before.
+- Home and This PC open as "Computer".
+- What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file, other computers, and "Show in Explorer", which marks one file in its folder.
+- With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
+- With several such skins, the one that was switched on first opens the folders.
+- Nothing in Windows is changed. When Reshell quits or crashes, folders open in Explorer again.
 
 ### Beside other skins
 
@@ -228,7 +272,7 @@ One copy of a part for every entry.
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
-| `choose` | true lets you choose several files with Ctrl and Shift. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
+| `choose` | true lets you choose several files with Ctrl and Shift. `"click"` does the same, and a click alone chooses too: only a double click does what the skin says. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
 | `drag` | true lets you pull files out of the list, to another panel or program. Only for a source with `from = "folder"`. See [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
@@ -494,6 +538,7 @@ An action is one of these. A list of them is done one after the other.
 | Action | Does |
 |---|---|
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
+| `"minimise files"` | Sends [an ordinary window](#an-ordinary-window) down to the taskbar. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
 | `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |
@@ -513,6 +558,10 @@ An action is one of these. A list of them is done one after the other.
 | `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
+| `"back desk"`, `"forward desk"` | To the folder that this panel showed before, and forward again. See [the whole computer](#the-whole-computer). |
+| `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
+| `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
+| `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
 | `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history. Only in `on.click` and `on.right_click`. |
 | `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. With a source of [what you have copied](#what-you-have-copied-from--clipboard) it empties the history. Only in `on.click` and `on.right_click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
@@ -726,8 +775,8 @@ text = "{item.name}"
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. Write the same in `folders` under `permissions`. | required |
-| `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". | "name" |
+| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
+| `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
 
 | An entry has | |
@@ -740,11 +789,12 @@ text = "{item.name}"
 | `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
 - **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
-- A skin sees names and never paths. Files that are hidden are left out.
+- A skin sees names and never paths, but for ["Computer"](#the-whole-computer). Files that are hidden are left out.
 - `{data.desk.here}` is the name of the folder that is shown. Each panel has a place of its own, so two panels can show two folders. A panel
   that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
 - `{data.desk.depth}` is how many folders below that one it is, so 0 for the first. It is good for a button that goes back:
   `opacity = 0` and `when."data.desk.depth > 0" = { opacity = 1 }`.
+- `{data.desk.count}` is how many entries there are.
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
 - At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
 - **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
@@ -753,6 +803,70 @@ text = "{item.name}"
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`. The `desktop` skin shows both.
 - A skin cannot hide Windows' own icons on the desktop. The person does that in the settings of the control panel.
+
+#### The whole computer
+
+With `folder = "Computer"` the first folder has the disks of this computer in it, and everything on them can be reached from there. This is
+a small file window with an address bar:
+
+```toml
+[permissions]
+folders = ["Computer"]
+
+[my]
+path = ""
+
+[data.files]
+from = "folder"
+folder = "Computer"
+
+[panel.window]
+content = ["back", "way", "path", "list"]
+
+[part.back]
+text = "Back"
+opacity = 0.4
+when."data.files.back" = { opacity = 1 }
+on.click = "back files"
+
+[part.way]
+type = "list"
+of = "data.files.way"
+each = "step"
+direction = "row"
+
+[part.step]
+text = "{item.name}"
+on.click = "go files item"
+
+[part.path]
+type = "field"
+value = "my.path"
+on.enter = "go files my.path"
+
+[part.list]
+type = "list"
+of = "data.files"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+on.click = "enter item"
+```
+
+- **The permission is larger than for one folder**, and the question says so: the skin sees the names of all files and folders and where they
+  are. It never sees what is in a file.
+- `data.files.way` is a list of the folders from "Computer" down to the one that is shown. An entry has `item.name`, and `item.last` for the one that is
+  shown. Any folder source has it.
+- `{data.files.path}` is the same as a path, such as `C:\Users`. Only "Computer" has it.
+- `data.files.back` and `data.files.forward` hold when there is a folder to go back or forward to. Any folder source has them. Each panel has a
+  way of its own, and forgets it when it closes.
+- A disk is an entry with the kind "disk". `item.size` is how large it is, `item.free` how much is free, and `item.used` how full it is, from 0 to 1, as a
+  meter wants it.
+- What is typed can be a path, `%TEMP%` and the like, or the name of one of Windows' own folders. For a file it is the folder where the file is. When
+  there is no such folder, Reshell says so.
+- Folders on other computers in the network are not part of it. Neither is a drive with nothing in it. A disk that comes or goes shows after 5 seconds at most.
+- No [search](#files-by-a-part-of-their-name-from--search) looks through all of "Computer".
 
 #### A menu for a file
 
@@ -802,6 +916,8 @@ Neither opens anything. Show what is chosen with `when.chosen` in the part that 
 
 - `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` opens only the one that was clicked.
 - A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
+- `choose = "click"` is the way of Explorer: a click alone chooses that file and lets go of the others, and only a double click does what the skin says under `on.click`.
+  That goes for everything inside the entry, so a button in there waits for the double click, too. Enter and screen readers open at once.
 - At most 500 files at a time.
 
 #### Changing files

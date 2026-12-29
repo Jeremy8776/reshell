@@ -48,6 +48,9 @@ pub enum Effect {
     Start(String),
     /// An installed program.
     Launch(u64),
+    /// This panel is an ordinary window: down to the taskbar, or in front of the others.
+    Minimise(usize),
+    Front(usize),
     /// Pass a click on to an icon beside the clock.
     Press(u64, Press),
     /// Pin this one, or take it off again.
@@ -72,6 +75,13 @@ pub enum Effect {
     },
     /// Take the last change back.
     UndoChange,
+    /// This panel wants to show the folder that the person has named or typed. What was found comes back through
+    /// [`Session::arrive`].
+    Go {
+        panel: String,
+        feed: String,
+        to: String,
+    },
     /// The program that sent this notification.
     OpenSender(u64),
     /// Take these notifications out of Windows' notification centre, or these texts out of the clipboard history.
@@ -102,7 +112,7 @@ const MOST_WAITING: usize = 500;
 
 #[derive(Default)]
 pub struct Session {
-    open: BTreeMap<String, bool>,
+    pub(crate) open: BTreeMap<String, bool>,
     /// The screen on which a panel was opened, and the place of the mouse then.
     pub home: BTreeMap<String, (isize, (f32, f32))>,
     states: BTreeSet<(String, String)>,
@@ -137,6 +147,10 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
+    /// The size that the person gave to panels with `window = true`, by name.
+    pub sizes: BTreeMap<String, (f32, f32)>,
+    /// Those of them of which only the button on the taskbar is there.
+    pub minimised: BTreeSet<String>,
     /// Where bars were dragged to, by the name of the panel.
     pub moved: BTreeMap<String, Moved>,
     /// Where bars stand because of others, by panel and screen, for those that have to make way.
@@ -337,9 +351,12 @@ impl Session {
                     }
                 }
                 Action::Panel(s, p) => {
-                    let was = self.is_open(skin, p);
-                    let now_open = s.apply(was);
                     let panel = &skin.panels[p];
+                    let was = self.is_open(skin, p);
+                    let now_open = s.apply(was && !self.minimised.contains(&panel.name));
+                    if was && now_open && panel.window {
+                        self.effects.push(Effect::Front(p));
+                    }
                     let other = now_open && self.tell_about(skin, p, &who.key);
                     if was == now_open {
                         if other {
@@ -360,6 +377,7 @@ impl Session {
                     let its = Who { panel: p, key, app: None, event: Record::new(), ..who.clone() };
                     line.extend(panel.on.get(t).unwrap_or(&[]).iter().map(|a| (its.clone(), a.clone())));
                 }
+                Action::Minimise(p) => self.effects.push(Effect::Minimise(p)),
                 Action::State(s, of, state) => {
                     let owner = self.owner(skin, &who, of.as_deref());
                     let had = self.states.contains(&(owner.clone(), state.clone()));
@@ -386,6 +404,9 @@ impl Session {
                 Action::NewFolder(feed) => self.change_here(skin, &who, feed, FileChange::NewFolder),
                 Action::UndoChange => self.effects.push(Effect::UndoChange),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
+                Action::Go(feed, to) => self.go_to(skin, &who, feed, to),
+                Action::Back(feed) => self.step_again(&skin.panels[who.panel].name, &feed, true),
+                Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),

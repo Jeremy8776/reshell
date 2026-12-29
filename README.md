@@ -84,6 +84,7 @@ There are also `controls` with sound, screens, network and power in one panel, `
 `desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification or the volume,
 `calendar` with the month on the desktop, `weather` with the days to come,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
+`explorer`, a file window that can open in place of Windows Explorer,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
 
 ## Make it yours

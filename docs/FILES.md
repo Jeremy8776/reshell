@@ -87,6 +87,6 @@ On the evening of the same day he took the advice for the last two questions:
 | Question | Answer |
 |---|---|
 | The entries of other programs, such as 7-Zip, in our menu? | Later, as "More..." in a process of its own. Until then the menus have only our own entries. |
-| Should our file manager open in place of Explorer, such as with Windows and E? | No, not in this step. It would change settings of Windows, and Explorer has to stay as the way out. |
+| Should our file manager open in place of Explorer, such as with Windows and E? | No, not in this step. It would change settings of Windows, and Explorer has to stay as the way out. Later that evening Jeremy chose a way that changes none, see [In place of Explorer](EXPLORER.md). |
 
 So step 7 is done as far as it is agreed.

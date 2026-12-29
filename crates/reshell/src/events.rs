@@ -61,8 +61,8 @@ pub enum Event {
     Attention(isize),
     /// GitHub has said which version is the newest, or why not.
     Update(Box<crate::update::Answer>),
-    /// The window of the control panel was used from the taskbar.
-    Frame(crate::own::frame::Frame),
+    /// An ordinary window of ours, such as the control panel, was used from the taskbar.
+    Frame(isize, crate::own::frame::Frame),
     /// This window of another program came to the front.
     Focus(isize),
     /// The person takes hold of this window with the mouse or the keyboard, to move it or to change its size.
@@ -148,6 +148,10 @@ pub enum Event {
     Source(Box<crate::sources::News>),
     /// A change of files is over.
     Changed(Box<crate::changes::Went>),
+    /// A folder that was named or typed has been looked for.
+    Arrived(Box<crate::going::Arrived>),
+    /// About windows of Explorer that ours takes the place of.
+    Folder(crate::explorer::News),
     /// What is installed.
     Programs(Vec<Installed>),
     /// The icons beside the clock.

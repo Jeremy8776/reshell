@@ -126,7 +126,10 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
         p.content = s.texts("content").map(|all| names.held(s, &all));
     }
     if is(&[Grid, List, Panel]) {
-        p.columns = s.number("columns", 1.0..=100.0).map(f32::round);
+        p.columns = match s.get("columns").map(|v| v.get_ref()) {
+            Some(DeValue::String(t)) if t == "fit" => Some(AS_FIT),
+            _ => s.number("columns", 1.0..=100.0).map(f32::round),
+        };
     }
     if letters {
         p.text_size = s.number("text_size", 6.0..=400.0);

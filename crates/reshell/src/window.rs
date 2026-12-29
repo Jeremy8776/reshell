@@ -4,13 +4,13 @@
 //! - Glass: shows everything and lets clicks through.
 //! - Input: shows nothing, has the shape of the panel and takes the mouse. It only takes the
 //!   keyboard while someone types in a text field.
-//! - Frame: the same for the control panel, which has a button on the taskbar.
+//! - Frame: the same for the control panel and other ordinary windows, which have a button on the taskbar.
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
 use crate::events::{Event, Mouse, post};
 use crate::own::frame::Frame;
-use crate::{clicks, home, shortcut, uia};
+use crate::{clicks, home, shortcut, sizing, uia};
 use reshell_skin::Layer;
 use reshell_taskbar::BAR_NEWS;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -86,7 +86,7 @@ pub fn register() -> Result<()> {
                 hInstance: instance,
                 lpszClassName: PCWSTR(name.as_ptr()),
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                // On the button of the control panel. The others have none.
+                // On the button on the taskbar. The others have none.
                 hIcon: if kind == FRAME {
                     crate::tray::picture(SM_CXICON, SM_CYICON)
                 } else {
@@ -178,7 +178,7 @@ pub fn input_window(layer: Layer) -> Result<Window> {
     create(INPUT, above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
 }
 
-/// The same for the control panel, with a button on the taskbar.
+/// The same with a button on the taskbar.
 pub fn frame_window(layer: Layer) -> Result<Window> {
     let w = create(FRAME, above(layer) | WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP)?;
     unsafe {
@@ -195,6 +195,15 @@ pub fn restore(w: &Window) {
     if unsafe { IsIconic(w.0) }.as_bool() {
         let _ = unsafe { ShowWindow(w.0, SW_SHOWNOACTIVATE) };
     }
+}
+
+/// What its button on the taskbar says.
+pub fn call(w: &Window, title: &str) {
+    let _ = unsafe { SetWindowTextW(w.0, &HSTRING::from(title)) };
+}
+
+pub fn minimise(w: &Window) {
+    let _ = unsafe { ShowWindow(w.0, SW_MINIMIZE) };
 }
 
 pub fn news_window() -> Result<Window> {
@@ -345,19 +354,22 @@ extern "system" fn glass(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     }
 }
 
-/// The window of the control panel that takes the mouse. Unlike a panel it can be minimised, and closing it closes only it.
+/// The window that takes the mouse, of the control panel and of panels with `window = true`. It can be minimised, and closing it
+/// closes only it.
 extern "system" fn frame(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    let tell = |what| post(Event::Frame(h.0 as isize, what));
     match m {
-        WM_CLOSE => post(Event::Frame(Frame::Close)),
-        WM_SYSCOMMAND if wp.0 as u32 & 0xfff0 == SC_CLOSE => post(Event::Frame(Frame::Close)),
+        WM_CLOSE => tell(Frame::Close),
+        WM_SYSCOMMAND if wp.0 as u32 & 0xfff0 == SC_CLOSE => tell(Frame::Close),
+        WM_SETCURSOR if sizing::cursor(h) => return LRESULT(1),
         WM_SIZE => match wp.0 as u32 {
-            SIZE_MINIMIZED => post(Event::Frame(Frame::Minimised(true))),
-            SIZE_RESTORED => post(Event::Frame(Frame::Minimised(false))),
+            SIZE_MINIMIZED => tell(Frame::Minimised(true)),
+            SIZE_RESTORED => tell(Frame::Minimised(false)),
             _ => {}
         },
         WM_ACTIVATE => {
             if wp.0 as u32 & 0xffff != WA_INACTIVE && wp.0 >> 16 == 0 {
-                post(Event::Frame(Frame::Front));
+                tell(Frame::Front);
             }
             // Windows gives it the keyboard here.
             return unsafe { DefWindowProcW(h, m, wp, lp) };
