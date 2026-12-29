@@ -676,7 +676,7 @@ Looked at on 29/12/2026, with a test for each refusal. Where the tests are: `cra
 - An address and a header hold only fixed text and what the person filled in. Every other kind of value is an error when the skin is read. A script can neither make nor change a source.
 - Only the hosts that were allowed, also when a server sends us on. A name on the internet that leads into the home network is refused before anything is sent.
 - A secret goes to one host. It is tied to the skin, the question and the host, so a skin that names another host has none.
-- **Two gaps were closed.** A "program" could be a web address, so a script could have chosen among 20 of them and told somebody something that way. And `\\/name` or `/\name` got past the check for
+- **Two gaps were closed.** A "program" could be a web address, so a script could have chosen among 20 of them and told somebody something that way. And `\/name` or `/\name` got past the check for
   other computers. Now a program has no `:` but behind the letter of a disk, and does not begin with two strokes of any kind.
 - What remains is written down in [data sources](SOURCES.md#why-nothing-gets-out): a server that is allowed can see when a panel is open.
 
