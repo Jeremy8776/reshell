@@ -31,6 +31,7 @@ use crate::blocks;
 use crate::combo::Combo;
 use crate::desk::Desk;
 use crate::menu;
+use crate::permit::Wish;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
@@ -180,7 +181,8 @@ impl App {
         let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
         let tab_opener = self.answers_alt_tab().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
-        let may = |f: &String| (f.clone(), self.desk.permits.change_answer(f).unwrap_or_default());
+        let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
+        let may = |f: &String| (f.clone(), said(Wish::Change(f.clone())));
         let changes: Vec<_> = skin.change.iter().map(may).collect();
         let themes = theme::list(&self.places, self.themes.chosen.as_deref());
         let facts = Facts {
@@ -200,11 +202,11 @@ impl App {
             name: &skin.name,
             about: &skin.about,
             asks: &skin.asks,
-            answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
+            answer: said(Wish::Skin(skin.asks.clone())),
             changes: &changes,
             fills: self.fills(),
-            clips: skin.clipboard.then(|| self.desk.permits.clip_answer().unwrap_or_default()),
-            search: (&skin.search, self.desk.permits.search_answer(&skin.search).unwrap_or_default()),
+            clips: skin.clipboard.then(|| said(Wish::Clips)),
+            search: (&skin.search, said(Wish::Search(skin.search.clone()))),
             hidden: self.takeover.on(),
             icons_hidden: self.takeover.icons_hidden(),
             opens: shortcut::panel(skin).is_some(),
@@ -303,7 +305,7 @@ impl App {
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
-            if self.obey_update(&order) || self.obey_edit(&order, &who) {
+            if self.obey_leave(&order, &who)? || self.obey_update(&order) || self.obey_edit(&order, &who) {
                 continue;
             }
             self.follow_fills(true);
@@ -369,6 +371,14 @@ impl App {
         })
     }
 
+    /// The person has answered on the page of the chosen skin.
+    fn answer_here(&mut self, wish: Wish, allowed: bool) -> std::result::Result<(), String> {
+        self.desk.permits.say(&wish, allowed)?;
+        self.desk.heard(&wish, allowed);
+        self.leave.stale = true;
+        Ok(())
+    }
+
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
         let was_listening = shortcut::listening();
         self.listen(false);
@@ -430,30 +440,16 @@ impl App {
             "skins_folder" => menu::folder(packs::root_of(&self.desk.file)),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
             "allow" | "refuse" => {
-                let done = self.desk.permits.set(&self.desk.live.skin().asks, order == "allow");
-                if done.is_ok() {
-                    self.desk.answered(Some(order == "allow"));
-                }
-                return Ok(done);
+                return Ok(self.answer_here(Wish::Skin(self.desk.live.skin().asks.clone()), order == "allow"));
             }
             "allow_change" | "refuse_change" => {
-                let Some(folder) = self.entry_id(who) else { return Ok(Ok(())) };
-                let allowed = order == "allow_change";
-                if folder == facts::SEARCH {
-                    let done = self.desk.permits.set_search(&self.desk.live.skin().search, allowed);
-                    if done.is_ok() {
-                        self.desk.answered_search(Some(allowed));
-                    }
-                    return Ok(done);
-                }
-                if folder != facts::CLIPS {
-                    return Ok(self.desk.permits.set_change(&folder, allowed));
-                }
-                let done = self.desk.permits.set_clips(allowed);
-                if done.is_ok() {
-                    self.desk.answered_clips(Some(allowed));
-                }
-                return Ok(done);
+                let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
+                let wish = match &id[..] {
+                    facts::SEARCH => Wish::Search(self.desk.live.skin().search.clone()),
+                    facts::CLIPS => Wish::Clips,
+                    _ => Wish::Change(id),
+                };
+                return Ok(self.answer_here(wish, order == "allow_change"));
             }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
             "icons" => self.takeover.switch_icons(!self.takeover.icons_hidden()),

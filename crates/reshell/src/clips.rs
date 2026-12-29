@@ -6,7 +6,7 @@
 use crate::app::App;
 use crate::file_icons::Whose;
 use crate::files::{Card, Files, Seen};
-use crate::menu;
+use crate::permit::Wish;
 use reshell_skin::{MOST_ENTRIES, Record, Val};
 use reshell_sources::Clip;
 
@@ -43,24 +43,7 @@ impl App {
     /// Whether the person lets this skin show what they have copied. The first time that is a question.
     pub fn may_show_clips(&mut self) -> bool {
         // The skin was checked for this, but it costs nothing to be sure.
-        if !self.desk.live.skin().clipboard {
-            return false;
-        }
-        let name = &self.desk.live.skin().name;
-        let answer = self.desk.permits.may_show_clips(self.control.0, name);
-        self.news_for_panel = true;
-        match answer {
-            Ok(allowed) => {
-                self.desk.answered_clips(Some(allowed));
-                allowed
-            }
-            // That is no answer of the person, so what they said before still counts.
-            Err(e) => {
-                self.desk.vain = true;
-                menu::tell(self.control.0, &e);
-                false
-            }
-        }
+        self.desk.live.skin().clipboard && self.may(Wish::Clips, false)
     }
 
     fn clips_of(&self, ids: &[u64]) -> Vec<String> {

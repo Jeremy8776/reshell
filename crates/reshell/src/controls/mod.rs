@@ -14,6 +14,7 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, post};
 use crate::menu;
+use crate::permit::Wish;
 use reshell_skin::{Dial, Energy, Level, Needs, Network, Order, Toggle};
 use std::sync::mpsc::{Receiver, Sender, channel};
 pub use tray::{Seen, Todo as TrayOrder};
@@ -191,25 +192,18 @@ impl App {
 
     /// Whether the person allows what the skin asks for. The first time that is a question.
     pub fn allowed(&mut self) -> bool {
-        let skin = self.desk.live.skin();
-        let answer = self.desk.permits.allowed(self.control.0, &skin.name, &skin.asks);
-        match answer {
-            Ok(allowed) => {
-                self.desk.answered(Some(allowed));
-                allowed
-            }
-            // That is no answer of the person, so what they said before still counts.
-            Err(e) => {
-                self.desk.vain = true;
-                menu::tell(self.control.0, &e);
-                false
-            }
-        }
+        self.allowed_by(false)
+    }
+    /// `by_itself`: the skin wants it without a click.
+    pub fn allowed_by(&mut self, by_itself: bool) -> bool {
+        let asks = self.desk.live.skin().asks.clone();
+        // One that asks for nothing has nothing to be allowed.
+        !asks.nothing() && self.may(Wish::Skin(asks), by_itself)
     }
 
     /// Whether they have allowed it already.
     pub fn has_leave(&self) -> bool {
-        self.desk.permits.answer(&self.desk.live.skin().asks) == Ok(Some(true))
+        self.desk.permits.said(&Wish::Skin(self.desk.live.skin().asks.clone())) == Ok(Some(true))
     }
 
     /// Do it, if the person allows it.

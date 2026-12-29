@@ -46,6 +46,7 @@ impl App {
         }
         let listen = self.skins().any(|d| d.listens);
         self.clicks.listen(listen, &self.control);
+        let (news, risen) = (self.news_for_panel, self.risen);
         self.refresh_panel()?;
         self.refresh_offer()?;
         self.tell_theme()?;
@@ -57,6 +58,8 @@ impl App {
             Ok(())
         })?;
         self.follow_folders()?;
+        let risen = risen || self.risen;
+        self.refresh_leave(news, risen)?;
         // With an answer there is more to read.
         if self.skins().any(|d| d.shown && d.changed) {
             self.at_skins(App::refresh_desk)?;

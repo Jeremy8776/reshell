@@ -293,9 +293,15 @@ fn read_programs(s: &Section) -> Vec<String> {
         s.rd.report(p.1, "a skin can ask for at most 20 programs");
     }
     for (p, at) in &all {
-        let odd = |c: char| c.is_control() || (!c.is_ascii() && !c.is_alphanumeric()) || c == '"';
-        let far = p.starts_with("\\\\") || p.starts_with("//");
-        if p.trim() != *p || p.is_empty() || p.len() > 200 || p.contains(odd) || far {
+        let odd =
+            |c: char| c.is_control() || (!c.is_ascii() && !c.is_alphanumeric()) || "\"?*<>|".contains(c);
+        // Windows takes / for \, so any two of them lead to another computer. A : anywhere but behind the letter of a disk
+        // makes an address of it, such as https: or search-ms:, and that would be a way out that nobody is told about.
+        let far = p.starts_with(['\\', '/']) && p[1..].starts_with(['\\', '/']);
+        let bytes = p.as_bytes();
+        let disk = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+        let address = if disk { p[2..].contains(':') } else { p.contains(':') };
+        if p.trim() != *p || p.is_empty() || p.len() > 200 || p.contains(odd) || far || address {
             s.rd.report(
                 *at,
                 "a program must be a plain name or path on this computer, of at most 200 characters",

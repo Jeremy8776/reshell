@@ -251,7 +251,7 @@ impl App {
         self.desk.session.pressed = Some(key.clone());
         if let Some(name) = self.slider(&key) {
             if Dial::of(&name).is_some() && !self.has_leave() {
-                // The question takes the mouse, so the next pull is the first that counts.
+                // The next pull is the first that counts.
                 self.desk.session.pressed = None;
                 self.allowed();
                 return Ok(());

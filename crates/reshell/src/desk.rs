@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use windows::core::Result;
 
 pub struct Desk {
-    /// The desk of the control panel, or of the window about new versions. The program answers in place of a script.
+    /// The desk of the control panel, or of another window of Reshell itself. The program answers in place of a script.
     pub own: bool,
     /// Tells desks apart. A skin gets the next number when it is switched on, so this is also their order. The control panel
     /// has none.
@@ -188,16 +188,18 @@ pub enum Seat {
     Panel,
     /// The window about new versions of Reshell.
     Prompt,
+    /// The window that asks for the leave of the person.
+    Leave,
 }
 
 impl App {
     /// All of them, wherever they are at the moment.
     pub fn desks(&self) -> impl Iterator<Item = &Desk> {
-        let ours = [&self.panel, &self.updates.prompt];
+        let ours = [&self.panel, &self.updates.prompt, &self.leave.window];
         std::iter::once(&self.desk).chain(&self.rest).chain(ours.into_iter().filter_map(|d| d.as_deref()))
     }
     pub fn desks_mut(&mut self) -> impl Iterator<Item = &mut Desk> {
-        let ours = [&mut self.panel, &mut self.updates.prompt];
+        let ours = [&mut self.panel, &mut self.updates.prompt, &mut self.leave.window];
         std::iter::once(&mut self.desk)
             .chain(&mut self.rest)
             .chain(ours.into_iter().filter_map(|d| d.as_deref_mut()))
@@ -220,10 +222,11 @@ impl App {
             Seat::Rest(i) => self.rest.get(i),
             Seat::Panel => self.panel.as_deref(),
             Seat::Prompt => self.updates.prompt.as_deref(),
+            Seat::Leave => self.leave.window.as_deref(),
         }
     }
     pub fn seat(&self, is: impl Fn(&Desk) -> bool) -> Option<Seat> {
-        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt]);
+        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt, Seat::Leave]);
         all.into_iter().find(|s| self.desk_at(*s).is_some_and(&is))
     }
 
@@ -233,6 +236,7 @@ impl App {
             Seat::Rest(i) => self.rest.get_mut(i),
             Seat::Panel => self.panel.as_deref_mut(),
             Seat::Prompt => self.updates.prompt.as_deref_mut(),
+            Seat::Leave => self.leave.window.as_deref_mut(),
         };
         if let Some(d) = other {
             std::mem::swap(&mut self.desk, d);

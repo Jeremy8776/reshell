@@ -13,6 +13,7 @@ use crate::app::App;
 use crate::changes::named;
 use crate::hand::Hold;
 use crate::menu;
+use crate::permit::Wish;
 use reshell_files::{Fit, Keys, Order, Place, Problem, Way};
 use reshell_skin::{Landing, Origin};
 use std::path::PathBuf;
@@ -65,11 +66,14 @@ impl App {
         }
         if dropped {
             self.known_cargo = None;
-            if let Some((_, folder, way)) = found
-                && self.may_change(&folder.root)
-            {
+            if let Some((_, folder, way)) = found {
                 let (files, moves) = (c.files.clone(), way == Way::Move);
-                self.desk.carry_out(folder.root.clone(), Order::Bring { at: folder, files, moves });
+                let (root, order) = (folder.root.clone(), Order::Bring { at: folder, files, moves });
+                if self.may_change(&root) {
+                    self.desk.carry_out(root, order);
+                } else {
+                    self.files_wait(root, order);
+                }
             }
         }
         Ok(())
@@ -104,7 +108,7 @@ impl App {
         let same = |n: &Known| Arc::ptr_eq(&n.cargo, c) && n.desk == self.desk.number && n.at == at;
         if !self.known_cargo.as_ref().is_some_and(same) {
             // After a No the sign at the mouse says so from the start.
-            let refused = self.desk.permits.change_answer(folder) == Ok(Some(false));
+            let refused = self.desk.permits.said(&Wish::Change(folder.clone())) == Ok(Some(false));
             let fit = if refused { None } else { Fit::of(&c.files, &at) };
             self.known_cargo = Some(Known { cargo: c.clone(), desk: self.desk.number, at: at.clone(), fit });
         }
@@ -135,9 +139,9 @@ impl App {
             return;
         }
         let moves = changes
-            && match self.desk.permits.change_answer(&folder) {
+            && match self.desk.permits.said(&Wish::Change(folder.clone())) {
                 Ok(Some(a)) => a,
-                // The question takes the mouse, so the next pull is the first that counts.
+                // The next pull is the first that counts.
                 _ => {
                     self.may_change(&folder);
                     return;

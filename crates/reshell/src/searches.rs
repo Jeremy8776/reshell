@@ -3,7 +3,7 @@
 //! Where a file is stays here. The skin sees its name and the name of the folder that it is in.
 use crate::app::App;
 use crate::files::{Files, Seen, called, record};
-use crate::menu;
+use crate::permit::Wish;
 use reshell_skin::{Answer, FileUse, Origin, Record, Val};
 use reshell_sources::Hits;
 use std::time::Instant;
@@ -48,25 +48,9 @@ impl Files {
 impl App {
     /// Whether the person lets this skin look for files. The first time that is a question.
     pub fn may_search(&mut self) -> bool {
-        let skin = self.desk.live.skin();
+        let folders = self.desk.live.skin().search.clone();
         // The skin was checked for this, but it costs nothing to be sure.
-        if skin.search.is_empty() {
-            return false;
-        }
-        let answer = self.desk.permits.may_search(self.control.0, &skin.name, &skin.search);
-        self.news_for_panel = true;
-        match answer {
-            Ok(allowed) => {
-                self.desk.answered_search(Some(allowed));
-                allowed
-            }
-            // That is no answer of the person, so what they said before still counts.
-            Err(e) => {
-                self.desk.vain = true;
-                menu::tell(self.control.0, &e);
-                false
-            }
-        }
+        !folders.is_empty() && self.may(Wish::Search(folders), false)
     }
 
     /// Open, show or copy one that was clicked.

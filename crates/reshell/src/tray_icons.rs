@@ -135,8 +135,8 @@ impl App {
 
     /// Pass a click on to the program, if the person allows the skin to.
     pub fn press_icon(&mut self, id: u64, button: Press) {
-        // The mouse may be somewhere else after a question.
-        let at = crate::hand::cursor();
+        // After a question the mouse is somewhere else.
+        let at = self.leave.then.cursor.unwrap_or_else(crate::hand::cursor);
         if self.desk.live.skin().asks.tray && self.allowed() {
             self.hub.tray.send(TrayOrder::Press { id, button, at });
         }

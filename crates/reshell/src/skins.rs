@@ -10,6 +10,7 @@ use crate::explorer;
 use crate::hand::Hold;
 use crate::load;
 use crate::menu;
+use crate::permit::Wish;
 use crate::watch;
 use reshell_skin::{Change, Files};
 use std::path::{Path, PathBuf};
@@ -104,7 +105,11 @@ impl App {
         self.data.time = load::time();
         self.desk.feeding.clear();
         // It may ask for something else now.
-        let answer = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
+        let skin = self.desk.live.skin();
+        let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
+        let (answer, clips) = (said(Wish::Skin(skin.asks.clone())), said(Wish::Clips));
+        let search = said(Wish::Search(skin.search.clone()));
+        self.leave.stale = true;
         self.desk.answered(answer);
         // Without a yes it opens as ever, and asks.
         if std::mem::take(&mut self.desk.quiet)
@@ -112,9 +117,7 @@ impl App {
         {
             self.desk.session.stay_closed(&name);
         }
-        let clips = self.desk.permits.clip_answer().unwrap_or_default();
         self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
-        let search = self.desk.permits.search_answer(&self.desk.live.skin().search).unwrap_or_default();
         self.desk.answered_search(search.filter(|_| !self.desk.live.skin().search.is_empty()));
         self.hear(None);
         self.recall_places();

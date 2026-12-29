@@ -42,6 +42,7 @@ mod kept;
 mod keys;
 mod language;
 mod layouts;
+mod leave;
 mod line;
 mod load;
 mod menu;

@@ -74,47 +74,53 @@ impl App {
                 return;
             }
             for e in all {
-                match e {
-                    // One that is pinned to the bar and has no window.
-                    Effect::SwitchWindow(id) | Effect::ShowWindow(id) if is_program(id) => self.launch(id),
-                    Effect::SwitchWindow(id) => apps::toggle(id as isize),
-                    Effect::ShowWindow(id) => apps::show(id as isize),
-                    Effect::Minimise(panel) => self.send_down(panel),
-                    Effect::Maximise(panel) => self.fill_screen(panel, None),
-                    Effect::Front(panel) => self.bring_up(panel),
-                    Effect::Launch(id) => self.launch(id),
-                    Effect::Press(id, button) => self.press_icon(id, button),
-                    Effect::Pin(id) => self.pin_program(id),
-                    Effect::PinToBar(id) => self.pin_to_bar(id),
-                    Effect::PickScreen(n) => self.pick_screen(n),
-                    Effect::Open { feed, place, file, more, how } => {
-                        self.use_file(&feed, place, file, more, how)
-                    }
-                    Effect::UseFound(id, how) => self.use_found(id, how),
-                    Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
-                    Effect::UndoChange => self.undo_change(),
-                    Effect::Go { panel, feed, to } => self.go_to(panel, feed, to),
-                    Effect::OpenSender(id) => self.open_sender(id),
-                    Effect::Dismiss(ids) => {
-                        self.dismiss(&ids);
-                        self.remove_clips(&ids);
-                    }
-                    Effect::PutBack(id) => self.put_back_clip(id),
-                    Effect::ClearClips => self.clear_clips(),
-                    Effect::WindowsStart => self.windows_start(),
-                    Effect::ShowDesktop => crate::desktop::toggle(),
-                    Effect::NextLanguage => self.next_language(),
-                    Effect::Visit(address) => self.visit(&address),
-                    Effect::Start(program) => self.start(&program),
-                    Effect::Control(order) => self.control(order),
-                    // The control panel has no script. The program itself answers.
-                    Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
-                    Effect::Run(_, who) if left == 0 => self.goes_round(&who),
-                    Effect::Run(function, who) => {
-                        left -= 1;
-                        self.call(&function, who);
-                    }
-                }
+                // Whoever has to ask the person first knows what to do after a yes.
+                self.leave.then.doing = Some(e.clone());
+                self.effect(e, &mut left);
+                self.leave.then.doing = None;
+            }
+        }
+    }
+
+    /// `left`: so many scripts may still be called.
+    pub fn effect(&mut self, e: Effect, left: &mut usize) {
+        match e {
+            // One that is pinned to the bar and has no window.
+            Effect::SwitchWindow(id) | Effect::ShowWindow(id) if is_program(id) => self.launch(id),
+            Effect::SwitchWindow(id) => apps::toggle(id as isize),
+            Effect::ShowWindow(id) => apps::show(id as isize),
+            Effect::Minimise(panel) => self.send_down(panel),
+            Effect::Maximise(panel) => self.fill_screen(panel, None),
+            Effect::Front(panel) => self.bring_up(panel),
+            Effect::Launch(id) => self.launch(id),
+            Effect::Press(id, button) => self.press_icon(id, button),
+            Effect::Pin(id) => self.pin_program(id),
+            Effect::PinToBar(id) => self.pin_to_bar(id),
+            Effect::PickScreen(n) => self.pick_screen(n),
+            Effect::Open { feed, place, file, more, how } => self.use_file(&feed, place, file, more, how),
+            Effect::UseFound(id, how) => self.use_found(id, how),
+            Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
+            Effect::UndoChange => self.undo_change(),
+            Effect::Go { panel, feed, to } => self.go_to(panel, feed, to),
+            Effect::OpenSender(id) => self.open_sender(id),
+            Effect::Dismiss(ids) => {
+                self.dismiss(&ids);
+                self.remove_clips(&ids);
+            }
+            Effect::PutBack(id) => self.put_back_clip(id),
+            Effect::ClearClips => self.clear_clips(),
+            Effect::WindowsStart => self.windows_start(),
+            Effect::ShowDesktop => crate::desktop::toggle(),
+            Effect::NextLanguage => self.next_language(),
+            Effect::Visit(address) => self.visit(&address),
+            Effect::Start(program) => self.start(&program),
+            Effect::Control(order) => self.control(order),
+            // The control panel has no script. The program itself answers.
+            Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
+            Effect::Run(_, who) if *left == 0 => self.goes_round(&who),
+            Effect::Run(function, who) => {
+                *left -= 1;
+                self.call(&function, who);
             }
         }
     }

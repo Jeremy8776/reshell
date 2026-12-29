@@ -184,6 +184,25 @@ fn programs_need_permission() {
     for odd in ["", " x", "a\\nb", "\\u202e", "a\\\"b", "\\\\\\\\pc\\\\x.exe"] {
         says(&format!("[permissions]\nprograms=[\"{odd}\"]\n"), "plain name");
     }
+    // Neither another computer nor an address, which would be a way out past the list under web.
+    for far in [
+        r"\\evil.example\a.exe",
+        "//evil.example/a.exe",
+        r"\/evil.example/a.exe",
+        r"/\evil.example\a.exe",
+        r"\??\UNC\evil.example\a.exe",
+        "https://evil.example/?1",
+        "HTTP://evil.example",
+        "mailto:a@evil.example",
+        "search-ms:crumb=location:evil.example",
+        r"C:\a.exe:b",
+        "x:",
+    ] {
+        says(&format!("[permissions]\nprograms=['{far}']\n"), "plain name");
+    }
+    for near in ["notepad", r"C:\Program Files\a b\c.exe", "D:/tools/a.exe", "calc.exe"] {
+        parse(&format!("[permissions]\nprograms=['{near}']\n")).unwrap();
+    }
 }
 
 #[test]

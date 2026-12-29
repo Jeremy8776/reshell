@@ -655,6 +655,31 @@ Jeremy chose it on 29/12/2026, after a look at [PixelPerch](https://github.com/R
 - **Looking for files has a question of its own too**, `[[search]]`, for just the folders that the skin names. To show the names in the Desktop folder is not to look through everything
   in Documents, so a yes for `folders` does not count here. Other folders are another question. It comes when the skin is on, after the one about copied texts.
 
+### The window that asks
+
+- **Reshell draws the question itself** (`crates/reshell/src/leave`), from a skin that is built into the program and on a desk of its own. No skin, script or theme can
+  draw it, change it, or answer it. A skin can still paint something that looks like it, but a click there does nothing: only this desk can give the orders.
+- **Nothing waits for the window.** What needs a yes that nobody has given does not happen. The click is remembered, and done once after a yes. Only the last click of each skin is.
+- When a skin asks without a click, as after the start, the window has **everything that the skins that are on may ask for**, so it is answered once. After a click it has only what that skin wants.
+- **"Allow all" covers what is on the screen and nothing else.** Each row holds the very list its text was made of. A skin that asks for more later has another list, so it asks again.
+- **What goes online stands apart**, with its hosts, what it sends of yours, and what else it sees. Titles of windows and what is playing need no permission, so they are named here. "Allow all"
+  leaves these out. `ALL_COVERS_ONLINE` in `leave/mod.rs` is the one place that says so, and the button and the text follow it.
+- **A yes counts only when the rows have stood still for half a second**, also after a panel of a skin came up. Otherwise a row that moves up after an answer, or a panel that opens just
+  then, could get a click that was meant for something else. A no counts at once.
+- Closing the window is a no to what was asked for. What only stood there because it might be asked later stays open.
+- The name that a skin gives itself is cut to 40 letters, on one line, without quotation marks and without letters that cannot be seen or turn the direction of writing round.
+
+### What a skin with web addresses can do
+
+Looked at on 29/12/2026, with a test for each refusal. Where the tests are: `crates/skin/tests/web.rs`, `crates/address/src/tests.rs`, `crates/sources/src/fetch_tests.rs` and `wire.rs`.
+
+- An address and a header hold only fixed text and what the person filled in. Every other kind of value is an error when the skin is read. A script can neither make nor change a source.
+- Only the hosts that were allowed, also when a server sends us on. A name on the internet that leads into the home network is refused before anything is sent.
+- A secret goes to one host. It is tied to the skin, the question and the host, so a skin that names another host has none.
+- **Two gaps were closed.** A "program" could be a web address, so a script could have chosen among 20 of them and told somebody something that way. And `\\/name` or `/\name` got past the check for
+  other computers. Now a program has no `:` but behind the letter of a disk, and does not begin with two strokes of any kind.
+- What remains is written down in [data sources](SOURCES.md#why-nothing-gets-out): a server that is allowed can see when a panel is open.
+
 ## Programs that a skin starts
 
 - The skin lists them, and Reshell asks with its own dialog and in its own words.

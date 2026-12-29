@@ -7,6 +7,7 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
+use crate::permit::Wish;
 use crate::use_file;
 use reshell_skin::{FileUse, Origin, Record, Val};
 use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, path_of, written};
@@ -185,6 +186,28 @@ impl Desk {
         }
         self.forget_secrets();
     }
+    /// The person has said this. Of changing files nothing is known here: `permits` is asked each time.
+    pub fn heard(&mut self, wish: &Wish, allowed: bool) {
+        match wish {
+            // It may ask for something else by now.
+            Wish::Skin(asks) if *asks == self.live.skin().asks => self.answered(Some(allowed)),
+            Wish::Search(folders) if *folders == self.live.skin().search => {
+                self.answered_search(Some(allowed))
+            }
+            Wish::Clips => self.answered_clips(Some(allowed)),
+            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) => {}
+        }
+    }
+    /// Whether it makes sense to ask about this before the skin does. Not while it waits for something to be filled in.
+    pub fn can_be_asked(&self, wish: &Wish) -> bool {
+        let chosen = |f: &String| !f.starts_with("{ask.");
+        match wish {
+            Wish::Skin(asks) => asks.folders.iter().all(chosen) && self.can_read(),
+            Wish::Search(folders) => folders.iter().all(chosen),
+            Wish::Change(f) => chosen(f),
+            Wish::Clips => true,
+        }
+    }
     /// Whether the skin may be told what this source says.
     pub fn may_see(&self, from: &Origin) -> bool {
         match from {
@@ -203,12 +226,15 @@ impl Desk {
     /// everything that it would read waits for something to be filled in: nobody knows yet whether it will ever be.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
+        let reads = !asks.folders.is_empty() || asks.notifications || !asks.web.is_empty();
+        self.leave.is_none() && !self.vain && (reads && self.can_read() || asks.windows)
+    }
+    /// Something that it would read is ready, or it reads nothing.
+    fn can_read(&self) -> bool {
         // What was copied and a search have questions of their own.
         let other = |f: &Origin| matches!(f, Origin::Clips | Origin::Search { .. });
         let its = || self.live.skin().feeds.iter().filter(|f| f.from.private() && !other(&f.from));
-        let reads = !asks.folders.is_empty() || asks.notifications || !asks.web.is_empty();
-        let reads = reads && (its().next().is_none() || its().any(|f| self.ready(f)));
-        self.leave.is_none() && !self.vain && (reads || asks.windows)
+        its().next().is_none() || its().any(|f| self.ready(f))
     }
     pub fn asks_for_clips(&self) -> bool {
         self.live.skin().clipboard && self.clips.is_none() && !self.vain
@@ -227,13 +253,14 @@ impl App {
         // To arrange windows it needs no panel of its own.
         let there = self.desk.visible() || self.desk.shown && self.desk.live.skin().asks.windows;
         if self.desk.asks_by_itself() && there {
-            self.allowed();
+            self.allowed_by(true);
         }
         if self.desk.asks_for_clips() && self.desk.visible() {
-            self.may_show_clips();
+            self.may(Wish::Clips, true);
         }
         if self.desk.asks_for_search() && self.desk.visible() {
-            self.may_search();
+            let folders = self.desk.live.skin().search.clone();
+            self.may(Wish::Search(folders), true);
         }
     }
 

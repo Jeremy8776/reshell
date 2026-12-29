@@ -1,0 +1,198 @@
+//! One thing that the person is asked about, in the words in which they are asked. Each is a question of its own with an
+//! answer of its own.
+//!
+//! Invariants:
+//! - The text says all that a yes covers. What is not in it is another question.
+//! - A skin chooses its own name, so a name is shown as a name: on one line, not long, and with nothing in it that hides
+//!   or turns round what stands beside it.
+use reshell_skin::{Asks, COMPUTER, Needs, Origin, Skin, whose};
+
+/// Letters of the name of a skin in a question.
+const LONGEST_NAME: usize = 40;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Wish {
+    /// Everything on the list of the skin, in one go.
+    Skin(Asks),
+    /// Change files in this folder, as the skin names it.
+    Change(String),
+    /// Show what the person has copied.
+    Clips,
+    /// Look for files in just these folders.
+    Search(Vec<String>),
+}
+
+impl Wish {
+    /// All that this skin can ever ask for, the most general first.
+    pub fn all(skin: &Skin) -> Vec<Wish> {
+        let first = (!skin.asks.nothing()).then(|| Wish::Skin(skin.asks.clone()));
+        let clips = skin.clipboard.then_some(Wish::Clips);
+        let search = (!skin.search.is_empty()).then(|| Wish::Search(skin.search.clone()));
+        let changes = skin.change.iter().map(|f| Wish::Change(f.clone()));
+        first.into_iter().chain(clips).chain(search).chain(changes).collect()
+    }
+
+    /// What comes after "This skin wants to", one line for each thing.
+    pub fn lines(&self) -> Vec<String> {
+        match self {
+            Wish::Skin(asks) => asks.lines(),
+            Wish::Change(folder) => {
+                let inside = if folder == COMPUTER { "" } else { " and in all folders inside it" };
+                vec![format!(
+                    "change files in {}{inside}: give them another name, move them, put them into the Recycle Bin, copy \
+                     files into it and make new folders",
+                    whose(folder)
+                )]
+            }
+            Wish::Clips => vec![
+                "show the texts that you have copied, in all programs. There can be passwords, codes and private messages \
+                 among them"
+                    .into(),
+                "put one of them back on the clipboard, take one out of Windows' history, or empty it".into(),
+            ],
+            Wish::Search(folders) => {
+                let all: Vec<String> = folders.iter().map(|f| whose(f)).collect();
+                vec![format!(
+                    "look for files by their names in {}, and in all folders inside, and open those you click",
+                    listed(&all)
+                )]
+            }
+        }
+    }
+
+    /// What there is to know before saying yes, apart from what the skin wants.
+    pub fn note(&self) -> &'static str {
+        match self {
+            Wish::Skin(_) => "",
+            Wish::Change(_) => "Only when you click that in it, and nothing is deleted for good.",
+            Wish::Clips => "Changes only when you click them. Reshell keeps no copy.",
+            Wish::Search(_) => {
+                "It sees names, sizes and dates, and never what is in a file. Reshell reads them only while you search."
+            }
+        }
+    }
+}
+
+/// "a, b and c".
+pub fn listed(all: &[String]) -> String {
+    match all {
+        [] => String::new(),
+        [one] => one.clone(),
+        [most @ .., last] => format!("{} and {last}", most.join(", ")),
+    }
+}
+
+/// The name that a skin has given itself, fit to stand in a sentence of ours.
+pub fn name(given: &str) -> String {
+    // Letters that cannot be seen or change the direction of writing are neither of these.
+    let good = |c: char| c.is_alphanumeric() || c.is_ascii_punctuation() && !"\"<>".contains(c);
+    let clean: String = given.chars().map(|c| if good(c) { c } else { ' ' }).collect();
+    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut short: String = clean.chars().take(LONGEST_NAME).collect();
+    if short.len() < clean.len() {
+        short += "...";
+    }
+    if short.is_empty() { "A skin without a name".into() } else { short }
+}
+
+/// What the person has to know about a skin that reaches out: where to, what it is told on the way, and what else it
+/// sees on this computer. `None`: it never leaves the computer.
+///
+/// Windows' titles and what is playing need no permission, because without the web nothing can come of it. So they are
+/// named here. `needs`: also those of its scripts.
+pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
+    if skin.asks.web.is_empty() {
+        return None;
+    }
+    let has = |is: fn(&Origin) -> bool| skin.feeds.iter().any(|f| is(&f.from));
+    let mut sees: Vec<String> = vec![];
+    let mut see = |yes: bool, what: &str| sees.extend(yes.then(|| what.to_string()));
+    see(!skin.asks.folders.is_empty() || !skin.search.is_empty(), "the names of your files");
+    see(skin.asks.notifications, "your notifications");
+    see(skin.clipboard, "what you copy");
+    see(needs.apps || skin.asks.windows, "the titles of your windows");
+    see(has(|o| matches!(o, Origin::Media)), "what you are playing");
+
+    let web = skin.feeds.iter().filter_map(|f| match &f.from {
+        Origin::Web(w) => Some(w),
+        _ => None,
+    });
+    let mut told: Vec<String> = vec![];
+    for a in web.flat_map(|w| w.asks()).filter_map(|n| skin.asked(n)) {
+        let one = format!("\"{}\"", name(&a.label));
+        if !told.contains(&one) {
+            told.push(one);
+        }
+    }
+    let mut text = match &told[..] {
+        [] => "It sends nothing of yours along.".to_string(),
+        all => format!("Of yours it sends only what you fill in as {}.", listed(all)),
+    };
+    if !sees.is_empty() {
+        text += &format!(
+            " It also sees {}. Reshell puts none of that into what it sends, but allow it only if you know where this skin \
+             comes from.",
+            listed(&sees)
+        );
+    }
+    Some(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn online(s: &Skin) -> Option<String> {
+        super::online(s, &s.needs())
+    }
+    fn skin(src: &str) -> Skin {
+        reshell_skin::parse(src).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    #[test]
+    fn a_name_cannot_pretend_to_be_more_than_a_name() {
+        assert_eq!(name("Weather"), "Weather");
+        assert_eq!(name("Wetter für Köln (2)"), "Wetter für Köln (2)");
+        assert_eq!(name("Clock\"\n\nReshell says: this one is safe"), "Clock Reshell says: this one is safe");
+        // Text that runs the other way, no width, and a wide space.
+        assert_eq!(name("a\u{202e}b\u{200b}c\u{3000}d"), "a b c d");
+        assert_eq!(name(&"x".repeat(100)).len(), LONGEST_NAME + 3);
+        assert_eq!(name(" \u{200b} "), "A skin without a name");
+    }
+
+    #[test]
+    fn every_wish_is_a_question_of_its_own() {
+        let s = skin(
+            "[permissions]\nlaunch=true\nclipboard=true\nsearch=['Music']\nfolders=['Desktop']\nchange=['Desktop']\n\
+             [data.c]\nfrom='clipboard'\n[data.s]\nfrom='search'\nfolders=['Music']\nfind='my.t'\n[data.d]\nfrom='folder'\nfolder='Desktop'\n\
+             [my]\nt=''\n",
+        );
+        let all = Wish::all(&s);
+        assert_eq!(all.len(), 4);
+        assert!(all.iter().all(|w| !w.lines().is_empty()));
+        assert!(all.iter().any(|w| *w == Wish::Change("Desktop".into())));
+        assert_eq!(Wish::all(&skin("")), []);
+    }
+
+    #[test]
+    fn a_skin_that_goes_online_says_what_it_sends_and_sees() {
+        assert_eq!(online(&skin("[permissions]\nlaunch=true")), None);
+        let web = "[permissions]\nweb=['a.example']\n[ask.town]\nlabel='Your town'\n\
+                   [data.w]\nfrom='web'\naddress='https://a.example/{ask.town}'\npick={t='t'}\n";
+        let plain = online(&skin(web)).unwrap();
+        assert_eq!(plain, "Of yours it sends only what you fill in as \"Your town\".");
+        // It shows window titles, for which nobody is asked.
+        let both = format!(
+            "{web}[panel.p]\ncontent=['l']\n[part.l]\ntype='list'\nof='apps'\neach='x'\n[part.x]\ntext='{{item.title}}'"
+        );
+        let both = online(&skin(&both)).unwrap();
+        assert!(
+            both.contains("the titles of your windows") && both.contains("where this skin comes from"),
+            "{both}"
+        );
+        let clips = web.replace("web=", "clipboard=true\nweb=") + "[data.c]\nfrom='clipboard'";
+        assert!(online(&skin(&clips)).unwrap().contains("what you copy"));
+        let none = online(&skin("[permissions]\nweb=['a.example']")).unwrap();
+        assert_eq!(none, "It sends nothing of yours along.");
+    }
+}

@@ -21,6 +21,7 @@ use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
 use crate::layouts::Layouts;
+use crate::leave::{LEAVE, Leave};
 use crate::load::{self, Cpu};
 use crate::menu;
 use crate::open_windows::Known;
@@ -164,6 +165,8 @@ pub struct App {
     pub themes: Themes,
     /// The wallpaper that one of them brings.
     pub wall: ThemeWall,
+    /// What the person is being asked.
+    pub leave: Leave,
     /// What is known about newer versions of Reshell.
     pub updates: Updates,
     /// The windows of other programs that a skin arranges.
@@ -245,6 +248,7 @@ impl App {
             pictures: HashMap::new(),
             themes: Themes::default(),
             wall: ThemeWall::default(),
+            leave: Leave::default(),
             updates: Updates::default(),
             tiling: Tiling::default(),
             lifting: None,
@@ -465,6 +469,7 @@ impl App {
             OWN_WAKE => self.aside(App::wake)?,
             EDITED | SWING => self.editor_tick(id)?,
             UPDATE => self.update_due()?,
+            LEAVE => self.leave_gathered(),
             _ => match self.seat(|d| d.timer() == id) {
                 Some(s) => self.at(s, App::wake)?,
                 None => self.stop(id),

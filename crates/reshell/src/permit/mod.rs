@@ -1,0 +1,175 @@
+//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, look for files, move windows, go to web addresses, and change things on the computer. Reshell
+//! itself asks the person first, once for each skin and each [`Wish`]. `kept.rs` has the file with the answers, and `leave` the window that asks.
+//!
+//! Invariant: an answer counts for exactly the wish it was given to. A skin that asks for one thing more has another wish.
+mod kept;
+mod wish;
+
+use crate::home;
+use kept::{Answer, ChangeAnswer, ClipAnswer, SearchAnswer, answers, write};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::core::{HSTRING, w};
+pub use wish::{Wish, name, online};
+
+/// A timer that starts programs or switches radios must not bury the screen: this many in this time.
+const MOST: usize = 5;
+const WITHIN: Duration = Duration::from_secs(10);
+
+pub struct Permits {
+    place: PathBuf,
+    folder: String,
+    started: Vec<Instant>,
+}
+
+impl Permits {
+    /// `folder` is the one of the skin.
+    pub fn new(folder: &Path) -> Permits {
+        Permits { place: home::folder(), folder: folder.display().to_string(), started: vec![] }
+    }
+
+    /// Start a program, or open a page of Windows Settings. False: there were too many just before.
+    pub fn start(&mut self, what: &str) -> bool {
+        let fine = self.not_too_often();
+        if fine {
+            launch(what.into());
+        }
+        fine
+    }
+
+    /// False when the skin has done too much in a short time already. This counts as one more.
+    pub fn not_too_often(&mut self) -> bool {
+        self.started.retain(|t| t.elapsed() < WITHIN);
+        let fine = self.started.len() < MOST;
+        if fine {
+            self.started.push(Instant::now());
+        }
+        fine
+    }
+
+    /// The folder of the skin, by which its answers are kept.
+    pub fn folder(&self) -> &str {
+        &self.folder
+    }
+
+    /// What the person has said about just this. `None`: nobody has asked yet.
+    pub fn said(&self, wish: &Wish) -> Result<Option<bool>, String> {
+        let all = answers(&self.place)?;
+        let me = &self.folder;
+        Ok(match wish {
+            Wish::Skin(asks) => {
+                all.skins.iter().find(|a| a.folder == *me && a.asks == *asks).map(|a| a.allowed)
+            }
+            Wish::Change(f) => {
+                all.changes.iter().find(|a| a.skin == *me && a.folder == *f).map(|a| a.allowed)
+            }
+            Wish::Clips => all.clips.iter().find(|a| a.skin == *me).map(|a| a.allowed),
+            Wish::Search(f) => {
+                all.searches.iter().find(|a| a.skin == *me && a.folders == *f).map(|a| a.allowed)
+            }
+        })
+    }
+
+    /// Remember an answer in place of any earlier one of the same kind. Of changes there is one for each folder.
+    pub fn say(&self, wish: &Wish, allowed: bool) -> Result<(), String> {
+        let mut all = answers(&self.place).unwrap_or_default();
+        let me = &self.folder;
+        match wish {
+            Wish::Skin(asks) => {
+                all.skins.retain(|a| a.folder != *me);
+                all.skins.push(Answer { folder: me.clone(), asks: asks.clone(), allowed });
+            }
+            Wish::Change(f) => {
+                all.changes.retain(|a| a.skin != *me || a.folder != *f);
+                all.changes.push(ChangeAnswer { skin: me.clone(), folder: f.clone(), allowed });
+            }
+            Wish::Clips => {
+                all.clips.retain(|a| a.skin != *me);
+                all.clips.push(ClipAnswer { skin: me.clone(), allowed });
+            }
+            Wish::Search(f) => {
+                all.searches.retain(|a| a.skin != *me);
+                all.searches.push(SearchAnswer { skin: me.clone(), folders: f.clone(), allowed });
+            }
+        }
+        write(&self.place, &all)
+    }
+}
+
+/// On a thread of its own, because finding a program can take long. What a skin starts goes through `Permits::start`.
+pub fn launch(program: String) {
+    let _ = std::thread::Builder::new().name("start".into()).spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        // Without arguments. Windows itself says when there is no such program.
+        ShellExecuteW(None, w!("open"), &HSTRING::from(program), None, None, SW_SHOWNORMAL);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reshell_skin::Asks;
+
+    fn change(folder: &str) -> Wish {
+        Wish::Change(folder.into())
+    }
+
+    #[test]
+    fn showing_what_was_copied_is_an_answer_of_its_own() {
+        let place = std::env::temp_dir().join(format!("reshell-clips-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let starts = Wish::Skin(Asks { launch: true, ..Default::default() });
+        a.say(&starts, true).unwrap();
+        assert_eq!(a.said(&Wish::Clips), Ok(None), "a yes to something else is none to this");
+        a.say(&Wish::Clips, true).unwrap();
+        a.say(&Wish::Clips, false).unwrap();
+        // A no takes nothing else away, and counts for this skin only.
+        assert_eq!((a.said(&Wish::Clips), a.said(&starts)), (Ok(Some(false)), Ok(Some(true))));
+        assert_eq!(b.said(&Wish::Clips), Ok(None));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn looking_for_files_is_an_answer_of_its_own_for_these_folders() {
+        let place = std::env::temp_dir().join(format!("reshell-searches-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let folders = ["Music".to_string(), "Desktop".to_string()];
+        let (some, more) = (Wish::Search(folders[..1].to_vec()), Wish::Search(folders.to_vec()));
+        let looks = Wish::Skin(Asks { folders: folders.to_vec(), ..Default::default() });
+        a.say(&looks, true).unwrap();
+        a.say(&Wish::Clips, true).unwrap();
+        assert_eq!(a.said(&more), Ok(None), "to show a folder is not to look through all inside it");
+        a.say(&some, true).unwrap();
+        // Another folder is another question.
+        assert_eq!([a.said(&some), a.said(&more)], [Ok(Some(true)), Ok(None)]);
+        a.say(&more, false).unwrap();
+        assert_eq!([a.said(&some), a.said(&more)], [Ok(None), Ok(Some(false))]);
+        assert_eq!((a.said(&looks), a.said(&Wish::Clips)), (Ok(Some(true)), Ok(Some(true))));
+        assert_eq!(b.said(&some), Ok(None));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn changing_files_is_an_answer_of_its_own_for_each_folder() {
+        let place = std::env::temp_dir().join(format!("reshell-changes-{}", std::process::id()));
+        let of = |skin: &str| Permits { place: place.clone(), folder: skin.into(), started: vec![] };
+        let (a, b) = (of("a"), of("b"));
+        let looks = Wish::Skin(Asks { folders: vec!["Desktop".into()], ..Default::default() });
+        a.say(&looks, true).unwrap();
+        assert_eq!(a.said(&change("Desktop")), Ok(None), "to look is not to change");
+        a.say(&change("Desktop"), true).unwrap();
+        a.say(&change("Music"), true).unwrap();
+        a.say(&change("Music"), false).unwrap();
+        assert_eq!([a.said(&change("Desktop")), a.said(&change("Music"))], [Ok(Some(true)), Ok(Some(false))]);
+        assert_eq!((b.said(&change("Desktop")), a.said(&looks)), (Ok(None), Ok(Some(true))));
+        // Neither answer takes the other away.
+        a.say(&looks, false).unwrap();
+        assert_eq!(a.said(&change("Desktop")), Ok(Some(true)));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+}

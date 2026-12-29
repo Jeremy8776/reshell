@@ -10,6 +10,7 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, post};
 use crate::menu;
+use crate::permit::Wish;
 use crate::question;
 use reshell_files::{Done, Named, Order, Outcome, Person, Place, Problem, Question, carry_out};
 use reshell_skin::{FileChange, FileMark, Origin};
@@ -148,13 +149,7 @@ impl App {
         if !skin.change.iter().any(|c| c == folder) || !self.allowed() {
             return false;
         }
-        let name = &self.desk.live.skin().name;
-        let answer = self.desk.permits.may_change(self.control.0, name, folder);
-        self.news_for_panel = true;
-        answer.unwrap_or_else(|e| {
-            menu::tell(self.control.0, &e);
-            false
-        })
+        self.may(Wish::Change(folder.into()), false)
     }
 
     /// The person has clicked something that changes files.
