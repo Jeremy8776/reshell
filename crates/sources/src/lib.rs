@@ -13,6 +13,8 @@
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
 //!   the names of files, for what notifications say and for what was copied.
 mod alarm;
+mod ask_wire;
+mod asks;
 mod books;
 mod clips;
 mod counters;
@@ -27,13 +29,19 @@ mod notices;
 mod order;
 mod pdh;
 mod players;
+mod pressing;
 mod search;
 mod stamp;
+mod toast_buttons;
+mod toast_press;
+mod toast_store;
 mod wait;
 mod way;
 mod web;
 mod wire;
 
+pub use ask_wire::{MOST_ANSWERS, Question};
+pub use asks::{AskNews, Asks, Reply, ask, door};
 pub use books::{Books, BooksNews, Place};
 pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};
 pub use counters::{Counter, Counters, Join, Reading};
@@ -46,6 +54,9 @@ pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program, clock};
 pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};
 pub use stamp::Stamp;
+pub use toast_buttons::{Answers, MOST_BUTTONS, ToastButton, Way, answers};
+pub use toast_press::{activator, press};
+pub use toast_store::{Kept, ToastStore};
 pub use way::{way_of, written};
 pub use web::{Page, Picture, Web, WebNews, ask_once};
 

@@ -299,6 +299,7 @@ dependencies = [
  "reshell-address",
  "reshell-items",
  "windows",
+ "windows-core",
  "windows-future",
 ]
 

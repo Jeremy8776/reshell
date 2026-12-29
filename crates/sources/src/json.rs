@@ -66,7 +66,7 @@ pub fn list(
     Ok(found.map(|rows| entries(&rows, row, most)))
 }
 
-fn whole(answer: &[u8]) -> Result<IJsonValue, String> {
+pub(crate) fn whole(answer: &[u8]) -> Result<IJsonValue, String> {
     let bad = || "The answer is not JSON".to_string();
     let text = std::str::from_utf8(answer).map_err(|_| bad())?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -101,7 +101,7 @@ fn measure(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn at(from: &IJsonValue, path: &[String]) -> Option<IJsonValue> {
+pub(crate) fn at(from: &IJsonValue, path: &[String]) -> Option<IJsonValue> {
     let Some((first, rest)) = path.split_first() else { return Some(from.clone()) };
     let next = match from.ValueType().ok()? {
         JsonValueType::Object => {
@@ -114,7 +114,7 @@ fn at(from: &IJsonValue, path: &[String]) -> Option<IJsonValue> {
     at(&next, rest)
 }
 
-fn item(all: &JsonArray, i: usize) -> Option<IJsonValue> {
+pub(crate) fn item(all: &JsonArray, i: usize) -> Option<IJsonValue> {
     ((i as u64) < all.Size().ok()? as u64).then(|| all.GetAt(i as u32).ok()).flatten()
 }
 

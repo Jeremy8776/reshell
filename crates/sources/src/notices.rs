@@ -5,9 +5,10 @@
 //!
 //! Invariants:
 //! - Windows is never asked for access, because that could show a question or change a setting of the person.
-//! - No notification is dismissed but those that are named in [`Notices::dismiss`].
+//! - No notification is dismissed but those that are named in [`Notices::dismiss`] and [`Notices::press`].
 //! - What they say is told to whoever asked and to nobody else. It is in no message about an error.
 use crate::listing::local;
+use crate::pressing::Buttons;
 use crate::wait::wait;
 use crate::{Answer, Tell, Worker};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -45,6 +46,8 @@ pub struct Notice {
     pub time: String,
     /// The same moment as [`clock`] tells it.
     pub came: i64,
+    /// What stands on its buttons, when somebody wants to know. Only those that can be pressed from here. See `pressing`.
+    pub buttons: Vec<String>,
 }
 
 /// The clock that says when a notification came: tenths of a millionth of a second since 1601, as Windows counts.
@@ -74,7 +77,13 @@ pub struct Notices(Worker<Todo, Answer<Noticed>>);
 #[derive(PartialEq)]
 pub enum Todo {
     Watch(bool),
+    /// Tell the buttons of those that came after this as well.
+    Buttons(Option<i64>),
     Dismiss(Vec<u32>),
+    /// The one with this number that came then, and which of its buttons.
+    Press(u32, i64, usize),
+    /// How that went. `Some(true)`: it goes away now. `None`: nobody was told.
+    Pressed(u32, i64, Option<bool>),
 }
 
 impl Notices {
@@ -86,6 +95,16 @@ impl Notices {
         if on || self.0.started() {
             self.0.send(Todo::Watch(on));
         }
+    }
+    /// Tell which buttons those have that came after this moment, as [`clock`] counts, or do not.
+    pub fn buttons(&mut self, since: Option<i64>) {
+        if since.is_some() || self.0.started() {
+            self.0.send(Todo::Buttons(since));
+        }
+    }
+    /// Press a button of this one, as the person would. It goes away, or comes back when that did not work.
+    pub fn press(&mut self, id: u32, came: i64, button: usize) {
+        self.0.send(Todo::Press(id, came, button));
     }
     /// Take these out of the notification centre, as the person would.
     pub fn dismiss(&mut self, all: Vec<u32>) {
@@ -138,7 +157,7 @@ impl Memory {
 }
 
 /// Lines stay, and nothing else that cannot be seen.
-fn plain(t: &str, most: usize) -> String {
+pub fn plain(t: &str, most: usize) -> String {
     let t = t.trim().replace("\r\n", "\n");
     t.chars().map(|c| if c.is_control() && c != '\n' { ' ' } else { c }).take(most).collect()
 }
@@ -184,10 +203,17 @@ fn found() -> Answer<Vec<Found<UserNotification>>> {
     Ok(all.into_iter().filter_map(one).collect())
 }
 
-fn work(line: Receiver<Todo>, _own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
+fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let mut memory: Option<Memory> = None;
     let mut last: Option<Answer<Noticed>> = None;
+    let mut buttons: Option<Buttons> = None;
+    let dismiss = |memory: &mut Option<Memory>, all: Vec<u32>| {
+        let Ok(l) = Listener::Current() else { return };
+        for id in all.into_iter().filter(|id| l.RemoveNotification(*id).is_ok()) {
+            memory.iter_mut().for_each(|m| m.leaving.push((id, Instant::now() + LEAVING)));
+        }
+    };
     loop {
         let first = match memory {
             Some(_) => line.recv_timeout(EVERY),
@@ -203,16 +229,24 @@ fn work(line: Receiver<Todo>, _own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
                 Todo::Watch(true) => {
                     memory.get_or_insert_default();
                 }
-                Todo::Dismiss(all) => {
-                    let Ok(l) = Listener::Current() else { continue };
-                    for id in all.into_iter().filter(|id| l.RemoveNotification(*id).is_ok()) {
-                        memory.iter_mut().for_each(|m| m.leaving.push((id, Instant::now() + LEAVING)));
+                Todo::Buttons(since) => buttons = since.map(Buttons::new),
+                Todo::Dismiss(all) => dismiss(&mut memory, all),
+                Todo::Press(id, came, button) => {
+                    buttons.iter_mut().for_each(|b| b.press((id, came), button, own.clone()))
+                }
+                Todo::Pressed(id, _, Some(goes)) => {
+                    if goes {
+                        dismiss(&mut memory, vec![id]);
                     }
                 }
+                Todo::Pressed(id, came, None) => buttons.iter_mut().for_each(|b| b.failed((id, came))),
             }
         }
         let Some(m) = &mut memory else { continue };
-        let got = found().map(|f| m.look(f, Instant::now(), read));
+        let got = found().map(|f| m.look(f, Instant::now(), read)).map(|mut n| {
+            buttons.iter_mut().for_each(|b| b.dress(&mut n.all));
+            n
+        });
         if last.as_ref() != Some(&got) {
             last = Some(got.clone());
             tell(got);
