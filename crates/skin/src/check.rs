@@ -428,11 +428,14 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     rd.report(*at, format!("\"{word} item\" {how}"));
                 }
             }
-            Action::Minimise(p) | Action::Maximise(p) | Action::Another(p, _) if !skin.panels[*p].window => {
+            Action::Minimise(p) | Action::Maximise(p) | Action::Snap(p, _) | Action::Another(p, _)
+                if !skin.panels[*p].window =>
+            {
                 let name = &skin.panels[*p].name;
                 let word = match a {
                     Action::Minimise(_) => "minimise",
                     Action::Maximise(_) => "maximise",
+                    Action::Snap(..) => "snap",
                     _ => "another",
                 };
                 rd.report(*at, format!("\"{word} {name}\" needs window = true in [panel.{name}]"));
@@ -456,6 +459,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::CopyItem
             | Action::CopyPath
             | Action::Properties
+            | Action::WindowsMenu
             | Action::Choose(_)
             | Action::VisitItem
             | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
@@ -468,6 +472,8 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::RecycleItem
             | Action::CutItem
             | Action::LinkItem
+            | Action::CompressItem
+            | Action::ExtractItem
             | Action::Paste(_)
             | Action::NewFolder(_)
             | Action::NewFile(..)

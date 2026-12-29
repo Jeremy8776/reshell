@@ -77,6 +77,7 @@ mod shortcut;
 mod show;
 mod sizing;
 mod skins;
+mod snap;
 mod sources;
 mod startup;
 mod stepping;

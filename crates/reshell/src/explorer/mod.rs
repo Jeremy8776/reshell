@@ -20,13 +20,15 @@ use reshell_skin::{Skin, Switch, Whither};
 use watch::Watch;
 use windows::core::Result as Done;
 
+pub use watch::spare_next;
 pub use window::repair;
 
 /// What the watching threads have to say.
 #[derive(Debug)]
 pub enum News {
-    /// This window of Explorer has a folder in it that ours can show. The way there begins at the disk.
-    Found { window: isize, way: Vec<String> },
+    /// This window of Explorer has a folder in it that ours can show. The way there begins at the disk. `chosen`: the files
+    /// that a program wants the person to see in it.
+    Found { window: isize, way: Vec<String>, chosen: Vec<String> },
     /// One that was told to close is gone.
     Closed,
     /// The guard has ended. `soon`: it did not last, and another one would not either.
@@ -131,7 +133,7 @@ impl App {
 
     pub fn folder_news(&mut self, n: News) -> Done<()> {
         match n {
-            News::Found { window, way } => self.open_folder(window, way)?,
+            News::Found { window, way, chosen } => self.open_folder(window, way, chosen)?,
             // Until now Windows may have kept the keyboard with that one.
             News::Closed => self.folders_to_front()?,
             News::GuardGone { soon } if self.folders.watch.is_some() => {
@@ -148,7 +150,7 @@ impl App {
     }
 
     /// Show this folder in our window. One that is open already gets a tab for it.
-    fn open_folder(&mut self, window: isize, way: Vec<String>) -> Done<()> {
+    fn open_folder(&mut self, window: isize, way: Vec<String>, chosen: Vec<String>) -> Done<()> {
         if !self.folders.holds(window) {
             // It took too long, and Explorer shows it.
             return Ok(());
@@ -162,6 +164,7 @@ impl App {
             a.key_panel(p, Switch::On);
             let into = if was_open { Whither::Tab } else { Whither::Fresh };
             a.desk.session.arrive(&name, &feed, way, into);
+            a.desk.expect_files(chosen);
             a.desk.changed = true;
             Ok(())
         })?;

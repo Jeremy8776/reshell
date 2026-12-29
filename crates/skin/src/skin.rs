@@ -6,6 +6,7 @@ use crate::control::{Asks, Order};
 use crate::feed::{Feed, ItemKind};
 use crate::props::{Place, Props};
 use crate::reader;
+use crate::size::Side;
 use crate::sort::SkinKind;
 use crate::tiles::Arrangement;
 use crate::value::{Name, Needs, Record};
@@ -324,6 +325,7 @@ pub enum Action {
     Minimise(usize),
     /// The same: as large as the screen, or as before again.
     Maximise(usize),
+    Snap(usize, Side),
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
     /// Bring the window of the list entry to the front, or minimise it when it is there.
@@ -353,6 +355,7 @@ pub enum Action {
     CopyPath,
     /// Windows' own window about it.
     Properties,
+    WindowsMenu,
     /// Choose files in the list of this panel.
     Choose(crate::walk::Pick),
     /// The keyboard goes to this text field.
@@ -361,6 +364,8 @@ pub enum Action {
     StopTyping,
     /// Make a shortcut to it, beside it. See `change.rs`.
     LinkItem,
+    CompressItem,
+    ExtractItem,
     /// Open the page of the list entry in the browser.
     VisitItem,
     /// Give the file of this panel the name that was typed in it. See `change.rs` for this one and the next five.

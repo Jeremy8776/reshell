@@ -13,8 +13,12 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
 /// Opens a file as Explorer would, with all of Windows' own questions and warnings, or shows it there, or copies it. `find` gives its path, on the same
-/// thread, because the folder may be on a disk that sleeps.
-pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String> + Send + 'static) {
+/// thread, because the folder may be on a disk that sleeps. `at`: where on the desktop the person has clicked.
+pub fn use_file(
+    how: FileUse,
+    at: (i32, i32),
+    find: impl FnOnce() -> Result<Vec<PathBuf>, String> + Send + 'static,
+) {
     let _ = std::thread::Builder::new().name("open".into()).spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         // It went away after the click. The panel shows that by itself.
@@ -32,7 +36,8 @@ pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String
                 _ = show(&its.collect::<Vec<_>>());
             }
             FileUse::Path => post(Event::Copied(as_text(&paths))),
-            FileUse::Properties => _ = helper::start(Job::Properties, &paths),
+            FileUse::Properties => _ = helper::start(Job::Properties, &paths, at),
+            FileUse::Menu => _ = helper::start(Job::Menu, &paths, at),
             FileUse::Open => {
                 let folder = HSTRING::from(path.parent().unwrap_or(path));
                 let mut i = SHELLEXECUTEINFOW {

@@ -180,7 +180,9 @@ on.click = "close files"
 - It starts out with `place = "free"` in the middle of the screen, `layer = "normal"`, `drag = true`, `keys = true` and `margin = 0`. `x` and `y` give it another place at first.
 - Give the parts inside `width = "fill"` or `height = "fill"`, or they do not follow when its size changes.
 - Esc does not close it. `"open files"` also brings it back from the taskbar.
-- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own snapping does not work.
+- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own snapping does not work, but Reshell has the same:
+  drop it at the left or right edge of the screen for that half, near a corner for a quarter, and at the top to fill the screen. Pulling it away gives it its old size back.
+  `"snap left files"` and `"snap right files"` do it by a key or a button, and once more puts it back.
 - `"maximise files"` lets it fill the screen without the taskbar, or go back to the size from before. A double click on a free place at its top does the same.
   Pulling it away from there gives it its old size back. `maximised` is a state of its panel and of all parts in it, such as for a button with another symbol.
 
@@ -194,7 +196,8 @@ The skin also needs your permission to see the names of all files and folders.
 
 - A folder that opens while the window is there gets a new [tab](#tabs-and-more-windows) in it. With several windows, in the one that you used last.
 - Home and This PC open as "Computer".
-- What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file, other computers, and "Show in Explorer", which marks one file in its folder.
+- What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file and other computers.
+- "Show in Explorer" of another program opens the folder here, with the file chosen. `"reveal item"` in this window itself still goes to Explorer.
 - With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
 - With several such skins, the one that was switched on first opens the folders.
 - Nothing in Windows is changed. When Reshell quits or crashes, folders open in Explorer again.
@@ -702,6 +705,7 @@ An action is one of these. A list of them is done one after the other.
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
 | `"minimise files"` | Sends [an ordinary window](#an-ordinary-window) down to the taskbar. |
 | `"maximise files"` | Lets it fill the screen, or gives it back the size from before. |
+| `"snap left files"`, `"snap right files"` | Gives it that half of the screen, or the place and size from before when it is there already. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. Starts a pinned program that has none. |
 | `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |
@@ -712,8 +716,9 @@ An action is one of these. A list of them is done one after the other.
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
-| `"copy_path item"` | Puts the path of the file or folder on the clipboard as text, in quotes, as "Copy as path" in Explorer does. Only in `on.click`, `on.right_click` and `on.key`, as the next three. |
+| `"copy_path item"` | Puts the path of the file or folder on the clipboard as text, in quotes, as "Copy as path" in Explorer does. Only in `on.click`, `on.right_click` and `on.key`, as the next four. |
 | `"properties item"` | Opens Windows' own window with its properties. |
+| `"windows_menu item"` | Opens Windows' own menu for it, at the mouse, with what other programs have added, such as 7-Zip, Git, "Open with" and "Send to". Delete, cut, copy, rename and shortcuts are left out, because the actions here do that with "Undo" and without deleting for good. |
 | `"choose all"`, `"choose none"`, `"choose others"` | Chooses files in a list with [choose](#several-files-at-once) in this panel. |
 | `"type find"` | The keyboard goes to the text field `[part.find]`. `"type none"` ends typing, so the keys are for the files again. |
 | `"add task my.line"`, `"add note my.line"` | Keeps what is in this text of your own as a new [task or note](#events-tasks-and-notes-from--items). With `on my.day` after it, it is for the day in that text. Only in `on.click`, `on.right_click` and `on.enter`, and not after a `wait`. The next three are for the two clicks only. |
@@ -722,12 +727,14 @@ An action is one of these. A list of them is done one after the other.
 | `"undo remove"` | Puts back the one that was removed last. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
 | `"link item"` | Makes a shortcut to the file or folder, beside it. |
-| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the five below [change files](#changing-files). |
+| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the seven below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
 | `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
 | `"paste desk"` | Brings the files on the clipboard into the folder that the [source](#files-from--folder) `desk` shows here. |
 | `"new_folder desk"` | Makes a new folder there. |
 | `"new_file desk txt"`, `"new_file desk item"` | Makes a new file there with this ending, or of the kind of this entry of a list of [new files](#new-files). |
+| `"compress item"` | Puts the file or folder, or all that are chosen, into a new ZIP file beside it, which then asks for its name (`on.made`). |
+| `"extract item"` | Takes everything out of a ZIP file into a new folder beside it. Nothing is written over. |
 | `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"unfold item"`, `"fold item"`, `"toggle item"` | Shows what is in the folder of this entry of a [tree](#a-tree-of-folders) below it, or not any more. `toggle` does either. Only by a click or a key. |

@@ -12,7 +12,7 @@ mod glide;
 mod mover;
 mod shown;
 
-pub use shown::{EDGE, INSIDE};
+pub use shown::{EDGE, INSIDE, Places};
 
 use crate::app::App;
 use crate::apps::{self, Found};

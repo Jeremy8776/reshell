@@ -38,6 +38,9 @@ on.key."delete" = "recycle item"
 on.key."alt+enter" = "properties item"
 on.key."ctrl+shift+c" = "copy_path item"
 on.key."f8" = "link item"
+on.key."f6" = "compress item"
+on.key."f7" = "extract item"
+on.key."shift+f10" = "windows_menu item"
 on.key."f9" = "type none"
 on.made = "set a.fresh"
 "#;
@@ -98,6 +101,13 @@ fn keys_mean_the_file_and_then_the_panel() {
     };
     assert_eq!(how(&mut d, "alt+enter"), (FileUse::Properties, 1));
     assert_eq!(how(&mut d, "ctrl+shift+c"), (FileUse::Path, 1));
+    assert_eq!(how(&mut d, "shift+f10"), (FileUse::Menu, 1));
+    let zip = |d: &mut Desk, keys| match &press(d, &file(1), keys)[..] {
+        [Effect::Change { what, .. }] => what.clone(),
+        e => panic!("{e:?}"),
+    };
+    assert!(matches!(zip(&mut d, "f6"), FileChange::Compress(all) if all.len() == 2));
+    assert!(matches!(zip(&mut d, "f7"), FileChange::Extract(_)));
     // From a file as well as from anywhere else in the panel.
     for at in [&file(1), "a@7"] {
         assert!(matches!(&press(&mut d, at, "ctrl+v")[..], [Effect::Change { what: FileChange::Paste, .. }]));

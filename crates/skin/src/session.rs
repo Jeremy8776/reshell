@@ -338,6 +338,7 @@ impl Session {
                 }
                 Action::Minimise(p) => self.effects.push(Effect::Minimise(p)),
                 Action::Maximise(p) => self.effects.push(Effect::Maximise(p)),
+                Action::Snap(p, side) => self.effects.push(Effect::Snap(p, side)),
                 Action::State(s, of, state) => {
                     let owner = self.owner(skin, &who, of.as_deref());
                     let had = self.states.contains(&(owner.clone(), state.clone()));
@@ -366,10 +367,13 @@ impl Session {
                 Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
                 Action::CopyPath => self.point_at_file(skin, &who, FileUse::Path),
                 Action::Properties => self.point_at_file(skin, &who, FileUse::Properties),
+                Action::WindowsMenu => self.point_at_file(skin, &who, FileUse::Menu),
                 Action::Choose(what) => self.effects.push(Effect::ChooseMany(self.goes_in(&who.key), what)),
                 Action::TypeIn(p) => self.effects.push(Effect::TypeIn(panel_of(&who.key).into(), p)),
                 Action::StopTyping => self.effects.push(Effect::StopTyping),
                 Action::LinkItem => self.change_files(skin, &who, FileChange::Link),
+                Action::CompressItem => self.change_files(skin, &who, FileChange::Compress),
+                Action::ExtractItem => self.change_files(skin, &who, FileChange::Extract),
                 Action::VisitItem => self.visit(skin, &who.key),
                 Action::RenameItem => self.rename(skin, &who),
                 Action::RecycleItem => self.change_files(skin, &who, FileChange::Recycle),

@@ -9,7 +9,7 @@ use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
 use crate::permit::Wish;
 use crate::use_file;
-use reshell_skin::{FileUse, Origin, Record, Val};
+use reshell_skin::{FileUse, Origin, Record, Val, within};
 use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, path_of, written};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeSet, HashSet};
@@ -323,7 +323,12 @@ impl App {
             self.expect_window();
         }
         if self.desk.permits.not_too_often() {
-            use_file::use_file(how, move || {
+            // Explorer stays the way out of the window that opens in its place.
+            if how == FileUse::Show && crate::explorer::panel(self.desk.live.skin()).is_some() {
+                crate::explorer::spare_next();
+            }
+            let at = self.clicked_at();
+            use_file::use_file(how, at, move || {
                 let first = path_of(&root, &place, &file)?;
                 // One of the others may have gone meanwhile.
                 Ok([first]
@@ -334,6 +339,19 @@ impl App {
         } else {
             self.handover = None;
         }
+    }
+
+    /// Where on the desktop the person has clicked, or the part that the keyboard is at.
+    fn clicked_at(&self) -> (i32, i32) {
+        let s = &self.desk.session;
+        let Some(key) = s.at.as_ref().or(s.hover.as_ref()) else { return crate::hand::cursor() };
+        let its = self.desk.views.iter().find(|v| within(key, &v.key));
+        let Some((v, scene)) = its.and_then(|v| Some((v, v.scene.as_ref()?))) else {
+            return crate::hand::cursor();
+        };
+        // With the mouse it is where the mouse is, and with a key in the middle of the part.
+        let part = s.at.as_ref().and_then(|k| scene.body.find(k)).map(|n| (n.touch.cx(), n.touch.cy()));
+        v.screen.to_desktop(part.unwrap_or(s.mouse))
     }
 
     /// Ask for the icons of the files that are on the screen.

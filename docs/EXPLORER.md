@@ -25,7 +25,8 @@ Off by default, a setting of Reshell and not of a skin. Only while it is on:
 
 1. Windows tells us that Explorer shows a window (`SetWinEventHook`, outside of Explorer, as for all other news about windows).
 2. Reshell makes that window see-through and asks which folder is in it (`IShellWindows`, documented). Then it opens our window at that folder and closes the other one.
-3. Anything that is no folder on a disk stays with Explorer: Control Panel, a phone, the Recycle Bin, search results, other computers. So does a folder in which a program has chosen a file, as "Show in Explorer" does.
+3. Anything that is no folder on a disk stays with Explorer: Control Panel, a phone, the Recycle Bin, search results, other computers.
+   A file that a program has chosen in the folder, as "Show in Explorer" does, is chosen in ours as well.
    Home and This PC open as "Computer".
 
 It is in `crates/reshell/src/explorer/`: `watch.rs` hears of the windows on a thread of its own, `ask.rs` asks Explorer on another, `held.rs` knows which windows are in our hands and for how long, `window.rs` touches them.
@@ -92,10 +93,10 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Navigation tree | Built: folders unfold below each disk, with menu, dropping and the arrow keys | 7 |
 | Quick access: own pins, recent files | Built: "Pin to the side" in the menu of a folder, and what was opened lately below the disks. Pins stand in the order in which they were made | 7 |
 | New text document and other new files | Built: the menu "New", by its button or a right click between the files | 7 |
-| Menu entries of other programs (7-Zip, Git, Print, Share, earlier versions) | Missing. As "More..." in a process of its own | 8 |
-| ZIP files: extract, compress | Missing | 8 |
-| "Show in Explorer" with the file marked | Stays with Explorer | 8 |
-| Snap at the screen edges | Missing | 8 |
+| Menu entries of other programs (7-Zip, Git, Print, Share, earlier versions) | Built: "More..." opens Windows' own menu, in a process of its own. Delete, cut, copy and rename are left out of it, because ours can be undone | 8 |
+| ZIP files: extract, compress | Built: "Extract all" and "Compress to ZIP", with Undo. A ZIP file does not open as a folder: a click opens it in Explorer | 8 |
+| "Show in Explorer" with the file marked | Built: our window opens the folder and chooses the file. "Show in Explorer" in our own menu still goes to Explorer | 8 |
+| Snap at the screen edges | Built: halves, quarters and the whole screen by dragging, halves by Ctrl+Shift and an arrow. Not with the Windows key, and without Windows' menu of layouts | 8 |
 | Folders on other computers | Stay with Explorer | 9 |
 | Recycle Bin: look into it, put back | Stays with Explorer | 9 |
 | Recycle Bin: empty it. Deleting for good (Shift+Delete) | Stays with Explorer, until Jeremy decides otherwise | |
@@ -111,7 +112,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 5. **Tabs and windows** (built): tabs with the keys of Explorer, and up to 16 windows of a skin.
 6. **Finding** (built): in all folders inside, filters, groups, panes.
 7. **Places** (built): a tree, pins, recent files, new files.
-8. **With others**: "More...", ZIP files, a marked file, snapping.
+8. **With others** (built): "More...", ZIP files, a marked file, snapping.
 9. **Elsewhere**: other computers, the Recycle Bin, phones.
 
 Each row says "Built" only when its stage has tests and was tried.
@@ -121,7 +122,7 @@ Each row says "Built" only when its stage has tests and was tried.
 By scripts on 29/12/2026, with a separate copy of Reshell and folders made for it. The window itself was used with messages, not with the real mouse:
 
 - The question for the permission, a typed path, two clicks into a folder, back, forward and up, sorting by a column, finding, pulling the edges and the corner, moving, minimising and coming back, closing, and the same place and size after a new start.
-- In place of Explorer: a folder, another one into the same window, back from the taskbar, two folders at once, Home. A chosen file (13 times) and the Recycle Bin stayed with Explorer.
+- In place of Explorer: a folder, another one into the same window, back from the taskbar, two folders at once, Home. The Recycle Bin stayed with Explorer.
 - Ended by force while a window was see-through: visible again after 0.01 to 0.25 s, by the guard. Quitting then: 0.01 to 0.04 s. With the main thread stopped: after 1.7 s, and the folder did not open twice.
 - The guard ended by force: Reshell says so, and folders open in Explorer. Switched off in the control panel, or the permission refused: the same.
 
@@ -162,3 +163,10 @@ Not tried of "Looking": Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the c
 
 Not tried of the rest: the keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
 Not seen by Reshell: a folder that opens as a tab in a window of Explorer that is there already.
+
+With others, in the same way:
+
+- A folder into a ZIP file, a name for it, out again beside it, and Undo three times. Names in other languages by tests. Files larger than 4 GB were not tried.
+- "More..." for a file and a folder: the menu is there after 0.9 s, without the four that ours has, "Properties" out of it, and the process ends with its last window. Entries of other programs were seen in it and not used.
+- The left and right half, two quarters and the whole screen, with the place shown before the hand lets go, and the old size after pulling it away. The halves by key.
+- From outside: a folder, a second one as a new tab, a file chosen by `explorer /select`. "Show in Explorer" from our menu went to Explorer, and the next folder was ours again.

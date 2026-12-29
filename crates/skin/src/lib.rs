@@ -110,6 +110,7 @@ pub use reader::{LeftOut, Problem, Problems, did_you_mean};
 pub use scene::*;
 pub use screens::{Seat, seats};
 pub use session::{Focus, Session, Who};
+pub use size::Side;
 pub use skin::*;
 pub use sort::SkinKind;
 pub use swing::{movers, swing};

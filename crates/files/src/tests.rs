@@ -13,6 +13,7 @@ use windows::core::{GUID, HSTRING, PCWSTR};
 
 mod below;
 mod carried;
+mod zipped;
 
 /// Gone when the test is over, also when it failed.
 struct Folder(PathBuf);

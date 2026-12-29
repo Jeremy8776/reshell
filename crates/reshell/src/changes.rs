@@ -89,6 +89,8 @@ fn order(at: Place, what: FileChange) -> Order {
         FileChange::Recycle(w) => Order::Recycle { at, what: all(w) },
         FileChange::Cut(w) => Order::Cut { at, what: all(w) },
         FileChange::Link(w) => Order::Link { at, what: all(w) },
+        FileChange::Compress(w) => Order::Compress { at, what: all(w) },
+        FileChange::Extract(w) => Order::Extract { at, what: all(w) },
         FileChange::Paste => Order::Paste { at },
         FileChange::NewFolder => Order::NewFolder { at },
         FileChange::NewFile(ending) => Order::NewFile { at, ending },

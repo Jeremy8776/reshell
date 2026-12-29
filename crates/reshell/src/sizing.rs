@@ -139,15 +139,17 @@ impl App {
         self.keep_place(&key);
     }
 
-    /// The hand pulls one that fills the screen: it is as large as before again, below the hand. Gives its new place.
+    /// The hand pulls one that fills the screen or a part of it: it is as large as before again, below the hand. Gives its new place.
     pub fn take_down(&mut self, view: usize, x: i32, y: i32) -> Option<(f32, f32)> {
         let v = &self.desk.views[view];
         let name = &self.desk.live.skin().panels[v.panel].name;
         let s = &mut self.desk.session;
-        let size = *s.sizes.get(name)?;
-        if !s.full.remove(name) {
+        let before = self.desk.snapped.remove(name).map(|b| b.1);
+        if !s.full.remove(name) && before.is_none() {
             return None;
         }
+        let size = before.or(s.sizes.get(name).copied())?;
+        s.sizes.insert(name.clone(), size);
         let spot = below_hand(v.to_scene(x, y), size, v.screen.area());
         s.spots.insert(name.clone(), spot);
         Some(spot)

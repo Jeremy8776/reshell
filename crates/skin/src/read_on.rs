@@ -4,6 +4,7 @@ use crate::control::{Dial, Level, Media, Order, PAGES, Power, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
+use crate::size::Side;
 use crate::skin::{Action, On, Press, Switch, Trigger};
 use crate::value::Name;
 use crate::walk::Pick;
@@ -29,10 +30,13 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 51] = [
+const ACTIONS: [&str; 57] = [
     "open",
     "close",
     "toggle",
+    "minimise",
+    "maximise",
+    "snap",
     "set",
     "clear",
     "flip",
@@ -57,7 +61,10 @@ const ACTIONS: [&str; 51] = [
     "copy",
     "copy_path",
     "properties",
+    "windows_menu",
     "link",
+    "compress",
+    "extract",
     "choose",
     "type",
     "rename",
@@ -205,6 +212,8 @@ fn by_sight(a: &Action) -> bool {
             | RecycleItem
             | CutItem
             | LinkItem
+            | CompressItem
+            | ExtractItem
             | Paste(_)
             | NewFolder(_)
             | NewFile(..)
@@ -258,11 +267,17 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::VisitItem
         }
         "visit" => return Err("visit is written as \"visit item\"".into()),
-        "copy_path" | "properties" if with == "item" => {
+        "copy_path" | "properties" | "windows_menu" if with == "item" => {
             by_the_person(key, text, false)?;
-            if what == "copy_path" { Action::CopyPath } else { Action::Properties }
+            match what {
+                "copy_path" => Action::CopyPath,
+                "properties" => Action::Properties,
+                _ => Action::WindowsMenu,
+            }
         }
-        "copy_path" | "properties" => return Err(format!("{what} is written as \"{what} item\"")),
+        "copy_path" | "properties" | "windows_menu" => {
+            return Err(format!("{what} is written as \"{what} item\""));
+        }
         "choose" => {
             by_the_person(key, text, false)?;
             Action::Choose(match with {
@@ -284,16 +299,20 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 None => return Ok(None),
             }
         }
-        "rename" | "recycle" | "cut" | "link" if with == "item" => {
+        "rename" | "recycle" | "cut" | "link" | "compress" | "extract" if with == "item" => {
             by_the_person(key, text, what == "rename")?;
             match what {
                 "rename" => Action::RenameItem,
                 "recycle" => Action::RecycleItem,
                 "link" => Action::LinkItem,
+                "compress" => Action::CompressItem,
+                "extract" => Action::ExtractItem,
                 _ => Action::CutItem,
             }
         }
-        "rename" | "recycle" | "cut" | "link" => return Err(format!("{what} is written as \"{what} item\"")),
+        "rename" | "recycle" | "cut" | "link" | "compress" | "extract" => {
+            return Err(format!("{what} is written as \"{what} item\""));
+        }
         "paste" | "new_folder" => {
             need("the name of a source with from = \"folder\"")?;
             by_the_person(key, text, false)?;
@@ -360,6 +379,19 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             match names.panel(s, (with, at)) {
                 Some(p) if what == "minimise" => Action::Minimise(p),
                 Some(p) => Action::Maximise(p),
+                None => return Ok(None),
+            }
+        }
+        "snap" => {
+            let how = "snap is written as \"snap left files\" or \"snap right files\", with the name of your window";
+            let (side, name) = with.split_once(' ').ok_or(how)?;
+            let side = match side {
+                "left" => Side::Left,
+                "right" => Side::Right,
+                _ => return Err(how.into()),
+            };
+            match names.panel(s, (name.trim(), at)) {
+                Some(p) => Action::Snap(p, side),
                 None => return Ok(None),
             }
         }

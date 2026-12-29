@@ -84,6 +84,16 @@ fn what_does_not_go_with_it() {
 }
 
 #[test]
+fn a_half_of_the_screen_by_name() {
+    let of = |what: &str| SKIN.replace("minimise w", what);
+    let mut d = Desk::new(&of("snap right w"));
+    d.trigger("bar@7/down", Trigger::Click, Instant::now());
+    assert_eq!(d.session.effects(), [Effect::Snap(0, Side::Right)]);
+    wrong(&of("snap up w"), "snap is written as");
+    wrong(&of("snap left w").replace("window = true\n", ""), "\"snap w\" needs window = true");
+}
+
+#[test]
 fn it_fills_the_screen_and_goes_back() {
     let src = SKIN.replace("minimise w", "maximise w")
         + "when.\"w.maximised\" = { text = 'back' }\n[panel.w.when.maximised]\nradius = 0\n";

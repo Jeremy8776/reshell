@@ -13,11 +13,14 @@ mod bin;
 mod carry;
 mod clip;
 mod cloud;
+mod compress;
 mod engine;
 mod link;
+mod progress;
 #[cfg(test)]
 mod tests;
 mod undo;
+mod zip;
 
 pub use carry::{Fit, Keys, Way, carried, load};
 use engine::{Engine, Todo};
@@ -64,6 +67,16 @@ pub enum Order {
     },
     /// A shortcut to each, beside it.
     Link {
+        at: Place,
+        what: Vec<Named>,
+    },
+    /// Into a ZIP file beside the first one.
+    Compress {
+        at: Place,
+        what: Vec<Named>,
+    },
+    /// What is in these ZIP files, each into a new folder beside it.
+    Extract {
         at: Place,
         what: Vec<Named>,
     },
@@ -204,6 +217,8 @@ pub fn carry_out(order: Order, person: &Person) -> Outcome {
         Order::Recycle { at, what } => recycle(&at, &what, person, &mut steps),
         Order::Cut { at, what } => cut(&at, &what),
         Order::Link { at, what } => link::link(&at, &what, &mut steps),
+        Order::Compress { at, what } => compress::compress(&at, &what, person, &mut steps),
+        Order::Extract { at, what } => compress::extract(&at, &what, person, &mut steps),
         Order::Paste { at } => paste(&at, person, &mut steps),
         Order::Bring { at, files, moves } => bring_carried(&at, files, moves, person, &mut steps),
         Order::NewFolder { at } => new(&at, "New folder".into(), true, person, &mut steps),

@@ -258,13 +258,14 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let what = "only works in a list of a source with from = \"folder\", \"search\", \"notifications\" or \"questions\"";
             rd.report(at, format!("\"open item\" {what}"));
         }
-        Action::RevealItem | Action::CopyPath | Action::Properties
+        Action::RevealItem | Action::CopyPath | Action::Properties | Action::WindowsMenu
             if !listed(&|n| folder(n) || search(n)) =>
         {
             let what = "only works in a list of a source with from = \"folder\" or \"search\"";
             let word = match a {
                 Action::RevealItem => "reveal",
                 Action::CopyPath => "copy_path",
+                Action::WindowsMenu => "windows_menu",
                 _ => "properties",
             };
             rd.report(at, format!("\"{word} item\" {what}"));

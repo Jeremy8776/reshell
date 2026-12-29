@@ -116,6 +116,8 @@ on.key."ctrl+l" = "type path"
 on.key."alt+d" = "type path"
 on.key."f4" = "type path"
 on.key."f11" = "maximise window"
+on.key."ctrl+shift+left" = "snap left window"      # again: back to its size
+on.key."ctrl+shift+right" = "snap right window"
 on.key."ctrl+shift+1" = "run view_1"
 on.key."ctrl+shift+2" = "run view_2"
 on.key."ctrl+shift+3" = "run view_3"
@@ -1951,12 +1953,14 @@ text_color = "ink"
 label = "Menu of {item.name}"
 keys = true                                 # arrows and Enter choose, Esc closes
 move = "calm"
-content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"]
+content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "zip_up", "rename", "bin", "more", "properties"]
 on.click_outside = "close menu"
-when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "bin", "properties"] }
-when."item.folder and item.chosen <= 1" = { content = ["about", "open", "place_of", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
-when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
-when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "as_path", "properties"] }
+when."item.ending == 'zip'" = { content = ["about", "open", "unzip", "show", "cut", "copy", "as_path", "link", "rename", "bin", "more", "properties"] }
+when."item.folder" = { content = ["about", "open", "place_of", "look_into", "show", "cut", "copy", "as_path", "link", "zip_up", "rename", "bin", "more", "properties"] }
+when."item.folder and item.ending == 'zip'" = { content = ["about", "open", "place_of", "unzip", "show", "cut", "copy", "as_path", "link", "rename", "bin", "more", "properties"] }
+when."item.kind == 'folder'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "cut", "copy", "as_path", "link", "zip_up", "rename", "bin", "more", "properties"] }
+when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "as_path", "more", "properties"] }
+when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "zip_up", "bin", "more", "properties"] }
 when.closed = { opacity = 0, scale = 0.95 }
 
 [part.about]
@@ -2135,6 +2139,42 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "link item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.zip_up]
+text = "Compress to ZIP"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "compress item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.unzip]
+text = "Extract all"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "extract item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.more]
+text = "More..."
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "windows_menu item"]    # Windows' own menu, with what other programs have added
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 

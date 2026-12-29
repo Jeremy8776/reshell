@@ -4,7 +4,7 @@
 use crate::undo::Step;
 use crate::{Named, Place, Problem, Tried, find_all, name_of};
 use reshell_sources::Stamp;
-use std::fs::OpenOptions;
+use std::fs::{File, OpenOptions};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
@@ -17,7 +17,8 @@ const MOST_TRIES: usize = 1000;
 pub(crate) fn link(at: &Place, what: &[Named], steps: &mut Vec<Step>) -> Tried {
     let found = find_all(at, what)?;
     for p in found.paths.iter() {
-        let now = free(p.parent().unwrap_or(p), &name_of(p))?;
+        let of = name_of(p);
+        let (_, now) = free(p.parent().unwrap_or(p), &|n| format!("{of} - Shortcut{n}.lnk"))?;
         if let Err(e) = write(p, &now) {
             // It is the empty one from a moment ago.
             let _ = std::fs::remove_file(&now);
@@ -33,18 +34,18 @@ pub(crate) fn link(at: &Place, what: &[Named], steps: &mut Vec<Step>) -> Tried {
     Ok(())
 }
 
-/// An empty file with the first name that nobody has.
-fn free(folder: &Path, of: &str) -> Result<PathBuf, Problem> {
+/// An empty file with the first name that nobody has. `name` gets nothing, then " (2)" and so on.
+pub(crate) fn free(folder: &Path, name: &dyn Fn(&str) -> String) -> Result<(File, PathBuf), Problem> {
     for n in 1..=MOST_TRIES {
         let number = if n == 1 { String::new() } else { format!(" ({n})") };
-        let p = folder.join(format!("{of} - Shortcut{number}.lnk"));
+        let p = folder.join(name(&number));
         match OpenOptions::new().write(true).create_new(true).open(&p) {
-            Ok(_) => return Ok(p),
+            Ok(f) => return Ok((f, p)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
             Err(e) => return Err(Problem::Other(format!("Windows lets nobody write in this folder: {e}"))),
         }
     }
-    Err(Problem::Taken(format!("{of} - Shortcut")))
+    Err(Problem::Taken(name("")))
 }
 
 fn write(to: &Path, link: &Path) -> windows::core::Result<()> {

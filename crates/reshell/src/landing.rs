@@ -22,10 +22,29 @@ pub struct Plan {
     from: Option<String>,
 }
 
+/// How they are told from others.
+#[derive(Debug)]
+enum Files {
+    /// An order has made them.
+    Made(Vec<Named>),
+    /// Another program wants them to be seen, in a folder that has just been opened.
+    Called(Vec<String>),
+}
+
+impl Files {
+    fn has(&self, m: &FileMark) -> bool {
+        match self {
+            // By the name as well: until the list has heard of it, a file is in there with the old one.
+            Files::Made(all) => all.iter().any(|f| f.file == m.file && f.stamp.same(m.stamp.into())),
+            Files::Called(all) => m.below.is_empty() && all.contains(&m.file),
+        }
+    }
+}
+
 /// Files that should be in a list any moment.
 #[derive(Debug)]
 struct Awaited {
-    files: Vec<Named>,
+    files: Files,
     fresh: bool,
     since: Instant,
 }
@@ -54,10 +73,14 @@ fn beside(all: &[(String, bool)]) -> Option<&String> {
 impl Desk {
     /// `None`: nothing comes of this order that is to be chosen.
     pub fn plan(&self, order: &Order) -> Option<Plan> {
-        let fresh = matches!(order, Order::NewFolder { .. } | Order::NewFile { .. });
+        let fresh = matches!(order, Order::NewFolder { .. } | Order::NewFile { .. } | Order::Compress { .. });
         let comes = matches!(
             order,
-            Order::Rename { .. } | Order::Link { .. } | Order::Paste { .. } | Order::Bring { .. }
+            Order::Rename { .. }
+                | Order::Link { .. }
+                | Order::Extract { .. }
+                | Order::Paste { .. }
+                | Order::Bring { .. }
         );
         (fresh || comes).then(|| Plan { fresh, from: self.session.cursor().map(String::from) })
     }
@@ -66,9 +89,17 @@ impl Desk {
     pub fn landed(&mut self, plan: Option<Plan>, done: Option<&Done>) {
         let (Some(plan), Some(done)) = (plan, done) else { return };
         if self.session.cursor() == plan.from.as_deref() {
-            let files = done.there().collect();
+            let files = Files::Made(done.there().collect());
             self.landing.awaited = Some(Awaited { files, fresh: plan.fresh, since: Instant::now() });
             self.changed = true;
+        }
+    }
+
+    /// Choose the files with these names as soon as the folder that was just opened shows them.
+    pub fn expect_files(&mut self, names: Vec<String>) {
+        if !names.is_empty() {
+            self.landing.awaited =
+                Some(Awaited { files: Files::Called(names), fresh: false, since: Instant::now() });
         }
     }
 }
@@ -94,12 +125,14 @@ impl App {
             self.desk.landing.awaited = None;
             return;
         }
-        // By the name as well: until the list has heard of it, a file is in there with the old one.
-        let its = |m: &FileMark| a.files.iter().any(|f| f.file == m.file && f.stamp.same(m.stamp.into()));
+        let its = |m: &FileMark| a.files.has(m);
         let skin = self.desk.live.skin();
         let found = (0..self.desk.views.len()).find_map(|v| {
             let mut lists = self.walked(v).into_iter();
             lists.find_map(|l| {
+                if matches!(a.files, Files::Called(_)) && !self.desk.session.shows_its_folder(skin, &l.key) {
+                    return None;
+                }
                 let keys = self.desk.session.entries_with(skin, &l.key, its);
                 (!keys.is_empty()).then_some((v, keys))
             })

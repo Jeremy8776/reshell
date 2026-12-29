@@ -74,8 +74,14 @@ impl Heard {
     }
     /// Something has got another place or name, or there is a copy of it.
     fn went(&self, was: Ref<IShellItem>, hr: HRESULT, now: Ref<IShellItem>, copy: bool) {
-        let Some(before) = was.as_ref().and_then(|i| path(i).ok()) else { return };
-        let Some(before) = self.ours(&before) else { return };
+        let before = was.as_ref().and_then(|i| path(i).ok());
+        let Some(before) = before.and_then(|p| self.ours(&p)) else {
+            // Something out of a ZIP file, which is nowhere on the disk.
+            if hr.is_err() {
+                self.wrong(said(hr, Path::new("a file in it")));
+            }
+            return;
+        };
         if hr.is_err() {
             return self.wrong(said(hr, &before));
         }
@@ -209,6 +215,27 @@ impl Engine {
         };
         self.any = true;
         done.map_err(|e| Problem::Other(format!("Windows cannot do this: {}", e.message())))
+    }
+
+    /// All that is in this ZIP file, into this folder. Windows shows such a file as a folder.
+    pub fn unpack(&mut self, zip: &Path, to: &Path) -> Tried {
+        let failed = |e: Error| {
+            let why = e.message();
+            Problem::Other(format!("Windows cannot read \"{}\" as a ZIP file. {why}", name_of(zip)))
+        };
+        let (zip, to) = (shell_item(zip)?, shell_item(to)?);
+        unsafe {
+            let all: IEnumShellItems = zip.BindToHandler(None, &BHID_EnumItems).map_err(failed)?;
+            let mut first = [None];
+            all.Next(&mut first, None).map_err(failed)?;
+            if first[0].is_none() {
+                return Ok(());
+            }
+            all.Reset().map_err(failed)?;
+            self.op.CopyItems(&all, &to).map_err(failed)?;
+        }
+        self.any = true;
+        Ok(())
     }
 
     /// Do all of it. `steps` gets what was really done, also when something went wrong.

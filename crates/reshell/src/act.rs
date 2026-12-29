@@ -94,6 +94,7 @@ impl App {
             Effect::StopTyping => self.stop_typing(),
             Effect::Minimise(panel) => self.send_down(panel),
             Effect::Maximise(panel) => self.fill_screen(panel, None),
+            Effect::Snap(panel, side) => self.snap_to(panel, side),
             Effect::Front(panel) => self.bring_up(panel),
             Effect::Launch(id) => self.launch(id),
             Effect::Press(id, button) => self.press_icon(id, button),

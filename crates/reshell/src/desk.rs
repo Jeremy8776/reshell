@@ -20,6 +20,7 @@ use crate::typing::Typing;
 use crate::view::View;
 use crate::watch::Watch;
 use reshell_skin::{LiveSkin, Needs, Record, Session, Skin};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use windows::core::Result;
 
@@ -55,6 +56,8 @@ pub struct Desk {
     /// What is going on in the skin.
     pub session: Session,
     pub hold: Hold,
+    /// The places and sizes that windows had before they took up a part of the screen.
+    pub snapped: BTreeMap<String, ((f32, f32), (f32, f32))>,
     pub typing: Typing,
     pub clock: Clock,
     pub scripts: Scripts,
@@ -129,6 +132,7 @@ impl Desk {
             views: vec![],
             session: Session::default(),
             hold: Hold::default(),
+            snapped: BTreeMap::new(),
             typing: Typing::default(),
             clock: Clock::default(),
             changed: false,

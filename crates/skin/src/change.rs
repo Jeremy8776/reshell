@@ -27,6 +27,10 @@ pub enum FileChange {
     Cut(Vec<FileMark>),
     /// A shortcut to each, beside it.
     Link(Vec<FileMark>),
+    /// Into a ZIP file beside the first one.
+    Compress(Vec<FileMark>),
+    /// Out of these ZIP files, each into a folder beside it.
+    Extract(Vec<FileMark>),
     Paste,
     NewFolder,
     /// Of one of the kinds of a source with `from = "new_files"`, by its ending.
@@ -63,7 +67,7 @@ impl Session {
         self.change(skin, feed, place, FileChange::Rename { what, to });
     }
 
-    /// `"recycle item"`, `"cut item"` and `"link item"`: the file that was clicked, and those that are chosen with it.
+    /// `"recycle item"`, `"cut item"`, `"link item"`, `"compress item"` and `"extract item"`: the file that was clicked, and those that are chosen with it.
     pub(crate) fn change_files(&mut self, skin: &Skin, who: &Who, how: fn(Vec<FileMark>) -> FileChange) {
         let Some((feed, place, first, others)) = self.files_at(skin, &who.key) else { return };
         let all = std::iter::once(first).chain(others).collect();
@@ -112,6 +116,8 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::RecycleItem => "recycle item".into(),
         Action::CutItem => "cut item".into(),
         Action::LinkItem => "link item".into(),
+        Action::CompressItem => "compress item".into(),
+        Action::ExtractItem => "extract item".into(),
         Action::Paste(n) => format!("paste {n}"),
         Action::NewFolder(n) => format!("new_folder {n}"),
         Action::NewFile(n, _) => format!("new_file {n}"),

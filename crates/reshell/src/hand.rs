@@ -58,6 +58,13 @@ pub struct Carry {
     kept: Option<View>,
 }
 
+impl Carry {
+    /// Whether this panel is on its way with the hand.
+    pub fn carries(&self, key: &str) -> bool {
+        self.moving && self.key == key
+    }
+}
+
 impl Hold {
     /// Whether this panel follows the hand.
     pub fn carries(&self, key: &str) -> bool {
@@ -246,6 +253,8 @@ impl App {
         let v = &self.desk.views[i];
         let full = self.desk.session.full.contains(&self.desk.live.skin().panels[v.panel].name);
         if let Some(pull) = Pull::begin(v, self.desk.own, full, x, y) {
+            // From now on it has a size of its own again.
+            self.desk.snapped.remove(&self.desk.live.skin().panels[v.panel].name);
             self.desk.hold = Hold::Size(Box::new(pull));
             return Ok(());
         }
@@ -376,6 +385,7 @@ impl App {
                 }
             }
             self.desk.session.spots.insert(name, spot);
+            self.show_snap(x, y);
         }
         let Hold::Panel(c) = &self.desk.hold else { return Ok(()) };
         let key = c.key.clone();
@@ -414,6 +424,9 @@ impl App {
     fn let_go(&mut self, window: isize, up: bool, x: i32, y: i32) -> Result<()> {
         let pressed = self.desk.session.pressed.take();
         self.desk.changed = true;
+        // While the hand still has it.
+        let snapped = up && self.drop_at_edge(x, y);
+        self.snap = None;
         let (c, clicks) = match std::mem::take(&mut self.desk.hold) {
             Hold::File(..) => (None, true),
             Hold::Entry(m) => {
@@ -447,8 +460,10 @@ impl App {
             c.way.push((c.began.elapsed().as_secs_f32(), last.0, last.1));
             flight::speed(&c.way)
         });
-        self.land(&c.key, speed)?;
-        self.keep_place(&c.key);
+        if !snapped {
+            self.land(&c.key, speed)?;
+            self.keep_place(&c.key);
+        }
         // On another screen it goes on in another window, which nobody has clicked yet.
         if let Some(i) = self.desk.views.iter().position(|v| c.kept.is_some() && v.window && v.key == c.key) {
             self.take_keys(i);

@@ -4,6 +4,7 @@ use crate::control::Order;
 use crate::feed::ItemKind;
 use crate::go::Whither;
 use crate::session::Who;
+use crate::size::Side;
 use crate::skin::Press;
 use crate::walk::Pick;
 
@@ -19,6 +20,8 @@ pub enum FileUse {
     Path,
     /// Windows' own window with its properties.
     Properties,
+    /// Windows' own menu about it, with what other programs have added.
+    Menu,
 }
 
 impl FileUse {
@@ -47,6 +50,8 @@ pub enum Effect {
     Minimise(usize),
     /// It fills the screen, or is as large as before again.
     Maximise(usize),
+    /// It takes up half of the screen.
+    Snap(usize, Side),
     Front(usize),
     /// Pass a click on to an icon beside the clock.
     Press(u64, Press),

@@ -37,6 +37,11 @@ impl Screen {
     pub fn to_scene(self, x: i32, y: i32) -> (f32, f32) {
         ((x - self.work.left) as f32 / self.scale, (y - self.work.top) as f32 / self.scale)
     }
+    /// The other way round.
+    pub fn to_desktop(self, (x, y): (f32, f32)) -> (i32, i32) {
+        let at = |from: i32, v: f32| from + (v * self.scale).round() as i32;
+        (at(self.work.left, x), at(self.work.top, y))
+    }
     pub fn holds(&self, x: i32, y: i32) -> bool {
         let r = self.full;
         x >= r.left && x < r.right && y >= r.top && y < r.bottom

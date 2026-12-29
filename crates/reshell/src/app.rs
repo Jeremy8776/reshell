@@ -182,6 +182,8 @@ pub struct App {
     pub updates: Updates,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
+    /// Where the window in the hand would go at the edge of the screen.
+    pub snap: Option<tiling::Places>,
     /// Files that the person has just begun to carry away. The main loop does it, because it takes long.
     pub lifting: Option<carry::out::Load>,
     /// What dropping the files does that are carried over a panel.
@@ -268,6 +270,7 @@ impl App {
             own_menu: menu::Menu::default(),
             updates: Updates::default(),
             tiling: Tiling::default(),
+            snap: None,
             lifting: None,
             known_cargo: None,
             quit: false,

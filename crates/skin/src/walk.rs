@@ -151,6 +151,13 @@ impl Session {
         self.chosen.contains(entry)
     }
 
+    /// Whether this list shows the very folder that its panel is in. On the way there it still shows the one from before.
+    pub fn shows_its_folder(&self, skin: &Skin, list: &str) -> bool {
+        let Some((feed, _)) = fed_by(skin, list).filter(|f| !f.0.contains('/')) else { return false };
+        let panel = panel_of(list);
+        self.fed_of(panel).get(feed).is_some_and(|a| a.place == self.place(panel, feed))
+    }
+
     /// The entries of the list with this key whose files are meant.
     pub fn entries_with(&self, skin: &Skin, list: &str, meant: impl Fn(&FileMark) -> bool) -> Vec<String> {
         let Some((feed, each)) = fed_by(skin, list) else { return vec![] };
