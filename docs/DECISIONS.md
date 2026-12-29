@@ -417,6 +417,18 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   from the button to the panel. A press, or another panel at the same bar, keeps it shut until the mouse has left the button.
 - `dock` and `starter` have the look only, because it needs no permission. `stack` has all of it, so it asks once more.
 
+## Another order by hand
+
+- `drag = true` in a list of `tray`, `apps.pinned` or `programs.pinned` lets a person pull an entry to another place (`order.rs` in both
+  crates). The same word as for files, because it is the same thing to a hand. Lists of other things have no order to keep.
+- **One order for all skins and screens.** All panels follow while the hand moves. It is written down when the hand lets go, in
+  `tray-order.txt`, `pinned-bar.txt` or `pinned.txt`. When Windows takes the mouse away, all goes back.
+- **An icon beside the clock is known by the name of its program file and its number**, not by its window or folder. Those are new with each
+  start or each version. If the number is new as well, the place of the program counts. What has no place yet comes last.
+- **An entry gives way when the hand has passed its middle.** Else a small one and a wide one would change places again and again.
+- The windows of a pinned program move together. A window that is not pinned has no place that could be kept, so pulling it moves the bar.
+- Alt, Shift and an arrow do the same from the keyboard, as in the Start menu of Windows.
+
 ## Icons beside the clock
 
 Decided on 26/12/2026. Windows has no official way to use the tray icons of other programs. Three ways were tried on this

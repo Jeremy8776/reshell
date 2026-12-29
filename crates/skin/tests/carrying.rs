@@ -159,7 +159,10 @@ fn a_skin_has_to_ask_for_what_it_takes() {
             "[my]\nl = []\n[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='my.l'\neach='t'\n{word}=true\n[part.t]\ntext='x'\n"
         )
     };
-    wrong(&own("drag"), "drag only works in a list of a source with from = \"folder\"");
+    wrong(
+        &own("drag"),
+        "drag only works in a list of a source with from = \"folder\", and of \"tray\", \"apps.pinned\"",
+    );
     wrong(&own("drop"), "drop only works in a list of a source with from = \"folder\"");
 }
 

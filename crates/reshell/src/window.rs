@@ -425,6 +425,13 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     post(Event::Pressed { mods, key: wp.0 as u16 })
                 }
             }
+            // As in the Start menu of Windows: what the keyboard is at goes to another place.
+            WM_SYSKEYDOWN if held(VK_SHIFT) && matches!(VIRTUAL_KEY(wp.0 as u16), VK_LEFT | VK_UP) => {
+                post(Event::Reorder { window, back: true })
+            }
+            WM_SYSKEYDOWN if held(VK_SHIFT) && matches!(VIRTUAL_KEY(wp.0 as u16), VK_RIGHT | VK_DOWN) => {
+                post(Event::Reorder { window, back: false })
+            }
             // Windows would look for a menu that is not there, and beep.
             WM_SYSCHAR => {}
             WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),

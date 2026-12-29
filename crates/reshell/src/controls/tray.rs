@@ -47,6 +47,8 @@ pub enum Todo {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Seen {
     pub id: u64,
+    /// Its program and a number of its choice, which stay the same when the program starts again.
+    pub whose: String,
     pub name: String,
     pub tip: String,
     /// Only when there is a new one.
@@ -119,6 +121,15 @@ fn number(k: Key) -> u64 {
     let mut h = DefaultHasher::new();
     k.hash(&mut h);
     h.finish() >> 2 | MARK
+}
+
+/// The folder of a program can have its version in it, so only the name of the file counts.
+fn whose(k: Key, program: &str) -> String {
+    let file = program.rsplit('\\').next().unwrap_or_default().to_lowercase();
+    match k {
+        Key::Window(_, uid) => format!("{file} {uid}"),
+        Key::Guid(id) => format!("{file} {id:x}"),
+    }
 }
 
 /// Our own icon. We know how it wants its clicks.
@@ -196,7 +207,13 @@ impl Tray {
             let tip = card.tip.clone().unwrap_or_else(|| program.clone());
             let tip = if tip.is_empty() { f.tip.to_string() } else { tip };
             let name = name_of(&tip, program);
-            out.push(Seen { id: number(f.key), name, tip, picture: card.news() });
+            out.push(Seen {
+                id: number(f.key),
+                whose: whose(f.key, &f.program),
+                name,
+                tip,
+                picture: card.news(),
+            });
         }
         post(Event::Tray(out));
     }
@@ -253,6 +270,14 @@ fn described(program: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_icon_is_known_again() {
+        let (a, b) = (r"C:\Chat\app-1.2\Chat.exe", r"C:\Chat\app-1.3\chat.exe");
+        assert_eq!(whose(Key::Window(5, 2), a), "chat.exe 2");
+        assert_eq!(whose(Key::Window(5, 2), a), whose(Key::Window(9, 2), b));
+        assert_eq!(whose(Key::Guid(255), a), "chat.exe ff");
+    }
 
     #[test]
     fn two_quick_clicks_are_a_double_click() {

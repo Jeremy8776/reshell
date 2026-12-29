@@ -3,7 +3,7 @@
 
 format = 2
 name = "Tray icons"
-about = "Click the arrow on the bar for the icons that programs keep beside the clock."
+about = "Click the arrow on the bar for the icons that programs keep beside the clock. Pull one to put it somewhere else."
 kind = "panel"
 
 # Reshell asks you once, the first time you click an icon in here.
@@ -93,6 +93,7 @@ each = "slot"
 none = "nothing"
 direction = "grid"
 columns = 5
+drag = true                                 # pull an icon to put it somewhere else, and it stays there
 gap = 2
 
 [part.slot]
@@ -111,6 +112,7 @@ when.gone = { scale = 0.5, opacity = 0 }
 when.hover = { background = "raised" }
 when.pressed = { background = "lit" }
 when.focus = { border = "quiet" }
+when.dragged = { background = "lit", scale = 1.12 }
 
 [part.icon]
 type = "icon"

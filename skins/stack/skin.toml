@@ -53,6 +53,7 @@ type = "list"
 of = "apps.pinned"                          # those that you pinned, and then all other windows
 each = "app"
 gap = 4
+drag = true                                 # pull a pinned program to put it somewhere else
 
 [part.app]
 type = "stack"
@@ -67,6 +68,7 @@ on.click = "switch item"                    # starts a pinned program that is no
 on.right_click = "open menu"
 when.hover = { background = "raised" }
 when.pressed = { scale = 0.9 }
+when.dragged = { background = "lit", scale = 1.08 }
 when.new = { scale = 0.4, opacity = 0 }
 when.gone = { scale = 0.4, opacity = 0 }
 

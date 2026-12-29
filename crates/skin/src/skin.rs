@@ -120,7 +120,7 @@ pub enum Kind {
         /// How many of them.
         most: usize,
         choose: Choosing,
-        /// Files can be carried out of it, and into it. See `carry.rs`.
+        /// Files can be carried out of it, and into it. See `carry.rs`. Icons and pinned programs change places. See `order.rs`.
         drag: bool,
         drop: bool,
         /// `None`: the direction of what it is in.

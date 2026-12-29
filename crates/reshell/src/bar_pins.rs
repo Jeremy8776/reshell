@@ -23,7 +23,7 @@ const MOST: usize = 40;
 pub struct BarPins {
     place: PathBuf,
     /// What Windows calls them, in the order of the bar, or the file of one that is not in the Start menu.
-    ids: Vec<String>,
+    pub ids: Vec<String>,
     /// What the skins see of them.
     pub pins: Vec<Pin>,
     notices: BTreeMap<u64, u32>,
@@ -63,6 +63,11 @@ impl BarPins {
         write(&self.place, NAME, &new)?;
         self.ids = new;
         Ok(())
+    }
+
+    /// Write down the order that they are in now.
+    pub fn keep(&self) -> Result<(), String> {
+        write(&self.place, NAME, &self.ids)
     }
 
     /// One that is pinned and not in the Start menu.

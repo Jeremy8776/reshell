@@ -173,6 +173,7 @@ direction = "grid"
 columns = 5
 align = "left"
 most = 30
+drag = true                                 # pull a program to put it somewhere else
 gap = 6
 stagger = 12
 
@@ -199,6 +200,7 @@ on.click = ["start item", "close start"]
 on.right_click = "pin item"
 when.hover = { background = "raised" }
 when.pressed = { scale = 0.94 }
+when.dragged = { background = "lit", scale = 1.05 }
 when.focus = { border = "accent" }
 when.new = { scale = 0.6, opacity = 0 }
 when.gone = { scale = 0.6, opacity = 0 }

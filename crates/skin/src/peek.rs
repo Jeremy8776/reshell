@@ -85,7 +85,7 @@ impl Session {
     ) -> bool {
         let Some((bar, part)) = buttons(skin, p) else { return false };
         let name = &skin.panels[p].name;
-        let free = self.dragged.is_none();
+        let free = self.dragged.is_none() && self.in_hand.is_none();
         let over = self.hover.as_deref().filter(|_| free);
         let over = over.and_then(|h| holder(h, &skin.panels[bar].name, part)).map(String::from);
         let near = |q: &Panel| matches!(q.base.place, Some(Place::Beside { panel, .. }) if panel == bar);

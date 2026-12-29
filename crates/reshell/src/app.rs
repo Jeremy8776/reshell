@@ -326,6 +326,10 @@ impl App {
                 a.key(window, key, shift, ctrl);
                 Ok(())
             })?,
+            Event::Reorder { window, back } => self.at_window(window, |a| {
+                a.move_by_key(window, back);
+                Ok(())
+            })?,
             Event::Typed { window, char } => self.at_window(window, |a| {
                 a.typed(char);
                 Ok(())

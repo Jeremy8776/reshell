@@ -193,7 +193,7 @@ impl Stage<'_> {
         }
         let out = nodes.kids(&kids, &root.glides, at, None);
         let default = if is_open { PANEL } else { LEAVE };
-        let body = Node {
+        let mut body = Node {
             key: root.key.clone(),
             part: None,
             app: self.session.windows.get(&def.name).map(|a| a.id),
@@ -213,6 +213,7 @@ impl Stage<'_> {
             kids: out,
             look,
         };
+        self.session.hold_up(&mut body);
         Scene {
             key: root.key,
             panel,

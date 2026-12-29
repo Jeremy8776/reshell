@@ -148,6 +148,8 @@ pub struct Session {
     pub hover: Option<String>,
     pub pressed: Option<String>,
     pub dragged: Option<String>,
+    /// An entry of a list that the person puts somewhere else. See `order.rs`.
+    pub in_hand: Option<crate::InHand>,
     pub focus: Option<Focus>,
     /// What the keyboard is at, when it is not a text field.
     pub at: Option<String>,
@@ -253,7 +255,7 @@ impl Session {
         match state {
             "hover" => of(&self.hover),
             "pressed" => of(&self.pressed),
-            "dragged" => of(&self.dragged),
+            "dragged" => of(&self.dragged) || self.in_hand.as_ref().is_some_and(|h| h.key == key),
             "undoable" => self.undoable,
             "maximised" => self.full.contains(panel_of(key)),
             "chosen" => self.chosen.contains(key),
@@ -347,6 +349,7 @@ impl Session {
 
     /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.
     pub fn start_over(&mut self) {
+        self.in_hand = None;
         (self.pressed, self.dragged, self.focus, self.at, self.was_at) = (None, None, None, None, None);
     }
 

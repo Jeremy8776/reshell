@@ -93,6 +93,11 @@ pub enum Event {
         shift: bool,
         ctrl: bool,
     },
+    /// Alt, Shift and an arrow, in a panel that has the keyboard.
+    Reorder {
+        window: isize,
+        back: bool,
+    },
     /// Keys for the shortcut, while the control panel waits for some. Nobody else gets them.
     Pressed {
         mods: HOT_KEY_MODIFIERS,

@@ -3,6 +3,7 @@
 use crate::act::event;
 use crate::app::App;
 use crate::events::{Event, Mouse, Touch, post};
+use crate::order::Mover;
 use crate::screens::{Effects, Screen};
 use crate::sizing::Pull;
 use crate::view::View;
@@ -15,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::Result;
 
 /// Less than this, in pixels of the skin, is an unsteady click and not a drag.
-const STEADY: f32 = 4.0;
+pub const STEADY: f32 = 4.0;
 /// One step of the mouse wheel on a slider.
 const STEP: f64 = 0.05;
 
@@ -33,6 +34,8 @@ pub enum Hold {
     Text,
     /// A file that can be carried away, by its key, and where the mouse went down.
     File(String, (i32, i32)),
+    /// An entry of a list that goes to another place in it.
+    Entry(Box<Mover>),
     Panel(Box<Carry>),
     /// An edge of an ordinary window.
     Size(Box<Pull>),
@@ -263,7 +266,7 @@ impl App {
         }
         let now = Instant::now();
         // The hand stops a panel that flies, wherever it touches it.
-        if !self.desk.views[i].flying(now) && self.take_file(&key, x, y) {
+        if !self.desk.views[i].flying(now) && (self.take_file(&key, x, y) || self.take_entry(&key, x, y)) {
             return Ok(());
         }
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
@@ -318,6 +321,10 @@ impl App {
                 let key = key.clone();
                 self.lift(&key);
             }
+            return Ok(());
+        }
+        if let Hold::Entry(_) = &self.desk.hold {
+            self.move_entry(x, y);
             return Ok(());
         }
         if let Hold::Size(p) = &self.desk.hold {
@@ -408,6 +415,12 @@ impl App {
         self.desk.changed = true;
         let (c, clicks) = match std::mem::take(&mut self.desk.hold) {
             Hold::File(..) => (None, true),
+            Hold::Entry(m) => {
+                if self.drop_entry(*m, up) {
+                    return Ok(());
+                }
+                (None, true)
+            }
             Hold::Panel(c) if !c.moving => (None, !c.caught),
             Hold::Panel(c) => (Some(c), false),
             Hold::Size(p) => {

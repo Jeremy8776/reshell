@@ -5,6 +5,7 @@
 //! - Pulling a file of a list with `drag` never moves the panel. Everywhere else in the panel pulling does.
 //! - Files only go where the skin may ask to change something, and into the folder that is shown there at that moment.
 use crate::feed::Origin;
+use crate::order::has_order;
 use crate::places::panel_of;
 use crate::reader::Reader;
 use crate::session::part_of;
@@ -32,13 +33,13 @@ pub struct Landing {
 }
 
 /// The list around the part with this key, and the key of the entry in it, if it is in one.
-struct Around<'a> {
-    kind: &'a Kind,
+pub(crate) struct Around<'a> {
+    pub kind: &'a Kind,
     list: &'a str,
-    entry: Option<&'a str>,
+    pub entry: Option<&'a str>,
 }
 
-fn around<'a>(skin: &'a Skin, key: &'a str) -> Option<Around<'a>> {
+pub(crate) fn around<'a>(skin: &'a Skin, key: &'a str) -> Option<Around<'a>> {
     let mut end = 0;
     for piece in key.split('/') {
         end += piece.len();
@@ -117,6 +118,11 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, kind: &Kind) {
                     rd.report(at, format!("drop = true needs permission: {how}"));
                 }
             }
+            _ if word == "drag" && has_order(of) => {}
+            _ if word == "drag" => rd.report(
+                at,
+                "drag only works in a list of a source with from = \"folder\", and of \"tray\", \"apps.pinned\" or \"programs.pinned\"",
+            ),
             _ => rd.report(at, format!("{word} only works in a list of a source with from = \"folder\"")),
         }
     }

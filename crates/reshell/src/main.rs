@@ -49,6 +49,7 @@ mod mirror;
 mod notice;
 mod notifications;
 mod open_windows;
+mod order;
 mod own;
 mod owners;
 mod paint;

@@ -64,13 +64,17 @@ pub struct Programs {
     pub all: Vec<Installed>,
     /// What the skin sees: the same in the same order.
     pub list: Vec<Program>,
+    /// What Windows calls those that are pinned, in their order. Also those that are gone.
+    pub pinned: Vec<String>,
     /// Those whose icon has been asked for.
     asked: BTreeSet<u64>,
 }
 
 impl Default for Programs {
     fn default() -> Programs {
-        Programs { place: home::folder(), reading: false, all: vec![], list: vec![], asked: BTreeSet::new() }
+        let place = home::folder();
+        let pinned = pinned(&place);
+        Programs { place, reading: false, all: vec![], list: vec![], pinned, asked: BTreeSet::new() }
     }
 }
 
@@ -93,8 +97,8 @@ impl Programs {
     }
 
     /// What the skins get to see. What they know already about the icons stays.
-    fn make_list(&mut self) {
-        let (recent, pinned) = (recent(&self.place), pinned(&self.place));
+    pub fn make_list(&mut self) {
+        let (recent, pinned) = (recent(&self.place), &self.pinned);
         let icons: Vec<(u64, Option<u32>)> = self.list.iter().map(|p| (p.id, p.icon)).collect();
         let icon = |id: u64| icons.iter().find(|i| i.0 == id).and_then(|i| i.1);
         self.list = self
@@ -108,6 +112,11 @@ impl Programs {
                 pinned: pinned.iter().position(|i| *i == p.id),
             })
             .collect();
+    }
+
+    /// Write down the order that the pinned ones are in now.
+    pub fn keep_pinned(&self) -> Result<(), String> {
+        write(&self.place, PINNED, &self.pinned)
     }
 }
 
@@ -212,6 +221,7 @@ impl App {
         if let Err(e) = pin(&self.programs.place, &p.id) {
             menu::tell(self.control.0, &e);
         }
+        self.programs.pinned = pinned(&self.programs.place);
         self.programs.make_list();
         self.look_again(|n| n.programs);
     }

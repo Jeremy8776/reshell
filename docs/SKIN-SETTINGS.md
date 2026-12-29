@@ -277,7 +277,7 @@ One copy of a part for every entry.
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
 | `choose` | true lets you choose several files with Ctrl and Shift. `"click"` does the same, and a click alone chooses too: only a double click does what the skin says. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
-| `drag` | true lets you pull files out of the list, to another panel or program. Only for a source with `from = "folder"`. See [dragging files](#dragging-files). Default false. |
+| `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned" or "programs.pinned" they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
@@ -332,6 +332,16 @@ when.picked = { color = "#8ab4f8" }
 One entry of such a list is `picked`, the first one to begin with. The up and down arrows in the field pick another,
 and Enter clicks it unless the field has an `on.enter` of its own. The programs you started last come first until
 something is typed.
+
+### Putting entries in another order
+
+With `drag = true` a person can pull an entry of `tray`, "apps.pinned" or "programs.pinned" to another place in its list. The others
+make way, and the new order stays, also after a restart. It is one order for all skins.
+
+- `when.dragged` of the entry is how it looks in the hand, such as `when.dragged = { scale = 1.1 }`.
+- Pulling an entry does not move the panel. Leave some room beside the entries to pull the panel by.
+- Of "apps.pinned" only the pinned programs can be moved, each with its windows.
+- With the keyboard it is Alt, Shift and an arrow, in a panel with `keys = true`.
 
 ### Pinned programs and numbers on buttons
 
