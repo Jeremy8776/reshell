@@ -31,6 +31,9 @@ pub enum N {
     Grow,
     /// Of a ring.
     Value,
+    /// Of a panel: from 0 to 1, whether its left or upper end goes on in the next one, and the other end.
+    Before = 32,
+    After,
 }
 
 /// A colour takes four numbers.
@@ -45,7 +48,7 @@ pub enum C {
     Under = 28,
 }
 
-const COUNT: usize = 32;
+const COUNT: usize = 34;
 const NAMES: [&HSTRING; COUNT] = [
     h!("x"),
     h!("y"),
@@ -79,6 +82,8 @@ const NAMES: [&HSTRING; COUNT] = [
     h!("ur"),
     h!("ug"),
     h!("ub"),
+    h!("j0"),
+    h!("j1"),
 ];
 
 /// Less than this is the same place.
@@ -89,7 +94,7 @@ pub struct Numbers {
     set: CompositionPropertySet,
     pub(super) tracks: Vec<Track>,
     /// Those that an animation has touched. Only another animation surely sets them.
-    moved: u32,
+    moved: u64,
     flying: [bool; 2],
 }
 

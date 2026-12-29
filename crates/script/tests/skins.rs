@@ -186,3 +186,20 @@ fn the_island_shows_the_volume_only_when_it_changes() {
     d.call("loud").unwrap();
     assert_eq!(d.out.todo.len(), 1);
 }
+
+#[test]
+fn the_island_keeps_a_notification_open_while_the_mouse_is_on_it() {
+    let mut d = Desk::empty();
+    d.start(include_str!("../../../skins/island/island.luau")).unwrap();
+    d.call("come").unwrap();
+    assert_eq!(d.out.todo, vec![], "there is none to read");
+    d.call("read").unwrap();
+    assert_eq!(d.out.todo.len(), 1);
+    // The mouse slips off and is back at once.
+    d.call("go").unwrap();
+    d.now += std::time::Duration::from_millis(200);
+    d.call("come").unwrap();
+    assert!(d.wait(400).is_some() && d.out.todo.is_empty());
+    d.call("go").unwrap();
+    assert!(d.wait(400).is_some() && d.out.todo.len() == 1);
+}

@@ -1,8 +1,8 @@
 //! From the state of things to what is on the screens: which panels there are, their scenes, and their
 //! windows. A panel that is closed and gone is not worked on.
 use crate::app::App;
+use crate::blocks;
 use crate::draw::Ctx;
-use crate::edges;
 use crate::menu;
 use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
@@ -26,8 +26,14 @@ impl App {
         if self.files.news {
             self.hear(None);
         }
+        self.end_haul();
+        let on_grid = self.grid.snaps;
+        self.desks_mut().filter(|d| !d.own).for_each(|d| d.session.on_grid = on_grid);
         self.follow_edges()?;
         self.at_skins(App::refresh_desk)?;
+        if self.follow_swell() {
+            self.at_skins(App::refresh_desk)?;
+        }
         if self.follow_round()? {
             self.at_skins(App::refresh_desk)?;
         }
@@ -44,6 +50,7 @@ impl App {
         self.refresh_offer()?;
         self.tell_theme()?;
         self.pile_up();
+        self.follow_grid()?;
         self.follow_tiling();
         self.at_skins(|a| {
             a.ask_by_itself();
@@ -154,7 +161,7 @@ impl App {
                     wall: wall.as_deref().map(|w| (w, off)),
                     first: false,
                     repaint: self.desk.repaint,
-                    held: self.desk.hold.carries(&key),
+                    held: self.desk.hold.carries(&key) || self.hauls(&skin.panels[p].name),
                 };
                 let panel = &skin.panels[p];
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
@@ -211,7 +218,7 @@ impl App {
     pub fn look_at_screens(&mut self) -> Result<()> {
         self.reserved = if self.wants_room() {
             self.measure_all()?;
-            edges::rooms(&self.rows())
+            blocks::rooms(&self.rows())
         } else {
             vec![]
         };
@@ -224,6 +231,7 @@ impl App {
             self.walls.forget();
             let before = std::mem::replace(&mut self.screens, screens);
             self.effects = effects;
+            self.hauled.clear();
             self.data.taste = effects.taste;
             self.keep_panel_in_place(&before);
             // Some may be gone, and others back.

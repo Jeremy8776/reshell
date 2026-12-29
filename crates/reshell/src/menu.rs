@@ -1,7 +1,8 @@
 //! The menu of the program itself. A plain Windows menu: it must work whatever the skin does.
 use crate::app::App;
+use crate::bonds::Bar;
 use crate::question;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -14,23 +15,51 @@ pub enum Choice {
     /// Two for the skin that was clicked: open its file, and switch it off.
     Edit,
     Off,
+    /// Two for the panel that was clicked: pin it where it is or let it go, and take it from those it is joined to.
+    Pin(bool),
+    Separate,
+    Grid(bool),
+    /// Its lines on every screen.
+    Lines(bool),
     HideTaskbar(bool),
     Quit,
 }
 
-/// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment, `skin` is the name of the one
-/// whose panel was clicked. `owner` must be one of our windows.
-pub fn ask(owner: HWND, hiding: bool, skin: Option<&str>) -> Option<Choice> {
+/// The panel that was clicked.
+pub struct Clicked {
+    /// The name of its skin, and the file of that.
+    name: String,
+    file: PathBuf,
+    /// Its own name.
+    panel: String,
+    /// Whether it is pinned. `None`: it cannot be dragged anyway.
+    pinned: Option<bool>,
+    joined: bool,
+}
+
+/// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment, `grid` whether panels
+/// snap to the grid and whether its lines are shown. `owner` must be one of our windows.
+pub fn ask(owner: HWND, hiding: bool, grid: (bool, bool), clicked: Option<&Clicked>) -> Option<Choice> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         let _ = AppendMenuW(menu, MF_STRING, 4, w!("&Control panel"));
-        if let Some(name) = skin {
+        let tick = |on: bool| if on { MF_STRING | MF_CHECKED } else { MF_STRING };
+        if let Some(c) = clicked {
             // A single & would underline the next letter instead of being shown.
-            let name = name.replace('&', "&&");
+            let name = c.name.replace('&', "&&");
             let _ = AppendMenuW(menu, MF_STRING, 1, &HSTRING::from(format!("&Edit the file of \"{name}\"")));
             let _ = AppendMenuW(menu, MF_STRING, 5, &HSTRING::from(format!("Switch \"{name}\" &off")));
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+            if let Some(on) = c.pinned {
+                let _ = AppendMenuW(menu, tick(on), 6, w!("&Pin it here"));
+            }
+            if c.joined {
+                let _ = AppendMenuW(menu, MF_STRING, 7, w!("Sepa&rate it from the others"));
+            }
         }
+        let _ = AppendMenuW(menu, tick(grid.0), 8, w!("Snap to &grid"));
+        let _ = AppendMenuW(menu, tick(grid.1), 9, w!("Show the grid on every &screen"));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
         let taskbar = if hiding { w!("Show the &Windows taskbar") } else { w!("Hide the &Windows taskbar") };
         let _ = AppendMenuW(menu, MF_STRING, 3, taskbar);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
@@ -52,6 +81,10 @@ pub fn ask(owner: HWND, hiding: bool, skin: Option<&str>) -> Option<Choice> {
             4 => Some(Choice::Panel),
             5 => Some(Choice::Off),
             3 => Some(Choice::HideTaskbar(!hiding)),
+            6 => clicked.and_then(|c| c.pinned).map(|on| Choice::Pin(!on)),
+            7 => Some(Choice::Separate),
+            8 => Some(Choice::Grid(!grid.0)),
+            9 => Some(Choice::Lines(!grid.1)),
             _ => None,
         }
     }
@@ -61,16 +94,42 @@ impl App {
     /// Our own menu. `window` is the one that was clicked, if it was one of a panel.
     pub fn menu(&mut self, window: Option<isize>) -> Result<()> {
         let seat = window.and_then(|w| self.seat(|d| !d.own && d.has(w)));
-        let skin = seat.and_then(|s| self.desk_at(s)).map(|d| (d.live.skin().name.clone(), d.file.clone()));
-        let choice = ask(self.control.0, self.takeover.on(), skin.as_ref().map(|s| &s.0[..]));
-        match (choice, skin) {
+        let mut clicked = None;
+        if let (Some(s), Some(w)) = (seat, window) {
+            self.at(s, |a| {
+                clicked = a.clicked(w);
+                Ok(())
+            })?;
+        }
+        let choice =
+            ask(self.control.0, self.takeover.on(), (self.grid.snaps, self.grid.shown), clicked.as_ref());
+        match (choice, clicked) {
             (Some(Choice::Panel), about) => {
-                about.iter().for_each(|s| self.choose_skin(&s.1));
+                about.iter().for_each(|c| self.choose_skin(&c.file));
                 self.open_panel()?;
             }
-            (Some(Choice::Edit), Some((_, file))) => edit(&file),
-            (Some(Choice::Off), Some((_, file))) => {
-                if let Err(e) = self.switch_skin(&file, false) {
+            (Some(Choice::Edit), Some(c)) => edit(&c.file),
+            (Some(Choice::Off), Some(c)) => {
+                if let Err(e) = self.switch_skin(&c.file, false) {
+                    tell(self.control.0, &e);
+                }
+            }
+            (Some(Choice::Pin(on)), Some(c)) => {
+                if let Some(s) = self.seat(|d| !d.own && d.file == c.file) {
+                    self.at(s, |a| {
+                        a.pin(&c.panel, on);
+                        Ok(())
+                    })?;
+                }
+            }
+            (Some(Choice::Separate), Some(c)) => self.separate(&Bar::new(&c.file, &c.panel)),
+            (Some(Choice::Grid(on)), _) => {
+                if let Err(e) = self.choose_grid(on) {
+                    tell(self.control.0, &e);
+                }
+            }
+            (Some(Choice::Lines(on)), _) => {
+                if let Err(e) = self.show_grid(on) {
                     tell(self.control.0, &e);
                 }
             }
@@ -79,6 +138,19 @@ impl App {
             _ => {}
         }
         Ok(())
+    }
+
+    /// The panel of the skin at hand with this window.
+    fn clicked(&self, window: isize) -> Option<Clicked> {
+        let d = &self.desk;
+        let panel = &d.live.skin().panels.get(d.views.iter().find(|v| v.is_input(window))?.panel)?;
+        Some(Clicked {
+            name: d.live.skin().name.clone(),
+            file: d.file.clone(),
+            panel: panel.name.clone(),
+            pinned: panel.drag.then(|| self.is_pinned(&panel.name)),
+            joined: self.is_joined(&panel.name),
+        })
     }
 }
 

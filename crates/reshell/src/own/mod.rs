@@ -21,9 +21,9 @@ mod theme_facts;
 
 use crate::alt_tab;
 use crate::app::App;
+use crate::blocks;
 use crate::combo::Combo;
 use crate::desk::Desk;
-use crate::edges;
 use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
@@ -159,7 +159,7 @@ impl App {
         let there: Vec<&Desk> = self.seats().into_iter().filter_map(|s| self.desk_at(s)).collect();
         let there: Vec<&Desk> = there.into_iter().filter(|d| d.shown).collect();
         let mine = there.iter().position(|d| d.number == self.desk.number);
-        let row = mine.and_then(|i| edges::row_of(&self.rows(), i));
+        let row = mine.and_then(|i| blocks::row_of(&self.rows(), i));
         let opener = self.answers().and_then(|s| self.desk_at(s));
         let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
         let tab_opener = self.answers_alt_tab().and_then(|s| self.desk_at(s));
@@ -198,6 +198,8 @@ impl App {
             opens_tab: alt_tab::panel(skin).is_some(),
             tab_opener: tab_opener.map(|d| (name(d), d.number == self.desk.number)),
             alt_tab: self.alt_tab.wanted,
+            on_grid: self.grid.snaps,
+            grid_lines: self.grid.shown,
             themes: &themes,
             theme: self.themes.chosen.as_deref(),
             theme_name: self.themes.name(),
@@ -350,6 +352,8 @@ impl App {
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
+            "grid" => return Ok(self.choose_grid(!self.grid.snaps)),
+            "grid_lines" => return Ok(self.show_grid(!self.grid.shown)),
             "theme" => {
                 let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
                 return Ok(self.choose_theme(file));
@@ -401,7 +405,7 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 22] = [
+    const ORDERS: [&str; 24] = [
         "pick",
         "switch",
         "put_back",
@@ -410,6 +414,8 @@ mod tests {
         "own_keys_off",
         "windows_key",
         "alt_tab",
+        "grid",
+        "grid_lines",
         "theme",
         "wallpaper",
         "light_page",
