@@ -7,6 +7,7 @@
 use super::facts::{count, text, tile};
 use super::packs::Group;
 use super::shelf::{self, Found};
+use super::trail::{self, Past};
 use reshell_skin::{Record, SkinKind, Val};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -44,6 +45,8 @@ pub struct Browse {
     pub open: BTreeSet<String>,
     /// The roofs that the person has closed. They are open at first, or there would be next to nothing on the left.
     pub shut: BTreeSet<String>,
+    /// The pages from before.
+    pub past: Past,
 }
 
 impl Browse {
@@ -77,20 +80,20 @@ impl Browse {
 
 // The number of a folder is `place|6|name`, that of a roof `place|in`, and one below it is called `place|in|0|name`. No
 // folder of Windows has a | in its name, so the place ends at the first one.
-fn is_roof(id: &str) -> bool {
+pub(super) fn is_roof(id: &str) -> bool {
     id.split_once('|').is_some_and(|(_, rest)| rest == "in")
 }
 
 /// The number of the roof that this folder is under.
-fn roof_of(id: &str) -> Option<String> {
+pub(super) fn roof_of(id: &str) -> Option<String> {
     let (place, rest) = id.split_once('|')?;
     rest.starts_with("in|").then(|| format!("{place}|in"))
 }
 
 /// One folder: its number, its name, what is in it, and those skins. A roof has all skins of the folders below it.
-struct Folder<'a> {
-    id: String,
-    name: String,
+pub(super) struct Folder<'a> {
+    pub(super) id: String,
+    pub(super) name: String,
     /// The name of its place, when there are several and nothing above it says so.
     place: String,
     about: String,
@@ -128,7 +131,7 @@ fn folder_of(s: &Found) -> (u8, String, &'static str) {
 }
 
 /// Place after place, each with its folders, a roof before those below it. The place is named when there are several.
-fn folders(skins: &[Found]) -> Vec<Folder<'_>> {
+pub(super) fn folders(skins: &[Found]) -> Vec<Folder<'_>> {
     let mut places: Vec<&Path> = vec![];
     skins.iter().map(Found::place).for_each(|p| {
         if !places.contains(&p) {
@@ -181,7 +184,7 @@ fn folders(skins: &[Found]) -> Vec<Folder<'_>> {
 }
 
 /// The folder that has this skin itself, not the roof above that.
-fn holds<'a, 'b>(all: &'b [Folder<'a>], file: &Path) -> Option<&'b Folder<'a>> {
+pub(super) fn holds<'a, 'b>(all: &'b [Folder<'a>], file: &Path) -> Option<&'b Folder<'a>> {
     all.iter().find(|f| !is_roof(&f.id) && f.skins.iter().any(|s| s.file == file))
 }
 
@@ -191,18 +194,9 @@ pub fn holder(skins: &[Found], file: &Path) -> Option<String> {
 }
 
 /// The roof when there is nothing beside it. Then the first page shows what is in it at once, in place of a single card.
-fn alone<'a, 'b>(all: &'b [Folder<'a>]) -> Option<&'b Folder<'a>> {
+pub(super) fn alone<'a, 'b>(all: &'b [Folder<'a>]) -> Option<&'b Folder<'a>> {
     let mut top = all.iter().filter(|f| roof_of(&f.id).is_none());
     top.next().filter(|f| is_roof(&f.id) && top.next().is_none())
-}
-
-/// Where the way up leads from this folder.
-pub fn above(skins: &[Found], id: &str) -> Page {
-    let all = folders(skins);
-    match roof_of(id) {
-        Some(roof) if alone(&all).is_none() => Page::Folder(roof),
-        _ => Page::Home,
-    }
 }
 
 fn on_text(on: usize, all: usize) -> String {
@@ -316,28 +310,27 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
     }
     let lines = here.filter(|_| below_roof.is_none()).map_or(&[][..], |f| &f.skins);
     let inside = lines.iter().map(|s| row(s, skins, on, chosen)).collect();
-    let up = here.and_then(|f| roof_of(&f.id)).and_then(|r| all.iter().find(|f| f.id == r));
-    let holder = holds(&all, chosen);
     let demo = skins.iter().any(|s| s.file == chosen && s.kind == Some(SkinKind::Demo));
     let home = match on.len() {
         0 => "None of them is on. Open a folder and switch one on.".to_string(),
         1 => "1 of them is on. Any number of them can be on together, up to 12.".into(),
         n => format!("{n} of them are on. Open a folder to see what is in it."),
     };
-    Record::from([
+    let mut out = Record::from([
         ("page".into(), text(page)),
         ("skins".into(), Val::List(side)),
         ("folders".into(), Val::List(cards)),
         ("inside".into(), Val::List(inside)),
         ("folder_cards".into(), Val::Flag(below_roof.is_some())),
-        ("folder_above".into(), text(up.map_or("Skins", |f| &f.name))),
         ("home_name".into(), text(only.map_or("Skins", |f| &f.name))),
         ("folder_name".into(), text(here.map_or("", |f| &f.name))),
         ("folder_about".into(), text(here.map_or("", |f| &f.about))),
-        ("holder".into(), text(holder.map_or("Skins", |f| &f.name))),
+        ("trail".into(), Val::List(trail::rows(&trail::trail(skins, &at.page, chosen)))),
         ("demo".into(), Val::Flag(demo)),
         ("home_text".into(), text(home)),
-    ])
+    ]);
+    out.extend(at.ways());
+    out
 }
 
 #[cfg(test)]
@@ -358,6 +351,9 @@ mod tests {
             mistakes: 0,
             tile: None,
         }
+    }
+    fn path(v: &Record) -> Vec<String> {
+        list(v, "trail").iter().map(|r| r["name"].show()).collect()
     }
     fn heads(v: &Record, of: &str) -> Vec<String> {
         list(v, of).iter().map(|r| r.get("heading").or(r.get("label")).unwrap().show()).collect()
@@ -381,7 +377,7 @@ mod tests {
         let inner: Vec<bool> = list(&v, "skins").iter().map(|r| r["inner"].holds()).collect();
         assert_eq!(inner, [false, true, true, true, false, false]);
         assert_eq!(heads(&v, "folders"), [ROOF, "Your own", "Neon"], "one card for all that Reshell brings");
-        assert_eq!((v["holder"].show(), v["home_name"].show()), (side[2].into(), "Skins".into()));
+        assert_eq!(v["home_name"].show(), "Skins");
         assert_eq!(list(&v, "folders")[0]["says"].show(), "3 skins, 1 on");
         assert!(list(&v, "skins")[3]["demo"].holds() && !list(&v, "skins")[0]["demo"].holds());
         // One is opened on the left, and shown on the right.
@@ -392,7 +388,7 @@ mod tests {
         assert_eq!(heads(&v, "skins")[4], "Toss, toss, demo");
         assert_eq!(heads(&v, "inside"), ["Toss, toss, demo"]);
         assert_eq!((v["page"].show(), v["folder_name"].show()), ("folder".into(), "Demos".into()));
-        assert_eq!((v["folder_above"].show(), v["folder_cards"].holds()), (ROOF.into(), false));
+        assert_eq!((path(&v), v["folder_cards"].holds()), (vec!["Skins".into(), ROOF.into()], false));
         // A copy of a demo is one as well, although it is the person's own.
         at.open = holder(&all, &all[3].file).into_iter().collect();
         assert_eq!(heads(&show(&at), "skins")[5], "Toss, toss-mine, demo");
@@ -416,7 +412,9 @@ mod tests {
         );
         let roof = list(&v, "skins")[0]["id"].show();
         let bars = holder(&all, &all[0].file).unwrap();
-        assert_eq!((roof_of(&bars), above(&all, &bars)), (Some(roof.clone()), Page::Home));
+        assert_eq!(roof_of(&bars), Some(roof.clone()));
+        let skin = values(&all, &[], &all[0].file, &Browse { page: Page::Skin, ..Default::default() });
+        assert_eq!(path(&skin), [ROOF, BARS]);
         at.page = Page::Folder(roof.clone());
         assert_eq!(show(&all, &at)["page"].show(), "home");
         // Beside a skin of the person it is a card, with a page of its own.
@@ -425,10 +423,11 @@ mod tests {
         assert_eq!((v["page"].show(), v["folder_name"].show()), ("folder".into(), ROOF.into()));
         assert!(v["folder_cards"].holds() && list(&v, "inside").is_empty());
         assert_eq!(
-            (heads(&v, "folders"), v["folder_above"].show()),
-            (vec![BARS.into(), "Demos".into()], "Skins".into())
+            (heads(&v, "folders"), path(&v)),
+            (vec![BARS.into(), "Demos".into()], vec!["Skins".into()])
         );
-        assert_eq!((above(&all, &bars), above(&all, &roof)), (Page::Folder(roof.clone()), Page::Home));
+        let skin = values(&all, &[], &all[0].file, &Browse { page: Page::Skin, ..Default::default() });
+        assert_eq!(path(&skin), ["Skins", ROOF, BARS]);
         // Closed it keeps all of them to itself, and one that is shown opens it again. The person's own do not.
         assert!(!at.fold(&roof));
         assert_eq!(heads(&show(&all, &at), "skins"), [ROOF, "Your own"]);

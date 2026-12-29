@@ -328,8 +328,8 @@ pub mod tests {
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
 
-    use std::collections::BTreeSet;
-    static AT: Browse = Browse { page: shelves::Page::Skin, open: BTreeSet::new(), shut: BTreeSet::new() };
+    static AT: std::sync::LazyLock<Browse> =
+        std::sync::LazyLock::new(|| Browse { page: shelves::Page::Skin, ..Default::default() });
 
     pub fn facts<'a>(skins: &'a [Found], problems: Option<&'a Problems>) -> Facts<'a> {
         Facts {

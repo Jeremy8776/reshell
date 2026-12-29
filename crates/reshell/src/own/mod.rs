@@ -27,6 +27,7 @@ mod shelves;
 mod sign_page;
 mod skin_themes;
 mod theme_facts;
+mod trail;
 
 use crate::alt_tab;
 use crate::app::App;
@@ -179,6 +180,7 @@ impl App {
             return;
         }
         self.startup = startup::state();
+        self.browse.about(&self.desk.file);
         let on = self.switched_on();
         let skins = shelf::list(&mut self.places, &self.desk.file, &on);
         let name = |d: &Desk| d.live.skin().name.clone();
@@ -356,18 +358,37 @@ impl App {
 
     /// Show another page on the right.
     fn turn_to(&mut self, page: Page) {
+        self.browse.visit(page, &self.desk.file);
+        self.page_is_new();
+    }
+
+    /// To the page from before, or forward again.
+    fn step_back(&mut self, back: bool) {
+        // The editor has its own way out, and steps of its own.
+        if self.editor.is_some() {
+            return;
+        }
+        let on = self.switched_on();
+        let skins = shelf::list(&mut self.places, &self.desk.file, &on);
+        let Some(stop) = self.browse.step(back, |s| trail::is_there(&skins, s)) else { return };
+        if stop.page == Page::Skin {
+            self.choose_skin(&stop.skin);
+        }
+        self.page_is_new();
+    }
+
+    fn page_is_new(&mut self) {
         // It begins at its top.
         if let Some(p) = &mut self.panel {
             p.session.scrolls.retain(|k, _| k.ends_with("/skins"));
         }
-        if page == Page::Skin {
+        if self.browse.page == Page::Skin {
             // Its folder is open on the left, so that one sees where it is.
             if let Some(holder) = self.holder() {
                 self.browse.reveal(holder);
             }
             self.listed = None;
         }
-        self.browse.page = page;
         self.news_for_panel = true;
     }
 
@@ -415,8 +436,12 @@ impl App {
             "home" => self.turn_to(Page::Home),
             "settings" => self.turn_to(Page::Fixed("settings")),
             "up" => {
-                let page = self.holder().map_or(Page::Home, Page::Folder);
-                self.turn_to(page);
+                let on = self.switched_on();
+                let skins = shelf::list(&mut self.places, &self.desk.file, &on);
+                let above = trail::trail(&skins, &self.browse.page, &self.desk.file).pop();
+                if let Some((page, _)) = above.filter(|_| self.editor.is_none()) {
+                    self.turn_to(page);
+                }
             }
             "fold" | "open_folder" => {
                 let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
@@ -427,12 +452,12 @@ impl App {
                 }
                 self.turn_to(Page::Folder(id));
             }
-            "above" => {
-                let on = self.switched_on();
-                let skins = shelf::list(&mut self.places, &self.desk.file, &on);
-                let Page::Folder(id) = &self.browse.page else { return Ok(Ok(())) };
-                self.turn_to(shelves::above(&skins, id));
-            }
+            "go_back" | "go_on" => self.step_back(order == "go_back"),
+            "crumb" => match self.entry_id(who) {
+                Some(id) if id.is_empty() => self.turn_to(Page::Home),
+                Some(id) => self.turn_to(Page::Folder(id)),
+                None => {}
+            },
             "switch" => {
                 // From the list, or from the page of the chosen one.
                 let file = self.entry_id(who).map_or(self.desk.file.clone(), PathBuf::from);
@@ -498,11 +523,13 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 32] = [
+    const ORDERS: [&str; 34] = [
         "home",
         "settings",
         "up",
-        "above",
+        "go_back",
+        "go_on",
+        "crumb",
         "fold",
         "open_folder",
         "pick",

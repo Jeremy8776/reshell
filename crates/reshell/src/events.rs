@@ -36,6 +36,10 @@ pub enum Mouse {
         shift: bool,
     },
     Middle,
+    /// A button at the side of the mouse.
+    Side {
+        back: bool,
+    },
     Wheel {
         up: bool,
         /// Clicks of the wheel. Touch pads send small parts of one.

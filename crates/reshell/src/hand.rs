@@ -2,7 +2,7 @@
 //! slider. Screen readers do the same things from here.
 use crate::act::event;
 use crate::app::App;
-use crate::events::{Event, Mouse, Touch, post};
+use crate::events::{Event, Held, Mouse, Touch, post};
 use crate::order::Mover;
 use crate::screens::{Effects, Screen};
 use crate::sizing::Pull;
@@ -11,7 +11,9 @@ use reshell_skin::flight::{self, Flight};
 use reshell_skin::{Dial, Record, Trigger, answers, within};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LEFT, VK_RIGHT, VK_SHIFT,
+};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::Result;
 
@@ -143,6 +145,11 @@ impl App {
                 }
             }
             Mouse::Middle => _ = hit.is_some_and(|k| self.fire(&k, Trigger::MiddleClick, Record::new())),
+            // What the skin has for the same keys, so that nobody has to write it twice. Most skins have nothing.
+            Mouse::Side { back } => {
+                let key = if back { VK_LEFT } else { VK_RIGHT };
+                self.keyed_in(i, key.0, Held { alt: true, ..Default::default() });
+            }
             Mouse::Wheel { up, by } => {
                 let t = if up { Trigger::ScrollUp } else { Trigger::ScrollDown };
                 if let Some(key) = hit
