@@ -317,6 +317,10 @@ pub enum Action {
     UndoChange,
     /// Out of the folder that this source shows in the panel.
     Up(String),
+    /// To another folder of this source. See `go.rs` for this one and the next two.
+    Go(String, crate::go::To),
+    Back(String),
+    Forward(String),
     /// Take the notification of the list entry out of Windows' notification centre, or a text out of the clipboard history.
     DismissItem,
     /// And all that this source has.

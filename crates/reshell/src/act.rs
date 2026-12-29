@@ -84,6 +84,7 @@ impl App {
                     Effect::UseFound(id, how) => self.use_found(id, how),
                     Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
                     Effect::UndoChange => self.undo_change(),
+                    Effect::Go { panel, feed, to } => self.go_to(panel, feed, to),
                     Effect::OpenSender(id) => self.open_sender(id),
                     Effect::Dismiss(ids) => {
                         self.dismiss(&ids);

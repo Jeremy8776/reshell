@@ -1,7 +1,7 @@
 //! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
-use crate::feed::FOLDERS;
+use crate::feed::{COMPUTER, FOLDERS};
 use crate::skin::Switch;
 use crate::value::Name;
 use reshell_address::Host;
@@ -73,6 +73,7 @@ pub struct Asks {
 /// How a folder is called when the person is asked about it.
 pub fn whose(folder: &str) -> String {
     match folder {
+        COMPUTER => "all folders on this computer".into(),
         f if FOLDERS.contains(&f) => format!("your folder {folder}"),
         // Nobody is asked about this one before it has been chosen.
         f if crate::ask::placeholder(f).is_some() => "the folder that you choose for it".into(),
@@ -109,6 +110,11 @@ impl Asks {
             self.tray.then(|| "pass your clicks on to the icons of programs beside the clock".to_string());
         let controls = self.controls.iter().map(|c| c.explained().to_string()).chain(launch).chain(tray);
         let folders = self.folders.iter().map(|f| {
+            if f == COMPUTER {
+                return "see the names of all files and folders on this computer and where they are, but nothing of what is \
+                        in a file, and open those you click"
+                    .to_string();
+            }
             let whose = whose(f);
             format!(
                 "see the names of the files in {whose} and in all folders inside it, and open those you click"

@@ -27,6 +27,7 @@ mod events;
 mod file_icons;
 mod files;
 mod flat;
+mod going;
 mod hand;
 mod handover;
 mod home;

@@ -6,7 +6,8 @@
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
 use crate::entry::FileMark;
-use crate::feed::{Answer, Fed, Origin};
+use crate::feed::{Answer, Fed, FileSort, Origin, SortBy};
+use crate::go::{AllSteps, keep, steps_name, way_name};
 use crate::session::{Effect, FileUse, Session, Who};
 use crate::skin::{Skin, Source};
 use crate::value::Val;
@@ -14,7 +15,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 /// Folders inside each other. The crate `sources` has the same limit.
-const DEEPEST: usize = 40;
+pub(crate) const DEEPEST: usize = 40;
 /// Letters that a search needs. One alone would find half of all files.
 const LEAST_SOUGHT: usize = 2;
 /// Letters that it looks at.
@@ -25,8 +26,10 @@ const LONGEST_SOUGHT: usize = 100;
 pub(crate) struct Room {
     /// Where it wants to be, by the name of the source.
     at: BTreeMap<String, Vec<String>>,
+    /// Where it was before.
+    pub(crate) steps: AllSteps,
     /// What it shows: the answers for all, but its own for these sources.
-    fed: Fed,
+    pub(crate) fed: Fed,
 }
 
 impl Session {
@@ -49,7 +52,7 @@ impl Session {
         let differs =
             |fed: &Fed| fed.get(feed).is_none_or(|old| !Rc::ptr_eq(old, answer) && **old != **answer);
         if answer.place.is_empty() && differs(&self.fed) {
-            self.fed.insert(feed.into(), answer.clone());
+            keep(&mut self.fed, feed, answer);
             new = true;
         }
         for (panel, r) in &mut self.rooms {
@@ -58,7 +61,7 @@ impl Session {
                 if r.fed.get(feed).is_some_and(|old| old.place != answer.place) {
                     left.push(panel.clone());
                 }
-                r.fed.insert(feed.into(), answer.clone());
+                keep(&mut r.fed, feed, answer);
                 new = true;
             }
         }
@@ -73,10 +76,10 @@ impl Session {
         self.forget_chosen(panel);
     }
 
-    fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
+    pub(crate) fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
         let all = &self.fed;
-        let r =
-            self.rooms.entry(panel.into()).or_insert_with(|| Room { at: BTreeMap::new(), fed: all.clone() });
+        let new = || Room { fed: all.clone(), ..Default::default() };
+        let r = self.rooms.entry(panel.into()).or_insert_with(new);
         let top = to.is_empty();
         r.at.insert(feed.into(), to);
         // The top may be known, because others show it.
@@ -92,7 +95,7 @@ impl Session {
         // On the way into another one it only turns round.
         let on_the_way = self.place(panel, feed).len() > shown.len();
         let up = if on_the_way { &shown[..] } else { &shown[..shown.len().saturating_sub(1)] };
-        self.go(panel, feed, up.to_vec());
+        self.step(panel, feed, up.to_vec());
     }
 
     /// The folder at this place cannot be shown. Panels in it go to the one around it.
@@ -100,17 +103,24 @@ impl Session {
         let Some((_, up)) = place.split_last() else { return };
         let inside = |r: &Room| r.at.get(feed).is_some_and(|p| p == place);
         let all: Vec<String> = self.rooms.iter().filter(|r| inside(r.1)).map(|r| r.0.clone()).collect();
-        all.iter().for_each(|panel| self.go(panel, feed, up.to_vec()));
+        for panel in &all {
+            self.go(panel, feed, up.to_vec());
+            self.tell_steps(panel, feed);
+        }
     }
 
     /// Everything that this source has said, as if it had never been asked.
     pub fn forget(&mut self, feed: &str) {
-        self.fed.remove(feed);
+        let mut all = vec![&mut self.fed];
+        all.extend(self.rooms.values_mut().map(|r| &mut r.fed));
+        for fed in all {
+            [feed.to_string(), way_name(feed), steps_name(feed)].iter().for_each(|n| _ = fed.remove(n));
+        }
         self.about.retain(|_, a| a.feed != feed);
         self.chosen.clear();
         for r in self.rooms.values_mut() {
             r.at.remove(feed);
-            r.fed.remove(feed);
+            r.steps.remove(feed);
         }
     }
 
@@ -131,6 +141,17 @@ impl Session {
         let typed = self.my.get(find).map(Val::show)?;
         let typed: String = typed.trim().chars().take(LONGEST_SOUGHT).collect();
         (typed.chars().count() >= LEAST_SOUGHT).then_some(typed)
+    }
+
+    /// The order that a folder is shown in now, and whether it is the other way round.
+    pub fn sorted(&self, from: &Origin) -> (FileSort, bool) {
+        match from {
+            Origin::Folder { sort: SortBy::Is(s), .. } => (*s, false),
+            Origin::Folder { sort: SortBy::Own(n), .. } => {
+                self.my.get(n).map_or_else(Default::default, |t| FileSort::parse(&t.show()))
+            }
+            _ => Default::default(),
+        }
     }
 
     /// The number of the file behind the part with this key, when a search has found it.
@@ -186,7 +207,7 @@ impl Session {
             self.effects.push(Effect::Open { feed, place, file, more: vec![], how: FileUse::Open });
         } else if place.len() < DEEPEST {
             place.push(file);
-            self.go(panel_of(&who.key), &feed, place);
+            self.step(&self.goes_in(&who.key), &feed, place);
         }
     }
 

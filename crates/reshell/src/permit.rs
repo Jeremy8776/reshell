@@ -4,7 +4,7 @@ use crate::home;
 use crate::question;
 use crate::settings::quoted;
 use crate::store;
-use reshell_skin::{Asks, Control, whose};
+use reshell_skin::{Asks, COMPUTER, Control, whose};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::HWND;
@@ -120,13 +120,17 @@ impl Permits {
             return Ok(a);
         }
         let text = format!(
-            "The skin \"{skin}\" wants to change files in {} and in all folders inside it:\n\n    \
+            "The skin \"{skin}\" wants to change files in {}:\n\n    \
              give them another name\n    move them\n    put them into the Recycle Bin\n    \
              copy files into it\n    make new folders\n\n\
              It does so only when you click that in it, and nothing is deleted for good.\n\n\
              The skin is in the folder {}.\n\nIf you allow it, you are not asked again. \
              To change your answer, open Reshell's control panel.\n\nAllow it?",
-            whose(folder),
+            if folder == COMPUTER {
+                whose(folder)
+            } else {
+                format!("{} and in all folders inside it", whose(folder))
+            },
             self.folder
         );
         let kind = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;

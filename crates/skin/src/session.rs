@@ -71,6 +71,13 @@ pub enum Effect {
     },
     /// Take the last change back.
     UndoChange,
+    /// This panel wants to show the folder that the person has named or typed. What was found comes back through
+    /// [`Session::arrive`].
+    Go {
+        panel: String,
+        feed: String,
+        to: String,
+    },
     /// The program that sent this notification.
     OpenSender(u64),
     /// Take these notifications out of Windows' notification centre, or these texts out of the clipboard history.
@@ -377,6 +384,9 @@ impl Session {
                 Action::NewFolder(feed) => self.change_here(skin, &who, feed, FileChange::NewFolder),
                 Action::UndoChange => self.effects.push(Effect::UndoChange),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
+                Action::Go(feed, to) => self.go_to(skin, &who, feed, to),
+                Action::Back(feed) => self.step_again(&skin.panels[who.panel].name, &feed, true),
+                Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),

@@ -7,6 +7,8 @@ use crate::{Entry, FileMark, Record, Session, Skin, Source, Val};
 
 #[derive(Clone, Debug)]
 pub(crate) struct About {
+    /// The panel with the list that it is in.
+    pub panel: String,
     pub feed: String,
     pub place: Vec<String>,
     /// With the name that the person has typed for it, if any. See `change.rs`.
@@ -34,7 +36,8 @@ impl Session {
                 entry.insert("chosen".into(), Val::Num(others.len().max(1) as f64));
             }
             let name = entry.get("name").map(Val::show).unwrap_or_default();
-            Some(About { feed: feed.clone(), place: a.place.clone(), entry, name, file, others })
+            let (panel, place) = (panel_of(from).to_string(), a.place.clone());
+            Some(About { panel, feed: feed.clone(), place, entry, name, file, others })
         });
         // From a menu it goes on about the same thing, such as a panel for its new name.
         let found = from_list.or_else(|| {

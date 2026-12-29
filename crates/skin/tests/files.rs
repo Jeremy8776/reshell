@@ -100,7 +100,10 @@ fn wrong(src: &str, what: &str) {
 fn a_folder_is_read_as_it_is_written() {
     let s = parse(SKIN).unwrap_or_else(|e| panic!("{e}"));
     let only = vec!["png".to_string(), "txt".to_string()];
-    assert_eq!(s.feeds[0].from, Origin::Folder { folder: "Desktop".into(), sort: FileSort::Changed, only });
+    assert_eq!(
+        s.feeds[0].from,
+        Origin::Folder { folder: "Desktop".into(), sort: SortBy::Is(FileSort::Changed), only }
+    );
     let line = &s.asks.lines()[0];
     assert!(
         line.contains("names of the files in your folder Desktop") && line.contains("open those"),

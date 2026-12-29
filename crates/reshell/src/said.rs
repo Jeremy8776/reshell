@@ -1,6 +1,6 @@
 //! What the data sources have said last, and the form in which a skin gets it.
 use crate::files::Card;
-use reshell_skin::{Answer as Told, FileMark, MOST_ENTRIES, Record, Val};
+use reshell_skin::{Answer as Told, FileMark, MOST_ENTRIES, Record, Val, crumbs};
 use reshell_sources::{Player, Playing, Reading};
 use std::rc::Rc;
 use std::time::Instant;
@@ -127,12 +127,12 @@ impl Said {
         self.ready = None;
     }
 
-    /// For a skin that shows the folder at the end of `place`.
-    pub fn told_files(&mut self, place: &[String], icon: &dyn Fn(u64) -> Option<u32>) -> Rc<Told> {
+    /// For a skin that shows the folder at the end of `place`, which begins at the one called `top`.
+    pub fn told_files(&mut self, place: &[String], top: &str, icon: &dyn Fn(u64) -> Option<u32>) -> Rc<Told> {
         if let Some(r) = &self.ready {
             return r.clone();
         }
-        let new = Told { place: place.into(), ..self.told(false, icon) };
+        let new = Told { place: place.into(), way: crumbs(top, place), ..self.told(false, icon) };
         if self.failed.is_some() {
             // It gets older.
             return Rc::new(new);
@@ -186,14 +186,14 @@ mod tests {
         let entry = Record::from([("name".into(), Val::Text("a.txt".into()))]);
         said.news(Ok((Record::new(), vec![entry], vec![])));
         let place = ["in".to_string()];
-        let first = said.told_files(&place, &|_| None);
+        let first = said.told_files(&place, "", &|_| None);
         assert_eq!((&first.place[..], first.list.len(), first.age), (&place[..], 1, 0));
-        assert!(Rc::ptr_eq(&first, &said.told_files(&place, &|_| None)));
+        assert!(Rc::ptr_eq(&first, &said.told_files(&place, "", &|_| None)));
         said.undress();
-        assert!(!Rc::ptr_eq(&first, &said.told_files(&place, &|_| None)));
+        assert!(!Rc::ptr_eq(&first, &said.told_files(&place, "", &|_| None)));
         // The names stay when it cannot be read any more, with the reason beside them.
         said.news(Err("no".into()));
-        let told = said.told_files(&place, &|_| None);
+        let told = said.told_files(&place, "", &|_| None);
         assert!(told.failed.is_some() && told.list == first.list);
     }
 }

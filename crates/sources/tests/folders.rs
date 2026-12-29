@@ -31,7 +31,7 @@ impl Drop for Place {
 
 fn look(root: &Path, inside: &[&str]) -> Look {
     let inside = inside.iter().map(|s| s.to_string()).collect();
-    Look { root: root.to_str().unwrap().into(), inside, sort: Sort::Name, only: vec![] }
+    Look { root: root.to_str().unwrap().into(), inside, sort: Sort::Name, turned: false, only: vec![] }
 }
 
 struct Watcher(Folders, Receiver<(Look, Answer<Listing>)>);
@@ -102,6 +102,23 @@ fn a_folder_says_what_is_in_it() {
     assert!(all.items.iter().all(|i| i.changed.len() == 19 && !i.online && !i.dressed));
     let some = Look { only: vec!["png".into()], ..look(&p.0, &[]) };
     assert_eq!(names(&once(&some).unwrap()), ["z", "a.PNG"]);
+}
+
+#[test]
+fn the_computer_has_its_disks_and_what_is_on_them() {
+    let p = Place::new("computer");
+    write(p.join("a.txt"), b"1").unwrap();
+    let computer = |inside: Vec<String>| Look { root: COMPUTER.into(), inside, ..look(&p.0, &[]) };
+    let way = way_of(p.0.to_str().unwrap()).unwrap();
+    assert!(once(&computer(vec![])).unwrap().items.iter().any(|i| i.file == way[0]));
+    assert_eq!(names(&once(&computer(way.clone())).unwrap()), ["a.txt"]);
+    assert_eq!(path_of(COMPUTER, &[], &way[0]), Ok(format!(r"{}\", way[0]).into()));
+    assert!(path_of(COMPUTER, &way, "a.txt").unwrap().is_file());
+    // The list of disks is no folder: nothing can be put into it, and nothing in it can get another name.
+    assert!(hold(COMPUTER, &[]).is_err() && hold(COMPUTER, &way).is_ok());
+    for bad in [vec!["Users"], vec![r"C:\"], vec!["C:", ".."], vec![r"\\server\a"]] {
+        assert!(once(&computer(bad.iter().map(|b| b.to_string()).collect())).is_err(), "{bad:?}");
+    }
 }
 
 #[test]
@@ -253,7 +270,7 @@ fn files_that_are_only_online_stay_there() {
 fn the_folders_of_windows() {
     // A computer may not have them all, but never may it be somewhere else.
     for f in ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"] {
-        let l = Look { root: f.into(), inside: vec![], sort: Sort::Changed, only: vec![] };
+        let l = Look { root: f.into(), inside: vec![], sort: Sort::Changed, turned: false, only: vec![] };
         let got = once(&l);
         assert!(got.is_ok_and(|l| l.items.len() <= MOST_FILES), "{f}");
     }

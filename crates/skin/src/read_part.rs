@@ -80,10 +80,12 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 }
 
 fn list(s: &Section, names: &Names) -> Option<Kind> {
-    // `data.song` alone is no value, but it is a list.
+    // `data.song` alone is no value, but it is a list. So is the way to a folder, `data.files.way`.
     let data = |t: &str| {
-        let n = t.strip_prefix("data.").filter(|n| !n.is_empty() && !n.contains('.'))?;
-        Some(Source::Data(n.into()))
+        let n = t.strip_prefix("data.")?;
+        let (n, way) = n.strip_suffix(".way").map_or((n, false), |n| (n, true));
+        let good = !n.is_empty() && !n.contains(['.', '/']);
+        good.then(|| Source::Data(if way { crate::go::way_name(n) } else { n.into() }))
     };
     let of = match s.text("of") {
         Some((t, at)) => match (Source::NAMED.iter().find(|n| n.0 == t), Name::parse(t)) {

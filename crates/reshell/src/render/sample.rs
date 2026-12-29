@@ -4,7 +4,7 @@
 //! Invariant: nothing here reads what the person has filled in, and nothing goes online.
 use super::made_up;
 use crate::web::{cut, records, value};
-use reshell_skin::{Answer, Fed, Origin, Record, Skin, Val};
+use reshell_skin::{Answer, Fed, Origin, Record, Skin, Val, keep};
 use reshell_sources::{Cut, Fact, Found};
 use std::path::Path;
 use std::rc::Rc;
@@ -60,7 +60,7 @@ fn given(skin: &Skin, sample: Option<&[u8]>) -> Result<(Given, Vec<String>), Str
                 made
             }
         };
-        fed.insert(f.name.clone(), Rc::new(answer));
+        keep(&mut fed, &f.name, &Rc::new(answer));
     }
     Ok((Given { ask, fed }, notes))
 }

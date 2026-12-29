@@ -15,6 +15,7 @@
 mod alarm;
 mod clips;
 mod counters;
+mod drives;
 mod entries;
 mod fetch;
 mod folders;
@@ -28,11 +29,13 @@ mod players;
 mod search;
 mod stamp;
 mod wait;
+mod way;
 mod web;
 mod wire;
 
 pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};
 pub use counters::{Counter, Counters, Join, Reading};
+pub use drives::{COMPUTER, Disk};
 pub use folders::Folders;
 pub use json::{Cut, Fact, Facts, Found, Path};
 pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
@@ -40,6 +43,7 @@ pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program};
 pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};
 pub use stamp::Stamp;
+pub use way::{way_of, written};
 pub use web::{Page, Picture, Web, WebNews};
 
 use std::sync::mpsc::{Receiver, Sender, channel};

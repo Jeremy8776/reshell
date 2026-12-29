@@ -12,6 +12,9 @@ const PAUSE: Duration = Duration::from_secs(1);
 /// A large folder takes longer to read. It never gets more than this part of the time.
 const PART: u32 = 20;
 
+/// Nothing says when a disk comes or goes, and asking for them costs next to nothing.
+const DISKS: Duration = Duration::from_secs(5);
+
 type News = (Look, Answer<Listing>);
 
 pub struct Folders(Worker<Todo, News>);
@@ -59,7 +62,8 @@ impl Watched {
         let now = Instant::now();
         self.rest = now + PAUSE.max((now - begin) * PART);
         // A stick that is put back in changes no folder that could be watched.
-        self.due = (got.is_err() || self.alarm.is_none()).then(|| now + TRY_AGAIN);
+        let again = if self.what.is_computer() { DISKS } else { TRY_AGAIN };
+        self.due = (got.is_err() || self.alarm.is_none()).then(|| now + again);
         if self.last.as_ref() == Some(&got) {
             return None;
         }
@@ -118,7 +122,7 @@ mod tests {
     use crate::Sort;
 
     fn look(root: &str) -> Look {
-        Look { root: root.into(), inside: vec![], sort: Sort::Name, only: vec![] }
+        Look { root: root.into(), inside: vec![], sort: Sort::Name, turned: false, only: vec![] }
     }
 
     #[test]

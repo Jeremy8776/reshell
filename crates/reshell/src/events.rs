@@ -146,6 +146,8 @@ pub enum Event {
     Source(Box<crate::sources::News>),
     /// A change of files is over.
     Changed(Box<crate::changes::Went>),
+    /// A folder that was named or typed has been looked for.
+    Arrived(Box<crate::going::Arrived>),
     /// What is installed.
     Programs(Vec<Installed>),
     /// The icons beside the clock.

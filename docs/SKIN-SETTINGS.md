@@ -512,6 +512,10 @@ An action is one of these. A list of them is done one after the other.
 | `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
+| `"back desk"`, `"forward desk"` | To the folder that this panel showed before, and forward again. See [the whole computer](#the-whole-computer). |
+| `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
+| `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
+| `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
 | `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history. Only in `on.click` and `on.right_click`. |
 | `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. With a source of [what you have copied](#what-you-have-copied-from--clipboard) it empties the history. Only in `on.click` and `on.right_click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
@@ -725,8 +729,8 @@ text = "{item.name}"
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. Write the same in `folders` under `permissions`. | required |
-| `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". | "name" |
+| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
+| `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
 
 | An entry has | |
@@ -739,7 +743,7 @@ text = "{item.name}"
 | `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
 - **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
-- A skin sees names and never paths. Files that are hidden are left out.
+- A skin sees names and never paths, but for ["Computer"](#the-whole-computer). Files that are hidden are left out.
 - `{data.desk.here}` is the name of the folder that is shown. Each panel has a place of its own, so two panels can show two folders. A panel
   that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
 - `{data.desk.depth}` is how many folders below that one it is, so 0 for the first. It is good for a button that goes back:
@@ -752,6 +756,70 @@ text = "{item.name}"
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`. The `desktop` skin shows both.
 - A skin cannot hide Windows' own icons on the desktop. The person does that in the settings of the control panel.
+
+#### The whole computer
+
+With `folder = "Computer"` the first folder has the disks of this computer in it, and everything on them can be reached from there. This is
+a small file window with an address bar:
+
+```toml
+[permissions]
+folders = ["Computer"]
+
+[my]
+path = ""
+
+[data.files]
+from = "folder"
+folder = "Computer"
+
+[panel.window]
+content = ["back", "way", "path", "list"]
+
+[part.back]
+text = "Back"
+opacity = 0.4
+when."data.files.back" = { opacity = 1 }
+on.click = "back files"
+
+[part.way]
+type = "list"
+of = "data.files.way"
+each = "step"
+direction = "row"
+
+[part.step]
+text = "{item.name}"
+on.click = "go files item"
+
+[part.path]
+type = "field"
+value = "my.path"
+on.enter = "go files my.path"
+
+[part.list]
+type = "list"
+of = "data.files"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+on.click = "enter item"
+```
+
+- **The permission is larger than for one folder**, and the question says so: the skin sees the names of all files and folders and where they
+  are. It never sees what is in a file.
+- `data.files.way` is a list of the folders from "Computer" down to the one that is shown. An entry has `item.name`, and `item.last` for the one that is
+  shown. Any folder source has it.
+- `{data.files.path}` is the same as a path, such as `C:\Users`. Only "Computer" has it.
+- `data.files.back` and `data.files.forward` hold when there is a folder to go back or forward to. Any folder source has them. Each panel has a
+  way of its own, and forgets it when it closes.
+- A disk is an entry with the kind "disk". `item.size` is how large it is, `item.free` how much is free, and `item.used` how full it is, from 0 to 1, as a
+  meter wants it.
+- What is typed can be a path, `%TEMP%` and the like, or the name of one of Windows' own folders. For a file it is the folder where the file is. When
+  there is no such folder, Reshell says so.
+- Folders on other computers in the network are not part of it. Neither is a drive with nothing in it. A disk that comes or goes shows after 5 seconds at most.
+- No [search](#files-by-a-part-of-their-name-from--search) looks through all of "Computer".
 
 #### A menu for a file
 

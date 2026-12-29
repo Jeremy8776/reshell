@@ -20,6 +20,9 @@ pub enum About {
     Web(Page),
 }
 
+/// An order, and whether it is the other way round.
+pub type Order = (FileSort, bool);
+
 /// The pages of one skin, by the names of its sources, and how often it wants them.
 pub type Pages = BTreeMap<String, (Page, Duration)>;
 
@@ -37,8 +40,8 @@ pub struct Wanted {
 }
 
 /// `inside`: the way from the folder that the skin names to the one that a panel shows. `sought`: what a search looks for.
-/// `None`: something has to be filled in or typed first.
-pub fn about(f: &Feed, inside: &[String], sought: Option<&str>, pages: &Pages) -> Option<About> {
+/// `sort`: the order that a folder is shown in. `None`: something has to be filled in or typed first.
+pub fn about(f: &Feed, inside: &[String], sought: Option<&str>, sort: Order, pages: &Pages) -> Option<About> {
     Some(match &f.from {
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
         Origin::Media => About::Media,
@@ -47,15 +50,16 @@ pub fn about(f: &Feed, inside: &[String], sought: Option<&str>, pages: &Pages) -
         Origin::Search { folders, .. } => {
             About::Search(Quest { roots: folders.clone(), words: sought?.into() })
         }
-        Origin::Folder { folder, sort, only } => About::Folder(Look {
+        Origin::Folder { folder, only, .. } => About::Folder(Look {
             root: folder.clone(),
             inside: inside.into(),
-            sort: match sort {
+            sort: match sort.0 {
                 FileSort::Name => Sort::Name,
                 FileSort::Changed => Sort::Changed,
                 FileSort::Size => Sort::Size,
                 FileSort::Kind => Sort::Kind,
             },
+            turned: sort.1,
             only: only.clone(),
         }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
@@ -104,6 +108,8 @@ pub struct Shows {
     pub places: Vec<Vec<String>>,
     /// What a search looks for. `None`: too little is typed.
     pub sought: Option<String>,
+    /// The order that a folder is in.
+    pub sort: Order,
 }
 
 /// Everything that these skins show, each thing once and as often as the one that wants it most often.
@@ -115,7 +121,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
-            let Some(what) = about(feed, &[], s.sought.as_deref(), pages) else { continue };
+            let Some(what) = about(feed, &[], s.sought.as_deref(), s.sort, pages) else { continue };
             match (what, &feed.from) {
                 (About::Counter(c), Origin::Counter { every, .. }) => {
                     let least = counters.entry(c).or_insert(*every);
@@ -169,7 +175,7 @@ mod tests {
         let (a, b) = (skin("gpu", 5), skin("card", 2));
         let none = Pages::new();
         let of = |x: &[Shows], y: &[Shows]| wanted([(&a, &none, x), (&b, &none, y)].into_iter());
-        let one = |feed, position| Shows { feed, position, places: vec![], sought: None };
+        let one = |feed, position| Shows { feed, position, places: vec![], ..Default::default() };
         assert_eq!(of(&[], &[]), Wanted::default());
         let both = of(&[one(0, false), one(1, false)], &[one(0, false), one(1, true)]);
         assert_eq!((both.counters.len(), both.counters[0].1.as_secs(), both.media), (1, 2, Some(true)));
@@ -182,9 +188,7 @@ mod tests {
         let src = "[permissions]\nfolders=['Desktop']\n[data.desk]\nfrom='folder'\nfolder='Desktop'";
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
         let inside = vec!["in".to_string()];
-        let one = |places: &[Vec<String>]| {
-            [Shows { feed: 0, position: false, places: places.into(), sought: None }]
-        };
+        let one = |places: &[Vec<String>]| [Shows { places: places.into(), ..Default::default() }];
         let (a, b) = (one(&[vec![], inside.clone()]), one(&[vec![]]));
         let none = Pages::new();
         let got = wanted([(&skin, &none, &a[..]), (&skin, &none, &b[..])].into_iter()).folders;
@@ -197,7 +201,7 @@ mod tests {
     fn notifications_are_looked_for_only_when_shown() {
         let src = "[permissions]\nnotifications=true\n[data.n]\nfrom='notifications'";
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
-        let shows = [Shows { feed: 0, position: false, places: vec![vec![]], sought: None }];
+        let shows = [Shows { places: vec![vec![]], ..Default::default() }];
         let none = Pages::new();
         let of = |s: &[Shows]| wanted([(&skin, &none, s)].into_iter());
         assert_eq!(of(&[]), Wanted::default());
@@ -232,7 +236,7 @@ mod tests {
         assert!(d.session.fed.contains_key("c"));
         d.answered_clips(Some(false));
         assert!(d.session.fed.is_empty(), "after a no it is forgotten");
-        let shows = [Shows { feed: 0, position: false, places: vec![vec![]], sought: None }];
+        let shows = [Shows { places: vec![vec![]], ..Default::default() }];
         let none = Pages::new();
         let of = |s: &[Shows]| wanted([(d.live.skin(), &none, s)].into_iter());
         assert_eq!((of(&[]).clips, of(&shows)), (false, Wanted { clips: true, ..Default::default() }));

@@ -7,7 +7,7 @@ use std::iter::Peekable;
 use std::str::Chars;
 
 /// Only the first `most`, in order. The others need not be sorted, which matters for 100,000 of them.
-pub fn first(all: &mut Vec<Raw>, sort: Sort, most: usize) {
+pub fn first(all: &mut Vec<Raw>, sort: (Sort, bool), most: usize) {
     let by = |a: &Raw, b: &Raw| compare(a, b, sort);
     if all.len() > most {
         all.select_nth_unstable_by(most, by);
@@ -16,16 +16,20 @@ pub fn first(all: &mut Vec<Raw>, sort: Sort, most: usize) {
     all.sort_unstable_by(by);
 }
 
-fn compare(a: &Raw, b: &Raw, sort: Sort) -> Ordering {
+/// With `true` the other way round, but folders stay first where they are.
+fn compare(a: &Raw, b: &Raw, (sort, turned): (Sort, bool)) -> Ordering {
+    let turn = |o: Ordering| if turned { o.reverse() } else { o };
     let folders = || (b.kind == Kind::Folder).cmp(&(a.kind == Kind::Folder));
     let first = match sort {
         Sort::Name => folders(),
-        Sort::Changed => b.time.cmp(&a.time),
-        Sort::Size => folders().reverse().then(b.size.cmp(&a.size)),
-        Sort::Kind => folders().then_with(|| a.ending.cmp(&b.ending)),
+        Sort::Changed => turn(b.time.cmp(&a.time)),
+        Sort::Size => turn(folders().reverse().then(b.size.cmp(&a.size))),
+        Sort::Kind => folders().then_with(|| turn(a.ending.cmp(&b.ending))),
     };
+    let names = natural(&a.key, &b.key);
+    let names = if sort == Sort::Name { turn(names) } else { names };
     // Two names can differ in nothing but large and small letters.
-    first.then_with(|| natural(&a.key, &b.key)).then_with(|| a.file.cmp(&b.file))
+    first.then(names).then_with(|| a.file.cmp(&b.file))
 }
 
 pub fn natural(a: &str, b: &str) -> Ordering {
@@ -69,6 +73,9 @@ mod tests {
         Raw::made(name, kind, ending, size, time)
     }
     fn sorted(sort: Sort, most: usize) -> Vec<String> {
+        turned((sort, false), most)
+    }
+    fn turned(sort: (Sort, bool), most: usize) -> Vec<String> {
         let mut all = vec![
             raw("b10.txt", Kind::File, 5, 40),
             raw("b9.txt", Kind::File, 70, 10),
@@ -88,6 +95,14 @@ mod tests {
         assert_eq!(sorted(Sort::Kind, 9), ["old", "Zoo", "b9.txt", "b10.txt", "a.zip"]);
         assert_eq!(sorted(Sort::Name, 3), ["old", "Zoo", "a.zip"], "the first ones, not any three");
         assert!(sorted(Sort::Name, 0).is_empty());
+    }
+
+    #[test]
+    fn the_other_way_round() {
+        assert_eq!(turned((Sort::Name, true), 9), ["Zoo", "old", "b10.txt", "b9.txt", "a.zip"]);
+        assert_eq!(turned((Sort::Changed, true), 9), ["old", "b9.txt", "a.zip", "Zoo", "b10.txt"]);
+        assert_eq!(turned((Sort::Size, true), 9), ["old", "Zoo", "b10.txt", "a.zip", "b9.txt"]);
+        assert_eq!(turned((Sort::Kind, true), 9), ["old", "Zoo", "a.zip", "b9.txt", "b10.txt"]);
     }
 
     #[test]

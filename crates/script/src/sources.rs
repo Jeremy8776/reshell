@@ -3,7 +3,7 @@
 use crate::reach::text;
 use crate::{Given, values};
 use mlua::{Error, Lua, Result, Table, Value};
-use reshell_skin::{Answer, STATES, Skin, did_you_mean};
+use reshell_skin::{Answer, STATES, Skin, did_you_mean, steps_of};
 
 /// Where the table is kept that notices spelling mistakes.
 fn kept(name: &str) -> String {
@@ -40,6 +40,10 @@ pub fn set(lua: &Lua, data: &Table, given: &Given, feeds: &[String]) -> Result<(
         let none = Answer::default();
         let answer = given.fed.get(name).map_or(&none, |a| a);
         let says = values::table(lua, &answer.values)?;
+        // Whether the panel can go back in this folder. That is no part of the answer.
+        for (field, v) in steps_of(given.fed, name).into_iter().flatten() {
+            says.raw_set(field.as_str(), values::to_lua(lua, v)?)?;
+        }
         for state in STATES {
             says.raw_set(state, values::to_lua(lua, &answer.get(state))?)?;
         }
