@@ -150,6 +150,12 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     if is(&[Text, Line]) {
         p.shrink = s.flag("shrink");
     }
+    if is(&[Line, Grid, Stack, List]) {
+        p.pull = s.flag("pull");
+    }
+    if is(&[Line, Grid, Stack, List, Field]) {
+        p.least_width = s.number("least_width", 20.0..=800.0);
+    }
     if sort == Field {
         p.placeholder = s.template("placeholder");
     }

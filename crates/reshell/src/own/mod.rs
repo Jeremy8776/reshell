@@ -128,6 +128,9 @@ impl App {
             desk.typing.had = Some(vec![]);
             // As large as the last time, and there.
             recall(&mut desk, &self.kept, &self.screens);
+            if let Some(r) = self.remembered.of(&desk.file) {
+                desk.session.recall(desk.live.skin(), r);
+            }
             self.panel = Some(Box::new(desk));
         }
         // Somebody may have switched them on in Windows' own menu, which tells nobody.

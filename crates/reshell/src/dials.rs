@@ -1,4 +1,5 @@
-//! Sliders and text fields: which value the part with a key sets, where a slider is, and pulling it.
+//! Sliders and text fields: which value the part with a key sets, where a slider is, and pulling it. The edge of a side
+//! that can be pulled (`pull = true`) counts as a slider for the keyboard and for screen readers.
 use crate::act::event;
 use crate::app::App;
 use crate::hand::Hold;
@@ -19,6 +20,9 @@ impl App {
     }
     /// Where a slider is, from 0 to 1.
     pub fn slider_at(&self, key: &str) -> Option<f64> {
+        if let Some((s, width)) = self.seam(key) {
+            return Some(s.share(width) as f64);
+        }
         let name = self.slider(key)?;
         // Not from the share of the skin, which is rounded for drawing.
         if Dial::of(&name).is_none() {
@@ -54,6 +58,9 @@ impl App {
     }
 
     pub fn slide(&mut self, key: &str, to: f64) {
+        if let Some((s, _)) = self.seam(key) {
+            return self.widen(&s, s.width(to as f32));
+        }
         let Some(name) = self.slider(key) else { return };
         if let Some(d) = Dial::of(&name) {
             let held = matches!(self.desk.hold, Hold::Slider(_));

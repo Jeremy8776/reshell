@@ -126,8 +126,8 @@ impl Remembered {
 
 /// What is kept from now on of a skin that names these. What is not among the news stays: another window of the skin may have
 /// kept it meanwhile, or it is too long now to be kept.
-fn with_news(known: Option<&Record>, names: &[String], news: Record) -> Record {
-    let old = known.into_iter().flatten().filter(|v| names.contains(v.0));
+fn with_news(known: Option<&Record>, kept: impl Fn(&str) -> bool, news: Record) -> Record {
+    let old = known.into_iter().flatten().filter(|v| kept(v.0));
     let mut all: Record = old.map(|(n, v)| (n.clone(), v.clone())).collect();
     all.extend(news);
     all
@@ -145,9 +145,11 @@ impl App {
     pub fn follow_values(&mut self) {
         let mut new = false;
         let mut told = vec![];
-        for d in std::iter::once(&mut self.desk).chain(&mut self.rest).filter(|d| d.shown && d.read) {
+        let own = self.panel.as_deref_mut();
+        let all = std::iter::once(&mut self.desk).chain(&mut self.rest).chain(own);
+        for d in all.filter(|d| d.shown && (d.read || d.own)) {
             let Some((news, lists)) = d.values_news() else { continue };
-            let all = with_news(self.remembered.of(&d.file), &d.live.skin().remember, news);
+            let all = with_news(self.remembered.of(&d.file), |n| d.live.skin().remembers(n), news);
             new |= self.remembered.keep(&d.file, all);
             if !lists.is_empty() {
                 told.push((d.number, d.file.clone(), lists));
@@ -183,11 +185,11 @@ mod tests {
         let mut known = one("pins", 1.0);
         known.extend(one("view", 2.0));
         known.extend(one("gone", 3.0));
-        let names = ["pins".to_string(), "view".into(), "new".into()];
+        let kept = |n: &str| ["pins", "view", "new"].contains(&n);
         // The pins are too many now, so nothing is said of them.
-        let got = with_news(Some(&known), &names, one("view", 4.0));
+        let got = with_news(Some(&known), kept, one("view", 4.0));
         assert_eq!(got, Record::from([("pins".into(), Val::Num(1.0)), ("view".into(), Val::Num(4.0))]));
-        assert_eq!(with_news(None, &names, one("new", 5.0)), one("new", 5.0));
+        assert_eq!(with_news(None, kept, one("new", 5.0)), one("new", 5.0));
     }
 
     #[test]

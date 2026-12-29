@@ -262,6 +262,8 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `color` | Colour of the text. | the panel's `text_color` |
 | `text_align` | "left", "center" or "right". | "center" |
 | `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. With false and `width = "fill"` one line takes what the others leave, and ends in dots when that is too little. | true in a column |
+| `pull` | true lets the person pull the edge of this part to make it wider or narrower, such as the side of a window. It is for something with a `width` in a row, and the edge is the one towards what fills the row (`width = "fill"`). Reshell keeps the width for the next time, and a double-click brings back yours. When the window or the screen gets smaller, the part gets narrower by itself, so that what fills the row keeps some room. Tab goes to the edge as well, and the arrows move it. | false |
+| `least_width` | The part with `pull = true` gets no narrower than this by hand, 20 to 800. Without `pull`, a part or a field with a `width` gets narrower by itself, down to about this, when the row that it is in has something that fills it and too little room. | 120 |
 | `shrink` | true shortens the text when a list runs out of room. A row or column with a `width` can have it too: then it gets narrower, such as tabs. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
@@ -799,6 +801,8 @@ text = "{item.name}"
 on.click = "open item"
 on.key."delete" = "recycle item"
 ```
+
+The two side buttons of a mouse press `alt+left` and `alt+right` in the panel under the mouse, so a skin that goes back and forward with these keys does so with the buttons too.
 
 - They work only while the panel has the keyboard. For keys that open a panel from anywhere, see `shortcut`.
 - What a part says goes for what the keyboard is at in it, or else for the entry that was [chosen](#several-files-at-once) last. What the panel says always goes.

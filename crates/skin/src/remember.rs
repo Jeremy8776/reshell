@@ -63,11 +63,14 @@ impl Session {
     /// What is to be kept of this skin now.
     pub fn to_remember(&self, skin: &Skin) -> Record {
         let one = |n: &String| Some((n.clone(), kept(self.my.get(n)?)?));
-        skin.remember.iter().filter_map(one).collect()
+        let mut out: Record = skin.remember.iter().filter_map(one).collect();
+        out.extend(self.widths_to_remember(skin));
+        out
     }
 
     /// Those from the last time.
     pub fn recall(&mut self, skin: &Skin, from: &Record) {
+        self.recall_widths(skin, from);
         for n in &skin.remember {
             let (Some(first), Some(v)) = (skin.my.get(n), from.get(n).and_then(kept)) else { continue };
             // The skin may mean something else by it now.

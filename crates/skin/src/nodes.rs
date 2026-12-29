@@ -1,10 +1,12 @@
 //! The look, the content and the name of every node, from settings that hold and sizes that are known.
 use crate::build::{ACCENT, GLIDE, LEAVE, PAPER, PART, Stage, TRACK, motion};
 use crate::entry::Thing;
+use crate::layout::fills;
 use crate::long::Rows;
 use crate::photos::Photo;
 use crate::places::panel_of;
 use crate::props::*;
+use crate::pull;
 use crate::scene::*;
 use crate::skin::*;
 use crate::tree::{Inst, Root};
@@ -131,6 +133,7 @@ impl Nodes<'_, '_> {
         };
         self.content(k, &mut n);
         n.kids.extend(self.kids(&k.kids, &k.glides, (on_screen.x, on_screen.y), Some(k)));
+        n.kids.extend(self.seams(k, &n, on_screen));
         n.kids.extend(self.bar(k, &n));
         for kid in &mut n.kids {
             sharpen(kid, sharp);
@@ -252,6 +255,35 @@ impl Nodes<'_, '_> {
             }
             _ => {}
         }
+    }
+
+    /// What the hand takes to make a side of this row wider. A line shows it while the mouse or the keyboard is there.
+    fn seams(&self, k: &Inst, n: &Node, on_screen: Rect) -> Vec<Node> {
+        if k.flow != Flow::Row {
+            return vec![];
+        }
+        let (gap, session) = (k.props.gap.unwrap_or(6.0), &self.0.session);
+        let one = |(i, side): (usize, &Inst)| {
+            // Towards what fills the row.
+            let before = k.kids[i..].iter().skip(1).any(|o| !o.absent && fills(o).0);
+            let x = side.at.0 + if before { side.size.0 + gap / 2.0 } else { -gap / 2.0 };
+            let key = pull::key(&k.key, &side.part.name);
+            let here =
+                [&session.hover, &session.at, &session.pressed].into_iter().flatten().any(|h| *h == key);
+            // Not by its opacity: what cannot be seen at all does not feel the mouse either.
+            let line = n.look.ink.alpha(if here { 0.35 } else { 0.0 });
+            let look = Look { top: line, bottom: line, radius: 1.0, ..still(n.look) };
+            let of = side.props.label.as_ref().map(|l| l.show(&side.scope)).filter(|l| !l.is_empty());
+            let says = format!("Width of {}", of.unwrap_or_else(|| side.part.name.replace('_', " ")));
+            let (y, h) = (side.at.1, side.size.1);
+            let touch = rect(on_screen.x + x - pull::REACH / 2.0, on_screen.y + y, pull::REACH, h);
+            Node {
+                touch,
+                says: Some((Role::Slider(pull::share_of(side)), says)),
+                ..plain(key, rect(x - 1.0, y, 2.0, h), look, n.motion)
+            }
+        };
+        k.kids.iter().enumerate().filter(|(_, s)| pull::pulls(s)).map(one).collect()
     }
 
     /// Shows at the right side how far something has been scrolled. Nothing when all of it fits.

@@ -864,6 +864,16 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
   icons of all 273 programs here are the same with and without this.
 - **The C runtime is built in** (`.cargo/config.toml`), so no PC needs the Visual C++ runtime. It adds about 0.3 MB.
 
+## Finding the way back, and sides that can be pulled
+
+- The control panel remembers the pages that were seen. Two arrows, Alt with the arrow keys and the side buttons of the mouse go through them, and the path above a page
+  leads to every folder that it is in.
+- A side button of the mouse is the same as Alt with the left or right arrow, in every panel. So a skin that answers those keys has the buttons too.
+- A side with `pull = true` can be made wider or narrower at its edge. The width that the person wants is kept in pixels of the skin, so it is right on a screen with another
+  scale. What the side gets is worked out for each picture: what fills the row always keeps 280 pixels, or half of the row when that is less. So a small window or
+  screen makes the side narrower for as long as it lasts, and nothing is lost.
+- The edge is a slider for the keyboard and for screen readers. A part that nobody can reach without a mouse would be no answer.
+
 ## Trying things out
 
 - `RESHELL_HOME` moves the settings to another folder. Use a scratch folder. Copies with different folders run side by side:

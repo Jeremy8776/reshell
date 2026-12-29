@@ -144,9 +144,13 @@ size = 10
 # On the left: the folders with the skins, and what belongs to Reshell itself. A click on a skin only chooses the page. What
 # is on the screens is up to the switch beside it, and any number of them can be on.
 
+# Its right edge can be pulled. It gets narrower by itself when the window has less room.
 [part.side]
 type = "column"
 width = 272
+pull = true
+least_width = 210
+label = "the list of skins"
 height = "fill"
 padding = [12, 8, 10, 10]
 gap = 4
