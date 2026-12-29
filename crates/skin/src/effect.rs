@@ -121,6 +121,8 @@ pub enum Effect {
     WindowsStart,
     ShowDesktop,
     NextLanguage,
+    /// The person wants to change where folders open. Reshell asks before it takes them from Explorer.
+    TakeFolders,
     Control(Order),
     /// Call a function of the panel's script.
     Run(String, Who),

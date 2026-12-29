@@ -7,6 +7,7 @@
 //!   opens folders as ever.
 //! - A window of Explorer closes only when ours is there with the same folder. In every other case it shows itself.
 mod ask;
+mod choice;
 mod held;
 mod watch;
 mod window;
@@ -20,6 +21,7 @@ use reshell_skin::{Skin, Switch, Whither};
 use watch::Watch;
 use windows::core::Result as Done;
 
+pub use choice::{STAYS, UNCHANGED};
 pub use watch::spare_next;
 pub use window::repair;
 
@@ -91,6 +93,7 @@ impl App {
     /// After the panels are up to date. Costs nothing when nothing has changed.
     pub fn follow_folders(&mut self) -> Done<()> {
         self.watch_folders();
+        self.say_who_takes_folders();
         self.folders.next.take().map_or(Ok(()), |w| self.replace(w))
     }
 

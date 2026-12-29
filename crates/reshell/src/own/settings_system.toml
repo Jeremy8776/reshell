@@ -91,8 +91,8 @@ text_align = "left"
 wrap = true
 
 [part.folders]
-text = "Open them in Reshell"
-label = "Open folders in Reshell"
+text = "Make Reshell my file explorer"
+label = "Make Reshell my file explorer"
 align = "left"
 padding = [8, 13]
 radius = 9
@@ -100,7 +100,7 @@ background = "raised"
 border = "none"
 move = "calm"
 on.click = "run folders"
-when."my.folders" = { text = "Give them back to Windows", label = "Open folders in Windows Explorer" }
+when."my.folders" = { text = "Back to Windows Explorer", label = "Open folders in Windows Explorer again" }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

@@ -30,7 +30,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 59] = [
+const ACTIONS: [&str; 60] = [
     "open",
     "close",
     "toggle",
@@ -90,6 +90,7 @@ const ACTIONS: [&str; 59] = [
     "add",
     "finish",
     "remove",
+    "take",
 ];
 const MOST: usize = 50;
 
@@ -464,6 +465,11 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 return Err(format!("\"{text}\" only works in on.click"));
             }
             _ => return Err("write \"show desktop\", \"show item\" or \"next language\"".into()),
+        },
+        "take" => match (with, key) {
+            ("folders", "click") => Action::TakeFolders,
+            ("folders", _) => return Err("\"take folders\" only works in on.click".into()),
+            _ => return Err("take is written as \"take folders\"".into()),
         },
         "power" => {
             let all = Power::ALL.map(|p| p.0);

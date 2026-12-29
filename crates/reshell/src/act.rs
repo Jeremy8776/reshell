@@ -124,6 +124,7 @@ impl App {
             Effect::WindowsStart => self.windows_start(),
             Effect::ShowDesktop => crate::desktop::toggle(),
             Effect::NextLanguage => self.next_language(),
+            Effect::TakeFolders => self.take_folders(),
             Effect::Visit(address) => self.visit(&address),
             Effect::Start(program) => self.start(&program),
             Effect::Control(order) => self.control(order),

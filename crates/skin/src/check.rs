@@ -485,6 +485,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             }
             Action::Unfold(_) => crate::branches::check(rd, skin, *at, a),
             Action::Answer(_) => crate::questions::check(rd, skin, *at, a),
+            Action::TakeFolders if skin.panels.iter().all(|p| p.explorer.is_none()) => {
+                rd.report(
+                    *at,
+                    "\"take folders\" needs a panel with explorer = and the name of a source",
+                );
+            }
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
                 if read_feed::dismisses_notices(skin, a) {

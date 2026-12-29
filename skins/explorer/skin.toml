@@ -6,7 +6,7 @@
 # The script only keeps the order, the filter and the address bar up to date.
 #
 # It opens as soon as you switch it on, and with the shortcut if you give it one. Folders that you open anywhere else still open in
-# Windows File Explorer. The settings of the control panel have a switch that opens them in here.
+# Windows File Explorer, until you click "Make this my file explorer" at the bottom. Reshell asks before it does that.
 
 format = 2
 name = "Explorer"
@@ -1391,7 +1391,7 @@ type = "row"
 width = "fill"
 height = 30
 gap = 6
-content = ["count", "undo", "new_button", "paste_button"]
+content = ["count", "take", "undo", "new_button", "paste_button"]
 
 [part.count]
 text = "{data.files.count} entries"
@@ -1410,6 +1410,23 @@ when."data.files.busy" = { text = "{data.files.count} found, still looking" }
 when."data.files.chosen > 0" = { text = "{data.files.count} entries, {data.files.chosen} chosen, {data.files.chosen_size:size}" }
 when."data.files.chosen > 0 and not data.files.chosen_size" = { text = "{data.files.count} entries, {data.files.chosen} chosen" }
 when."data.files.going" = { text = "Looking for that folder" }                 # another computer can take long
+
+[part.take]                                 # folders that you open anywhere open in here. Reshell asks first, and says what does not
+text = "Make this my file explorer"
+label = "Make this my file explorer"
+height = 30
+padding = [0, 14, 0, 14]
+radius = 15
+background = "raised"
+border = "none"
+text_size = 12
+wrap = false
+move = "calm"
+on.click = "take folders"
+when.takes_folders = { text = "Back to Windows Explorer", label = "Open folders in Windows Explorer again", background = "#00000000", color = "quiet" }
+when.hover = { background = "lit", color = "ink" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
 
 [part.undo]
 type = "stack"
@@ -2162,7 +2179,7 @@ when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
 [part.show]
-text = "Show in Explorer"
+text = "Show in Windows Explorer"
 width = "fill"
 padding = [7, 10, 7, 10]
 radius = 9

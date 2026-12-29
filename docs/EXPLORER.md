@@ -2,7 +2,7 @@
 
 Jeremy asked on 28/12/2026 for a way to reskin File Explorer completely. On the same day he chose the first of the routes below: **our own window**, made
 of a skin file, with a switch that opens it where Explorer would have opened. It goes on from [Files and menus](FILES.md).
-Stages 1 and 2 are built since 29/12/2026: the skin `explorer`, and the switch "Folders" in the settings of the control panel.
+All nine stages are built since 29/12/2026: the skin `explorer`, and the button "Make this my file explorer" in it, which is off until the person clicks it.
 
 ## The routes, and what was tried
 
@@ -31,6 +31,10 @@ Off by default, a setting of Reshell and not of a skin. Only while it is on:
    Home and This PC open as "Computer".
 
 It is in `crates/reshell/src/explorer/`: `watch.rs` hears of the windows on a thread of its own, `ask.rs` asks Explorer on another, `held.rs` knows which windows are in our hands and for how long, `window.rs` touches them.
+
+**The button.** "Make this my file explorer" stands at the bottom of the window, and the settings of the control panel have the same switch. A skin can only bring up the question: Reshell asks
+in a window of its own, says what still opens in Windows Explorer, and "No" is what Enter does. After a yes the button says "Back to Windows Explorer", and that is one click without a question.
+Only one skin can have it. With another one the button says which skin has it. It is in `choice.rs`.
 
 **What was found out about Explorer** (build 26300):
 
@@ -78,7 +82,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Space shows a file (PowerToys, not Explorer itself) | Built | 1 |
 | Rename, cut, copy, paste, new folder, Recycle Bin, undo, dragging, several chosen | Built | 1 |
 | Progress, conflicts and administrator rights when copying | Windows' own window for it comes up. A name that is taken gets another one, nothing is written over | 1 |
-| Folders that other programs open | Built, off by default | 2 |
+| Folders that other programs open | Built, off by default: "Make this my file explorer" at the bottom of the window | 2 |
 | Keyboard shortcuts (Ctrl+C, F2, Delete, Alt+Left, Ctrl+Shift+N ...), arrows, letters that go to a name | Built. The skin says which key does what | 3 |
 | Maximise and restore | Built: a button, F11, or a double click at the top | 3 |
 | Properties, Copy as path, Create shortcut | Built. The properties are Windows' own window, in a process of its own | 3 |

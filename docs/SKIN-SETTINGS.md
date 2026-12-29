@@ -191,9 +191,12 @@ on.click = "close files"
 A panel with `window = true` and `explorer = "files"` can open wherever Windows would open a folder in Explorer: from the desktop, from another program, or with Windows and E.
 `files` is the name of a source with `folder = "Computer"`. The skin `explorer` does this.
 
-**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders". That is `replace_explorer = true` in `settings.toml`, and it is off until then.
+**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders", or with a button in the skin: `on.click = "take folders"`.
+That is `replace_explorer = true` in `settings.toml`, and it is off until then.
 The skin also needs your permission to see the names of all files and folders.
 
+- The button alone changes nothing: Reshell asks in a window of its own, says what still opens in Windows Explorer, and waits for a yes. No timer, script or key press of a program can give it.
+- While folders open in a window of this skin, the state `takes_folders` is on, and the same action gives them back to Windows at once: `when.takes_folders = { text = "Back to Windows Explorer" }`.
 - A folder that opens while the window is there gets a new [tab](#tabs-and-more-windows) in it. With several windows, in the one that you used last.
 - Home and This PC open as "Computer".
 - The Recycle Bin and the folders of a computer that you have allowed open here as well, if the skin has the [permission for them](#other-computers).
@@ -639,6 +642,7 @@ color = "#ff7a90"
   list, `picked` in a list with `find`, `chosen` in a list with `choose`, and `undoable` while there is a
   [change of files](#changing-files) to take back. `receiving` for a list, or a folder in it, while you hold
   [files](#dragging-files) over it that would go there. `maximised` in [an ordinary window](#an-ordinary-window) that fills the screen.
+  `takes_folders` while folders open [in this skin](#in-place-of-explorer) and not in Explorer.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -747,6 +751,7 @@ An action is one of these. A list of them is done one after the other.
 | `"go files around"` | To the folder that this file was [found in](#finding-files-in-the-folders-inside). |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
 | `"explorer files"` | Opens the folder that is shown in Windows' own Explorer. Only for a source with `folder = "Computer"`, and only by a click or a key. |
+| `"take folders"` | Lets folders open [in this skin](#in-place-of-explorer) in place of Windows Explorer, after a question by Reshell, or gives them back. Only in `on.click`. |
 | `"tab files new item"` | The folder of this list entry in a new tab. There is more, see [tabs](#tabs-and-more-windows). Only by a click or a key, as the next one. |
 | `"another window"` | The panel `window` once more, in a [window of its own](#tabs-and-more-windows). |
 | `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history, or puts this question away without an answer. Only in `on.click` and `on.right_click`. |

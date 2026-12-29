@@ -74,6 +74,8 @@ pub struct Session {
     pub photos: std::rc::Rc<crate::Photos>,
     /// There is a change of files that can be taken back.
     pub undoable: bool,
+    /// Folders that are opened anywhere come to a window of this skin.
+    pub takes_folders: bool,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
@@ -156,6 +158,7 @@ impl Session {
             about: self.about.clone(),
             windows: self.windows.clone(),
             undoable: self.undoable,
+            takes_folders: self.takes_folders,
             ..Default::default()
         }
     }
@@ -188,6 +191,7 @@ impl Session {
             "pressed" => of(&self.pressed),
             "dragged" => of(&self.dragged) || self.in_hand.as_ref().is_some_and(|h| h.key == key),
             "undoable" => self.undoable,
+            "takes_folders" => self.takes_folders,
             "maximised" => self.full.contains(panel_of(key)),
             "chosen" => self.chosen.contains(key),
             "receiving" => self.receives(key),
@@ -404,6 +408,7 @@ impl Session {
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),
+                Action::TakeFolders => self.effects.push(Effect::TakeFolders),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));
                     self.picks.clear();

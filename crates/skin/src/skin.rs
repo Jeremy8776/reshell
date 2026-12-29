@@ -412,6 +412,8 @@ pub enum Action {
     WindowsStart,
     ShowDesktop,
     NextLanguage,
+    /// Open folders in the window of this skin and not in Explorer, or no longer.
+    TakeFolders,
     /// Take the text out of a value of the skin's own.
     Empty(String),
     Start(String),
