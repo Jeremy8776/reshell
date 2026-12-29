@@ -221,6 +221,25 @@ fn check_gone(out: String, path: &[String]) -> Result<String, String> {
     if gone { Ok(out) } else { Err(NOT_HERE.into()) }
 }
 
+/// The text with every value of this group as it is in another version of the same file. What only one of the two has
+/// stays as it is.
+pub fn take_group(src: &str, from: &str, group: &str) -> Result<String, String> {
+    let theirs = read(from)?;
+    let Some(DeValue::Table(all)) = theirs.get_ref().get(group).map(Spanned::get_ref) else {
+        return Ok(src.into());
+    };
+    let mut out = src.to_string();
+    for (name, value) in all {
+        let path = [group.to_string(), name.get_ref().to_string()];
+        let (new, now) = (&from[value.span()], read(&out)?);
+        let Some(v) = find(now.get_ref(), &path) else { continue };
+        if out[v.span()] != *new {
+            out = set(&out, &path, new)?;
+        }
+    }
+    Ok(out)
+}
+
 /// Text as TOML writes it. In the same kind of quotes as before, when it can be.
 pub fn quoted(s: &str, before: Option<&str>) -> String {
     let single = before.is_some_and(|b| b.starts_with('\'') && !b.starts_with("'''"));
@@ -318,5 +337,22 @@ mod tests {
         assert_eq!(quoted("a", Some("'b'")), "'a'");
         assert_eq!(quoted("it's", Some("'b'")), "\"it's\"");
         assert_eq!(quoted("a\"\\\n", None), "\"a\\\"\\\\\\u000a\"");
+    }
+
+    #[test]
+    fn a_group_goes_back_and_the_rest_stays() {
+        let first =
+            "[colors]\nink = '#fff'  # white\n\"a b\" = 'ink'\ngone = '#111'\n[panel.a]\nradius = 1\n";
+        let now =
+            "[colors]\nink = '#123456' # white\n\"a b\" = '#222'\nnew = '#333'\n[panel.a]\nradius = 9\n";
+        let back = take_group(now, first, "colors").unwrap();
+        let doc = DeTable::parse(&back).unwrap();
+        let of = |p: [&str; 2]| find(doc.get_ref(), &p.map(String::from)).map(|v| back[v.span()].to_string());
+        assert_eq!(of(["colors", "ink"]).as_deref(), Some("'#fff'"));
+        assert_eq!(of(["colors", "a b"]).as_deref(), Some("'ink'"));
+        assert_eq!((of(["colors", "new"]).as_deref(), of(["colors", "gone"])), (Some("'#333'"), None));
+        assert!(back.contains("radius = 9") && back.contains("# white"));
+        assert_eq!(take_group(first, first, "colors").unwrap(), first);
+        assert_eq!(take_group("a = 1", "b = 1", "colors").unwrap(), "a = 1");
     }
 }

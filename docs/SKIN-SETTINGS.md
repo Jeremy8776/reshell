@@ -1,6 +1,7 @@
 # Skin settings
 
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
+It is a widget on the desktop, or a shell for a part of Windows such as the taskbar. See [the words we use](TERMS.md).
 
 If the file has a mistake, the last good version stays and a message shows the line to fix.
 To be rid of a part, delete it, or only its name in `content`. A name in `content` without a part is left out, and the rest is shown.
@@ -2064,8 +2065,12 @@ several places covers all of them, and they have to make one box. A point is an 
 
 ## Themes
 
-A theme is one set of colours that lies over all skins that are on. Choose it in the control panel, under Settings, "Colours".
-Two come with Reshell: [paper](../themes/paper/theme.toml), a light one, and [moss](../themes/moss/theme.toml), a dark green one.
+A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are two ways to use one:
+
+- **For all skins that are on.** Choose it in the control panel, under Settings, "Colours".
+- **For one skin.** Choose it on the page of that skin, under "Theme". It counts for more than the one for all. A skin can [bring themes of its own](#themes-of-a-skin).
+
+Two for all skins come with Reshell: [paper](../themes/paper/theme.toml), a light one, and [moss](../themes/moss/theme.toml), a dark green one.
 
 A theme is a folder in `themes`, beside `skins`, with a file called `theme.toml`. This is a whole one:
 
@@ -2079,18 +2084,42 @@ quiet = "#ffeedea0"
 accent = "#ffa45c"
 ```
 
-- **It changes the colours that a skin has under the same name** in its own `[colors]`, and adds none. A colour that is written
+- **A theme changes the colours that a skin has under the same name** in its own `[colors]`, and adds none. A colour that is written
   out in a part, such as `background = "#ffffff"`, stays as it is.
 - A colour of a skin that refers to another one, such as `soft = "ink"`, goes with it.
 - The files of the skins stay as they are. Without the theme everything is as before.
 - Each part goes to its new colour with its own `move`. What is open, typed or running in a skin goes on.
 - Save the file of the chosen theme, and the skins follow. With a mistake in it the last good version stays, and a message names the line.
-- It can bring a wallpaper: `wallpaper = "evening.jpg"` above `[colors]`, a .png or .jpg picture beside its file. It gets on the desktop only when
+- The theme for all skins can bring a wallpaper: `wallpaper = "evening.jpg"` above `[colors]`, a .png or .jpg picture beside its file. It gets on the desktop only when
   you say so in the control panel, under Settings, "Wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
 - It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
 - The control panel keeps its own colours.
-- A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`.
+- A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`. A theme of the skin
+  goes in the same way.
+
+### Themes of a skin
+
+Put them into a folder `themes` beside its `skin.toml`. A pack can have such a folder too, beside its skins, and then each of them offers those:
+
+```
+skins/glass/skin.toml
+skins/glass/themes/smoked/theme.toml
+skins/glass/themes/rose/theme.toml
+
+skins/neon/clock/skin.toml             clock, of the pack neon
+skins/neon/themes/dusk/theme.toml      for every skin of the pack
+```
+
+- The file is the same as above. It can use every name in the `[colors]` of the skin, not only the usual ones.
+- The skin without a theme has the colours of its own file, so those need no theme.
+- A `wallpaper` in it counts only for a theme that is chosen for all skins.
+- **To make one without a text editor:** "Change its look", change the colours, give them a name and click "Save as theme". The new theme is in the folder of the
+  skin and chosen for it. The skin itself gets back the colours that it had when you opened the editor. Colours that are written out in a part stay changed.
+- "Make a copy" copies the themes too. To delete a theme, delete its folder.
+- `calendar`, `launcher` and `start` bring three each, to look at and to copy.
+
+### The usual names
 
 These names are the usual ones. Use them in your skin, and it fits every theme:
 

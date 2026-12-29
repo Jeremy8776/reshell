@@ -1,0 +1,10 @@
+# Ice: light and cool. A theme of the skin in whose folder it is. It changes only the colours under these names.
+name = "Ice"
+
+[colors]
+paper = "#edf4fbf2"
+raised = "#13202c12"
+lit = "#13202c24"
+ink = "#13202c"
+quiet = "#13202cb8"
+accent = "#17669e"

@@ -20,6 +20,8 @@ The bar is one thing you can make with it. It is not the thing itself.
   using only our own panels has to be a full choice. Keeping the taskbar beside them stays possible.
 - 28/12/2026: File Explorer is reskinned with a window of our own, which can open in place of Explorer's. No code goes into Explorer and no
   setting of Windows is changed. See `docs/EXPLORER.md`.
+- 29/12/2026: what comes with Reshell is a start. It has to be a strong foundation for people who build their own skins and themes. What the
+  words widget, shell, skin and theme mean, and what is missing for that, is in `docs/TERMS.md`.
 
 ## Principles
 

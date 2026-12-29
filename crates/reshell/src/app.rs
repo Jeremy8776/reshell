@@ -291,7 +291,7 @@ impl App {
         app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         // Before the skins, so that they show up in its colours.
-        app.themes = Themes::of(settings.theme);
+        app.themes = Themes::new(settings.theme, settings.skin_themes);
         app.begin_wallpaper(settings.theme_wallpaper);
         for file in files {
             let mut new = app.new_desk(file, true);
@@ -391,9 +391,7 @@ impl App {
                 self.renew_windows_key();
                 self.renew_alt_tab();
             }
-            Event::File { file, read } if self.themes.chosen.as_ref() == Some(&file) => {
-                self.theme_read(&read.skin)
-            }
+            Event::File { file, read } if self.themes.follows(&file) => self.theme_read(&file, &read.skin),
             Event::File { file, read } => self.skin_read(&file, read)?,
             Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),

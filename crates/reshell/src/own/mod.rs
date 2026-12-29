@@ -17,7 +17,7 @@ mod folder_facts;
 pub mod frame;
 mod key_facts;
 mod layout_page;
-mod packs;
+pub mod packs;
 #[cfg(test)]
 mod pages;
 mod pointing;
@@ -25,6 +25,7 @@ mod save;
 mod shelf;
 mod shelves;
 mod sign_page;
+mod skin_themes;
 mod theme_facts;
 
 use crate::alt_tab;
@@ -63,6 +64,7 @@ const SKIN: &str = concat!(
     include_str!("settings_system.toml"),
     include_str!("version.toml"),
     include_str!("themes.toml"),
+    include_str!("skin_themes.toml"),
     include_str!("layouts.toml"),
     include_str!("connections.toml"),
     include_str!("sign_in.toml"),
@@ -191,7 +193,9 @@ impl App {
         let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
         let may = |f: &String| (f.clone(), said(Wish::Change(f.clone())));
         let changes: Vec<_> = skin.change.iter().map(may).chain(self.desk.permits.servers()).collect();
-        let themes = theme::list(&self.places, self.themes.chosen.as_deref());
+        let themes = theme::list(&self.places, self.themes.chosen().map(PathBuf::as_path));
+        let pick = self.themes.pick(&self.desk.file);
+        let skin_themes = skin_themes::fitting(&self.desk.file, &themes, &skin.colors, pick);
         let facts = Facts {
             skins: &skins,
             at: &self.browse,
@@ -229,9 +233,13 @@ impl App {
             on_grid: self.grid.snaps,
             grid_lines: self.grid.shown,
             themes: &themes,
-            theme: self.themes.chosen.as_deref(),
+            theme: self.themes.chosen().map(PathBuf::as_path),
             theme_name: self.themes.name(),
-            theme_problems: self.themes.problems.as_ref(),
+            theme_problems: self.themes.all.as_ref().and_then(|t| t.problems.as_ref()),
+            picked: on.iter().filter(|s| self.themes.pick(s).is_some()).count(),
+            skin_themes: &skin_themes,
+            pick,
+            skin_theme_name: self.themes.name_of(&self.desk.file),
             wall: (self.wall.on, self.themes.wallpaper().is_some(), self.wall.heard.as_ref()),
             shortcut: self.chosen,
             hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_none()),
@@ -244,6 +252,7 @@ impl App {
         values.extend(self.layout_values());
         values.extend(self.connect_values());
         let Some(p) = &mut self.panel else { return };
+        p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
         p.session.my.extend(values);
@@ -445,6 +454,7 @@ impl App {
                 let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
                 return Ok(self.choose_theme(file));
             }
+            "skin_theme" => return Ok(self.pick_clicked(who)),
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
             "light_page" => self.open_own(reshell_skin::COLORS),
             "startup" => return Ok(startup::switch()),
@@ -479,7 +489,7 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 30] = [
+    const ORDERS: [&str; 31] = [
         "home",
         "settings",
         "up",
@@ -497,6 +507,7 @@ mod tests {
         "grid",
         "grid_lines",
         "theme",
+        "skin_theme",
         "wallpaper",
         "light_page",
         "startup",
@@ -535,7 +546,9 @@ mod tests {
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
         given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
-        given.extend(["layout_name", "connect_name"].map(|n| (n.into(), Val::Text(String::new()))));
+        given.extend(
+            ["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))),
+        );
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {
@@ -563,6 +576,8 @@ mod tests {
             "run taskbar",
             "run icons",
             "run theme",
+            "run skin_theme",
+            "run theme_save",
             "run wallpaper",
             "run windows_key",
             "run folders",

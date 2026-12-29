@@ -1,4 +1,5 @@
 //! What was asked for on the command line, and where skins are found.
+use crate::theme::places_of;
 use crate::{helper, startup};
 use std::path::{Path, PathBuf};
 
@@ -19,7 +20,7 @@ Reshell shows panels on the screen. A skin file decides what they are.
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
 
 A skin is the name of a folder in skins, or the path of a folder with a skin.toml. A theme is the same with themes
-and theme.toml.
+and theme.toml, and may also be in the folder of the skin.
 The control panel switches skins on and off, chooses a theme, shows mistakes, hides or shows the taskbar and
 Windows' icons on the desktop, and quits. Click the icon beside the clock, or Shift and right-click a panel.";
 
@@ -125,16 +126,17 @@ pub fn find(skin: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("There is no skin \"{skin}\": no folder skins/{skin} with a skin.toml"))
 }
 
-/// The theme.toml meant by a name or a path, in the folders called `themes` beside those with skins.
-pub fn find_theme(theme: &str) -> Result<PathBuf, String> {
+/// The theme.toml meant by a name or a path: one that this skin or its pack brings, or else one in the folders called
+/// `themes` beside those with skins.
+pub fn find_theme(theme: &str, skin: &Path) -> Result<PathBuf, String> {
     let given = Path::new(theme);
     let direct = if given.is_file() { given.to_path_buf() } else { given.join("theme.toml") };
     let beside = places().into_iter().filter_map(|p| Some(p.parent()?.join("themes")));
     std::iter::once(direct)
-        .chain(beside.map(|p| p.join(theme).join("theme.toml")))
+        .chain(places_of(skin).into_iter().chain(beside).map(|p| p.join(theme).join("theme.toml")))
         .find(|p| p.is_file())
         .and_then(|p| std::path::absolute(p).ok())
-        .ok_or_else(|| format!("There is no theme \"{theme}\": no folder themes/{theme} with a theme.toml"))
+        .ok_or_else(|| format!("There is no theme \"{theme}\": no folder themes/{theme} with a theme.toml, beside the skins or in this one"))
 }
 
 #[cfg(test)]
@@ -179,7 +181,10 @@ mod tests {
     fn the_starter_skin_is_found() {
         assert!(find("starter").unwrap().ends_with("skins/starter/skin.toml"));
         assert!(find("no such skin").is_err());
-        assert!(find_theme("paper").unwrap().ends_with("themes/paper/theme.toml"));
-        assert!(find_theme("no such theme").is_err());
+        let skin = find("calendar").unwrap();
+        assert!(find_theme("paper", &skin).unwrap().ends_with("themes/paper/theme.toml"));
+        assert!(find_theme("smoked", &skin).unwrap().ends_with("calendar/themes/smoked/theme.toml"));
+        assert!(find_theme("smoked", Path::new("skins/dock/skin.toml")).is_err());
+        assert!(find_theme("no such theme", &skin).is_err());
     }
 }

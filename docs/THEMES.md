@@ -10,6 +10,9 @@ Written on 28/12/2026. The first four stages are built. Only the third changes s
 
 ## Themes
 
+A theme is a set of colours, ready-made or saved, and a skin can bring themes of its own, see [the words we use](TERMS.md).
+There is one for all skins, and each skin can have another in place of it. Both are built. For writing one see the [guide](SKIN-SETTINGS.md#themes).
+
 A theme is one small file that lies over the skins that are on. It names colours, and a wallpaper if it brings one. A font is for later:
 
 ```toml
@@ -40,6 +43,7 @@ ink = "#20242c"
    did not react in the 10 s that each step was watched at most. Not tried on the real desktop: a different picture on each screen, only a colour, and a restart or a crash in between.
 4. **Light and dark for programs.** Windows documents no call for it. Others write two values in the registry and tell all windows. It can stop working with an update.
    So there is only a button to that page of Windows Settings. **Built** on 28/12/2026, in the control panel and as `"settings colors"` for skins.
+   Themes of single skins came on 29/12/2026: in the folder `themes` of a skin or a pack, chosen on the page of the skin, and saved from the editor. Layouts remember them.
 5. **Our own settings app**, a skin for sound, screens, network, power and notifications, with the buttons to Windows for all else. Only what Windows documents.
    **Built** on 28/12/2026 as the skin `controls`. It changes volume, brightness, Wi-Fi and Bluetooth. It only shows the output for sound, the screens and the power mode, because Windows documents
    no way for a program to choose the output or the power mode. The page of Windows for each is one click away.
@@ -61,7 +65,7 @@ ink = "#20242c"
 
 | Question | Answer |
 |---|---|
-| Is a theme a file that lies over the skins, or a set of skins that are switched on together? | The file first (28/12/2026). A set of skins can be a second kind of theme later, and a theme can name one. |
+| Is a theme a file that lies over the skins, or a set of skins that are switched on together? | The file first (28/12/2026). On 29/12/2026: a theme is colours only. A set of skins is a pack, and a skin can bring themes of its own, see [the words](TERMS.md). |
 | May a theme change the wallpaper? | Yes, with a tick in the control panel, and the old one is given back (28/12/2026). |
 | May it switch Windows between light and dark, by the registry? | Not at first. A button to that page of Windows Settings does it (28/12/2026). |
 | What is in the settings app, apart from what `quick` has? | The output for sound, the screens, and power (28/12/2026). |

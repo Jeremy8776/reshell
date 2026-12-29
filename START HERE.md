@@ -53,13 +53,16 @@ screen, also on another skin.
 **When a skin needs your permission,** a window of Reshell's own asks, for all skins that are on at once. "Allow all" is for those that stay on this computer. What goes online stands apart, with the
 address it goes to, and needs a yes of its own. You can change each answer on the page of the skin.
 
-**Keep how it all stands.** "Layouts" in the control panel saves under a name which skins are on, where they are, and the theme. Click a name to switch. The menu of Reshell's icon beside the clock has them
+**Keep how it all stands.** "Layouts" in the control panel saves under a name which skins are on, where they are, and the themes. Click a name to switch. The menu of Reshell's icon beside the clock has them
 too, and "back to how it was" undoes a switch.
 
 **Connect your calendars and lists.** "Connections" in the control panel takes the address of a calendar from Google, Outlook or iCloud, or a file. All skins that you allow show what is in it. Tasks and notes
 that you write in one skin are in the others too, and stay when Reshell restarts. How to get the address, and how any program can write such a file: [connect anything](docs/CONNECTIONS.md).
 
 **Another order.** Pull the icons beside the clock, and the pinned programs in the dock and in Start, to where you want them. With the keyboard: Alt, Shift and an arrow.
+
+**Other colours for one skin:** click a theme on its page in the control panel, under "Theme". `calendar`, `launcher` and `start` bring `Smoked`, `Rose` and `Ice`. To make your own, click "Change its look", change
+the colours, give them a name and click "Save as theme". The skin keeps the colours that it had before, and the new ones are one click away.
 
 **One set of colours for all skins:** click a theme beside "Colours" in the settings of the control panel. `Paper` is light, `Moss` is dark green.
 It lies over the skins that are on and leaves their files as they are, and "Those of each skin" takes it away again. To make your own, copy
@@ -315,6 +318,10 @@ file, the last good colours stay and a message says so, until it is mended. The 
 at once, without the colours of the skin first. If the file has a mistake at the start, or is gone, each skin has its own colours, with a message. Three skins together, one of them switched on
 later, all have it. "Those of each skin" takes it away, and the file of the skin is not touched. Not tried live: saving a change in the skin editor while a theme is chosen, a theme
 chosen with the keyboard, and panels on the other screens.
+Themes of single skins, by a script on 29/12/2026 on a separate copy, on a desktop that nobody sees: `calendar` offers its own three and those for all. It keeps `Rose` when `Moss` is chosen for all, goes with the others again,
+and stays out of it with "Its own colours". In the editor a colour was changed and saved as a theme: a missing name and one that is taken are refused, the theme is chosen, and the file of the skin is the same as before, byte for byte.
+A layout brings the theme back. A new start has it at once. A change in its file is followed, with a mistake in it the last good colours stay, and with a mistake at the start the skin has its own colours and its page says so.
+"Make a copy" copies the themes. Not tried: the real mouse and keyboard, a screen reader, themes of a pack in the program (only by a test), and `launcher` and `start` other than in painted pictures.
 The `weather` skin and sources from the web, by a script on 28/12/2026, on copies made for the test, partly with the real mouse and keys. Not filled in, it shows what to do, asks nothing, and
 nothing goes out. `abc` as a latitude is refused with a message. The question names the address and that it sees the internet address. After a No nothing goes out, after
 "Allow" the numbers of Open-Meteo are there within half a second, the same as the service itself gives. (No answer came at all at first, because Windows cannot unpack what that server sends,

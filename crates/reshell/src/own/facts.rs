@@ -3,11 +3,12 @@ use super::folder_facts::{Opener, folder_text};
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
 use super::shelf::{self, Found, Tile};
 use super::shelves::{self, Browse};
+use super::skin_themes::{skin_theme_text, skin_themes};
 use super::theme_facts::{theme_note, theme_text, themes, wall_text};
 use crate::combo::Combo;
 use crate::permit::Wish;
 use crate::startup;
-use crate::theme;
+use crate::theme::{self, Pick};
 use crate::theme_wall::Heard;
 use reshell_skin::{Asks, Edge, LeftOut, Problems, RECYCLE_BIN, Record, Val, whose};
 use std::path::{Path, PathBuf};
@@ -90,6 +91,12 @@ pub struct Facts<'a> {
     pub theme: Option<&'a Path>,
     pub theme_name: Option<String>,
     pub theme_problems: Option<&'a Problems>,
+    /// How many of the skins that are on have a pick of their own.
+    pub picked: usize,
+    /// The themes that fit the chosen skin, what was picked for it, and the name of the one that it has.
+    pub skin_themes: &'a [theme::Found],
+    pub pick: Option<&'a Pick>,
+    pub skin_theme_name: Option<String>,
     /// Whether a theme may change the wallpaper, whether this one has any, and how that went.
     pub wall: (bool, bool, Option<&'a Heard>),
     pub startup: &'a startup::State,
@@ -288,6 +295,9 @@ pub fn values(f: &Facts) -> Record {
         ("moved".into(), Val::Flag(f.shown && f.moved)),
         ("shortcuts".into(), Val::List(choices(f))),
         ("themes".into(), Val::List(themes(f))),
+        ("skin_themes".into(), Val::List(skin_themes(f))),
+        ("has_themes".into(), Val::Flag(f.ever && !f.skin_themes.is_empty())),
+        ("skin_theme_text".into(), text(skin_theme_text(f))),
         ("theme_text".into(), text(theme_text(f))),
         ("theme_note".into(), text(theme_note(f))),
         ("wall_text".into(), text(wall_text(f))),
@@ -365,6 +375,10 @@ pub mod tests {
             theme: None,
             theme_name: None,
             theme_problems: None,
+            picked: 0,
+            skin_themes: &[],
+            pick: None,
+            skin_theme_name: None,
             wall: (false, false, None),
             startup: &startup::State::Off,
         }
