@@ -36,7 +36,8 @@ impl Page {
         Page { skin, session, area }
     }
     fn scene(&self) -> Scene {
-        let world = World { data: &Data::default(), apps: &[], programs: &[], tray: &[], active: None };
+        let data = Data::default();
+        let world = World::of(&data);
         let stage = Stage { skin: &self.skin, session: &self.session, world: &world, m: &Letters };
         stage.build(MAIN, Area { id: 7, size: self.area }, &[])
     }

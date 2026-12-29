@@ -7,14 +7,17 @@ use crate::app::App;
 use crate::events::{Event, Image, post};
 use crate::home;
 use crate::menu;
+use crate::owners;
 use crate::store;
 use reshell_skin::{Program, Record, Val};
 use smooth_compose::Bitmap;
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use windows::Win32::Storage::EnhancedStorage::PKEY_Link_TargetParsingPath;
 use windows::Win32::System::Com::*;
 use windows::Win32::UI::Shell::*;
+use windows::core::Interface;
 
 /// The programs that were started last. Kept beside the settings, for this person only.
 const NAME: &str = "recent.txt";
@@ -32,10 +35,12 @@ const MARK: u64 = 1 << 63;
 pub struct Installed {
     pub name: String,
     pub id: String,
+    /// The file that it starts. Empty for one from the Store.
+    pub file: String,
 }
 
 impl Installed {
-    fn number(&self) -> u64 {
+    pub fn number(&self) -> u64 {
         let mut h = DefaultHasher::new();
         self.id.hash(&mut h);
         h.finish() | MARK
@@ -56,7 +61,7 @@ pub fn is_window(id: u64) -> bool {
 pub struct Programs {
     place: PathBuf,
     reading: bool,
-    all: Vec<Installed>,
+    pub all: Vec<Installed>,
     /// What the skin sees: the same in the same order.
     pub list: Vec<Program>,
     /// Those whose icon has been asked for.
@@ -134,7 +139,13 @@ fn installed() -> windows::core::Result<Vec<Installed>> {
             let [Some(i)] = one else { break };
             if let (Ok(name), Ok(id)) = (text(&i, SIGDN_NORMALDISPLAY), text(&i, SIGDN_PARENTRELATIVEPARSING))
             {
-                out.push(Installed { name, id });
+                let file = i.cast::<IShellItem2>().and_then(|i| i.GetString(&PKEY_Link_TargetParsingPath));
+                let file = file.map_or(String::new(), |t| {
+                    let out = t.to_string().unwrap_or_default();
+                    CoTaskMemFree(Some(t.0 as _));
+                    out
+                });
+                out.push(Installed { name, id, file });
             }
         }
         Ok(out)
@@ -148,12 +159,12 @@ fn pinned(place: &Path) -> Vec<String> {
     lines(&place.join(PINNED), MOST_PINNED)
 }
 
-fn lines(file: &Path, most: usize) -> Vec<String> {
+pub fn lines(file: &Path, most: usize) -> Vec<String> {
     let text = std::fs::read_to_string(file).unwrap_or_default();
     text.lines().filter(|l| !l.is_empty()).take(most).map(String::from).collect()
 }
 
-fn write(place: &Path, name: &str, all: &[String]) -> Result<(), String> {
+pub fn write(place: &Path, name: &str, all: &[String]) -> Result<(), String> {
     // Any text is a list of lines.
     store::write(place, name, &(all.join("\n") + "\n"), |_| true)
 }
@@ -182,14 +193,16 @@ impl App {
     pub fn programs_found(&mut self, found: Vec<Installed>) {
         self.programs.take(found);
         self.look_again(|n| n.programs);
+        self.look_at_pins();
     }
 
     /// Start one from the list, if the person allows the skin to.
     pub fn launch(&mut self, id: u64) {
-        let Some(p) = self.programs.all.iter().find(|p| p.number() == id).cloned() else { return };
+        let Some(p) = self.program(id) else { return };
         if self.desk.live.skin().asks.launch && self.allowed() {
             remember(&self.programs.place, &p.id);
-            self.open(&format!("shell:AppsFolder\\{}", p.id));
+            let its_file = owners::is_file(&p.id);
+            self.open(&if its_file { p.id } else { format!("shell:AppsFolder\\{}", p.id) });
         }
     }
 
@@ -211,8 +224,9 @@ impl App {
         }
         // Asked for from the bottom up, because the latest is read first.
         for id in seen.into_iter().rev() {
-            if self.programs.asked.insert(id)
-                && let Some(p) = self.programs.all.iter().find(|p| p.number() == id)
+            // Not while the programs are still being read.
+            if let Some(p) = self.program(id)
+                && self.programs.asked.insert(id)
             {
                 self.icons.program(id, &p.id);
             }
@@ -220,10 +234,13 @@ impl App {
     }
 
     pub fn program_icon(&mut self, id: u64, image: Option<Image>) {
-        let (Some(i), Some(p)) = (image, self.programs.list.iter_mut().find(|p| p.id == id)) else { return };
-        p.icon = Some(0);
+        let Some(i) = image else { return };
+        if let Some(p) = self.programs.list.iter_mut().find(|p| p.id == id) {
+            p.icon = Some(0);
+        }
         self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
         self.look_again(|n| n.programs);
+        self.look_at_pins();
     }
 }
 
@@ -240,7 +257,10 @@ mod tests {
     use super::*;
 
     fn all(names: &[&str]) -> Vec<Installed> {
-        names.iter().map(|n| Installed { name: n.to_string(), id: format!("id of {n}") }).collect()
+        names
+            .iter()
+            .map(|n| Installed { name: n.to_string(), id: format!("id of {n}"), file: String::new() })
+            .collect()
     }
 
     #[test]
@@ -278,5 +298,7 @@ mod tests {
         let found = installed().unwrap();
         assert!(!found.is_empty());
         assert!(found.iter().all(|p| !p.id.is_empty()), "{found:?}");
+        // Without the files hardly any window would find its program.
+        assert!(found.iter().any(|p| p.file.to_lowercase().ends_with(".exe")), "{found:?}");
     }
 }

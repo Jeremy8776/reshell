@@ -2,6 +2,7 @@
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
 use crate::carry::{Cargo, Step as CargoStep};
 use crate::controls::{News, Seen};
+use crate::owners::Owner;
 use crate::programs::Installed;
 use crate::theme_wall::Heard;
 use reshell_files::Keys;
@@ -141,6 +142,11 @@ pub enum Event {
     Picture {
         of: u64,
         image: Option<Image>,
+    },
+    /// What a window says about the program that it belongs to.
+    Owner {
+        window: isize,
+        owner: Owner,
     },
     /// Volume, brightness, network or a radio is different.
     Control(News),

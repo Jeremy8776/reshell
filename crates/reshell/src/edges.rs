@@ -91,6 +91,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: None,
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
         };
         let fonts = Fonts(&self.gfx);
         let stage = Stage { skin, session: &session, world: &world, m: &fonts };

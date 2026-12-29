@@ -55,7 +55,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 
 | Skin | What to do with it |
 |---|---|
-| `dock` | Move the mouse along the buttons. Open and close a program |
+| `dock` | Move the mouse along the buttons. Rest it on one to see the window. Open and close a program |
 | `bubble` | Click the clock, and a panel bubbles out of the bar |
 | `toss` | Take the widget on the desktop and throw it |
 | `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
@@ -69,7 +69,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
 | `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Desktop icons" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
 | `explorer` | Allow it once: a file window like any other, with a button on the taskbar. One click chooses, two open. Type a path at the top, or click a part of it. It can open in place of Windows Explorer, see below |
-| `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
+| `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads. Rest the mouse on a button to see its window, and right-click it to pin the program. The red numbers count its notifications |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
 | `zones` | Allow it once. Drag a window, hold Shift, and let go over one of the places that light up |
@@ -221,6 +221,8 @@ first folder gets another name the skin says so, and it comes back with it. A do
 Then with the real mouse and real keys from a script, on a made-up folder too: the question of both skins is in front, Alt+Y answers it. A click goes into a folder
 and "Back" out of it. One click opens a file, two quick ones open it once, and its window is in front. The wheel scrolls to the last file and back. Pulling the panel by a file
 moves the panel and opens nothing. In the `stack` skin Tab, the arrows and Enter open a file, and the panel closes. Esc closes it as well, and the program from before has the keyboard.
+On 29/12/2026, by a script with orders in place of the mouse, the `stack` skin with real windows: the look at a window opens, goes along to the next button and makes way
+for the menu. "Pin to the bar" puts the program first. A pinned program that was closed starts with a click, and its button stays. Numbers of real notifications stand on the buttons.
 In the same way with `dock`, `bubble` and `notes` on together, all of them copies made for the test: "Switch ... off" in the menu of a panel takes away that skin alone, with the mouse
 and with its letter, down to the last one. Esc changes nothing, and the switches in the control panel bring them back. "Make a copy" puts the copy in the place of its
 original, also where that had been dragged to, and leaves the files of the original as they were. The skin editor on such a copy: sliders, one step back and forth, values typed as text,

@@ -89,7 +89,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 
 ## Reshell's own files
 
-`settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt` and `pinned.txt`, all in one folder (`store.rs` writes them).
+`settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt`, `pinned.txt` and `pinned-bar.txt`, all in one folder (`store.rs` writes them).
 
 - **One mistake takes nothing else with it.** A wrong or unknown setting has its default, the others count. The person is told
   the line at the start. So a file of a newer Reshell also works in an older one. The same holds for each answer about a skin (one that
@@ -378,6 +378,20 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - **Leaving the computer always asks**, each time and in Reshell's own window, also after the permission was given. A skin
   could call its button anything. Windows' own way of asking programs to close is kept, so unsaved work can stop it.
 - With `RESHELL_HOME` set, nothing is really locked, put to sleep or shut down. The question says so. This is for trying things out.
+
+## Buttons of windows on a bar
+
+- **Pinned to the bar is not pinned to Start.** Windows keeps the two apart as well. The bar has `pinned-bar.txt` (`bar_pins.rs`), with
+  what Windows calls each program, or its file when it is not in the Start menu. One that is gone stays in the file and is not shown.
+- **Which program a window belongs to** is worked out from hints (`owners.rs`): the name that the window gives, else that of its process,
+  else the file that runs. The file is compared with what the entries of the Start menu start. When several start the same file, the
+  one with the shortest name counts. The hints are read together with the icon, on that thread, and again while the icon settles.
+- **The button of a pinned program is that of its first window**, so it stays where it is when the program starts or ends.
+- **A number counts the notifications of Windows**, each once, at the first window of the program. Windows does not tell other programs
+  what a program paints on its own taskbar button. The numbers go only to a skin that may see notifications.
+- **A look at a window** (`peek`, `peek.rs`) opens after 400 ms and closes 250 ms after the mouse has left, which is enough for the way
+  from the button to the panel. A press, or another panel at the same bar, keeps it shut until the mouse has left the button.
+- `dock` and `starter` have the look only, because it needs no permission. `stack` has all of it, so it asks once more.
 
 ## Icons beside the clock
 

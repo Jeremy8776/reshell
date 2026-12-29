@@ -373,7 +373,8 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
             Some(made)
         }
     });
-    let open = s.flag("open").unwrap_or(true);
+    let peek = s.flag("peek").unwrap_or(false);
+    let open = s.flag("open").unwrap_or(!peek);
     let panel = Panel {
         name: name.into(),
         screens: screens(&s),
@@ -386,6 +387,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         window,
         explorer: s.text("explorer").map(|t| t.0.to_string()),
         about: about(&s),
+        peek,
         keys: s.flag("keys").unwrap_or(window),
         shortcut: s.flag("shortcut").unwrap_or(false),
         windows_key: s.flag("windows_key").unwrap_or(false),

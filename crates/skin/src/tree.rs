@@ -191,7 +191,7 @@ impl<'a> Builder<'a> {
 
     pub fn root(&mut self) -> Root<'a> {
         let panel = &self.skin.panels[self.panel];
-        let item = self.session.about(&panel.name);
+        let item = self.session.about(&panel.name, self.world);
         let scope = self.scope(item);
         let now = self.resolve(&panel.base, &panel.when, &scope, None);
         let own = |of: Option<&str>| of.is_none_or(|n| n == panel.name);
@@ -302,14 +302,14 @@ impl<'a> Builder<'a> {
         let session: &'a Session = self.session;
         let world: &'a World<'a> = self.world;
         let mut all: Vec<(String, Entry<'a>)> = match of {
-            Source::Apps { here, recent } => {
-                let one = |app| Entry::App { app, active: world.active == Some(app.id) };
+            Source::Apps { pinned: true, .. } => world.pinned(),
+            Source::Apps { here, recent, .. } => {
                 let its = |a: &&App| !here || a.screen == self.screen;
                 let mut all: Vec<_> = world.apps.iter().filter(its).collect();
                 if *recent {
                     all.sort_by_key(|a| std::cmp::Reverse(a.used));
                 }
-                all.into_iter().map(|a| (a.id.to_string(), one(a))).collect()
+                all.into_iter().map(|a| (a.id.to_string(), world.window(a))).collect()
             }
             Source::Programs(which) => {
                 let all = Program::pick(world.programs, *which);

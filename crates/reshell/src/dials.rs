@@ -31,6 +31,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: None,
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
         };
         let session = &self.desk.session;
         let scope = Scope {

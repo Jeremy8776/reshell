@@ -1,7 +1,7 @@
 //! What is going on: which panels are open, which states are on, where the mouse is, what waits. The skin
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
-use crate::about::About;
+use crate::about::{About, AboutWindow};
 use crate::carry::Landing;
 use crate::change::FileChange;
 use crate::control::Order;
@@ -55,6 +55,8 @@ pub enum Effect {
     Press(u64, Press),
     /// Pin this one, or take it off again.
     Pin(u64),
+    /// The same on the bar, for the program of a window or a program that is pinned there.
+    PinToBar(u64),
     /// The brightness is from now on the one of this screen, counted from 1, or of all together.
     PickScreen(Option<usize>),
     /// A file or folder, by what it is called on the disk: in the folder of this source, after this way down from there.
@@ -127,6 +129,10 @@ pub struct Session {
     pub(crate) rooms: BTreeMap<String, Room>,
     /// What panels with `of = "item"` are about, by name.
     pub(crate) about: BTreeMap<String, About>,
+    /// The same for those about a window.
+    pub(crate) windows: BTreeMap<String, AboutWindow>,
+    /// What panels with `peek = true` wait for. See `peek.rs`.
+    pub(crate) peeks: BTreeMap<String, crate::peek::Peek>,
     /// The keys of the files that are chosen, and of the one that Shift counts from.
     pub(crate) chosen: BTreeSet<String>,
     pub(crate) last_chosen: Option<String>,
@@ -207,6 +213,7 @@ impl Session {
             fed: self.fed.clone(),
             rooms: self.rooms.clone(),
             about: self.about.clone(),
+            windows: self.windows.clone(),
             undoable: self.undoable,
             ..Default::default()
         }
@@ -262,6 +269,8 @@ impl Session {
         self.fed.clear();
         self.rooms.clear();
         self.about.clear();
+        self.windows.clear();
+        self.peeks.clear();
         self.chosen.clear();
         self.receiving = None;
         self.waiting.clear();
@@ -359,7 +368,7 @@ impl Session {
                     if was && now_open && panel.window {
                         self.effects.push(Effect::Front(p));
                     }
-                    let other = now_open && self.tell_about(skin, p, &who.key);
+                    let other = now_open && self.tell_about(skin, p, &who);
                     if was == now_open {
                         if other {
                             self.home.insert(panel.name.clone(), (who.screen, self.mouse));
@@ -393,7 +402,10 @@ impl Session {
                 Action::ShowItem => self.effects.extend(who.app.map(Effect::ShowWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
-                Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
+                Action::PinItem => {
+                    let bar = self.of_windows(skin, &who.key);
+                    self.effects.extend(who.app.map(if bar { Effect::PinToBar } else { Effect::Pin }))
+                }
                 Action::PickItem => {
                     self.effects.extend(screen_of(skin, &who.key).map(|n| Effect::PickScreen(Some(n))))
                 }
@@ -458,7 +470,7 @@ impl Session {
         }
     }
     pub fn next(&self) -> Option<Instant> {
-        self.waiting.iter().map(|w| w.due).chain(self.next_to_hide()).min()
+        self.waiting.iter().map(|w| w.due).chain(self.next_to_hide()).chain(self.next_peek()).min()
     }
     pub fn effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)
@@ -507,11 +519,16 @@ pub fn entry_ids(all: &[Record]) -> Vec<String> {
 
 /// The number of the screen that the part with this key belongs to, in a list of screens.
 fn screen_of(skin: &Skin, key: &str) -> Option<usize> {
+    list_of(skin, key).filter(|l| *l.0 == Source::Screens)?.1.parse().ok()
+}
+
+/// The list that the part with this key is an entry of, or in one, and what tells that entry from the others.
+pub(crate) fn list_of<'a>(skin: &'a Skin, key: &'a str) -> Option<(&'a Source, &'a str)> {
     let mut holder = "";
     for piece in key.split('/') {
         let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
-        if let (Some(Kind::List { of: Source::Screens, .. }), Some((_, id))) = (list, piece.split_once(':')) {
-            return id.parse().ok();
+        if let (Some(Kind::List { of, .. }), Some((_, id))) = (list, piece.split_once(':')) {
+            return Some((of, id));
         }
         holder = piece;
     }

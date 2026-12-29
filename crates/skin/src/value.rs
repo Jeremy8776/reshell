@@ -2,6 +2,7 @@
 use crate::control::Controls;
 use crate::entry::{App, Entry, Program, TrayIcon};
 use crate::feed::{self, Fed};
+use crate::pins::Pin;
 use crate::time::{ClockStep, LocalTime, TimeFormat};
 use std::collections::BTreeMap;
 
@@ -105,6 +106,10 @@ pub struct World<'a> {
     /// In the order of Windows.
     pub tray: &'a [TrayIcon],
     pub active: Option<u64>,
+    /// What the person has pinned to the bar, in that order.
+    pub pins: &'a [Pin],
+    /// How many notifications wait, by the number of a window or of a pinned program. Empty for a skin that may not see them.
+    pub notices: &'a BTreeMap<u64, u32>,
 }
 
 /// What a skin wants to know. Nothing else is read from the system.
@@ -127,6 +132,8 @@ pub struct Needs {
     pub language: bool,
     /// The open windows. Everybody knows them, so nothing is read for this: it only says who shows them.
     pub apps: bool,
+    /// How many notifications the windows have.
+    pub notices: bool,
     /// Battery, plug and power mode.
     pub energy: bool,
     /// The list of screens.
@@ -145,6 +152,7 @@ impl Needs {
         self.programs |= o.programs;
         self.tray |= o.tray;
         self.apps |= o.apps;
+        self.notices |= o.notices;
         self.language |= o.language;
         self.energy |= o.energy;
         self.screens |= o.screens;

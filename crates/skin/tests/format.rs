@@ -24,7 +24,7 @@ const NOTES: &str = include_str!("../../../skins/notes/skin.toml");
 #[test]
 fn the_examples_are_valid() {
     let s = parse(BAR).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!((s.name.as_str(), s.panels.len()), ("Starter", 1));
+    assert_eq!((s.name.as_str(), s.panels.len()), ("Starter", 2));
     assert!(s.panels[0].reserve);
     assert_eq!(
         s.needs(),
@@ -342,7 +342,7 @@ fn the_guide_explains_every_setting() {
 #[test]
 fn the_examples_in_the_guide_work() {
     let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
-    assert_eq!(all.len(), 21);
+    assert_eq!(all.len(), 23);
     let (packs, skins): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|t| t.contains("author = "));
     assert_eq!(packs.len(), 1);
     assert_eq!(Pack::parse(packs[0]).unwrap().name, "Neon");

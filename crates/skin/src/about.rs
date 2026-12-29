@@ -3,7 +3,7 @@
 //! The entry is kept as it was at that moment. The list may show something else before the person has chosen, and an
 //! order must still mean what was clicked, or nothing.
 use crate::places::{belongs, panel_of};
-use crate::{Entry, FileMark, Record, Session, Skin, Source, Val};
+use crate::{Entry, FileMark, Record, Session, Skin, Source, Val, Who, World};
 
 #[derive(Clone, Debug)]
 pub(crate) struct About {
@@ -20,13 +20,37 @@ pub(crate) struct About {
     pub others: Vec<FileMark>,
 }
 
+/// The window or the pinned program that a panel is about. What it says is looked up each time, so it is never old.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AboutWindow {
+    pub id: u64,
+    /// The button that the panel was opened from. It stands beside that one.
+    pub from: String,
+}
+
 impl Session {
-    /// This panel opens, or is open and called again, from the part with this key. Whether it is about something else now.
-    pub(crate) fn tell_about(&mut self, skin: &Skin, panel: usize, from: &str) -> bool {
-        let p = &skin.panels[panel];
+    /// Whether the thing with this key is a window or a pinned program: in a list of those, or in a panel about one.
+    pub fn of_windows(&self, skin: &Skin, key: &str) -> bool {
+        match crate::session::list_of(skin, key) {
+            Some((of, _)) => matches!(of, Source::Apps { .. }),
+            None => self.windows.contains_key(panel_of(key)),
+        }
+    }
+
+    /// This panel opens, or is open and called again, from this part. Whether it is about something else now.
+    pub(crate) fn tell_about(&mut self, skin: &Skin, panel: usize, who: &Who) -> bool {
+        let (p, from) = (&skin.panels[panel], who.key.as_str());
         if !p.about || belongs(from, &p.name) {
             return false;
         }
+        if let Some(id) = who.app.filter(|_| self.of_windows(skin, from)) {
+            // From a menu it goes on beside the same button.
+            let button = self.windows.get(panel_of(from)).map_or(from, |a| &a.from).to_string();
+            self.about.remove(&p.name);
+            self.windows.insert(p.name.clone(), AboutWindow { id, from: button });
+            return true;
+        }
+        self.windows.remove(&p.name);
         let from_list = self.entry_at(skin, from).and_then(|(of, i)| {
             let Source::Data(feed) = of else { return None };
             let a = self.fed_of(panel_of(from)).get(feed)?;
@@ -56,7 +80,10 @@ impl Session {
     }
 
     /// What `item` is everywhere in this panel, apart from its own lists.
-    pub(crate) fn about(&self, panel: &str) -> Option<Entry<'_>> {
+    pub(crate) fn about<'a>(&'a self, panel: &str, world: &'a World<'a>) -> Option<Entry<'a>> {
+        if let Some(a) = self.windows.get(panel) {
+            return world.entry(a.id);
+        }
         let a = self.about.get(panel)?;
         Some(a.file.as_ref().map_or(Entry::Own(&a.entry), |f| Entry::File(&a.entry, f)))
     }

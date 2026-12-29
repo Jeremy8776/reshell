@@ -135,6 +135,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
+| `peek` | true opens the panel by itself while the mouse rests on the button of a window, and closes it a moment after the mouse has left. It needs `of = "item"` and a place beside the entries of a list of windows. See [a look at a window](#a-look-at-a-window). | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, or on the page of the skin for this skin alone. They are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
@@ -267,7 +268,7 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "programs" for the installed programs (see below), "tray" for the icons beside the clock, "screens" for the [screens](#the-screens), a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
+| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "apps.pinned" for the [programs that you pinned](#pinned-programs-and-numbers-on-buttons) and then all other windows, "programs" for the installed programs (see below), "tray" for the icons beside the clock, "screens" for the [screens](#the-screens), a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
@@ -278,7 +279,7 @@ One copy of a part for every entry.
 | `none` | The part to show when there are no entries. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
-A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. An entry of your own has the fields the script gives
+A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. It also has `item.open`, `item.pinned` and `item.notices`, [explained below](#pinned-programs-and-numbers-on-buttons). An entry of your own has the fields the script gives
 it, or `item.text` when you write the list in `[my]`. A program has `item.name` and `item.pinned`, and an icon beside the clock `item.name` and `item.tip`. With a field `id` an entry glides when the order changes.
 
 The installed programs come in several lists:
@@ -328,6 +329,47 @@ when.picked = { color = "#8ab4f8" }
 One entry of such a list is `picked`, the first one to begin with. The up and down arrows in the field pick another,
 and Enter clicks it unless the field has an `on.enter` of its own. The programs you started last come first until
 something is typed.
+
+### Pinned programs and numbers on buttons
+
+With `of = "apps.pinned"` a list begins with the programs that you pinned to the bar, in their order, each with its windows. Then come all
+other windows. A pinned program that is not open is there too, so its button stays in its place.
+
+```toml
+[permissions]
+launch = true                               # a click starts a pinned program that is not open
+notifications = true                        # for item.notices
+
+[part.apps]
+type = "list"
+of = "apps.pinned"
+each = "app"
+
+[part.app]
+type = "stack"
+content = ["icon", "number"]
+on.click = "switch item"
+on.right_click = "pin item"
+when."not item.open" = { opacity = 0.6 }
+
+[part.icon]
+type = "icon"
+of = "item"
+
+[part.number]
+text = "{item.notices}"
+align = "top right"
+opacity = 0
+when."item.notices > 0" = { opacity = 1 }
+```
+
+- `"pin item"` pins the program of a window, or lets it go. It works in every list of windows and in a panel about a window. What is
+  pinned belongs to you, not to the skin, so all such lists show the same. The Start menu has pinned programs of its own.
+- `item.open` holds when there is a window. `item.pinned` holds when its program is pinned. For a program without a window
+  `item.title` is its name.
+- `item.notices` is how many notifications of Windows its program has. Each counts once, at the first window of the program. A skin gets
+  only the numbers, and only when you allow it to see notifications. Windows does not know the numbers that some programs paint
+  on their own taskbar button.
 
 ### The screens
 
@@ -392,7 +434,7 @@ beside it stands in while there is none.
 
 ### Live picture of a window: `"window"`
 
-In a list of "apps" it shows what that window looks like right now. `width` and `height`, by default 240 by 150. The window keeps its
+In a list of "apps", or in a panel about one of its entries, it shows what that window looks like right now. `width` and `height`, by default 240 by 150. The window keeps its
 shape, in the middle of the part.
 
 ```toml
@@ -423,6 +465,42 @@ text = "{item.title}"
   no picture.
 - It has no round corners and does not turn. `radius`, `background` and `border` belong to the part behind it.
 - A minimised window shows what it looked like last.
+
+### A look at a window
+
+A panel with `peek = true` shows itself while the mouse rests on the button of a window. It goes along when the mouse goes to the next button,
+and stays while the mouse is on it. A click on the button, or another panel that opens there, puts it away.
+
+```toml
+[panel.bar]
+place = "bottom"
+content = ["apps"]
+
+[part.apps]
+type = "list"
+of = "apps"
+each = "app"
+
+[part.app]
+type = "icon"
+of = "item"
+on.click = "switch item"
+
+[panel.look]
+peek = true
+of = "item"                                 # item is that window
+place = "beside bar.app"                    # app is the part that the list repeats
+content = ["title", "live"]
+on.click = "show item"
+
+[part.title]
+text = "{item.title}"
+
+[part.live]
+type = "window"
+```
+
+A menu about a window works the same way without `peek`: `of = "item"`, `open = false`, and `on.right_click = "open menu"` on the button.
 
 ### Shape: `"shape"`
 
@@ -542,12 +620,12 @@ An action is one of these. A list of them is done one after the other.
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
 | `"minimise files"` | Sends [an ordinary window](#an-ordinary-window) down to the taskbar. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
-| `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
+| `"switch item"` | Brings the window of this list entry to the front, or minimises it. Starts a pinned program that has none. |
 | `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
-| `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
+| `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |

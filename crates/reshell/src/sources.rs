@@ -206,8 +206,13 @@ impl App {
     pub fn follow_sources(&mut self) {
         let now = {
             let seen = self.desks().filter(|d| d.visible());
-            wanted(seen.map(|d| (d.live.skin(), &d.filled.pages, &d.feeding[..])))
+            let mut now = wanted(seen.map(|d| (d.live.skin(), &d.filled.pages, &d.feeding[..])));
+            // For the numbers on the buttons of windows.
+            let counts = |d: &Desk| d.watched.notices && d.live.skin().asks.notifications;
+            now.notices |= self.desks().any(|d| d.visible() && counts(d) && d.leave == Some(true));
+            now
         };
+        let mut uncounted = false;
         let s = &mut self.hub.sources;
         let pages = now.pages != s.wanted.pages;
         if now.counters != s.wanted.counters {
@@ -228,6 +233,7 @@ impl App {
             s.notices.watch(now.notices);
             // What they said is not kept for later.
             s.said.remove(&About::Notices);
+            uncounted = true;
         }
         if now.clips != s.wanted.clips {
             s.clips.watch(now.clips);
@@ -242,6 +248,9 @@ impl App {
             }
         }
         s.wanted = now;
+        if uncounted {
+            self.look_at_pins();
+        }
         if pages {
             self.follow_web();
         }
@@ -314,8 +323,10 @@ impl App {
             self.forget_file_icons();
         }
         self.hear(Some(&about));
-        if matches!(about, About::Web(_)) {
-            self.follow_web();
+        match about {
+            About::Web(_) => self.follow_web(),
+            About::Notices => self.look_at_pins(),
+            _ => {}
         }
     }
 

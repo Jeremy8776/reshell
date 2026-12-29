@@ -3,7 +3,8 @@
 use crate::app::App;
 use crate::apps;
 use crate::permit;
-use reshell_skin::{Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within};
+use crate::programs::is_program;
+use reshell_skin::{Action, Effect, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
@@ -74,6 +75,8 @@ impl App {
             }
             for e in all {
                 match e {
+                    // One that is pinned to the bar and has no window.
+                    Effect::SwitchWindow(id) | Effect::ShowWindow(id) if is_program(id) => self.launch(id),
                     Effect::SwitchWindow(id) => apps::toggle(id as isize),
                     Effect::ShowWindow(id) => apps::show(id as isize),
                     Effect::Minimise(panel) => self.send_down(panel),
@@ -81,6 +84,7 @@ impl App {
                     Effect::Launch(id) => self.launch(id),
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),
+                    Effect::PinToBar(id) => self.pin_to_bar(id),
                     Effect::PickScreen(n) => self.pick_screen(n),
                     Effect::Open { feed, place, file, more, how } => {
                         self.use_file(&feed, place, file, more, how)
@@ -202,6 +206,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
         };
         let (mut timers, mut values, mut news) = (BTreeMap::new(), BTreeMap::new(), vec![]);
         for v in self.desk.views.iter().filter(|v| v.shown() && !v.covered()) {
@@ -218,8 +224,7 @@ impl App {
                         .insert(n.key.clone(), self.desk.clock.timers.get(&n.key).copied().unwrap_or(first));
                 }
                 if let Some((name, todo)) = &on.change {
-                    let app = n.app.and_then(|id| self.buttons.iter().find(|b| b.id == id));
-                    let item = app.map(|app| Entry::App { app, active: world.active == Some(app.id) });
+                    let item = n.app.and_then(|id| world.entry(id));
                     let session = &self.desk.session;
                     let fed = session.fed_of(&skin.panels[s.panel].name);
                     let is = name.get(&Scope {

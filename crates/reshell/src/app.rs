@@ -5,6 +5,7 @@ use crate::answers::Answers;
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
+use crate::bar_pins::BarPins;
 use crate::bonds::{Bar, Met};
 use crate::carry;
 use crate::clicks::Clicks;
@@ -139,6 +140,8 @@ pub struct App {
     pub attention: Attention,
     pub icons: Icons,
     pub programs: Programs,
+    /// Those that are pinned to the bar.
+    pub bar: BarPins,
     pub tray_icons: TrayIcons,
     pub files: Files,
     pub shortcut: Shortcut,
@@ -221,6 +224,7 @@ impl App {
             attention: Attention::default(),
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
             programs: Programs::default(),
+            bar: BarPins::default(),
             tray_icons: TrayIcons::default(),
             files: Files::default(),
             shortcut: Shortcut::default(),
@@ -355,6 +359,7 @@ impl App {
                     })?;
                 }
             }
+            Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
             Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),

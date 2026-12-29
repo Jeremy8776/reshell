@@ -2,6 +2,7 @@
 use crate::apps::hwnd;
 use crate::events::{Event, Image, post};
 use crate::file_icons::{self, Whose};
+use crate::owners;
 use std::sync::mpsc::{Sender, channel};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -38,7 +39,10 @@ impl Icons {
                 waiting.extend(rx.try_iter());
                 let Some(one) = waiting.pop().or_else(|| rx.recv().ok()) else { break };
                 let (of, image) = match one {
-                    Of::Window(w) => (w as u64, read(hwnd(w))),
+                    Of::Window(w) => {
+                        post(Event::Owner { window: w, owner: owners::read(w) });
+                        (w as u64, read(hwnd(w)))
+                    }
                     Of::Program(number, id) => (number, installed(&id)),
                     Of::File(number, whose) => (number, file_icons::read(&whose)),
                 };
@@ -77,12 +81,16 @@ fn packaged(h: HWND) -> Option<Image> {
     }
 }
 
-/// The picture of something in the list of all programs.
+/// The picture of something in the list of all programs, or of the file of one that is not.
 pub fn installed(id: &str) -> Option<Image> {
-    let item: IShellItemImageFactory =
-        unsafe { SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(id)) }
-            .ok()?;
-    picture(&item)
+    let name = HSTRING::from(id);
+    let item = unsafe {
+        match owners::is_file(id) {
+            true => SHCreateItemFromParsingName(&name, None),
+            false => SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &name),
+        }
+    };
+    picture(&item.ok()?)
 }
 
 pub fn picture(item: &IShellItemImageFactory) -> Option<Image> {

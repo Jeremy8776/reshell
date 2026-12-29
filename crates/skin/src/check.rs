@@ -2,7 +2,7 @@
 //! nobody switches, values that nobody sets.
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
-use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
+use crate::entry::{PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
 use crate::feed::{Origin, SortBy};
 use crate::props::Place;
 use crate::read::Seen;
@@ -25,6 +25,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     read_feed::check(rd, src, skin, seen);
     crate::ask::check(rd, src, skin, &seen.ask);
     read_tiles::check(rd, skin, &seen.windows);
+    crate::check_apps::check(rd, src, skin, seen);
     states(rd, skin, seen);
     values(rd, src, skin, seen);
     actions(rd, skin, seen);
@@ -130,7 +131,7 @@ pub fn parts_of(skin: &Skin, panel: usize) -> BTreeSet<usize> {
 }
 
 /// These parts and everything in them.
-fn all_in(skin: &Skin, mut todo: Vec<usize>) -> BTreeSet<usize> {
+pub(crate) fn all_in(skin: &Skin, mut todo: Vec<usize>) -> BTreeSet<usize> {
     let mut been = BTreeSet::new();
     while let Some(i) = todo.pop() {
         if been.insert(i) {
@@ -153,8 +154,9 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     }
     opens_folders(rd, skin, seen);
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate().filter(|p| p.1.0.alt_tab) {
-        let recent = Source::Apps { here: false, recent: true };
-        let lists = |i: usize| matches!(&skin.parts[i].kind, Kind::List { of, .. } if *of == recent);
+        let lists = |i: usize| {
+            matches!(&skin.parts[i].kind, Kind::List { of: Source::Apps { recent: true, .. }, .. })
+        };
         if skin.panels[..i].iter().any(|p| p.alt_tab) {
             rd.report(*at, format!("only one panel can have Alt+Tab, so [panel.{}] cannot", p.name));
         } else if !parts_of(skin, i).into_iter().any(lists) {
@@ -300,7 +302,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
     fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     if windows(skin) || fields.is_empty() {
-        fields.extend(APP_FIELDS);
+        fields.extend(crate::entry::APP_FIELDS);
     }
     // How many files a menu is about. No entry of a list has it.
     if skin.panels.iter().any(|p| p.about) {
@@ -361,7 +363,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
 }
 
 /// Whether there is a list of the open windows.
-fn windows(skin: &Skin) -> bool {
+pub(crate) fn windows(skin: &Skin) -> bool {
     skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps { .. }, .. }))
 }
 
@@ -398,8 +400,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::Control(o) if !skin.asks.cover(*o) => controls(rd, skin, *at, o.control()),
             Action::StartItem | Action::PinItem => {
                 let word = if *a == Action::PinItem { "pin" } else { "start" };
-                if !programs {
-                    rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\""));
+                if !programs && !(windows && *a == Action::PinItem) {
+                    let or = if *a == Action::PinItem { " or \"apps\"" } else { "" };
+                    rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\"{or}"));
                 } else if !skin.asks.launch {
                     let how = "needs permission: add launch = true under [permissions]";
                     rd.report(*at, format!("\"{word} item\" {how}"));
@@ -475,16 +478,6 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
         {
             let how = "Only a field with \"item.name\" does, in a panel with of = \"item\", for the new name of a file";
             rd.report(seen.parts[i], format!("\"item.{n}\" changes nothing here. {how}"));
-        }
-    }
-    let entries = skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::List { of: Source::Apps { .. }, each, .. } => Some(*each),
-        _ => None,
-    });
-    let shown = all_in(skin, entries.collect());
-    for (i, at) in seen.parts.iter().enumerate() {
-        if skin.parts[i].kind == Kind::Window && !shown.contains(&i) {
-            rd.report(*at, "type = \"window\" only works in a list of \"apps\"");
         }
     }
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {

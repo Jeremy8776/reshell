@@ -61,6 +61,8 @@ pub struct Panel {
     pub explorer: Option<String>,
     /// It is about the entry of a list that opened it. See `about.rs`.
     pub about: bool,
+    /// It shows itself while the mouse rests on the button of a window. See `peek.rs`.
+    pub peek: bool,
     /// Takes the keyboard when the person opens it.
     pub keys: bool,
     /// Opened and closed by the shortcut that the person has chosen, if any.
@@ -158,6 +160,8 @@ pub enum Source {
     Apps {
         here: bool,
         recent: bool,
+        /// What the person has pinned first, open or not. See `pins.rs`.
+        pinned: bool,
     },
     Programs(Which),
     /// The icons of programs beside the clock.
@@ -183,10 +187,11 @@ pub enum Which {
 
 impl Source {
     /// As written after `of`, apart from the lists of the skin's own.
-    pub const NAMED: [(&str, Source); 9] = [
-        ("apps", Source::Apps { here: false, recent: false }),
-        ("apps.here", Source::Apps { here: true, recent: false }),
-        ("apps.recent", Source::Apps { here: false, recent: true }),
+    pub const NAMED: [(&str, Source); 10] = [
+        ("apps", Source::Apps { here: false, recent: false, pinned: false }),
+        ("apps.here", Source::Apps { here: true, recent: false, pinned: false }),
+        ("apps.recent", Source::Apps { here: false, recent: true, pinned: false }),
+        ("apps.pinned", Source::Apps { here: false, recent: false, pinned: true }),
         ("programs", Source::Programs(Which::All)),
         ("programs.names", Source::Programs(Which::Names)),
         ("programs.pinned", Source::Programs(Which::Pinned)),
@@ -307,7 +312,7 @@ pub enum Action {
     StartItem,
     /// Click the icon of the list entry, as if it were the one beside the clock.
     PressItem(Press),
-    /// Pin it, or take it off again.
+    /// Pin it, or take it off again. A window: its program, to the bar.
     PinItem,
     /// The brightness is the one of the screen of the list entry, or of all screens again.
     PickItem,
@@ -410,11 +415,15 @@ impl Skin {
                     n.tray |= matches!(of, Source::Tray);
                     n.screens |= matches!(of, Source::Screens);
                     n.apps |= matches!(of, Source::Apps { .. });
+                    n.programs |= matches!(of, Source::Apps { pinned: true, .. });
                 }
             }
         }
         // Screens are only asked for it when a list of them shows it.
         n.brightness |= n.screens && names.iter().any(|v| matches!(v, Name::Item(f) if f == "brightness"));
+        // Whose they are is known from the list of programs.
+        n.notices = n.apps && names.iter().any(|v| matches!(v, Name::Item(f) if f == "notices"));
+        n.programs |= n.notices;
         names.into_iter().for_each(|v| n.add(v.needs()));
         n
     }

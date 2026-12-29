@@ -72,6 +72,7 @@ impl App {
                     break;
                 }
                 self.desk.measured &= round == 0;
+                self.follow_peeks();
                 self.build()?;
                 self.hover_again();
                 self.follow_triggers();
@@ -135,6 +136,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
         };
         let fonts = Fonts(&self.gfx);
         let mut done: BTreeMap<isize, Vec<Scene>> = BTreeMap::new();
@@ -208,6 +211,20 @@ impl App {
         }
         (self.desk.starting, self.desk.repaint) = (false, false);
         Ok(())
+    }
+
+    /// Panels that show themselves while the mouse rests on a window's button.
+    fn follow_peeks(&mut self) {
+        let views = &self.desk.views;
+        let window = |key: &str| {
+            let v = views.iter().find(|v| within(key, &v.key))?;
+            v.scene.as_ref()?.body.find(key)?.app
+        };
+        let there =
+            |id: u64| self.buttons.iter().any(|b| b.id == id) || self.bar.pins.iter().any(|p| p.id == id);
+        if self.desk.session.follow_peeks(self.desk.live.skin(), &window, &there, Instant::now()) {
+            self.effects_now();
+        }
     }
 
     /// What was under the mouse may be somewhere else now, or gone.

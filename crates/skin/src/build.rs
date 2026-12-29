@@ -99,7 +99,7 @@ impl Stage<'_> {
         frame.share(&mut layout, &mut kids, open_size);
 
         let place = root.open.place.clone().unwrap_or(Place::Spot(0.5, 0.5));
-        let anchor = self.anchor(&place, others);
+        let anchor = self.anchor(&place, others, self.session.windows.get(&def.name).map(|a| &a.from[..]));
         let mouse = self.session.home.get(&def.name).map_or(self.session.mouse, |h| h.1);
         let spot = |place: &Place, size: (f32, f32)| {
             // A bar that was dragged is at the edge it was dragged to, whatever state it is in.
@@ -192,7 +192,7 @@ impl Stage<'_> {
         let body = Node {
             key: root.key.clone(),
             part: None,
-            app: None,
+            app: self.session.windows.get(&def.name).map(|a| a.id),
             rect: rect(body_at.0, body_at.1, body_size.0, body_size.1),
             border_width: join.face.map_or(root.now.border_width.unwrap_or(1.0), |f| f.border_width),
             zoom: 1.0,
@@ -234,7 +234,8 @@ impl Stage<'_> {
         root.now.label.as_ref().map(|l| l.show(&root.scope)).filter(|l| !l.is_empty())
     }
 
-    fn anchor(&self, place: &Place, others: &[Scene]) -> Option<Anchor> {
+    /// `from` is the button that the panel was opened from. Of a part that is there many times it stands beside that one.
+    fn anchor(&self, place: &Place, others: &[Scene], from: Option<&str>) -> Option<Anchor> {
         let Place::Beside { panel, part } = place else { return None };
         let s = others.iter().find(|s| s.panel == *panel)?;
         let moved = |r: smooth_shapes::Rect| match self.skin.panels[*panel].base.place {
@@ -243,10 +244,13 @@ impl Stage<'_> {
         };
         let mut at = s.body.rect;
         if let Some(name) = part {
-            let mut found = None;
+            let (mut found, mut exact) = (None, false);
             s.body.walk(&mut |n| {
-                if found.is_none() && n.part.is_some_and(|p| self.skin.parts[p].name == *name) {
-                    found = Some(n.touch);
+                let this = from.is_some_and(|f| within(f, &n.key));
+                if (found.is_none() || this && !exact)
+                    && n.part.is_some_and(|p| self.skin.parts[p].name == *name)
+                {
+                    (found, exact) = (Some(n.touch), this);
                 }
             });
             at = found.unwrap_or(at);
