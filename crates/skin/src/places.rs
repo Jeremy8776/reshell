@@ -6,7 +6,7 @@
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
 use crate::entry::FileMark;
-use crate::feed::{Answer, Fed, FileSort, Origin, SortBy};
+use crate::feed::{Answer, Fed, FileSort, Origin, SortBy, Whether};
 use crate::go::{AllSteps, keep, steps_name, way_name};
 use crate::session::{Effect, FileUse, Session, Who};
 use crate::skin::{Skin, Source};
@@ -151,6 +151,15 @@ impl Session {
                 self.my.get(n).map_or_else(Default::default, |t| FileSort::parse(&t.show()))
             }
             _ => Default::default(),
+        }
+    }
+
+    /// Whether a folder is shown with what Windows hides.
+    pub fn shows_hidden(&self, from: &Origin) -> bool {
+        match from {
+            Origin::Folder { hidden: Whether::Is(b), .. } => *b,
+            Origin::Folder { hidden: Whether::Own(n), .. } => self.my.get(n).is_some_and(Val::holds),
+            _ => false,
         }
     }
 

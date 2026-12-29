@@ -1,5 +1,6 @@
 //! Sizes and places inside a panel. First every part says how large it wants to be (`measure`), then each
 //! holder shares out what there is (`arrange`).
+use crate::long::Rows;
 use crate::props::{AS_FIT, Align, Num, Size};
 use crate::scene::Measure;
 use crate::skin::{Flow, Kind, Shape};
@@ -85,7 +86,10 @@ impl<'a> Layout<'_, 'a> {
         let room = inner((w.unwrap_or(room.0), h.unwrap_or(room.1)), pad);
         if scrolls(n) {
             // As high as what is in it, until there is no more room.
-            let c = self.kids(n, (room.0, ENDLESS));
+            let c = match n.long.is_some() {
+                true => self.long_size(n, room.0),
+                false => self.kids(n, (room.0, ENDLESS)),
+            };
             n.tall = c.1;
             let high = (c.1.min(room.1) + pad[0] + pad[2]).min(n.props.most_height.unwrap_or(ENDLESS));
             n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(high));
@@ -104,8 +108,8 @@ impl<'a> Layout<'_, 'a> {
                 (LEAST_FILL, self.m.line("Ag", l.size, l.weight).1.ceil())
             }
             Kind::Slider(_) => (LEAST_FILL, 8.0),
-            Kind::Icon { window: true } => (24.0, 24.0),
-            Kind::Icon { window: false } => (16.0, 16.0),
+            Kind::Icon { window: true, .. } => (24.0, 24.0),
+            Kind::Icon { window: false, .. } => (16.0, 16.0),
             Kind::Image { .. } => (64.0, 64.0),
             Kind::Window => (240.0, 150.0),
             Kind::Preview => (480.0, 360.0),
@@ -329,6 +333,35 @@ impl<'a> Layout<'_, 'a> {
         }
     }
 
+    /// The size of all entries of a long list, by the one that is there to be measured.
+    fn long_size(&mut self, n: &mut Inst<'a>, wide: f32) -> Pair {
+        let (flow, gap, columns) = (n.flow, n.props.gap.unwrap_or(6.0), n.props.columns);
+        let Some(one) = n.kids.first_mut() else { return (0.0, 0.0) };
+        let one = self.outer(one, (wide, ENDLESS), flow);
+        let rows = Rows::new(n.long.as_ref().map_or(0, |l| l.count), columns, flow, one, gap, wide);
+        n.rows = Some(rows);
+        let across = if flow == Flow::Grid { rows.across.min(rows.count).max(1) } else { 1 };
+        (across as f32 * (one.0 + gap) - gap, rows.high())
+    }
+
+    /// Make those of its entries that are near what is seen, which is `high`, and give them their places.
+    fn long_kids(&mut self, n: &mut Inst<'a>, wide: f32, at: Pair, high: f32) {
+        let (flow, gap) = (n.flow, n.props.gap.unwrap_or(6.0));
+        let (Some(long), Some(rows)) = (n.long.clone(), n.rows) else { return };
+        let Some(one) = n.kids.first().map(|k| (k.size.0 * k.zoom, k.size.1 * k.zoom)) else { return };
+        let rows = Rows::new(rows.count, n.props.columns, flow, one, gap, wide);
+        let near = rows.near(n.scroll.0, high);
+        let made = long.made(near, &n.key, self.builder.session);
+        self.builder.some(n, &long, &made);
+        let rows = Rows { first: rows.first.offset(at.0, at.1), ..rows };
+        for (k, i) in n.kids.iter_mut().zip(made) {
+            self.outer(k, (rows.first.w, ENDLESS), flow);
+            let r = rows.spot(i);
+            self.put(k, (r.w, r.h), (r.x, r.y));
+        }
+        n.rows = Some(rows);
+    }
+
     /// Give a part its final size and its children their places.
     pub fn arrange(&mut self, n: &mut Inst<'a>, size: Pair) {
         n.size = size;
@@ -341,6 +374,9 @@ impl<'a> Layout<'_, 'a> {
             n.scroll = (gone.clamp(0.0, most), most);
             room.1 += most;
             at.1 -= n.scroll.0;
+            if n.long.is_some() {
+                return self.long_kids(n, room.0, at, size.1);
+            }
         }
         self.share(&mut n.kids, n.flow, gap, n.props.columns, room, at);
     }
@@ -418,7 +454,7 @@ impl<'a> Layout<'_, 'a> {
 }
 
 /// How many columns there is place for, also when there are fewer entries. `fit`: the room, the widest entry and the gap.
-fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) -> usize {
+pub(crate) fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) -> usize {
     let (room, one, gap) = fit;
     match columns {
         Some(AS_FIT) => (((room + gap + 0.01) / (one + gap).max(1.0)) as usize).max(1),

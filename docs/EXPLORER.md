@@ -79,10 +79,10 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Maximise and restore | Built: a button, F11, or a double click at the top | 3 |
 | Properties, Copy as path, Create shortcut | Built. The properties are Windows' own window, in a process of its own | 3 |
 | Refresh (F5) | Not needed, a list follows its folder by itself | 3 |
-| Thumbnails | Missing | 4 |
-| Icons in four sizes, List, Details, Tiles, Content | Two of them | 4 |
-| Hidden files, file endings | Hidden ones are never shown, endings always | 4 |
-| Lists over 500 entries on the screen, over 2,000 read | Missing | 4 |
+| Thumbnails | Built, for files. A folder has its icon, without a look inside | 4 |
+| Icons in four sizes, List, Details, Tiles, Content | Built, seven of them. "Small icons" is the same as List here | 4 |
+| Hidden files, file endings | Built, two switches in the menu "View". The files of Windows itself stay hidden | 4 |
+| Long lists | Built, up to 20,000 entries in a folder. More are counted and not shown | 4 |
 | Tabs, and more than one window | Missing | 5 |
 | Search in all folders inside | Missing, only in this folder | 6 |
 | Filters on a column, grouping | Missing | 6 |
@@ -105,7 +105,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 1. **The window** (built): `window`, `"Computer"`, going to folders and back, choosing with a click, sorting, and the skin `explorer` with places, disks, an address bar, tiles and details.
 2. **In place of Explorer** (built): the switch in the control panel.
 3. **By hand and by key** (built): shortcuts, maximise, properties, the path, a shortcut to a file.
-4. **Looking**: thumbnails, views, hidden files, long lists.
+4. **Looking** (built): thumbnails, views, hidden files, long lists.
 5. **Tabs and windows.**
 6. **Finding**: in all folders inside, filters, groups, panes.
 7. **Places**: a tree, pins, recent files, new files.
@@ -129,6 +129,12 @@ By hand and by key, in the same way, with keys that only the copy got:
 - F2, Delete, Ctrl+Z, Ctrl+Shift+N. A new folder asks for its name beside it and stays chosen, and after Delete the arrows go on beside the place. In a text field Delete takes no file.
 - Alt+Enter: the properties of Windows come up, and their process ends with them. A shortcut to a file, and Undo. F11 and its button, and back to the same size. Tiles and details. Ctrl+W.
 - Over a game that filled the screen: the menu of the window did not show at first, which is mended.
+
+Looking, in the same way:
+
+- All seven views, by the menu and by key, and the last one is there again after a restart. Pictures that lie, that stand, and one that is broken: it keeps its icon.
+- A folder with 6,000 files: End was there after 0.15 s, letters go to a name, all of them chosen, finding one. Reshell took 25 MB before and up to 97 MB after.
+- Hidden files on and off, names without endings. The processes that make the pictures end by themselves.
 
 Not tried of that: Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
 

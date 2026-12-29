@@ -186,8 +186,11 @@ fn look_into(number: u64, p: &Path, size: (i32, i32), c: &Common) {
     c.host.store(0, SeqCst);
 }
 
-/// The one that Explorer shows for it. `None`: Windows has none.
-fn picture(p: &Path, size: (i32, i32)) -> Option<Image> {
+/// The one that Explorer shows for it. `None`: Windows has none, or the file may not be looked into.
+pub fn picture(p: &Path, size: (i32, i32)) -> Option<Image> {
+    if may(p) == May::Nothing {
+        return None;
+    }
     let item: IShellItemImageFactory =
         unsafe { SHCreateItemFromParsingName(&HSTRING::from(p), None) }.ok()?;
     let size = SIZE { cx: size.0.clamp(1, LARGEST), cy: size.1.clamp(1, LARGEST) };

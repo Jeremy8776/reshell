@@ -102,7 +102,12 @@ fn a_folder_is_read_as_it_is_written() {
     let only = vec!["png".to_string(), "txt".to_string()];
     assert_eq!(
         s.feeds[0].from,
-        Origin::Folder { folder: "Desktop".into(), sort: SortBy::Is(FileSort::Changed), only }
+        Origin::Folder {
+            folder: "Desktop".into(),
+            sort: SortBy::Is(FileSort::Changed),
+            only,
+            hidden: Whether::Is(false)
+        }
     );
     let line = &s.asks.lines()[0];
     assert!(

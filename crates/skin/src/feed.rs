@@ -17,7 +17,7 @@ pub const MOST_FEEDS: usize = 20;
 pub const MOST_ENTRIES: usize = 500;
 
 /// The same for a folder, where people have more.
-pub const MOST_FILES: usize = 2000;
+pub const MOST_FILES: usize = 20_000;
 
 /// The names that `data` has in scripts by itself, so no source can have one of them.
 pub const SCRIPT_DATA: [&str; 29] = [
@@ -57,7 +57,8 @@ pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
 const FOLDER_VALUES: [&str; 6] = ["here", "depth", "count", "more", STEPS[0], STEPS[1]];
-const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
+/// `short`: the name without its ending. `online`: what is in it is not on this computer.
+const FILE_FIELDS: [&str; 8] = ["name", "short", "kind", "ending", "size", "changed", "hidden", "online"];
 /// What the folder "Computer" says as well: the whole path of the one that is shown.
 const COMPUTER_VALUES: [&str; 1] = ["path"];
 /// And of its disks: the bytes that are free, and how full it is, from 0 to 1.
@@ -71,7 +72,8 @@ const QUESTION_FIELDS: [&str; 10] =
     ["app", "title", "text", "time", "buttons", "button_1", "button_2", "button_3", "button_4", "button_5"];
 /// `idle`: too little is typed. `whole`: nothing was left out.
 const SEARCH_VALUES: [&str; 4] = ["count", "busy", "whole", "idle"];
-const SEARCH_FIELDS: [&str; 6] = ["name", "kind", "ending", "size", "changed", "folder"];
+const SEARCH_FIELDS: [&str; 9] =
+    ["name", "short", "kind", "ending", "size", "changed", "hidden", "online", "folder"];
 const CLIP_VALUES: [&str; 1] = ["count"];
 const CLIP_FIELDS: [&str; 2] = ["text", "time"];
 /// `more`: how many are left out. `today`: the day it is, as entries have it. `removed`: there is one that can be put back.
@@ -109,6 +111,8 @@ pub enum Origin {
         sort: SortBy,
         /// Files with these endings only, in small letters. Empty: all.
         only: Vec<String>,
+        /// Also those that Windows hides.
+        hidden: Whether,
     },
     /// The notifications of Windows.
     Notices,
@@ -141,6 +145,13 @@ pub struct Items {
     pub ahead: u16,
     /// Also those on no day.
     pub undated: bool,
+}
+
+/// Yes or no, or what this value of the skin in `my.` says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Whether {
+    Is(bool),
+    Own(String),
 }
 
 /// Who says the order of the files in a folder.
@@ -272,6 +283,7 @@ pub struct Answer {
     pub way: Vec<Record>,
     /// And what each entry of `list` stands for.
     pub files: Vec<FileMark>,
+    pub memo: crate::memo::Memo,
 }
 
 /// The answers for one skin, by the names of its sources. One that is missing is still waited for.

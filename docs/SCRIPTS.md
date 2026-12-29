@@ -54,7 +54,7 @@ end
 - One that is a list has its entries by number: `data.cores[1].name`. `for i, core in data.cores do` goes over them, and `#data.cores` counts them.
   Each entry has an `id`, so a copy of it in a list of your own glides.
 - A cover is only `true`, or `nil` when there is none.
-- Of a folder you get `data.desk.here`, `data.desk.count`, `data.desk.more` and the files, up to 2,000: `data.desk[1].name`. It is the folder that the panel of the script shows.
+- Of a folder you get `data.desk.here`, `data.desk.count`, `data.desk.more` and the first 2,000 files: `data.desk[1].name`. It is the folder that the panel of the script shows.
   A script sees names and never paths. It cannot open or change a file or go into another folder: only a click does that.
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
 - Of a search for files you get `data.hits.count`, `data.hits.busy`, `data.hits.whole`, `data.hits.idle` and the files: `data.hits[1].name` and `data.hits[1].folder`. A script cannot open one.

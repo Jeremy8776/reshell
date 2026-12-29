@@ -98,6 +98,8 @@ impl App {
         let d = &mut self.desk;
         d.session.adopt(d.live.skin());
         d.session.start_over();
+        self.recall_values();
+        let d = &mut self.desk;
         d.say_undoable();
         (d.hold, d.clock) = (Hold::default(), Clock::default());
         // The same text in another font is new content, which the scenes cannot tell.

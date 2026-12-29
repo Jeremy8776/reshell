@@ -123,7 +123,7 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
             None
         }
     });
-    let most = s.number("most", 1.0..=500.0).unwrap_or(200.0) as usize;
+    let most = s.number("most", 1.0..=crate::feed::MOST_FILES as f32).unwrap_or(200.0) as usize;
     let choose = choosing(s);
     let [drag, drop] = ["drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
     let flow = s.choice("direction", &FLOWS[..3]);
@@ -176,7 +176,11 @@ fn icon(s: &Section) -> Kind {
             "an icon needs of = \"item\" for a window or program, or a symbol such as \"E713\"",
         );
     }
-    Kind::Icon { window }
+    let thumbnail = s.flag("thumbnail").unwrap_or(false);
+    if thumbnail && !window {
+        s.rd.report(s.at, "thumbnail = true needs of = \"item\", in a list of files");
+    }
+    Kind::Icon { window, thumbnail }
 }
 
 fn name_of(s: &Section, key: &'static str) -> Option<Name> {

@@ -31,7 +31,14 @@ impl Drop for Place {
 
 fn look(root: &Path, inside: &[&str]) -> Look {
     let inside = inside.iter().map(|s| s.to_string()).collect();
-    Look { root: root.to_str().unwrap().into(), inside, sort: Sort::Name, turned: false, only: vec![] }
+    Look {
+        root: root.to_str().unwrap().into(),
+        inside,
+        sort: Sort::Name,
+        turned: false,
+        only: vec![],
+        hidden: false,
+    }
 }
 
 struct Watcher(Folders, Receiver<(Look, Answer<Listing>)>);
@@ -270,10 +277,48 @@ fn files_that_are_only_online_stay_there() {
 fn the_folders_of_windows() {
     // A computer may not have them all, but never may it be somewhere else.
     for f in ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"] {
-        let l = Look { root: f.into(), inside: vec![], sort: Sort::Changed, turned: false, only: vec![] };
+        let l = Look {
+            root: f.into(),
+            inside: vec![],
+            sort: Sort::Changed,
+            turned: false,
+            only: vec![],
+            hidden: false,
+        };
         let got = once(&l);
         assert!(got.is_ok_and(|l| l.items.len() <= MOST_FILES), "{f}");
     }
     assert!(once(&look(Path::new("Secrets"), &[])).is_err());
     assert!(once(&look(Path::new(r"\\localhost\C$"), &[])).is_err(), "only this computer");
+}
+
+#[test]
+fn what_windows_hides_is_shown_when_somebody_wants_it() {
+    let p = Place::new("hides");
+    for f in ["a.txt", "hidden.txt", "both.txt", "system.txt"] {
+        write(p.join(f), "x").unwrap();
+    }
+    create_dir(p.join("folder")).unwrap();
+    let mark = |file: &str, marks: &[&str]| {
+        let done = std::process::Command::new("attrib")
+            .args(marks)
+            .arg(p.join(file))
+            .creation_flags(0x0800_0000)
+            .status();
+        assert!(done.unwrap().success());
+    };
+    mark("hidden.txt", &["+h"]);
+    mark("both.txt", &["+h", "+s"]);
+    mark("system.txt", &["+s"]);
+    mark("folder", &["+h"]);
+    let names = |hidden| {
+        let l = Look { hidden, ..look(&p.0, &[]) };
+        let all = Watcher::new(&[&l]).next().unwrap().items;
+        all.into_iter().map(|i| (i.file, i.hidden)).collect::<Vec<_>>()
+    };
+    let of = |all: &[(&str, bool)]| all.iter().map(|a| (a.0.to_string(), a.1)).collect::<Vec<_>>();
+    assert_eq!(names(false), of(&[("a.txt", false), ("system.txt", false)]));
+    let all = [("folder", true), ("a.txt", false), ("hidden.txt", true), ("system.txt", false)];
+    assert_eq!(names(true), of(&all), "those of Windows itself stay out");
+    mark("both.txt", &["-h", "-s"]);
 }

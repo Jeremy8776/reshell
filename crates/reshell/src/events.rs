@@ -154,6 +154,11 @@ pub enum Event {
         file: PathBuf,
         read: Files,
     },
+    /// For an icon that shows what is in a file, or the icon in large. By the number of the picture.
+    Thumbnail {
+        of: u64,
+        image: Option<Image>,
+    },
     /// Of a window or a program.
     Picture {
         of: u64,

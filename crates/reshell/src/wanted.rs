@@ -70,6 +70,7 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
             },
             turned: now.sort.1,
             only: only.clone(),
+            hidden: now.hidden,
         }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
             path: path.clone(),
@@ -137,6 +138,8 @@ pub struct Shows {
     pub span: Option<Span>,
     /// The order that a folder is in.
     pub sort: Order,
+    /// And whether it is shown with what Windows hides.
+    pub hidden: bool,
 }
 
 /// Everything that these skins show, each thing once and as often as the one that wants it most often.

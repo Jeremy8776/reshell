@@ -1,7 +1,7 @@
 //! What a script sees of the sources of its skin.
 mod common;
 use common::*;
-use reshell_script::mentions;
+use reshell_script::{MOST_GIVEN, mentions};
 use reshell_skin::*;
 use std::rc::Rc;
 
@@ -52,7 +52,7 @@ fn values_states_and_entries() {
     assert_eq!(d.my, want);
 }
 
-/// As many as a folder can have. A script gets them all with each call.
+/// Of a list as long as a folder can have, a script gets the first ones with each call.
 #[test]
 fn a_full_folder_fits() {
     let mut d = Desk::empty();
@@ -81,11 +81,11 @@ fn a_full_folder_fits() {
     )
     .unwrap_or_else(|p| panic!("{p}"));
     println!("{:?}", begin.elapsed());
-    let size = (0..MOST_FILES).sum::<usize>() as f64;
+    let size = (0..MOST_GIVEN).sum::<usize>() as f64;
     let want = [
         ("here", text("Desktop")),
         ("more", Val::Num(5.0)),
-        ("many", Val::Num(MOST_FILES as f64)),
+        ("many", Val::Num(MOST_GIVEN as f64)),
         ("size", Val::Num(size)),
     ];
     assert_eq!(d.my, record(&want));

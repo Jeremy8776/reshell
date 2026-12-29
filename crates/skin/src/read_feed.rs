@@ -76,12 +76,13 @@ fn one(s: &Section) -> Option<Origin> {
         From::Folder => {
             let sort = order(s);
             let only = endings(s);
+            let hidden = whether(s, "hidden");
             if !s.has("folder") {
                 s.rd.report(s.at, "a folder needs its name, such as folder = \"Desktop\"");
             }
             let (folder, at) = s.text("folder")?;
             known_folder(folder).unwrap_or_else(|e| s.rd.report(at, e));
-            Origin::Folder { folder: folder.into(), sort, only }
+            Origin::Folder { folder: folder.into(), sort, only, hidden }
         }
         From::Search => {
             if !s.has("folders") {
@@ -126,6 +127,15 @@ fn order(s: &Section) -> SortBy {
     match own {
         Some(Ok(Name::My(n))) => SortBy::Own(n),
         _ => SortBy::Is(s.choice("sort", &FileSort::ALL).unwrap_or_default()),
+    }
+}
+
+/// `true`, `false`, or a value of the skin that says so.
+fn whether(s: &Section, key: &'static str) -> Whether {
+    let own = s.get(key).and_then(|v| v.get_ref().as_str()).map(Name::parse);
+    match own {
+        Some(Ok(Name::My(n))) => Whether::Own(n),
+        _ => Whether::Is(s.flag(key).unwrap_or(false)),
     }
 }
 

@@ -3,7 +3,7 @@
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::entry::{PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
-use crate::feed::{Origin, SortBy};
+use crate::feed::{Origin, SortBy, Whether};
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
@@ -342,6 +342,11 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         Origin::Items(i) => i.day.clone().map(Name::My),
         _ => None,
     });
+    let hides = skin.feeds.iter().filter_map(|f| match &f.from {
+        Origin::Folder { hidden: Whether::Own(own), .. } => Some(Name::My(own.clone())),
+        _ => None,
+    });
+    let sought = sought.chain(hides);
     for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches).chain(sought) {
         let (full, hint) = match &n {
             Name::My(n) if !scripts && !own.contains(n.as_str()) => {

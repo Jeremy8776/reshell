@@ -137,7 +137,7 @@ on.click = "open item"
   one that is shown, and `{data.desk.depth}` how many folders below the allowed one it is. Each panel has a place of its own, so two panels can show two folders.
 - **OneDrive files that are only online stay there** until somebody opens one. Names and sizes come from the listing alone. Such files get the icon of their kind,
   and no preview is made.
-- At most 2,000 entries are kept. `{data.desk.more}` says how many are left out.
+- At most 20,000 entries are kept. `{data.desk.more}` says how many are left out.
 
 Moving, renaming, deleting and dragging files is not in here. That is step 7 of the [brief](../BRIEF.md) and needs undo and questions of its own.
 

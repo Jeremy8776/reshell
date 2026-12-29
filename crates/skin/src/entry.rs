@@ -102,13 +102,15 @@ pub struct Thing<'a> {
     pub name: &'a str,
     /// The number of its picture, and which version of it. Files of one kind share a picture.
     pub icon: Option<(u64, u32)>,
+    /// Its picture may still be on its way: see `photos.rs`.
+    pub file: bool,
     pub minimised: bool,
     pub attention: bool,
 }
 
 impl<'a> Thing<'a> {
     fn plain(id: u64, name: &'a str, icon: Option<u32>) -> Thing<'a> {
-        Thing { id, name, icon: icon.map(|v| (id, v)), minimised: false, attention: false }
+        Thing { id, name, icon: icon.map(|v| (id, v)), file: false, minimised: false, attention: false }
     }
 }
 
@@ -132,6 +134,7 @@ impl<'a> Entry<'a> {
                 id: app.id,
                 name: &app.title,
                 icon: app.icon.map(|v| (app.id, v)),
+                file: false,
                 minimised: app.minimised,
                 attention: app.attention,
             }),
@@ -141,7 +144,7 @@ impl<'a> Entry<'a> {
             Entry::File(r, f) => {
                 let name = ["name", "app", "text"].iter().find_map(|n| r.get(*n));
                 let name = name.map_or("", |n| if let Val::Text(t) = n { t } else { "" });
-                Some(Thing { icon: f.icon, ..Thing::plain(f.id, name, None) })
+                Some(Thing { icon: f.icon, file: true, ..Thing::plain(f.id, name, None) })
             }
             Entry::Own(_) => None,
         }

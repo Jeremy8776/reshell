@@ -85,6 +85,7 @@ mod tests {
             size: Some(5),
             changed: "2026-12-28T12:30:05".into(),
             online: false,
+            hidden: false,
             dressed: false,
             stamp: Stamp::new(1, 2),
             disk: None,

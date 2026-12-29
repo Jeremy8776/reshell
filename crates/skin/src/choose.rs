@@ -5,12 +5,12 @@
 //! What is chosen is kept by the keys of the entries, so it stays with a file when the list is sorted anew.
 use crate::entry::FileMark;
 use crate::places::{belongs, panel_of};
-use crate::session::{entry_ids, part_of};
+use crate::session::part_of;
 use crate::skin::{Choosing, Kind, Source};
 use crate::{Session, Skin};
 
 /// More than this is a mistake of the hand, and would be a long wait for Windows.
-pub(crate) const MOST: usize = 2000;
+pub(crate) const MOST: usize = crate::feed::MOST_FILES;
 
 /// An entry of a list in which several can be chosen.
 pub(crate) struct Spot<'a> {
@@ -54,7 +54,9 @@ impl Session {
         let entry = s.entry.to_string();
         self.cursor = Some(entry.clone());
         if range {
-            let all = self.entries_of(&s);
+            // Only what is shown: nobody chooses a file that a search has left out.
+            let holder = s.list.rsplit_once('/').map_or("", |l| l.0);
+            let all: Vec<String> = self.shown_in(skin, holder).into_iter().map(|e| e.0).collect();
             let place = |k: &str| all.iter().position(|a| a == k);
             let Some(to) = place(&entry) else { return true };
             let from = self.last_chosen.as_deref().and_then(place).unwrap_or(to);
@@ -102,7 +104,7 @@ impl Session {
 
     /// The keys of all entries of this list.
     fn entries_of(&self, s: &Spot) -> Vec<String> {
-        let list = self.fed_of(panel_of(s.list)).get(s.feed).map_or(&[][..], |a| &a.list);
-        entry_ids(list).into_iter().map(|id| format!("{}:{id}", s.list)).collect()
+        let all = self.fed_of(panel_of(s.list)).get(s.feed).map_or(&[][..], |a| a.ids());
+        all.iter().map(|id| format!("{}:{id}", s.list)).collect()
     }
 }

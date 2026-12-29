@@ -210,6 +210,9 @@ impl Stage<'_> {
             touch: rect(body_at.0, body_at.1, body_size.0, body_size.1),
             says: Some((Role::Text, self.label(&root).unwrap_or_else(|| def.name.clone()))),
             scroll: None,
+            rows: None,
+            steady: false,
+            thumbnail: false,
             kids: out,
             look,
         };
@@ -260,7 +263,9 @@ impl Stage<'_> {
             });
             at = found.unwrap_or(at);
         }
-        Some(Anchor { panel: moved(s.body.rect), at: moved(at), edge: self.session.edge(self.skin, *panel) })
+        // A window is large, and its menus belong to their buttons, so there they may lie over it.
+        let whole = if self.skin.panels[*panel].window { at } else { s.body.rect };
+        Some(Anchor { panel: moved(whole), at: moved(at), edge: self.session.edge(self.skin, *panel) })
     }
 }
 

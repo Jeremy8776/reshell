@@ -8,7 +8,8 @@ use crate::app::App;
 use crate::events::Held;
 use crate::view::View;
 use reshell_skin::{
-    Action, Kind, Layer, Name, Node, Record, Role, Scene, Switch, Trigger, Who, previews, space_at, within,
+    Action, Kind, Layer, Name, Node, Record, Rect, Role, Scene, Switch, Trigger, Who, previews, space_at,
+    within,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
@@ -315,7 +316,7 @@ impl App {
     /// What scrolls around it moves until it can be seen.
     pub fn bring_into_sight(&mut self, view: usize, key: &str) {
         let Some(s) = &self.desk.views[view].scene else { return };
-        let Some(touch) = s.body.find(key).map(|n| n.touch) else { return };
+        let Some(touch) = s.body.find(key).map(|n| n.touch).or_else(|| self.unmade(s, key)) else { return };
         let around = crate::hand::around(Some(key.into()));
         let holder = around.iter().skip(1).find_map(|k| {
             let h = s.body.find(k)?;
@@ -326,6 +327,14 @@ impl App {
             let below = (touch.bottom() + AIR - r.bottom()).max(0.0);
             self.desk.session.scrolls.insert(k, (gone - above + below).clamp(0.0, most));
         }
+    }
+
+    /// Where an entry of a long list is that is not among those on the screen.
+    fn unmade(&self, s: &Scene, key: &str) -> Option<Rect> {
+        let list = s.body.find(key.rsplit_once('/')?.0)?;
+        let all = self.desk.session.shown_in(self.desk.live.skin(), &list.key);
+        let rows = list.rows?;
+        all.iter().take(rows.count).position(|e| e.0 == key).map(|i| rows.spot(i))
     }
 
     /// The entries of the list that follows what is typed in this field, by their keys, with the place of
@@ -340,7 +349,14 @@ impl App {
                 Some(Kind::Field(_)) => fields += 1,
                 Some(Kind::List { find: Some(f), each, .. }) => {
                     let its = n.kids.iter().filter(|k| k.part == Some(*each));
-                    lists.push((f.as_str(), n.key.clone(), its.map(|k| k.key.clone()).collect::<Vec<_>>()));
+                    let all = match n.rows {
+                        Some(r) => {
+                            let all = self.desk.session.shown_in(self.desk.live.skin(), &n.key);
+                            all.into_iter().take(r.count).map(|e| e.0).collect()
+                        }
+                        None => its.map(|k| k.key.clone()).collect::<Vec<_>>(),
+                    };
+                    lists.push((f.as_str(), n.key.clone(), all));
                 }
                 _ => {}
             }

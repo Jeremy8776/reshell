@@ -64,6 +64,7 @@ mod programs;
 mod question;
 mod questions;
 mod readings;
+mod remembered;
 mod render;
 mod said;
 mod screen_facts;
@@ -84,6 +85,7 @@ mod strip;
 mod takeover;
 mod theme;
 mod theme_wall;
+mod thumbs;
 mod tiling;
 mod tray;
 mod tray_icons;
@@ -371,6 +373,7 @@ fn turn(app: &mut app::App, events: &Receiver<events::Event>) -> windows::core::
         // First, because somebody is waiting for that window.
         app.folders.end();
         app.save_edits(true);
+        app.keep_values();
         app.put_windows_back();
         app.end_wallpaper();
         return Ok(false);

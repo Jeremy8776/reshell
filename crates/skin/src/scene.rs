@@ -137,6 +137,12 @@ pub struct Node {
     pub says: Option<(Role, String)>,
     /// It scrolls: how far it has gone, and how far it can go. What is outside of it cannot be seen.
     pub scroll: Option<(f32, f32)>,
+    /// A list with more entries than are in `kids`, and where each of them is, on the screen.
+    pub rows: Option<crate::long::Rows>,
+    /// It is there because somebody scrolls. So it neither arrives nor leaves, it just is there or not.
+    pub steady: bool,
+    /// It would like a picture of what is in its file, as large as it is itself.
+    pub thumbnail: bool,
     pub kids: Vec<Node>,
 }
 

@@ -26,6 +26,7 @@ impl App {
         if self.files.news {
             self.hear(None);
         }
+        self.tell_photos();
         self.end_haul();
         let on_grid = self.grid.snaps;
         self.desks_mut().filter(|d| !d.own).for_each(|d| d.session.on_grid = on_grid);
@@ -59,6 +60,7 @@ impl App {
             Ok(())
         })?;
         self.follow_folders()?;
+        self.follow_values();
         let risen = risen || self.risen;
         self.refresh_leave(news, risen)?;
         // With an answer there is more to read.

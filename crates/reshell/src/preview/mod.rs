@@ -12,7 +12,7 @@ mod trust;
 use crate::app::App;
 use crate::draw::{Lies, Spot};
 use reshell_skin::Origin;
-pub use show::Got;
+pub use show::{Got, picture as picture_of};
 use show::{Show, Way};
 use smooth_compose::Bitmap;
 use smooth_shapes::Rect;

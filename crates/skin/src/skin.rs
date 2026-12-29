@@ -34,6 +34,8 @@ pub struct Skin {
     pub windows: Vec<Arrangement>,
     /// The values the skin starts with.
     pub my: Record,
+    /// Those of them that are there again after a restart.
+    pub remember: Vec<String>,
     /// What it needs the permission of the person for.
     pub asks: Asks,
     /// The folders among those in which it changes files when the person says so. Each needs a permission of its own.
@@ -129,6 +131,8 @@ pub enum Kind {
     /// The icon of the window of a list entry, or a symbol from Windows' icon font.
     Icon {
         window: bool,
+        /// For a file, what is in it if there is a picture of that.
+        thumbnail: bool,
     },
     /// A file beside the skin, or what this value has. The file stands in while the value has no picture.
     Image {

@@ -102,6 +102,7 @@ text_size = 30
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
 | `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins that come with Reshell into folders by it, and marks demos wherever they are. | none |
 | `font` | Name of an installed font. Empty for the Windows font. | "" |
+| `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 
 | Section | Holds |
 |---|---|
@@ -439,6 +440,13 @@ on.right_click = "press item"
 Write `of = "item"` for the icon of the window, program, tray icon or file in a list. Or give `symbol` a character of the Windows icon font by its
 code, such as "E713". `size` sets width and height together, `color` the colour of a symbol. Default size: 24, a
 symbol 16.
+
+`thumbnail = true` beside `of = "item"` shows what is in a file instead: a picture, a film, a PDF, whatever Windows has a picture of. It is for lists of files. Until
+the picture is there, and for files that have none, it is the icon.
+
+- Reshell makes one only for what can be seen, in a small process of its own. A file that breaks it takes nothing else with it.
+- Files that are only online are not fetched for it.
+- The skin cannot see the picture, only show it.
 
 ### Picture: `"image"`
 
@@ -982,10 +990,14 @@ text = "{item.name}"
 | `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
 | `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
+| `hidden` | true shows what Windows hides as well. Or a value of your own, such as "my.hidden", that says so. | false |
 
 | An entry has | |
 |---|---|
 | `item.name` | Its name. A shortcut has no ending, as in Explorer |
+| `item.short` | The same without its ending, as Windows shows it to those who want none |
+| `item.hidden` | Whether Windows hides it. Good for `when."item.hidden" = { opacity = 0.5 }` |
+| `item.online` | Whether what is in it is not on this computer |
 | `item.kind` | "folder", "file" or "link". A link is a shortcut, or a folder that really is somewhere else |
 | `item.ending` | Such as "png", in small letters |
 | `item.size` | Bytes. Show it as `{item.size:size}`. A folder has none |
@@ -993,15 +1005,15 @@ text = "{item.name}"
 | `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
 - **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
-- A skin sees names and never paths, but for ["Computer"](#the-whole-computer). Files that are hidden are left out.
+- A skin sees names and never paths, but for ["Computer"](#the-whole-computer). Files that are hidden are left out, unless `hidden` says otherwise. The files of Windows itself, which are "hidden" and "system", never show.
 - `{data.desk.here}` is the name of the folder that is shown. Each panel has a place of its own, so two panels can show two folders. A panel
   that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
 - `{data.desk.depth}` is how many folders below that one it is, so 0 for the first. It is good for a button that goes back:
   `opacity = 0` and `when."data.desk.depth > 0" = { opacity = 1 }`.
 - `{data.desk.count}` is how many entries there are.
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
-- At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
-- **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
+- At most 20,000 entries are kept, the first ones by `sort`. Of a long list only what is near the part that can be seen is made, so `most = 20000` is fine. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
+- **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. For a picture of what is in a file see [`thumbnail`](#icon-icon).
 - When a folder inside goes away, the panel shows the one around it. When the first one does, the names from before stay and the source has `failed`.
 - Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.

@@ -198,6 +198,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let clipboard = asks.flag("clipboard").unwrap_or(false);
     let search = read_feed::folders(&asks, "search");
     asks.finish();
+    let remember = crate::remember::read(&top, &my, clipboard || wants.notifications);
     let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens, &springs).into_iter().unzip();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));
@@ -236,6 +237,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         parts: parts.into_iter().filter_map(|(n, s)| read_part(n, s, &names, &mut seen)).collect(),
         windows,
         my,
+        remember,
         asks: wants,
         change,
         clipboard,

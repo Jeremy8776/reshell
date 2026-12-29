@@ -163,6 +163,7 @@ impl App {
         if self.desk.feeding.iter().any(|f| !f.places.is_empty()) {
             self.ask_file_icons();
         }
+        self.ask_thumbnails();
         if n.tray && !was.tray {
             self.learn_tray();
         }

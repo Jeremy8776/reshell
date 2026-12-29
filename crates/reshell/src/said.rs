@@ -122,7 +122,7 @@ impl Said {
     pub fn dress(&mut self, values: Record, list: Vec<Record>) {
         (self.values, self.list, self.ready) = (values, list, None);
     }
-    /// The files in a folder have other pictures now.
+    /// The entries have other pictures now.
     pub fn undress(&mut self) {
         self.ready = None;
     }

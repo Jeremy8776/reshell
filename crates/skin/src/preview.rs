@@ -9,7 +9,7 @@ use crate::places::panel_of;
 use crate::read::Seen;
 use crate::reader::Reader;
 use crate::scene::{Scene, answers};
-use crate::session::{Session, entry_ids};
+use crate::session::Session;
 use crate::skin::{Kind, Layer, On, Skin, Trigger};
 use crate::value::Val;
 
@@ -91,7 +91,7 @@ impl Session {
         let now = order.iter().position(|i| *i == at)?;
         let to = *order.get(if back { now.checked_sub(1)? } else { now + 1 })?;
         let (mut entry, file) = (all.list.get(to)?.clone(), all.files.get(to)?.clone());
-        let ids = entry_ids(&all.list);
+        let ids = all.ids();
         entry.insert("chosen".into(), Val::Num(1.0));
         let from = a.panel.clone();
         let a = self.about.get_mut(panel)?;

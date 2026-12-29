@@ -145,10 +145,13 @@ pub fn record(i: &Item, c: &Card) -> Record {
     let mut r = Record::from([
         ("id".into(), Val::Text(c.id.to_string())),
         ("name".into(), text(i.name())),
+        ("short".into(), text(i.short())),
         ("kind".into(), text(kind)),
         ("ending".into(), text(&i.ending)),
         ("size".into(), i.size.map_or(Val::Nothing, |n| Val::Num(n as f64))),
         ("changed".into(), text(&i.changed)),
+        ("hidden".into(), Val::Flag(i.hidden)),
+        ("online".into(), Val::Flag(i.online)),
     ]);
     if let (Some(d), Some(all)) = (&i.disk, i.size.filter(|n| *n > 0)) {
         r.insert("free".into(), Val::Num(d.free as f64));
@@ -335,6 +338,12 @@ impl App {
         let Some(i) = image.filter(|_| self.files.asked.contains(&id)) else { return };
         self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
         self.files.news = true;
+        self.count_file_icons();
+    }
+
+    fn count_file_icons(&mut self) {
+        let there = self.files.asked.iter().filter(|id| self.pictures.contains_key(id));
+        self.thumbs.icons(there.copied().collect());
     }
 
     /// Let go of the pictures of files that are no longer known.
@@ -342,7 +351,9 @@ impl App {
         let mut known: HashSet<u64> = self.hub.sources.cards().map(|c| c.picture).collect();
         known.extend(self.desks().flat_map(|d| &d.session.sights));
         self.files.asked.retain(|id| known.contains(id));
-        self.pictures.retain(|id, _| !is_file(*id) || known.contains(id));
+        let thumbs = &self.thumbs;
+        self.pictures.retain(|id, _| !is_file(*id) || known.contains(id) || thumbs.holds(*id));
+        self.count_file_icons();
     }
 }
 
@@ -363,6 +374,7 @@ mod tests {
             size: (kind != Kind::Folder).then_some(5),
             changed: "2026-12-27T12:30:05".into(),
             online: false,
+            hidden: false,
             dressed: false,
             stamp: Stamp::new(1, 2),
             disk: None,
@@ -370,7 +382,14 @@ mod tests {
     }
     fn look(inside: &[&str]) -> Look {
         let inside = inside.iter().map(|s| s.to_string()).collect();
-        Look { root: r"D:\My Photos".into(), inside, sort: Sort::Name, turned: false, only: vec![] }
+        Look {
+            root: r"D:\My Photos".into(),
+            inside,
+            sort: Sort::Name,
+            turned: false,
+            only: vec![],
+            hidden: false,
+        }
     }
 
     #[test]

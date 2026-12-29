@@ -11,6 +11,7 @@ format = 2
 name = "Explorer"
 about = "A file window that you can change completely. Double-click opens, right click has more, and the edges change its size."
 kind = "window"
+remember = ["view", "sort", "hidden", "endings"]    # there again after a restart
 
 # Reshell asks you once. This is more than for one folder: the skin sees the names of all your files and folders and where they
 # are. It never sees what is in a file, and has no way to send anything anywhere.
@@ -23,11 +24,16 @@ change = ["Computer"]
 sort = "name"                               # "kind", "changed" or "size", and "-name" for the other way round
 path = ""                                   # what the address bar shows, and what you type there
 find = ""                                   # only what fits this is shown
+view = "Medium icons"                       # one of these
+views = ["Extra large icons", "Large icons", "Medium icons", "List", "Details", "Tiles", "Content"]
+hidden = false                              # true: also the files that Windows hides
+endings = true                              # false: "boat" instead of "boat.png"
 
 [data.files]                                # the folder in the middle
 from = "folder"
 folder = "Computer"
 sort = "my.sort"
+hidden = "my.hidden"
 
 [data.disks]                                # the disks at the side. It stays at the first folder
 from = "folder"
@@ -81,6 +87,14 @@ on.key."ctrl+l" = "type path"
 on.key."alt+d" = "type path"
 on.key."f4" = "type path"
 on.key."f11" = "maximise window"
+on.key."ctrl+shift+1" = "run view_1"
+on.key."ctrl+shift+2" = "run view_2"
+on.key."ctrl+shift+3" = "run view_3"
+on.key."ctrl+shift+5" = "run view_4"
+on.key."ctrl+shift+6" = "run view_5"
+on.key."ctrl+shift+7" = "run view_6"
+on.key."ctrl+shift+8" = "run view_7"
+on.key."ctrl+h" = "run flip_hidden"
 on.key."ctrl+w" = "close window"
 when.closed = { opacity = 0, scale = 0.96 }
 
@@ -295,9 +309,9 @@ radius = 16
 background = "raised"
 border = "none"
 move = "calm"
-label = "Tiles or details"
+label = "View"
 content = ["look_sign"]
-on.click = "flip window.details"
+on.click = "toggle views"
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
@@ -577,7 +591,8 @@ width = "fill"
 height = "fill"
 gap = 4
 content = ["tiles"]
-when."window.details" = { content = ["heads", "rows"] }
+when."my.view == 'Details'" = { content = ["heads", "rows"] }
+when."my.view == 'List' or my.view == 'Tiles' or my.view == 'Content'" = { content = ["rows"] }
 
 [part.tiles]
 type = "list"
@@ -585,7 +600,7 @@ of = "data.files"
 each = "tile"
 none = "nothing"
 find = "my.find"
-most = 500
+most = 20000                                # of a long list only what is near is made, so it can be as long as it likes
 choose = "click"                            # a click chooses, a double click opens. true: a click opens, Ctrl and Shift choose
 drag = true                                 # pull files to another window
 drop = true                                 # and drop them here
@@ -605,7 +620,7 @@ when.receiving = { border = "accent" }
 [part.tile]
 type = "column"
 width = 98
-height = 104
+height = 108
 padding = [10, 4, 4, 4]
 gap = 6
 radius = 12
@@ -631,19 +646,26 @@ when.chosen = { background = "lit", border = "accent" }
 when.pressed = { scale = 0.96 }
 when.focus = { border = "ink" }
 when.receiving = { background = "lit", border = "ink" }
+when."item.hidden" = { opacity = 0.5 }
+when."my.view == 'Large icons'" = { width = 134, height = 156 }
+when."my.view == 'Extra large icons'" = { width = 280, height = 316 }
 
 [part.tile_icon]
 type = "icon"
 of = "item"
-size = 44
+thumbnail = true                            # what is in a picture, a film or a PDF, if Windows has a picture of it
+size = 48
+when."my.view == 'Large icons'" = { size = 96 }
+when."my.view == 'Extra large icons'" = { size = 256 }
 
 [part.tile_name]
 text = "{item.name}"
-width = 90
+width = "fill"
 height = 34                                 # two lines
 text_size = 12
 text_align = "center"
 wrap = true
+when."not my.endings" = { text = "{item.short}" }
 
 [part.heads]                                # a click on a column sorts by it, another click turns it round
 type = "row"
@@ -727,11 +749,12 @@ of = "data.files"
 each = "line"
 none = "nothing"
 find = "my.find"
-most = 500
+most = 20000
 choose = "click"
 drag = true
 drop = true
-direction = "column"
+direction = "grid"
+columns = 1
 gap = 1
 align = "left"
 width = "fill"
@@ -742,6 +765,7 @@ border = "none"
 move = "calm"
 when."data.files.failed" = { opacity = 0.4 }
 when.receiving = { border = "accent" }
+when."my.view == 'List' or my.view == 'Tiles'" = { columns = "fit", gap = 2 }
 
 [part.line]
 type = "row"
@@ -771,17 +795,47 @@ when."picked and my.find != ''" = { border = "quiet" }
 when.chosen = { background = "lit", border = "accent" }
 when.focus = { border = "ink" }
 when.receiving = { background = "lit", border = "ink" }
+when."item.hidden" = { opacity = 0.5 }
+when."my.view == 'List'" = { width = 230, content = ["line_icon", "line_name"] }
+when."my.view == 'Tiles'" = { width = 250, height = 64, content = ["line_picture", "line_words"] }
+when."my.view == 'Content'" = { height = 56, content = ["line_picture", "line_words", "line_changed"] }
 
 [part.line_icon]
 type = "icon"
 of = "item"
 size = 20
 
+[part.line_picture]
+type = "icon"
+of = "item"
+thumbnail = true
+size = 48
+when."my.view == 'Content'" = { size = 42 }
+
+[part.line_words]
+type = "column"
+width = "fill"
+gap = 2
+align = "left"
+content = ["line_name", "line_info"]
+
+[part.line_info]
+text = "{item.ending}, {item.size:size}"
+width = "fill"
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+when."item.kind == 'folder'" = { text = "folder" }
+when."item.kind == 'link'" = { text = "link" }
+when."item.kind == 'disk'" = { text = "{item.free:size} free of {item.size:size}" }
+
 [part.line_name]
 text = "{item.name}"
 width = "fill"
 text_align = "left"
 wrap = false
+when."not my.endings" = { text = "{item.short}" }
 
 [part.line_changed]
 text = "{item.changed:dd/MM/yyyy HH:mm}"
@@ -905,6 +959,123 @@ when.focus = { border = "ink" }
 type = "icon"
 symbol = "E77F"
 size = 13
+
+# How the files are shown
+
+[panel.views]
+open = false
+place = "beside window.look"
+width = 210
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "View"
+keys = true
+move = "calm"
+script = "explorer.luau"
+content = ["view_list", "views_line", "show_hidden", "show_endings"]
+on.click_outside = "close views"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.view_list]
+type = "list"
+of = "my.views"
+each = "view"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.view]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "{item.text}"
+content = ["view_mark", "view_name"]
+on.click = ["run pick_view", "close views"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.view_mark]
+type = "icon"
+symbol = "E915"
+size = 12
+opacity = 0
+when."item.text == my.view" = { opacity = 1 }
+
+[part.view_name]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+
+[part.views_line]
+type = "shape"
+shape = "box"
+width = "fill"
+height = 1
+background = "line"
+
+[part.show_hidden]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "Show hidden files"
+content = ["show_hidden_mark", "show_hidden_name"]
+on.click = "run flip_hidden"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show_hidden_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.hidden" = { opacity = 1 }
+
+[part.show_hidden_name]
+text = "Hidden files"
+width = "fill"
+text_align = "left"
+
+[part.show_endings]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "Show the endings of files"
+content = ["show_endings_mark", "show_endings_name"]
+on.click = "run flip_endings"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show_endings_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.endings" = { opacity = 1 }
+
+[part.show_endings_name]
+text = "Endings, as in .png"
+width = "fill"
+text_align = "left"
 
 # The menu of a file
 

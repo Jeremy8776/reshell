@@ -122,7 +122,14 @@ mod tests {
     use crate::Sort;
 
     fn look(root: &str) -> Look {
-        Look { root: root.into(), inside: vec![], sort: Sort::Name, turned: false, only: vec![] }
+        Look {
+            root: root.into(),
+            inside: vec![],
+            sort: Sort::Name,
+            turned: false,
+            only: vec![],
+            hidden: false,
+        }
     }
 
     #[test]

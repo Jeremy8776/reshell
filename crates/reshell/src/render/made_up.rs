@@ -103,8 +103,11 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
         let r = Record::from([
             ("id".into(), Val::Text(id.to_string())),
             ("name".into(), text(name)),
+            ("short".into(), text(if folder { name } else { name.rsplit_once('.').map_or(name, |n| n.0) })),
             ("kind".into(), text(kind)),
             ("ending".into(), text(ending(name))),
+            ("hidden".into(), Val::Flag(false)),
+            ("online".into(), Val::Flag(false)),
             ("size".into(), if folder { Val::Nothing } else { Val::Num(size) }),
             ("changed".into(), text(changed)),
         ]);
@@ -261,7 +264,7 @@ pub fn answer(from: &Origin) -> Answer {
             (list, marks) = clips();
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
-        Origin::Folder { folder, sort, only } => {
+        Origin::Folder { folder, sort, only, .. } => {
             // A file window is in a folder. The disks beside it are not.
             let inside = folder == COMPUTER && !matches!(sort, SortBy::Is(_));
             let place = ["C:", "Users", "You", "Documents"].map(String::from);

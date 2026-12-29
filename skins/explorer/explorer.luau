@@ -26,3 +26,28 @@ end
 function by_size()
 	by("size")
 end
+
+-- How the files are shown. The names are those of my.views in the skin file.
+function pick_view(event)
+	my.view = event.item.text
+end
+
+local function view(n)
+	my.view = my.views[n].text
+end
+
+function view_1() view(1) end
+function view_2() view(2) end
+function view_3() view(3) end
+function view_4() view(4) end
+function view_5() view(5) end
+function view_6() view(6) end
+function view_7() view(7) end
+
+function flip_hidden()
+	my.hidden = not my.hidden
+end
+
+function flip_endings()
+	my.endings = not my.endings
+end

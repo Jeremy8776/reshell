@@ -41,6 +41,14 @@ fn it_is_in_the_middle_and_has_the_size_that_it_is_pulled_to() {
 }
 
 #[test]
+fn a_menu_stands_at_its_button_and_not_below_the_whole_window() {
+    let menu = "[panel.menu]\nplace = 'beside w.a'\nwidth = 50\nheight = 40\nmargin = 5\n";
+    let d = Desk::new(&format!("{SKIN}{menu}"));
+    let (menu, a, w) = (d.node("menu@7").rect, d.node("w@7/a").rect, d.node("w@7").look);
+    assert!((menu.y - (w.y + a.bottom() + 5.0)).abs() < 1.0, "{menu:?} {a:?} {w:?}");
+}
+
+#[test]
 fn it_goes_down_and_comes_back() {
     let mut d = Desk::new(SKIN);
     let click = |d: &mut Desk, k: &str| {

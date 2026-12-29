@@ -3,12 +3,11 @@
 use crate::choose::MOST;
 use crate::entry::FileMark;
 use crate::places::panel_of;
-use crate::session::{entry_ids, part_of};
+use crate::session::part_of;
 use crate::skin::{Choosing, Kind, Source};
 use crate::value::Val;
 use crate::{Session, Skin};
 use smooth_shapes::Rect;
-use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stride {
@@ -83,32 +82,35 @@ fn fed_by<'a>(skin: &'a Skin, list: &str) -> Option<(&'a str, &'a str)> {
 }
 
 impl Session {
-    /// The keys of all entries that a list shows, or would with more room, in the order of the source. `list` is the key of the
-    /// list itself. With the names of the entries.
-    fn shown_in(&self, skin: &Skin, list: &str) -> Vec<(String, String)> {
+    /// The keys of all entries that a list shows, or would with more room, in the order in which it shows them. `list` is the
+    /// key of the list itself. With the names of the entries.
+    pub fn shown_in(&self, skin: &Skin, list: &str) -> Vec<(String, String)> {
         let name = part_of(list.rsplit('/').next().unwrap_or(list));
-        let Some(Kind::List { of: Source::Data(feed), each, find, choose, .. }) =
+        let Some(Kind::List { of: Source::Data(feed), each, find, .. }) =
             skin.parts.iter().find(|p| p.name == name).map(|p| &p.kind)
         else {
             return vec![];
         };
-        if *choose == Choosing::No {
-            return vec![];
-        }
         let each = &skin.parts[*each].name;
-        let all = self.fed_of(panel_of(list)).get(feed).map_or(&[][..], |a| &a.list);
-        let name = |r: &crate::Record| r.get("name").map(Val::show).unwrap_or_default();
-        let names: Vec<String> = all.iter().map(name).collect();
+        let Some(a) = self.fed_of(panel_of(list)).get(feed) else { return vec![] };
         let typed = find.as_ref().and_then(|f| self.my.get(f)).map(Val::show).unwrap_or_default();
-        let fits: Option<BTreeSet<usize>> = (!typed.trim().is_empty())
-            .then(|| crate::find::ranked(names.iter().map(String::as_str), &typed).into_iter().collect());
-        let ids = entry_ids(all).into_iter().map(|id| format!("{list}/{each}:{id}"));
-        let both = ids.zip(names).enumerate();
-        both.filter(|(i, _)| fits.as_ref().is_none_or(|f| f.contains(i))).map(|b| b.1).collect()
+        let one = |i: usize| {
+            let name = a.list.get(i)?.get("name").map(Val::show).unwrap_or_default();
+            Some((format!("{list}/{each}:{}", a.ids().get(i)?), name))
+        };
+        match a.found(&typed) {
+            Some(fit) => fit.iter().filter_map(|i| one(*i)).collect(),
+            None => (0..a.list.len()).filter_map(one).collect(),
+        }
     }
 
     /// `"choose all"` and the like, in the list with this key.
     pub fn choose_many(&mut self, skin: &Skin, list: &str, what: Pick) {
+        let name = part_of(list.rsplit('/').next().unwrap_or(list));
+        let kind = skin.parts.iter().find(|p| p.name == name).map(|p| &p.kind);
+        if !matches!(kind, Some(Kind::List { choose, .. }) if *choose != Choosing::No) {
+            return;
+        }
         let all = self.shown_in(skin, list);
         let its = format!("{list}/");
         let had: Vec<String> = self.chosen.iter().filter(|k| k.starts_with(&its)).cloned().collect();
@@ -152,7 +154,7 @@ impl Session {
     pub fn entries_with(&self, skin: &Skin, list: &str, meant: impl Fn(&FileMark) -> bool) -> Vec<String> {
         let Some((feed, each)) = fed_by(skin, list) else { return vec![] };
         let Some(a) = self.fed_of(panel_of(list)).get(feed) else { return vec![] };
-        let both = entry_ids(&a.list).into_iter().zip(&a.files);
+        let both = a.ids().iter().zip(&a.files);
         both.filter(|b| meant(b.1)).map(|b| format!("{list}/{each}:{}", b.0)).collect()
     }
 }

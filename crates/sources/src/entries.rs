@@ -25,6 +25,10 @@ impl Raw {
     pub fn name(&self) -> &str {
         name(&self.file, self.kind, &self.ending)
     }
+    /// Windows does not show it, unless the person wants to see such files.
+    pub fn hidden(&self) -> bool {
+        self.attributes & FILE_ATTRIBUTE_HIDDEN.0 != 0
+    }
     /// What is in it is not on this computer.
     pub fn online(&self) -> bool {
         let away =
@@ -97,7 +101,7 @@ fn head(rest: &[u8], numbered: bool) -> Option<Head> {
     })
 }
 
-/// Every entry that is not hidden. `numbered`: with the numbers of the files, if this disk can say them.
+/// Every entry, but for the files of Windows itself that nobody is to see. `numbered`: with the numbers of the files, if this disk can say them.
 pub(crate) fn entries(f: &File, mut numbered: bool, take: &mut dyn FnMut(Raw)) -> windows::core::Result<()> {
     // Eight bytes each, because that is how the entries have to lie.
     let mut buf = vec![0u64; 8192];
@@ -134,8 +138,9 @@ pub(crate) fn entries(f: &File, mut numbered: bool, take: &mut dyn FnMut(Raw)) -
 }
 
 fn take_one(h: &Head, file: String, take: &mut dyn FnMut(Raw)) {
-    let hidden = (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0;
-    if h.attributes & hidden != 0 || file == "." || file == ".." {
+    // Only both together mean that. A folder with an icon of its own can have the second one alone.
+    let own = (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0;
+    if h.attributes & own == own || file == "." || file == ".." {
         return;
     }
     let folder = h.attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;

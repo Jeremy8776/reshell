@@ -175,7 +175,8 @@ impl Desk {
             }
             let (sought, sort) = (self.session.sought(&s.feed.from), self.session.sorted(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
-            Some(Shows { feed, position: s.position, places, sought, span, sort })
+            let hidden = self.session.shows_hidden(&s.feed.from);
+            Some(Shows { feed, position: s.position, places, sought, span, sort, hidden })
         };
         skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
@@ -204,8 +205,12 @@ impl Desk {
                 self.changed |= self.session.hear(&feed.name, &Rc::new(a)) && shown.is_some();
                 continue;
             }
-            let hidden = || Shows { sort: self.session.sorted(&feed.from), ..Default::default() };
-            let now = shown.cloned().unwrap_or_else(hidden);
+            let unseen = || Shows {
+                sort: self.session.sorted(&feed.from),
+                hidden: self.session.shows_hidden(&feed.from),
+                ..Default::default()
+            };
+            let now = shown.cloned().unwrap_or_else(unseen);
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
                 let Some(about) = about(feed, place, &now, &self.filled.pages) else { continue };
@@ -220,7 +225,7 @@ impl Desk {
                     continue;
                 };
                 let new = match about {
-                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), icon),
+                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), &|_| Some(0)),
                     About::Notices | About::Questions | About::Clips | About::Search(_) | About::Items(_) => {
                         s.told_files(place, "", icon)
                     }
@@ -388,7 +393,11 @@ impl App {
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                let now = Shows { sort: d.session.sorted(&f.from), ..Default::default() };
+                let now = Shows {
+                    sort: d.session.sorted(&f.from),
+                    hidden: d.session.shows_hidden(&f.from),
+                    ..Default::default()
+                };
                 if about(f, &l.inside, &now, &d.filled.pages) == Some(About::Folder(l.clone())) {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;
@@ -403,7 +412,9 @@ impl App {
         let mut said = std::mem::take(&mut self.hub.sources.said);
         let icons = std::mem::take(&mut self.files.news);
         if icons {
-            said.values_mut().for_each(Said::undress);
+            // Folders have so many entries that their pictures are told in another way: see `Photos`.
+            let others = said.iter_mut().filter(|s| !matches!(s.0, About::Folder(_)));
+            others.for_each(|s| s.1.undress());
         }
         // New icons can belong to any folder.
         let only = only.filter(|_| !icons);

@@ -3,17 +3,22 @@
 //!
 //! Invariants:
 //! - It gets its files from Reshell through its input, never from a skin, and the person has clicked just before.
+//! - Pictures of files are made in one that stays for as long as there are more to make. Nobody has clicked for them, and it
+//!   shows nothing itself.
 //! - It changes nothing by itself. What happens is what the person does in Windows' own window.
+pub mod pictures;
 mod properties;
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, SetDefaultDllDirectories};
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
-use windows::Win32::System::Threading::GetCurrentProcessId;
+use windows::Win32::System::Threading::{
+    BELOW_NORMAL_PRIORITY_CLASS, GetCurrentProcess, GetCurrentProcessId, SetPriorityClass,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::BOOL;
 
@@ -26,10 +31,11 @@ const PATIENCE: Duration = Duration::from_secs(30);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Job {
     Properties,
+    Pictures,
 }
 
 impl Job {
-    const ALL: [(&'static str, Job); 1] = [("properties", Job::Properties)];
+    const ALL: [(&'static str, Job); 2] = [("properties", Job::Properties), ("pictures", Job::Pictures)];
     fn name(self) -> &'static str {
         Job::ALL.iter().find(|j| j.1 == self).map_or("", |j| j.0)
     }
@@ -38,12 +44,18 @@ impl Job {
     }
 }
 
-/// From Reshell, on a thread that may wait.
-pub fn start(job: Job, files: &[PathBuf]) -> std::io::Result<()> {
+/// Such a process, which reads what to do. `answers`: and somebody reads what it says.
+pub fn spawn(job: Job, answers: bool) -> std::io::Result<Child> {
     let me = std::env::current_exe()?;
     let mut c = Command::new(me);
-    c.args([OPTION, job.name()]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
-    let mut child = c.spawn()?;
+    let out = if answers { Stdio::piped() } else { Stdio::null() };
+    c.args([OPTION, job.name()]).stdin(Stdio::piped()).stdout(out).stderr(Stdio::null());
+    c.spawn()
+}
+
+/// From Reshell, on a thread that may wait.
+pub fn start(job: Job, files: &[PathBuf]) -> std::io::Result<()> {
+    let mut child = spawn(job, false)?;
     // Its window may come to the front, because the person has just clicked for it.
     let _ = unsafe { AllowSetForegroundWindow(child.id()) };
     let mut to = child.stdin.take().ok_or(std::io::ErrorKind::BrokenPipe)?;
@@ -53,6 +65,12 @@ pub fn start(job: Job, files: &[PathBuf]) -> std::io::Result<()> {
 
 /// The whole life of that process.
 pub fn run(job: Job) -> Result<(), String> {
+    if job == Job::Pictures {
+        begin()?;
+        // The person's own work goes first.
+        let _ = unsafe { SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS) };
+        return pictures::work().map_err(|e| e.to_string());
+    }
     let files: Vec<PathBuf> = std::io::stdin()
         .lock()
         .lines()
@@ -63,13 +81,10 @@ pub fn run(job: Job) -> Result<(), String> {
     if files.is_empty() {
         return Err("It gets its files from Reshell, and is not for use by hand".into());
     }
-    unsafe {
-        // Code of other programs may bring some more along, from its own folder.
-        SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS).map_err(|e| e.message())?;
-        OleInitialize(None).map_err(|e| e.message())?;
-    }
+    begin()?;
     let done = match job {
         Job::Properties => properties::show(&files),
+        Job::Pictures => Ok(()),
     };
     let done = done.map_err(|e| e.message());
     if done.is_ok() {
@@ -77,6 +92,14 @@ pub fn run(job: Job) -> Result<(), String> {
     }
     unsafe { OleUninitialize() };
     done
+}
+
+fn begin() -> Result<(), String> {
+    unsafe {
+        // Code of other programs may bring some more along, from its own folder.
+        SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS).map_err(|e| e.message())?;
+        OleInitialize(None).map_err(|e| e.message())
+    }
 }
 
 /// Until the window that has been asked for is there and gone again.

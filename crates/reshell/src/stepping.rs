@@ -16,7 +16,7 @@ const ONE_NAME: Duration = Duration::from_millis(1000);
 /// A list on the screen whose files are chosen with a click.
 pub struct List {
     pub key: String,
-    /// The entries in it, by their keys, and where they are.
+    /// All entries of it, by their keys, and where they are. Of a long one most are not on the screen.
     pub entries: Vec<(String, reshell_skin::Rect)>,
     high: f32,
 }
@@ -86,7 +86,14 @@ impl App {
             let Some(p) = n.part.filter(|p| skin.walks(*p)) else { return };
             let Kind::List { each, .. } = skin.parts[p].kind else { return };
             let its = n.kids.iter().filter(|k| k.part == Some(each)).map(|k| (k.key.clone(), k.touch));
-            out.push(List { key: n.key.clone(), entries: its.collect(), high: n.touch.h });
+            let entries = match n.rows {
+                Some(r) => {
+                    let all = self.desk.session.shown_in(skin, &n.key);
+                    all.into_iter().take(r.count).enumerate().map(|(i, e)| (e.0, r.spot(i))).collect()
+                }
+                None => its.collect(),
+            };
+            out.push(List { key: n.key.clone(), entries, high: n.touch.h });
         });
         out
     }
@@ -236,10 +243,14 @@ impl App {
     }
 }
 
-/// Where this part is on its screen, as the mouse would be there.
+/// Where this part is on its screen, as the mouse would be there. When it is scrolled out of sight, at the end of what can be
+/// seen of its list.
 fn middle(s: &Scene, key: &str) -> Option<(f32, f32)> {
     let (n, at) = (s.body.find(key)?, s.body.look);
-    Some((at.x + n.touch.cx(), at.y + n.touch.cy()))
+    let around = crate::hand::around(Some(key.into()));
+    let scrolls = around.iter().skip(1).find_map(|k| s.body.find(k).filter(|n| n.scroll.is_some()));
+    let y = scrolls.map_or(n.touch.cy(), |h| n.touch.cy().clamp(h.touch.y, h.touch.bottom()));
+    Some((at.x + n.touch.cx(), at.y + y))
 }
 
 /// The panel that this key is in.

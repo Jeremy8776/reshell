@@ -29,12 +29,14 @@ use crate::own::editor::Editor;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
+use crate::remembered::Remembered;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::startup;
 use crate::takeover::{Reserve, Takeover};
 use crate::theme::Themes;
 use crate::theme_wall::ThemeWall;
+use crate::thumbs::Thumbs;
 use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
@@ -64,6 +66,8 @@ pub const SWING: usize = 9;
 pub const LANGUAGE: usize = 10;
 /// Ask once more which window is in front.
 const FRONT: usize = 11;
+/// Write down what skins remember.
+pub const KEEP: usize = 20;
 /// The same as `OWN_WAKE` for the skins: this and the number of the desk.
 pub const FIRST_WAKE: usize = 100;
 
@@ -101,6 +105,7 @@ pub struct App {
     pub uses: u64,
     /// Where the person has dragged panels to.
     pub kept: Places,
+    pub remembered: Remembered,
     /// Which skins, where, and in which colours, under a name.
     pub layouts: Layouts,
     pub layout_page: crate::own::LayoutPage,
@@ -153,6 +158,7 @@ pub struct App {
     pub bar: BarPins,
     pub tray_icons: TrayIcons,
     pub files: Files,
+    pub thumbs: Thumbs,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<Combo>,
@@ -205,6 +211,7 @@ impl App {
             risen: false,
             uses: 0,
             kept: Places::read(&crate::home::folder()),
+            remembered: Remembered::read(&crate::home::folder()),
             layouts: Layouts::read(&crate::home::folder()),
             layout_page: Default::default(),
             connect_page: Default::default(),
@@ -244,6 +251,7 @@ impl App {
             bar: BarPins::default(),
             tray_icons: TrayIcons::default(),
             files: Files::default(),
+            thumbs: Thumbs::default(),
             shortcut: Shortcut::default(),
             chosen: None,
             windows_key: WindowsKey::default(),
@@ -390,6 +398,7 @@ impl App {
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
             Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),
+            Event::Thumbnail { of, image } => self.thumbnail(of, image),
             Event::Looked { number, got } => self.looked(number, got),
             Event::Changed(went) => self.changed_files(*went)?,
             Event::Arrived(a) => self.arrived(*a),
@@ -477,6 +486,7 @@ impl App {
                 self.check_taskbar()?;
             }
             OWN_WAKE => self.aside(App::wake)?,
+            KEEP => self.keep_values(),
             EDITED | SWING => self.editor_tick(id)?,
             UPDATE => self.update_due()?,
             LEAVE => self.leave_gathered(),

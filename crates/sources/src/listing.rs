@@ -19,7 +19,7 @@ use windows::Win32::UI::Shell::*;
 use windows::core::GUID;
 
 /// Entries that are kept of one folder.
-pub const MOST: usize = 2000;
+pub const MOST: usize = 20_000;
 /// Folders inside each other.
 pub(crate) const DEEPEST: usize = 40;
 
@@ -45,6 +45,8 @@ pub struct Look {
     pub turned: bool,
     /// Files with these endings only, in small letters. Empty: all of them. Folders always stay.
     pub only: Vec<String>,
+    /// Also those that Windows hides.
+    pub hidden: bool,
 }
 
 impl Look {
@@ -87,6 +89,7 @@ pub struct Item {
     pub changed: String,
     /// What is in it is not on this computer.
     pub online: bool,
+    pub hidden: bool,
     /// A folder that may have an icon of its own.
     pub dressed: bool,
     /// Tells it from another one that gets its name later.
@@ -95,6 +98,18 @@ pub struct Item {
 }
 
 impl Item {
+    /// Without its ending, as Windows shows it to those who want none.
+    pub fn short(&self) -> &str {
+        let end = match self.kind {
+            Kind::Folder => None,
+            _ => self
+                .file
+                .len()
+                .checked_sub(self.ending.len() + 1)
+                .filter(|n| *n > 0 && !self.ending.is_empty()),
+        };
+        end.and_then(|n| self.file.get(..n)).unwrap_or_else(|| self.name())
+    }
     /// As people know it: Windows never shows the ending of a shortcut.
     pub fn name(&self) -> &str {
         self.disk.as_ref().map_or_else(|| name(&self.file, self.kind, &self.ending), |d| &d.name)
@@ -210,7 +225,12 @@ pub(crate) fn names(home: &Path, inside: &[String], take: &mut dyn FnMut(Raw)) -
         true => open(home, false).map_err(|_| GONE)?,
         false => below(home, inside, false)?.0,
     };
-    entries(&f, true, take).map_err(|_| GONE.into())
+    let mut seen = |r: Raw| {
+        if !r.hidden() {
+            take(r);
+        }
+    };
+    entries(&f, true, &mut seen).map_err(|_| GONE.into())
 }
 
 /// What to watch for it: the folder itself, and the one above it.
@@ -259,10 +279,11 @@ pub(crate) fn read(look: &Look) -> Result<Listing, String> {
         return Ok(drives::read());
     }
     let (f, _) = reach(&look.root, &look.inside, false)?;
+    let hides = |r: &Raw| r.hidden() && !look.hidden;
     let wanted = |r: &Raw| r.kind == Kind::Folder || look.only.is_empty() || look.only.contains(&r.ending);
     let mut all = vec![];
     entries(&f, true, &mut |r| {
-        if wanted(&r) {
+        if !hides(&r) && wanted(&r) {
             all.push(r);
         }
     })
@@ -278,8 +299,9 @@ pub(crate) fn item(r: Raw) -> Item {
         size: (!has(FILE_ATTRIBUTE_DIRECTORY)).then_some(r.size),
         changed: local(r.time).unwrap_or_default(),
         online: r.online(),
+        hidden: r.hidden(),
         // How Windows marks a folder that somebody has given another look.
-        dressed: r.kind == Kind::Folder && has(FILE_ATTRIBUTE_READONLY),
+        dressed: r.kind == Kind::Folder && (has(FILE_ATTRIBUTE_READONLY) || has(FILE_ATTRIBUTE_SYSTEM)),
         file: r.file,
         kind: r.kind,
         ending: r.ending,
@@ -343,6 +365,7 @@ mod tests {
             size: None,
             changed: String::new(),
             online: false,
+            hidden: false,
             dressed: false,
             stamp: Stamp::default(),
             disk: None,
@@ -352,6 +375,10 @@ mod tests {
         assert_eq!(one("a.txt", "txt", Kind::File).name(), "a.txt");
         assert_eq!(one("a.txt", "txt", Kind::Link).name(), "a.txt");
         assert_eq!(one("folder.lnk", "", Kind::Folder).name(), "folder.lnk");
+        let short = |file: &str, ending: &str, kind| one(file, ending, kind).short().to_string();
+        assert_eq!(short("a.b.TXT", "txt", Kind::File), "a.b");
+        assert_eq!([short("Game.lnk", "lnk", Kind::Link), short("a", "", Kind::File)], ["Game", "a"]);
+        assert_eq!([short(".git", "git", Kind::File), short("v1.2", "", Kind::Folder)], [".git", "v1.2"]);
     }
 
     #[test]

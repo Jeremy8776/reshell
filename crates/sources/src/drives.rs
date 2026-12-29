@@ -93,6 +93,7 @@ fn one(letter: char) -> Option<Item> {
         size: Some(all),
         changed: String::new(),
         online: false,
+        hidden: false,
         dressed: true,
         stamp: Stamp::default(),
         disk: Some(Disk { name: format!("{name} ({letter}:)"), free }),

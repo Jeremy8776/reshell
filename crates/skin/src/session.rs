@@ -173,6 +173,8 @@ pub struct Session {
     pub receiving: Option<Landing>,
     /// The files in a preview whose picture is there, by their numbers.
     pub sights: BTreeSet<u64>,
+    /// The pictures of files that are there. The same for all skins.
+    pub photos: std::rc::Rc<crate::Photos>,
     /// There is a change of files that can be taken back.
     pub undoable: bool,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
@@ -338,10 +340,11 @@ impl Session {
             if let (Some(Kind::List { of: of @ (Source::My(_) | Source::Data(_)), .. }), Some((_, id))) =
                 (list, piece.split_once(':'))
             {
-                return entry_ids(self.records(panel_of(key), of))
-                    .iter()
-                    .position(|i| i == id)
-                    .map(|i| (of, i));
+                let place = |ids: &[String]| ids.iter().position(|i| i == id).map(|i| (of, i));
+                return match of {
+                    Source::Data(n) => place(self.fed_of(panel_of(key)).get(n)?.ids()),
+                    _ => place(&entry_ids(self.records(panel_of(key), of))),
+                };
             }
             holder = piece;
         }
