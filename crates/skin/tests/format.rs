@@ -100,6 +100,16 @@ fn a_part_can_be_deleted_without_its_name_in_content() {
     let left_out = parse_telling(start, &Colors::new()).unwrap().1;
     assert!(!left_out[0].typo, "another panel holds the lock, so the clock was deleted: {left_out:?}");
 
+    // The same when the similar one has its place somewhere else, such as in a list or in another state.
+    for holder in [
+        "[part.menu]\ntype='row'\ncontent=[]\nwhen.hover={content=['lock']}\n",
+        "[part.menu]\ntype='list'\nof='apps'\neach='lock'\n",
+    ] {
+        let src = format!("[panel.a]\ncontent=['menu','clock']\n{holder}[part.lock]\ntext='x'\n");
+        let left_out = parse_telling(&src, &Colors::new()).unwrap().1;
+        assert!(!left_out[0].typo && !left_out[0].what.message.contains("mean"), "{left_out:?}");
+    }
+
     // Where nothing sensible is left without it, it is still a mistake.
     says("[part.a]\ntype = 'list'\nof = 'apps'\neach = 'app'\n", "there is no [part.app]");
     says("[panel.a]\nplace = 'top'\n[panel.b]\nplace = 'beside a.clock'\n", "clock");

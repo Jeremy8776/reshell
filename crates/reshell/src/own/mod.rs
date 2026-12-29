@@ -22,9 +22,9 @@ mod theme_facts;
 
 use crate::alt_tab;
 use crate::app::App;
+use crate::blocks;
 use crate::combo::Combo;
 use crate::desk::Desk;
-use crate::edges;
 use crate::menu;
 use crate::screens::Screen;
 use crate::shortcut;
@@ -43,6 +43,7 @@ const SKIN: &str = concat!(
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
+    include_str!("version.toml"),
     include_str!("themes.toml"),
     include_str!("editor.toml")
 );
@@ -159,7 +160,7 @@ impl App {
         let there: Vec<&Desk> = self.seats().into_iter().filter_map(|s| self.desk_at(s)).collect();
         let there: Vec<&Desk> = there.into_iter().filter(|d| d.shown).collect();
         let mine = there.iter().position(|d| d.number == self.desk.number);
-        let row = mine.and_then(|i| edges::row_of(&self.rows(), i));
+        let row = mine.and_then(|i| blocks::row_of(&self.rows(), i));
         let opener = self.answers().and_then(|s| self.desk_at(s));
         let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
         let tab_opener = self.answers_alt_tab().and_then(|s| self.desk_at(s));
@@ -200,6 +201,8 @@ impl App {
             alt_tab: self.alt_tab.wanted,
             folders: self.folders.wanted,
             folder_opener: self.folder_opener(),
+            on_grid: self.grid.snaps,
+            grid_lines: self.grid.shown,
             themes: &themes,
             theme: self.themes.chosen.as_deref(),
             theme_name: self.themes.name(),
@@ -212,6 +215,7 @@ impl App {
             startup: &self.startup,
         };
         let mut values = values(&facts);
+        values.extend(self.updates.values());
         let Some(p) = &mut self.panel else { return };
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
@@ -282,7 +286,7 @@ impl App {
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
-            if self.obey_edit(&order, &who) {
+            if self.obey_update(&order) || self.obey_edit(&order, &who) {
                 continue;
             }
             self.follow_fills(true);
@@ -352,12 +356,14 @@ impl App {
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
             "folders" => return Ok(self.choose_folders(!self.folders.wanted)),
+            "grid" => return Ok(self.choose_grid(!self.grid.snaps)),
+            "grid_lines" => return Ok(self.show_grid(!self.grid.shown)),
             "theme" => {
                 let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
                 return Ok(self.choose_theme(file));
             }
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
-            "light_page" => self.open(reshell_skin::COLORS),
+            "light_page" => self.open_own(reshell_skin::COLORS),
             "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
@@ -401,8 +407,9 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::update;
 
-    const ORDERS: [&str; 23] = [
+    const ORDERS: [&str; 25] = [
         "pick",
         "switch",
         "put_back",
@@ -412,6 +419,8 @@ mod tests {
         "windows_key",
         "alt_tab",
         "folders",
+        "grid",
+        "grid_lines",
         "theme",
         "wallpaper",
         "light_page",
@@ -433,11 +442,13 @@ mod tests {
         let skin = own_skin().unwrap();
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
-        let mut known = [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..]].concat();
+        let mut known =
+            [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..], &update::ORDERS[..]].concat();
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.
         let mut given = values(&facts::tests::facts(&[], None));
+        given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {

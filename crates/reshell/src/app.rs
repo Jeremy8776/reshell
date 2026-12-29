@@ -5,6 +5,7 @@ use crate::answers::Answers;
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
+use crate::bonds::{Bar, Met};
 use crate::carry;
 use crate::clicks::Clicks;
 use crate::combo::Combo;
@@ -14,11 +15,12 @@ use crate::desktop::Desktop;
 use crate::events::Event;
 use crate::explorer::Folders;
 use crate::files::{Files, is_file};
+use crate::grid::Grid;
 use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
 use crate::load::{self, Cpu};
-use crate::menu::{self, Choice};
+use crate::menu;
 use crate::open_windows::Known;
 use crate::own::editor::Editor;
 use crate::paint::Pictures;
@@ -33,6 +35,7 @@ use crate::theme_wall::ThemeWall;
 use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
+use crate::update::{UPDATE, Updates};
 use crate::wallpaper::Walls;
 use crate::window::{self, Window};
 use crate::winkey::WindowsKey;
@@ -93,6 +96,11 @@ pub struct App {
     pub uses: u64,
     /// Where the person has dragged panels to.
     pub kept: Places,
+    pub grid: Grid,
+    /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
+    pub hauled: Vec<Bar>,
+    pub keeps_apart: bool,
+    pub meet: Option<Met>,
     /// What the person has filled in for the skins.
     pub answers: Answers,
     /// Panels on the desktop have to be put in order, one above the other.
@@ -147,6 +155,8 @@ pub struct App {
     pub themes: Themes,
     /// The wallpaper that one of them brings.
     pub wall: ThemeWall,
+    /// What is known about newer versions of Reshell.
+    pub updates: Updates,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
     /// Files that the person has just begun to carry away. The main loop does it, because it takes long.
@@ -179,6 +189,10 @@ impl App {
             risen: false,
             uses: 0,
             kept: Places::read(&crate::home::folder()),
+            grid: Grid::new(true, false),
+            hauled: vec![],
+            keeps_apart: false,
+            meet: None,
             answers: Answers::read(&crate::home::folder()),
             pile: false,
             desktop: Desktop::default(),
@@ -218,6 +232,7 @@ impl App {
             pictures: HashMap::new(),
             themes: Themes::default(),
             wall: ThemeWall::default(),
+            updates: Updates::default(),
             tiling: Tiling::default(),
             lifting: None,
             known_cargo: None,
@@ -229,10 +244,12 @@ impl App {
         app.look_at_windows();
         app.focus();
         let settings = app.takeover.settings().unwrap_or_default();
+        app.begin_updates(&settings);
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         app.shortcut.of_skins = settings.skin_shortcuts;
         app.alt_tab.wanted = settings.alt_tab;
         app.folders.wanted = settings.replace_explorer;
+        app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::of(settings.theme);
         app.begin_wallpaper(settings.theme_wallpaper);
@@ -369,6 +386,7 @@ impl App {
             }
             Event::DesktopIcons => self.icons_changed(),
             Event::Wallpaper(heard) => self.wallpaper_heard(heard),
+            Event::Update(answer) => self.update_heard(*answer)?,
         }
         Ok(())
     }
@@ -428,33 +446,11 @@ impl App {
             }
             OWN_WAKE => self.aside(App::wake)?,
             EDITED | SWING => self.editor_tick(id)?,
+            UPDATE => self.update_due()?,
             _ => match self.seat(|d| d.timer() == id) {
                 Some(s) => self.at(s, App::wake)?,
                 None => self.stop(id),
             },
-        }
-        Ok(())
-    }
-
-    /// Our own menu. `window` is the one that was clicked, if it was one of a panel.
-    fn menu(&mut self, window: Option<isize>) -> Result<()> {
-        let seat = window.and_then(|w| self.seat(|d| !d.own && d.has(w)));
-        let skin = seat.and_then(|s| self.desk_at(s)).map(|d| (d.live.skin().name.clone(), d.file.clone()));
-        let choice = menu::ask(self.control.0, self.takeover.on(), skin.as_ref().map(|s| &s.0[..]));
-        match (choice, skin) {
-            (Some(Choice::Panel), about) => {
-                about.iter().for_each(|s| self.choose_skin(&s.1));
-                self.open_panel()?;
-            }
-            (Some(Choice::Edit), Some((_, file))) => menu::edit(&file),
-            (Some(Choice::Off), Some((_, file))) => {
-                if let Err(e) = self.switch_skin(&file, false) {
-                    menu::tell(self.control.0, &e);
-                }
-            }
-            (Some(Choice::Quit), _) => self.quit = true,
-            (Some(Choice::HideTaskbar(on)), _) => self.hide_taskbar(on)?,
-            _ => {}
         }
         Ok(())
     }

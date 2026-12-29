@@ -1,0 +1,128 @@
+# The window about new versions of Reshell. It is part of the program, like the control panel, and no skin can change it.
+# The program answers the "run" actions and fills in the values under my. See prompt.rs.
+format = 2
+name = "New versions"
+
+[colors]
+paper = "#17181df5"
+raised = "#ffffff12"
+lit = "#ffffff24"
+line = "#ffffff18"
+ink = "#f2f2f5"
+quiet = "#a9abb8"
+accent = "#8ab4f8"
+on_accent = "#10141c"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+
+[panel.main]
+place = "bottom right"
+x = -16
+y = -16
+# Among the windows, one that does not take the keyboard comes up behind the window in use, where nobody sees it.
+layer = "top"
+open = false
+script = "program.luau"
+label = "New versions of Reshell"
+width = 400
+padding = [18, 20]
+gap = 10
+direction = "column"
+radius = 16
+background = "paper"
+border = "line"
+text_color = "ink"
+content = ["title", "text", "buttons"]
+
+[panel.main.when.closed]
+opacity = 0
+y = -4
+move = "calm"
+
+[part.title]
+text = "{my.title}"
+text_size = 17
+text_weight = 600
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.text]
+text = "{my.text}"
+color = "quiet"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.buttons]
+type = "row"
+align = "left"
+gap = 6
+padding = [6, 0, 0, 0]
+content = ["page", "later", "skip"]
+when."my.may" = { content = ["yes", "no"] }
+
+[part.page]
+text = "See what is new"
+padding = [8, 13]
+radius = 9
+text_weight = 600
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run update_page"
+when.hover = { background = "#a9c8fb" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.later]
+text = "Not now"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run update_later"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.skip]
+text = "Skip this version"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run update_skip"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.yes]
+text = "Look once a day"
+padding = [8, 13]
+radius = 9
+text_weight = 600
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run update_yes"
+when.hover = { background = "#a9c8fb" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.no]
+text = "No"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run update_no"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

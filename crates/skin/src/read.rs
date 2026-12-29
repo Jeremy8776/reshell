@@ -15,7 +15,6 @@ use crate::theme::Colors;
 use crate::value::{Name, Record, Val};
 use smooth_shapes::color::Color;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
@@ -82,7 +81,10 @@ pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), 
     }
     match rd.problems() {
         Some(p) => Err(p),
-        None => Ok((skin, rd.left_out())),
+        None => {
+            let left_out = rd.left_out(&check::loose(&skin));
+            Ok((skin, left_out))
+        }
     }
 }
 
@@ -195,7 +197,6 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let names = Names {
         panels: panels.iter().map(|p| p.0).collect(),
         parts: parts.iter().map(|p| p.0).collect(),
-        held: held(doc),
         springs,
     };
     let mut seen = Seen {
@@ -225,21 +226,6 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     };
     top.finish();
     (skin, seen)
-}
-
-/// Every name in a `content` anywhere below.
-fn held<'d>(t: &'d DeTable) -> BTreeSet<&'d str> {
-    let mut out = BTreeSet::new();
-    for (key, v) in t.iter() {
-        match v.get_ref() {
-            DeValue::Array(all) if key.get_ref() == "content" => {
-                out.extend(all.iter().filter_map(|e| e.get_ref().as_str()));
-            }
-            DeValue::Table(t) => out.extend(held(t)),
-            _ => {}
-        }
-    }
-    out
 }
 
 /// Whether something may have this name. If not, that is reported.

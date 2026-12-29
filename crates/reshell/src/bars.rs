@@ -49,7 +49,8 @@ impl App {
         let along = ((at - grip) / long.max(1.0)).clamp(0.0, 1.0);
         // It counts as the last one that was dragged from its first step on.
         let turn = self.kept.next();
-        self.desk.session.moved.insert(name, Moved { screen: to.id, edge, along, turn });
+        self.desk.session.moved.insert(name.clone(), Moved { screen: to.id, edge, along, turn });
+        self.haul_along(&name, to.id, edge);
     }
 
     /// The panel with this key was let go: remember where it is now.
@@ -66,7 +67,11 @@ impl App {
         if self.desk.own {
             return;
         }
+        let is_bar = matches!(at, At::Edge(..));
         self.kept.keep(&self.desk.file, &name, v.screen.name, at);
+        if is_bar {
+            self.join_what_meets(&name);
+        }
         self.places_changed();
     }
 

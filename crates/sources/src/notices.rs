@@ -95,7 +95,8 @@ struct Memory {
     leaving: Vec<(u32, Instant)>,
     /// Nobody can say whether those of the first look are new.
     begun: bool,
-    fresh: Option<Instant>,
+    /// Until when, and when the one came that is.
+    fresh: Option<(Instant, i64)>,
 }
 
 impl Memory {
@@ -117,10 +118,12 @@ impl Memory {
         let all: Vec<_> = found.into_iter().map(one).collect();
         self.known = all;
         if came && self.begun {
-            self.fresh = Some(now + FRESH);
+            self.fresh = self.known.first().map(|k| (now + FRESH, k.0));
         }
         self.begun = true;
-        self.fresh = self.fresh.filter(|t| *t > now);
+        // Once it is dismissed, the one before it is not new.
+        let there = |at: i64| self.known.first().is_some_and(|k| k.0 >= at);
+        self.fresh = self.fresh.filter(|(until, at)| *until > now && there(*at));
         Noticed { all: self.known.iter().map(|k| k.1.clone()).collect(), fresh: self.fresh.is_some() }
     }
 }
@@ -243,6 +246,10 @@ mod tests {
         m.leaving.push((2, now + LEAVING));
         // Windows still has it for a moment.
         assert_eq!(look(&mut m, &[(1, 10), (2, 20)], now), (vec![1], false));
+        // One that had just come takes its freshness with it.
+        assert_eq!(look(&mut m, &[(1, 10), (3, 30)], now), (vec![3, 1], true));
+        m.leaving.push((3, now + LEAVING));
+        assert_eq!(look(&mut m, &[(1, 10), (3, 30)], now), (vec![1], false));
         // If it stays there, it was not dismissed after all, and is not new either.
         let mut stays = Memory { leaving: vec![(1, now + LEAVING)], ..Default::default() };
         look(&mut stays, &[(1, 10), (2, 20)], now);

@@ -2,7 +2,7 @@
 //!
 //! - Each bar has a place where it wants to be: the one it was dragged to, else the one its skin says, which for
 //!   most is the middle. Those that want the same place share it, with that place in the middle of all of them.
-//! - The bar that was dragged last gets exactly its place, and the others make way for it.
+//! - A pinned bar gets exactly its place, after that the bar that was dragged last, and the others make way.
 //! - Whoever finds no room any more goes to the next line, further in. The skin that was switched on first
 //!   chooses its line first.
 
@@ -15,8 +15,13 @@ pub struct Piece {
     pub long: f32,
     /// Where its middle wants to be, along the edge.
     pub wants: f32,
+    /// Where its middle was before the grid moved it. The bars stand in the order of these: a wide and a narrow bar that
+    /// snap to the same end would change sides by their middles.
+    pub order: f32,
     /// It was dragged there. A higher number was dragged later.
     pub turn: Option<u32>,
+    /// It stays there, whoever comes.
+    pub pinned: bool,
 }
 
 /// Which line each piece is in, in the order of `long`. The first line is at the edge.
@@ -45,7 +50,7 @@ pub fn arrange(all: &[Piece], edge: f32) -> Vec<f32> {
     let calm_at = settle(calm.iter().map(|i| (all[*i], weight(&all[*i]))).collect(), edge);
     let mut now: Vec<Piece> = all.to_vec();
     for (i, at) in calm.iter().zip(calm_at) {
-        now[*i].wants = at;
+        (now[*i].wants, now[*i].order) = (at, at);
     }
     if calm.len() == all.len() {
         return now.iter().map(|p| p.wants).collect();
@@ -54,16 +59,17 @@ pub fn arrange(all: &[Piece], edge: f32) -> Vec<f32> {
     turns.sort_unstable();
     // Each one dragged later counts for so much more that the others do not move it.
     let strength = |p: &Piece| match p.turn.and_then(|t| turns.iter().position(|u| *u == t)) {
+        Some(_) if p.pinned => weight(p) * 1e5f64.powi(turns.len() as i32 + 1),
         Some(rank) => weight(p) * 1e5f64.powi(rank as i32 + 1),
         None => weight(p),
     };
     settle(now.iter().map(|p| (*p, strength(p))).collect(), edge)
 }
 
-/// The places nearest to those that are wanted, by the weight of each, in the same order from left to right.
+/// The places nearest to those that are wanted, by the weight of each, from left to right in their `order`.
 fn settle(all: Vec<(Piece, f64)>, edge: f32) -> Vec<f32> {
     let mut order: Vec<usize> = (0..all.len()).collect();
-    order.sort_by(|a, b| all[*a].0.wants.total_cmp(&all[*b].0.wants));
+    order.sort_by(|a, b| all[*a].0.order.total_cmp(&all[*b].0.order));
     // Take the lengths out: then no one may be left of the one before it, and that is all.
     let mut before = vec![0.0f64; order.len()];
     for i in 1..order.len() {
@@ -99,7 +105,7 @@ mod tests {
     use super::*;
 
     fn piece(long: f32, wants: f32, turn: Option<u32>) -> Piece {
-        Piece { long, wants, turn }
+        Piece { long, wants, order: wants, turn, pinned: false }
     }
     fn at(all: &[Piece]) -> Vec<f32> {
         arrange(all, 1000.0).iter().map(|x| x.round()).collect()

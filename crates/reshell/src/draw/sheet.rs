@@ -3,6 +3,7 @@
 //! The parts of a panel have places on the screen, not in the panel. So the panel can grow, shrink and
 //! move over them, and only covers and uncovers what is there.
 use super::drive::{C, N, Numbers, tone};
+use super::neck::{self, Neck};
 use super::piece::{CORNER, Kids, border, rounded};
 use super::{Ctx, Way, bent};
 use reshell_skin::flight::Flight;
@@ -27,6 +28,9 @@ pub struct Sheet {
     face: ShapeVisual,
     rim: ShapeVisual,
     edge: CompositionGeometricClip,
+    /// The clip of what shines through from behind.
+    behind: CompositionGeometricClip,
+    neck: Neck,
     pub(super) kids: Kids,
     dressed: Option<Dress>,
 }
@@ -41,6 +45,8 @@ struct Dress {
     clip: bool,
     border: f32,
     scale: f32,
+    /// It stands at the left or the right edge.
+    upright: bool,
 }
 
 impl Sheet {
@@ -63,12 +69,13 @@ impl Sheet {
         };
         let shadow = comp.CreateSpriteVisual()?;
         let (backdrop, bent) = (comp.CreateSpriteVisual()?, comp.CreateContainerVisual()?);
-        nums.tie(&backdrop, h!("Offset"), "Vector3(p.x, p.y, 0)")?;
-        nums.tie(&backdrop, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
-        backdrop.SetClip(&clip("Vector2(0, 0)")?)?;
+        let behind = clip("Vector2(0, 0)")?;
+        uncover(&backdrop, &behind, &nums)?;
         let edge = clip("Vector2(p.x, p.y)")?;
         let (inside, face, rim) =
             (comp.CreateContainerVisual()?, rounded(&nums, c, true)?, rounded(&nums, c, true)?);
+        let brushes = (sprite(&face, 0)?.FillBrush()?, sprite(&rim, 1)?.StrokeBrush()?);
+        let neck = Neck::new(c, &brushes.0, &brushes.1)?;
         // Background below the parts, line above them.
         face.Shapes()?.RemoveAt(1)?;
         rim.Shapes()?.RemoveAt(0)?;
@@ -77,6 +84,7 @@ impl Sheet {
         all.InsertAtTop(&backdrop)?;
         all.InsertAtTop(&bent)?;
         all.InsertAtTop(&face)?;
+        all.InsertAtTop(neck.face())?;
         all.InsertAtTop(&inside)?;
         all.InsertAtTop(&rim)?;
         let held = comp.CreateContainerVisual()?;
@@ -91,6 +99,8 @@ impl Sheet {
             face,
             rim,
             edge,
+            behind,
+            neck,
             kids: Kids::new(held),
             dressed: None,
         })
@@ -110,6 +120,9 @@ impl Sheet {
         }
         self.look(&b.look, k, way, c)?;
         self.dress(s, c)?;
+        if self.neck.follow(s, &mut self.nums, way, c)? {
+            self.show_neck()?;
+        }
         self.kids.update(old.map_or(&[], |o| &o.body.kids), &b.kids, (0.0, 0.0), 0.0, b.motion.stagger, c)
     }
 
@@ -142,13 +155,25 @@ impl Sheet {
             clip: s.clip,
             border: s.body.border_width,
             scale: c.scale,
+            upright: s.upright,
         };
         if self.dressed == Some(d) && !c.repaint {
             return Ok(());
         }
         self.dressed = Some(d);
         let comp = &c.gfx.compositor;
-        border(&self.rim, 0, d.border * c.scale, &self.nums)?;
+        let line = d.border * c.scale;
+        border(&self.rim, 0, line, &self.nums)?;
+        // The place of the line is in its geometry, which can go on over an end.
+        let rim = sprite(&self.rim, 0)?;
+        rim.SetOffset(Vector2::default())?;
+        let on = |geo: CompositionGeometry, at: &str, line: f32| {
+            neck::go_on(&geo.cast()?, at, d.upright, line, &self.nums)
+        };
+        on(rim.Geometry()?, "Vector2(0, 0)", line)?;
+        on(sprite(&self.face, 0)?.Geometry()?, "Vector2(0, 0)", 0.0)?;
+        on(self.behind.Geometry()?, "Vector2(0, 0)", 0.0)?;
+        on(self.edge.Geometry()?, "Vector2(p.x, p.y)", 0.0)?;
         self.inside
             .SetClip(if d.clip { Some(self.edge.cast::<CompositionClip>()?) } else { None }.as_ref())?;
         if d.shadow > 0.0 {
@@ -156,17 +181,10 @@ impl Sheet {
             self.shadow.SetBrush(&made.shadow)?;
             let r = made.shadow_reach;
             let down = (r * 0.18).round();
-            self.nums.tie(
-                &self.shadow,
-                h!("Offset"),
-                &format!("Vector3(p.x - {r}, p.y - {r} + {down}, 0)"),
-            )?;
-            let more = r * 2.0;
-            let size = format!("Vector2(Max(p.w, 0) + {more}, Max(p.h, 0) + {more})");
-            self.nums.tie(&self.shadow, h!("Size"), &size)?;
+            neck::shade(&self.shadow, c.gfx, d.upright, (r, down), &self.nums)?;
         }
         self.shadow.SetIsVisible(d.shadow > 0.0)?;
-        self.face.SetIsVisible(true)?;
+        self.show_neck()?;
         self.bent.Children()?.RemoveAll()?;
         if let Some((wall, off)) = wall {
             bent::fill(&self.bent, wall, off, &self.nums, c.gfx, c.scale)?;
@@ -194,6 +212,22 @@ impl Sheet {
             (Backdrop::None | Backdrop::Bent, _) => {}
         }
         self.backdrop.SetIsVisible(d.backdrop == Backdrop::Blur)
+    }
+
+    /// The path of the neck in place of the box, or the box again.
+    fn show_neck(&self) -> Result<()> {
+        let on = self.neck.on;
+        self.neck.face().SetIsVisible(on)?;
+        self.face.SetIsVisible(!on)?;
+        self.rim.SetIsVisible(!on)?;
+        if on { self.neck.cover(&self.backdrop) } else { uncover(&self.backdrop, &self.behind, &self.nums) }
+    }
+    /// Two bars grow together. True: they are still about to.
+    pub fn grow_together(&mut self, now: Instant) -> Result<bool> {
+        if self.neck.tick(&self.nums, now)? {
+            self.show_neck()?;
+        }
+        Ok(self.neck.moving(now))
     }
 
     /// Whether its parts are cut off at its edge.
@@ -224,4 +258,15 @@ impl Sheet {
     pub fn sweep(&mut self, now: Instant) -> Result<Option<Instant>> {
         self.kids.sweep(now)
     }
+}
+
+fn sprite(v: &ShapeVisual, which: u32) -> Result<CompositionSpriteShape> {
+    v.Shapes()?.GetAt(which)?.cast()
+}
+
+/// What shines through from behind is as large as the panel.
+fn uncover(v: &SpriteVisual, clip: &CompositionGeometricClip, nums: &Numbers) -> Result<()> {
+    nums.tie(v, h!("Offset"), "Vector3(p.x, p.y, 0)")?;
+    nums.tie(v, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
+    v.SetClip(clip)
 }

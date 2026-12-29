@@ -3,6 +3,7 @@
 //! - `drive`: the numbers a visual is made of, and how they get to a new value.
 //! - `piece`: one part with everything in it. Painted only when its content changes.
 //! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
+//! - `neck`: how bars that are joined, or about to be, grow together.
 //! - `bent`: glass at whose edge the wallpaper is bent.
 //! - `windows`: where the live pictures of windows belong.
 //! - `art`: text, symbols, icons, pictures, rings and figures.
@@ -10,6 +11,7 @@ mod art;
 mod bent;
 mod drive;
 pub mod figure;
+mod neck;
 mod piece;
 mod sheet;
 #[cfg(test)]

@@ -45,6 +45,7 @@ TASKBAR GONE?
 UPDATE
   Quit Reshell, and extract the new ZIP file to the same place. That replaces the skins that come with Reshell. Your own
   copies stay. So press "Make a copy" in the control panel before you change one.
+  Reshell can tell you when there is a new version. It asks you first whether it may look.
 
 REMOVE
   Switch off "Start with Windows" in the settings, quit Reshell, and delete this folder. Its settings are in

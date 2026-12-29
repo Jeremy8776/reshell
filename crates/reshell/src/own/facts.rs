@@ -76,6 +76,10 @@ pub struct Facts<'a> {
     /// Folders open in the window of a skin, if the person wants that, and what that skin is called and may do.
     pub folders: bool,
     pub folder_opener: Option<Opener>,
+    /// Panels that are dragged snap to the grid.
+    pub on_grid: bool,
+    /// Its lines are on every screen.
+    pub grid_lines: bool,
     /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
     /// wrong with the file.
     pub themes: &'a [theme::Found],
@@ -324,6 +328,8 @@ pub fn values(f: &Facts) -> Record {
         ("alt_tab".into(), Val::Flag(f.alt_tab)),
         ("folder_text".into(), text(folder_text(f))),
         ("folders".into(), Val::Flag(f.folders)),
+        ("on_grid".into(), Val::Flag(f.on_grid)),
+        ("grid_lines".into(), Val::Flag(f.grid_lines)),
         ("choice_text".into(), text(choice_text(f))),
         ("startup_text".into(), text(startup)),
         ("startup_does".into(), text(startup_does)),
@@ -402,6 +408,8 @@ pub mod tests {
             alt_tab: false,
             folders: false,
             folder_opener: None,
+            on_grid: true,
+            grid_lines: false,
             themes: &[],
             theme: None,
             theme_name: None,

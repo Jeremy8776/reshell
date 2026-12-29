@@ -5,6 +5,9 @@
 3. Put the tag on that commit and push it: `git tag vVERSION`, then `git push origin vVERSION`.
 4. GitHub runs the tests, builds `reshell.exe`, packs it and makes a **draft** ([release.yml](../.github/workflows/release.yml)). Nobody but us sees a draft.
 5. Look at the draft, download the ZIP file once, and press "Publish release". From then on people have it, so a mistake needs a new version.
+   Each Reshell that may look for new versions tells its person within about a day. It leaves out drafts and whatever is marked as a pre-release.
+
+Reshell reads the version out of the tag and makes the address of the page from it, so the tag has to be `v` and three numbers.
 
 A tag that does not fit the version stops the build. To try out the workflow without a tag: Actions, Release, "Run workflow". It keeps the ZIP file with that run.
 

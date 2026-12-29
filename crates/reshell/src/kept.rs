@@ -1,5 +1,6 @@
 //! Where the person has put panels by hand, so that they are there again after a restart. Kept beside the settings
 //! of the program: a skin file says where its author wants a panel, and dragging one does not change that.
+use crate::bonds::Tie;
 use crate::settings::quoted;
 use crate::store;
 use crate::watch::plain;
@@ -23,16 +24,18 @@ pub enum At {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kept {
     /// The skin file.
-    skin: String,
+    pub skin: String,
     pub panel: String,
     /// The lasting number of the screen.
     pub screen: u64,
     pub at: At,
+    /// Whether it is pinned there, and which others it is joined to.
+    pub tie: Tie,
 }
 
 /// All that is known. The later one of two was dragged later.
 #[derive(Debug, Default, PartialEq)]
-pub struct Places(Vec<Kept>);
+pub struct Places(pub(crate) Vec<Kept>);
 
 impl Places {
     /// A panel that is not in the file, or not in a way that makes sense, is where its skin says.
@@ -71,7 +74,8 @@ impl Places {
                 }
             };
             let screen = u64::from_str_radix(text("screen")?, 16).ok()?;
-            Some(Kept { skin: plain(Path::new(text("skin")?)), panel: text("name")?.into(), screen, at })
+            let tie = Tie::parse(&text)?;
+            Some(Kept { skin: plain(Path::new(text("skin")?)), panel: text("name")?.into(), screen, at, tie })
         };
         let Some(list) = list.get_ref().as_array() else { return (Places::default(), false) };
         let good: Vec<Kept> = list.iter().filter_map(|v| one(v.get_ref())).collect();
@@ -94,6 +98,7 @@ impl Places {
                     format!("x = \"{x}\"\ny = \"{y}\"\nw = \"{w}\"\nh = \"{h}\"\n")
                 }
             };
+            text += &k.tie.lines();
         }
         store::write(folder, NAME, &text, |old| Places::parse(old).1)
     }
@@ -108,9 +113,11 @@ impl Places {
         self.0.len() as u32 + 1
     }
 
+    /// Pinned or joined it stays so.
     pub fn keep(&mut self, skin: &Path, panel: &str, screen: u64, at: At) {
+        let tie = self.tie(skin, panel);
         self.forget(skin, Some(panel));
-        self.0.push(Kept { skin: plain(skin), panel: panel.into(), screen, at });
+        self.0.push(Kept { skin: plain(skin), panel: panel.into(), screen, at, tie });
     }
     /// One panel of this skin, or all of them. False: none was known.
     pub fn forget(&mut self, skin: &Path, panel: Option<&str>) -> bool {
@@ -118,9 +125,11 @@ impl Places {
         self.0.retain(|k| k.skin != skin || panel.is_some_and(|p| p != k.panel));
         self.0.len() != before
     }
-    /// A copy of a skin stands where the first one does.
+    /// A copy of a skin stands where the first one does. It is joined to nothing.
     pub fn copy(&mut self, from: &Path, to: &Path) {
-        let its: Vec<Kept> = self.of(from).map(|k| Kept { skin: plain(to), ..k.1.clone() }).collect();
+        let its: Vec<Kept> = self.of(from).map(|k| k.1.clone()).collect();
+        let its = its.into_iter().map(|k| Kept { skin: plain(to), tie: Tie { bond: None, ..k.tie }, ..k });
+        let its: Vec<Kept> = its.collect();
         self.forget(to, None);
         self.0.extend(its);
     }

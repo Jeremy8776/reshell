@@ -6,6 +6,7 @@ use crate::carry::Landing;
 use crate::change::FileChange;
 use crate::control::Order;
 use crate::feed::Fed;
+use crate::join::Fused;
 use crate::place::{Moved, Stand};
 use crate::places::{Room, belongs, panel_of};
 use crate::props::Edge;
@@ -158,6 +159,10 @@ pub struct Session {
     pub moved: BTreeMap<String, Moved>,
     /// Where bars stand because of others, by panel and screen, for those that have to make way.
     pub stands: BTreeMap<(String, isize), Stand>,
+    /// What is different about bars because of those they are joined to, by panel and screen.
+    pub joins: BTreeMap<(String, isize), Fused>,
+    /// Panels that the person has dragged stand on the grid.
+    pub on_grid: bool,
     /// Which bars that hide themselves are there, by their key. See `hide.rs`.
     pub(crate) stays: BTreeMap<String, crate::hide::Stay>,
     waiting: Vec<Waiting>,
@@ -223,6 +228,10 @@ impl Session {
     /// Where a bar stands because of others.
     pub fn stand(&self, panel: &str, screen: isize) -> Stand {
         self.stands.get(&(panel.to_string(), screen)).copied().unwrap_or_default()
+    }
+
+    pub fn join(&self, panel: &str, screen: isize) -> Fused {
+        self.joins.get(&(panel.to_string(), screen)).copied().unwrap_or_default()
     }
 
     /// Whether a state is on for the thing with this key, name and panel.
