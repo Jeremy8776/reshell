@@ -49,7 +49,7 @@ pub use drives::{COMPUTER, Disk};
 pub use fetch::Trouble;
 pub use folders::Folders;
 pub use json::{Cut, Fact, Facts, Found, Path};
-pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
+pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, local, path_of, plain};
 pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program, clock};
 pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};

@@ -46,12 +46,13 @@ fn one(s: &Section) -> Option<Origin> {
         Folder,
         Search,
         Notices,
+        Questions,
         Clips,
         Items,
         Web,
     }
     if !s.has("from") {
-        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"clipboard\", \"items\" or \"web\"";
+        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"items\" or \"web\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
@@ -60,6 +61,7 @@ fn one(s: &Section) -> Option<Origin> {
         ("folder", From::Folder),
         ("search", From::Search),
         ("notifications", From::Notices),
+        ("questions", From::Questions),
         ("clipboard", From::Clips),
         ("items", From::Items),
         ("web", From::Web),
@@ -67,6 +69,7 @@ fn one(s: &Section) -> Option<Origin> {
     Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
         From::Notices => Origin::Notices,
+        From::Questions => Origin::Questions,
         From::Clips => Origin::Clips,
         From::Items => Origin::Items(crate::items::read(s)?),
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
@@ -254,6 +257,7 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
     let search = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Search { .. }));
     let (notices, clips) = (|n: &str| is(skin, n, Origin::Notices), |n: &str| is(skin, n, Origin::Clips));
+    let questions = |n: &str| skin.has_questions(n);
     let pages = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Web(w)) if w.link.is_some());
     let listed = |fits: &dyn Fn(&str) -> bool| listed(skin, fits);
     match a {
@@ -262,9 +266,8 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let hint = did_you_mean(n, all);
             rd.report(at, format!("\"up {n}\" needs a source called \"{n}\" with from = \"folder\"{hint}"));
         }
-        Action::OpenItem if !listed(&|n| folder(n) || search(n) || notices(n)) => {
-            let what =
-                "only works in a list of a source with from = \"folder\", \"search\" or \"notifications\"";
+        Action::OpenItem if !listed(&|n| folder(n) || search(n) || notices(n) || questions(n)) => {
+            let what = "only works in a list of a source with from = \"folder\", \"search\", \"notifications\" or \"questions\"";
             rd.report(at, format!("\"open item\" {what}"));
         }
         Action::RevealItem if !listed(&|n| folder(n) || search(n)) => {
@@ -282,8 +285,8 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::EnterItem if !listed(&folder) => {
             rd.report(at, "\"enter item\" only works in a list of a source with from = \"folder\"");
         }
-        Action::DismissItem if !listed(&|n| notices(n) || clips(n)) => {
-            let what = "only works in a list of a source with from = \"notifications\" or \"clipboard\"";
+        Action::DismissItem if !listed(&|n| notices(n) || clips(n) || questions(n)) => {
+            let what = "only works in a list of a source with from = \"notifications\", \"questions\" or \"clipboard\"";
             rd.report(at, format!("\"dismiss item\" {what}"));
         }
         Action::DismissAll(n) if !notices(n) && !clips(n) => {
@@ -304,7 +307,7 @@ pub fn dismisses_notices(skin: &Skin, a: &Action) -> bool {
 
 pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     for (f, at) in skin.feeds.iter().zip(&seen.feeds) {
-        if f.from == Origin::Notices && !skin.asks.notifications {
+        if matches!(f.from, Origin::Notices | Origin::Questions) && !skin.asks.notifications {
             rd.report(*at, "this needs permission: add notifications = true under [permissions]");
         }
         if f.from == Origin::Clips && !skin.clipboard {

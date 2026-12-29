@@ -355,6 +355,8 @@ pub enum Action {
     Forward(String),
     /// Take the notification of the list entry out of Windows' notification centre, or a text out of the clipboard history.
     DismissItem,
+    /// Press this button of the question that the list entry is, counted from 1.
+    Answer(usize),
     /// And all that this source has.
     DismissAll(String),
     /// Keep a new task or note: its kind, the text in `my.` that it gets, and the one that has its day.

@@ -31,7 +31,7 @@ pub struct BarPins {
     pub pins: Vec<Pin>,
     notices: BTreeMap<u64, u32>,
     pub owners: HashMap<isize, Owner>,
-    unread: Unread,
+    pub unread: Unread,
 }
 
 impl Default for BarPins {
@@ -164,6 +164,7 @@ impl App {
             self.bar.notices = notices;
             self.look_again(|n| n.notices);
         }
+        self.tell_questions();
     }
 
     /// The person is at the program of the window in front.

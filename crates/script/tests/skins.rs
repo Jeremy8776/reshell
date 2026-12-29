@@ -2,6 +2,8 @@
 mod common;
 use common::*;
 use reshell_skin::*;
+use std::rc::Rc;
+use std::time::Duration;
 
 fn text(d: &Desk, name: &str) -> String {
     match d.my.get(name) {
@@ -195,9 +197,22 @@ fn the_calendar_marks_the_days_on_which_something_is() {
     );
 }
 
+/// The states that the script switches on.
+fn on(names: &[&str]) -> Vec<Action> {
+    names.iter().map(|n| Action::State(Switch::On, None, n.to_string())).collect()
+}
+
+/// A world with the source of questions that the island has.
+fn island() -> Desk {
+    let mut d = Desk::empty();
+    let more = "[data.asks]\nfrom='questions'\n";
+    d.skin = parse(&format!("{SKIN}[permissions]\nnotifications=true\n{more}")).unwrap();
+    d
+}
+
 #[test]
 fn the_island_shows_the_volume_only_when_it_changes() {
-    let mut d = Desk::empty();
+    let mut d = island();
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
     d.data.controls.volume = Some(40);
     d.call("loud").unwrap();
@@ -206,12 +221,12 @@ fn the_island_shows_the_volume_only_when_it_changes() {
     d.call("loud").unwrap();
     assert_eq!(d.out.todo.len(), 1);
     // Changed again after a second: the first one no longer ends it.
-    d.now += std::time::Duration::from_millis(1000);
+    d.now += Duration::from_millis(1000);
     d.call("loud").unwrap();
     assert!(d.wait(600).is_some() && d.out.todo.is_empty());
     assert!(d.wait(1000).is_some() && d.out.todo.len() == 1);
     // Known from the start: then the first call is a change.
-    let mut d = Desk::empty();
+    let mut d = island();
     d.data.controls.volume = Some(40);
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
     d.data.controls.volume = Some(41);
@@ -221,17 +236,41 @@ fn the_island_shows_the_volume_only_when_it_changes() {
 
 #[test]
 fn the_island_keeps_a_notification_open_while_the_mouse_is_on_it() {
-    let mut d = Desk::empty();
+    let mut d = island();
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
     d.call("come").unwrap();
-    assert_eq!(d.out.todo, vec![], "there is none to read");
+    assert_eq!(d.out.todo, on(&["near"]), "there is none to read");
     d.call("read").unwrap();
-    assert_eq!(d.out.todo.len(), 1);
+    assert_eq!(d.out.todo, on(&["near", "reading"]));
     // The mouse slips off and is back at once.
     d.call("go").unwrap();
-    d.now += std::time::Duration::from_millis(200);
+    d.now += Duration::from_millis(200);
     d.call("come").unwrap();
     assert!(d.wait(400).is_some() && d.out.todo.is_empty());
     d.call("go").unwrap();
-    assert!(d.wait(400).is_some() && d.out.todo.len() == 1);
+    assert!(d.wait(400).is_some() && d.out.todo.len() == 2);
+}
+
+#[test]
+fn the_island_shows_a_question_for_a_while_when_one_more_comes() {
+    let mut d = island();
+    let wait_for = |d: &mut Desk, many: f64| {
+        let values = [("count".to_string(), Val::Num(many))].into_iter().collect();
+        d.fed.insert("asks".into(), Rc::new(Answer { values, known: true, ..Default::default() }));
+    };
+    d.start(include_str!("../../../skins/island/island.luau")).unwrap();
+    wait_for(&mut d, 1.0);
+    d.call("wonder").unwrap();
+    assert_eq!(d.out.todo, on(&["asking"]));
+    // One more after ten seconds: the first one no longer ends it.
+    d.now += Duration::from_secs(10);
+    wait_for(&mut d, 2.0);
+    d.call("wonder").unwrap();
+    assert_eq!(d.out.todo, on(&["asking"]));
+    assert!(d.wait(5000).is_some() && d.out.todo.is_empty());
+    assert!(d.wait(10_000).is_some() && d.out.todo.len() == 1);
+    // One fewer is nothing new.
+    wait_for(&mut d, 1.0);
+    d.call("wonder").unwrap();
+    assert_eq!(d.out.todo, vec![]);
 }

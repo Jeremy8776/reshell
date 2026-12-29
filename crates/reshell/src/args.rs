@@ -12,6 +12,8 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell --render skin [file.png] [--open] [--theme name]
                             paint a picture of a skin without showing it, with made-up windows and programs.
                             --open: also the panels that a click opens. --theme: in the colours of this theme
+  reshell --ask             ask you something for another program: takes a question as JSON, waits, and gives back the
+                            word on the button that you press in a skin. See docs/ASK.md
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
@@ -37,6 +39,8 @@ pub enum Todo {
         theme: Option<String>,
     },
     Restore,
+    /// Another program wants an answer from the person.
+    Ask,
     /// Windows starts Reshell after signing in, because the person has switched that on. See `startup.rs`.
     SignIn,
     /// Two that Reshell itself starts, never a person: the guard, and the step before it.
@@ -57,6 +61,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
+            "--ask" => return Ok(Todo::Ask),
             startup::OPTION => return Ok(Todo::SignIn),
             "--guard" => return Ok(Todo::Guard),
             "--guard-waits" => return Ok(Todo::GuardWaits),
@@ -159,6 +164,7 @@ mod tests {
         assert!(p("--render dock --theme").is_err() && p("dock --theme paper").is_err());
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
+        assert_eq!(p("--ask"), Ok(Todo::Ask));
         assert_eq!(p("--sign-in"), Ok(Todo::SignIn));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());
     }

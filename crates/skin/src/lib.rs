@@ -40,6 +40,7 @@ mod place;
 mod places;
 mod preview;
 mod props;
+mod questions;
 mod read;
 mod read_feed;
 mod read_on;

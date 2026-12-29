@@ -92,6 +92,8 @@ pub enum Effect {
     OpenSender(u64),
     /// Take these notifications out of Windows' notification centre, or these texts out of the clipboard history.
     Dismiss(Vec<u64>),
+    /// Press this button of this question, counted from 1. Only a click of the person does this.
+    Answer(u64, usize),
     /// Put this text of the clipboard history on the clipboard again.
     PutBack(u64),
     /// Empty the clipboard history, but for what is pinned.
@@ -448,6 +450,7 @@ impl Session {
                 Action::Go(feed, to) => self.go_to(skin, &who, feed, to),
                 Action::Back(feed) => self.step_again(&skin.panels[who.panel].name, &feed, true),
                 Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
+                Action::Answer(n) => self.answer(skin, &who, n),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),
                 Action::AddItem(kind, text, day) => self.add_item(kind, &text, day.as_deref()),

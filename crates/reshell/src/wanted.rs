@@ -14,6 +14,7 @@ pub enum About {
     /// With the way into it.
     Folder(Look),
     Notices,
+    Questions,
     Clips,
     /// With what is looked for.
     Search(Quest),
@@ -36,7 +37,9 @@ pub struct Wanted {
     /// Whether somebody shows how far the song is.
     pub media: Option<bool>,
     pub folders: BTreeSet<Look>,
+    /// Also for questions, which some of them are.
     pub notices: bool,
+    pub questions: bool,
     pub clips: bool,
     pub quests: BTreeSet<Quest>,
     pub items: BTreeSet<Span>,
@@ -50,6 +53,7 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
         Origin::Media => About::Media,
         Origin::Notices => About::Notices,
+        Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
         Origin::Search { folders, .. } => {
             About::Search(Quest { roots: folders.clone(), words: now.sought.clone()? })
@@ -83,6 +87,9 @@ pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
         Origin::Media => "what is playing, when it changes".to_string(),
         Origin::Notices => "the notifications of Windows, looked for every 3 s".to_string(),
+        Origin::Questions => {
+            "notifications with buttons, looked for every 3 s, and what programs ask Reshell".to_string()
+        }
         Origin::Clips => "the texts in the clipboard history of Windows, when it changes".to_string(),
         Origin::Search { folders, find } => {
             let all = folders.join(", ");
@@ -137,6 +144,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
     let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, false);
+    let mut questions = false;
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     for (skin, pages, shows) in all {
@@ -151,6 +159,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     folders.extend(s.places.iter().map(|p| Look { inside: p.clone(), ..l.clone() }));
                 }
                 (About::Notices, _) => notices = true,
+                (About::Questions, _) => (notices, questions) = (true, true),
                 (About::Clips, _) => clips = true,
                 (About::Search(q), _) => _ = quests.insert(q),
                 (About::Items(s), _) => _ = items.insert(s),
@@ -170,6 +179,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         media,
         folders,
         notices,
+        questions,
         clips,
         quests,
         items,

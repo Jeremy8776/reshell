@@ -1,4 +1,4 @@
-//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications and power, and which pages of
+//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications, questions and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
 use crate::feed::{COMPUTER, FOLDERS, ItemKind};
@@ -18,11 +18,13 @@ pub enum Control {
     Media,
     /// Dismissing them.
     Notifications,
+    /// Pressing the buttons of what waits for an answer.
+    Answers,
 }
 
 impl Control {
     /// As written after `control =`.
-    pub const ALL: [(&str, Control); 8] = [
+    pub const ALL: [(&str, Control); 9] = [
         ("volume", Control::Volume),
         ("brightness", Control::Brightness),
         ("wifi", Control::Wifi),
@@ -31,6 +33,7 @@ impl Control {
         ("power", Control::Power),
         ("media", Control::Media),
         ("notifications", Control::Notifications),
+        ("answers", Control::Answers),
     ];
     pub fn name(self) -> &'static str {
         Control::ALL.iter().find(|c| c.1 == self).map_or("", |c| c.0)
@@ -46,6 +49,9 @@ impl Control {
             Control::Power => "lock, sleep, sign out, restart and shut down, each time after a question",
             Control::Media => "play, pause and skip what is playing",
             Control::Notifications => "dismiss your notifications",
+            Control::Answers => {
+                "pass your clicks on to the buttons of notifications and of programs that ask you something, such as \"Allow\""
+            }
         }
     }
 }
@@ -64,7 +70,7 @@ pub struct Asks {
     pub folders: Vec<String>,
     /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it.
     pub web: Vec<String>,
-    /// The notifications of Windows, with all they say.
+    /// The notifications of Windows, with all they say, and what programs ask Reshell.
     pub notifications: bool,
     /// The windows of all programs, which it moves and gives another size.
     pub windows: bool,
@@ -125,7 +131,7 @@ impl Asks {
             )
         });
         let notices = self.notifications.then(|| {
-            "see your notifications with all they say, such as private messages and login codes, \
+            "see your notifications and what programs ask you, with all they say, such as private messages and login codes, \
              and open the program of one you click"
                 .to_string()
         });

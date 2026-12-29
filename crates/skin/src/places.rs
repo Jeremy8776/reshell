@@ -198,7 +198,7 @@ impl Session {
             return self.effects.push(Effect::UseFound(id, FileUse::Open));
         }
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
-        if skin.feed(&feed).is_some_and(|f| f.from == Origin::Notices) {
+        if skin.feed(&feed).is_some_and(|f| matches!(f.from, Origin::Notices | Origin::Questions)) {
             let id = f.id;
             return self.effects.push(Effect::OpenSender(id));
         }
@@ -226,7 +226,9 @@ impl Session {
             }
             Some(_) => vec![],
             None => {
-                let f = self.file(skin, &who.key).filter(|f| notices(&f.0) || from(&f.0, Origin::Clips));
+                let f = self
+                    .file(skin, &who.key)
+                    .filter(|f| notices(&f.0) || skin.has_questions(&f.0) || from(&f.0, Origin::Clips));
                 f.map(|f| f.2.id).into_iter().collect()
             }
         };

@@ -8,6 +8,7 @@ mod answers;
 mod app;
 mod apps;
 mod args;
+mod asking;
 mod attention;
 mod bar_pins;
 mod bars;
@@ -59,6 +60,7 @@ mod permit;
 mod preview;
 mod programs;
 mod question;
+mod questions;
 mod readings;
 mod render;
 mod said;
@@ -130,6 +132,7 @@ fn main() -> ExitCode {
         }
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::GuardWaits) => takeover::guard_waits(),
+        Ok(Todo::Ask) => asking::ask(),
         Ok(Todo::Restore) => takeover::restore()
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),

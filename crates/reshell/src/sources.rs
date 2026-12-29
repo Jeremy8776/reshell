@@ -6,14 +6,15 @@ use crate::events::{Event, Image, post};
 use crate::files::{Card, called};
 use crate::items::{self, Items};
 use crate::paint;
+use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
 use crate::wanted::{About, Shows, Wanted, about, wanted};
 use crate::web::{Answered, read_picture};
 use reshell_skin::Origin;
 use reshell_sources::{
-    Answer, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing, Look,
-    Media, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web, WebNews,
+    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
+    Look, Media, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web, WebNews,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -30,6 +31,8 @@ pub enum News {
     Media(Answer<(Playing, Vec<(u64, Image)>)>),
     Folder(Look, Answer<Listing>),
     Notices(Answer<Noticed>),
+    /// A program asks something, or does not any more.
+    Ask(AskNews),
     Clips(Answer<Vec<Clip>>),
     Page(Page, Answer<Found>),
     Search(Quest, Answer<Hits>),
@@ -42,7 +45,8 @@ pub struct Sources {
     counters: Counters,
     media: Media,
     folders: Folders,
-    notices: Notices,
+    pub notices: Notices,
+    pub questions: Questions,
     pub clips: Clips,
     searches: Searches,
     books: Books,
@@ -89,6 +93,7 @@ impl Default for Sources {
             media,
             folders,
             notices,
+            questions: Questions::default(),
             clips,
             searches,
             books,
@@ -211,7 +216,7 @@ impl Desk {
                 };
                 let new = match about {
                     About::Folder(l) => s.told_files(place, called(&l.root, &[]), icon),
-                    About::Notices | About::Clips | About::Search(_) | About::Items(_) => {
+                    About::Notices | About::Questions | About::Clips | About::Search(_) | About::Items(_) => {
                         s.told_files(place, "", icon)
                     }
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
@@ -263,6 +268,7 @@ impl App {
             s.said.remove(&About::Notices);
             uncounted = true;
         }
+        let asked = (now.questions != s.wanted.questions).then_some(now.questions);
         if now.clips != s.wanted.clips {
             s.clips.watch(now.clips);
             // Neither is what was copied.
@@ -278,6 +284,10 @@ impl App {
         let new: Vec<_> = now.items.difference(&s.wanted.items).cloned().collect();
         s.said.retain(|a, _| !matches!(a, About::Items(i) if !now.items.contains(i)));
         s.wanted = now;
+        if let Some(on) = asked {
+            self.watch_questions(on);
+            self.tell_questions();
+        }
         self.follow_items(&new);
         self.follow_connections();
         if uncounted {
@@ -330,7 +340,11 @@ impl App {
                 (About::Folder(l), seen)
             }
             News::Notices(_) if !self.hub.sources.wanted.notices => return,
-            News::Notices(a) => (About::Notices, a.map(|a| self.files.noticed(a))),
+            News::Notices(a) => {
+                self.hub.sources.questions.hear(a.as_ref().map_or(&[], |n| &n.all));
+                (About::Notices, a.map(|a| self.files.noticed(a)))
+            }
+            News::Ask(n) => return self.ask_news(n),
             News::Clips(_) if !self.hub.sources.wanted.clips => return,
             News::Clips(a) => (About::Clips, a.map(|a| self.files.clipped(a))),
             News::Search(q, _) if !self.hub.sources.wanted.quests.contains(&q) => return,

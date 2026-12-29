@@ -19,6 +19,10 @@ impl Unread {
         Unread { since: now, seen: HashMap::new() }
     }
 
+    pub fn since(&self) -> i64 {
+        self.since
+    }
+
     /// This program is in front, or was until now.
     pub fn see(&mut self, program: &str, now: i64) {
         self.seen.insert(program.to_lowercase(), now);

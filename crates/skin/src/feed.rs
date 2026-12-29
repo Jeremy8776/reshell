@@ -64,6 +64,11 @@ const COMPUTER_VALUES: [&str; 1] = ["path"];
 const DISK_FIELDS: [&str; 2] = ["free", "used"];
 const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
 const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
+/// Buttons of one question.
+pub const MOST_BUTTONS: usize = 5;
+/// `buttons`: how many it has. The others are the words on them.
+const QUESTION_FIELDS: [&str; 10] =
+    ["app", "title", "text", "time", "buttons", "button_1", "button_2", "button_3", "button_4", "button_5"];
 /// `idle`: too little is typed. `whole`: nothing was left out.
 const SEARCH_VALUES: [&str; 4] = ["count", "busy", "whole", "idle"];
 const SEARCH_FIELDS: [&str; 6] = ["name", "kind", "ending", "size", "changed", "folder"];
@@ -107,6 +112,8 @@ pub enum Origin {
     },
     /// The notifications of Windows.
     Notices,
+    /// What waits for an answer: new notifications with buttons, and programs that ask.
+    Questions,
     /// Files with these letters in their name, in these folders and all folders inside them.
     Search {
         /// Each as in `Folder`.
@@ -194,7 +201,7 @@ impl Origin {
             Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
             Origin::Notices => NOTICE_VALUES.to_vec(),
             Origin::Search { .. } => SEARCH_VALUES.to_vec(),
-            Origin::Clips => CLIP_VALUES.to_vec(),
+            Origin::Clips | Origin::Questions => CLIP_VALUES.to_vec(),
             Origin::Items(_) => ITEM_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
@@ -210,6 +217,7 @@ impl Origin {
             }
             Origin::Folder { .. } => FILE_FIELDS.to_vec(),
             Origin::Notices => NOTICE_FIELDS.to_vec(),
+            Origin::Questions => QUESTION_FIELDS.to_vec(),
             Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
             Origin::Clips => CLIP_FIELDS.to_vec(),
             Origin::Items(_) => ITEM_FIELDS.to_vec(),
@@ -233,6 +241,7 @@ impl Origin {
             | Origin::Folder { .. }
             | Origin::Search { .. }
             | Origin::Notices
+            | Origin::Questions
             | Origin::Items(_)
             | Origin::Clips => true,
             Origin::Web(w) => w.rows.is_some(),

@@ -373,7 +373,7 @@ fn programs(skin: &Skin) -> bool {
     skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs(_), .. }))
 }
 
-fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
+pub(crate) fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
     if !skin.asks.controls.contains(&c) {
         let n = c.name();
         rd.report(at, format!("this needs permission: add control = [\"{n}\"] under [permissions]"));
@@ -440,10 +440,14 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::AddItem(..) | Action::FinishItem | Action::RemoveItem | Action::UndoRemove => {
                 crate::items::check_action(rd, skin, *at, a)
             }
+            Action::Answer(_) => crate::questions::check(rd, skin, *at, a),
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
                 if read_feed::dismisses_notices(skin, a) {
                     controls(rd, skin, *at, Control::Notifications);
+                }
+                if *a == Action::DismissItem {
+                    crate::questions::check(rd, skin, *at, a);
                 }
             }
             Action::SwitchItem | Action::ShowItem if !windows => {

@@ -113,6 +113,36 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
     all.into_iter().map(one).unzip()
 }
 
+/// The numbers of what waits for an answer.
+const ASKS: u64 = 700;
+/// Who asks, what, more about it, and what can be answered.
+const ASKED: [(&str, &str, &str, &[&str]); 3] = [
+    (
+        "Helper",
+        "Run a program?",
+        "fold --boats 12 maps/islands.pdf\n\nMakes twelve paper boats of the map",
+        &["Allow", "Deny"],
+    ),
+    ("Chat", "Ada", "Shall we meet at the lake?", &["Reply", "Mark as read"]),
+    ("Backup", "Overwrite the old copy?", "", &["Yes", "No"]),
+];
+
+/// What waits for an answer.
+fn questions() -> (Vec<Record>, Vec<FileMark>) {
+    let one = |(id, (app, title, more, buttons)): (u64, (&str, &str, &str, &[&str]))| {
+        let text = |t: &str| if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) };
+        let texts = [("app", app), ("title", title), ("text", more), ("time", "2026-06-18T10:09:00")];
+        let mut r: Record = texts.map(|(n, t)| (n.to_string(), text(t))).into();
+        r.insert("id".into(), Val::Text(id.to_string()));
+        r.insert("buttons".into(), Val::Num(buttons.len() as f64));
+        for i in 0..reshell_skin::MOST_BUTTONS {
+            r.insert(format!("button_{}", i + 1), text(buttons.get(i).unwrap_or(&"")));
+        }
+        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
+    };
+    (ASKS..).zip(ASKED).map(one).unzip()
+}
+
 /// The same for the disks of a computer.
 fn disks() -> (Vec<Record>, Vec<FileMark>) {
     let one = |(id, (letter, name, all, free)): (u64, (&str, &str, f64, f64))| {
@@ -182,6 +212,7 @@ fn items(i: &reshell_skin::Items) -> (Record, Vec<Record>) {
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
         WEB.. => return char::from_u32((id - WEB) as u32),
+        ASKS.. => ASKED.get((id - ASKS) as usize).map(|a| a.0),
         CLIPS.. => COPIED.get((id - CLIPS) as usize).map(|c| c.0),
         NOTICES.. => SAID.get((id - NOTICES) as usize).map(|n| n.0),
         FILES.. => NAMES.get((id - FILES) as usize).map(|f| f.0),
@@ -221,6 +252,10 @@ pub fn answer(from: &Origin) -> Answer {
             (list, marks) = notices();
             values.insert("count".into(), Val::Num(list.len() as f64));
             values.insert("fresh".into(), Val::Flag(true));
+        }
+        Origin::Questions => {
+            (list, marks) = questions();
+            values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::Clips => {
             (list, marks) = clips();
@@ -285,7 +320,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

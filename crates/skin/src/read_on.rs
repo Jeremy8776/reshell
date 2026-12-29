@@ -25,7 +25,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 40] = [
+const ACTIONS: [&str; 41] = [
     "open",
     "close",
     "toggle",
@@ -63,6 +63,7 @@ const ACTIONS: [&str; 40] = [
     "power",
     "media",
     "dismiss",
+    "answer",
     "add",
     "finish",
     "remove",
@@ -316,6 +317,7 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if with == "item" { Action::DismissItem } else { Action::DismissAll(with.into()) }
         }
+        "answer" => crate::questions::read(key, text, with)?,
         // Neither a timer nor anything else but the person does one of these two.
         "windows" => match (with, key) {
             ("start", "click") => Action::WindowsStart,

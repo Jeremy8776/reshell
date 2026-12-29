@@ -54,10 +54,11 @@ impl Files {
 }
 
 impl App {
-    /// Open the program that sent a notification, if the person allows the skin to see them. Windows has no way to open
+    /// Open the program that sent a notification or asks something, if the person allows the skin to see them. Windows has no way to open
     /// the very message for another program.
     pub fn open_sender(&mut self, id: u64) {
-        let card = self.hub.sources.cards().find(|c| c.id == id && c.notice.is_some());
+        let s = &self.hub.sources;
+        let card = s.cards().find(|c| c.id == id && (c.notice.is_some() || s.questions.has(id)));
         let Some(Whose::Program(program)) = card.map(|c| c.whose.clone()) else { return };
         if program.is_empty()
             || !self.desk.live.skin().asks.notifications
@@ -98,6 +99,7 @@ mod tests {
             text: String::new(),
             time: time.into(),
             came: 0,
+            buttons: vec![],
         };
         let all = vec![
             one(77, program("Mail"), "2026-12-27T12:30:05"),
