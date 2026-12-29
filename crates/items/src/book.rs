@@ -174,7 +174,10 @@ impl Book {
             let again =
                 e.repeat.iter().flat_map(|r| r.days(first.day, from, to, &mut steps)).collect::<Vec<_>>();
             let several = e.repeat.is_some() || !e.extra.is_empty();
-            let again = again.into_iter().map(|day| When { day, ..first });
+            // The end of a rule counts for its own days only, not for the first one or those that are added.
+            let end = e.repeat.as_ref().and_then(|r| r.last);
+            let ended = |w: &When| matches!(end, Some(Last::At(l)) if w.stamp(&self.zones) > l);
+            let again = again.into_iter().map(|day| When { day, ..first }).filter(|w| !ended(w));
             // An added day can be one that is there already. That is still once.
             let mut taken = HashSet::new();
             for w in [first].into_iter().chain(again).chain(e.extra.iter().copied()) {
@@ -182,10 +185,6 @@ impl Book {
                     return out;
                 }
                 if !taken.insert(w.key(&self.zones)) || e.except.iter().any(|x| x.same(&w, &self.zones)) {
-                    continue;
-                }
-                let ended = |l: &Last| matches!(l, Last::At(l) if w.stamp(&self.zones) > *l);
-                if w.day != first.day && e.repeat.as_ref().and_then(|r| r.last.as_ref()).is_some_and(ended) {
                     continue;
                 }
                 let mut item = self.placed(e, w, local);

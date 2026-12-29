@@ -3,6 +3,7 @@ mod cloud;
 use cloud::Cloud;
 use reshell_sources::*;
 use std::fs::{create_dir, create_dir_all, remove_dir, remove_dir_all, rename, write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -225,6 +226,22 @@ fn many_folders_can_be_watched_without_holding_them() {
     // The folder around it can get another name, and then this one is gone.
     rename(p.join("a"), p.join("c")).unwrap();
     w.until("the end", Result::is_err);
+}
+
+/// Windows' clock goes in steps, so a file that comes right after the reading can leave the time of the folder as it was.
+#[test]
+fn a_change_in_the_same_moment_is_seen() {
+    let p = Place::new("moment");
+    create_dir_all(p.join("a")).unwrap();
+    let w = Watcher::new(&[&Look { loose: true, ..look(&p.0, &["a"]) }]);
+    assert_eq!(w.next().unwrap().items.len(), 0);
+    let time = p.join("a").metadata().unwrap().modified().unwrap();
+    write(p.join("a\\new.txt"), "x").unwrap();
+    let mut folder = std::fs::OpenOptions::new();
+    // FILE_WRITE_ATTRIBUTES, and FILE_FLAG_BACKUP_SEMANTICS, without which no folder can be opened.
+    folder.access_mode(0x100).custom_flags(0x0200_0000);
+    folder.open(p.join("a")).unwrap().set_modified(time).unwrap();
+    w.until("a new file", |n| n.as_ref().is_ok_and(|l| names(l) == ["new.txt"]));
 }
 
 #[test]

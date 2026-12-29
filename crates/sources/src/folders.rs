@@ -22,6 +22,9 @@ const GLANCE: Duration = Duration::from_secs(2);
 /// The same for a folder of another computer that does not say when something changes in it.
 const FAR: Duration = Duration::from_secs(10);
 
+/// Two changes this close can have the same time. Windows' clock goes in steps, and some disks keep only every other second.
+const FRESH: Duration = Duration::from_secs(3);
+
 type News = (Look, Answer<Listing>);
 
 /// With a thread for each other computer, because one that is switched off lets everybody wait who asks it.
@@ -55,7 +58,7 @@ struct Watched {
     due: Option<Instant>,
     /// Not before, however much changes.
     rest: Instant,
-    /// Of a loose one: its own time when it was read, and when that was.
+    /// Of a loose one: its own time when it was read, and when that was. `None` also while that time is still fresh.
     turned: Option<(SystemTime, Instant)>,
 }
 
@@ -73,7 +76,8 @@ impl Watched {
                 self.due = Some(begin + GLANCE);
                 return None;
             }
-            self.turned = turned.map(|t| (t, begin));
+            // What comes a moment later may leave a fresh time as it is, so then it is read once more.
+            self.turned = turned.filter(|t| !fresh(*t, SystemTime::now())).map(|t| (t, begin));
         } else {
             let (own, number) = (own.clone(), self.number);
             let (shown, above) = listing::places(&self.what);
@@ -102,6 +106,11 @@ impl Watched {
     fn changed(&mut self, now: Instant) {
         self.due = Some(self.rest.max(now + GATHER));
     }
+}
+
+/// Whether something that happens now could still get this time. Clocks of other computers may be a little ahead.
+fn fresh(time: SystemTime, now: SystemTime) -> bool {
+    now.duration_since(time).unwrap_or_else(|e| e.duration()) < FRESH
 }
 
 /// Go on with those that are watched already.
@@ -175,6 +184,15 @@ mod tests {
         let all: Vec<_> =
             next.iter().map(|w| (w.what.root.as_str(), w.number, w.last.is_some(), w.due)).collect();
         assert_eq!(all, [("c", 3, false, Some(now)), ("b", 2, true, None)]);
+    }
+
+    #[test]
+    fn a_time_can_be_trusted_when_it_is_not_fresh() {
+        let now = SystemTime::now();
+        let second = Duration::from_secs(1);
+        assert!(fresh(now, now) && fresh(now - second, now) && fresh(now + second, now));
+        // One far ahead does not have it read again for ever.
+        assert!(!fresh(now - FRESH, now) && !fresh(now + 60 * second, now));
     }
 
     #[test]
