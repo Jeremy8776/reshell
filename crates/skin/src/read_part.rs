@@ -1,4 +1,5 @@
 //! Reads one part: what kind it is, and what only that kind has.
+use crate::branches::tree_name;
 use crate::chosen::chosen_name;
 use crate::control::Dial;
 use crate::go::way_name;
@@ -86,14 +87,15 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 
 fn list(s: &Section, names: &Names) -> Option<Kind> {
     // `data.song` alone is no value, but it is a list. So are the way to a folder, `data.files.way`, its tabs and
-    // what is chosen in it.
+    // what is chosen in it, and the tree that begins there.
     let data = |t: &str| {
         let n = t.strip_prefix("data.")?;
         let good = |n: &str| !n.is_empty() && !n.contains(['.', '/']);
         let kept = |end: &str, name: fn(&str) -> String| n.strip_suffix(end).filter(|n| good(n)).map(name);
         let plain = || good(n).then(|| n.to_string());
         let beside = kept(".way", way_name).or_else(|| kept(".tabs", tabs_name));
-        beside.or_else(|| kept(".chosen", chosen_name)).or_else(plain).map(Source::Data)
+        let beside = beside.or_else(|| kept(".chosen", chosen_name)).or_else(|| kept(".tree", tree_name));
+        beside.or_else(plain).map(Source::Data)
     };
     let of = match s.text("of") {
         Some((t, at)) => match (Source::NAMED.iter().find(|n| n.0 == t), Name::parse(t)) {
@@ -133,8 +135,13 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
     let most = s.number("most", 1.0..=crate::feed::MOST_FILES as f32).unwrap_or(200.0) as usize;
     let choose = choosing(s);
     let [drag, drop] = ["drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
+    let indent = s.number("indent", 0.0..=200.0);
+    if indent.is_some() && s.text("of").is_some_and(|t| !t.0.ends_with(".tree")) {
+        s.rd.report(s.at, "indent only works in a tree, such as of = \"data.places.tree\"");
+    }
+    let indent = indent.unwrap_or(14.0);
     let flow = s.choice("direction", &FLOWS[..3]);
-    Some(Kind::List { of: of?, each: each?, more, heads, none, find, most, choose, drag, drop, flow })
+    Some(Kind::List { of: of?, each: each?, more, heads, none, find, most, choose, drag, drop, indent, flow })
 }
 
 /// true, false or "click".

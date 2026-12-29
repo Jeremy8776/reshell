@@ -22,6 +22,11 @@ pub fn previews(skin: &Skin, panel: usize) -> bool {
     parts_of(skin, panel).into_iter().any(|i| skin.parts[i].kind == Kind::Preview)
 }
 
+/// Whether the arrows go on to the next file here. In a pane beside a list they belong to the list.
+pub fn looks_on(skin: &Skin, panel: usize) -> bool {
+    skin.panels[panel].about && previews(skin, panel)
+}
+
 /// Whether one of them is of no file: neither the panel is about one, nor is it in a list of the chosen ones.
 fn of_nothing(skin: &Skin, panel: usize) -> bool {
     let mut left: Vec<usize> = panel_content(&skin.panels[panel]).collect();

@@ -127,6 +127,8 @@ pub enum Kind {
         /// Files can be carried out of it, and into it. See `carry.rs`. Icons and pinned programs change places. See `order.rs`.
         drag: bool,
         drop: bool,
+        /// How much further in each level of a tree stands. See `branches.rs`.
+        indent: f32,
         /// `None`: the direction of what it is in.
         flow: Option<Flow>,
     },
@@ -341,6 +343,8 @@ pub enum Action {
     OpenItem,
     /// Go into the folder of the list entry. Opens what is none.
     EnterItem,
+    /// Show what is in this folder of a tree below it, or not any more. See `branches.rs`.
+    Unfold(Switch),
     /// Show the file or folder of the list entry in Explorer, marked.
     RevealItem,
     /// Put it on the clipboard, as Explorer does. An entry of the clipboard history is put back there.
@@ -368,6 +372,8 @@ pub enum Action {
     /// Bring what is on the clipboard into the folder that this source shows.
     Paste(String),
     NewFolder(String),
+    /// A new file in the folder that this source shows, by its ending. `None`: that of the list entry.
+    NewFile(String, Option<String>),
     /// Take the last change back.
     UndoChange,
     /// Out of the folder that this source shows in the panel.

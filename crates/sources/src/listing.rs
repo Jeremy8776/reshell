@@ -25,13 +25,15 @@ pub const MOST: usize = 20_000;
 /// Folders inside each other.
 pub(crate) const DEEPEST: usize = 40;
 
-const KNOWN: [(&str, GUID); 6] = [
+const KNOWN: [(&str, GUID); 7] = [
     ("Desktop", FOLDERID_Desktop),
     ("Documents", FOLDERID_Documents),
     ("Downloads", FOLDERID_Downloads),
     ("Pictures", FOLDERID_Pictures),
     ("Music", FOLDERID_Music),
     ("Videos", FOLDERID_Videos),
+    // Windows keeps a shortcut there to everything that was opened lately.
+    ("Recent", FOLDERID_Recent),
 ];
 
 /// What to read. Whoever wants the same gets the same answer.
@@ -57,6 +59,9 @@ pub struct Look {
     pub filter: Vec<String>,
     /// What belongs together by this stands together. `true`: the last group comes first.
     pub group: Option<(Sort, bool)>,
+    /// One of many that are shown together, one in the other. It is not held open, because while it is nobody could give the folders
+    /// around it another name. News of it come a little later.
+    pub loose: bool,
 }
 
 impl Look {
@@ -162,9 +167,12 @@ pub fn plain(name: &str) -> bool {
 }
 
 fn known(name: &str) -> Option<PathBuf> {
-    let id = KNOWN.iter().find(|k| k.0 == name)?.1;
+    known_folder(&KNOWN.iter().find(|k| k.0 == name)?.1)
+}
+
+pub(crate) fn known_folder(id: &GUID) -> Option<PathBuf> {
     unsafe {
-        let p = SHGetKnownFolderPath(&id, KF_FLAG_DEFAULT, None).ok()?;
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let out = p.to_string().ok().map(PathBuf::from);
         CoTaskMemFree(Some(p.0 as _));
         out
@@ -261,6 +269,11 @@ pub(crate) fn names(
         }
     };
     entries(&f, true, &mut seen).map_err(|_| GONE.into())
+}
+
+/// When something in the folder came, went or got another name. `None`: nobody knows.
+pub(crate) fn turned(look: &Look) -> Option<std::time::SystemTime> {
+    reach(&look.root, &look.inside, false).ok()?.0.metadata().ok()?.modified().ok()
 }
 
 /// What to watch for it: the folder itself, and the one above it.

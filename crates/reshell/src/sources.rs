@@ -15,7 +15,8 @@ use reshell_service::Grant;
 use reshell_skin::Origin;
 use reshell_sources::{
     Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
-    Look, Media, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web, WebNews,
+    Look, Media, NewKind, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web,
+    WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -35,6 +36,7 @@ pub enum News {
     /// A program asks something, or does not any more.
     Ask(AskNews),
     Clips(Answer<Vec<Clip>>),
+    NewFiles(Vec<NewKind>),
     Page(Page, Answer<Found>),
     Search(Quest, Answer<Hits>),
     Book(BooksNews),
@@ -182,7 +184,14 @@ impl Desk {
                     let script = panel.script.as_ref().and_then(|f| self.live.scripts().get(f));
                     script.filter(|t| reshell_script::mentions(t, &s.feed.name)).map(|_| (false, place))
                 };
-                places = places_of(open.iter().filter_map(asks));
+                // A tree shows many folders at once, and begins at the first one wherever the panel is.
+                let top: &[String] = &[];
+                let trees = open.iter().filter(|p| skin.has_tree(**p, &s.feed.name));
+                let trees = trees.flat_map(|p| {
+                    let inside = self.session.unfolded(&skin.panels[*p].name, &s.feed.name);
+                    std::iter::once(top).chain(inside.map(Vec::as_slice)).map(|w| (true, w))
+                });
+                places = places_of(open.iter().filter_map(asks).chain(trees));
             }
             let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
@@ -290,6 +299,13 @@ impl App {
             // Neither is what was copied.
             s.said.remove(&About::Clips);
         }
+        // Programs come and go, so whoever opens the menu gets what there is now.
+        if now.new_files && !s.wanted.new_files {
+            let find = || post(Event::Source(Box::new(News::NewFiles(new_kinds()))));
+            if let Err(e) = std::thread::Builder::new().name("new files".into()).spawn(find) {
+                eprintln!("{e}");
+            }
+        }
         let quests = |w: &Wanted| -> Vec<Quest> {
             w.quests.iter().cloned().chain(w.folders.iter().filter_map(Quest::below)).collect()
         };
@@ -367,6 +383,7 @@ impl App {
             News::Ask(n) => return self.ask_news(n),
             News::Clips(_) if !self.hub.sources.wanted.clips => return,
             News::Clips(a) => (About::Clips, a.map(|a| self.files.clipped(a))),
+            News::NewFiles(all) => (About::NewFiles, Ok(crate::said::from_kinds(&all))),
             News::Search(q, _) if !self.hub.sources.wanted.quests.contains(&q) => return,
             News::Search(q, a) => {
                 let s = &mut self.hub.sources;

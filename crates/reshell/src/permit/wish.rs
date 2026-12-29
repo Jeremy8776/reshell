@@ -40,7 +40,7 @@ impl Wish {
                 let inside = if folder == COMPUTER { "" } else { " and in all folders inside it" };
                 vec![format!(
                     "change files in {}{inside}: give them another name, move them, put them into the Recycle Bin, copy \
-                     files into it and make new folders",
+                     files into it and make new files and folders",
                     whose(folder)
                 )]
             }

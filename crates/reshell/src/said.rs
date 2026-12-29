@@ -1,7 +1,7 @@
 //! What the data sources have said last, and the form in which a skin gets it.
 use crate::files::Card;
 use reshell_skin::{Answer as Told, FileMark, MOST_ENTRIES, Record, Val, crumbs};
-use reshell_sources::{Player, Playing, Reading};
+use reshell_sources::{NewKind, Player, Playing, Reading};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -79,6 +79,19 @@ pub fn from_reading(r: Reading) -> (Record, Vec<Record>, Vec<Card>) {
             (Record::new(), all.into_iter().map(entry).collect(), vec![])
         }
     }
+}
+
+pub fn from_kinds(all: &[NewKind]) -> (Record, Vec<Record>, Vec<Card>) {
+    let entry = |k: &NewKind| {
+        let ending = Val::Text(k.ending.clone());
+        Record::from([
+            ("id".into(), ending.clone()),
+            ("name".into(), Val::Text(k.name.clone())),
+            ("ending".into(), ending),
+        ])
+    };
+    let count = ("count".into(), Val::Num(all.len() as f64));
+    (Record::from([count]), all.iter().map(entry).collect(), vec![])
 }
 
 impl Said {

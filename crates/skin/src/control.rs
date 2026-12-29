@@ -1,7 +1,7 @@
 //! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications, questions and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
-use crate::feed::{COMPUTER, FOLDERS, ItemKind};
+use crate::feed::{COMPUTER, FOLDERS, ItemKind, RECENT};
 use crate::skin::Switch;
 use crate::value::Name;
 use reshell_address::Host;
@@ -84,6 +84,7 @@ pub struct Asks {
 pub fn whose(folder: &str) -> String {
     match folder {
         COMPUTER => "all folders on this computer".into(),
+        RECENT => "the files and folders that you opened lately".into(),
         f if FOLDERS.contains(&f) => format!("your folder {folder}"),
         // Nobody is asked about this one before it has been chosen.
         f if crate::ask::placeholder(f).is_some() => "the folder that you choose for it".into(),

@@ -101,7 +101,9 @@ const ITEM_VALUES: [&str; 5] = ["count", "more", "today", "removed", "version"];
 const ITEM_FIELDS: [&str; 12] =
     ["kind", "title", "text", "place", "day", "last", "time", "until", "done", "late", "source", "own"];
 /// The folders of Windows that go by their name.
-pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+pub const FOLDERS: [&str; 7] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", RECENT];
+/// Shortcuts to the files and folders that the person has opened lately, in any program.
+pub const RECENT: &str = "Recent";
 /// The folder that has all disks of this computer in it.
 pub const COMPUTER: &str = "Computer";
 
@@ -142,6 +144,8 @@ pub enum Origin {
         /// The text of the skin, in `my.`, that has the letters.
         find: String,
     },
+    /// The kinds of files that Windows and the programs offer to make.
+    NewFiles,
     /// The texts in the clipboard history of Windows.
     Clips,
     /// Events, tasks and notes: those of Reshell and those of everything that the person has connected.
@@ -187,7 +191,7 @@ impl Origin {
             Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
             Origin::Notices => NOTICE_VALUES.to_vec(),
             Origin::Search { .. } => SEARCH_VALUES.to_vec(),
-            Origin::Clips | Origin::Questions => CLIP_VALUES.to_vec(),
+            Origin::Clips | Origin::Questions | Origin::NewFiles => CLIP_VALUES.to_vec(),
             Origin::Items(_) => ITEM_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
@@ -206,6 +210,7 @@ impl Origin {
             Origin::Questions => QUESTION_FIELDS.to_vec(),
             Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
             Origin::Clips => CLIP_FIELDS.to_vec(),
+            Origin::NewFiles => vec!["name", "ending"],
             Origin::Items(_) => ITEM_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
@@ -229,6 +234,7 @@ impl Origin {
             | Origin::Notices
             | Origin::Questions
             | Origin::Items(_)
+            | Origin::NewFiles
             | Origin::Clips => true,
             Origin::Web(w) => w.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
@@ -236,7 +242,7 @@ impl Origin {
     }
     /// Whether nothing of it may be read for a skin before the person has said yes.
     pub fn private(&self) -> bool {
-        !matches!(self, Origin::Media | Origin::Counter { .. })
+        !matches!(self, Origin::Media | Origin::NewFiles | Origin::Counter { .. })
     }
 }
 

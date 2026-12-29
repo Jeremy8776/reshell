@@ -75,6 +75,8 @@ pub struct Manner {
     pub deep: Whether,
     pub filter: Words,
     pub group: Option<SortBy>,
+    /// Some list shows it as a tree. See `branches.rs`.
+    pub tree: bool,
 }
 
 impl Default for Manner {
@@ -86,6 +88,7 @@ impl Default for Manner {
             deep: Whether::Is(false),
             filter: Words::Are(vec![]),
             group: None,
+            tree: false,
         }
     }
 }
@@ -144,6 +147,8 @@ pub struct FolderView {
     pub deep: bool,
     pub filter: Vec<String>,
     pub group: Option<(FileSort, bool)>,
+    /// Many folders of it can be on the screen at the same time.
+    pub tree: bool,
 }
 
 /// The letters that somebody has typed to find something, as sources and lists look for them.
@@ -172,6 +177,7 @@ impl Session {
             hidden: is(&s.hidden),
             deep: is(&s.deep) && find.chars().count() >= LEAST_SOUGHT,
             find,
+            tree: s.tree,
             filter: match &s.filter {
                 Words::Are(all) => all.clone(),
                 Words::Own(n) => {

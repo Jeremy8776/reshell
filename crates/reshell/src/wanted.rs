@@ -16,6 +16,7 @@ pub enum About {
     Notices,
     Questions,
     Clips,
+    NewFiles,
     /// With what is looked for.
     Search(Quest),
     /// Events, tasks and notes on these days.
@@ -39,6 +40,7 @@ pub struct Wanted {
     pub notices: bool,
     pub questions: bool,
     pub clips: bool,
+    pub new_files: bool,
     pub quests: BTreeSet<Quest>,
     pub items: BTreeSet<Span>,
     pub pages: Vec<(Page, Duration)>,
@@ -53,6 +55,7 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
         Origin::Notices => About::Notices,
         Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
+        Origin::NewFiles => About::NewFiles,
         Origin::Search { folders, .. } => {
             About::Search(Quest { roots: folders.clone(), words: now.sought.clone()?, within: None })
         }
@@ -68,6 +71,8 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
             deep: now.view.deep,
             filter: now.view.filter.clone(),
             group: now.view.group.map(|g| (sort(g.0), g.1)),
+            // The first one can be shown anywhere else as well.
+            loose: now.view.tree && !inside.is_empty(),
         }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
             path: path.clone(),
@@ -98,6 +103,7 @@ pub fn explained(f: &Feed) -> String {
             "notifications with buttons, looked for every 3 s, and what programs ask Reshell".to_string()
         }
         Origin::Clips => "the texts in the clipboard history of Windows, when it changes".to_string(),
+        Origin::NewFiles => "the kinds of new files that Windows and your programs offer, once".to_string(),
         Origin::Search { folders, find } => {
             let all = folders.join(", ");
             format!("files by their names in {all} and all folders inside, while my.{find} has letters")
@@ -169,7 +175,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
     let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, false);
-    let mut questions = false;
+    let (mut questions, mut new_files) = (false, false);
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     for (skin, pages, shows) in all {
@@ -180,12 +186,14 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     let least = counters.entry(c).or_insert(*every);
                     *least = least.min(*every);
                 }
-                (About::Folder(l), _) => {
-                    folders.extend(s.places.iter().map(|p| Look { inside: p.clone(), ..l.clone() }));
+                (About::Folder(_), _) => {
+                    let all = s.places.iter().filter_map(|p| about(feed, p, s, pages));
+                    folders.extend(all.filter_map(|a| if let About::Folder(l) = a { Some(l) } else { None }));
                 }
                 (About::Notices, _) => notices = true,
                 (About::Questions, _) => (notices, questions) = (true, true),
                 (About::Clips, _) => clips = true,
+                (About::NewFiles, _) => new_files = true,
                 (About::Search(q), _) => _ = quests.insert(q),
                 (About::Items(s), _) => _ = items.insert(s),
                 (About::Web(p), _) => {
@@ -206,6 +214,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         notices,
         questions,
         clips,
+        new_files,
         quests,
         items,
         pages,

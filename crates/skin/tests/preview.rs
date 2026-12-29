@@ -218,6 +218,7 @@ fn a_window_shows_what_is_in_the_chosen_file_beside_the_others() {
     let mut d = Desk::new(PANE);
     d.session.hear("desk", &answer(&[], &[(1, "a.txt"), (2, "b.pdf")]));
     let skin = d.skin.clone();
+    assert_eq!([previews(&skin, 0), looks_on(&skin, 0)], [true, false], "the arrows are for the list");
     for (id, _) in [(2, "b.pdf"), (1, "a.txt")] {
         d.session.choose(&skin, &format!("a@7/files/file:{id}"), false, false);
         d.session.tell_chosen(&skin);

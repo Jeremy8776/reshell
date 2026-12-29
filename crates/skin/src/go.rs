@@ -6,6 +6,7 @@
 //! Invariants:
 //! - Only the person goes to a place by name: with a click, or with Enter in a field. See `read_on.rs`.
 //! - A skin says a name or shows a field, and the program finds the folder. It comes back through [`Session::arrive`].
+use crate::branches::{files_of, whole as is_computer};
 use crate::effect::Effect;
 use crate::feed::{Answer, COMPUTER, FOLDERS, Fed, Origin, source_of};
 use crate::places::{DEEPEST, panel_of};
@@ -104,15 +105,12 @@ pub fn keep(fed: &mut Fed, feed: &str, answer: &Rc<Answer>) {
     fed.insert(feed.into(), answer.clone());
 }
 
-fn is_computer(skin: &Skin, feed: &str) -> bool {
-    matches!(skin.feed(feed).map(|f| &f.from), Some(Origin::Folder { folder, .. }) if folder == COMPUTER)
-}
-
 impl Session {
-    /// The panel in which something goes elsewhere. In a menu that is the one where the menu was asked for.
+    /// The panel in which something goes elsewhere. In a menu that is the one where the menu was asked for or opened from.
     pub(crate) fn goes_in(&self, key: &str) -> String {
         let panel = panel_of(key);
-        self.about.get(panel).map_or(panel, |a| &a.panel).into()
+        let opener = self.openers.get(panel).filter(|_| !self.rooms.contains_key(panel));
+        self.about.get(panel).map(|a| &a.panel).or(opener).map_or(panel, |p| p).into()
     }
 
     /// The person goes there. Where they were is the first place on the way back.
@@ -182,7 +180,10 @@ impl Session {
                 let to = self.my.get(&name).map(Val::show).unwrap_or_default();
                 return self.effects.push(Effect::Go { panel, feed, to, into });
             }
-            To::Item => self.place_of_item(skin, &who.key, &feed),
+            To::Item => match self.path_of_item(skin, &who.key) {
+                Some(to) => return self.effects.push(Effect::Go { panel, feed, to, into }),
+                None => self.place_of_item(skin, &who.key, &feed),
+            },
             To::Here => Some(self.place(&panel, &feed).to_vec()),
             To::Around => {
                 self.file(skin, &who.key).filter(|f| f.0 == feed).map(|(_, place, f)| f.place(place))
@@ -192,6 +193,16 @@ impl Session {
         if let Some(place) = place {
             self.arrive(&panel, &feed, place, into);
         }
+    }
+
+    /// The `path` of an entry of a list of the skin's own, or of the panel about it.
+    fn path_of_item(&self, skin: &Skin, key: &str) -> Option<String> {
+        let own = match self.entry_at(skin, key) {
+            Some((of, _)) => matches!(of, Source::My(_)),
+            None => self.about.get(panel_of(key)).is_some_and(|a| a.feed.is_empty()),
+        };
+        let path = self.entry(skin, key).filter(|_| own)?.get("path")?.show();
+        Some(path).filter(|p| !p.is_empty())
     }
 
     /// Where the entry with this key is, for a source that shows the whole computer.
@@ -315,7 +326,8 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         let what = "only a source with folder = \"Computer\" can go to any folder";
         return rd.report(at, format!("\"go {feed}\": {what}. Use \"enter item\" and \"up {feed}\" here"));
     }
-    if *to == To::Item && !own_way && !lists(&|n| is_computer(skin, n)) {
+    let own_list = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
+    if *to == To::Item && !own_way && !own_list && !lists(&|n| is_computer(skin, files_of(n))) {
         let what = "only works in a list of this source or of its way";
         rd.report(at, format!("\"go {feed} item\" {what}, such as of = \"data.{feed}.way\""));
     }

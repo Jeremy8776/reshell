@@ -2,6 +2,7 @@
 //! person listens to, keeps, copies or is told never gets into one.
 use reshell_items::Day;
 use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, Record, SortBy, Val, crumbs};
+use reshell_sources::NewKind;
 
 /// The pictures from the web. This and the number of the letter that stands for one.
 pub const WEB: u64 = 1000;
@@ -313,6 +314,12 @@ pub fn answer(from: &Origin) -> Answer {
         Origin::Clips => {
             (list, marks) = clips();
             values.insert("count".into(), Val::Num(list.len() as f64));
+        }
+        Origin::NewFiles => {
+            let all =
+                [("Bitmap image", "bmp"), ("Text Document", "txt"), ("Compressed (zipped) Folder", "zip")];
+            let kind = |(name, ending): (&str, &str)| NewKind { ending: ending.into(), name: name.into() };
+            (values, list, _) = crate::said::from_kinds(&all.map(kind));
         }
         Origin::Folder { folder, only, manner } => {
             let sort = &manner.sort;

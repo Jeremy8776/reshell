@@ -12,13 +12,14 @@ format = 2
 name = "Explorer"
 about = "A file window that you can change completely. Double-click opens, right click has more, and the edges change its size."
 kind = "window"
-remember = ["view", "sort", "hidden", "endings", "group", "deep", "pane"]    # there again after a restart
+remember = ["view", "sort", "hidden", "endings", "group", "deep", "pane", "pins"]    # there again after a restart
 
 # Reshell asks you once. This is more than for one folder: the skin sees the names of all your files and folders and where they
-# are. It never sees what is in a file, and has no way to send anything anywhere.
+# are. It never sees what is in a file, and has no way to send anything anywhere. "Recent" is what you opened lately, in any program.
+# Take it out here, and [data.recent] below, if you do not want that.
 # "change" is a question of its own, when you first click something that changes files. Nothing is ever deleted for good.
 [permissions]
-folders = ["Computer"]
+folders = ["Computer", "Recent"]
 change = ["Computer"]
 
 [my]
@@ -38,6 +39,7 @@ groups = ["Nothing", "Name", "Changed", "Type", "Size"]
 sorted = "Name"                             # the names in the menu for sort and group, and whether it is turned round
 turned = false
 grouped = "Nothing"
+pins = []                                   # the folders that you have pinned to the side
 kinds = []                                  # what the filter can say. The script fills these in
 times = []
 sizes = []
@@ -52,9 +54,19 @@ deep = "my.deep"
 filter = "my.filter"
 group = "my.group"
 
-[data.disks]                                # the disks at the side. It stays at the first folder
+[data.disks]                                # the disks at the side, and the folders in them. It stays at the first folder
 from = "folder"
 folder = "Computer"
+filter = ["folders"]
+
+[data.recent]                               # shortcuts to what you opened lately. Windows keeps them
+from = "folder"
+folder = "Recent"
+sort = "changed"
+filter = ["shortcuts"]
+
+[data.kinds]                                # the kinds of new files, for the menu "New"
+from = "new_files"
 
 [colors]
 paper = "#181b22f2"
@@ -475,7 +487,7 @@ type = "icon"
 symbol = "E8FD"
 size = 13
 
-# Below it: places and disks at the side, and the files
+# Below it: places, pinned folders and disks at the side, and the files
 
 [part.body]
 type = "row"
@@ -494,7 +506,7 @@ align = "top"
 scroll = true
 bar = "none"
 border = "none"
-content = ["computer", "desktop", "downloads", "documents", "pictures", "music", "videos", "disks_head", "disks"]
+content = ["computer", "desktop", "downloads", "documents", "pictures", "music", "videos", "pins", "disks_head", "disks"]
 
 [part.computer]
 type = "row"
@@ -700,35 +712,76 @@ text_size = 12
 text_align = "left"
 color = "quiet"
 
-[part.disks]
+[part.disks]                                # the folders of each disk unfold below it
 type = "list"
-of = "data.disks"
-each = "disk"
+of = "data.disks.tree"
+each = "branch"
 direction = "column"
 width = "fill"
 gap = 2
+indent = 12                                 # how much further to the right a folder in a folder stands
+drop = true                                 # files can be dropped on each of them
 
-[part.disk]
-type = "column"
+[part.branch]
+type = "row"
 width = "fill"
-padding = [7, 10, 9, 10]
+padding = [5, 8, 5, 4]
 gap = 6
 radius = 10
 border = "none"
 move = "calm"
-label = "{item.name}, {item.free:size} free"
-content = ["disk_name", "disk_full"]
+label = "{item.name}"
+content = ["turn", "branch_sign", "branch_name"]
 on.click = "go files item"
 on.middle_click = "tab files behind item"
+on.right_click = "open menu"
+when."item.kind == 'disk'" = { content = ["turn", "branch_sign", "disk"], label = "{item.name}, {item.free:size} free" }
 when.hover = { background = "raised" }
 when.pressed = { background = "lit" }
 when.focus = { border = "quiet" }
+when."item.path == data.files.path" = { background = "lit" }
+when.receiving = { background = "lit", border = "ink" }
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
 
-[part.disk_name]
+[part.turn]
+type = "stack"
+width = 20
+height = 22
+radius = 6
+background = "#00000000"
+border = "none"
+move = "calm"
+label = "Unfold {item.name}"
+content = ["turn_sign"]
+on.click = "toggle item"
+when.hover = { background = "lit" }
+when."item.open" = { label = "Fold {item.name}" }
+when."item.empty" = { opacity = 0 }
+
+[part.turn_sign]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+when."item.open" = { symbol = "E70D" }
+
+[part.branch_sign]
+type = "icon"
+of = "item"
+size = 16
+
+[part.branch_name]
 text = "{item.name}"
 width = "fill"
 text_align = "left"
 wrap = false
+
+[part.disk]
+type = "column"
+width = "fill"
+gap = 5
+content = ["branch_name", "disk_full"]
 
 [part.disk_full]
 type = "meter"
@@ -738,6 +791,47 @@ height = 4
 radius = 2
 background = "lit"
 fill = "accent"
+
+[part.pins]                                 # folders that you have pinned, with "Pin to the side" in the menu of a folder
+type = "list"
+of = "my.pins"
+each = "pin"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.pin]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "{item.name}, pinned"
+content = ["pin_sign", "pin_name"]
+on.click = "go files item"
+on.middle_click = "tab files behind item"
+on.right_click = "open pin_menu"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."item.path == data.files.path" = { background = "lit" }
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
+
+[part.pin_sign]
+type = "icon"
+symbol = "E718"
+size = 15
+color = "accent"
+
+[part.pin_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
 
 # The pane at the right: what is known about the chosen file, or what is in it
 
@@ -869,6 +963,7 @@ gap = 4
 content = ["tiles"]
 when."my.view == 'Details'" = { content = ["heads", "rows"] }
 when."my.view == 'List' or my.view == 'Tiles' or my.view == 'Content'" = { content = ["rows"] }
+when."data.files.depth == 0 and my.find == ''" = { content = ["tiles", "recent_head", "recent"] }
 
 [part.tiles]
 type = "list"
@@ -881,6 +976,7 @@ most = 20000                                # of a long list only what is near i
 choose = "click"                            # a click chooses, a double click opens. true: a click opens, Ctrl and Shift choose
 drag = true                                 # pull files to another window
 drop = true                                 # and drop them here
+on.right_click = "open new"                 # on the empty space between the files
 direction = "grid"
 columns = "fit"                             # as many as there is room for
 gap = 4
@@ -1052,6 +1148,7 @@ most = 20000
 choose = "click"
 drag = true
 drop = true
+on.right_click = "open new"
 direction = "grid"
 columns = 1
 gap = 1
@@ -1186,6 +1283,60 @@ when."my.find != '' or my.filter != ''" = { text = "Nothing fits" }
 when."data.files.busy" = { text = "Looking in the folders inside" }
 when."data.files.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
 
+# What was opened lately, below the disks on the first page
+
+[part.recent_head]
+text = "Opened lately"
+width = "fill"
+padding = [10, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+when."data.recent.count == 0" = { text = "" }
+
+[part.recent]
+type = "list"
+of = "data.recent"
+each = "lately"
+most = 15
+direction = "column"
+width = "fill"
+height = 260
+gap = 2
+scroll = true
+
+[part.lately]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 12, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "{item.short}"
+content = ["lately_icon", "lately_name", "lately_when"]
+on.click = "open item"                      # with its own program. A folder opens where all folders open
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+
+[part.lately_icon]
+type = "icon"
+of = "item"
+size = 18
+
+[part.lately_name]
+text = "{item.short}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.lately_when]
+text = "{item.changed:dd/MM/yyyy HH:mm}"
+text_size = 12
+color = "quiet"
+
 # The foot: how many there are, and what can be done in this folder
 
 [part.foot]
@@ -1193,7 +1344,7 @@ type = "row"
 width = "fill"
 height = 30
 gap = 6
-content = ["count", "undo", "new_folder", "paste"]
+content = ["count", "undo", "new_button", "paste_button"]
 
 [part.count]
 text = "{data.files.count} entries"
@@ -1234,7 +1385,7 @@ type = "icon"
 symbol = "E7A7"
 size = 13
 
-[part.new_folder]
+[part.new_button]
 type = "stack"
 width = 30
 height = 30
@@ -1242,21 +1393,21 @@ radius = 15
 background = "raised"
 border = "none"
 move = "calm"
-label = "New folder"
-content = ["new_folder_sign"]
-on.click = "new_folder files"
+label = "New"
+content = ["new_sign"]
+on.click = "toggle new"
 opacity = 0.35
 when."data.files.depth > 0" = { opacity = 1 }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
 
-[part.new_folder_sign]
+[part.new_sign]
 type = "icon"
-symbol = "E8F4"
+symbol = "E710"
 size = 13
 
-[part.paste]
+[part.paste_button]
 type = "stack"
 width = 30
 height = 30
@@ -1785,6 +1936,7 @@ text_align = "left"
 # The menu of a file
 
 [panel.menu]
+script = "explorer.luau"
 of = "item"                                 # it is about the file that opened it, so item works in here too
 open = false
 place = "mouse"
@@ -1803,8 +1955,8 @@ content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link
 on.click_outside = "close menu"
 when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "bin", "properties"] }
 when."item.folder and item.chosen <= 1" = { content = ["about", "open", "place_of", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
-when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "in_tab", "in_window", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
-when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "show", "as_path", "properties"] }
+when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
+when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "as_path", "properties"] }
 when.closed = { opacity = 0, scale = 0.95 }
 
 [part.about]
@@ -1875,6 +2027,18 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "another window files item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.to_side]
+text = "Pin to the side"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["run pin", "close menu"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
@@ -1983,6 +2147,169 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "properties item"]    # Windows' own window about it
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# The menu of a pinned folder
+
+[panel.pin_menu]
+script = "explorer.luau"
+of = "item"
+label = "Menu of {item.name}"
+content = ["about_pin", "pin_tab", "pin_window", "unpin"]
+open = false
+place = "mouse"
+width = 210
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+keys = true
+move = "calm"
+on.click_outside = "close pin_menu"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.about_pin]
+text = "{item.path}"
+width = "fill"
+padding = [6, 10, 6, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+
+[part.pin_tab]
+text = "Open in a new tab"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close pin_menu", "tab files new item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.pin_window]
+text = "Open in a new window"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close pin_menu", "another window files item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.unpin]
+text = "Take away from the side"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["run unpin", "close pin_menu"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# New files and folders, and what else can be done in this folder
+
+[panel.new]
+label = "New"
+content = ["new_head", "new_folder", "offers", "paste", "undo_it"]
+when."data.files.depth == 0" = { content = ["new_nowhere"] }
+open = false
+place = "mouse"
+width = 210
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+keys = true
+move = "calm"
+on.click_outside = "close new"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.new_head]
+text = "New in {data.files.here}"
+width = "fill"
+padding = [6, 10, 6, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+
+[part.new_nowhere]
+text = "Open a disk or a folder first"
+width = "fill"
+padding = [6, 10, 6, 10]
+text_align = "left"
+color = "quiet"
+
+[part.new_folder]
+text = "Folder"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close new", "new_folder files"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.offers]                               # what Windows and your programs offer
+type = "list"
+of = "data.kinds"
+each = "kind_of_new"
+most = 20
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.kind_of_new]
+text = "{item.name}"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close new", "new_file files item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.undo_it]
+text = "Undo the last change"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close new", "undo change"]
+opacity = 0.4
+when.undoable = { opacity = 1 }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.paste]
+text = "Paste"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close new", "paste files"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 

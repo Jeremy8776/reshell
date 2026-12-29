@@ -128,7 +128,7 @@ label = "{item.name}"
 on.click = "open item"
 ```
 
-- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or `"{ask.place}"`.
+- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent", a full path on this computer, or `"{ask.place}"`.
 - An entry has `name`, `kind` ("folder", "file" or "link"), `ending`, `size` and `changed`. A skin sees names, never paths, as with programs.
 - `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out unless `hidden` says otherwise. `find`,
   `deep`, `filter` and `group` find files in all folders inside, keep some kinds, and put them together, see [the settings](SKIN-SETTINGS.md#finding-files-in-the-folders-inside).

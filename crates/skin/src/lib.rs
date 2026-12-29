@@ -9,6 +9,7 @@
 
 mod about;
 mod ask;
+mod branches;
 mod build;
 mod carry;
 mod change;
@@ -80,6 +81,7 @@ mod web;
 pub mod write;
 
 pub use ask::{Ask, AskKind};
+pub use branches::Branch;
 pub use build::{Area, PAPER, Stage};
 pub use carry::{Landing, Lift};
 pub use change::FileChange;
@@ -100,7 +102,7 @@ pub use pack::Pack;
 pub use photos::{Photo, Photos};
 pub use pins::{NO_NOTICES, Pin};
 pub use place::{Moved, Stand};
-pub use preview::{key_at, previews, space_at};
+pub use preview::{key_at, looks_on, previews, space_at};
 pub use props::*;
 pub use read::{known_settings, parse, parse_own, parse_telling, parse_under};
 pub use read_on::state_name;

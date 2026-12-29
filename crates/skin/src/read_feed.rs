@@ -1,6 +1,6 @@
 //! Reads `[data.name]`, and looks for mistakes about sources that only show when the whole file has been read.
 use crate::ask::{check_folder, placeholder};
-use crate::chosen::chosen_of;
+use crate::branches::{files_of, tree_of};
 use crate::feed::*;
 use crate::read::{Seen, named};
 use crate::read_web;
@@ -48,11 +48,12 @@ fn one(s: &Section) -> Option<Origin> {
         Notices,
         Questions,
         Clips,
+        NewFiles,
         Items,
         Web,
     }
     if !s.has("from") {
-        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"items\" or \"web\"";
+        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\" or \"web\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
@@ -63,6 +64,7 @@ fn one(s: &Section) -> Option<Origin> {
         ("notifications", From::Notices),
         ("questions", From::Questions),
         ("clipboard", From::Clips),
+        ("new_files", From::NewFiles),
         ("items", From::Items),
         ("web", From::Web),
     ];
@@ -71,6 +73,7 @@ fn one(s: &Section) -> Option<Origin> {
         From::Notices => Origin::Notices,
         From::Questions => Origin::Questions,
         From::Clips => Origin::Clips,
+        From::NewFiles => Origin::NewFiles,
         From::Items => Origin::Items(crate::items::read(s)?),
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Folder => {
@@ -234,9 +237,7 @@ fn is(skin: &Skin, n: &str, from: Origin) -> bool {
 
 /// Whether a list shows a source that fits.
 pub(crate) fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
-    skin.parts
-        .iter()
-        .any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(chosen_of(n).unwrap_or(n))))
+    skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(files_of(n))))
 }
 
 /// Those of files, notifications and copied texts: `"open item"`, `"enter item"`, `"up name"`, `"dismiss item"` and `"dismiss name"`.
@@ -352,6 +353,11 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
             && !matches!(of, Source::Data(n) if skin.feed(n).is_none_or(|f| matches!(f.from, Origin::Folder { .. })))
         {
             rd.report(*at, "choose only works in a list of a source with from = \"folder\"");
+        }
+        if let Kind::List { choose: Choosing::Keys | Choosing::Click, .. } = &p.kind
+            && matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if tree_of(n).is_some())
+        {
+            rd.report(*at, "choose does not work in a tree");
         }
         crate::carry::check(rd, skin, *at, &p.kind);
         crate::long::check(rd, skin, *at, p);

@@ -89,9 +89,9 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Search in all folders inside | Built, by name, with "Go to its folder". Up to 5,000 files, and a minute at most. Not by what is in a file | 6 |
 | Filters on a column, grouping | Built: one menu for type, date and size, and groups by name, type, date or size | 6 |
 | Details pane, preview pane | Built, Alt+Shift+P and Alt+P. The foot says how many are chosen and how large they are | 6 |
-| Navigation tree | Missing, places and disks are there | 7 |
-| Quick access: own pins, recent files | Missing | 7 |
-| New text document and other new files | Missing | 7 |
+| Navigation tree | Built: folders unfold below each disk, with menu, dropping and the arrow keys | 7 |
+| Quick access: own pins, recent files | Built: "Pin to the side" in the menu of a folder, and what was opened lately below the disks. Pins stand in the order in which they were made | 7 |
+| New text document and other new files | Built: the menu "New", by its button or a right click between the files | 7 |
 | Menu entries of other programs (7-Zip, Git, Print, Share, earlier versions) | Missing. As "More..." in a process of its own | 8 |
 | ZIP files: extract, compress | Missing | 8 |
 | "Show in Explorer" with the file marked | Stays with Explorer | 8 |
@@ -110,7 +110,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 4. **Looking** (built): thumbnails, views, hidden files, long lists.
 5. **Tabs and windows** (built): tabs with the keys of Explorer, and up to 16 windows of a skin.
 6. **Finding** (built): in all folders inside, filters, groups, panes.
-7. **Places**: a tree, pins, recent files, new files.
+7. **Places** (built): a tree, pins, recent files, new files.
 8. **With others**: "More...", ZIP files, a marked file, snapping.
 9. **Elsewhere**: other computers, the Recycle Bin, phones.
 
@@ -149,6 +149,14 @@ Finding, in the same way:
 
 - A name in three folders below each other, there 0.02 s after the last letter. "Go to its folder", groups, a filter with words of two columns, and everything again.
 - The details of one file, of all, and the preview of a picture and a text. The window of the preview lies right above ours and below the windows of others, goes when ours is minimised, and comes back.
+
+Places, in the same way, with made-up shortcuts in place of the real folder "Recent":
+
+- Unfolding a disk and folding it. Pinning a folder, going to it, a new tab from its menu, taking it away. The pins are kept.
+- A new text document, which asks for its name, another name, and undoing both. A new ZIP file, which has in it what Windows says. The menu by its button and by a right click between the files.
+
+- Mended on the way: since the window has a preview pane, the arrows did nothing in its list. Now they choose files again.
+- In the tree Tab reaches a disk, the right arrow unfolds it and goes in, the left arrow goes out and folds it.
 
 Not tried of "Looking": Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
 

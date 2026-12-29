@@ -5,14 +5,16 @@
 //! - A place is the names of folders from the allowed one down, so there is no name for anything above it.
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
-use crate::chosen::{chosen_name, chosen_of};
+use crate::branches::{Tree, files_of, tree_name};
+use crate::check::parts_of;
+use crate::chosen::chosen_name;
 use crate::effect::{Effect, FileUse};
 use crate::entry::FileMark;
-use crate::feed::{Answer, Fed, Origin};
+use crate::feed::{Answer, Fed, Origin, source_of};
 use crate::folder_view::{LEAST_SOUGHT, letters};
 use crate::go::{AllSteps, keep, steps_name, way_name};
 use crate::session::{Session, Who};
-use crate::skin::{Skin, Source};
+use crate::skin::{Kind, Skin, Source};
 use crate::tabs::{Tabs, tabs_name};
 use crate::value::Val;
 use std::collections::BTreeMap;
@@ -30,6 +32,8 @@ pub(crate) struct Room {
     pub(crate) steps: AllSteps,
     /// By the name of the source. None: there has never been more than one.
     pub(crate) tabs: BTreeMap<String, Tabs>,
+    /// What is unfolded, by the name of the source.
+    pub(crate) trees: BTreeMap<String, Tree>,
     /// What it shows: the answers for all, but its own for these sources.
     pub(crate) fed: Fed,
 }
@@ -37,12 +41,29 @@ pub(crate) struct Room {
 impl Session {
     /// The answers that a panel shows.
     pub fn fed_of(&self, panel: &str) -> &Fed {
-        self.rooms.get(panel).map_or(&self.fed, |r| &r.fed)
+        self.room_of(panel).map_or(&self.fed, |r| &r.fed)
+    }
+
+    /// Where a panel is: in a place of its own, or in that of the panel which it was opened from.
+    fn room_of(&self, panel: &str) -> Option<&Room> {
+        self.rooms.get(panel).or_else(|| self.rooms.get(self.openers.get(panel)?))
+    }
+
+    /// This panel opens, from the part with this key. A menu without files in it goes by the folder of its window.
+    pub(crate) fn tell_opener(&mut self, skin: &Skin, panel: usize, from: &str) {
+        let name = &skin.panels[panel].name;
+        let from = self.goes_in(from);
+        let its = |i: usize| matches!(&skin.parts[i].kind, Kind::List { of: Source::Data(n), .. } if skin.feed(source_of(n)).is_some_and(|f| matches!(f.from, Origin::Folder { .. })));
+        if from != *name && !parts_of(skin, panel).into_iter().any(its) {
+            self.openers.insert(name.clone(), from);
+        } else {
+            self.openers.remove(name);
+        }
     }
 
     /// The way from the folder of a source to the one that this panel wants to show.
     pub fn place(&self, panel: &str, feed: &str) -> &[String] {
-        self.rooms.get(panel).and_then(|r| r.at.get(feed)).map_or(&[], |p| p)
+        self.room_of(panel).and_then(|r| r.at.get(feed)).map_or(&[], |p| p)
     }
 
     /// A source has said something about the folder at the end of `answer.place`. Whether a panel shows
@@ -58,6 +79,7 @@ impl Session {
             new = true;
         }
         for (panel, r) in &mut self.rooms {
+            new |= r.trees.get_mut(feed).is_some_and(|t| t.hear(answer));
             let at = r.at.get(feed).map_or(&[][..], |p| p);
             if at == answer.place && differs(&r.fed) {
                 if r.fed.get(feed).is_some_and(|old| old.place != answer.place) {
@@ -105,9 +127,10 @@ impl Session {
         self.step(panel, feed, up.to_vec());
     }
 
-    /// The folder at this place cannot be shown. Panels in it go to the one around it.
+    /// The folder at this place cannot be shown. Panels in it go to the one around it, and trees fold it.
     pub fn leave(&mut self, feed: &str, place: &[String]) {
         let Some((_, up)) = place.split_last() else { return };
+        self.rooms.values_mut().filter_map(|r| r.trees.get_mut(feed)).for_each(|t| t.fold(place));
         let inside = |r: &Room| r.at.get(feed).is_some_and(|p| p == place);
         let all: Vec<String> = self.rooms.iter().filter(|r| inside(r.1)).map(|r| r.0.clone()).collect();
         for panel in &all {
@@ -121,8 +144,8 @@ impl Session {
         let mut all = vec![&mut self.fed];
         all.extend(self.rooms.values_mut().map(|r| &mut r.fed));
         for fed in all {
-            let all =
-                [feed.to_string(), way_name(feed), steps_name(feed), tabs_name(feed), chosen_name(feed)];
+            let beside = [way_name, steps_name, tabs_name, chosen_name, tree_name].map(|n| n(feed));
+            let all = [vec![feed.to_string()], beside.to_vec()].concat();
             all.iter().for_each(|n| _ = fed.remove(n));
         }
         self.about.retain(|_, a| a.feed != feed);
@@ -131,6 +154,7 @@ impl Session {
             r.at.remove(feed);
             r.steps.remove(feed);
             r.tabs.remove(feed);
+            r.trees.remove(feed);
         }
     }
 
@@ -142,7 +166,7 @@ impl Session {
         };
         let Source::Data(feed) = of else { return None };
         let a = self.fed_of(panel_of(key)).get(feed)?;
-        Some((chosen_of(feed).unwrap_or(feed).into(), &a.place, a.files.get(i)?))
+        Some((files_of(feed).into(), &a.place, a.files.get(i)?))
     }
 
     /// What a source has to look for now. `None`: it is no search, or too little is typed.

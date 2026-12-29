@@ -15,6 +15,8 @@ pub(crate) fn read(s: &Section) -> Manner {
         deep: whether(s, "deep"),
         filter: words(s),
         group: order(s, "group"),
+        // Known when the lists have been read.
+        tree: false,
     }
 }
 

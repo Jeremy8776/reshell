@@ -1,4 +1,4 @@
-//! Orders that change files: another name, the Recycle Bin, cut, paste, a new folder, and taking the last one back. Here it
+//! Orders that change files: another name, the Recycle Bin, cut, paste, a new file or folder, and taking the last one back. Here it
 //! only becomes clear what is meant. The program asks for permission and does it.
 //!
 //! Invariants:
@@ -29,6 +29,8 @@ pub enum FileChange {
     Link(Vec<FileMark>),
     Paste,
     NewFolder,
+    /// Of one of the kinds of a source with `from = "new_files"`, by its ending.
+    NewFile(String),
 }
 
 impl Skin {
@@ -71,16 +73,23 @@ impl Session {
     /// `"paste name"` and `"new_folder name"`: into the folder that is shown where this was clicked. In the menu of a
     /// file that is the folder of the file.
     pub(crate) fn change_here(&mut self, skin: &Skin, who: &Who, feed: String, what: FileChange) {
-        let panel = panel_of(&who.key);
-        let place = match self.about.get(panel).filter(|a| a.feed == feed) {
+        let place = match self.about.get(panel_of(&who.key)).filter(|a| a.feed == feed) {
             Some(a) => a.file.as_ref().map_or(a.place.clone(), |f| f.place(&a.place)),
             // Before the first answer nobody knows whether this folder may be seen at all.
-            None => match self.fed_of(panel).get(&feed) {
+            None => match self.fed_of(&self.goes_in(&who.key)).get(&feed) {
                 Some(a) => a.place.clone(),
                 None => return,
             },
         };
         self.change(skin, feed, place, what);
+    }
+
+    /// `"new_file name txt"`, or with `item` in a list of the kinds.
+    pub(crate) fn new_file(&mut self, skin: &Skin, who: &Who, feed: String, ending: Option<String>) {
+        let of = || self.entry(skin, &who.key)?.get("ending").map(Val::show);
+        if let Some(ending) = ending.or_else(of) {
+            self.change_here(skin, who, feed, FileChange::NewFile(ending));
+        }
     }
 
     /// How many letters of a name to mark when the person begins to type another one: without its ending, as Explorer
@@ -105,6 +114,7 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::LinkItem => "link item".into(),
         Action::Paste(n) => format!("paste {n}"),
         Action::NewFolder(n) => format!("new_folder {n}"),
+        Action::NewFile(n, _) => format!("new_file {n}"),
         Action::UndoChange => "undo change".into(),
         _ => return,
     };
@@ -113,7 +123,7 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         _ => None,
     };
     let of: Vec<&str> = match a {
-        Action::Paste(n) | Action::NewFolder(n) => match folder(n) {
+        Action::Paste(n) | Action::NewFolder(n) | Action::NewFile(n, _) => match folder(n) {
             Some(f) => vec![f],
             None => {
                 let all = skin.feeds.iter().map(|f| f.name.as_str()).filter(|n| folder(n).is_some());
@@ -131,6 +141,10 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             listed.collect()
         }
     };
+    let kinds = |p: &crate::skin::Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if skin.feed(n).is_some_and(|f| f.from == Origin::NewFiles));
+    if matches!(a, Action::NewFile(_, None)) && !skin.parts.iter().any(kinds) {
+        rd.report(at, format!("\"{word} item\" only works in a list of a source with from = \"new_files\""));
+    }
     let types = |k: &Kind| *k == Kind::Field(Name::Item("name".into()));
     if of.is_empty() && *a != Action::UndoChange {
         rd.report(at, format!("\"{word}\" only works in a list of a source with from = \"folder\""));

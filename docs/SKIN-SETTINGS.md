@@ -279,6 +279,7 @@ One copy of a part for every entry.
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
+| `indent` | In a [tree](#a-tree-of-folders): how much further to the right each level stands. Default 14. |
 | `choose` | true lets you choose several files with Ctrl and Shift. `"click"` does the same, and a click alone chooses too: only a double click does what the skin says. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
 | `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned" or "programs.pinned" they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
@@ -691,7 +692,7 @@ opacity = 0.5
 | `slide` | Slider only: its value changes. |
 | `enter` | Field only: the Enter key. |
 | `space` | The Space key, in a panel with `keys = true`: at what the keyboard is at, or else at the entry that was [chosen](#several-files-at-once) last, or in the panel. Without it Space does what a click does, and so it does on a button inside the part that has it. |
-| `made` | The person has just made this new folder here. `on.made = "open naming"` asks for its name at once. |
+| `made` | The person has just made this new file or folder here. `on.made = "open naming"` asks for its name at once. |
 | `key` | Keys that are pressed together, such as `on.key."ctrl+c" = "copy item"`, in a panel with `keys = true`, at the same place as `space`, or in the panel. See [keys of your own](#keys-of-your-own). |
 
 An action is one of these. A list of them is done one after the other.
@@ -726,11 +727,13 @@ An action is one of these. A list of them is done one after the other.
 | `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
 | `"paste desk"` | Brings the files on the clipboard into the folder that the [source](#files-from--folder) `desk` shows here. |
 | `"new_folder desk"` | Makes a new folder there. |
+| `"new_file desk txt"`, `"new_file desk item"` | Makes a new file there with this ending, or of the kind of this entry of a list of [new files](#new-files). |
 | `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
+| `"unfold item"`, `"fold item"`, `"toggle item"` | Shows what is in the folder of this entry of a [tree](#a-tree-of-folders) below it, or not any more. `toggle` does either. Only by a click or a key. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"back desk"`, `"forward desk"` | To the folder that this panel showed before, and forward again. See [the whole computer](#the-whole-computer). |
-| `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
+| `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. In a list of your own it goes to the `path` of the entry. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
 | `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
 | `"go files around"` | To the folder that this file was [found in](#finding-files-in-the-folders-inside). |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
@@ -907,6 +910,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
 | "questions" | What waits for your answer: new notifications with buttons, and programs that ask | When it changes. Notifications as above |
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
+| "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 
@@ -992,7 +996,7 @@ text = "{item.name}"
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
+| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent" for [what was opened lately](#places-of-your-own), or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
 | `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
 | `hidden` | true shows what Windows hides as well. Or a value of your own, such as "my.hidden", that says so. | false |
@@ -1180,6 +1184,66 @@ on.click = "enter item"
 - Folders on other computers in the network are not part of it. Neither is a drive with nothing in it. A disk that comes or goes shows after 5 seconds at most.
 - No [search](#files-by-a-part-of-their-name-from--search) looks through all of "Computer".
 
+#### A tree of folders
+
+`of = "data.places.tree"` is a list of the folders of a source with those that are inside them, as at the left side of Windows' own Explorer:
+
+```toml
+[permissions]
+folders = ["Computer"]
+
+[data.files]
+from = "folder"
+folder = "Computer"
+
+[data.places]
+from = "folder"
+folder = "Computer"
+filter = ["folders"]
+
+[panel.window]
+content = ["tree"]
+
+[part.tree]
+type = "list"
+of = "data.places.tree"
+each = "branch"
+indent = 14
+
+[part.branch]
+type = "row"
+content = ["turn", "name"]
+on.click = "go files item"
+when."item.path == data.files.path".background = "#ffffff22"
+
+[part.turn]
+text = ">"
+on.click = "toggle item"
+when."item.open".text = "v"
+when."item.empty".opacity = 0
+
+[part.name]
+text = "{item.name}"
+```
+
+- Give the tree a source of its own, as here. It begins at the folder of that source wherever the files are, and `filter = ["folders"]` leaves the files out.
+- An entry has all that a file in a list has, and `item.level`, from 0 for the first ones, `item.open` while it is unfolded, and `item.empty` when it is unfolded and
+  nothing is in it. In a tree of "Computer" it also has `item.path`, the full path.
+- `indent` is how much further to the right each level stands. Without it that is 14.
+- In a panel with `keys = true` the right arrow unfolds the folder that the keyboard is at, or goes into it. The left arrow folds it, or goes to the folder around it.
+- All that can be done with a file in a list works here: a menu, `drag`, `drop` onto a folder. Only `choose` does not.
+- What is not unfolded is not read. News in a folder further in shows after 2 seconds, because Reshell does not hold these folders open.
+
+#### Places of your own
+
+- **Pinned folders** are a list of your own with a `path` in each entry, such as `pins = []` under `[my]`. `"go files item"`, `"tab files new item"` and `"another window files item"` go to that path. Reshell looks at it as if
+  you had typed it, so it is not a way around a permission.
+- In a panel with `of = "item"` about a file of "Computer", `item.path` is its full path. A function of the script can keep it: `table.insert(all, { id = event.item.path, name = event.item.name, path = event.item.path })`.
+  With `remember = ["pins"]` it is there after a restart.
+- **What was opened lately** is in the folder "Recent", where Windows keeps a shortcut to each file and folder: `folder = "Recent"`, `sort = "changed"`, `filter = ["shortcuts"]`. It is asked for by its own name, because it says what you did in all programs.
+  `"open item"` opens the file, and `item.short` is its name.
+- The skin [explorer](../skins/explorer/skin.toml) has both.
+
 #### Tabs and more windows
 
 ```toml
@@ -1350,10 +1414,63 @@ on.click = ["close naming", "recycle item"]
 - A field with `value = "item.name"` works in a panel with `of = "item"`. It changes only what stands in the field, until `"rename item"` uses it. The ending of a shortcut is not shown and stays. Another ending is asked about first.
 - A panel that is opened from a menu is about the same file as the menu. So "Rename" in a menu can open a panel for the name.
 - `"recycle item"` and `"cut item"` on a chosen file are about all that are chosen. `"rename item"` is about one.
-- `"paste desk"` and `"new_folder desk"` go into the folder that the panel shows, and in the menu of a file into the folder of that file.
-- `"undo change"` takes the last change back, then the one before, up to 20 while the skin is on. Copies and new folders go into the Recycle Bin. Nothing can be taken back while another change is still going on.
+- `"paste desk"`, `"new_folder desk"` and `"new_file desk txt"` go into the folder that the panel shows, and in the menu of a file into the folder of that file. In a menu that shows no files, it is the folder of the window which it was opened from.
+- `"undo change"` takes the last change back, then the one before, up to 20 while the skin is on. Copies, new files and new folders go into the Recycle Bin. Nothing can be taken back while another change is still going on.
 - Windows does the work, so its own window shows the progress, and its messages say when a file is in use or you do not have the right. When something has to be downloaded first, Reshell asks you.
 - The [files](../skins/files/skin.toml) skin has all of it.
+
+#### New files
+
+```toml
+[permissions]
+folders = ["Desktop"]
+change = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[data.kinds]
+from = "new_files"
+
+[panel.files]
+content = ["all", "new"]
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+
+[part.new]
+text = "New"
+on.click = "open menu"
+
+[panel.menu]
+open = false
+place = "mouse"
+keys = true
+content = ["folder", "kinds"]
+
+[part.folder]
+text = "Folder"
+on.click = ["close menu", "new_folder desk"]
+
+[part.kinds]
+type = "list"
+of = "data.kinds"
+each = "kind"
+
+[part.kind]
+text = "{item.name}"
+on.click = ["close menu", "new_file desk item"]
+```
+
+- An entry has `item.name`, such as "Text Document", and `item.ending`, such as "txt". They are the ones in the menu "New" of Explorer, but for those that a program makes itself.
+- What a new file has in it comes from Windows and the program it belongs to, never from a skin. Its name is the name of its kind, and a part of the list can ask for another one with `on.made`.
+- The list needs no permission. Making a file needs the one to change files.
 
 #### Dragging files
 

@@ -281,6 +281,25 @@ fn a_new_folder() {
 }
 
 #[test]
+fn a_new_file_of_a_kind_that_windows_offers() {
+    let f = Folder::new("new file");
+    let new = |ending: &str| Order::NewFile { at: f.at(&[]), ending: ending.into() };
+    let one = fine(new("txt"));
+    let two = fine(new("txt"));
+    let name = one.there().next().unwrap().file;
+    assert_eq!((name.as_str(), f.names("").len()), (new_name("txt").as_str(), 2));
+    back(two);
+    back(one);
+    assert_eq!(f.names("").len(), 0);
+    // This one has something in it from the start, and is no empty file with that ending.
+    if let Some(Start::These(begins)) = start_of("zip") {
+        let zip = fine(new("zip")).there().next().unwrap().file;
+        assert_eq!(std::fs::read(f.join(&zip)).unwrap(), begins);
+    }
+    assert!(matches!(wrong(new("no such kind")), Problem::Other(_)));
+}
+
+#[test]
 fn paste_copies_and_moves() {
     let f = Folder::new("paste");
     f.file("a.txt", "a");

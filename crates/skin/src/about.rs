@@ -2,7 +2,7 @@
 //!
 //! The entry is kept as it was at that moment. The list may show something else before the person has chosen, and an
 //! order must still mean what was clicked, or nothing.
-use crate::chosen::chosen_of;
+use crate::branches::{files_of, whole, written};
 use crate::places::{belongs, panel_of};
 use crate::{Entry, FileMark, Record, Session, Skin, Source, Val, Who, World};
 
@@ -10,6 +10,7 @@ use crate::{Entry, FileMark, Record, Session, Skin, Source, Val, Who, World};
 pub(crate) struct About {
     /// The panel with the list that it is in.
     pub panel: String,
+    /// Empty for an entry of a list of the skin's own.
     pub feed: String,
     pub place: Vec<String>,
     /// With the name that the person has typed for it, if any. See `change.rs`.
@@ -53,24 +54,26 @@ impl Session {
         }
         self.windows.remove(&p.name);
         let from_list = self.entry_at(skin, from).and_then(|(of, i)| {
-            let Source::Data(feed) = of else { return None };
+            let panel = panel_of(from).to_string();
+            let Source::Data(feed) = of else {
+                // One of the skin's own, such as a place that the person has pinned.
+                let entry = self.records(&panel, of).get(i)?.clone();
+                let name = entry.get("name").map(Val::show).unwrap_or_default();
+                let (feed, place, others) = (String::new(), vec![], vec![]);
+                return Some(About { panel, feed, place, entry, name, file: None, others });
+            };
             let a = self.fed_of(panel_of(from)).get(feed)?;
             let (mut entry, file) = (a.list.get(i)?.clone(), a.files.get(i).cloned());
             let others = self.chosen_with(skin, from);
             if file.is_some() {
                 entry.insert("chosen".into(), Val::Num(others.len().max(1) as f64));
             }
+            if let Some(f) = file.as_ref().filter(|_| whole(skin, files_of(feed))) {
+                entry.insert("path".into(), Val::Text(written(&f.way(&a.place))));
+            }
             let name = entry.get("name").map(Val::show).unwrap_or_default();
-            let (panel, place) = (panel_of(from).to_string(), a.place.clone());
-            Some(About {
-                panel,
-                feed: chosen_of(feed).unwrap_or(feed).into(),
-                place,
-                entry,
-                name,
-                file,
-                others,
-            })
+            let place = a.place.clone();
+            Some(About { panel, feed: files_of(feed).into(), place, entry, name, file, others })
         });
         // From a menu it goes on about the same thing, such as a panel for its new name.
         let found = from_list.or_else(|| {

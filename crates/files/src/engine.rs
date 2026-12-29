@@ -10,7 +10,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use windows::Win32::Foundation::E_ABORT;
-use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
+use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::*;
 use windows::core::*;
@@ -35,9 +35,11 @@ pub(crate) enum Todo {
         to: PathBuf,
     },
     Recycle(PathBuf),
-    Folder {
+    /// A folder or an empty file.
+    New {
         at: PathBuf,
         name: String,
+        folder: bool,
     },
 }
 
@@ -196,9 +198,9 @@ impl Engine {
                     self.recycles = true;
                     self.op.DeleteItem(&named(p)?, none)
                 }
-                Todo::Folder { at, name } => self.op.NewItem(
+                Todo::New { at, name, folder } => self.op.NewItem(
                     &shell_item(at)?,
-                    FILE_ATTRIBUTE_DIRECTORY.0,
+                    if *folder { FILE_ATTRIBUTE_DIRECTORY } else { FILE_ATTRIBUTE_NORMAL }.0,
                     &text(name),
                     PCWSTR::null(),
                     none,

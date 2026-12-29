@@ -7,7 +7,7 @@ use crate::long::{Long, MOST_MADE, Rows, fits};
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
-use crate::value::{Scope, World};
+use crate::value::{Scope, Val, World};
 use smooth_shapes::color::{Color, rgb};
 
 /// What holders pass on to the text in them.
@@ -80,6 +80,8 @@ pub struct Builder<'a> {
     pub key: String,
     screen: isize,
     path: Vec<Step<'a>>,
+    /// The entries of trees, and how much further in each level of them stands.
+    indents: Vec<(usize, f32)>,
 }
 
 /// Where a part stands among its neighbours in a list.
@@ -106,7 +108,8 @@ impl<'a> Builder<'a> {
         screen: isize,
     ) -> Self {
         let key = format!("{}@{screen}", skin.panels[panel].name);
-        Builder { skin, session, world, panel, key, screen, path: vec![] }
+        let indents = crate::branches::indents(skin);
+        Builder { skin, session, world, panel, key, screen, path: vec![], indents }
     }
 
     /// What the sources say in this panel.
@@ -263,7 +266,11 @@ impl<'a> Builder<'a> {
         let key = format!("{holder}/{piece}");
         self.path.push(Step { name: &part.name, key: key.clone() });
         let scope = Scope { more, ..self.scope(item) };
-        let props = self.resolve(&part.base, &part.when, &scope, turn);
+        let mut props = self.resolve(&part.base, &part.when, &scope, turn);
+        let indent = self.indents.iter().find(|i| i.0 == index).map(|i| i.1);
+        if let (Some(by), Some(Val::Num(level))) = (indent, item.map(|i| i.get("level"))) {
+            props.padding.get_or_insert_default()[3] += level as f32 * by;
+        }
         let l = letters(&props, l, &scope, self.skin);
         let flow = match &part.kind {
             Kind::Holder(f) => *f,

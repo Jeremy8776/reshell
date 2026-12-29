@@ -113,6 +113,7 @@ impl App {
         self.desk.session.follow_hiding(self.desk.live.skin(), &places, now);
         let skin = self.desk.live.skin();
         self.desk.session.tell_chosen(skin);
+        self.desk.session.tell_trees(skin);
         let key = |p: usize, id: isize| format!("{}@{id}", skin.panels[p].name);
         self.desk.views.retain(|v| {
             places.iter().any(|(p, id)| {

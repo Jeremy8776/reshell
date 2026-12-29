@@ -1,4 +1,4 @@
-//! Changes files as the person has asked: another name, another place, the Recycle Bin, a new folder. Windows does the
+//! Changes files as the person has asked: another name, another place, the Recycle Bin, a new file or folder. Windows does the
 //! work (`IFileOperation`), with its own questions, its progress and its rights.
 //!
 //! It knows nothing about skins or about who may do what. Whoever uses it has asked for permission before.
@@ -21,7 +21,7 @@ mod undo;
 
 pub use carry::{Fit, Keys, Way, carried, load};
 use engine::{Engine, Todo};
-use reshell_sources::{Held, Stamp, hold, plain};
+use reshell_sources::{Held, Stamp, Start, hold, new_name, plain, start_of};
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -79,6 +79,11 @@ pub enum Order {
     },
     NewFolder {
         at: Place,
+    },
+    /// Of one of the kinds that Windows offers, by its ending. See `reshell_sources::new_kinds`.
+    NewFile {
+        at: Place,
+        ending: String,
     },
     Undo(Done),
 }
@@ -201,7 +206,8 @@ pub fn carry_out(order: Order, person: &Person) -> Outcome {
         Order::Link { at, what } => link::link(&at, &what, &mut steps),
         Order::Paste { at } => paste(&at, person, &mut steps),
         Order::Bring { at, files, moves } => bring_carried(&at, files, moves, person, &mut steps),
-        Order::NewFolder { at } => new_folder(&at, person, &mut steps),
+        Order::NewFolder { at } => new(&at, "New folder".into(), true, person, &mut steps),
+        Order::NewFile { at, ending } => new_file(&at, &ending, person, &mut steps),
         Order::Undo(done) => undo::undo(done.0, person, &mut steps),
     };
     unsafe { OleUninitialize() };
@@ -372,11 +378,28 @@ fn bring(at: &Place, mut found: clip::Found, person: &Person, steps: &mut Vec<St
     e.run(steps)
 }
 
-fn new_folder(at: &Place, person: &Person, steps: &mut Vec<Step>) -> Tried {
-    let folder = held(at)?;
+fn new(at: &Place, name: String, folder: bool, person: &Person, steps: &mut Vec<Step>) -> Tried {
+    let into = held(at)?;
     let mut e = Engine::new(person.windows)?;
-    e.add(Todo::Folder { at: folder.path.clone(), name: "New folder".into() })?;
+    e.add(Todo::New { at: into.path.clone(), name, folder })?;
     e.run(steps)
+}
+
+fn new_file(at: &Place, ending: &str, person: &Person, steps: &mut Vec<Step>) -> Tried {
+    let lost =
+        || Problem::Other(format!("No program offers new files with the ending \"{ending}\" any more."));
+    let begins = match start_of(ending).ok_or_else(lost)? {
+        Start::Nothing => vec![],
+        Start::These(all) => all,
+        Start::Like(p) => std::fs::read(p).map_err(|_| lost())?,
+    };
+    new(at, new_name(ending), false, person, steps)?;
+    // Windows has found a free name for it.
+    if let Some(p) = steps.iter().find_map(Step::made).filter(|_| !begins.is_empty()) {
+        std::fs::write(p, begins)
+            .map_err(|e| Problem::Other(format!("The new file is there, but it stayed empty: {e}")))?;
+    }
+    Ok(())
 }
 
 /// Whether both ways lead to one folder.

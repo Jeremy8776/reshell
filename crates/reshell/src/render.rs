@@ -174,8 +174,9 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> R
     }
     let sample = Sample::new();
     let world = sample.world();
-    let session =
+    let mut session =
         scripts::run_once(&skin, live.scripts(), &world, given.ask, given.fed).map_err(|p| wrong(&p))?;
+    session.tell_trees(&skin);
     let fonts = Fonts(gfx);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
     let mut scenes: Vec<Scene> = vec![];

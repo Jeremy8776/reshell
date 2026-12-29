@@ -51,6 +51,8 @@ pub struct Session {
     pub fed: Fed,
     /// Those panels, by name.
     pub(crate) rooms: BTreeMap<String, Room>,
+    /// The panel that each panel without folders of its own was opened from, by name. It is in the same place.
+    pub(crate) openers: BTreeMap<String, String>,
     /// What panels with `of = "item"` are about, by name.
     pub(crate) about: BTreeMap<String, About>,
     /// The same for those about a window.
@@ -150,6 +152,7 @@ impl Session {
             ask: self.ask.clone(),
             fed: self.fed.clone(),
             rooms: self.rooms.clone(),
+            openers: self.openers.clone(),
             about: self.about.clone(),
             windows: self.windows.clone(),
             undoable: self.undoable,
@@ -207,6 +210,7 @@ impl Session {
         // A source with the same name can be another one now.
         self.fed.clear();
         self.rooms.clear();
+        self.openers.clear();
         self.about.clear();
         self.windows.clear();
         self.peeks.clear();
@@ -310,6 +314,9 @@ impl Session {
                         self.effects.push(Effect::Front(p));
                     }
                     let other = now_open && self.tell_about(skin, p, &who);
+                    if now_open {
+                        self.tell_opener(skin, p, &who.key);
+                    }
                     if was == now_open {
                         if other {
                             self.home.insert(panel.name.clone(), (who.screen, self.mouse));
@@ -354,6 +361,7 @@ impl Session {
                 Action::PickAll => self.effects.push(Effect::PickScreen(None)),
                 Action::OpenItem => self.use_file(skin, &who, false),
                 Action::EnterItem => self.use_file(skin, &who, true),
+                Action::Unfold(how) => _ = self.unfold(skin, &who.key, how),
                 Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
                 Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
                 Action::CopyPath => self.point_at_file(skin, &who, FileUse::Path),
@@ -367,14 +375,15 @@ impl Session {
                 Action::RecycleItem => self.change_files(skin, &who, FileChange::Recycle),
                 Action::CutItem => self.change_files(skin, &who, FileChange::Cut),
                 Action::Paste(feed) => self.change_here(skin, &who, feed, FileChange::Paste),
+                Action::NewFile(feed, ending) => self.new_file(skin, &who, feed, ending),
                 Action::NewFolder(feed) => self.change_here(skin, &who, feed, FileChange::NewFolder),
                 Action::UndoChange => self.effects.push(Effect::UndoChange),
-                Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
+                Action::Up(feed) => self.go_up(&self.goes_in(&who.key), &feed),
                 Action::Go(feed, to) => self.go_to(skin, &who, feed, to),
                 Action::Tab(feed, what) => self.tab(skin, &who, feed, what),
                 Action::Another(p, at) => self.another(skin, &who, p, at),
-                Action::Back(feed) => self.step_again(&skin.panels[who.panel].name, &feed, true),
-                Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
+                Action::Back(feed) => self.step_again(&self.goes_in(&who.key), &feed, true),
+                Action::Forward(feed) => self.step_again(&self.goes_in(&who.key), &feed, false),
                 Action::Answer(n) => self.answer(skin, &who, n),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),

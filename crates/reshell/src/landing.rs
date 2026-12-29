@@ -54,7 +54,7 @@ fn beside(all: &[(String, bool)]) -> Option<&String> {
 impl Desk {
     /// `None`: nothing comes of this order that is to be chosen.
     pub fn plan(&self, order: &Order) -> Option<Plan> {
-        let fresh = matches!(order, Order::NewFolder { .. });
+        let fresh = matches!(order, Order::NewFolder { .. } | Order::NewFile { .. });
         let comes = matches!(
             order,
             Order::Rename { .. } | Order::Link { .. } | Order::Paste { .. } | Order::Bring { .. }

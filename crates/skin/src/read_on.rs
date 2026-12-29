@@ -29,7 +29,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 48] = [
+const ACTIONS: [&str; 51] = [
     "open",
     "close",
     "toggle",
@@ -50,6 +50,8 @@ const ACTIONS: [&str; 48] = [
     "pin",
     "pick",
     "enter",
+    "unfold",
+    "fold",
     "reveal",
     "visit",
     "copy",
@@ -63,6 +65,7 @@ const ACTIONS: [&str; 48] = [
     "cut",
     "paste",
     "new_folder",
+    "new_file",
     "undo",
     "up",
     "go",
@@ -197,7 +200,15 @@ fn by_sight(a: &Action) -> bool {
     use Action::*;
     matches!(
         a,
-        VisitItem | RenameItem | RecycleItem | CutItem | LinkItem | Paste(_) | NewFolder(_) | UndoChange
+        VisitItem
+            | RenameItem
+            | RecycleItem
+            | CutItem
+            | LinkItem
+            | Paste(_)
+            | NewFolder(_)
+            | NewFile(..)
+            | UndoChange
     ) || matches!(a, AddItem(..) | FinishItem | RemoveItem | UndoRemove)
 }
 
@@ -216,8 +227,8 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
     let with = with.trim();
     let need = |what: &str| if with.is_empty() { Err(format!("\"{text}\" needs {what}")) } else { Ok(()) };
     let switch = match what {
-        "open" | "set" => Switch::On,
-        "close" | "clear" => Switch::Off,
+        "open" | "set" | "unfold" => Switch::On,
+        "close" | "clear" | "fold" => Switch::Off,
         _ => Switch::Flip,
     };
     Ok(Some(match what {
@@ -235,6 +246,11 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if what == "copy" { Action::CopyItem } else { Action::RevealItem }
         }
+        "unfold" | "fold" | "toggle" if with == "item" && !names.panels.contains(&"item") => {
+            by_the_person(key, text, false)?;
+            Action::Unfold(switch)
+        }
+        "unfold" | "fold" => return Err(format!("{what} is written as \"{what} item\"")),
         "visit" if with == "item" => {
             if key != "click" {
                 return Err("\"visit item\" only works in on.click".into());
@@ -282,6 +298,15 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             need("the name of a source with from = \"folder\"")?;
             by_the_person(key, text, false)?;
             if what == "paste" { Action::Paste(with.into()) } else { Action::NewFolder(with.into()) }
+        }
+        "new_file" => {
+            by_the_person(key, text, false)?;
+            let how = "new_file is written as \"new_file files txt\" or \"new_file files item\"";
+            let (feed, ending) = with.split_once(' ').map(|w| (w.0, w.1.trim())).ok_or(how)?;
+            if ending.is_empty() || !ending.chars().all(char::is_alphanumeric) {
+                return Err(how.into());
+            }
+            Action::NewFile(feed.into(), (ending != "item").then(|| ending.to_lowercase()))
         }
         "undo" if with == "change" => {
             by_the_person(key, text, false)?;

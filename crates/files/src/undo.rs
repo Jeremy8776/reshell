@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 pub(crate) enum Step {
     /// It has another name or another place now.
     Moved { now: PathBuf, stamp: Stamp, before: PathBuf },
-    /// It was not there before: a copy or a new folder.
+    /// It was not there before: a copy, or a new file or folder.
     Made { now: PathBuf, stamp: Stamp },
     /// It is in the Recycle Bin.
     Recycled { now: PathBuf, stamp: Stamp, before: PathBuf },
@@ -31,6 +31,10 @@ impl Step {
             stamp,
             ..Default::default()
         })
+    }
+    /// What is new, and where it is.
+    pub fn made(&self) -> Option<&Path> {
+        matches!(self, Step::Made { .. }).then(|| self.now().0).filter(|_| self.stands())
     }
     /// What Reshell put there is still there.
     fn stands(&self) -> bool {

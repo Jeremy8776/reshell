@@ -212,6 +212,21 @@ fn news_come_only_when_something_changes() {
 }
 
 #[test]
+fn many_folders_can_be_watched_without_holding_them() {
+    let p = Place::new("loose");
+    create_dir_all(p.join("a\\b")).unwrap();
+    let l = Look { loose: true, ..look(&p.0, &["a", "b"]) };
+    let w = Watcher::new(&[&l]);
+    assert_eq!(w.next().unwrap().items.len(), 0);
+    write(p.join("a\\b\\new.txt"), "x").unwrap();
+    w.until("a new file", |n| n.as_ref().is_ok_and(|l| names(l) == ["new.txt"]));
+    w.quiet(Duration::from_secs(3));
+    // The folder around it can get another name, and then this one is gone.
+    rename(p.join("a"), p.join("c")).unwrap();
+    w.until("the end", Result::is_err);
+}
+
+#[test]
 fn a_folder_goes_away_and_comes_back() {
     let p = Place::new("away");
     let home = p.join("home");
@@ -274,7 +289,7 @@ fn files_that_are_only_online_stay_there() {
 #[test]
 fn the_folders_of_windows() {
     // A computer may not have them all, but never may it be somewhere else.
-    for f in ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"] {
+    for f in ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent"] {
         let l = Look { root: f.into(), sort: Sort::Changed, ..Default::default() };
         let got = once(&l);
         assert!(got.is_ok_and(|l| l.items.len() <= MOST_FILES), "{f}");

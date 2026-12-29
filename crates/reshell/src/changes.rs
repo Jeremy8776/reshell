@@ -91,6 +91,7 @@ fn order(at: Place, what: FileChange) -> Order {
         FileChange::Link(w) => Order::Link { at, what: all(w) },
         FileChange::Paste => Order::Paste { at },
         FileChange::NewFolder => Order::NewFolder { at },
+        FileChange::NewFile(ending) => Order::NewFile { at, ending },
     }
 }
 

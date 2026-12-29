@@ -4,7 +4,8 @@
 //! Invariants:
 //! - Pulling a file of a list with `drag` never moves the panel. Everywhere else in the panel pulling does.
 //! - Files only go where the skin may ask to change something, and into the folder that is shown there at that moment.
-use crate::feed::Origin;
+use crate::branches::tree_of;
+use crate::feed::{Origin, source_of};
 use crate::order::has_order;
 use crate::places::panel_of;
 use crate::reader::Reader;
@@ -78,16 +79,20 @@ impl Session {
         let Kind::List { of: Source::Data(feed), drop: true, .. } = a.kind else { return None };
         // What is shown may be from before, or nobody has allowed it yet.
         let shown = self.fed_of(panel_of(key)).get(feed).filter(|f| f.known && f.failed.is_none())?;
+        let (tree, feed) = (tree_of(feed).is_some(), source_of(feed));
         if !skin.changes(feed) {
             return None;
         }
         let mut to =
-            Landing { feed: feed.clone(), place: shown.place.clone(), key: a.list.into(), folder: false };
+            Landing { feed: feed.into(), place: shown.place.clone(), key: a.list.into(), folder: false };
         if let Some(entry) = a.entry
             && let Some((_, _, f)) = self.file(skin, entry).filter(|f| f.2.folder)
         {
             to.place = f.way(&to.place);
             (to.key, to.folder) = (entry.into(), true);
+        } else if tree {
+            // Beside its entries there is no folder that somebody could mean.
+            return None;
         }
         Some(to)
     }
@@ -102,7 +107,7 @@ impl Session {
 pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, kind: &Kind) {
     let Kind::List { of, drag, drop, .. } = kind else { return };
     let from = match of {
-        Source::Data(n) => match skin.feed(n) {
+        Source::Data(n) => match skin.feed(tree_of(n).unwrap_or(n)) {
             Some(f) => Some(&f.from),
             // That is said elsewhere.
             None => return,

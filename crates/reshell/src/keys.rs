@@ -5,11 +5,12 @@
 //! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel. A skin can give
 //! Space another meaning, and in a panel with a preview the arrows go to the next file.
 use crate::app::App;
+use crate::desk::Desk;
 use crate::events::Held;
 use crate::view::View;
 use reshell_skin::{
-    Action, Kind, Layer, Name, Node, Record, Rect, Role, Scene, Switch, Trigger, Who, previews, space_at,
-    within,
+    Action, Branch, Kind, Layer, Name, Node, Record, Rect, Role, Scene, Switch, Trigger, Who, looks_on,
+    space_at, within,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
@@ -241,6 +242,7 @@ impl App {
             }
             (VK_APPS, _) => self.menu_by_key(i),
             (VK_F10, _) if shift => self.menu_by_key(i),
+            (k @ (VK_LEFT | VK_RIGHT), None) if self.branch(i, k == VK_RIGHT) => {}
             (_, None) if self.stride(i, key, held) => {}
             (VK_UP | VK_LEFT, None) => self.go(i, true),
             (VK_DOWN | VK_RIGHT, None) => self.go(i, false),
@@ -261,7 +263,7 @@ impl App {
     }
 
     fn looks_into(&self, view: usize) -> bool {
-        previews(self.desk.live.skin(), self.desk.views[view].panel)
+        looks_on(self.desk.live.skin(), self.desk.views[view].panel)
     }
 
     /// Look into the next file of the list, or the one before, as far as the list shows them.
@@ -311,6 +313,24 @@ impl App {
         }
         self.desk.typing.with_panel = false;
         self.desk.changed = true;
+    }
+
+    /// An arrow to the side in a tree. False: the keyboard is in none.
+    fn branch(&mut self, view: usize, right: bool) -> bool {
+        let Some(at) = self.desk.session.at.clone().filter(|k| within(k, &self.desk.views[view].key)) else {
+            return false;
+        };
+        let Desk { session, live, .. } = &mut self.desk;
+        match session.branch(live.skin(), &at, right) {
+            None => return false,
+            Some(Branch::To(key)) => {
+                self.bring_into_sight(view, &key);
+                self.desk.session.at = Some(key);
+            }
+            Some(Branch::Turned | Branch::Nothing) => {}
+        }
+        self.desk.changed = true;
+        true
     }
 
     /// What scrolls around it moves until it can be seen.

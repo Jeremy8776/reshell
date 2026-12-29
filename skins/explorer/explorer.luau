@@ -165,3 +165,24 @@ function no_sift()
 	my.filter = ""
 	open_sift()
 end
+
+-- The pinned folders at the side. Each is known by its path.
+local function pins_without(path)
+	local all = {}
+	for _, one in my.pins do
+		if one.path ~= path then
+			table.insert(all, one)
+		end
+	end
+	return all
+end
+
+function pin(event)
+	local all = pins_without(event.item.path)
+	table.insert(all, { id = event.item.path, name = event.item.name, path = event.item.path })
+	my.pins = all
+end
+
+function unpin(event)
+	my.pins = pins_without(event.item.path)
+end

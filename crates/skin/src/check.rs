@@ -1,5 +1,7 @@
 //! Mistakes that only show when the whole file has been read: parts that hold themselves, states that
 //! nobody switches, values that nobody sets.
+use crate::branches::tree_name;
+use crate::chosen::chosen_name;
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::entry::{PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
@@ -298,11 +300,15 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         fields.extend(SCREEN_FIELDS.iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     }
     let feeds = skin.feeds.iter().filter(|f| {
-        of(&Source::Data(f.name.clone())) || of(&Source::Data(crate::chosen::chosen_name(&f.name)))
+        let names = [f.name.clone(), chosen_name(&f.name), tree_name(&f.name)];
+        names.into_iter().any(|n| of(&Source::Data(n)))
     });
     let mut all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();
     if skin.feeds.iter().any(|f| of(&Source::Data(crate::go::way_name(&f.name)))) {
         all.extend(crate::go::WAY_FIELDS);
+    }
+    if skin.feeds.iter().any(|f| of(&Source::Data(tree_name(&f.name)))) {
+        all.extend(crate::branches::TREE_FIELDS);
     }
     if skin.feeds.iter().any(|f| of(&Source::Data(crate::tabs::tabs_name(&f.name)))) {
         all.extend(crate::tabs::TAB_FIELDS);
@@ -314,6 +320,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     // How many files a menu is about. No entry of a list has it.
     if skin.panels.iter().any(|p| p.about) {
         fields.push("chosen");
+        if !fields.contains(&"path") {
+            fields.push("path");
+        }
     }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
@@ -461,10 +470,12 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::LinkItem
             | Action::Paste(_)
             | Action::NewFolder(_)
+            | Action::NewFile(..)
             | Action::UndoChange => crate::change::check(rd, skin, *at, a),
             Action::AddItem(..) | Action::FinishItem | Action::RemoveItem | Action::UndoRemove => {
                 crate::items::check_action(rd, skin, *at, a)
             }
+            Action::Unfold(_) => crate::branches::check(rd, skin, *at, a),
             Action::Answer(_) => crate::questions::check(rd, skin, *at, a),
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);

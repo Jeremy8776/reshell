@@ -224,7 +224,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         ask: ask_at,
         ..Default::default()
     };
-    let skin = Skin {
+    let mut skin = Skin {
         name,
         about,
         kind,
@@ -244,6 +244,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         search,
     };
     top.finish();
+    crate::branches::mark(&mut skin);
     (skin, seen)
 }
 
