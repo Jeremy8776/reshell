@@ -1359,7 +1359,7 @@ on.middle_click = "tab files behind item"
 - `data.files.tabs` is the list of the tabs in this panel. An entry has `item.name`, and `item.shown` for the one that is shown. Any folder source has it.
 - With `drag = true` the person can put the tabs in another order. With `drop = true` files go into the folder of the tab that they are dropped on, which needs `change` like any other list.
 - A tab keeps how far its files were scrolled and which of them were chosen.
-- Each tab has its own folder and its own way back and forward. What is chosen, and values in `my`, belong to the panel. At most 50 tabs.
+- Each tab has its own folder and its own way back and forward. Values in `my` belong to the panel. At most 50 tabs.
 
 | Action | What it does |
 |---|---|

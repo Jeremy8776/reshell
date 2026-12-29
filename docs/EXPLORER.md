@@ -82,6 +82,7 @@ Changing files everywhere is a second question, as ever. All rules of [changing 
 ## Beside Windows Explorer
 
 Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its buttons and menus from a made-up folder, and by reading our code. "Built" is only written here when it was also tried.
+Every row is settled since 29/12/2026: built and tried, or with Windows Explorer for the reason that stands there.
 
 | What Windows Explorer has | Ours | Stage |
 |---|---|---|
@@ -95,28 +96,29 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Maximise and restore | Built: a button, F11, or a double click at the top | 3 |
 | Properties, Copy as path, Create shortcut | Built. The properties are Windows' own window, in a process of its own | 3 |
 | Refresh (F5) | Not needed, a list follows its folder by itself | 3 |
-| Thumbnails | Built, for files. A folder has its icon, without a look inside | 4 |
+| Thumbnails | Built, for files. A folder has its icon, without a look inside. A PDF shows its first page only if a program on the PC makes such pictures, as in Explorer | 4 |
 | Icons in four sizes, List, Details, Tiles, Content | Built, seven of them. "Small icons" is the same as List here | 4 |
 | Hidden files, file endings | Built, two switches in the menu "View". The files of Windows itself stay hidden | 4 |
 | Long lists | Built, up to 20,000 entries in a folder. More are counted and not shown | 4 |
-| Tabs, and more than one window | Built. Each window has its own tabs, view and size. A folder that another program opens is a new tab in the window used last | 5 |
-| Search in all folders inside | Built, by name, with "Go to its folder". Up to 5,000 files, and a minute at most. Not by what is in a file | 6 |
+| Tabs, and more than one window | Built. Tabs can be pulled into another order, and keep their scroll and what was chosen. Each window has its own tabs, view and size. A folder that another program opens is a new tab in the window used last | 5 |
+| Search in all folders inside | Built, by name, with "Go to its folder". Up to 5,000 files, and a minute at most. By what is in a file stays with Explorer: a skin never learns that | 6 |
 | Filters on a column, grouping | Built: one menu for type, date and size, and groups by name, type, date or size | 6 |
 | Details pane, preview pane | Built, Alt+Shift+P and Alt+P. The foot says how many are chosen and how large they are | 6 |
-| Navigation tree | Built: folders unfold below each disk, with menu, dropping and the arrow keys | 7 |
+| Navigation tree | Built: folders unfold below each disk, with menu and the arrow keys. Dropping files there and on a tab has tests, and was not tried with the real mouse | 7 |
 | Quick access: own pins, recent files | Built: "Pin to the side" in the menu of a folder, and what was opened lately below the disks. Pins stand in the order in which they were made | 7 |
 | New text document and other new files | Built: the menu "New", by its button or a right click between the files | 7 |
 | Menu entries of other programs (7-Zip, Git, Print, Share, earlier versions) | Built: "More..." opens Windows' own menu, in a process of its own. Delete, cut, copy and rename are left out of it, because ours can be undone | 8 |
+| Format a disk, its earlier versions, pin to Start | "More..." on a disk is the same menu of Windows. A whole disk cannot be renamed or deleted in ours, which says so | 8 |
 | ZIP files: extract, compress | Built: "Extract all" and "Compress to ZIP", with Undo. A ZIP file does not open as a folder: a click opens it in Explorer | 8 |
 | "Show in Explorer" with the file marked | Built: our window opens the folder and chooses the file. "Show in Explorer" in our own menu still goes to Explorer | 8 |
-| Snap at the screen edges | Built: halves, quarters and the whole screen by dragging, halves by Ctrl+Shift and an arrow. Not with the Windows key, and without Windows' menu of layouts | 8 |
-| Folders on other computers | Built: `\\name` in the address bar, and disks with a letter. One question for each computer, because Windows signs in there. A computer that does not answer holds up nothing | 9 |
+| Snap at the screen edges | Built: halves, quarters and the whole screen by dragging, halves by Ctrl+Shift and an arrow, on every screen. The Windows key and the menu of layouts stay with Windows: it does that only for windows that it moves itself, and ours is painted and moved by Reshell | 8 |
+| Folders on other computers | Built: `\\name` in the address bar, and disks with a letter. One question for each computer, because Windows signs in there. A computer that does not answer holds up nothing. There is no Recycle Bin there, so Delete leaves the file and says so | 9 |
 | A computer that wants a name and a password | Stays with Explorer: a password has no business in a skin. Once it is open there, it opens here | 9 |
 | Recycle Bin: look into it, put back | Built: "Recycle Bin" at the side, "Put back" in its menu, with Undo | 9 |
 | Recycle Bin: empty it. Deleting for good (Shift+Delete) | Stays with Explorer, until Jeremy decides otherwise | |
 | Phones and cameras | Stay with Explorer: what is on a phone has no path. Undo, telling files apart and holding a folder still all rest on one, so changes there could not be as safe. "Open in Windows Explorer" in the menu "View" leads there | 9 |
 | Control Panel, the list of computers under Network, libraries | Stay with Explorer: they are no folders on a disk. The folders in a library can be pinned | |
-| Linux | `\\wsl.localhost` in the address bar is a computer like any other. Not tried, there is none on this PC | 9 |
+| Linux | Stays with Explorer as far as we know: `\\wsl.localhost` in the address bar should open like any other computer, but there is no Linux on this PC to try it with | 9 |
 
 ## Stages
 
@@ -159,7 +161,8 @@ Tabs and windows, in the same way:
 - A new tab, one behind, going from one to the next, closing by its cross, the middle button, the menu and Ctrl+W, and Ctrl+Shift+T. The last one closes the window.
 - Another window at the same folder, there after about half a second, with its own view and its own way back. Closing either one leaves the other.
 
-Built since then, with tests, and not tried in the window yet: tabs in another order by dragging, dropping a file on a tab, a tab that keeps its place and its choice, Enter for several files, and the size from before a snap after a restart.
+- Tabs pulled to the end and to the front, and by Alt, Shift and an arrow. The one that is shown stays, and Ctrl+1 is the first one in the new order. The scroll and the choice of a tab are there again.
+- The tree at the side stays where it was scrolled to when another folder is shown.
 
 Finding, in the same way:
 
@@ -171,12 +174,26 @@ Places, in the same way, with made-up shortcuts in place of the real folder "Rec
 - Unfolding a disk and folding it. Pinning a folder, going to it, a new tab from its menu, taking it away. The pins are kept.
 - A new text document, which asks for its name, another name, and undoing both. A new ZIP file, which has in it what Windows says. The menu by its button and by a right click between the files.
 
+- One of those files opened with a click. The shortcut was made for it and led to a small program without a window.
 - Mended on the way: since the window has a preview pane, the arrows did nothing in its list. Now they choose files again.
 - In the tree Tab reaches a disk, the right arrow unfolds it and goes in, the left arrow goes out and folds it.
 
-Not tried of "Looking": Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
+Several files, disks and the clipboard, in the same way, on 29/12/2026. These copies ran on a desktop of their own that nobody sees, so they could not take the front or a key from the person:
 
-Not tried of the rest: the keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
+- Three chosen files by Enter, and by "Open all of these" in the menu. A double click opens one.
+- Delete on a whole disk, with a letter made for it: Reshell says that it cannot, and nothing was gone.
+- What a screen reader is told: which files can be chosen and which are. Choosing one, adding one and taking one away, as a reader does it.
+- Ctrl+C, Ctrl+X, Ctrl+V, "Copy as path", and the same keys in the address bar, on a clipboard that is not the one of the person. A copy beside the file, two files into another folder, and Undo.
+- A copy of a file of 9 GB: Windows' own window for it came up. Nothing asked for administrator rights, because only the person may answer that.
+- The thumbnails of a film and a picture, and the film in the preview pane.
+- "More..." on a disk: it has "Format...", "Restore previous versions" and "Properties". None of them was used.
+
+Not tried, and why:
+
+- Dropping files on a tab or in the tree has tests only, because Windows wants the real mouse for it.
+- A screen reader that speaks. Only what one is told was looked at.
+- The keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
+
 Not seen by Reshell: a folder that opens as a tab in a window of Explorer that is there already.
 
 The button and the programs, in the same way, on 29/12/2026:
@@ -188,9 +205,12 @@ The button and the programs, in the same way, on 29/12/2026:
 
 With others, in the same way:
 
-- A folder into a ZIP file, a name for it, out again beside it, and Undo three times. Names in other languages by tests. Files larger than 4 GB were not tried.
+- A folder into a ZIP file, a name for it, out again beside it, and Undo three times. Names in other languages by tests.
 - "More..." for a file and a folder: the menu is there after 0.9 s, without the four that ours has, "Properties" out of it, and the process ends with its last window. Entries of other programs were seen in it and not used.
 - The left and right half, two quarters and the whole screen, with the place shown before the hand lets go, and the old size after pulling it away. The halves by key.
+- The same on a screen that stands upright at the left and on one at the right. Mended on the way: on another screen the window forgot what was chosen and how far it was scrolled, and the address bar took the keys.
+- The half of the screen and the size from before it, after a restart.
+- A ZIP file of 4.4 GB from two files of 4.4 GB each and small ones: made in 15 s, and neither 7-Zip nor Python found a fault. Another one stopped by its window: over after 0.3 s, and nothing was left of it.
 - From outside: a folder, a second one as a new tab, a file chosen by `explorer /select`. "Show in Explorer" from our menu went to Explorer, and the next folder was ours again.
 
 Elsewhere, in the same way, on 29/12/2026, with this PC as the other computer (`\\localhost`):
@@ -200,4 +220,8 @@ Elsewhere, in the same way, on 29/12/2026, with this PC as the other computer (`
 - An address where nobody answers: Windows needs 21 seconds to give up. The window says that it looks for the folder, and three other folders opened meanwhile as fast as ever.
 - A made-up file into the Recycle Bin, found there, opened (Reshell says to put it back first), put back by its menu.
 
-Not tried of that: a real second computer, one that is switched off while its folder is shown, a disk with a letter that is a folder of another computer, and a computer that wants a password.
+- A disk with a letter that is such a folder: there among the disks, open after 0.7 s, a folder in it, a new file and a new folder. Undo left that folder there, because it cannot go into a Recycle Bin, and said so.
+- Delete for a file there: Reshell says that it cannot go into a Recycle Bin, and the file stays.
+- A folder of another computer that was opened outside of Reshell came up in ours after 1.2 s, and no window of Explorer was left.
+
+Not tried of that: a real second computer, one that is switched off while its folder is shown, a computer that wants a password, and files that are only online.
