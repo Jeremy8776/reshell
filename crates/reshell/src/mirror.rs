@@ -5,7 +5,7 @@
 //! - A picture lies above everything that we draw in that window. See `docs/WINDOWS.md`.
 //! - At rest nothing is asked of Windows. While a panel is away there are no pictures at all.
 use crate::apps::hwnd;
-use crate::draw::Spot;
+use crate::draw::{Lies, Spot};
 use smooth_shapes::{Rect, rect};
 use windows::Win32::Foundation::{HWND, RECT, SIZE};
 use windows::Win32::Graphics::Dwm::*;
@@ -41,10 +41,11 @@ impl Drop for Mirror {
 }
 
 impl Mirror {
-    /// Nothing when the window is gone.
+    /// Nothing when the window is gone, or when it is none.
     fn new(on: HWND, s: &Spot) -> Option<Mirror> {
-        let id = unsafe { DwmRegisterThumbnail(on, hwnd(s.window as isize)) }.ok()?;
-        let mut m = Mirror { key: s.key.clone(), window: s.window, id, size: (0.0, 0.0), last: None };
+        let Lies::Window(window) = s.lies else { return None };
+        let id = unsafe { DwmRegisterThumbnail(on, hwnd(window as isize)) }.ok()?;
+        let mut m = Mirror { key: s.key.clone(), window, id, size: (0.0, 0.0), last: None };
         m.measure();
         Some(m)
     }
@@ -92,7 +93,7 @@ impl Mirrors {
     // shortcut: a window that changes its size while its picture is shown looks stretched until the panel has something
     // new to show. Follow the sizes of all windows once somebody notices.
     pub fn follow(&mut self, spots: &[Spot], off: (f32, f32), measure: bool) {
-        self.all.retain(|m| spots.iter().any(|s| s.key == m.key && s.window == m.window));
+        self.all.retain(|m| spots.iter().any(|s| s.key == m.key && s.lies == Lies::Window(m.window)));
         for s in spots {
             let i = match self.all.iter().position(|m| m.key == s.key) {
                 Some(i) => i,
@@ -143,7 +144,7 @@ mod tests {
     use super::*;
 
     fn spot(room: Rect, cut: Option<Rect>) -> Spot {
-        Spot { key: "a".into(), window: 1, room, cut, opacity: 1.0 }
+        Spot { key: "a".into(), lies: Lies::Window(1), room, cut, opacity: 1.0 }
     }
     fn r(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
         RECT { left, top, right, bottom }

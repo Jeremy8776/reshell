@@ -86,8 +86,12 @@ pub fn installed(id: &str) -> Option<Image> {
 }
 
 pub fn picture(item: &IShellItemImageFactory) -> Option<Image> {
+    ask(item, SIZE { cx: PIXELS, cy: PIXELS }, SIIGBF_ICONONLY)
+}
+
+pub fn ask(item: &IShellItemImageFactory, size: SIZE, how: SIIGBF) -> Option<Image> {
     unsafe {
-        let b = item.GetImage(SIZE { cx: PIXELS, cy: PIXELS }, SIIGBF_ICONONLY).ok()?;
+        let b = item.GetImage(size, how).ok()?;
         let out = pixels(b).map(|(w, h, bgra)| Image { w, h, bgra });
         let _ = DeleteObject(b.into());
         out

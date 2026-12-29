@@ -148,7 +148,10 @@ fn default_of(key: &str, sort: &str) -> &'static str {
             _ => "",
         },
         "width" | "height"
-            if matches!(sort, "image" | "window" | "icon" | "ring" | "bar" | "meter" | "slider") =>
+            if matches!(
+                sort,
+                "image" | "window" | "preview" | "icon" | "ring" | "bar" | "meter" | "slider"
+            ) =>
         {
             ""
         }

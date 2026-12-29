@@ -135,7 +135,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
-| `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. | false |
+| `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. One that is open from the start stays open. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, or on the page of the skin for this skin alone. They are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `alt_tab` | true lets Alt+Tab open this panel in place of Windows' own. It needs a list with `of = "apps.recent"`. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
@@ -422,6 +422,59 @@ text = "{item.title}"
 - It has no round corners and does not turn. `radius`, `background` and `border` belong to the part behind it.
 - A minimised window shows what it looked like last.
 
+### What is in a file: `"preview"`
+
+In a panel with `of = "item"` it shows the file that the panel is about: pictures, PDF, text, and whatever else the preview of Explorer can show on
+your computer. `width` and `height`, by default 480 by 360.
+
+```toml
+[permissions]
+folders = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[panel.files]
+content = ["all"]
+keys = true
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+choose = true
+
+[part.file]
+text = "{item.name}"
+on.space = "open look"
+
+[panel.look]
+of = "item"
+open = false
+keys = true
+content = ["title", "inside"]
+on.space = "close look"
+on.click_outside = "close look"
+
+[part.title]
+text = "{item.name}"
+
+[part.inside]
+type = "preview"
+width = 700
+height = 500
+```
+
+- Click into the list, go to a file with the arrow keys or choose it with Ctrl and a click, and press Space. In the panel with the preview the arrow keys go to the next file of the list and
+  the one before. Tab goes from button to button there. Space or Esc closes it.
+- **The skin never learns what is in the file**, and neither does a script. The leave to show the folder is all it needs.
+- First comes the picture that Windows has of the file, or its icon. When Windows has a preview handler for that kind of file, that follows in its place as soon as it has something to show, and you can scroll in it. Some take a few seconds.
+- **A file from the internet shows only its picture**, as in Explorer. "Unblock" in the properties of the file changes that.
+- A file that is only online is not downloaded for it. That one, a folder and a shortcut show their icon.
+- **It lies above everything else in the panel**, as the picture of a window does, and it has no round corners. The panel needs `layer = "top"`, which is the default.
+- The [files](../skins/files/skin.toml) skin has one.
+
 ### Shape: `"shape"`
 
 `shape` is "box", "circle" or "figure". A figure has `points`, such as [[0, 0], [20, 0], [10, 15]]. It is filled with
@@ -532,6 +585,7 @@ opacity = 0.5
 | `drag`, `drop`, `wall` | Panel only: it is picked up, let go, or hits the edge of the screen in flight. |
 | `slide` | Slider only: its value changes. |
 | `enter` | Field only: the Enter key. |
+| `space` | The Space key, in a panel with `keys = true`: at what the keyboard is at, or else at the entry that was [chosen](#several-files-at-once) last, or in the panel. Without it Space does what a click does, and so it does on a button inside the part that has it. |
 
 An action is one of these. A list of them is done one after the other.
 

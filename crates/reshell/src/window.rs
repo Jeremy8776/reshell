@@ -428,6 +428,8 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             // Windows would look for a menu that is not there, and beep.
             WM_SYSCHAR => {}
             WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),
+            // Held down, it would open and close something again and again. A text field gets its spaces as letters.
+            WM_KEYDOWN if wp.0 as u16 == VK_SPACE.0 && lp.0 & (1 << 30) != 0 => {}
             WM_KEYDOWN => {
                 // AltGr is both, and types a letter.
                 let ctrl = held(VK_CONTROL) && !held(VK_MENU);

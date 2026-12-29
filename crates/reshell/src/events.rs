@@ -142,6 +142,11 @@ pub enum Event {
         of: u64,
         image: Option<Image>,
     },
+    /// Somebody looks into a file, and there is something to show. See `preview`.
+    Looked {
+        number: u64,
+        got: crate::preview::Got,
+    },
     /// Volume, brightness, network or a radio is different.
     Control(News),
     /// A data source has something new.
