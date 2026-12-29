@@ -56,8 +56,13 @@ fn patience(n: &Inst) -> u8 {
     match n.part.kind {
         _ if scrolls(n) => 2,
         Kind::List { .. } => 1,
+        _ if cut_short(n) => 1,
         _ => n.kids.iter().map(patience).max().unwrap_or(0),
     }
+}
+/// One line of text that fills what is there: with less room it ends in dots.
+fn cut_short(n: &Inst) -> bool {
+    matches!(n.part.kind, Kind::Text) && n.props.wrap == Some(false) && fills(n).0
 }
 fn gives_way(n: &Inst) -> bool {
     patience(n) > 0
@@ -239,7 +244,7 @@ impl<'a> Layout<'_, 'a> {
         let w =
             n.lines.iter().map(|x| self.m.line(&x.0, l.size, l.weight).0.ceil() + 1.0).fold(0.0, f32::max);
         let h = n.lines.iter().map(|x| x.1).sum();
-        (if n.cap.is_some() || wrap { w.min(most) } else { w }, h)
+        (if n.cap.is_some() || wrap || cut_short(n) { w.min(most) } else { w }, h)
     }
 
     /// Too many entries for the room: titles get narrower, then go, and then the last entries go.

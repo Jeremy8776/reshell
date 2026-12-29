@@ -408,9 +408,10 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     rd.report(*at, format!("\"{word} item\" {how}"));
                 }
             }
-            Action::Minimise(p) if !skin.panels[*p].window => {
+            Action::Minimise(p) | Action::Maximise(p) if !skin.panels[*p].window => {
                 let name = &skin.panels[*p].name;
-                rd.report(*at, format!("\"minimise {name}\" needs window = true in [panel.{name}]"));
+                let word = if matches!(a, Action::Minimise(_)) { "minimise" } else { "maximise" };
+                rd.report(*at, format!("\"{word} {name}\" needs window = true in [panel.{name}]"));
             }
             Action::PickItem if !screens => {
                 rd.report(*at, "\"pick item\" only works in a list of \"screens\"");

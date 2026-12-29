@@ -10,6 +10,7 @@
 format = 2
 name = "Explorer"
 about = "A file window that you can change completely. Double-click opens, right click has more, and the edges change its size."
+kind = "window"
 
 # Reshell asks you once. This is more than for one folder: the skin sees the names of all your files and folders and where they
 # are. It never sees what is in a file, and has no way to send anything anywhere.

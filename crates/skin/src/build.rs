@@ -66,7 +66,9 @@ impl Stage<'_> {
         let mut builder = Builder::new(self.skin, self.session, self.world, panel, area.id);
         let mut root = builder.root();
         let is_open = self.session.is_open(self.skin, panel);
-        let margin = root.open.margin.unwrap_or(if def.window { 0.0 } else { 8.0 });
+        // As large as the screen lets it be, whatever its skin and the person said before.
+        let full = def.window && self.session.full.contains(&def.name);
+        let margin = root.open.margin.filter(|_| !full).unwrap_or(if def.window { 0.0 } else { 8.0 });
         let limit = ((area.size.0 - 2.0 * margin).max(1.0), (area.size.1 - 2.0 * margin).max(1.0));
         let gap = root.open.gap.unwrap_or(10.0);
         let columns = root.open.columns;
@@ -80,7 +82,8 @@ impl Stage<'_> {
             _ => None,
         };
         let said = (number(&root.open.width, limit.0), number(&root.open.height, limit.1));
-        let sized = self.session.sizes.get(&def.name).filter(|_| def.window);
+        let sized = if full { Some(&area.size) } else { self.session.sizes.get(&def.name) };
+        let sized = sized.filter(|_| def.window);
         let want = sized.map_or(said, |s| (Some(s.0.min(limit.0)), Some(s.1.min(limit.1))));
         let room = inner((want.0.unwrap_or(limit.0), want.1.unwrap_or(limit.1)), pad);
         let mut layout = Layout { m: self.m, builder: &mut builder, cut: false };
@@ -113,7 +116,7 @@ impl Stage<'_> {
         let free = place == Place::Free;
         // An ordinary window begins in the middle, unless its skin says where.
         let middle = def.window && free && root.open.x.is_none() && root.open.y.is_none();
-        let middle = middle && !self.session.spots.contains_key(&def.name);
+        let middle = middle && !full && !self.session.spots.contains_key(&def.name);
         let (rx, ry) = Nodes(self).xy(&def.base, &root.scope);
         let by = match edge {
             Some(e) => {
@@ -122,6 +125,7 @@ impl Stage<'_> {
                 let to = place::stand(e, at, open_size, area.size, s);
                 (to.0 - at.0, to.1 - at.1)
             }
+            None if full => (0.0, 0.0),
             None if free => match self.session.spots.get(&def.name) {
                 // One that is thrown lands wherever it lands. An ordinary window is as free as those of other programs, and
                 // on the grid its far edges would jump while a near one is pulled.
@@ -168,7 +172,7 @@ impl Stage<'_> {
         join.face.iter().for_each(|f| f.onto(&mut look));
         if !free || middle {
             (look.x, look.y) = (look.x + by.0, look.y + by.1);
-        } else if self.session.spots.contains_key(&def.name) {
+        } else if full || self.session.spots.contains_key(&def.name) {
             (look.x, look.y) = by;
         }
         if !is_open && !root.closed_look.1 {

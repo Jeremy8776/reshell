@@ -4,6 +4,7 @@
 format = 2
 name = "Notifications"
 about = "A bell on the bar with your notifications. Click one to open its program, or the cross to dismiss it."
+kind = "panel"
 
 # Reshell asks you once, as soon as the bar is there. Until you say yes the skin gets nothing.
 # The second line is only for the cross and "Clear all". Without them, leave it out.

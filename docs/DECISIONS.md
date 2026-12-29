@@ -110,24 +110,30 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`panel.toml`, `page.toml`, `settings.toml`, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  (`panel.toml`, `home.toml`, `page.toml`, `settings.toml`, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
 - **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
   and the control panel has one as well. A broken skin cannot take the control panel with it.
-- **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
+- **It opens with folders** (Jeremy, 29/12/2026). First a card for each folder of skins, a click opens it, and another click opens the page of a skin.
+  On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
+- **Folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last folder and carry a mark, so nobody takes one for something to use every day.
+  A copy is in "Your own", whatever it is for, and keeps the mark of a demo.
+- **What belongs together stands together.** On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
+- **Reshell's own settings are a page of their own**, in groups that open and close, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
   desktop, starting with Windows, new versions and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
   most colourful colour it has a name for. The skins stand under the name of their place when there is more than one.
   The folder is named only when two skins of one place have the same name.
-- **The list has groups**: those that come with Reshell, the person's own, then each pack. A pack is a folder of skins, so adding one is copying a folder,
+- **A pack has a folder of its own**, after the person's own skins. A pack is a folder of skins, so adding one is copying a folder,
   and removing it is deleting that. A copy of a skin in a pack goes beside the pack, because it is the person's own.
 - **It is a window with a button on the taskbar.** So it can be found, minimised and closed like any other, and the skins that list windows have it too.
   Closing it there closes only the control panel. Reshell goes on.
+- **It can be resized, maximised, minimised and closed**, and remembers its size and place. All of that is what `window = true` gives any skin.
+  Below 720 by 420 its two sides get in the way of each other, so it goes no smaller. A test goes through all pages at that size.
 - What a skin says about itself (`about`) stands under its name. It is a setting of the format and may be left out.
 - A long path loses its middle, not its end. A screen reader gets all of it.
 - **Orders, not scripts.** A button of the control panel leaves an order such as `taskbar`, and `own/mod.rs` carries it out.

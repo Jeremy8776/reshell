@@ -50,6 +50,8 @@ pub enum Effect {
     Launch(u64),
     /// This panel is an ordinary window: down to the taskbar, or in front of the others.
     Minimise(usize),
+    /// It fills the screen, or is as large as before again.
+    Maximise(usize),
     Front(usize),
     /// Pass a click on to an icon beside the clock.
     Press(u64, Press),
@@ -163,6 +165,8 @@ pub struct Session {
     pub sizes: BTreeMap<String, (f32, f32)>,
     /// Those of them of which only the button on the taskbar is there.
     pub minimised: BTreeSet<String>,
+    /// Those that fill their screen. What they had before stays in `spots` and `sizes`.
+    pub full: BTreeSet<String>,
     /// Where bars were dragged to, by the name of the panel.
     pub moved: BTreeMap<String, Moved>,
     /// Where bars stand because of others, by panel and screen, for those that have to make way.
@@ -251,6 +255,7 @@ impl Session {
             "pressed" => of(&self.pressed),
             "dragged" => of(&self.dragged),
             "undoable" => self.undoable,
+            "maximised" => self.full.contains(panel_of(key)),
             "chosen" => self.chosen.contains(key),
             "receiving" => self.receives(key),
             "focus" => self.focused().is_some_and(|f| within(f, key)),
@@ -393,6 +398,7 @@ impl Session {
                     line.extend(panel.on.get(t).unwrap_or(&[]).iter().map(|a| (its.clone(), a.clone())));
                 }
                 Action::Minimise(p) => self.effects.push(Effect::Minimise(p)),
+                Action::Maximise(p) => self.effects.push(Effect::Maximise(p)),
                 Action::State(s, of, state) => {
                     let owner = self.owner(skin, &who, of.as_deref());
                     let had = self.states.contains(&(owner.clone(), state.clone()));

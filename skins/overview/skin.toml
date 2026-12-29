@@ -5,6 +5,7 @@
 format = 2
 name = "Overview"
 about = "Click Windows on the bar for live pictures of all your open windows, and click one to use it."
+kind = "panel"
 
 # No permission is needed: Windows itself paints the pictures. Reshell and this skin never have them.
 

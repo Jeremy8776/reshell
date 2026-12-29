@@ -18,10 +18,12 @@ mod packs;
 mod pages;
 mod save;
 mod shelf;
+mod shelves;
 mod theme_facts;
 
 use crate::alt_tab;
 use crate::app::App;
+use crate::bars::recall;
 use crate::blocks;
 use crate::combo::Combo;
 use crate::desk::Desk;
@@ -34,11 +36,14 @@ use crate::winkey;
 use facts::{Facts, values};
 use key_facts::OWN;
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Val, Who};
+pub use shelves::Browse;
+use shelves::Page;
 use std::path::{Path, PathBuf};
 use windows::core::Result;
 
 const SKIN: &str = concat!(
     include_str!("panel.toml"),
+    include_str!("home.toml"),
     include_str!("page.toml"),
     include_str!("asks.toml"),
     include_str!("fill.toml"),
@@ -52,6 +57,9 @@ const MAIN: usize = 0;
 fn own_skin() -> std::result::Result<Skin, String> {
     reshell_skin::parse(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
 }
+
+/// Its name in messages, and for the place that is kept for it. There is no such file.
+const NAME: &str = "control panel";
 
 /// The size that the skin of the control panel gives it.
 fn size(panel: &Panel) -> (f32, f32) {
@@ -95,26 +103,23 @@ impl App {
                     return Ok(());
                 }
             };
-            // The name is only for messages. There is no such file.
-            let mut desk = Desk::new(PathBuf::from("control panel"), skin, 0);
+            let mut desk = Desk::new(PathBuf::from(NAME), skin, 0);
             (desk.own, desk.ever, desk.shown) = (true, true, true);
             desk.typing.had = Some(vec![]);
+            // As large as the last time, and there.
+            recall(&mut desk, &self.kept, &self.screens);
             self.panel = Some(Box::new(desk));
         }
         // Somebody may have switched them on in Windows' own menu, which tells nobody.
         self.takeover.check_icons();
         self.show_facts();
         self.show_editor();
-        let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
+        let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
         self.aside(|a| {
-            let Some(screen) = home else { return Ok(()) };
-            let panel = &a.desk.live.skin().panels[MAIN];
-            let name = panel.name.clone();
-            if !a.desk.session.spots.contains_key(&name) {
-                let ((w, h), area) = (size(panel), screen.area());
-                let spot = (((area.0 - w) / 2.0).max(0.0), ((area.1 - h) / 2.0).max(0.0));
-                a.desk.session.spots.insert(name.clone(), spot);
-            }
+            let name = a.desk.live.skin().panels[MAIN].name.clone();
+            let kept = a.desk.session.home.get(&name).map(|h| h.0);
+            let kept = kept.and_then(|id| a.screens.iter().find(|s| s.id == id)).copied();
+            let Some(screen) = kept.or(main) else { return Ok(()) };
             let key = format!("{name}@{}", screen.id);
             let who = Who { panel: MAIN, screen: screen.id, key, app: None, event: Record::new() };
             a.run(&[Action::Panel(Switch::On, MAIN)], &who);
@@ -142,8 +147,9 @@ impl App {
             return;
         }
         let panel = &p.live.skin().panels[MAIN];
+        let size = p.session.sizes.get(&panel.name).copied().unwrap_or(size(panel));
         if let Some(spot) = p.session.spots.get_mut(&panel.name) {
-            *spot = same_share(*spot, size(panel), old.area(), new.area());
+            *spot = same_share(*spot, size, old.area(), new.area());
         }
     }
 
@@ -170,6 +176,7 @@ impl App {
         let themes = theme::list(&self.places, self.themes.chosen.as_deref());
         let facts = Facts {
             skins: &skins,
+            at: &self.browse,
             on: &on,
             chosen: &self.desk.file,
             shown: self.desk.shown,
@@ -250,7 +257,7 @@ impl App {
         if self.panel.as_deref().is_some_and(gone) {
             self.end_editor();
             self.listen(false);
-            (self.panel, self.listed) = (None, None);
+            (self.panel, self.listed, self.browse) = (None, None, Browse::default());
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
         }
@@ -304,6 +311,36 @@ impl App {
         Ok(())
     }
 
+    /// The folder of the list that has the chosen skin.
+    fn holder(&mut self) -> Option<String> {
+        let on = self.switched_on();
+        let skins = shelf::list(&mut self.places, &self.desk.file, &on);
+        shelves::holder(&skins, &self.desk.file)
+    }
+
+    /// Show another page on the right.
+    fn turn_to(&mut self, page: Page) {
+        // It begins at its top.
+        if let Some(p) = &mut self.panel {
+            p.session.scrolls.retain(|k, _| k.ends_with("/skins"));
+        }
+        if page == Page::Skin {
+            // Its folder is open on the left, so that one sees where it is.
+            let holder = self.holder();
+            self.browse.open.extend(holder);
+            self.listed = None;
+        }
+        self.browse.page = page;
+        self.news_for_panel = true;
+    }
+
+    /// The page about this skin, for whoever has clicked something of it.
+    pub fn open_panel_at(&mut self, skin: &Path) -> Result<()> {
+        self.choose_skin(skin);
+        self.turn_to(Page::Skin);
+        self.open_panel()
+    }
+
     /// What the entry of a list that was clicked stands for.
     fn entry_id(&self, who: &Who) -> Option<String> {
         Some(self.entry(who)?.get("id")?.show())
@@ -324,12 +361,22 @@ impl App {
         self.listen(false);
         match order {
             "pick" => {
-                // Another page begins at its top.
-                if let Some(p) = &mut self.panel {
-                    p.session.scrolls.retain(|k, _| !k.ends_with("/page_body"));
-                }
                 if let Some(file) = self.entry_id(who) {
                     self.choose_skin(Path::new(&file));
+                    self.turn_to(Page::Skin);
+                }
+            }
+            "home" => self.turn_to(Page::Home),
+            "settings" => self.turn_to(Page::Fixed("settings")),
+            "up" => {
+                let page = self.holder().map_or(Page::Home, Page::Folder);
+                self.turn_to(page);
+            }
+            "fold" | "open_folder" => {
+                let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
+                if !self.browse.open.remove(&id) || order == "open_folder" {
+                    self.browse.open.insert(id.clone());
+                    self.turn_to(Page::Folder(id));
                 }
             }
             "switch" => {
@@ -409,7 +456,12 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 25] = [
+    const ORDERS: [&str; 30] = [
+        "home",
+        "settings",
+        "up",
+        "fold",
+        "open_folder",
         "pick",
         "switch",
         "put_back",

@@ -1,4 +1,4 @@
-# ---- The page about the chosen skin. This file goes on where panel.toml ends. ----
+# ---- The page about the chosen skin. This file goes on where home.toml ends. ----
 # A page is a head that stays and a body that scrolls. The body has rows: what it is about on the left, and on the
 # right how it is and what can be done.
 
@@ -6,15 +6,34 @@
 type = "column"
 width = "fill"
 height = "fill"
-padding = [16, 14, 0, 24]
+padding = [12, 10, 0, 24]
 gap = 12
-content = ["page_head", "page_body"]
+content = ["page_up_row", "page_head", "page_body"]
+
+[part.page_up_row]
+type = "row"
+width = "fill"
+content = ["page_up", "flex", "frame"]
+
+[part.page_up]
+text = "{my.holder}"
+label = "Back to the folder {my.holder}"
+text_size = 12
+padding = [3, 8]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+x = -8
+on.click = "run up"
+when.hover = { background = "raised", color = "ink" }
+when.focus = { border = "accent" }
 
 [part.page_head]
 type = "row"
 width = "fill"
 gap = 14
-content = ["page_tile", "page_title", "flex", "close"]
+content = ["page_tile", "page_title"]
 
 [part.page_tile]
 type = "stack"
@@ -53,20 +72,27 @@ color = "bad"
 
 [part.page_title]
 type = "column"
+width = "fill"
 gap = 2
+content = ["page_top"]
+when."my.about" = { content = ["page_top", "page_about"] }
+
+[part.page_top]
+type = "row"
+align = "left"
+gap = 10
 content = ["page_name"]
-when."my.about" = { content = ["page_name", "page_about"] }
+when."my.demo" = { content = ["page_name", "demo_tag"] }
 
 [part.page_name]
 text = "{my.name}"
 text_size = 21
 text_weight = 600
-align = "left"
-text_align = "left"
 
 [part.page_about]
 text = "{my.about}"
-width = 380
+width = "fill"
+padding = [0, 14, 0, 0]
 align = "left"
 text_align = "left"
 wrap = true
@@ -352,7 +378,7 @@ radius = 9
 background = "raised"
 border = "none"
 move = "calm"
-on.click = "set middle.settings"
+on.click = ["set group_keys.unfolded", "run settings"]
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
@@ -394,7 +420,7 @@ when."my.broken" = { content = ["file_path"] }
 [part.file_path]
 text = "{my.file}"
 label = "{my.path}"
-align = "left"
+width = "fill"
 text_align = "left"
 wrap = false
 

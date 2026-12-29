@@ -5,6 +5,7 @@
 format = 2
 name = "Desktop files"
 about = "The files of your desktop in a panel. Click a file to open it, or a folder to look into it. Space shows what is in a file. Right click for more."
+kind = "window"
 
 # Reshell asks you once, as soon as the panel is there. A skin sees the names in this folder and in those inside it,
 # and nothing else.

@@ -99,6 +99,7 @@ text_size = 30
 | `format` | Version of this format. Always 2. | 2 |
 | `name` | Name of the skin. | "Unnamed" |
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
+| `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins that come with Reshell into folders by it, and marks demos wherever they are. | none |
 | `font` | Name of an installed font. Empty for the Windows font. | "" |
 
 | Section | Holds |
@@ -177,7 +178,9 @@ on.click = "close files"
 - It starts out with `place = "free"` in the middle of the screen, `layer = "normal"`, `drag = true`, `keys = true` and `margin = 0`. `x` and `y` give it another place at first.
 - Give the parts inside `width = "fill"` or `height = "fill"`, or they do not follow when its size changes.
 - Esc does not close it. `"open files"` also brings it back from the taskbar.
-- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own maximising and snapping do not work.
+- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own snapping does not work.
+- `"maximise files"` lets it fill the screen without the taskbar, or go back to the size from before. A double click on a free place at its top does the same.
+  Pulling it away from there gives it its old size back. `maximised` is a state of its panel and of all parts in it, such as for a button with another symbol.
 
 ### In place of Explorer
 
@@ -247,7 +250,7 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `text_weight` | 100 to 900. 400 is normal, 700 bold. | 400 |
 | `color` | Colour of the text. | the panel's `text_color` |
 | `text_align` | "left", "center" or "right". | "center" |
-| `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. | true in a column |
+| `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. With false and `width = "fill"` one line takes what the others leave, and ends in dots when that is too little. | true in a column |
 | `shrink` | true shortens the text when a list runs out of room. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
@@ -609,7 +612,7 @@ color = "#ff7a90"
 - Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
   list, `picked` in a list with `find`, `chosen` in a list with `choose`, and `undoable` while there is a
   [change of files](#changing-files) to take back. `receiving` for a list, or a folder in it, while you hold
-  [files](#dragging-files) over it that would go there.
+  [files](#dragging-files) over it that would go there. `maximised` in [an ordinary window](#an-ordinary-window) that fills the screen.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -673,6 +676,7 @@ An action is one of these. A list of them is done one after the other.
 |---|---|
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
 | `"minimise files"` | Sends [an ordinary window](#an-ordinary-window) down to the taskbar. |
+| `"maximise files"` | Lets it fill the screen, or gives it back the size from before. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. Starts a pinned program that has none. |
 | `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |

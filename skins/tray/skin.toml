@@ -4,6 +4,7 @@
 format = 2
 name = "Tray icons"
 about = "Click the arrow on the bar for the icons that programs keep beside the clock."
+kind = "panel"
 
 # Reshell asks you once, the first time you click an icon in here.
 # Showing the icons needs no permission.

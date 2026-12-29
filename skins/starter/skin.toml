@@ -4,6 +4,7 @@
 format = 2
 name = "Starter"
 about = "A bar with your windows, the load of the computer and a clock. A good one to begin with."
+kind = "bar"
 
 # Name a colour once, then use the name anywhere below.
 # "#rrggbb", or "#rrggbbaa" where the last two digits are the opacity (00 clear, ff solid).

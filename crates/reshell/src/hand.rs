@@ -235,7 +235,9 @@ impl App {
         self.take_keys(i);
         self.desk.session.at = None;
         self.desk.changed = true;
-        if let Some(pull) = Pull::begin(&self.desk.views[i], x, y) {
+        let v = &self.desk.views[i];
+        let full = self.desk.session.full.contains(&self.desk.live.skin().panels[v.panel].name);
+        if let Some(pull) = Pull::begin(v, self.desk.own, full, x, y) {
             self.desk.hold = Hold::Size(Box::new(pull));
             return Ok(());
         }
@@ -323,12 +325,17 @@ impl App {
         let Hold::Panel(c) = &mut self.desk.hold else { return self.select(x, y) };
         let Some(view) = self.desk.views.iter().position(|v| v.key == c.key) else { return Ok(()) };
         let screen = self.desk.views[view].screen;
-        let gone = ((x - c.from.0) as f32 / screen.scale, (y - c.from.1) as f32 / screen.scale);
+        let mut gone = ((x - c.from.0) as f32 / screen.scale, (y - c.from.1) as f32 / screen.scale);
         let begins = !c.moving;
         if begins && gone.0.hypot(gone.1) < STEADY {
             return Ok(());
         }
         c.moving = true;
+        if begins && let Some(spot) = self.take_down(view, x, y) {
+            let Hold::Panel(c) = &mut self.desk.hold else { return Ok(()) };
+            (c.start, c.from, gone) = (spot, (x, y), (0.0, 0.0));
+        }
+        let Hold::Panel(c) = &mut self.desk.hold else { return Ok(()) };
         let t = c.began.elapsed().as_secs_f32();
         c.way.push((t, x as f32 / screen.scale, y as f32 / screen.scale));
         if c.way.len() > 64 {
@@ -410,7 +417,9 @@ impl App {
             let v = self.desk.views.iter().find(|v| v.is_input(window));
             let over = v.and_then(|v| v.hit(x, y, now)).map(|n| n.key.clone());
             if up && clicks && over.is_some() && over == pressed {
-                self.click_by_mouse(&over.unwrap_or_default());
+                let over = over.unwrap_or_default();
+                self.title_clicked(&over, y);
+                self.click_by_mouse(&over);
             }
             return Ok(());
         };

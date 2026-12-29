@@ -30,7 +30,7 @@ pub enum Op {
 }
 
 /// States the program switches by itself.
-pub const BUILT_IN: [&str; 12] = [
+pub const BUILT_IN: [&str; 13] = [
     "hover",
     "pressed",
     "dragged",
@@ -42,6 +42,7 @@ pub const BUILT_IN: [&str; 12] = [
     "picked",
     "chosen",
     "undoable",
+    "maximised",
     "receiving",
 ];
 

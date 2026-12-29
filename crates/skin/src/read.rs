@@ -147,6 +147,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let top = Section::new(rd, "", 0, Some(doc));
     let name = top.text("name").map_or("Unnamed", |t| t.0).to_string();
     let about = top.text("about").map_or("", |t| t.0).to_string();
+    let kind = top.choice("kind", &crate::sort::KINDS);
     let font = top.text("font").map_or("", |t| t.0).to_string();
     if let Some(v) = top.get("format") {
         top.as_number("format", v, 2.0..=2.0);
@@ -210,6 +211,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let skin = Skin {
         name,
         about,
+        kind,
         font,
         load_every,
         feeds,

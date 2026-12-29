@@ -81,6 +81,8 @@ pub struct App {
     pub settle: bool,
     /// The one of the control panel, while it is open.
     pub panel: Option<Box<Desk>>,
+    /// Which page of it is open, and which folders.
+    pub browse: crate::own::Browse,
     /// The skin editor in it.
     pub editor: Option<Editor>,
     /// The folders whose skins are in the list of the control panel, in the order in which they came.
@@ -184,6 +186,7 @@ impl App {
             numbers: 0,
             settle: false,
             panel: None,
+            browse: Default::default(),
             editor: None,
             places: vec![],
             listed: None,

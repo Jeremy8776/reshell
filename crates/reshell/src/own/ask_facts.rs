@@ -21,6 +21,7 @@ use windows::core::{HSTRING, w};
 pub const ORDERS: [&str; 4] = ["fill_next", "fill_folder", "fill_paste", "fill_remove"];
 
 /// One question of the skin, and what is known about it.
+#[derive(Clone)]
 pub struct Field<'a> {
     pub ask: &'a Ask,
     /// What counts now. Of a secret only that there is one.

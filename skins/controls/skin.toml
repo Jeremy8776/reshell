@@ -6,6 +6,7 @@
 format = 2
 name = "Controls"
 about = "The settings of every day in one panel: sound, screens, network and power, with a way to Windows Settings for the rest."
+kind = "panel"
 
 # Reshell asks you once for all of this, the first time you use some of it.
 # Showing the values needs no permission.

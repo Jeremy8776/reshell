@@ -6,6 +6,7 @@ use crate::control::{Asks, Order};
 use crate::feed::Feed;
 use crate::props::{Place, Props};
 use crate::reader;
+use crate::sort::SkinKind;
 use crate::tiles::Arrangement;
 use crate::value::{Name, Needs, Record};
 use smooth_shapes::color::Color;
@@ -16,6 +17,8 @@ pub struct Skin {
     pub name: String,
     /// What it is and what to do with it, in a sentence. Empty when it does not say.
     pub about: String,
+    /// What it is for, which decides the folder that it is in in the control panel.
+    pub kind: Option<SkinKind>,
     /// Empty: the Windows typeface.
     pub font: String,
     /// Seconds between two readings of processor and memory load.
@@ -306,6 +309,8 @@ pub enum Action {
     Panel(Switch, usize),
     /// Down to the taskbar, for a panel with `window = true`.
     Minimise(usize),
+    /// The same: as large as the screen, or as before again.
+    Maximise(usize),
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
     /// Bring the window of the list entry to the front, or minimise it when it is there.

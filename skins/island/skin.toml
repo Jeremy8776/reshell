@@ -4,6 +4,7 @@
 format = 2
 name = "Island"
 about = "A pill at the top of the screen that grows for a song, a notification or a change of the volume."
+kind = "bar"
 
 # Reshell asks you once. It works without: then the buttons, the slider and the notifications stay away.
 # To do without notifications, take out the first line, [data.news], and what says "news" further down.

@@ -5,6 +5,7 @@
 format = 2
 name = "Start"
 about = "Your own Start panel: pinned and recent programs, all of them, search and power. The Windows key can open it."
+kind = "panel"
 
 # Reshell asks you once for all of this, the first time you use some of it.
 # Before it locks, sleeps, signs out, restarts or shuts down, it asks every time.

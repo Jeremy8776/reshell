@@ -4,6 +4,7 @@
 format = 2
 name = "Dock"
 about = "Buttons for your windows that swell under the mouse. New windows drop in, closed ones fall out."
+kind = "bar"
 
 [colors]
 paper = "#20242ccc"

@@ -71,7 +71,7 @@ gap = 8
 content = ["fill_field"]
 when."item.choice" = { content = ["fill_next"] }
 when."item.folder" = { content = ["fill_folder"] }
-when."item.folder and item.said" = { content = ["fill_place", "fill_folder", "fill_remove"] }
+when."item.folder and item.said" = { width = "fill", content = ["fill_place", "fill_folder", "fill_remove"] }
 when."item.secret" = { content = ["fill_paste"] }
 when."item.secret and item.said" = { content = ["fill_paste", "fill_remove"] }
 
@@ -89,8 +89,9 @@ when.focus = { border = "accent" }
 
 [part.fill_place]
 text = "{item.shown}"
-width = 200
+width = "fill"
 text_align = "left"
+wrap = false
 
 [part.fill_next]
 text = "{item.shown}"

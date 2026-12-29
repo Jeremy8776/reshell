@@ -104,10 +104,10 @@ impl App {
         let choice =
             ask(self.control.0, self.takeover.on(), (self.grid.snaps, self.grid.shown), clicked.as_ref());
         match (choice, clicked) {
-            (Some(Choice::Panel), about) => {
-                about.iter().for_each(|c| self.choose_skin(&c.file));
-                self.open_panel()?;
-            }
+            (Some(Choice::Panel), about) => match about {
+                Some(c) => self.open_panel_at(&c.file)?,
+                None => self.open_panel()?,
+            },
             (Some(Choice::Edit), Some(c)) => edit(&c.file),
             (Some(Choice::Off), Some(c)) => {
                 if let Err(e) = self.switch_skin(&c.file, false) {

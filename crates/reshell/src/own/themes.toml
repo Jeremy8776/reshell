@@ -41,7 +41,7 @@ type = "list"
 of = "my.themes"
 each = "theme"
 direction = "grid"
-columns = 2
+columns = "fit"
 align = "left"
 gap = 6
 

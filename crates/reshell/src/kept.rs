@@ -19,6 +19,8 @@ pub enum At {
     Free(f32, f32),
     /// The same of an ordinary window, and its size.
     Window(Rect),
+    /// It fills its screen, and this is where it goes back to.
+    Full(Rect),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,7 +71,14 @@ impl Places {
                     let (x, y) = (number("x")?, number("y")?);
                     match (t.get("w"), t.get("h")) {
                         (None, None) => At::Free(x, y),
-                        _ => At::Window(rect(x, y, number("w")?.max(1.0), number("h")?.max(1.0))),
+                        _ => {
+                            let r = rect(x, y, number("w")?.max(1.0), number("h")?.max(1.0));
+                            match text("full") {
+                                None => At::Window(r),
+                                Some("yes") => At::Full(r),
+                                Some(_) => return None,
+                            }
+                        }
                     }
                 }
             };
@@ -94,8 +103,9 @@ impl Places {
                     format!("edge = \"{edge}\"\nalong = \"{along}\"\n")
                 }
                 At::Free(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\n"),
-                At::Window(Rect { x, y, w, h }) => {
-                    format!("x = \"{x}\"\ny = \"{y}\"\nw = \"{w}\"\nh = \"{h}\"\n")
+                At::Window(Rect { x, y, w, h }) | At::Full(Rect { x, y, w, h }) => {
+                    let full = if matches!(k.at, At::Full(_)) { "full = \"yes\"\n" } else { "" };
+                    format!("x = \"{x}\"\ny = \"{y}\"\nw = \"{w}\"\nh = \"{h}\"\n{full}")
                 }
             };
             text += &k.tie.lines();
@@ -149,6 +159,7 @@ mod tests {
         p.keep(b, "bar", 7, At::Free(-3.5, 1200.0));
         p.keep(a, "bar", 7, At::Edge(Edge::Left, 1.0));
         p.keep(b, "files", 7, At::Window(rect(10.0, 20.5, 900.0, 600.0)));
+        p.keep(b, "wide", 7, At::Full(rect(1.0, 2.0, 900.0, 600.0)));
         p.write(&folder).unwrap();
         assert_eq!(Places::read(&folder), p);
         std::fs::remove_dir_all(folder).unwrap();
@@ -156,9 +167,9 @@ mod tests {
         let its: Vec<_> = p.of(Path::new("E:/it's/skin.toml")).map(|k| (k.0, k.1.at)).collect();
         assert_eq!(its, [(2, At::Edge(Edge::Left, 1.0))]);
         p.copy(a, Path::new("c"));
-        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 5));
+        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 6));
         assert!(p.forget(a, None) && !p.forget(a, None) && !p.forget(b, Some("other")));
-        assert_eq!(p.0.len(), 3);
+        assert_eq!(p.0.len(), 4);
     }
 
     #[test]

@@ -5,6 +5,7 @@
 format = 2
 name = "Stack"
 about = "A dock for your windows, with a stack of your newest downloads. Rest the mouse on a button to see its window, and right-click it to pin the program."
+kind = "bar"
 
 # Reshell asks you once, as soon as the skin is there.
 [permissions]

@@ -2,8 +2,8 @@
 //! What an edge is and where the others stay is in `reshell_skin::size`.
 use crate::app::App;
 use crate::view::View;
-use reshell_skin::size::{Grip, grip, pulled};
-use reshell_skin::{Rect, Session};
+use reshell_skin::size::{Grip, LEAST, grip, pulled};
+use reshell_skin::{Rect, Session, Trigger, answers, within};
 use std::time::Instant;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -46,6 +46,9 @@ pub fn cursor(h: HWND) -> bool {
     }
 }
 
+/// The control panel has two sides, and below this they get in the way of each other.
+pub const OWN_LEAST: (f32, f32) = (720.0, 420.0);
+
 /// An edge in the hand.
 pub struct Pull {
     /// Key of the panel, and its name.
@@ -55,13 +58,16 @@ pub struct Pull {
     /// The mouse when it went down, in physical pixels, and the window then, in those of the skin.
     from: (i32, i32),
     start: Rect,
+    least: (f32, f32),
     area: (f32, f32),
     scale: f32,
 }
 
 impl Pull {
-    pub fn begin(v: &View, x: i32, y: i32) -> Option<Pull> {
-        if !v.window || v.flying(Instant::now()) {
+    /// `own`: it is the control panel.
+    pub fn begin(v: &View, own: bool, full: bool, x: i32, y: i32) -> Option<Pull> {
+        // One that fills the screen has no edges to pull.
+        if !v.window || full || v.flying(Instant::now()) {
             return None;
         }
         let grip = edge_at(v.input().0, x, y)?;
@@ -69,13 +75,22 @@ impl Pull {
         let name = v.key.split('@').next()?.to_string();
         let start = body.rect.offset(body.look.x, body.look.y);
         let (area, scale) = (v.screen.area(), v.screen.scale);
-        Some(Pull { key: v.key.clone(), name, grip, from: (x, y), start, area, scale })
+        Some(Pull {
+            key: v.key.clone(),
+            name,
+            grip,
+            from: (x, y),
+            start,
+            least: if own { OWN_LEAST } else { LEAST },
+            area,
+            scale,
+        })
     }
 
     /// The mouse is here now. True: the window has another size.
     pub fn go(&self, s: &mut Session, x: i32, y: i32) -> bool {
         let gone = ((x - self.from.0) as f32 / self.scale, (y - self.from.1) as f32 / self.scale);
-        let r = pulled(self.start, self.grip, gone, self.area);
+        let r = pulled(self.start, self.grip, gone, self.least, self.area);
         if r == self.start && !s.sizes.contains_key(&self.name) {
             return false;
         }
@@ -84,9 +99,69 @@ impl Pull {
     }
 }
 
+/// So much at the top of a window counts as its title bar.
+const TITLE: f32 = 44.0;
+
+/// Where a window of this size goes when the hand pulls it off a full screen: with the hand at the same share of its width.
+fn below_hand(hand: (f32, f32), size: (f32, f32), area: (f32, f32)) -> (f32, f32) {
+    let share = (hand.0 / area.0.max(1.0)).clamp(0.0, 1.0);
+    (hand.0 - share * size.0, (hand.1 - hand.1.min(size.1 / 2.0)).max(0.0))
+}
+
 impl App {
     fn view_of(&self, panel: usize) -> Option<usize> {
         self.desk.views.iter().position(|v| v.panel == panel && v.window)
+    }
+
+    /// Fill the screen, or go back to the size and the place from before. `to`: one of the two, whatever it is now.
+    pub fn fill_screen(&mut self, panel: usize, to: Option<bool>) {
+        let Some(i) = self.view_of(panel) else { return };
+        let v = &self.desk.views[i];
+        let name = self.desk.live.skin().panels[panel].name.clone();
+        let s = &mut self.desk.session;
+        let on = to.unwrap_or(!s.full.contains(&name));
+        if on == s.full.contains(&name) {
+            return;
+        }
+        if on {
+            // Where it goes back to. One that nobody has touched yet is only where its skin has it.
+            if let Some(body) = v.scene.as_ref().map(|s| &s.body) {
+                let r = body.rect.offset(body.look.x, body.look.y);
+                s.spots.insert(name.clone(), (r.x, r.y));
+                s.sizes.insert(name.clone(), (r.w, r.h));
+            }
+            s.full.insert(name);
+        } else {
+            s.full.remove(&name);
+        }
+        let key = v.key.clone();
+        self.desk.changed = true;
+        self.keep_place(&key);
+    }
+
+    /// The hand pulls one that fills the screen: it is as large as before again, below the hand. Gives its new place.
+    pub fn take_down(&mut self, view: usize, x: i32, y: i32) -> Option<(f32, f32)> {
+        let v = &self.desk.views[view];
+        let name = &self.desk.live.skin().panels[v.panel].name;
+        let s = &mut self.desk.session;
+        let size = *s.sizes.get(name)?;
+        if !s.full.remove(name) {
+            return None;
+        }
+        let spot = below_hand(v.to_scene(x, y), size, v.screen.area());
+        s.spots.insert(name.clone(), spot);
+        Some(spot)
+    }
+
+    /// A double click on a place at the top of an ordinary window that does nothing else, as on the title bar of others.
+    pub fn title_clicked(&mut self, key: &str, y: i32) {
+        let Some(v) = self.desk.views.iter().find(|v| v.window && within(key, &v.key)) else { return };
+        let Some(s) = v.scene.as_ref() else { return };
+        let high = v.to_scene(0, y).1 - s.body.look.y - s.body.rect.y;
+        let busy = answers(self.desk.live.skin(), s, key, Trigger::Click).is_some();
+        if high < TITLE && !busy && self.files.twice(&v.key, Instant::now()) {
+            self.fill_screen(v.panel, None);
+        }
     }
 
     /// Down to the taskbar.
@@ -104,5 +179,16 @@ impl App {
             self.front(i);
             self.desk.views[i].raise();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_window_that_is_pulled_down_stays_in_the_hand() {
+        let of = |hand| super::below_hand(hand, (800.0, 600.0), (1920.0, 1040.0));
+        assert_eq!(of((960.0, 10.0)), (560.0, 0.0));
+        assert_eq!(of((1920.0, 10.0)), (1120.0, 0.0), "its right end is still under the mouse");
+        assert_eq!(of((0.0, 500.0)), (0.0, 200.0));
     }
 }

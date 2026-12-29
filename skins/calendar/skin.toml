@@ -4,6 +4,7 @@
 format = 2
 name = "Calendar"
 about = "The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel."
+kind = "widget"
 
 [colors]
 paper = "#1b2430a6"

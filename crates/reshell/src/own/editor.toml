@@ -87,7 +87,7 @@ content = ["editor_top", "knobs", "picker", "words", "theme_note", "editor_note"
 type = "row"
 width = "fill"
 gap = 6
-content = ["editor_name", "editor_kind", "flex", "show", "undo", "redo", "close"]
+content = ["editor_name", "editor_kind", "flex", "show", "undo", "redo", "frame"]
 
 [part.editor_name]
 text = "{my.thing}"

@@ -5,7 +5,7 @@
 type = "column"
 width = "fill"
 height = "fill"
-padding = [16, 14, 0, 24]
+padding = [12, 10, 0, 24]
 gap = 12
 content = ["settings_head", "settings_body"]
 
@@ -13,7 +13,7 @@ content = ["settings_head", "settings_body"]
 type = "row"
 width = "fill"
 gap = 14
-content = ["settings_title", "flex", "close"]
+content = ["settings_title", "flex", "frame"]
 
 [part.settings_title]
 type = "column"
@@ -29,6 +29,7 @@ align = "left"
 [part.settings_about]
 text = "They belong to Reshell and stay the same with every skin."
 align = "left"
+text_align = "left"
 color = "quiet"
 
 [part.settings_body]
@@ -36,10 +37,287 @@ type = "column"
 width = "fill"
 height = "fill"
 padding = [0, 10, 14, 0]
-gap = 0
+gap = 8
 align = "top"
 scroll = true
-content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "folder_part", "grid_part", "bar_part", "icons_part", "startup_part", "version_part", "quit_part"]
+content = ["group_look", "group_keys", "group_drag", "group_system", "group_program"]
+
+# The rows are in groups that open and close. All are closed at first, so the page fits on every screen.
+
+[part.group_look]
+type = "column"
+width = "fill"
+gap = 0
+content = ["head_look"]
+when."group_look.unfolded" = { content = ["head_look", "theme_part", "wall_part", "mode_part"] }
+
+[part.head_look]
+type = "row"
+width = "fill"
+gap = 12
+padding = [11, 12]
+radius = 10
+background = "side"
+border = "none"
+move = "calm"
+label = "Open Colours and wallpaper. A theme over all skins, and light or dark."
+content = ["sign_look", "words_look", "flex", "arrow_look"]
+on.click = "flip group_look.unfolded"
+when."group_look.unfolded" = { label = "Close Colours and wallpaper" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.sign_look]
+type = "icon"
+symbol = "E790"
+size = 16
+width = 22
+color = "quiet"
+
+[part.words_look]
+type = "column"
+gap = 1
+content = ["name_look", "says_look"]
+
+[part.name_look]
+text = "Colours and wallpaper"
+align = "left"
+text_weight = 600
+
+[part.says_look]
+text = "A theme over all skins, and light or dark."
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.arrow_look]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."group_look.unfolded" = { rotate = 90 }
+
+[part.group_keys]
+type = "column"
+width = "fill"
+gap = 0
+content = ["head_keys"]
+when."group_keys.unfolded" = { content = ["head_keys", "choice_part", "key_part", "tab_part"] }
+
+[part.head_keys]
+type = "row"
+width = "fill"
+gap = 12
+padding = [11, 12]
+radius = 10
+background = "side"
+border = "none"
+move = "calm"
+label = "Open Keys. The shortcut, the Windows key, and Alt and Tab."
+content = ["sign_keys", "words_keys", "flex", "arrow_keys"]
+on.click = "flip group_keys.unfolded"
+when."group_keys.unfolded" = { label = "Close Keys" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.sign_keys]
+type = "icon"
+symbol = "E765"
+size = 16
+width = 22
+color = "quiet"
+
+[part.words_keys]
+type = "column"
+gap = 1
+content = ["name_keys", "says_keys"]
+
+[part.name_keys]
+text = "Keys"
+align = "left"
+text_weight = 600
+
+[part.says_keys]
+text = "The shortcut, the Windows key, and Alt and Tab."
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.arrow_keys]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."group_keys.unfolded" = { rotate = 90 }
+
+[part.group_drag]
+type = "column"
+width = "fill"
+gap = 0
+content = ["head_drag"]
+when."group_drag.unfolded" = { content = ["head_drag", "grid_part"] }
+
+[part.head_drag]
+type = "row"
+width = "fill"
+gap = 12
+padding = [11, 12]
+radius = 10
+background = "side"
+border = "none"
+move = "calm"
+label = "Open Moving panels. The grid, and what happens when you drag."
+content = ["sign_drag", "words_drag", "flex", "arrow_drag"]
+on.click = "flip group_drag.unfolded"
+when."group_drag.unfolded" = { label = "Close Moving panels" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.sign_drag]
+type = "icon"
+symbol = "E7C2"
+size = 16
+width = 22
+color = "quiet"
+
+[part.words_drag]
+type = "column"
+gap = 1
+content = ["name_drag", "says_drag"]
+
+[part.name_drag]
+text = "Moving panels"
+align = "left"
+text_weight = 600
+
+[part.says_drag]
+text = "The grid, and what happens when you drag."
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.arrow_drag]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."group_drag.unfolded" = { rotate = 90 }
+
+[part.group_system]
+type = "column"
+width = "fill"
+gap = 0
+content = ["head_system"]
+when."group_system.unfolded" = { content = ["head_system", "bar_part", "icons_part", "folder_part", "startup_part"] }
+
+[part.head_system]
+type = "row"
+width = "fill"
+gap = 12
+padding = [11, 12]
+radius = 10
+background = "side"
+border = "none"
+move = "calm"
+label = "Open Windows. The taskbar, the desktop icons, folders and signing in."
+content = ["sign_system", "words_system", "flex", "arrow_system"]
+on.click = "flip group_system.unfolded"
+when."group_system.unfolded" = { label = "Close Windows" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.sign_system]
+type = "icon"
+symbol = "E770"
+size = 16
+width = 22
+color = "quiet"
+
+[part.words_system]
+type = "column"
+gap = 1
+content = ["name_system", "says_system"]
+
+[part.name_system]
+text = "Windows"
+align = "left"
+text_weight = 600
+
+[part.says_system]
+text = "The taskbar, the desktop icons, folders and signing in."
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.arrow_system]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."group_system.unfolded" = { rotate = 90 }
+
+[part.group_program]
+type = "column"
+width = "fill"
+gap = 0
+content = ["head_program"]
+when."group_program.unfolded" = { content = ["head_program", "version_part", "quit_part"] }
+
+[part.head_program]
+type = "row"
+width = "fill"
+gap = 12
+padding = [11, 12]
+radius = 10
+background = "side"
+border = "none"
+move = "calm"
+label = "Open Reshell. New versions, and quitting."
+content = ["sign_program", "words_program", "flex", "arrow_program"]
+on.click = "flip group_program.unfolded"
+when."group_program.unfolded" = { label = "Close Reshell" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.sign_program]
+type = "icon"
+symbol = "E946"
+size = 16
+width = 22
+color = "quiet"
+
+[part.words_program]
+type = "column"
+gap = 1
+content = ["name_program", "says_program"]
+
+[part.name_program]
+text = "Reshell"
+align = "left"
+text_weight = 600
+
+[part.says_program]
+text = "New versions, and quitting."
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.arrow_program]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."group_program.unfolded" = { rotate = 90 }
 
 [part.choice_part]
 type = "column"
@@ -79,7 +357,7 @@ type = "list"
 of = "my.shortcuts"
 each = "choice"
 direction = "grid"
-columns = 3
+columns = "fit"
 align = "left"
 gap = 6
 

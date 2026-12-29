@@ -38,6 +38,20 @@ fn a_panel_fits_its_content_in_the_order_of_the_line() {
 }
 
 #[test]
+fn a_line_that_fills_ends_where_the_others_begin() {
+    let of = |how: &str| {
+        let d = Desk::new(&format!(
+            "[panel.p]\nplace='center'\nwidth=200\npadding=0\ncontent=['row']\n\
+            [part.row]\ntype='row'\nwidth='fill'\ngap=0\ncontent=['long','end']\n[part.long]\ntext='A line that is much longer than all the room in this panel'\n{how}\n\
+            [part.end]\ntype='shape'\nwidth=50\nheight=20\n"
+        ));
+        (d.node("p@7/row/long").rect.w, d.node("p@7/row/end").rect.right())
+    };
+    assert_eq!(of("width='fill'\nwrap=false"), (150.0, 200.0));
+    assert!(of("wrap=false").1 > 200.0, "one that is as wide as it is keeps its width");
+}
+
+#[test]
 fn a_part_can_be_used_twice() {
     let d = Desk::new(&(bar("content=['a','z','a']") + TWO));
     assert!(d.node("b@7/a").rect.x < d.node("b@7/a#2").rect.x);

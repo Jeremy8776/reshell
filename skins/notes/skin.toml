@@ -5,6 +5,7 @@
 format = 2
 name = "Notes"
 about = "Write a line on the desktop and press Enter, and it falls into the list. Click a note to drop it."
+kind = "widget"
 
 [colors]
 paper = "#fff8e7f5"

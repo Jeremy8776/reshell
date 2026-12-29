@@ -252,10 +252,11 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 None => return Ok(None),
             }
         }
-        "minimise" => {
+        "minimise" | "maximise" => {
             need("the name of a panel with window = true")?;
             match names.panel(s, (with, at)) {
-                Some(p) => Action::Minimise(p),
+                Some(p) if what == "minimise" => Action::Minimise(p),
+                Some(p) => Action::Maximise(p),
                 None => return Ok(None),
             }
         }

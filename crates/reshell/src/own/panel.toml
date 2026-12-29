@@ -1,11 +1,12 @@
 # The control panel. It is part of the program: this file is built into reshell.exe, and no skin can change it.
 # The program answers the "run" actions itself and fills in the values under my. See own/mod.rs and own/facts.rs.
 #
-# This is the first of four files that are read as one: the frame and what is on the left. Then come page.toml, the
-# page about the chosen skin, settings.toml, the settings of Reshell itself, and editor.toml, the skin editor.
+# This is the first of several files that are read as one: the frame and what is on the left. Then come home.toml, the
+# folders with the skins, page.toml, the page about the chosen skin, settings.toml, the settings of Reshell itself, and
+# editor.toml, the skin editor. own/mod.rs has the list.
 #
-# What goes where: the left has the skins, and Reshell's own settings apart from them at the bottom. The right has
-# one page for one thing, and there each row answers one question, the most usual one first.
+# What goes where: the left has the skins in folders that open and close, and below them what belongs to Reshell itself.
+# The right has one page for one thing, and there each row answers one question, the most usual one first.
 format = 2
 name = "Control panel"
 
@@ -25,21 +26,23 @@ bad = "#ffb4ab"
 calm = { speed = 26, damping = 1 }
 
 [panel.main]
-place = "free"
-drag = true
-keys = true
+window = true
 open = false
 script = "program.luau"
 label = "Reshell control panel"
-width = 820
-height = 580
+width = 900
+height = 620
 padding = 0
 gap = 0
-radius = 16
+radius = 14
 background = "paper"
 border = "line"
 text_color = "ink"
 content = ["middle"]
+
+[panel.main.when.maximised]
+radius = 0
+border = "none"
 
 [panel.main.when.closed]
 opacity = 0
@@ -51,20 +54,72 @@ type = "row"
 width = "fill"
 height = "fill"
 gap = 0
-content = ["side", "page"]
-when.settings = { content = ["side", "settings_page"] }
+content = ["side", "home_page"]
+when."my.page == \"folder\"" = { content = ["side", "folder_page"] }
+when."my.page == \"skin\"" = { content = ["side", "page"] }
+when."my.page == \"settings\"" = { content = ["side", "settings_page"] }
 when."my.editing" = { content = ["things_page", "editor"] }
 
 [part.flex]
 type = "space"
 size = "flex"
 
-# Every page has it at the top right.
+# The three buttons of a window. Every page has them at the top right.
+
+[part.frame]
+type = "row"
+gap = 2
+align = "top"
+content = ["down", "full", "close"]
+
+[part.down]
+type = "stack"
+width = 34
+height = 28
+color = "quiet"
+radius = 8
+label = "Minimise"
+border = "none"
+move = "calm"
+content = ["down_icon"]
+on.click = "minimise main"
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.down_icon]
+type = "icon"
+symbol = "E921"
+size = 10
+
+[part.full]
+type = "stack"
+width = 34
+height = 28
+color = "quiet"
+radius = 8
+label = "Maximise"
+border = "none"
+move = "calm"
+content = ["full_icon"]
+on.click = "maximise main"
+when.maximised = { label = "As large as before", content = ["restore_icon"] }
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.full_icon]
+type = "icon"
+symbol = "E922"
+size = 10
+
+[part.restore_icon]
+type = "icon"
+symbol = "E923"
+size = 10
 
 [part.close]
-type = "row"
-padding = 9
-align = "top"
+type = "stack"
+width = 34
+height = 28
 color = "quiet"
 radius = 8
 label = "Close the control panel"
@@ -72,32 +127,45 @@ border = "none"
 move = "calm"
 content = ["close_icon"]
 on.click = "close main"
-when.hover = { background = "lit", color = "ink" }
+when.hover = { background = "#c42b1c", color = "#ffffff" }
 when.focus = { border = "accent" }
 
 [part.close_icon]
 type = "icon"
-symbol = "E711"
-size = 12
+symbol = "E8BB"
+size = 10
 
-# On the left: the skins, and Reshell's own settings. A click on a skin only chooses the page. What is on the
-# screens is up to the switch beside it, and any number of them can be on.
+# On the left: the folders with the skins, and what belongs to Reshell itself. A click on a skin only chooses the page. What
+# is on the screens is up to the switch beside it, and any number of them can be on.
 
 [part.side]
 type = "column"
 width = 272
 height = "fill"
-padding = [16, 8, 10, 10]
-gap = 6
+padding = [12, 8, 10, 10]
+gap = 4
 background = "side"
-content = ["title", "skins", "add_skins", "rule", "to_settings"]
+content = ["to_home", "skins", "add_skins", "rule", "to_settings"]
+
+[part.to_home]
+type = "row"
+width = "fill"
+padding = [6, 10, 6, 10]
+radius = 9
+border = "none"
+move = "calm"
+label = "All folders with skins"
+content = ["title", "flex"]
+on.click = "run home"
+when.hover = { background = "raised" }
+when."my.page == \"home\"" = { background = "lit" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
 
 [part.title]
 text = "Reshell"
 text_size = 17
 text_weight = 600
-align = "left"
-padding = [0, 10, 4, 10]
 
 [part.skins]
 type = "list"
@@ -110,20 +178,54 @@ height = "fill"
 gap = 2
 align = "top"
 
-# A line is the name of a place, or a skin.
+# A line is a folder, or a skin in the folder above it.
 [part.shelf_row]
 type = "row"
 width = "fill"
 gap = 6
-padding = [0, 6, 0, 0]
+padding = [0, 6, 0, 12]
 content = ["skin", "switch"]
-when."item.heading" = { content = ["shelf_heading", "flex"], padding = [8, 10, 4, 10] }
+when."item.heading" = { content = ["shelf"], padding = [0, 6, 0, 0] }
+
+[part.shelf]
+type = "row"
+width = "fill"
+gap = 8
+padding = [8, 10, 8, 8]
+radius = 9
+border = "none"
+move = "calm"
+label = "Open the folder {item.label}"
+content = ["shelf_arrow", "shelf_heading", "flex", "shelf_on"]
+on.click = "run fold"
+when.hover = { background = "raised" }
+when."item.open" = { label = "Close the folder {item.label}" }
+when."item.active" = { background = "lit" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.shelf_arrow]
+type = "icon"
+symbol = "E76C"
+size = 9
+width = 14
+color = "quiet"
+move = "calm"
+when."item.open" = { rotate = 90 }
 
 [part.shelf_heading]
 text = "{item.heading}"
-text_size = 12
-color = "quiet"
+text_weight = 600
 wrap = false
+when."item.demo" = { color = "quiet" }
+
+# How many of them are on.
+[part.shelf_on]
+text = "{item.number}"
+text_size = 11.5
+color = "quiet"
+when."item.some" = { color = "accent" }
+when."item.broken" = { color = "bad", text = "!" }
 
 [part.skin]
 type = "row"
@@ -135,10 +237,10 @@ border = "none"
 move = "calm"
 label = "{item.label}"
 content = ["tile", "skin_text", "flex"]
-on.click = ["clear middle.settings", "run pick"]
+on.click = "run pick"
 when.hover = { background = "raised" }
 when."item.active" = { background = "raised", label = "{item.label}, chosen" }
-when."item.active and not middle.settings" = { background = "lit" }
+when."item.active and my.page == \"skin\"" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
 
@@ -186,14 +288,14 @@ when."item.says" = { content = ["skin_name", "skin_says"] }
 text = "{item.name}"
 align = "left"
 text_align = "left"
-width = 140
+width = 128
 wrap = false
 
 [part.skin_says]
 text = "{item.says}"
 align = "left"
 text_align = "left"
-width = 140
+width = 128
 wrap = false
 text_size = 11.5
 color = "quiet"
@@ -261,10 +363,10 @@ border = "none"
 move = "calm"
 label = "Settings of Reshell"
 content = ["to_settings_icon", "to_settings_text"]
-on.click = "set middle.settings"
+on.click = "run settings"
 when.hover = { background = "raised" }
 when."my.hidden" = { label = "Settings of Reshell. The Windows taskbar is hidden" }
-when."middle.settings" = { background = "lit" }
+when."my.page == \"settings\"" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
 
