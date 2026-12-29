@@ -12,6 +12,7 @@ impl App {
                 a.outside(None, &[]);
                 Ok(())
             })?;
+            self.leave_menu(|a| a.outside(None, &[]))?;
         }
         self.gather();
         if self.reads.language {

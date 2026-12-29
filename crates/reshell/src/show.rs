@@ -44,7 +44,8 @@ impl App {
         if self.follow_readings() {
             self.at_skins(App::refresh_desk)?;
         }
-        let listen = self.skins().any(|d| d.listens);
+        self.refresh_menu()?;
+        let listen = self.skins().chain(self.own_menu.window.as_deref()).any(|d| d.listens);
         self.clicks.listen(listen, &self.control);
         let (news, risen) = (self.news_for_panel, self.risen);
         self.refresh_panel()?;

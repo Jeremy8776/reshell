@@ -310,7 +310,11 @@ impl App {
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
-            if self.obey_leave(&order, &who)? || self.obey_update(&order) || self.obey_edit(&order, &who) {
+            if self.obey_menu(&order, &who)?
+                || self.obey_leave(&order, &who)?
+                || self.obey_update(&order)
+                || self.obey_edit(&order, &who)
+            {
                 continue;
             }
             self.follow_fills(true);

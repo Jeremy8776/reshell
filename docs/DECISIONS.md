@@ -145,6 +145,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   the skins are read when the panel opens, which is how it knows about their mistakes.
 - A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
 - When it closes while a skin is chosen that is off, that choice is forgotten.
+- **The menu is a panel of Reshell's own** (`menu/`), on a desk of its own like the control panel, so it looks the same and works when
+  every skin is broken. A menu of Windows cannot be drawn in our colours without tricks that Windows does not promise. No skin
+  and no theme can change it. The layouts take the place of the rows, because a second panel beside it would need more room.
 - The menu names the skin whose panel was clicked, and can open its file or switch it off.
 
 ## New versions

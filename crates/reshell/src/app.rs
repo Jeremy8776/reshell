@@ -168,6 +168,7 @@ pub struct App {
     pub wall: ThemeWall,
     /// What the person is being asked.
     pub leave: Leave,
+    pub own_menu: menu::Menu,
     /// What is known about newer versions of Reshell.
     pub updates: Updates,
     /// The windows of other programs that a skin arranges.
@@ -251,6 +252,7 @@ impl App {
             themes: Themes::default(),
             wall: ThemeWall::default(),
             leave: Leave::default(),
+            own_menu: menu::Menu::default(),
             updates: Updates::default(),
             tiling: Tiling::default(),
             lifting: None,
@@ -351,10 +353,13 @@ impl App {
                 a.cargo_left();
                 Ok(())
             })?,
-            Event::ClickAnywhere => self.at_skins(|a| {
-                a.click_anywhere();
-                Ok(())
-            })?,
+            Event::ClickAnywhere => {
+                self.at_skins(|a| {
+                    a.click_anywhere();
+                    Ok(())
+                })?;
+                self.leave_menu(App::click_anywhere)?;
+            }
             Event::Menu(window) => self.menu(window)?,
             Event::Icon => self.open_panel()?,
             Event::Frame(window, what) => self.framed(window, what)?,

@@ -190,16 +190,19 @@ pub enum Seat {
     Prompt,
     /// The window that asks for the leave of the person.
     Leave,
+    /// The menu of the program.
+    Menu,
 }
 
 impl App {
     /// All of them, wherever they are at the moment.
     pub fn desks(&self) -> impl Iterator<Item = &Desk> {
-        let ours = [&self.panel, &self.updates.prompt, &self.leave.window];
+        let ours = [&self.panel, &self.updates.prompt, &self.leave.window, &self.own_menu.window];
         std::iter::once(&self.desk).chain(&self.rest).chain(ours.into_iter().filter_map(|d| d.as_deref()))
     }
     pub fn desks_mut(&mut self) -> impl Iterator<Item = &mut Desk> {
-        let ours = [&mut self.panel, &mut self.updates.prompt, &mut self.leave.window];
+        let ours =
+            [&mut self.panel, &mut self.updates.prompt, &mut self.leave.window, &mut self.own_menu.window];
         std::iter::once(&mut self.desk)
             .chain(&mut self.rest)
             .chain(ours.into_iter().filter_map(|d| d.as_deref_mut()))
@@ -223,10 +226,11 @@ impl App {
             Seat::Panel => self.panel.as_deref(),
             Seat::Prompt => self.updates.prompt.as_deref(),
             Seat::Leave => self.leave.window.as_deref(),
+            Seat::Menu => self.own_menu.window.as_deref(),
         }
     }
     pub fn seat(&self, is: impl Fn(&Desk) -> bool) -> Option<Seat> {
-        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt, Seat::Leave]);
+        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt, Seat::Leave, Seat::Menu]);
         all.into_iter().find(|s| self.desk_at(*s).is_some_and(&is))
     }
 
@@ -237,6 +241,7 @@ impl App {
             Seat::Panel => self.panel.as_deref_mut(),
             Seat::Prompt => self.updates.prompt.as_deref_mut(),
             Seat::Leave => self.leave.window.as_deref_mut(),
+            Seat::Menu => self.own_menu.window.as_deref_mut(),
         };
         if let Some(d) = other {
             std::mem::swap(&mut self.desk, d);
