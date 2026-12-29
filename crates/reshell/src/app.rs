@@ -335,6 +335,7 @@ impl App {
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
             Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),
+            Event::Looked { number, got } => self.looked(number, got),
             Event::Changed(went) => self.changed_files(*went)?,
             Event::Arrived(a) => self.arrived(*a),
             Event::Programs(found) => self.programs_found(found),

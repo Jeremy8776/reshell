@@ -310,7 +310,8 @@ impl App {
 
     /// Let go of the pictures of files that are no longer known.
     pub fn forget_file_icons(&mut self) {
-        let known: HashSet<u64> = self.hub.sources.cards().map(|c| c.picture).collect();
+        let mut known: HashSet<u64> = self.hub.sources.cards().map(|c| c.picture).collect();
+        known.extend(self.desks().flat_map(|d| &d.session.sights));
         self.files.asked.retain(|id| known.contains(id));
         self.pictures.retain(|id, _| !is_file(*id) || known.contains(id));
     }

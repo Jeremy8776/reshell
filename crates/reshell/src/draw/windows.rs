@@ -1,4 +1,4 @@
-//! Where the live pictures of windows belong at one moment. The compositor moves everything else by itself, but
+//! Where the live pictures of windows and the previews of files belong at one moment. The compositor moves everything else by itself, but
 //! these pictures are not its visuals: they have to be put in their place again for as long as something moves. So the
 //! formulas of `sheet` and `piece` are worked out here with the numbers that `drive` keeps.
 //!
@@ -9,12 +9,21 @@ use super::piece::{Kids, Piece};
 use smooth_shapes::{Rect, rect};
 use std::time::Instant;
 
-/// The room for the picture of a window.
+/// What lies over a part and is no visual of the compositor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lies {
+    /// The live picture of this window, see `mirror`.
+    Window(u64),
+    /// What is in this file, see `preview`.
+    File(u64),
+}
+
+/// The room for it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spot {
     /// Of the part.
     pub key: String,
-    pub window: u64,
+    pub lies: Lies,
     pub room: Rect,
     /// What is outside of this is cut off.
     pub cut: Option<Rect>,
@@ -67,7 +76,7 @@ fn frame(n: &Numbers, outer: &Frame, by: (f32, f32), middle: (f32, f32), now: In
 }
 
 impl Sheet {
-    /// Every picture of a window in this panel, from back to front.
+    /// Everything that lies over a part of this panel, from back to front.
     pub fn windows(&self, now: Instant) -> Vec<Spot> {
         let at = |n| self.nums.at(n, now);
         let r = rect(at(N::X), at(N::Y), at(N::W), at(N::H));
@@ -91,9 +100,9 @@ impl Piece {
         let own = rect(0.0, 0.0, at(N::W), at(N::H));
         let by = (at(N::X) + at(N::Dx), at(N::Y) + at(N::Dy));
         let f = frame(&self.nums, outer, by, (own.cx(), own.cy()), now);
-        if let Some(window) = self.window {
+        if let Some(lies) = self.lies {
             let (room, cut) = (f.place(own), f.cut);
-            out.push(Spot { key: self.key.clone(), window, room, cut, opacity: f.opacity });
+            out.push(Spot { key: self.key.clone(), lies, room, cut, opacity: f.opacity });
         }
         self.kids.windows(&if self.cut { f.cut(own) } else { f }, now, out);
     }

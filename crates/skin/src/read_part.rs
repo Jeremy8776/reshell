@@ -27,6 +27,7 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
         "icon" => Sort::Icon,
         "image" => Sort::Image,
         "window" => Sort::Window,
+        "preview" => Sort::Preview,
         "shape" => match s.choice("shape", &shapes).unwrap_or(Sort::Shape) {
             Sort::Slider => {
                 circle = true;
@@ -53,6 +54,7 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
         ("icon", _) => icon(&s),
         ("image", _) => Kind::Image { of: picture(&s) },
         ("window", _) => Kind::Window,
+        ("preview", _) => Kind::Preview,
         ("shape", Sort::Figure) => Kind::Shape(Shape::Figure(points(&s))),
         ("shape", _) => Kind::Shape(if circle { Shape::Circle } else { Shape::Box }),
         ("meter", _) => Kind::Meter { value: name_of(&s, "value")?, ring: sort == Sort::Ring },

@@ -126,6 +126,8 @@ pub struct Session {
     pub(crate) last_chosen: Option<String>,
     /// Files are carried over this, and would go there.
     pub receiving: Option<Landing>,
+    /// The files in a preview whose picture is there, by their numbers.
+    pub sights: BTreeSet<u64>,
     /// There is a change of files that can be taken back.
     pub undoable: bool,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.

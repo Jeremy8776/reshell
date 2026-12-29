@@ -21,9 +21,9 @@ use toml::de::{DeTable, DeValue};
 
 const MOST_PANELS: usize = 32;
 const MOST_PARTS: usize = 400;
-pub const TYPES: [&str; 14] = [
-    "text", "row", "column", "grid", "stack", "list", "icon", "image", "window", "shape", "meter", "slider",
-    "field", "space",
+pub const TYPES: [&str; 15] = [
+    "text", "row", "column", "grid", "stack", "list", "icon", "image", "window", "preview", "shape", "meter",
+    "slider", "field", "space",
 ];
 
 /// Where things stand in the file, for mistakes that only show when everything has been read.

@@ -102,6 +102,7 @@ impl<'a> Layout<'_, 'a> {
             Kind::Icon { window: false } => (16.0, 16.0),
             Kind::Image { .. } => (64.0, 64.0),
             Kind::Window => (240.0, 150.0),
+            Kind::Preview => (480.0, 360.0),
             Kind::Shape(Shape::Figure(points)) => {
                 points.iter().fold((0.0, 0.0), |s: Pair, p| (s.0.max(p.0), s.1.max(p.1)))
             }

@@ -158,7 +158,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - Of several things in a column, those that scroll are measured last, so they leave room for the rest.
 - `keys = true` uses the ordinary focus of Windows, which decides whether we may have it. So a panel that a timer opens
   does not take the keyboard away from the program in front.
-- What is open from the start does not take the keyboard.
+- What is open from the start does not take the keyboard. Esc leaves it open as well, because nothing would bring it back.
+- When a panel with the keyboard closes, a panel of the same skin that had it before gets it back, and else the program that did.
 
 ## Windows side
 
@@ -531,6 +532,21 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
 - `ClearHistory` leaves what is pinned with the Windows key and V, and Reshell shows what is left.
 - If the history is switched off, the source has `failed`. Reshell never switches it on. A skin can open the page with `"settings clipboard"`.
 
+### Looking into files
+
+Jeremy chose it on 29/12/2026, after a look at [PixelPerch](https://github.com/Rover1218/PixelPerch). It is in `crates/reshell/src/preview`.
+
+- **A part and not a finished window**: `type = "preview"`, so a skin decides what is around it. It works in a panel with `of = "item"`, which knows its file already.
+- **No question of its own.** Neither the skin nor its script gets anything of the file, so the leave to show the folder is enough.
+- **Windows' preview handlers** show the file, the documented way that Explorer's preview pane works. Each runs in a process of its own (`CLSCTX_LOCAL_SERVER`). One that cannot
+  is not used.
+- The handler draws in a window of its own above the panel, because it cannot draw in our visuals. So that window is only there while its part is to be seen in full and stands still. Below it lies the picture that Windows
+  has of the file, which moves and fades with the panel.
+- **Every file has a thread of its own**, at most four at work, and the main thread never waits for one. It begins after 0.08 seconds, so that going through a folder with an arrow held down starts nothing.
+- **A file marked as from the internet gets no handler**, as in Explorer since October 2025, because a handler that reads a false file can send the name and password of the person elsewhere. Neither does a file on another
+  computer that is reached by its name. Shortcuts and other files that only point somewhere are not looked into at all, and a file that is only online is not fetched.
+- The way to find a handler and to hand it the file is adapted from PixelPerch (MIT). Its licence lies beside the code and goes into the release.
+
 ### Live pictures of windows
 
 - `DwmRegisterThumbnail`, documented, in `mirror.rs`. The design and what was tried is in `WINDOWS.md`.
@@ -687,6 +703,8 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
 - What was filled in stays in `answers.toml` when a skin is deleted.
 
+- The picture of a file in a preview is made by Windows, in our process where a program has asked for that. Explorer does the same.
+- A click into a preview handler can give it the keyboard, if the handler takes it. A click on the panel brings it back.
 - A few programs, such as EarTrumpet, do not say again how they want their clicks. Their icon beside the clock is shown and
   does nothing.
 - The picture and text of an icon beside the clock are from the last time its program told Reshell, so a counter or a

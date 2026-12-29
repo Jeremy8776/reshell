@@ -2,7 +2,7 @@
 //! what has new content, and sends the rest on its way.
 use super::art::{self, Shown};
 use super::drive::{C, N, Numbers, tone};
-use super::{Ctx, Way};
+use super::{Ctx, Lies, Way};
 use reshell_skin::{Art, Look, Motion, Node, Spring};
 use smooth_compose::glass::ui_color;
 use smooth_shapes::color::Color;
@@ -24,8 +24,8 @@ pub struct Piece {
     boxed: Option<ShapeVisual>,
     /// What is in it is cut off at its edge.
     pub(super) cut: bool,
-    /// The window whose live picture it shows.
-    pub(super) window: Option<u64>,
+    /// What Windows lays over it.
+    pub(super) lies: Option<Lies>,
     /// Thickness of the border as it is drawn now.
     line: f32,
     art: Option<Shown>,
@@ -133,7 +133,7 @@ impl Piece {
             root,
             boxed: None,
             cut: false,
-            window: None,
+            lies: None,
             line: -1.0,
             art: None,
             nums,
@@ -177,7 +177,11 @@ impl Piece {
             self.kids.root.SetClip(&c.gfx.compositor.CreateInsetClip()?)?;
             self.cut = true;
         }
-        self.window = if let Art::Window { app } = n.art { Some(app) } else { None };
+        self.lies = match n.art {
+            Art::Window { app } => Some(Lies::Window(app)),
+            Art::Preview { file, .. } => Some(Lies::File(file)),
+            _ => None,
+        };
         let place = art::show(&mut self.art, old, n, &mut self.nums, way, c)?;
         if place {
             let all = self.root.Children()?;

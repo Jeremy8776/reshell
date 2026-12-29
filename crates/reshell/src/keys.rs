@@ -2,10 +2,13 @@
 //! clicks it, as any window does, and gives it back when it closes. No hook: keys only come here while one
 //! of our own windows is in front, and Windows decides whether it may be.
 //!
-//! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel.
+//! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel. A skin can give
+//! Space another meaning, and in a panel with a preview the arrows go to the next file.
 use crate::app::App;
 use crate::view::View;
-use reshell_skin::{Action, Kind, Layer, Name, Node, Record, Role, Scene, Switch, Who, within};
+use reshell_skin::{
+    Action, Kind, Layer, Name, Node, Record, Role, Scene, Switch, Trigger, Who, previews, space_at, within,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
@@ -64,8 +67,22 @@ impl App {
         if !self.wants_keys(v) || in_front(v) {
             return;
         }
+        // It goes back to a panel of ours that stays open below this one.
+        let below = self.desk.views.iter().find(|v| in_front(v) && self.wants_keys(v));
+        self.desk.typing.below = below.map(|v| v.key.clone());
         self.keep_before();
         self.front(view);
+    }
+
+    /// The panel that had the keyboard is closed. Give it to the one of ours that had it before, if that is still open.
+    /// False: there is none.
+    pub fn back_below(&mut self) -> bool {
+        let Some(key) = self.desk.typing.below.take() else { return false };
+        let Some(i) = self.desk.views.iter().position(|v| v.key == key && self.wants_keys(v)) else {
+            return false;
+        };
+        self.front(i);
+        true
     }
 
     /// Remember which window has the keyboard, to give it back later. When it is one of another skin, that has
@@ -188,14 +205,22 @@ impl App {
             (VK_TAB, _) => self.go(i, shift),
             // A field that was gone to by hand is left first.
             (VK_ESCAPE, _) if typing && !self.desk.typing.with_panel => return false,
+            // What is there from the start would not come back.
+            (VK_ESCAPE, _) if self.desk.live.skin().panels[self.desk.views[i].panel].open => {
+                (self.desk.session.at, self.desk.changed) = (None, true);
+            }
             (VK_ESCAPE, _) => self.close_view(i),
             _ if typing => return false,
             (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP, Some((key_of, v))) => {
                 let less = matches!(VIRTUAL_KEY(key), VK_LEFT | VK_DOWN);
                 self.slide(&key_of, v + if less { -STEP } else { STEP });
             }
+            (k @ (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP), None) if self.looks_into(i) => {
+                self.look_on(i, matches!(k, VK_LEFT | VK_UP));
+            }
             (VK_UP | VK_LEFT, None) => self.go(i, true),
             (VK_DOWN | VK_RIGHT, None) => self.go(i, false),
+            (VK_SPACE, None) if self.space(i) => {}
             (VK_RETURN | VK_SPACE, None) => {
                 if let Some(k) = at {
                     self.click(&k);
@@ -204,6 +229,33 @@ impl App {
             _ => {}
         }
         true
+    }
+
+    fn looks_into(&self, view: usize) -> bool {
+        previews(self.desk.live.skin(), self.desk.views[view].panel)
+    }
+
+    /// Look into the next file of the list, or the one before.
+    fn look_on(&mut self, view: usize, back: bool) {
+        let panel = &self.desk.live.skin().panels[self.desk.views[view].panel].name;
+        let key = self.desk.session.next_about(self.desk.live.skin(), panel, back);
+        self.desk.changed = true;
+        let list = key.and_then(|k| Some((self.desk.views.iter().position(|v| within(&k, &v.key))?, k)));
+        if let Some((i, key)) = list {
+            self.bring_into_sight(i, &key);
+        }
+    }
+
+    /// What the skin wants from the Space key: at what the keyboard is at, or at the entry that was chosen last, or in
+    /// the panel. False: nothing.
+    fn space(&mut self, view: usize) -> bool {
+        let (v, s) = (&self.desk.views[view], &self.desk.session);
+        let (skin, Some(scene)) = (self.desk.live.skin(), &v.scene) else { return false };
+        let at = s.at.as_deref().filter(|k| within(k, &v.key));
+        let key =
+            at.or_else(|| s.chosen_in(&skin.panels[v.panel].name).filter(|k| scene.body.find(k).is_some()));
+        let Some(key) = space_at(skin, scene, key.unwrap_or(&v.key)) else { return false };
+        self.fire(&key, Trigger::Space, Record::new())
     }
 
     /// To the next thing that can be used, or the one before.

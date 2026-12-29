@@ -127,6 +127,8 @@ pub enum Kind {
     },
     /// The live picture of the window of a list entry.
     Window,
+    /// What is in the file that the panel is about. See `preview.rs`.
+    Preview,
     Shape(Shape),
     /// `ring`, or a straight bar.
     Meter {
@@ -246,6 +248,8 @@ pub enum Trigger {
     Drag,
     Drop,
     Wall,
+    /// The Space key.
+    Space,
     Slide,
     Enter,
     Open,

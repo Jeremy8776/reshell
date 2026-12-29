@@ -21,6 +21,7 @@ pub enum Sort {
     Icon,
     Image,
     Window,
+    Preview,
     Shape,
     Figure,
     Bar,

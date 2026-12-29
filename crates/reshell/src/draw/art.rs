@@ -18,6 +18,9 @@ use windows::UI::Composition::*;
 use windows::core::*;
 use windows_numerics::Vector2;
 
+/// Of a file without a picture, in its preview.
+const ICON: (f32, f32) = (48.0, 48.0);
+
 /// The pictures beside the skin file, read when they are first shown.
 pub struct Images {
     folder: PathBuf,
@@ -54,7 +57,7 @@ enum Kind {
 /// Whether one can take over from the other without new visuals.
 fn alike(a: &Art, b: &Art) -> bool {
     use Art::*;
-    let painted = |x: &Art| matches!(x, Text(_) | Symbol { .. } | Icon { .. } | Picture(_));
+    let painted = |x: &Art| matches!(x, Text(_) | Symbol { .. } | Icon { .. } | Picture(_) | Preview { .. });
     if painted(a) && painted(b) {
         return stencil(a) == stencil(b);
     }
@@ -115,6 +118,16 @@ pub fn show(
                     Art::Icon { app, .. } => {
                         if let Some((_, b)) = c.pictures.get(app) {
                             p.image_fit(b, p.area(), 1.0);
+                        }
+                    }
+                    Art::Preview { file, ready, icon } => {
+                        let of = if *ready { Some(*file) } else { icon.map(|i| i.0) };
+                        let picture = of.and_then(|id| c.pictures.get(&id));
+                        // Never larger than it is. The icon is as large as in a list.
+                        let most = |b: &Bitmap| if *ready { (b.w as f32 / k, b.h as f32 / k) } else { ICON };
+                        if let Some((_, b)) = picture {
+                            let (a, (w, h)) = (p.area(), most(b));
+                            p.image_fit(b, a.center(w.min(a.w), h.min(a.h)), 1.0);
                         }
                     }
                     Art::Picture(name) => {

@@ -17,6 +17,8 @@ use windows::core::Result;
 pub struct Typing {
     /// The window that had the keyboard before. It gets it back.
     pub before: Option<isize>,
+    /// The panel of ours that had it before another one opened over it.
+    pub below: Option<String>,
     /// The first half of a character that comes in two, such as an emoji.
     half: Option<u16>,
     /// The panels that take the keyboard and were open at the last look. `None`: nobody has looked yet.
@@ -212,6 +214,11 @@ impl App {
             }
         } else if self.desk.typing.before.is_some() && !self.keyed() {
             // Its panel was closed.
+            if self.desk.views.iter().any(|v| v.is_input(unsafe { GetForegroundWindow() }.0 as isize))
+                && self.back_below()
+            {
+                return self.follow_text();
+            }
             let front = unsafe { GetForegroundWindow() }.0 as isize;
             let ours = self.desk.views.iter().any(|v| v.is_input(front));
             let before = self.desk.typing.before.take().filter(|_| ours);

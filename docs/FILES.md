@@ -17,6 +17,7 @@ He agreed to stages 4 and 5 on the same day. All five stages are built. What ski
 |---|---|
 | A folder as a list, sorted and filtered, with icons, up to 2,000 entries, and several chosen at a time | |
 | Going into a folder and back out, never above the allowed one | |
+| Looking into a file with Space | |
 | Opening a file as Explorer does, showing it there and copying it, also from a menu | Entries of other programs in that menu |
 | Another name, cut and paste, a new folder, the Recycle Bin, and taking that back | |
 | Dragging files between panels, and to and from other programs | Making shortcuts that way, and files that are on no disk yet |
@@ -75,6 +76,11 @@ Each can be used by itself. The first two change nothing on the disk.
 
 All are there, in `crates/files` and `crates/skin/tests/changes.rs`. A folder that is gone stands in for the stick, and a file of a sync service made for the test for one in OneDrive. Only in folders made for the test: a name that is taken, a file in use, a file without the right to change it, a path that is too long, a stick that is pulled out, a file that is only online, and
 an order from a script, which has to be refused.
+
+## Looking into a file
+
+Space shows what is in the chosen file, in the `files` skin and in any other with a [preview](SKIN-SETTINGS.md#what-is-in-a-file-preview). **Built** on 29/12/2026. How it works and what it leaves alone is in
+[the decisions](DECISIONS.md#looking-into-files).
 
 ## Answered
 

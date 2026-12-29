@@ -42,13 +42,14 @@ So a window is never see-through for longer than 2 s, and the next start of Resh
 | `of = "data.files.way"` | The folders around the one that is shown, for an address bar |
 | `choose = "click"` in a list | A click chooses and a double click opens, as in Explorer |
 | `sort = "my.sort"` | The order is a value of the skin, so a click on a column can change it |
+| `type = "preview"` and `on.space` | Space shows what is in the chosen file. Built on 29/12/2026, see [the settings](SKIN-SETTINGS.md#what-is-in-a-file-preview) |
 | `explorer = true` in a panel | This is the one that opens in place of Explorer, if the person has switched that on |
 
-**The permission is a larger one than before.** `folders = ["Computer"]` lets a skin see the names of all files and folders and where they are. It never sees what is in a file. Reshell says exactly that when it asks.
+**The permission is a larger one than before.** `folders = ["Computer"]` lets a skin see the names of all files and folders and where they are. It never sees what is in a file, also when it shows a preview. Reshell says exactly that when it asks.
 Changing files everywhere is a second question, as ever. All rules of [changing files](SKIN-SETTINGS.md#changing-files) stay: only by a click or a key, nothing is deleted for good, "Undo" takes it back.
 
 ## Stages
 
 1. **The window**: `window`, `"Computer"`, going to folders and back, choosing with a click, sorting, and the skin `explorer` with places, disks, an address bar, tiles and details.
 2. **In place of Explorer**: the switch in the control panel.
-3. Later: tabs and more than one window, pictures of what is in files, a tree, looking for files in all folders inside, folders on other computers.
+3. Later: tabs and more than one window, pictures of what is in files in the list, a tree, looking for files in all folders inside, folders on other computers.

@@ -69,6 +69,7 @@ impl App {
                 self.follow_keys();
                 self.follow_text();
                 self.follow_controls();
+                self.follow_previews();
             }
             self.schedule()?;
         }

@@ -97,6 +97,9 @@ def licences():
             texts.setdefault(text, []).append(f"{name} {version} ({licence})")
     out = ["Reshell contains the libraries named here, and the standard library of Rust (MIT OR Apache-2.0,",
            "https://github.com/rust-lang/rust). Each text stands below the libraries that it belongs to."]
+    # Not a library, but some of our code is adapted from it.
+    adapted = (ROOT / "crates/reshell/src/preview/LICENSE-PixelPerch").read_text(encoding="utf-8").strip()
+    texts.setdefault(adapted, []).append("PixelPerch 1.4.2 (MIT), https://github.com/Rover1218/PixelPerch, for the preview of files")
     for text, names in texts.items():
         out += ["", "=" * 100, *dict.fromkeys(names), "=" * 100, "", text]
     return "\n".join(out) + "\n"
