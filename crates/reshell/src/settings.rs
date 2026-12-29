@@ -22,6 +22,8 @@ pub struct Settings {
     pub windows_key: bool,
     /// Alt+Tab opens a panel of a skin.
     pub alt_tab: bool,
+    /// Folders open in the window of a skin, in place of Explorer.
+    pub replace_explorer: bool,
     /// The file of the theme that lies over all skins.
     pub theme: Option<PathBuf>,
     /// It may change the wallpaper.
@@ -85,6 +87,7 @@ impl Settings {
             "hide_desktop_icons" => self.hide_desktop_icons = yes_or_no()?,
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
+            "replace_explorer" => self.replace_explorer = yes_or_no()?,
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "theme" => {
                 let file = value.as_str().ok_or("theme must be the path of a file")?;
@@ -166,6 +169,11 @@ impl Settings {
         if self.alt_tab {
             text += "\n# Alt and Tab open the panel of a skin with alt_tab = true, in place of Windows' own.\nalt_tab = true\n";
         }
+        if self.replace_explorer {
+            text += "\n# Folders open in the window that a skin has for them (explorer = \"files\" in a panel), in place of Windows\n";
+            text += "# Explorer. What that cannot show, and everything when Reshell does not run, still opens in Explorer.\n";
+            text += "replace_explorer = true\n";
+        }
         // Last, because everything below the name of a table belongs to it.
         if !self.skin_shortcuts.is_empty() {
             text += "\n# Keys that open the panel of one skin only, by its file.\n[skin_shortcuts]\n";
@@ -201,6 +209,7 @@ mod tests {
                 skin_shortcuts,
                 windows_key: hide_taskbar,
                 alt_tab: hide_taskbar,
+                replace_explorer: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 theme_wallpaper: hide_taskbar,
             };
@@ -234,6 +243,7 @@ mod tests {
             ("skin_shortcuts = 1", "a table"),
             ("skin_shortcuts = { 'a' = 'win' }", "the keys of a"),
             ("windows_key = 'yes'", "true or false"),
+            ("replace_explorer = 1", "true or false"),
             ("alt_tab = 1", "true or false"),
             ("theme_wallpaper = 1", "true or false"),
             ("theme = true", "path"),

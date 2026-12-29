@@ -1,4 +1,5 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
+use super::folder_facts::{Opener, folder_text};
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
 use super::packs::Group;
 use super::shelf::{self, Found, Tile};
@@ -72,6 +73,9 @@ pub struct Facts<'a> {
     pub opens_tab: bool,
     pub tab_opener: Option<(String, bool)>,
     pub alt_tab: bool,
+    /// Folders open in the window of a skin, if the person wants that, and what that skin is called and may do.
+    pub folders: bool,
+    pub folder_opener: Option<Opener>,
     /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
     /// wrong with the file.
     pub themes: &'a [theme::Found],
@@ -318,6 +322,8 @@ pub fn values(f: &Facts) -> Record {
         ("windows_key".into(), Val::Flag(f.windows_key)),
         ("tab_text".into(), text(tab_text(f))),
         ("alt_tab".into(), Val::Flag(f.alt_tab)),
+        ("folder_text".into(), text(folder_text(f))),
+        ("folders".into(), Val::Flag(f.folders)),
         ("choice_text".into(), text(choice_text(f))),
         ("startup_text".into(), text(startup)),
         ("startup_does".into(), text(startup_does)),
@@ -394,6 +400,8 @@ pub mod tests {
             opens_tab: false,
             tab_opener: None,
             alt_tab: false,
+            folders: false,
+            folder_opener: None,
             themes: &[],
             theme: None,
             theme_name: None,

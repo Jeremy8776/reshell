@@ -10,6 +10,7 @@ mod ask_facts;
 pub mod editor;
 mod edits;
 mod facts;
+mod folder_facts;
 pub mod frame;
 mod key_facts;
 mod packs;
@@ -197,6 +198,8 @@ impl App {
             opens_tab: alt_tab::panel(skin).is_some(),
             tab_opener: tab_opener.map(|d| (name(d), d.number == self.desk.number)),
             alt_tab: self.alt_tab.wanted,
+            folders: self.folders.wanted,
+            folder_opener: self.folder_opener(),
             themes: &themes,
             theme: self.themes.chosen.as_deref(),
             theme_name: self.themes.name(),
@@ -348,6 +351,7 @@ impl App {
             }
             "windows_key" => return Ok(self.choose_windows_key(!self.windows_key.wanted)),
             "alt_tab" => return Ok(self.choose_alt_tab(!self.alt_tab.wanted)),
+            "folders" => return Ok(self.choose_folders(!self.folders.wanted)),
             "theme" => {
                 let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
                 return Ok(self.choose_theme(file));
@@ -398,7 +402,7 @@ impl App {
 mod tests {
     use super::*;
 
-    const ORDERS: [&str; 22] = [
+    const ORDERS: [&str; 23] = [
         "pick",
         "switch",
         "put_back",
@@ -407,6 +411,7 @@ mod tests {
         "own_keys_off",
         "windows_key",
         "alt_tab",
+        "folders",
         "theme",
         "wallpaper",
         "light_page",
@@ -463,6 +468,7 @@ mod tests {
             "run theme",
             "run wallpaper",
             "run windows_key",
+            "run folders",
             "run startup",
             "run quit",
             "run allow",

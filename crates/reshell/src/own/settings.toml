@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "bar_part", "icons_part", "startup_part", "quit_part"]
+content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "folder_part", "bar_part", "icons_part", "startup_part", "quit_part"]
 
 [part.choice_part]
 type = "column"
@@ -196,6 +196,56 @@ border = "none"
 move = "calm"
 on.click = "run alt_tab"
 when."my.alt_tab" = { text = "Give it back to Windows", label = "Give Alt and Tab back to Windows" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Folders, in place of Windows Explorer.
+
+[part.folder_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "folder_row"]
+
+[part.folder_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["folder_label", "folder_side"]
+
+[part.folder_label]
+text = "Folders"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.folder_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["folder_text", "folders"]
+
+[part.folder_text]
+text = "{my.folder_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.folders]
+text = "Open them in Reshell"
+label = "Open folders in Reshell"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run folders"
+when."my.folders" = { text = "Give them back to Windows", label = "Open folders in Windows Explorer" }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

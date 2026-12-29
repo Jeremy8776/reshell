@@ -178,6 +178,21 @@ on.click = "close files"
 - Esc does not close it. `"open files"` also brings it back from the taskbar.
 - There is no title bar and no button to close it, unless the skin has them, as above. Windows' own maximising and snapping do not work.
 
+### In place of Explorer
+
+A panel with `window = true` and `explorer = "files"` can open wherever Windows would open a folder in Explorer: from the desktop, from another program, or with Windows and E.
+`files` is the name of a source with `folder = "Computer"`. The skin `explorer` does this.
+
+**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders". That is `replace_explorer = true` in `settings.toml`, and it is off until then.
+The skin also needs your permission to see the names of all files and folders.
+
+- A folder that opens while the window is there goes into the same window. `"back files"` leads to the folder from before.
+- Home and This PC open as "Computer".
+- What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file, other computers, and "Show in Explorer", which marks one file in its folder.
+- With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
+- With several such skins, the one that was switched on first opens the folders.
+- Nothing in Windows is changed. When Reshell quits or crashes, folders open in Explorer again.
+
 ### Beside other skins
 
 A skin knows nothing of others and needs nothing for them. When two want the same thing, **the one that was switched on

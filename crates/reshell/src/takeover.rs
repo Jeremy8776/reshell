@@ -3,6 +3,7 @@
 //! desktop. The design is in `docs/TASKBAR-RECOVERY.md`.
 use crate::apps;
 use crate::events::{Event, post};
+use crate::explorer;
 use crate::home;
 use crate::screens::Screen;
 use crate::settings::Settings;
@@ -29,11 +30,12 @@ fn icon_note(folder: &Path) -> Note {
 
 /// What a Reshell that is gone has left hidden. The one does not wait for the other to work.
 fn give_all_back() -> Result<bool, String> {
+    let folders = explorer::repair();
     let folder = home::folder();
     let bar = taskbar::give_back(&Explorer, &note(&folder));
     let icons = taskbar::give_icons_back(&Desktop, &icon_note(&folder));
     match (bar, icons) {
-        (Ok(a), Ok(b)) => Ok(a || b),
+        (Ok(a), Ok(b)) => Ok(a || b || folders),
         (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
         (Err(e), _) | (_, Err(e)) => Err(e),
     }
@@ -58,6 +60,7 @@ pub fn guard_waits() -> Result<(), String> {
 
 /// The command to get the taskbar back at any time, whoever hid it, and the icons on the desktop if Reshell did.
 pub fn restore() -> Result<(), String> {
+    explorer::repair();
     let folder = home::folder();
     let bar = taskbar::show(&Explorer, &note(&folder));
     let icons = taskbar::give_icons_back(&Desktop, &icon_note(&folder));
@@ -105,23 +108,28 @@ pub struct Reserve {
     pub margin: f32,
 }
 
+/// What starts a guard for this program. Whatever it was started for, it gives back everything that we have taken.
+pub fn guard_command() -> Result<impl Fn() -> Command + Clone + Send + 'static, String> {
+    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(move || {
+        let mut c = Command::new(&me);
+        c.arg("--guard");
+        // It has to find the same folder, and the current one is another by now.
+        if home::trying_out() {
+            c.env(home::VARIABLE, home::folder());
+        }
+        c
+    })
+}
+
 impl Takeover {
     /// Repairs what an earlier run may have left, and hides the taskbar and the icons if the settings say so. The text is what is
     /// wrong with the settings.
     pub fn new() -> Result<(Takeover, Option<String>), String> {
         let folder = home::folder();
         let (settings, wrong) = Settings::look(&folder).unwrap_or_else(|e| (Settings::default(), Some(e)));
-        let me = std::env::current_exe().map_err(|e| e.to_string())?;
-        let guard = move || {
-            let mut c = Command::new(&me);
-            c.arg("--guard");
-            // It has to find the same folder, and the current one is another by now.
-            if home::trying_out() {
-                c.env(home::VARIABLE, home::folder());
-            }
-            c
-        };
-        // Each has a guard of its own, and every guard gives back both.
+        let guard = guard_command()?;
+        // Each has a guard of its own, and every guard gives back everything.
         let icons =
             IconKeeper::start(Desktop, icon_note(&folder), guard.clone(), || post(Event::DesktopIcons))?;
         icons.begin(settings.hide_desktop_icons);

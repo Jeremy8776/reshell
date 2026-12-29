@@ -24,9 +24,11 @@ mod dials;
 mod draw;
 mod edges;
 mod events;
+mod explorer;
 mod file_icons;
 mod files;
 mod flat;
+mod front;
 mod going;
 mod hand;
 mod handover;
@@ -261,6 +263,7 @@ fn leave_console() {
 fn start(files: Vec<PathBuf>, panel: bool) -> Result<(), String> {
     let _one = only_one()?;
     startup::repair();
+    explorer::repair();
     let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
     files.iter().for_each(|f| println!("Showing {}", f.display()));
     println!("Click the icon beside the clock for the control panel, or press Ctrl+C here to quit.");
@@ -345,6 +348,8 @@ fn turn(app: &mut app::App, events: &Receiver<events::Event>) -> windows::core::
         app.handle(e)?;
     }
     if app.quit() {
+        // First, because somebody is waiting for that window.
+        app.folders.end();
         app.save_edits(true);
         app.put_windows_back();
         app.end_wallpaper();

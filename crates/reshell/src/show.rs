@@ -48,6 +48,7 @@ impl App {
             a.ask_by_itself();
             Ok(())
         })?;
+        self.follow_folders()?;
         // With an answer there is more to read.
         if self.skins().any(|d| d.shown && d.changed) {
             self.at_skins(App::refresh_desk)?;

@@ -170,6 +170,11 @@ impl Session {
         fits.then(|| place.iter().chain([&file.file]).cloned().collect())
     }
 
+    /// It waits for a folder, whatever the skin says about being open from the start.
+    pub fn stay_closed(&mut self, panel: &str) {
+        self.open.insert(panel.into(), false);
+    }
+
     /// The program has found the folder. `fresh`: the panel begins there, and there is no way back.
     pub fn arrive(&mut self, panel: &str, feed: &str, place: Vec<String>, fresh: bool) {
         if place.len() > DEEPEST {
