@@ -121,6 +121,22 @@ fn a_day_that_is_added_twice_is_there_once() {
 }
 
 #[test]
+fn a_day_added_after_the_end_of_a_rule_counts() {
+    let on = |rule: &str, added: &str| {
+        let b = event(&format!("DTSTART:20270104T100000Z\nRRULE:{rule}\nRDATE:{added}"));
+        times(&b, "2027-01-01", "2027-01-31", 0).iter().map(|t| t[8..16].to_string()).collect::<Vec<_>>()
+    };
+    for end in ["UNTIL=20270105T100000Z", "UNTIL=20270105", "COUNT=2"] {
+        let rule = format!("FREQ=DAILY;{end}");
+        assert_eq!(on(&rule, "20270120T100000Z"), ["04 10:00", "05 10:00", "20 10:00"], "{end}");
+    }
+    // The rule ends a second before the time on the 6th. When that very time is added, it is there.
+    let early = "FREQ=DAILY;UNTIL=20270106T095959Z";
+    assert_eq!(on(early, "20270120T100000Z"), ["04 10:00", "05 10:00", "20 10:00"]);
+    assert_eq!(on(early, "20270106T100000Z"), ["04 10:00", "05 10:00", "06 10:00"]);
+}
+
+#[test]
 fn tasks_and_notes() {
     let b = book(
         "BEGIN:VTODO\nUID:1\nSUMMARY:Paint\nDUE;VALUE=DATE:20270101\nEND:VTODO\n\
