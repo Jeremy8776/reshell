@@ -62,7 +62,9 @@ impl Folder {
     /// What lies in the bin and comes from here: the notes of Windows and the things themselves.
     fn binned(&self) -> Vec<PathBuf> {
         let bin = PathBuf::from(format!(r"{}\$Recycle.Bin", &self.0.to_str().unwrap()[..2]));
-        let mine: Vec<u8> = self.0.to_str().unwrap().encode_utf16().flat_map(u16::to_le_bytes).collect();
+        // With what comes after its name, or it would find what belongs to another test whose folder begins with the same name.
+        let mine = format!(r"{}\", self.0.to_str().unwrap());
+        let mine: Vec<u8> = mine.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let mut out = vec![];
         for e in bin.read_dir().into_iter().flatten().flatten() {
             for e in e.path().read_dir().into_iter().flatten().flatten() {

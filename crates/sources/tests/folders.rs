@@ -17,7 +17,8 @@ impl Place {
     fn new(name: &str) -> Place {
         let p = std::env::temp_dir().join(format!("reshell folders {} {name}", std::process::id()));
         create_dir_all(&p).unwrap();
-        Place(p)
+        // In full letters. Windows may call the folder of the person by a short name.
+        Place(PathBuf::from(p.canonicalize().unwrap().to_str().unwrap().trim_start_matches(r"\\?\")))
     }
     fn join(&self, name: &str) -> PathBuf {
         self.0.join(name)
