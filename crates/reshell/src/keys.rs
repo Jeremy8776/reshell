@@ -67,9 +67,15 @@ impl App {
         if !self.wants_keys(v) || in_front(v) {
             return;
         }
-        // It goes back to a panel of ours that stays open below this one.
-        let below = self.desk.views.iter().find(|v| in_front(v) && self.wants_keys(v));
-        self.desk.typing.below = below.map(|v| v.key.clone());
+        // It goes back to a panel of ours that stays open below this one. One that closes now, such as a menu, has said already
+        // what is below it.
+        let front = self.desk.views.iter().find(|v| in_front(v));
+        if front.is_none_or(|v| self.wants_keys(v)) {
+            let below = front.map(|v| v.key.clone());
+            let its = |k: &String| below.as_ref().is_some_and(|b| within(k, b));
+            self.desk.session.was_at = self.desk.session.at.clone().filter(its);
+            self.desk.typing.below = below;
+        }
         self.keep_before();
         self.front(view);
     }
@@ -82,6 +88,12 @@ impl App {
             return false;
         };
         self.front(i);
+        // Losing the keyboard has made it forget what that was at.
+        let at = self.desk.session.was_at.take();
+        let there = |k: &String| self.desk.views[i].scene.as_ref().is_some_and(|s| s.body.find(k).is_some());
+        if let Some(k) = at.filter(there) {
+            (self.desk.session.at, self.desk.changed) = (Some(k), true);
+        }
         true
     }
 

@@ -175,11 +175,12 @@ fn look_into(number: u64, p: &Path, size: (i32, i32), c: &Common) {
         return;
     }
     let Some(running) = handler::of(p).and_then(|id| Running::start(&id, p, size).ok()) else { return };
-    c.host.store(running.host.0 as isize, SeqCst);
-    // Whoever has let go of it before that line could not hide it, but nobody has shown it either.
+    // Whoever lets go of it after this line tells the thread to quit, so it does not go on for long.
     if !c.stopped() {
-        post(Event::Looked { number, got: Got::Handler });
-        running.go_on();
+        running.go_on(|| {
+            c.host.store(running.host.0 as isize, SeqCst);
+            post(Event::Looked { number, got: Got::Handler });
+        });
     }
     c.host.store(0, SeqCst);
 }

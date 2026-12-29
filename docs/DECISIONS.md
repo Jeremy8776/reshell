@@ -545,6 +545,11 @@ Jeremy chose it on 29/12/2026, after a look at [PixelPerch](https://github.com/R
 - **Every file has a thread of its own**, at most four at work, and the main thread never waits for one. It begins after 0.08 seconds, so that going through a folder with an arrow held down starts nothing.
 - **A file marked as from the internet gets no handler**, as in Explorer since October 2025, because a handler that reads a false file can send the name and password of the person elsewhere. Neither does a file on another
   computer that is reached by its name. Shortcuts and other files that only point somewhere are not looked into at all, and a file that is only online is not fetched.
+- **The window comes only once the handler has put something into it.** `DoPreview` can be back long before that. PowerToys, which shows texts on this computer, starts a program with a web page in it: about a second until
+  anything is there, and up to three until the text is. An empty window was to be seen in between (measured on 29/12/2026). Now the icon stays until then. Windows does not tell when a window that exists already is moved into
+  ours, so the thread of the file looks every 30 ms.
+- **The keyboard goes back to where it was.** A panel that loses the keyboard forgets what that was at, so the program keeps it for as long as the preview is open, moves it on with the arrows, and puts it back. A click that
+  chooses a file ends typing in a field of the same panel, or the Space would go into the field.
 - The way to find a handler and to hand it the file is adapted from PixelPerch (MIT). Its licence lies beside the code and goes into the release.
 
 ### Live pictures of windows
@@ -704,7 +709,7 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - What was filled in stays in `answers.toml` when a skin is deleted.
 
 - The picture of a file in a preview is made by Windows, in our process where a program has asked for that. Explorer does the same.
-- A click into a preview handler can give it the keyboard, if the handler takes it. A click on the panel brings it back.
+- A click into a preview handler left the keyboard with the panel, with those of PowerToys for texts and of Acrobat for PDF (tried on 29/12/2026). Another handler could still take it. A click on the panel would bring it back.
 - A few programs, such as EarTrumpet, do not say again how they want their clicks. Their icon beside the clock is shown and
   does nothing.
 - The picture and text of an icon beside the clock are from the last time its program told Reshell, so a counter or a

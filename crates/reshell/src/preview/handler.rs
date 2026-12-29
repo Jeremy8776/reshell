@@ -4,6 +4,8 @@
 //! Invariants:
 //! - A handler only ever runs in a process of its own. Nothing of it is loaded into Reshell.
 //! - Its window never becomes the active one, so the keyboard stays with the panel.
+//! - Nobody hears of the window before the handler has put something into it. `DoPreview` can be back long before that: the
+//!   one of PowerToys for texts only starts a program with a web page in it, which takes about a second.
 //!
 //! The way to find a handler and to hand it a file is adapted from PixelPerch, `src/preview_handler.rs` at commit
 //! `c466f14bbb954a341b4c0eb3b2faa852ccf5e8ed` (MIT, see `LICENSE-PixelPerch` beside this file).
@@ -24,6 +26,9 @@ use windows::core::*;
 const LISTED: PCWSTR = w!("{8895b1c6-b41f-4c1c-a562-0d564250836f}");
 /// Our window has another size.
 const SIZED: u32 = WM_APP + 1;
+/// How often to look whether the handler has put something into our window, in milliseconds. Windows does not tell us when
+/// a window that exists already is moved into it.
+const LOOK: u32 = 30;
 
 /// The handler for files like this one. `None`: there is none, or it cannot run apart from us.
 pub fn of(p: &Path) -> Option<GUID> {
@@ -88,10 +93,27 @@ impl Running {
         }
     }
 
-    /// Until the thread is told to quit.
-    pub fn go_on(&self) {
+    /// Whether the handler has put something into our window. That is hidden so far, and so nothing in it counts as visible.
+    fn filled(&self) -> bool {
+        let shown = |h| unsafe { GetWindowLongW(h, GWL_STYLE) } as u32 & WS_VISIBLE.0 != 0;
+        unsafe { GetWindow(self.host, GW_CHILD) }.is_ok_and(shown)
+    }
+
+    /// Until the thread is told to quit. Calls `filled` once, when there is something to be seen in our window.
+    pub fn go_on(&self, filled: impl FnOnce()) {
+        let mut filled = Some(filled);
+        unsafe { SetTimer(Some(self.host), 1, LOOK, None) };
         let mut m = MSG::default();
         while unsafe { GetMessageW(&mut m, None, 0, 0) }.0 > 0 {
+            if m.message == WM_TIMER && m.hwnd == self.host {
+                if self.filled() {
+                    let _ = unsafe { KillTimer(Some(self.host), 1) };
+                    if let Some(f) = filled.take() {
+                        f();
+                    }
+                }
+                continue;
+            }
             if m.message == SIZED {
                 let mut r = RECT::default();
                 let _ = unsafe { GetClientRect(self.host, &mut r) };
@@ -153,6 +175,7 @@ extern "system" fn host(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Threading::GetCurrentThreadId;
 
     #[test]
     fn a_handler_that_windows_does_not_know_is_not_used() {
@@ -171,18 +194,22 @@ mod tests {
         let r = Running::start(&of(&p).expect("a handler for texts"), &p, (400, 300)).unwrap();
         // The handler may take its time, and needs our answers for it.
         let begin = std::time::Instant::now();
-        let drawn = loop {
-            let mut m = MSG::default();
-            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
-                unsafe { DispatchMessageW(&m) };
-            }
-            match unsafe { GetWindow(r.host, GW_CHILD) } {
-                Ok(h) => break h,
-                Err(_) => assert!(begin.elapsed().as_secs() < 10, "nothing came into the window"),
-            }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+        let me = unsafe { GetCurrentThreadId() };
+        // Once the test is over, the thread may be gone.
+        let quit = move || {
+            let _ = unsafe { PostThreadMessageW(me, WM_QUIT, WPARAM(0), LPARAM(0)) };
         };
-        println!("after {:?}", begin.elapsed());
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(10));
+            quit()
+        });
+        let mut after = None;
+        r.go_on(|| {
+            after = Some(begin.elapsed());
+            quit()
+        });
+        println!("after {:?}", after.expect("nothing came into the window"));
+        let drawn = unsafe { GetWindow(r.host, GW_CHILD) }.unwrap();
         let mut process = 0;
         unsafe { GetWindowThreadProcessId(drawn, Some(&mut process)) };
         assert!(process != 0 && process != std::process::id());

@@ -138,6 +138,18 @@ fn the_keyboard_goes_along_to_the_next_file() {
 }
 
 #[test]
+fn the_panel_below_goes_on_from_the_file_that_was_looked_at_last() {
+    let mut d = desk();
+    let key = "a@7/files/file:1";
+    space(&mut d, key);
+    // The program puts it there while the preview has the keyboard.
+    d.session.was_at = Some(key.into());
+    let next = d.session.next_about(&d.skin, "look", false, &[]);
+    assert_eq!((next.as_deref(), d.session.at.as_deref()), (Some("a@7/files/file:2"), None));
+    assert_eq!(d.session.was_at, next);
+}
+
+#[test]
 fn a_button_in_the_entry_is_nearer_than_the_key_of_the_entry() {
     let d = desk();
     let s = d.scene("a");

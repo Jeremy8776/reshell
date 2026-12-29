@@ -453,7 +453,7 @@ height = 500
 - Click into the list, go to a file with the arrow keys or choose it with Ctrl and a click, and press Space. In the panel with the preview the arrow keys go to the next file of the list and
   the one before. Tab goes from button to button there. Space or Esc closes it.
 - **The skin never learns what is in the file**, and neither does a script. The leave to show the folder is all it needs.
-- First comes the picture that Windows has of the file, or its icon. When Windows has a preview handler for that kind of file, that follows in its place, and you can scroll in it.
+- First comes the picture that Windows has of the file, or its icon. When Windows has a preview handler for that kind of file, that follows in its place as soon as it has something to show, and you can scroll in it. Some take a few seconds.
 - **A file from the internet shows only its picture**, as in Explorer. "Unblock" in the properties of the file changes that.
 - A file that is only online is not downloaded for it. That one, a folder and a shortcut show their icon.
 - **It lies above everything else in the panel**, as the picture of a window does, and it has no round corners. The panel needs `layer = "top"`, which is the default.

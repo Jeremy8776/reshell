@@ -167,7 +167,7 @@ And quick ones, with any setting:
 - The `notices` skin with "Notification access" switched off in Windows Settings, Privacy & security, Notifications: the skin should say so and offer that page.
 - The `files` and `stack` skins with files in OneDrive that are only online: the panel must not download them. A click on one does, as in Explorer.
 - The same with a folder on a USB stick that is pulled out.
-- **Looking into files with Space** (new on 29/12/2026) with your own files, above all Word, Excel and films. Only a made-up text, PDF and picture were tried.
+- **Looking into files with Space** (new on 29/12/2026) with your own files, above all Word, Excel and films. Only made-up files were tried: a text, a PDF, a picture, a text marked as from the internet and a kind that Windows does not know, see [the files](docs/FILES.md#looking-into-a-file). A text takes two to three seconds on this computer, because PowerToys shows it and starts a program for it. Until then its icon is there.
 - **The `desktop` skin and hiding Windows' icons** (new on 28/12/2026) with files on your desktop, which was empty when a script tried it. Also a click on "Show desktop icons" in Windows' own menu
   while Reshell hides them: Reshell should accept it, and say so when you open its settings. See [recovery](docs/TASKBAR-RECOVERY.md#the-icons-on-the-desktop).
 - **Themes** (new on 28/12/2026) over the skins you use: whether you can read everything in `Paper` and in `Moss`, on your own wallpaper. By a script only skins made

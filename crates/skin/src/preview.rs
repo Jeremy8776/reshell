@@ -95,12 +95,15 @@ impl Session {
             let list = Some(k).filter(|k| panel_of(k) == from)?.strip_suffix(&old)?;
             Some(format!("{list}{new}"))
         };
-        let on = self.at.as_ref().and_then(moved);
+        let mut on = None;
+        for at in [&mut self.was_at, &mut self.at] {
+            if let Some(k) = at.as_ref().and_then(moved) {
+                on = Some(k.clone());
+                *at = Some(k);
+            }
+        }
         let mut its = self.chosen.iter().filter(|k| panel_of(k) == from);
         let alone = its.next().filter(|_| its.next().is_none()).cloned();
-        if on.is_some() {
-            self.at = on.clone();
-        }
         let Some((was, is)) = alone.and_then(|k| Some((moved(&k)?, k))).map(|(is, was)| (was, is)) else {
             return on;
         };

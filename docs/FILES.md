@@ -82,6 +82,18 @@ an order from a script, which has to be refused.
 Space shows what is in the chosen file, in the `files` skin and in any other with a [preview](SKIN-SETTINGS.md#what-is-in-a-file-preview). **Built** on 29/12/2026. How it works and what it leaves alone is in
 [the decisions](DECISIONS.md#looking-into-files).
 
+**Tried** on 29/12/2026 on the screen, by a script with the real mouse and real keys, on a made-up folder:
+
+- A text (shown by PowerToys), a PDF (by Acrobat) and a picture are to be seen. A text marked as from the internet and a kind that Windows does not know show their icon.
+- The arrows go on to the next file, also held down. Space, Esc and a click beside the panel close it, no window of a handler stays behind, and Space opens it again at the file that was shown last.
+- The wheel scrolls inside the text and the PDF. A click in there closes nothing, and the arrows and Esc still work after it.
+- The entry "Preview" in the menu of the `files` skin.
+- The `explorer` skin, with tiles, with the table, and with letters in "Find here": then the arrows only go to files that fit.
+
+In the try the `files` panel lay above all windows, so that the mouse could reach it, and not on the desktop as in the skin.
+
+**Not tried**: Word, Excel, films, other handlers than those two, files that are only online, and a second screen or another scale.
+
 ## Answered
 
 On 28/12/2026 Jeremy said yes to building stage 3 as it stands here: a skin may change files, with a permission of its own for each folder, and nothing is deleted for good, only put into the Recycle Bin.

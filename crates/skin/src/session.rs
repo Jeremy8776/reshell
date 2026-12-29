@@ -140,6 +140,8 @@ pub struct Session {
     pub focus: Option<Focus>,
     /// What the keyboard is at, when it is not a text field.
     pub at: Option<String>,
+    /// The same in the panel below the one that has the keyboard now. It goes on from there.
+    pub was_at: Option<String>,
     /// How far each part that scrolls has gone, by its key.
     pub scrolls: BTreeMap<String, f32>,
     /// Which entry is picked in each list that follows a search, by its key. The first, unless it says so.
@@ -320,7 +322,7 @@ impl Session {
 
     /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.
     pub fn start_over(&mut self) {
-        (self.pressed, self.dragged, self.focus, self.at) = (None, None, None, None);
+        (self.pressed, self.dragged, self.focus, self.at, self.was_at) = (None, None, None, None, None);
     }
 
     /// Do these one after the other.
