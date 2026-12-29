@@ -191,6 +191,7 @@ Several files, disks and the clipboard, in the same way, on 29/12/2026. These co
 Not tried, and why:
 
 - Dropping files on a tab or in the tree has tests only, because Windows wants the real mouse for it.
+- The Recycle Bin opened outside of Reshell while the skin may show it. Explorer takes the front for a moment then, and the PC was in use.
 - A screen reader that speaks. Only what one is told was looked at.
 - The keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
 
