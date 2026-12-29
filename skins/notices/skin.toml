@@ -57,8 +57,7 @@ move = "calm"
 label = "Notifications: {data.news.count}"
 content = ["bell_sign", "count"]
 on.click = "toggle news"
-when.hover = { background = "raised" }
-when."news.open" = { background = "lit" }
+when.hover = { scale = 1.06 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.94 }
 
 [part.bell_sign]
