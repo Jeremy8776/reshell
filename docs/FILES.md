@@ -17,6 +17,7 @@ He agreed to stages 4 and 5 on the same day. All five stages are built. What ski
 |---|---|
 | A folder as a list, sorted and filtered, with icons, up to 2,000 entries, and several chosen at a time | |
 | Going into a folder and back out, never above the allowed one | |
+| Looking into a file with Space | |
 | Opening a file as Explorer does, showing it there and copying it, also from a menu | Entries of other programs in that menu |
 | Another name, cut and paste, a new folder, the Recycle Bin, and taking that back | |
 | Dragging files between panels, and to and from other programs | Making shortcuts that way, and files that are on no disk yet |
@@ -75,6 +76,23 @@ Each can be used by itself. The first two change nothing on the disk.
 
 All are there, in `crates/files` and `crates/skin/tests/changes.rs`. A folder that is gone stands in for the stick, and a file of a sync service made for the test for one in OneDrive. Only in folders made for the test: a name that is taken, a file in use, a file without the right to change it, a path that is too long, a stick that is pulled out, a file that is only online, and
 an order from a script, which has to be refused.
+
+## Looking into a file
+
+Space shows what is in the chosen file, in the `files` skin and in any other with a [preview](SKIN-SETTINGS.md#what-is-in-a-file-preview). **Built** on 29/12/2026. How it works and what it leaves alone is in
+[the decisions](DECISIONS.md#looking-into-files).
+
+**Tried** on 29/12/2026 on the screen, by a script with the real mouse and real keys, on a made-up folder:
+
+- A text (shown by PowerToys), a PDF (by Acrobat) and a picture are to be seen. A text marked as from the internet and a kind that Windows does not know show their icon.
+- The arrows go on to the next file, also held down. Space, Esc and a click beside the panel close it, no window of a handler stays behind, and Space opens it again at the file that was shown last.
+- The wheel scrolls inside the text and the PDF. A click in there closes nothing, and the arrows and Esc still work after it.
+- The entry "Preview" in the menu of the `files` skin.
+- The `explorer` skin, with tiles, with the table, and with letters in "Find here": then the arrows only go to files that fit.
+
+In the try the `files` panel lay above all windows, so that the mouse could reach it, and not on the desktop as in the skin.
+
+**Not tried**: Word, Excel, films, other handlers than those two, files that are only online, and a second screen or another scale.
 
 ## Answered
 

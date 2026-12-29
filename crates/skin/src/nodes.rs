@@ -187,6 +187,13 @@ impl Nodes<'_, '_> {
                 }
             }
             Kind::Window => n.art = k.thing.map_or(Art::None, |t| Art::Window { app: t.id }),
+            Kind::Preview => {
+                n.art = k.thing.map_or(Art::None, |t| Art::Preview {
+                    file: t.id,
+                    ready: self.0.session.sights.contains(&t.id),
+                    icon: t.icon,
+                });
+            }
             Kind::Shape(Shape::Figure(points)) => {
                 n.look.ink = n.look.top;
                 (n.look.top, n.look.bottom) = (NONE, NONE);

@@ -20,7 +20,7 @@ mod windows;
 
 pub use art::Images;
 pub use sheet::Sheet;
-pub use windows::Spot;
+pub use windows::{Lies, Spot};
 
 use crate::paint::Pictures;
 use crate::screens::Effects;

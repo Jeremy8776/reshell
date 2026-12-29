@@ -8,13 +8,14 @@ use crate::value::Name;
 use toml::Spanned;
 use toml::de::DeValue;
 
-const ANYWHERE: [(&str, Trigger); 6] = [
+const ANYWHERE: [(&str, Trigger); 7] = [
     ("click", Trigger::Click),
     ("right_click", Trigger::RightClick),
     ("scroll_up", Trigger::ScrollUp),
     ("scroll_down", Trigger::ScrollDown),
     ("hover", Trigger::Hover),
     ("leave", Trigger::Leave),
+    ("space", Trigger::Space),
 ];
 const PANELS: [(&str, Trigger); 6] = [
     ("drag", Trigger::Drag),

@@ -225,6 +225,7 @@ impl Flat<'_> {
             Art::Symbol { symbol, size } => self.painted(n, |p| p.icon(*symbol, p.area(), *size, ink)),
             Art::Window { app } => self.painted(n, |p| stand_in_window(p, *app, (self.letter)(*app))),
             Art::Icon { app, .. } => self.painted(n, |p| stand_in(p, *app, (self.letter)(*app))),
+            Art::Preview { file, .. } => self.painted(n, |p| stand_in_page(p, *file)),
             Art::Picture(name) => self.painted(n, |p| {
                 if let Some(b) = self.images.get(name) {
                     p.image_fit(&b, p.area(), 1.0);
@@ -331,6 +332,18 @@ fn stand_in(p: &mut Painter, app: u64, letter: char) {
     let style =
         TextStyle { size: side * 0.5, weight: 600, align: Align::Center, color: Color::WHITE, wrap: false };
     p.text(&letter.to_string(), a, style);
+}
+
+/// In the place of what is in a file: a page with a heading and lines of text.
+fn stand_in_page(p: &mut Painter, file: u64) {
+    let a = p.area();
+    p.fill(a, 0.0, rgb(0xffffff));
+    let (x, wide, line) = (a.x + a.w * 0.1, a.w * 0.8, a.h * 0.022);
+    p.fill(rect(x, a.y + a.h * 0.1, wide * 0.5, line * 2.0), 0.0, rgb(0x3a3f4b));
+    for i in 0..12 {
+        let long = 0.72 + 0.28 * ((file + i * 7) % 5) as f32 / 4.0;
+        p.fill(rect(x, a.y + a.h * (0.22 + 0.058 * i as f32), wide * long, line), 0.0, rgb(0xc9cdd5));
+    }
 }
 
 /// In the place of the live picture of a window: a bright sheet with a bar on top and the tile of its program.

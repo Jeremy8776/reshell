@@ -1,10 +1,10 @@
 # Files: what is on your desktop, in a panel that you can put anywhere. Click a folder to look into it.
-# Shows: a folder as a data source, a list of files with their icons, the way into a folder and back, and a menu that
-# changes files. No script.
+# Shows: a folder as a data source, a list of files with their icons, the way into a folder and back, a menu that
+# changes files, and a look into a file with the Space key. No script.
 
 format = 2
 name = "Desktop files"
-about = "The files of your desktop in a panel. Click a file to open it, or a folder to look into it. Right click for more."
+about = "The files of your desktop in a panel. Click a file to open it, or a folder to look into it. Space shows what is in a file. Right click for more."
 
 # Reshell asks you once, as soon as the panel is there. A skin sees the names in this folder and in those inside it,
 # and nothing else.
@@ -49,6 +49,7 @@ backdrop = "blur"
 border = "line"
 text_color = "ink"
 label = "Desktop files"
+keys = true                                 # after a click in it, arrows go from file to file, and Space looks into one
 content = ["head", "all", "left_out"]
 
 # The head: the way back, and where we are
@@ -170,9 +171,9 @@ text_color = "ink"
 label = "Menu of {item.name}"
 keys = true                                 # arrows and Enter choose, Esc closes
 move = "calm"
-content = ["about", "open", "show", "cut", "copy", "rename", "bin"]
+content = ["about", "open", "look_into", "show", "cut", "copy", "rename", "bin"]
 on.click_outside = "close menu"
-when."item.chosen > 1" = { content = ["about", "open", "show", "cut", "copy", "bin"] }
+when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "bin"] }
 when.closed = { opacity = 0, scale = 0.95 }
 
 [part.about]
@@ -195,6 +196,18 @@ text_align = "left"
 move = "calm"
 on.click = ["close menu", "open item"]
 when."item.chosen > 1" = { text = "Open this one" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.look_into]
+text = "Preview"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["open look", "close menu"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
@@ -257,6 +270,67 @@ move = "calm"
 on.click = ["close menu", "recycle item"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
+
+# A look into a file. The arrow keys go on to the next one, Space or Esc closes it
+
+[panel.look]
+of = "item"                                 # it is about the file that was chosen
+open = false
+place = "center"
+width = 760
+padding = 12
+gap = 10
+radius = 18
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Preview of {item.name}"
+keys = true
+move = "calm"
+content = ["look_head", "inside"]
+on.space = "close look"
+on.click_outside = "close look"
+when.closed = { opacity = 0, scale = 0.96 }
+
+[part.look_head]
+type = "row"
+width = "fill"
+gap = 8
+content = ["look_name", "look_size", "look_open"]
+
+[part.look_name]
+text = "{item.name}"
+width = "fill"
+padding = [0, 0, 0, 4]
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.look_size]                            # a folder has none
+text = "{item.size:size}"
+text_size = 12
+color = "quiet"
+when."item.kind == 'folder'" = { text = "Folder" }
+
+[part.look_open]
+text = "Open"
+padding = [6, 14, 6, 14]
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+on.click = ["close look", "open item"]
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.95 }
+when.focus = { border = "ink" }
+
+[part.inside]
+type = "preview"                            # Reshell shows the file here. The skin never learns what is in it
+width = "fill"
+height = 520
+label = "What is in {item.name}"
 
 # The new name of a file
 
@@ -336,6 +410,7 @@ label = "{item.name}"
 content = ["icon", "name"]
 on.click = "enter item"                     # goes into a folder, and opens anything else
 on.right_click = "open menu"
+on.space = "open look"                      # for the file the keyboard is at, or the one you chose last
 when.new = { opacity = 0, scale = 0.7 }
 when.gone = { opacity = 0, scale = 0.7 }
 when.hover = { background = "raised" }

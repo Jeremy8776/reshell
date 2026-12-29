@@ -154,7 +154,7 @@ impl App {
         let mut p = POINT::default();
         let _ = unsafe { GetCursorPos(&mut p) };
         let window = unsafe { WindowFromPoint(p) }.0 as isize;
-        let on = self.desk.views.iter().find(|v| v.is_input(window));
+        let on = self.desk.views.iter().find(|v| v.is_input(window) || v.sights.holds(window));
         let hit = on.and_then(|v| v.hit(p.x, p.y, Instant::now()).map(|n| (v, n.key.clone())));
         let about = hit.as_ref().and_then(|(v, key)| {
             let (_, todo) = answers(self.desk.live.skin(), v.scene.as_ref()?, key, Trigger::Click)?;

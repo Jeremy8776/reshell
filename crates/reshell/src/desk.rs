@@ -160,7 +160,7 @@ impl Desk {
 
     /// Whether this input window is one of its own.
     pub fn has(&self, window: isize) -> bool {
-        self.hold.keeps(window) || self.views.iter().any(|v| v.is_input(window))
+        self.hold.keeps(window) || self.views.iter().any(|v| v.is_input(window) || v.sights.holds(window))
     }
 
     /// After each change of the skin.

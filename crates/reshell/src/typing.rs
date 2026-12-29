@@ -4,6 +4,7 @@
 //! What is typed goes into the value of the field at once, so a list can follow a search word by letter.
 use crate::app::App;
 use crate::clipboard;
+use crate::view::View;
 use reshell_skin::edit::{Edit, Key};
 use reshell_skin::{Art, Focus, Name, Record, Trigger, Val, within};
 use std::time::Instant;
@@ -17,6 +18,8 @@ use windows::core::Result;
 pub struct Typing {
     /// The window that had the keyboard before. It gets it back.
     pub before: Option<isize>,
+    /// The panel of ours that had it before another one opened over it.
+    pub below: Option<String>,
     /// The first half of a character that comes in two, such as an emoji.
     half: Option<u16>,
     /// The panels that take the keyboard and were open at the last look. `None`: nobody has looked yet.
@@ -60,6 +63,16 @@ impl App {
         let before = self.desk.typing.before.take();
         if back && let Some(w) = before {
             let _ = unsafe { SetForegroundWindow(HWND(w as _)) };
+        }
+    }
+
+    /// A file was chosen by hand. The keys are for it from now on, and not for a text field beside it.
+    pub fn typed_enough(&mut self, chosen: &str) {
+        let field = self.desk.session.focus.as_ref().map(|f| &f.key);
+        let beside = |v: &View| field.is_some_and(|f| within(f, &v.key)) && within(chosen, &v.key);
+        if self.keyed() && self.desk.views.iter().any(beside) {
+            self.leave(true);
+            self.desk.session.at = None;
         }
     }
 
@@ -210,8 +223,13 @@ impl App {
                 }
                 None => self.leave(true),
             }
-        } else if self.desk.typing.before.is_some() && !self.keyed() {
+        } else if (self.desk.typing.before.is_some() || self.desk.typing.below.is_some()) && !self.keyed() {
             // Its panel was closed.
+            if self.desk.views.iter().any(|v| v.is_input(unsafe { GetForegroundWindow() }.0 as isize))
+                && self.back_below()
+            {
+                return self.follow_text();
+            }
             let front = unsafe { GetForegroundWindow() }.0 as isize;
             let ours = self.desk.views.iter().any(|v| v.is_input(front));
             let before = self.desk.typing.before.take().filter(|_| ours);

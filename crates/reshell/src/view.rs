@@ -2,14 +2,15 @@
 //! picture that has the shape of the panel and takes the mouse. So shadows and springs that go too far
 //! never catch a click.
 use crate::carry::pad::Pad;
-use crate::draw::{Ctx, Sheet};
+use crate::draw::{Ctx, Lies, Sheet, Spot};
 use crate::mirror::Mirrors;
+use crate::preview::Sights;
 use crate::screens::Screen;
 use crate::strip;
 use crate::uia::Tree;
 use crate::window::{self, Window};
 use reshell_skin::flight::Flight;
-use reshell_skin::{Edge, Layer, Node, Panel, Rect, Scene};
+use reshell_skin::{Art, Edge, Layer, Node, Panel, Rect, Scene};
 use smooth_compose::Gfx;
 use std::time::{Duration, Instant};
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -48,6 +49,8 @@ pub struct View {
     sheet: Sheet,
     /// The live pictures of windows in it.
     mirrors: Mirrors,
+    /// The files that somebody looks into in it.
+    pub sights: Sights,
     depth: f32,
     strip: Option<RECT>,
     shape: Vec<(Rect, f32)>,
@@ -55,6 +58,8 @@ pub struct View {
     behind: bool,
     /// Something of it is to be seen, unless a full-screen program covers the screen.
     shown: bool,
+    /// Not on its way out.
+    open: bool,
     covered: bool,
     /// Only its button on the taskbar is there.
     minimised: bool,
@@ -105,11 +110,13 @@ impl View {
             origin,
             sheet,
             mirrors,
+            sights: Sights::default(),
             depth: 0.0,
             strip: None,
             shape: vec![],
             behind: false,
             shown: false,
+            open: false,
             covered: false,
             minimised: false,
             since: c.now,
@@ -139,9 +146,15 @@ impl View {
         if self.covered != covered {
             self.covered = covered;
             self.windows(self.shown && !covered);
+            if !covered {
+                self.follow_windows(Instant::now(), false);
+            }
         }
     }
-    fn windows(&self, on: bool) {
+    fn windows(&mut self, on: bool) {
+        if !on {
+            self.sights.hide();
+        }
         // Showing it would bring it back.
         if on && self.minimised {
             return;
@@ -177,6 +190,7 @@ impl View {
         if self.shown && !self.covered {
             window::lift(&self.show, self.layer);
             window::lift(&self.input, self.layer);
+            self.sights.raise();
         }
     }
 
@@ -232,6 +246,7 @@ impl View {
         self.tree.update(&scene, edge.is_some(), |r| {
             smooth_shapes::rect(work.left as f32 + r.x * k, work.top as f32 + r.y * k, r.w * k, r.h * k)
         });
+        self.open = scene.open;
         if self.window
             && let Some((_, says)) = scene.body.says.as_ref().filter(|s| s.1 != self.title)
         {
@@ -247,11 +262,39 @@ impl View {
         Ok(())
     }
 
-    /// Put the live pictures of windows where they are at this moment.
-    fn follow_windows(&mut self, now: Instant, measure: bool) {
+    /// Put the live pictures of windows and the previews of files where they are at this moment. True: look again soon.
+    fn follow_windows(&mut self, now: Instant, measure: bool) -> bool {
         let (work, strip) = (self.screen.work, self.strip.unwrap_or(self.screen.work));
         let off = ((work.left - strip.left) as f32, (work.top - strip.top) as f32);
-        self.mirrors.follow(&self.sheet.windows(now), off, measure);
+        let (files, windows): (Vec<Spot>, Vec<Spot>) =
+            self.sheet.windows(now).into_iter().partition(|s| matches!(s.lies, Lies::File(_)));
+        self.mirrors.follow(&windows, off, measure);
+        if self.sights.none() {
+            return false;
+        }
+        if !self.open {
+            // The panel fades with the picture below it.
+            self.sights.clear();
+        } else if !self.covered {
+            return self.sights.follow(&files, (work.left as f32, work.top as f32), now);
+        }
+        false
+    }
+
+    /// The files in a preview that nobody has begun to look into: the part, the number, and the room in physical pixels.
+    pub fn unseen(&self) -> Vec<(String, u64, (i32, i32))> {
+        let mut out = vec![];
+        let Some(s) = self.scene.as_ref().filter(|s| s.open) else { return out };
+        let k = self.screen.scale;
+        s.body.walk(&mut |n| {
+            if let Art::Preview { file, .. } = n.art
+                && !self.sights.has(&n.key, file)
+            {
+                let px = |v: f32| (v * k).round().max(1.0) as i32;
+                out.push((n.key.clone(), file, (px(n.rect.w), px(n.rect.h))));
+            }
+        });
+        out
     }
 
     /// The next scene starts from nothing: another skin, or the panel was away.
@@ -372,10 +415,10 @@ impl View {
         if self.sheet.grow_together(now)? {
             next = sooner(next, now + FOLLOW_PICTURES);
         }
-        if !self.mirrors.none() {
-            self.follow_windows(now, false);
+        if !self.mirrors.none() || !self.sights.none() {
+            let again = self.follow_windows(now, false);
             // Those that leave are not among what still has to arrive.
-            if self.sheet.done(now).is_some() || self.sweep.is_some() {
+            if again || self.sheet.done(now).is_some() || self.sweep.is_some() {
                 next = sooner(next, now + FOLLOW_PICTURES);
             }
         }
@@ -385,6 +428,7 @@ impl View {
                 None => {
                     self.shown = false;
                     self.mirrors.clear();
+                    self.sights.clear();
                     self.windows(false);
                 }
             }

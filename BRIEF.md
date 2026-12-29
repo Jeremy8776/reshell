@@ -116,6 +116,8 @@ Reference project: https://github.com/fursonek/smooth, read at commit `54532c4` 
 - `crates/core`, `crates/platform` and `crates/shell` are **GPL-3.0-only**. Do not copy or translate code
   from them. Write those parts from Microsoft's documentation and the notes below.
 - Reshell itself is under MIT or Apache-2.0, at the user's choice, and public on GitHub (Jeremy, 27/12/2026).
+- **PixelPerch**, https://github.com/Rover1218/PixelPerch, is **MIT**. Read at commit `c466f14` (v1.4.2). Code of it may be adapted: say so in the file, with the commit, and keep its licence beside it.
+  So far that is a part of `crates/reshell/src/preview/handler.rs`.
 - Related work of Jeremy's own: `E:\RLiveUI` (Rust UI Live, MIT). It already has file watching, validated
   live reload and fallback to the last good state. Check it for reusable parts before writing new ones.
   It has its own `AGENTS.md`; do not change that repository.

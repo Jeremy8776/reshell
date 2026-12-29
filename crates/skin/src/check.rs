@@ -480,6 +480,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             rd.report(seen.parts[i], format!("\"item.{n}\" changes nothing here. {how}"));
         }
     }
+    crate::preview::check(rd, skin, seen);
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate() {
         if let Some(f) = skin.runs(i).first().filter(|_| scripts && p.script.is_none()) {
             let what = format!("\"run {f}\" is used in [panel.{}], which has no script = of its own", p.name);

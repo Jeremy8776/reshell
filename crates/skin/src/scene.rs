@@ -62,6 +62,14 @@ pub enum Art {
     Window {
         app: u64,
     },
+    /// What is in this file. The program reads it and shows it there, and nothing of it comes to the skin.
+    Preview {
+        file: u64,
+        /// The picture that Windows has of it is there.
+        ready: bool,
+        /// Shown until then, and for a file that has none.
+        icon: Option<(u64, u32)>,
+    },
     /// `value` is 0 to 1 and glides.
     Ring {
         width: f32,

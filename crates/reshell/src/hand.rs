@@ -200,7 +200,11 @@ impl App {
         let (add, range, skin) = (held(VK_CONTROL), held(VK_SHIFT), self.desk.live.skin());
         let entry = self.desk.session.takes_two(skin, key).filter(|_| !add && !range);
         let second = entry.is_some_and(|e| self.files.twice(e, Instant::now()));
-        if !self.desk.session.choose(skin, key, add, range) || second {
+        let chosen = self.desk.session.choose(skin, key, add, range);
+        if chosen {
+            self.typed_enough(key);
+        }
+        if !chosen || second {
             self.click(key);
         }
     }

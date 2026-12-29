@@ -103,7 +103,7 @@ fn stays_here(p: &Path, folder: bool, ending: &str) -> bool {
 }
 
 /// Whether another path stands in its place. Neither of the two is opened.
-fn is_link(p: &Path) -> bool {
+pub fn is_link(p: &Path) -> bool {
     p.symlink_metadata().is_ok_and(|m| m.is_symlink())
 }
 
