@@ -2,6 +2,7 @@
 //! no skin may decide what happens to the taskbar.
 use crate::combo::Combo;
 use crate::store::{self, broken_name, line};
+use crate::theme::{Pick, Picks, picks_in};
 use crate::update::Version;
 use std::path::{Path, PathBuf};
 
@@ -31,6 +32,8 @@ pub struct Settings {
     pub grid_lines: bool,
     /// The file of the theme that lies over all skins.
     pub theme: Option<PathBuf>,
+    /// What was picked for single skins in place of that, by their files.
+    pub skin_themes: Picks,
     /// It may change the wallpaper.
     pub theme_wallpaper: bool,
     /// Whether to ask GitHub once a day for a newer Reshell. `None`: the person has not said yet, so nobody asks.
@@ -144,6 +147,13 @@ impl Settings {
                 }
                 return if wrong.is_empty() { Ok(()) } else { Err(wrong.join(". ")) };
             }
+            "skin_themes" => {
+                let wrong = "skin_themes must be a table of files, each with the path of a theme or \"none\"";
+                let all = value.as_table().ok_or(wrong)?;
+                let whole;
+                (self.skin_themes, whole) = picks_in(all);
+                return if whole { Ok(()) } else { Err(wrong.into()) };
+            }
             _ => return Err(format!("there is no setting {name}")),
         }
         Ok(())
@@ -212,6 +222,14 @@ impl Settings {
             };
             text += &self.skin_shortcuts.iter().map(one).collect::<String>();
         }
+        if !self.skin_themes.is_empty() {
+            text += "\n# The colours of single skins, by their files: the file of a theme, or \"none\" for those of the skin itself.\n";
+            text += "[skin_themes]\n";
+            let one = |(f, p): &(PathBuf, Pick)| {
+                format!("{} = {}\n", quoted(&f.display().to_string()), quoted(&p.text()))
+            };
+            text += &self.skin_themes.iter().map(one).collect::<String>();
+        }
         store::write(folder, NAME, &text, |old| Settings::parse(old).1.is_empty())
     }
 }
@@ -244,6 +262,14 @@ mod tests {
                 off_grid: hide_taskbar,
                 grid_lines: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
+                skin_themes: if hide_taskbar {
+                    vec![
+                        (r"C:\my skins\a.b\skin.toml".into(), Pick::File(r"C:\it's\theme.toml".into())),
+                        ("b".into(), Pick::Own),
+                    ]
+                } else {
+                    vec![]
+                },
                 theme_wallpaper: hide_taskbar,
                 look_for_updates: skins_said.then_some(hide_taskbar),
                 skip_version: Version::parse("0.2.0").filter(|_| hide_taskbar),

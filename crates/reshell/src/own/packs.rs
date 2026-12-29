@@ -30,7 +30,7 @@ fn is_skins(folder: &Path) -> bool {
 }
 
 /// The folder of the pack that this skin file is in.
-fn pack_of(file: &Path) -> Option<&Path> {
+pub fn pack_of(file: &Path) -> Option<&Path> {
     let around = file.parent()?.parent()?;
     (!is_skins(around) && is_skins(around.parent()?)).then_some(around)
 }

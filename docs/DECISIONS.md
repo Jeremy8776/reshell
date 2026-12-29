@@ -823,6 +823,10 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
   slider and see nothing happen.
 - **The tiles in the list of skins show the skin's own colours**, because they are there to tell skins apart. Under a theme all would look the same.
 - **The control panel is not part of it.** It has to be readable when a theme is not.
+- **A theme is colours only** (Jeremy, 29/12/2026): ready-made or saved, for widgets and shells, and a skin can bring its own. A set of skins is a pack.
+- **A pick for one skin counts for more than the theme for all**, and takes its place whole. Colours of two themes on one skin would fit neither. "Its own colours" is a pick too, so that one skin can stay out of it.
+- **Picks are kept by the file of the skin**, also while it is off, in `settings.toml` and in each layout. A skin that is not in a layout keeps its pick when that one is chosen.
+- **"Save as theme" moves the colours out of the skin.** The editor writes into the file of the skin while one works. If they stayed there too, the first colours would be lost, and "Its own colours" would look like the new theme.
 - **The theme is read before the skins** when Reshell starts, so no skin shows up in other colours first.
 - **`--render` paints a skin in its own colours**, whatever theme is chosen, so the same skin still gives the same picture. `--theme` says otherwise.
 - **An unknown setting is a mistake**, as in a skin. So a font and other things can come later without an older version

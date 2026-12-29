@@ -1,0 +1,105 @@
+
+# ---- The themes of one skin: choosing one on its page, and saving one in the editor. See own/skin_themes.rs. ----
+
+[part.skin_theme_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.has_themes" = { content = ["rule", "skin_theme_row"] }
+
+[part.skin_theme_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["skin_theme_label", "skin_theme_side"]
+
+[part.skin_theme_label]
+text = "Theme"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.skin_theme_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["skin_theme_text", "skin_themes"]
+
+[part.skin_theme_text]
+text = "{my.skin_theme_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.skin_themes]
+type = "list"
+of = "my.skin_themes"
+each = "skin_theme"
+direction = "grid"
+columns = "fit"
+align = "left"
+gap = 6
+
+[part.skin_theme]
+type = "row"
+gap = 10
+padding = [6, 8]
+radius = 8
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+label = "{item.label}"
+content = ["tile", "theme_name"]
+on.click = "run skin_theme"
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "{item.label}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+# In the editor, below the colours: they become a theme, and the skin keeps those that it had.
+
+[part.save_theme]
+type = "column"
+width = "fill"
+content = []
+when."my.coloring" = { content = ["save_theme_row"] }
+
+[part.save_theme_row]
+type = "row"
+width = "fill"
+gap = 8
+padding = [8, 10]
+radius = 10
+background = "side"
+content = ["save_theme_field", "save_theme_button"]
+
+[part.save_theme_field]
+type = "field"
+value = "my.theme_name"
+placeholder = "Name these colours, such as Rose"
+label = "Name for a theme with the colours that the skin has now"
+width = "fill"
+padding = [7, 11]
+radius = 8
+background = "raised"
+border = "none"
+on.enter = "run theme_save"
+when.focus = { border = "accent" }
+
+[part.save_theme_button]
+text = "Save as theme"
+label = "Save these colours as a theme of this skin. The skin keeps those that it had before."
+padding = [7, 13]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run theme_save"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

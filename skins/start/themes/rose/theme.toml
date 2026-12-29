@@ -1,0 +1,10 @@
+# Rose: a warm dark pink. A theme of the skin in whose folder it is. It changes only the colours under these names.
+name = "Rose"
+
+[colors]
+paper = "#3a1428ee"
+raised = "#ffffff14"
+lit = "#ffffff2b"
+ink = "#fff2f6"
+quiet = "#fff2f6b0"
+accent = "#ff9dbb"

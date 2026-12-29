@@ -21,11 +21,11 @@ Write "Windows shell" for that one.
 
 ## The skins that come with Reshell
 
-Sorted by what each one stands in for. Reshell itself does not know the difference yet.
+Sorted by what each one stands in for. `kind` in a skin says something close to it: a bar, a panel, a widget, a window or a demo.
 
 | | |
 |---|---|
-| **Widgets** | `calendar`, `files`, `notes`, `player`, `toss`, `weather` |
+| **Widgets** | `calendar`, `files`, `notes`, `player`, `tasks`, `toss`, `weather` |
 | **Shells** | Taskbar: `bubble`, `dock`, `stack`, `starter`, `tuck`. Start and search: `launcher`, `start`. Beside the clock: `controls`, `island`, `notices`, `quick`, `tray`. Files: `desktop`, `explorer`. Windows: `overview`, `tiles`, `zones` |
 
 ## What the foundation lacks
@@ -34,9 +34,9 @@ The words are ahead of the program. This is how it is on 29/12/2026:
 
 | | Today | Missing |
 |---|---|---|
-| **Skin** | A folder with a `skin.toml`, which says `format = 2` | A way to say "widget" or "shell", and which part of Windows it stands in for. The control panel could then sort them, and offer one Start menu in place of another |
+| **Skin** | A folder with a `skin.toml`, which says `format = 2` and what `kind` it is | Which part of Windows it stands in for. The control panel could then offer one Start menu in place of another |
 | **Pack** | A folder of skins. `pack.toml` has a name and an author | A format number and a version |
-| **Theme** | Colours by name and a wallpaper, for all skins at once, see [themes](SKIN-SETTINGS.md#themes) | Themes that a skin or a pack brings, a choice for one skin alone, a way to save the colours of now as a theme, and a format number |
+| **Theme** | Colours by name, for all skins or for one. A skin or a pack can bring its own, and the editor saves new ones, see [themes](SKIN-SETTINGS.md#themes) | A format number, and changing a saved theme in the editor |
 | **Sharing** | Copy a folder to the right place | One file to pass on, and one step to add it |
 | **Chrome and other programs** | Only File Explorer, by a window of our own that opens in its place | A way in. We put no code into other programs, see the [brief](../BRIEF.md#what-windows-does-not-allow), so each program needs a route that it offers itself. None has been looked into |
 

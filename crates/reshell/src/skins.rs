@@ -11,6 +11,7 @@ use crate::hand::Hold;
 use crate::load;
 use crate::menu;
 use crate::permit::Wish;
+use crate::theme;
 use crate::watch;
 use reshell_skin::{Change, Files};
 use std::path::{Path, PathBuf};
@@ -40,9 +41,10 @@ fn stand_in(on: &[State]) -> Option<usize> {
 impl App {
     pub fn new_desk(&mut self, file: PathBuf, on: bool) -> Desk {
         self.numbers += 1;
+        let colors = self.themes.colors_for(&file);
         let mut d = Desk::new(file, self.fallback.clone(), self.numbers);
         d.on = on;
-        d.live.set_theme(&self.themes.colors());
+        d.live.set_theme(&colors);
         // The skin file with everything beside it is read now, and again after each change.
         match watch::start(d.file.clone()) {
             Ok(w) => d.watch = Some(w),
@@ -239,11 +241,17 @@ impl App {
             menu::tell(self.control.0, &e);
         }
         self.places_changed();
+        // The theme comes along: that of the copy, if it was one of the skin's own.
+        let its = theme::copied(self.themes.pick(&self.desk.file), &self.desk.file, &copy);
+        if let Some(pick) = its {
+            self.themes.set_pick(&copy, Some(pick));
+        }
         let mut new = self.new_desk(copy, self.desk.on);
         new.number = self.desk.number;
         self.stop(new.timer());
         self.desk = new;
         (self.settle, self.news_for_panel) = (true, true);
+        self.remember_picks()?;
         self.remember_skins()
     }
 

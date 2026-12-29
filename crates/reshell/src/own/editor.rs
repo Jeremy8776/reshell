@@ -17,6 +17,8 @@ pub struct Editor {
     /// What is in the file on the disk, as far as we know.
     pub disk: Vec<u8>,
     pub text: String,
+    /// How it was when the editor was opened, or when another program had changed it.
+    pub first: String,
     /// Windows editors may put a mark in front of the text. It stays there.
     marked: bool,
     back: Vec<String>,
@@ -80,6 +82,7 @@ impl Editor {
         let things = knobs::things(&text);
         let mut e = Editor {
             disk,
+            first: text.clone(),
             text,
             marked,
             back: vec![],

@@ -1,0 +1,12 @@
+# Smoked: dark, nearly without colour. A theme of the skin in whose folder it is. It changes only the colours under these names.
+name = "Smoked"
+
+[colors]
+paper = "#0c0d10c4"
+raised = "#ffffff12"
+lit = "#ffffff24"
+ink = "#f3f4f6"
+quiet = "#f3f4f6a8"
+today = "#ffb454"
+glint = "#ffffff59"
+shade = "#ffffff0d"

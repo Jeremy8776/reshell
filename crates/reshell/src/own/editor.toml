@@ -180,7 +180,7 @@ width = "fill"
 height = "fill"
 padding = [16, 14, 14, 24]
 gap = 8
-content = ["editor_top", "knobs", "picker", "words", "theme_note", "editor_note"]
+content = ["editor_top", "knobs", "picker", "words", "save_theme", "theme_note", "editor_note"]
 
 [part.editor_top]
 type = "row"

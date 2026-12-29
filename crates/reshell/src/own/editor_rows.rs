@@ -66,6 +66,7 @@ impl Editor {
             skin.colors.iter().map(one).collect::<Vec<_>>()
         });
         out.extend([
+            ("coloring".into(), Val::Flag(self.topic == Topic::Colors && !skin.colors.is_empty())),
             ("picking".into(), Val::Flag(is(Means::Color))),
             ("choosing".into(), Val::Flag(is(Means::Choice))),
             ("chosen".into(), text(chosen.as_ref().map_or("", |k| &k.label))),

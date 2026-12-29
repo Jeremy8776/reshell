@@ -1,4 +1,4 @@
-//! Layouts: which skins are on, where their panels stand, and which theme lies over them, under a name. The person saves
+//! Layouts: which skins are on, where their panels stand, and which themes they have, under a name. The person saves
 //! what is there now and comes back to it later, for work and for the evening.
 //!
 //! - A layout is a copy. What happens to the panels afterwards changes nothing in it until it is saved over.
@@ -9,6 +9,7 @@ use crate::home;
 use crate::kept::Places;
 use crate::settings::quoted;
 use crate::store;
+use crate::theme::{Pick, Picks, pick_of, picks_in, same_picks};
 use crate::watch::plain;
 use std::path::{Path, PathBuf};
 use toml::de::{DeTable, DeValue};
@@ -24,7 +25,10 @@ pub struct Layout {
     /// The skins that are on, in the order in which they were switched on. Bars stand in this order.
     pub skins: Vec<PathBuf>,
     pub places: Places,
+    /// The one that lies over all of them.
     pub theme: Option<PathBuf>,
+    /// And what single ones have in place of it.
+    pub picks: Picks,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -41,7 +45,10 @@ impl Layout {
     pub fn same(&self, other: &Layout) -> bool {
         let skins = |l: &Layout| l.skins.iter().map(|s| plain(s)).collect::<Vec<_>>();
         let theme = |l: &Layout| l.theme.as_deref().map(plain);
-        skins(self) == skins(other) && theme(self) == theme(other) && self.places.same(&other.places)
+        skins(self) == skins(other)
+            && theme(self) == theme(other)
+            && same_picks(&self.picks, &other.picks)
+            && self.places.same(&other.places)
     }
 
     fn parse(t: &DeTable) -> Option<(Layout, bool)> {
@@ -51,7 +58,12 @@ impl Layout {
         let skins: Vec<PathBuf> = list.iter().filter_map(|v| Some(v.get_ref().as_str()?.into())).collect();
         let whole = whole && skins.len() == list.len();
         let name = text("name").unwrap_or_default().into();
-        Some((Layout { name, skins, places, theme: text("theme").map(PathBuf::from) }, whole))
+        let (picks, all) = match t.get("skin_themes").map(|v| v.get_ref().as_table()) {
+            None => (vec![], true),
+            Some(p) => p.map_or((vec![], false), picks_in),
+        };
+        let whole = whole && all;
+        Some((Layout { name, skins, places, theme: text("theme").map(PathBuf::from), picks }, whole))
     }
 
     /// Below its heading in the file. `group` is that heading, for the places.
@@ -61,12 +73,17 @@ impl Layout {
             if self.name.is_empty() { String::new() } else { format!("name = {}\n", quoted(&self.name)) };
         out += &format!("skins = [{}]\n", self.skins.iter().map(|s| path(s)).collect::<Vec<_>>().join(", "));
         out += &self.theme.iter().map(|t| format!("theme = {}\n", path(t))).collect::<String>();
+        if !self.picks.is_empty() {
+            let one = |p: &(PathBuf, Pick)| format!("{} = {}", path(&p.0), quoted(&p.1.text()));
+            let all: Vec<String> = self.picks.iter().map(one).collect();
+            out += &format!("skin_themes = {{ {} }}\n", all.join(", "));
+        }
         out + &self.places.text(&format!("{group}.panel"))
     }
 }
 
 /// A name as it can be kept, or what is wrong with it.
-fn name_of(typed: &str) -> Result<String, String> {
+pub fn name_of(typed: &str) -> Result<String, String> {
     let name: String = typed.split_whitespace().collect::<Vec<_>>().join(" ");
     match name.chars().count() {
         0 => Err("Give it a name first, such as Work.".into()),
@@ -154,7 +171,8 @@ impl App {
     pub fn layout_now(&self) -> Layout {
         let skins = self.switched_on();
         let places = self.kept.only(&skins);
-        Layout { name: String::new(), skins, places, theme: self.themes.chosen.clone() }
+        let picks = skins.iter().filter_map(|s| Some((s.clone(), self.themes.pick(s)?.clone()))).collect();
+        Layout { name: String::new(), skins, places, theme: self.themes.chosen().cloned(), picks }
     }
 
     fn keep_layouts(&mut self) -> Result<(), String> {
@@ -203,6 +221,9 @@ impl App {
         // What is not saved yet belongs to the old one.
         self.end_editor();
         self.kept.take(&there, &to.places);
+        // Before they are switched on, so that they show up in their colours. Skins that are not in it keep theirs.
+        let was_picked = self.themes.picks.clone();
+        there.iter().for_each(|s| self.themes.set_pick(s, pick_of(&to.picks, s).cloned()));
         let (off, on) = steps(&was.skins, &there);
         off.iter().for_each(|f| notes.extend(self.switch_skin(f, false).err()));
         if !self.desk.on && self.desk.shown {
@@ -211,7 +232,11 @@ impl App {
         }
         on.iter().for_each(|f| notes.extend(self.switch_skin(f, true).err()));
         self.stand_anew(&was.places);
-        if to.theme != self.themes.chosen {
+        if !same_picks(&was_picked, &self.themes.picks) {
+            self.lay_theme();
+            notes.extend(self.remember_picks().err());
+        }
+        if to.theme.as_ref() != self.themes.chosen() {
             match &to.theme {
                 Some(t) if !t.is_file() => {
                     notes.push(format!("Its theme is not there any more: {}", t.display()));
@@ -262,7 +287,7 @@ mod tests {
             places.keep(Path::new(s), "bar", 7, At::Edge(Edge::Top, i as f32 / 8.0));
             places.keep(Path::new(s), "box", u64::MAX, At::Free(-3.5, 0.1));
         }
-        Layout { name: String::new(), skins: paths(skins), places, theme: None }
+        Layout { name: String::new(), skins: paths(skins), places, ..Layout::default() }
     }
 
     #[test]
@@ -273,6 +298,10 @@ mod tests {
         all.add("  Work \"at\"  home ", layout(&[r"E:\it's\a.toml", "b.toml"])).unwrap();
         all.add("Nothing", Layout { theme: Some("t/theme.toml".into()), ..Layout::default() }).unwrap();
         all.before = Some(layout(&["c.toml"]));
+        all.all[0].picks = vec![
+            (r"E:\it's\a.toml".into(), Pick::File(r"E:\it's\themes\x\theme.toml".into())),
+            ("b.toml".into(), Pick::Own),
+        ];
         assert_eq!((&all.all[0].name[..], all.now.as_deref()), ("Work \"at\" home", Some("Nothing")));
         all.write(&folder).unwrap();
         assert_eq!(Layouts::read(&folder), all);
@@ -324,6 +353,7 @@ mod tests {
         b.places.keep(Path::new("a"), "bar", 7, At::Edge(Edge::Top, 0.9));
         assert!(!a.same(&b));
         assert!(!a.same(&Layout { theme: Some("t".into()), ..a.clone() }));
+        assert!(!a.same(&Layout { picks: vec![("a".into(), Pick::Own)], ..a.clone() }));
         // The places of others stay as they are.
         let mut kept = layout(&["a", "z"]).places;
         kept.take(&paths(&["a"]), &Places::default());

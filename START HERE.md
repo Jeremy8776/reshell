@@ -53,13 +53,16 @@ screen, also on another skin.
 **When a skin needs your permission,** a window of Reshell's own asks, for all skins that are on at once. "Allow all" is for those that stay on this computer. What goes online stands apart, with the
 address it goes to, and needs a yes of its own. You can change each answer on the page of the skin.
 
-**Keep how it all stands.** "Layouts" in the control panel saves under a name which skins are on, where they are, and the theme. Click a name to switch. The menu of Reshell's icon beside the clock has them
+**Keep how it all stands.** "Layouts" in the control panel saves under a name which skins are on, where they are, and the themes. Click a name to switch. The menu of Reshell's icon beside the clock has them
 too, and "back to how it was" undoes a switch.
 
 **Connect your calendars and lists.** "Connections" in the control panel takes the address of a calendar from Google, Outlook or iCloud, or a file. All skins that you allow show what is in it. Tasks and notes
 that you write in one skin are in the others too, and stay when Reshell restarts. How to get the address, and how any program can write such a file: [connect anything](docs/CONNECTIONS.md).
 
 **Another order.** Pull the icons beside the clock, and the pinned programs in the dock and in Start, to where you want them. With the keyboard: Alt, Shift and an arrow.
+
+**Other colours for one skin:** click a theme on its page in the control panel, under "Theme". `calendar`, `launcher` and `start` bring `Smoked`, `Rose` and `Ice`. To make your own, click "Change its look", change
+the colours, give them a name and click "Save as theme". The skin keeps the colours that it had before, and the new ones are one click away.
 
 **One set of colours for all skins:** click a theme beside "Colours" in the settings of the control panel. `Paper` is light, `Moss` is dark green.
 It lies over the skins that are on and leaves their files as they are, and "Those of each skin" takes it away again. To make your own, copy

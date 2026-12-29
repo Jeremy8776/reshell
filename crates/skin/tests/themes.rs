@@ -160,3 +160,28 @@ fn the_examples_fit_the_skins_and_can_be_read() {
         }
     }
 }
+
+#[test]
+fn those_that_a_skin_brings_fit_it() {
+    let mut seen = 0;
+    for (skin, text) in all("skins", "skin.toml") {
+        let own = parse(&text).unwrap();
+        let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins").join(&skin).join("themes");
+        for e in std::fs::read_dir(place).into_iter().flatten().flatten() {
+            let file = e.path().join("theme.toml");
+            let name = file.display();
+            let t = Theme::read(&std::fs::read(&file).map_err(|e| e.to_string()))
+                .unwrap_or_else(|p| panic!("{name}\n{p}"));
+            // One that it forgets would stand there in the colour of the skin.
+            assert_eq!(t.colors.keys().collect::<Vec<_>>(), own.colors.keys().collect::<Vec<_>>(), "{name}");
+            assert!(t.wallpaper.is_none() && !t.name.is_empty(), "{name}");
+            for wall in [Color::BLACK, Color::WHITE] {
+                let paper = over(t.colors["paper"], wall);
+                assert!(contrast(t.colors["ink"], paper) >= 4.5, "{name}: ink");
+                assert!(contrast(over(t.colors["quiet"], paper), paper) >= 3.0, "{name}: quiet");
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen >= 9, "only {seen}");
+}

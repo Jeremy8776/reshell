@@ -24,9 +24,25 @@ const HOP_MS: u32 = 260;
 type Done = std::result::Result<(), String>;
 
 /// What the editor answers to. The other orders are in `mod.rs`.
-pub const ORDERS: [&str; 17] = [
-    "look", "back", "topic", "thing", "state", "point", "slide", "choose", "word", "name", "mix", "unset",
-    "undo", "redo", "try", "show", "copy",
+pub const ORDERS: [&str; 18] = [
+    "look",
+    "back",
+    "topic",
+    "thing",
+    "state",
+    "point",
+    "slide",
+    "choose",
+    "word",
+    "name",
+    "mix",
+    "unset",
+    "undo",
+    "redo",
+    "try",
+    "show",
+    "copy",
+    "theme_save",
 ];
 
 impl App {
@@ -94,6 +110,7 @@ impl App {
         let chosen = e.chosen.clone().and_then(|c| e.knob(&id_of(&c)).cloned());
         match (order, knob, chosen) {
             ("back", ..) => self.end_editor(),
+            ("theme_save", ..) => return self.save_theme(),
             ("thing", ..) => {
                 if let Some(t) = e.things.iter().find(|t| id_of(&t.path) == id) {
                     e.pick(t.path.clone());

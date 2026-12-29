@@ -1,5 +1,6 @@
 //! Writing a skin file without ever leaving half of one behind, and copying a skin.
 use super::packs::root_of;
+use crate::theme;
 use reshell_skin::MAX_BYTES;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -89,7 +90,28 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
         let Some(name) = f.file_name() else { continue };
         std::fs::copy(f, to.join(name)).map_err(fail)?;
     }
+    // Its own come first, so one of the pack with the same folder is not taken.
+    for theme in theme::places_of(file).iter().flat_map(|p| theme::files_in(p)) {
+        copy_theme(&theme, &to.join("themes")).map_err(fail)?;
+    }
     Ok(to.join(file.file_name().unwrap_or_default()))
+}
+
+/// The file of a theme and the pictures beside it, to a folder of the same name in here.
+fn copy_theme(theme: &Path, into: &Path) -> std::io::Result<()> {
+    let Some(from) = theme.parent() else { return Ok(()) };
+    let to = into.join(from.file_name().unwrap_or_default());
+    if to.exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&to)?;
+    for f in std::fs::read_dir(from)?.flatten().take(MOST_FILES).map(|e| e.path()).filter(|f| f.is_file()) {
+        let kind = f.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if (f == theme || matches!(&kind[..], "png" | "jpg" | "jpeg")) && f.file_name().is_some() {
+            std::fs::copy(&f, to.join(f.file_name().unwrap_or_default()))?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -127,6 +149,39 @@ mod tests {
         assert!(matches!(write(&file, b"theirs", b"mine"), Err(Fault::Failed(_))));
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0, "a deleted file does not come back");
         std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_copy_brings_its_themes() {
+        let top = std::env::temp_dir().join(format!("reshell-copy-themes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        let pack = top.join("skins/neon");
+        for (f, text) in [
+            ("clock/skin.toml", "a"),
+            ("clock/themes/rose/theme.toml", "own"),
+            ("clock/themes/rose/hills.png", "p"),
+            ("clock/themes/rose/run.exe", "x"),
+            ("themes/rose/theme.toml", "of the pack"),
+            ("themes/mint/theme.toml", "mint"),
+        ] {
+            std::fs::create_dir_all(pack.join(f).parent().unwrap()).unwrap();
+            std::fs::write(pack.join(f), text).unwrap();
+        }
+        let from = pack.join("clock/skin.toml");
+        let new = copy(&from).unwrap();
+        let its = |f: &str| std::fs::read_to_string(new.parent().unwrap().join("themes").join(f)).ok();
+        assert_eq!(
+            (its("rose/theme.toml").as_deref(), its("mint/theme.toml").as_deref()),
+            (Some("own"), Some("mint"))
+        );
+        assert!(its("rose/hills.png").is_some() && its("rose/run.exe").is_none());
+        // What was picked for the first is picked for the copy, but from its own folder.
+        let pick = |f: PathBuf| theme::Pick::File(f);
+        let got = theme::copied(Some(&pick(pack.join("themes/mint/theme.toml"))), &from, &new);
+        assert_eq!(got, Some(pick(new.parent().unwrap().join("themes/mint/theme.toml"))));
+        let all = pick(top.join("themes/moss/theme.toml"));
+        assert_eq!(theme::copied(Some(&all), &from, &new), Some(all));
+        std::fs::remove_dir_all(top).unwrap();
     }
 
     #[test]
