@@ -2,7 +2,7 @@
 # The program answers the "run" actions itself and fills in the values under my. See own/mod.rs and own/facts.rs.
 #
 # This is the first of several files that are read as one: the frame and what is on the left. Then come home.toml, the
-# folders with the skins, page.toml, the page about the chosen skin, settings.toml, the settings of Reshell itself, and
+# folders with the skins, page.toml, the page about the chosen skin, settings.toml and settings_*.toml, the settings of Reshell itself, and
 # editor.toml, the skin editor. own/mod.rs has the list.
 #
 # What goes where: the left has the skins in folders that open and close, and below them what belongs to Reshell itself.

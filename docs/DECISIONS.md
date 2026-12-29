@@ -110,7 +110,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`panel.toml`, `home.toml`, `page.toml`, `settings.toml`, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  (`panel.toml`, `home.toml`, `page.toml`, `settings.toml` and one file for each of its groups, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
 - **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
   and the control panel has one as well. A broken skin cannot take the control panel with it.

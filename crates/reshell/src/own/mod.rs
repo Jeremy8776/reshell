@@ -48,6 +48,9 @@ const SKIN: &str = concat!(
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
+    include_str!("settings_keys.toml"),
+    include_str!("settings_drag.toml"),
+    include_str!("settings_system.toml"),
     include_str!("version.toml"),
     include_str!("themes.toml"),
     include_str!("editor.toml")
