@@ -1,11 +1,22 @@
 # Notes: write a line and press Enter, and it falls into the list. Click a note and it drops out.
-# Shows: a list of your own, parts that come and go, a text field, and a script that keeps the list.
-# The notes stay as long as this skin is on. A script cannot write files.
+# Shows: notes that Reshell keeps for all skins, parts that come and go, and a text field.
+# The notes stay when this skin goes. A connected file can have some too: those are shown, but not removed here.
 
 format = 2
 name = "Notes"
 about = "Write a line on the desktop and press Enter, and it falls into the list. Click a note to drop it."
 kind = "widget"
+
+[permissions]
+items = ["note"]
+keep = ["note"]
+
+[my]
+line = ""
+
+[data.notes]
+from = "items"
+kinds = ["note"]
 
 [colors]
 paper = "#fff8e7f5"
@@ -35,13 +46,14 @@ backdrop = "none"
 shadow = 0.5
 text_color = "ink"
 clip = false                                # notes may fly in from outside
-script = "notes.luau"
 content = ["top", "write", "list"]
+when."data.notes.waiting" = { content = ["top", "no_answer"] }
 
 [part.top]
 type = "row"
 width = "fill"
-content = ["title", "room", "shuffle"]
+content = ["title"]
+when."data.notes.removed" = { content = ["title", "room", "undo"] }
 [part.title]
 text = "Notes"
 text_size = 18
@@ -50,16 +62,24 @@ text_weight = 700
 type = "space"
 size = "flex"
 
-[part.shuffle]
-text = "Shuffle"
+[part.undo]                                 # only there after one was removed
+text = "Put it back"
+label = "Put the note back that was removed last"
 padding = [4, 10]
 radius = 10
 background = "line"
-on.click = "run shuffle"
-[part.shuffle.when.hover]
+on.click = "undo remove"
+[part.undo.when.hover]
 background = "warm"
-[part.shuffle.when.pressed]
+[part.undo.when.pressed]
 scale = 0.9
+
+[part.no_answer]
+text = "Waiting for your permission. You can change your answer in Reshell's control panel."
+width = "fill"
+wrap = true
+text_align = "left"
+color = "quiet"
 
 [part.write]
 type = "field"
@@ -71,13 +91,13 @@ padding = [0, 12]
 radius = 12
 background = "raised"
 border = "line"
-on.enter = "run add"
+on.enter = ["add note my.line", "empty my.line"]
 [part.write.when.focus]
 border = "warm"
 
 [part.list]
 type = "list"
-of = "my.notes"                             # the script fills this list
+of = "data.notes"
 each = "note"                               # one copy of [part.note] for every entry
 gap = 6
 stagger = 60                                # one after the other when several move
@@ -92,8 +112,9 @@ radius = 12
 background = "raised"
 move = "move_up"
 content = ["dot", "words"]
-label = "{item.text}. Click to remove"
-on.click = "run remove"
+label = "{item.title}. Click to remove"
+on.click = "remove item"
+when."not item.own" = { label = "{item.title}, from {item.source}" }
 [part.note.when.hover]
 x = 6
 [part.note.when.new]                        # comes from above, a little crooked
@@ -114,7 +135,7 @@ size = 8
 background = "warm"
 
 [part.words]
-text = "{item.text}"
+text = "{item.title}"
 wrap = true
 width = "fill"
 text_align = "left"

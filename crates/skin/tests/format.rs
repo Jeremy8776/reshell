@@ -349,6 +349,15 @@ fn a_text_is_tried_without_harm() {
     assert_eq!(live.offer(with("name='two'"), &no_check), Change::Nothing);
 }
 
+#[test]
+fn only_what_comes_inside_reshell_may_have_more_parts() {
+    let many = |n: usize| (0..n).map(|i| format!("[part.p{i}]\ntext='x'\n")).collect::<String>();
+    assert!(parse(&many(400)).is_ok());
+    let e = parse(&many(401)).unwrap_err();
+    assert!(e.0[0].message.contains("at most 400 parts"), "{e}");
+    assert!(parse_own(many(401).leak()).is_ok());
+}
+
 const GUIDE: &str = include_str!("../../../docs/SKIN-SETTINGS.md");
 
 #[test]
@@ -361,7 +370,7 @@ fn the_guide_explains_every_setting() {
 #[test]
 fn the_examples_in_the_guide_work() {
     let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
-    assert_eq!(all.len(), 24);
+    assert_eq!(all.len(), 25);
     let (packs, skins): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|t| t.contains("author = "));
     assert_eq!(packs.len(), 1);
     assert_eq!(Pack::parse(packs[0]).unwrap().name, "Neon");

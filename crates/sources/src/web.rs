@@ -92,22 +92,26 @@ impl Drop for Web {
 
 /// Something that is wanted, or was.
 #[derive(Clone, Debug, Default)]
-struct Kept {
+pub(crate) struct Kept {
     /// `None`: nobody wants it now.
-    every: Option<Duration>,
+    pub(crate) every: Option<Duration>,
     last: Option<Instant>,
     /// Since then, one after the other.
     failures: u32,
     /// What the server said the last time.
     wait: Duration,
-    busy: bool,
+    pub(crate) busy: bool,
     /// A picture that has come. It is not asked for again until nobody wants it any more.
     here: bool,
 }
 
 impl Kept {
+    /// As if it had never been asked.
+    pub(crate) fn anew(&self) -> Kept {
+        Kept { every: self.every, ..Kept::default() }
+    }
     /// When it may be asked again. `None`: not at all, for now.
-    fn due(&self, now: Instant) -> Option<Instant> {
+    pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
         let every = self.every.filter(|_| !self.busy && !self.here)?;
         let Some(last) = self.last else { return Some(now) };
         let rest = match self.failures {
@@ -116,7 +120,7 @@ impl Kept {
         };
         Some(last + rest)
     }
-    fn done(&mut self, how: Result<(), Option<Duration>>, now: Instant) {
+    pub(crate) fn done(&mut self, how: Result<(), Option<Duration>>, now: Instant) {
         (self.busy, self.last) = (false, Some(now));
         (self.failures, self.wait) = match how {
             Ok(()) => (0, Duration::ZERO),

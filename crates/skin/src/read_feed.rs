@@ -47,11 +47,11 @@ fn one(s: &Section) -> Option<Origin> {
         Search,
         Notices,
         Clips,
+        Items,
         Web,
     }
     if !s.has("from") {
-        let all =
-            "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"clipboard\" or \"web\"";
+        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"clipboard\", \"items\" or \"web\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
@@ -61,12 +61,14 @@ fn one(s: &Section) -> Option<Origin> {
         ("search", From::Search),
         ("notifications", From::Notices),
         ("clipboard", From::Clips),
+        ("items", From::Items),
         ("web", From::Web),
     ];
     Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
         From::Notices => Origin::Notices,
         From::Clips => Origin::Clips,
+        From::Items => Origin::Items(crate::items::read(s)?),
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Folder => {
             let sort = order(s);
@@ -243,7 +245,7 @@ fn is(skin: &Skin, n: &str, from: Origin) -> bool {
 }
 
 /// Whether a list shows a source that fits.
-fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
+pub(crate) fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
     skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n)))
 }
 
@@ -307,6 +309,9 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         }
         if f.from == Origin::Clips && !skin.clipboard {
             rd.report(*at, "this needs permission: add clipboard = true under [permissions]");
+        }
+        if let Origin::Items(i) = &f.from {
+            crate::items::check(rd, skin, *at, i);
         }
         if let Origin::Web(w) = &f.from {
             read_web::check(rd, *at, skin, w);

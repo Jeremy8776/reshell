@@ -226,7 +226,8 @@ impl Desk {
     /// everything that it would read waits for something to be filled in: nobody knows yet whether it will ever be.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
-        let reads = !asks.folders.is_empty() || asks.notifications || !asks.web.is_empty();
+        let shows = !asks.folders.is_empty() || !asks.items.is_empty();
+        let reads = shows || asks.notifications || !asks.web.is_empty();
         self.leave.is_none() && !self.vain && (reads && self.can_read() || asks.windows)
     }
     /// Something that it would read is ready, or it reads nothing.

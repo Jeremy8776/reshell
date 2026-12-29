@@ -4,7 +4,7 @@ Most skins need none. A script is for sums, for remembering things, and for list
 
 A panel names its script: `script = "toss.luau"`. The file is beside `skin.toml` and written in
 [Luau](https://luau.org), a friendly kind of Lua. Save it and it starts again. To read along:
-[toss.luau](../skins/toss/toss.luau), [notes.luau](../skins/notes/notes.luau) and [player.luau](../skins/player/player.luau).
+[toss.luau](../skins/toss/toss.luau), [calendar.luau](../skins/calendar/calendar.luau) and [player.luau](../skins/player/player.luau).
 
 ```lua
 my.count = 0

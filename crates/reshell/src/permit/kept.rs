@@ -3,7 +3,7 @@
 //! Invariant: what makes no sense allows nothing, so the person is asked again. It takes no other answer with it.
 use crate::settings::quoted;
 use crate::store;
-use reshell_skin::{Asks, Control};
+use reshell_skin::{Asks, Control, ItemKind};
 use std::path::Path;
 
 const NAME: &str = "permissions.toml";
@@ -72,6 +72,10 @@ fn parse(text: &str) -> (Kept, bool) {
         // Answers from before there was anything to control have only programs.
         let controls = t.get("control").map_or(Some(vec![]), |c| texts(c.get_ref()))?;
         let known = |n: &String| Control::ALL.iter().find(|c| c.0 == n).map(|c| c.1);
+        let kinds = |v: Option<&toml::Spanned<toml::de::DeValue>>| -> Option<Vec<ItemKind>> {
+            let all = v.map_or(Some(vec![]), |v| texts(v.get_ref()))?;
+            all.iter().map(|k| ItemKind::parse(k)).collect()
+        };
         let asks = Asks {
             programs: texts(t.get("programs")?.get_ref())?,
             controls: controls.iter().map(known).collect::<Option<_>>()?,
@@ -80,6 +84,8 @@ fn parse(text: &str) -> (Kept, bool) {
             folders: t.get("folders").map_or(Some(vec![]), |f| texts(f.get_ref()))?,
             notifications: t.get("notifications").map_or(Some(false), |n| n.get_ref().as_bool())?,
             windows: t.get("windows").map_or(Some(false), |w| w.get_ref().as_bool())?,
+            items: kinds(t.get("items"))?,
+            keep: kinds(t.get("keep"))?,
             web: t.get("web").map_or(Some(vec![]), |w| texts(w.get_ref()))?,
         };
         Some(Answer {
@@ -128,13 +134,14 @@ fn list<T>(
 
 pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
     let mut text = String::from("# What each skin may do. Reshell writes this file when you answer.\n");
+    let kinds = |all: &[ItemKind]| all.iter().map(|k| quoted(k.name())).collect::<Vec<_>>().join(", ");
     for a in &all.skins {
         let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
         let folders: Vec<String> = a.asks.folders.iter().map(|f| quoted(f)).collect();
         let web: Vec<String> = a.asks.web.iter().map(|h| quoted(h)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nweb = [{}]\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nweb = [{}]\nitems = [{}]\nkeep = [{}]\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
             controls.join(", "),
@@ -144,6 +151,8 @@ pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
             a.asks.notifications,
             a.asks.windows,
             web.join(", "),
+            kinds(&a.asks.items),
+            kinds(&a.asks.keep),
             a.allowed
         );
     }
@@ -181,6 +190,8 @@ mod tests {
                 notifications: allowed,
                 windows: !allowed,
                 web: vec!["api.example.org".into(), "localhost:8085".into()],
+                items: vec![ItemKind::Event, ItemKind::Task],
+                keep: vec![ItemKind::Task],
             },
             allowed,
         };

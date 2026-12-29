@@ -109,6 +109,7 @@ pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
     let mut see = |yes: bool, what: &str| sees.extend(yes.then(|| what.to_string()));
     see(!skin.asks.folders.is_empty() || !skin.search.is_empty(), "the names of your files");
     see(skin.asks.notifications, "your notifications");
+    see(!skin.asks.items.is_empty(), "your calendar, tasks and notes");
     see(skin.clipboard, "what you copy");
     see(needs.apps || skin.asks.windows, "the titles of your windows");
     see(has(|o| matches!(o, Origin::Media)), "what you are playing");

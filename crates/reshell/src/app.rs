@@ -104,6 +104,7 @@ pub struct App {
     /// Which skins, where, and in which colours, under a name.
     pub layouts: Layouts,
     pub layout_page: crate::own::LayoutPage,
+    pub connect_page: crate::own::ConnectPage,
     pub grid: Grid,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
     pub hauled: Vec<Bar>,
@@ -204,6 +205,7 @@ impl App {
             kept: Places::read(&crate::home::folder()),
             layouts: Layouts::read(&crate::home::folder()),
             layout_page: Default::default(),
+            connect_page: Default::default(),
             grid: Grid::new(true, false),
             hauled: vec![],
             keeps_apart: false,

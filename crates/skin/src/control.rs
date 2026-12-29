@@ -1,7 +1,7 @@
 //! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
-use crate::feed::{COMPUTER, FOLDERS};
+use crate::feed::{COMPUTER, FOLDERS, ItemKind};
 use crate::skin::Switch;
 use crate::value::Name;
 use reshell_address::Host;
@@ -68,6 +68,10 @@ pub struct Asks {
     pub notifications: bool,
     /// The windows of all programs, which it moves and gives another size.
     pub windows: bool,
+    /// Which of events, tasks and notes it shows, wherever they come from.
+    pub items: Vec<ItemKind>,
+    /// Which of those that Reshell keeps it adds, ticks off and removes.
+    pub keep: Vec<ItemKind>,
 }
 
 /// How a folder is called when the person is asked about it.
@@ -130,6 +134,7 @@ impl Asks {
         notices
             .into_iter()
             .chain(windows)
+            .chain(crate::items::lines(self))
             .chain(controls)
             .chain(folders)
             .chain(self.web.iter().map(|h| online(h)))

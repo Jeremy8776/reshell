@@ -1,10 +1,27 @@
 # Calendar: the day and its month on the desktop, on clear glass. The arrows and the mouse wheel turn the pages.
-# Shows: a grid made of a list from a script, a border with two colours, and a panel below all windows.
+# Click a day to see what is on it: your tasks, and everything from the calendars that you connect in Reshell's control
+# panel. A click on a task of your own ticks it off, a right click removes it. Without the permission it is only a calendar.
+# Shows: a grid made of a list from a script, a border with two colours, events and tasks, and a panel below all windows.
 
 format = 2
 name = "Calendar"
-about = "The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel."
+about = "The day, its month and what is on, from your tasks and connected calendars. Turn the pages with the arrows or the mouse wheel."
 kind = "widget"
+
+[permissions]
+items = ["event", "task"]
+keep = ["task"]
+
+# All that is on the page, for the dots below the days.
+[data.plans]
+from = "items"
+day = "my.first"
+ahead = 41
+
+# What is on the day that was clicked.
+[data.chosen]
+from = "items"
+day = "my.day"
 
 [colors]
 paper = "#1b2430a6"
@@ -23,6 +40,10 @@ turn = { speed = 20, damping = 0.8 }
 [my]
 days = []
 month = ""
+first = ""                                  # the first day on the page, such as "2027-01-03"
+day = ""                                    # the one that was clicked
+day_name = ""
+line = ""
 
 [panel.calendar]
 place = "free"
@@ -30,9 +51,9 @@ x = 60
 y = 60
 layer = "desktop"                           # below all windows
 drag = true
-direction = "row"
+direction = "column"
 padding = [18, 20]
-gap = 22
+gap = 12
 radius = 28
 background = "paper"
 backdrop = "bent"
@@ -40,10 +61,16 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Calendar"
 script = "calendar.luau"                    # beside this file
-content = ["now", "month"]
+content = ["page"]
+when."not data.chosen.waiting" = { content = ["page", "plan"] }
 on.scroll_up = "run back"
 on.scroll_down = "run next"
 on.change = { of = "day", do = "run today" }   # at midnight
+
+[part.page]
+type = "row"
+gap = 22
+content = ["now", "month"]
 
 # Today. A click goes back to its month.
 
@@ -84,6 +111,7 @@ color = "quiet"
 type = "column"
 gap = 6
 content = ["head", "names", "days"]
+on.change = { of = "data.plans.version", do = "run page" }
 
 [part.head]
 type = "row"
@@ -187,7 +215,13 @@ width = 30
 height = 24
 radius = 12
 move = "turn"
+border = "none"
+label = "{item.label}"
 content = ["figure"]
+on.click = "run choose"
+when."item.busy" = { content = ["figure", "dot"] }
+when.hover = { background = "raised" }
+when."item.chosen" = { border = "quiet" }
 when."item.today" = { background = "today" }
 
 [part.figure]
@@ -196,3 +230,108 @@ text_size = 12
 text_weight = 500
 when."item.other" = { opacity = 0.35 }
 when."item.today" = { text_weight = 700 }
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 4
+y = 9
+background = "quiet"
+when."item.today" = { background = "ink" }
+
+# What is on the day that was clicked
+
+[part.plan]
+type = "column"
+width = "fill"
+gap = 6
+content = ["rule", "plan_head", "entries", "write"]
+
+[part.rule]
+type = "shape"
+width = "fill"
+height = 1
+background = "raised"
+
+[part.plan_head]
+type = "row"
+width = "fill"
+content = ["plan_name"]
+when."data.chosen.removed" = { content = ["plan_name", "undo"] }
+
+[part.plan_name]
+text = "{my.day_name}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+when."not data.chosen.count" = { text = "{my.day_name}: nothing planned" }
+
+[part.undo]                                 # only there after a task was removed
+text = "Put it back"
+label = "Put the task back that was removed last"
+padding = [2, 8]
+radius = 8
+text_size = 11
+background = "raised"
+move = "turn"
+on.click = "undo remove"
+when.hover = { background = "today" }
+
+[part.entries]
+type = "list"
+of = "data.chosen"
+each = "entry"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.entry]
+type = "row"
+width = "fill"
+gap = 8
+padding = [4, 6]
+radius = 8
+move = "calm"
+label = "{item.title}, from {item.source}"
+content = ["mark", "entry_time", "entry_title"]
+when."not item.time" = { content = ["mark", "entry_title"] }
+when."item.own" = { label = "{item.title}. Click to tick it off" }
+when."item.done" = { opacity = 0.5 }
+when.hover = { background = "raised" }
+on.click = "finish item"
+on.right_click = "remove item"
+
+[part.mark]
+type = "shape"
+shape = "circle"
+size = 8
+background = "today"
+when."item.own" = { background = "none", border = "ink" }
+when."item.done" = { background = "ink" }
+
+[part.entry_time]
+text = "{item.time}"
+text_size = 12
+color = "quiet"
+
+[part.entry_title]
+text = "{item.title}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = false
+when."item.late" = { color = "today" }
+
+[part.write]
+type = "field"
+value = "my.line"
+placeholder = "Add a task, then Enter"
+label = "Add a task on {my.day_name}"
+width = "fill"
+padding = [6, 10]
+radius = 9
+background = "raised"
+border = "none"
+text_size = 12
+on.enter = ["add task my.line on my.day", "empty my.line"]
+when.focus = { border = "quiet" }

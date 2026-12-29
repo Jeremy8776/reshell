@@ -107,6 +107,10 @@ impl App {
                 self.dismiss(&ids);
                 self.remove_clips(&ids);
             }
+            Effect::AddItem { kind, text, day } => self.add_item(kind, &text, day.as_deref()),
+            Effect::FinishItem(id) => self.finish_item(&id),
+            Effect::RemoveItem(id) => self.remove_item(&id),
+            Effect::UndoRemove => self.undo_remove(),
             Effect::PutBack(id) => self.put_back_clip(id),
             Effect::ClearClips => self.clear_clips(),
             Effect::WindowsStart => self.windows_start(),

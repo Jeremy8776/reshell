@@ -7,6 +7,7 @@ use crate::go::{STEPS, steps_name, way_of};
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
+pub use reshell_items::Kind as ItemKind;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -68,6 +69,11 @@ const SEARCH_VALUES: [&str; 4] = ["count", "busy", "whole", "idle"];
 const SEARCH_FIELDS: [&str; 6] = ["name", "kind", "ending", "size", "changed", "folder"];
 const CLIP_VALUES: [&str; 1] = ["count"];
 const CLIP_FIELDS: [&str; 2] = ["text", "time"];
+/// `more`: how many are left out. `today`: the day it is, as entries have it. `removed`: there is one that can be put back.
+/// `version`: another number whenever something in the list is different.
+const ITEM_VALUES: [&str; 5] = ["count", "more", "today", "removed", "version"];
+const ITEM_FIELDS: [&str; 12] =
+    ["kind", "title", "text", "place", "day", "last", "time", "until", "done", "late", "source", "own"];
 /// The folders of Windows that go by their name.
 pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
 /// The folder that has all disks of this computer in it.
@@ -110,8 +116,24 @@ pub enum Origin {
     },
     /// The texts in the clipboard history of Windows.
     Clips,
+    /// Events, tasks and notes: those of Reshell and those of everything that the person has connected.
+    Items(Items),
     /// JSON from one web address.
     Web(Box<Web>),
+}
+
+/// Which of them a skin shows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Items {
+    /// Never empty: without a word about them, all that the skin may see.
+    pub kinds: Vec<ItemKind>,
+    /// This text of the skin, in `my.`, has the day, such as "2027-01-03". `None`: today.
+    pub day: Option<String>,
+    /// So many days before and after it.
+    pub back: u16,
+    pub ahead: u16,
+    /// Also those on no day.
+    pub undated: bool,
 }
 
 /// Who says the order of the files in a folder.
@@ -173,6 +195,7 @@ impl Origin {
             Origin::Notices => NOTICE_VALUES.to_vec(),
             Origin::Search { .. } => SEARCH_VALUES.to_vec(),
             Origin::Clips => CLIP_VALUES.to_vec(),
+            Origin::Items(_) => ITEM_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
             Origin::Counter { .. } => vec!["value"],
@@ -189,6 +212,7 @@ impl Origin {
             Origin::Notices => NOTICE_FIELDS.to_vec(),
             Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
             Origin::Clips => CLIP_FIELDS.to_vec(),
+            Origin::Items(_) => ITEM_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
             Origin::Counter { .. } => vec![],
@@ -209,6 +233,7 @@ impl Origin {
             | Origin::Folder { .. }
             | Origin::Search { .. }
             | Origin::Notices
+            | Origin::Items(_)
             | Origin::Clips => true,
             Origin::Web(w) => w.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),

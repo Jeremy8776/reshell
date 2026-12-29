@@ -1,5 +1,6 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
 //! person listens to, keeps, copies or is told never gets into one.
+use reshell_items::Day;
 use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, Record, SortBy, Val, crumbs};
 
 /// The pictures from the web. This and the number of the letter that stands for one.
@@ -130,6 +131,53 @@ fn disks() -> (Vec<Record>, Vec<FileMark>) {
     (FILES..).zip(all).map(one).unzip()
 }
 
+/// The day of the clock in a picture.
+const TODAY: &str = "2026-06-18";
+/// The kind, the title, the day, the time, until when, where from, and whether it is done.
+type Plan = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, bool);
+/// In the order of time, as the real ones are.
+const PLANS: [Plan; 10] = [
+    ("task", "Send the map to Ada", "2026-06-17", "", "", "Reshell", false),
+    ("task", "Paint the boat", TODAY, "", "", "Reshell", false),
+    ("task", "Water the garden", TODAY, "", "", "Reshell", true),
+    ("event", "Lunch by the lake", TODAY, "12:30", "13:30", "Home", false),
+    ("event", "The Paper Boats", TODAY, "20:00", "22:30", "Music", false),
+    ("event", "Boat race", "2026-06-21", "", "", "Home", false),
+    ("event", "Train to the sea", "2026-06-26", "08:15", "11:40", "Home", false),
+    ("note", "The lamp needs a small bulb", "", "", "", "Reshell", false),
+    ("note", "Ask Ada about the islands", "", "", "", "Reshell", false),
+    ("note", "The red umbrella is hers", "", "", "", "Reshell", false),
+];
+
+/// All that fit the kinds and the days, as if the text of the skin had today in it. One around a whole month has more.
+fn items(i: &reshell_skin::Items) -> (Record, Vec<Record>) {
+    let today = Day::parse(TODAY).unwrap_or(Day(0));
+    // A text that has the first day of a month in it is more than this can know, so everything that comes is there.
+    let from = today.plus(-i32::from(i.back) - if i.ahead > 27 { 17 } else { 0 });
+    let to = today.plus(i.ahead.into());
+    let one = |(n, (kind, title, day, time, until, source, done)): (usize, &Plan)| {
+        let text = |t: &str| if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) };
+        let is = Day::parse(day);
+        let late = *kind == "task" && !done && is.is_some_and(|d| d < today);
+        let fits = is.map_or(i.undated, |d| d >= from && d <= to || late);
+        let wanted = i.kinds.iter().any(|k| k.name() == *kind);
+        let texts =
+            [("kind", *kind), ("title", *title), ("text", ""), ("place", ""), ("day", *day), ("last", *day)];
+        let more = [("time", *time), ("until", *until), ("source", *source)];
+        let mut r: Record = texts.iter().chain(&more).map(|(n, v)| (n.to_string(), text(v))).collect();
+        r.insert("id".into(), Val::Text(n.to_string()));
+        let flags = [("done", *done), ("late", late), ("own", *source == "Reshell")];
+        r.extend(flags.map(|(n, on)| (n.to_string(), Val::Flag(on))));
+        (fits && wanted).then_some(r)
+    };
+    let list: Vec<Record> = PLANS.iter().enumerate().filter_map(one).collect();
+    let mut values =
+        Record::from([("today".into(), Val::Text(TODAY.into())), ("removed".into(), Val::Flag(false))]);
+    let numbers = [("count", list.len() as f64), ("more", 0.0), ("version", 1.0)];
+    values.extend(numbers.map(|(n, v)| (n.to_string(), Val::Num(v))));
+    (values, list)
+}
+
 /// What stands in place of a picture.
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
@@ -198,6 +246,7 @@ pub fn answer(from: &Origin) -> Answer {
             (list, marks) = if folder == COMPUTER && !inside { disks() } else { files(sort, only) };
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
+        Origin::Items(i) => (values, list) = items(i),
         Origin::Search { .. } => {
             (list, marks) = files(FileSort::Changed, &[]);
             list.iter_mut().for_each(|r| _ = r.insert("folder".into(), Val::Text("Documents".into())));
@@ -236,7 +285,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

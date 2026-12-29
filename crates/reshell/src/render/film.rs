@@ -1,7 +1,7 @@
 //! Films skins for the README, without showing them. The springs, throws, states and scripts are Reshell's own; the
 //! windows, the mouse and the clock are made up, so the film comes out the same every time and holds nothing of the
 //! person's. Run it with `python docs/art/film.py`, which makes one moving picture of the frames.
-use super::Sample;
+use super::{Sample, made_up};
 use crate::act::event;
 use crate::draw::still::Known;
 use crate::draw::{Ctx, Images, Sheet};
@@ -97,6 +97,9 @@ impl Studio {
             let skin = live.skin().clone();
             let mut session = Session::default();
             session.adopt(&skin);
+            for f in &skin.feeds {
+                session.hear(&f.name, &Rc::new(made_up::answer(&f.from)));
+            }
             let mut scripts = BTreeMap::new();
             for (i, p) in skin.panels.iter().enumerate() {
                 let Some(script) = &p.script else { continue };
@@ -282,8 +285,20 @@ impl Studio {
                         Some(done.map(|out| (who.clone(), out)))
                     });
                 }
+                Effect::RemoveItem(id) => self.remove(a, &id),
                 e => panic!("not in this film: {e:?}"),
             }
+        }
+    }
+
+    /// What Reshell does with an item that the person has removed: the sources say what is left.
+    fn remove(&mut self, a: usize, id: &str) {
+        let Actor { skin, session, .. } = &mut self.cast[a];
+        for f in skin.feeds.iter().filter(|f| matches!(f.from, Origin::Items(_))) {
+            let mut left = made_up::answer(&f.from);
+            left.list.retain(|i| i["id"].show() != id);
+            left.values.insert("removed".into(), Val::Flag(true));
+            session.hear(&f.name, &Rc::new(left));
         }
     }
 
@@ -422,7 +437,7 @@ fn the_film_of_the_readme() {
     s.throw();
     s.roll(1.9, Some((ball.0 + 60.0, ball.1 + 20.0)));
     // A note drops out, and the others move up.
-    let note = s.middle("notes@1/list/note:2");
+    let note = s.middle("notes@1/list/note:7");
     s.roll(0.7, Some(note));
     s.click();
     s.roll(1.4, Some((note.0 + 220.0, note.1 + 110.0)));

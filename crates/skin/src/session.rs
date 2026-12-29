@@ -5,7 +5,7 @@ use crate::about::{About, AboutWindow};
 use crate::carry::Landing;
 use crate::change::FileChange;
 use crate::control::Order;
-use crate::feed::Fed;
+use crate::feed::{Fed, ItemKind};
 use crate::join::Fused;
 use crate::place::{Moved, Stand};
 use crate::places::{Room, belongs, panel_of};
@@ -96,6 +96,16 @@ pub enum Effect {
     PutBack(u64),
     /// Empty the clipboard history, but for what is pinned.
     ClearClips,
+    /// Keep a new task or note, with this text, on this day.
+    AddItem {
+        kind: ItemKind,
+        text: String,
+        day: Option<String>,
+    },
+    /// Tick the one with this `id` off, or on again.
+    FinishItem(String),
+    RemoveItem(String),
+    UndoRemove,
     /// This page, in the browser.
     Visit(String),
     WindowsStart,
@@ -440,6 +450,14 @@ impl Session {
                 Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),
+                Action::AddItem(kind, text, day) => self.add_item(kind, &text, day.as_deref()),
+                Action::FinishItem => {
+                    self.effects.extend(self.kept_item(skin, &who.key).map(Effect::FinishItem))
+                }
+                Action::RemoveItem => {
+                    self.effects.extend(self.kept_item(skin, &who.key).map(Effect::RemoveItem))
+                }
+                Action::UndoRemove => self.effects.push(Effect::UndoRemove),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),

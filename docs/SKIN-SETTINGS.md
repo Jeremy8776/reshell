@@ -28,7 +28,7 @@ What each one shows:
 | [bubble](../skins/bubble/skin.toml) | A second panel that bubbles out of the bar |
 | [dock](../skins/dock/skin.toml) | Buttons that swell under the mouse, and windows that drop in |
 | [toss](../skins/toss/skin.toml) | A widget you throw across the desktop, with a script |
-| [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
+| [notes](../skins/notes/skin.toml) | Your notes, in a list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
@@ -38,7 +38,8 @@ What each one shows:
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
 | [island](../skins/island/skin.toml) | One pill whose content changes with what goes on: a song, a notification, the volume |
-| [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script |
+| [tasks](../skins/tasks/skin.toml) | What is on today and what there is to do, from Reshell and from connected calendars |
+| [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script, with what is on each day |
 | [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
@@ -109,7 +110,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -697,6 +698,10 @@ An action is one of these. A list of them is done one after the other.
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
+| `"add task my.line"`, `"add note my.line"` | Keeps what is in this text of your own as a new [task or note](#events-tasks-and-notes-from--items). With `on my.day` after it, it is for the day in that text. Only in `on.click`, `on.right_click` and `on.enter`, and not after a `wait`. The next three are for the two clicks only. |
+| `"finish item"` | Ticks off the task of this list entry, or takes the tick away again. |
+| `"remove item"` | Removes the task or note of this list entry. |
+| `"undo remove"` | Puts back the one that was removed last. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
 | `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one and the five below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
@@ -841,6 +846,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "search" | The names of files in some folders and in all folders inside them | When other letters are typed |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
+| "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
@@ -1354,6 +1360,91 @@ on.click = "dismiss copied"
 - Windows keeps the last 25, and those that you pin. After a restart only the pinned ones are left.
 - The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
   with `"settings clipboard"`.
+
+### Events, tasks and notes: `from = "items"`
+
+One list for everything that has a day or has to be done. Reshell keeps tasks and notes itself. The person can connect more in Reshell's
+control panel, under "Connections": a calendar of Google, Outlook or iCloud, or any file that a program writes. A skin sees them all in the
+same way, and all skins show the same ones: a task that was written in one stands in the others too.
+
+This shows what is on today, with a field for a new task:
+
+```toml
+[permissions]
+items = ["event", "task"]
+keep = ["task"]
+
+[my]
+line = ""
+
+[data.agenda]
+from = "items"
+
+[panel.agenda]
+content = ["list", "new"]
+
+[part.list]
+type = "list"
+of = "data.agenda"
+each = "entry"
+direction = "column"
+
+[part.entry]
+text = "{item.time} {item.title}"
+on.click = "finish item"
+on.right_click = "remove item"
+when."item.done" = { opacity = 0.5 }
+
+[part.new]
+type = "field"
+value = "my.line"
+placeholder = "Add a task"
+on.enter = ["add task my.line", "empty my.line"]
+```
+
+In `permissions`:
+
+| Setting | Meaning |
+|---|---|
+| `items` | The kinds that the skin sees: "event", "task" and "note". |
+| `keep` | The kinds that it may add, tick off and remove: "task" and "note". They have to be in `items` too. Reshell only reads events. |
+
+In the source:
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `kinds` | Only these. They have to be in `items`. | all in `items` |
+| `day` | The text of your own that has the day, such as "my.day" with `2027-01-03` in it. When it has another day, the list is another one. | today |
+| `back`, `ahead` | So many days before and after that day as well, up to 366. | 0 |
+| `undated` | Also what is on no day. | true, and false with a `day` |
+
+| Value | Meaning |
+|---|---|
+| `count` | How many there are |
+| `more` | How many of them are not in the list, because it ends at 500 |
+| `today` | The day it is, written as the entries have it |
+| `removed` | There is one that `"undo remove"` can put back |
+| `version` | Another number whenever something in the list is different, for `on.change` |
+
+| In the list | Meaning |
+|---|---|
+| `item.kind` | "event", "task" or "note" |
+| `item.title`, `item.text`, `item.place` | What it is called, what else it says, and where |
+| `item.day`, `item.last` | Its first and its last day, such as `2027-01-03`. `{item.day:ddd d MMM}` writes them in another way |
+| `item.time`, `item.until` | When it begins and ends, such as `14:30`. Empty: all day |
+| `item.done` | A task that is ticked off |
+| `item.late` | A task from before today that is not done. It stands in the list of today until it is |
+| `item.source` | "Reshell", or the name that the person gave the connection |
+| `item.own` | Reshell keeps it, so it can be changed here |
+
+- **They come in the order of time**: first by day, and on a day those without a time before the others. What is on no day comes last.
+- What happens again and again stands on each of its days, and what lasts several days is there once, with `last`.
+- **What is connected is only read.** `"finish item"` and `"remove item"` do nothing with it, so show the difference with `when."item.own"`.
+- Only the person changes something, with a click or Enter. A script and a timer cannot.
+- `failed` says that a connection did not answer. What it said last stays, and everything else is there as usual. The control panel says which one it is.
+- A skin never learns an address or where a file is. Links in events are left out, because anybody can send an invitation.
+- A text that is no day, such as an empty one, gives an empty list.
+- **`--render` shows made-up ones.** In a picture it is 18/06/2026.
 
 ### Web: `from = "web"`
 

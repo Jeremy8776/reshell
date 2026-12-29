@@ -5,14 +5,15 @@
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
 //!
 //! Invariants:
-//! - Only `web` goes online, and only to hosts that it is given by name. See `fetch` and `wire`.
+//! - Only `web` and `books` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], from [`Notices::dismiss`], and from what [`Clips`] does when it is told to.
-//! - No file in a folder is ever opened, and nothing outside the folder that was asked for is read. See `listing` and `search`.
+//! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
 //!   the names of files, for what notifications say and for what was copied.
 mod alarm;
+mod books;
 mod clips;
 mod counters;
 mod drives;
@@ -33,6 +34,7 @@ mod way;
 mod web;
 mod wire;
 
+pub use books::{Books, BooksNews, Place};
 pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};
 pub use counters::{Counter, Counters, Join, Reading};
 pub use drives::{COMPUTER, Disk};

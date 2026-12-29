@@ -121,6 +121,7 @@ fn the_launcher_tells_copies_from_programs() {
 /// The calendar on this day, whose weekday is given.
 fn calendar(year: u16, month: u16, day: u16, weekday: u16) -> Desk {
     let mut d = Desk::empty();
+    d.skin = parse(include_str!("../../../skins/calendar/skin.toml")).unwrap_or_else(|e| panic!("{e}"));
     d.data.time = LocalTime { year, month, day, weekday, ..Default::default() };
     d.start(include_str!("../../../skins/calendar/calendar.luau")).unwrap_or_else(|p| panic!("{p}"));
     d
@@ -161,6 +162,37 @@ fn the_calendar_knows_its_months() {
         d.call("back").unwrap();
     }
     assert_eq!(page(&d).0, "January 1926");
+}
+
+#[test]
+fn the_calendar_marks_the_days_on_which_something_is() {
+    let mut d = calendar(2026, 12, 28, 1);
+    let day = |t: &str| Val::Text(t.into());
+    let plan =
+        |first: &str, last: &str| Record::from([("day".into(), day(first)), ("last".into(), day(last))]);
+    // One for three days, one on no day, and one task from before the page.
+    let list = vec![plan("2026-12-30", "2027-01-01"), Record::new(), plan("2026-11-01", "2026-11-01")];
+    d.fed.insert("plans".into(), std::rc::Rc::new(Answer { list, known: true, ..Default::default() }));
+    d.call("page").unwrap();
+    let on = |d: &Desk, k: &str| {
+        let Some(Val::List(l)) = d.my.get("days") else { panic!() };
+        l.iter().filter(|r| r[k] == Val::Flag(true)).map(|r| r["day"].show()).collect::<Vec<_>>()
+    };
+    assert_eq!(on(&d, "busy"), ["2026-12-30", "2026-12-31", "2027-01-01"]);
+    assert_eq!((text(&d, "first"), text(&d, "day")), ("2026-11-30".into(), "2026-12-28".into()));
+    assert_eq!(
+        (on(&d, "chosen"), text(&d, "day_name")),
+        (vec!["2026-12-28".into()], "Monday 28 December".into())
+    );
+    // A click on a day of the next month, which is on the same page.
+    let Some(Val::List(l)) = d.my.get("days").cloned() else { panic!() };
+    let new_year = l.iter().find(|r| r["day"].show() == "2027-01-01").unwrap();
+    assert_eq!(new_year["label"].show(), "Friday 1, something is on");
+    d.call_with("choose", &Record::new(), Some(new_year)).unwrap();
+    assert_eq!(
+        (on(&d, "chosen"), text(&d, "day_name")),
+        (vec!["2027-01-01".into()], "Friday 1 January".into())
+    );
 }
 
 #[test]

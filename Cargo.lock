@@ -237,7 +237,9 @@ dependencies = [
 name = "reshell"
 version = "0.1.0"
 dependencies = [
+ "reshell-address",
  "reshell-files",
+ "reshell-items",
  "reshell-script",
  "reshell-skin",
  "reshell-sources",
@@ -268,6 +270,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "reshell-items"
+version = "0.1.0"
+
+[[package]]
 name = "reshell-script"
 version = "0.1.0"
 dependencies = [
@@ -280,6 +286,7 @@ name = "reshell-skin"
 version = "0.1.0"
 dependencies = [
  "reshell-address",
+ "reshell-items",
  "smooth-motion",
  "smooth-shapes",
  "toml",
@@ -290,6 +297,7 @@ name = "reshell-sources"
 version = "0.1.0"
 dependencies = [
  "reshell-address",
+ "reshell-items",
  "windows",
  "windows-future",
 ]

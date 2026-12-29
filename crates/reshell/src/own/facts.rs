@@ -300,6 +300,8 @@ pub mod tests {
         notifications: false,
         windows: false,
         web: vec![],
+        items: vec![],
+        keep: vec![],
     };
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);

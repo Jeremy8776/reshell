@@ -32,6 +32,7 @@ impl Page {
         session.my.extend(crate::update::Updates::default().values());
         session.my.insert("editing".into(), Val::Flag(false));
         session.my.extend(layouts());
+        session.my.extend(super::connect_page::made());
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -71,7 +72,7 @@ impl Page {
             // These orders of the program do nothing but show another page.
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
-                    "home" | "settings" | "layouts" => self.go(order),
+                    "home" | "settings" | "layouts" | "connections" => self.go(order),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
                     _ => {}
@@ -128,10 +129,19 @@ const GROUPS: [&str; 5] = ["head_look", "head_keys", "head_drag", "head_system",
 /// The three buttons of a window.
 const FRAME: [&str; 3] = ["down", "full", "close"];
 /// The left, without any skins.
-const SIDE: [&str; 4] = ["to_home", "add_skins", "to_layouts", "to_settings"];
+const SIDE: [&str; 5] = ["to_home", "add_skins", "to_layouts", "to_connections", "to_settings"];
 /// The left and the top of the page of a skin.
-const HEAD: [&str; 8] =
-    ["to_home", "add_skins", "to_layouts", "to_settings", "page_up", "down", "full", "close"];
+const HEAD: [&str; 9] = [
+    "to_home",
+    "add_skins",
+    "to_layouts",
+    "to_connections",
+    "to_settings",
+    "page_up",
+    "down",
+    "full",
+    "close",
+];
 
 const LARGE: (f32, f32) = (2560.0, 1400.0);
 /// 1280 by 720 at 150%, without the taskbar.
@@ -148,6 +158,8 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
     notifications: true,
     windows: true,
     web: vec!["api.example.org".into()],
+    items: vec![],
+    keep: vec![],
 });
 
 static CHANGES: LazyLock<Vec<(String, Option<bool>)>> =
@@ -268,8 +280,18 @@ fn folders_lead_to_skins_and_back() {
     let holder = super::shelves::holder(&all, &all[0].file).unwrap();
     let at = super::Browse { page: super::Page::Folder(holder.clone()), open: [holder].into() };
     let mut p = Page::new(&Facts { at: &at, ..full(&all) }, LARGE);
-    let side =
-        ["to_home", "shelf", "skin", "switch", "skin", "switch", "add_skins", "to_layouts", "to_settings"];
+    let side = [
+        "to_home",
+        "shelf",
+        "skin",
+        "switch",
+        "skin",
+        "switch",
+        "add_skins",
+        "to_layouts",
+        "to_connections",
+        "to_settings",
+    ];
     let and = |more: &[&'static str]| side.into_iter().chain(more.iter().copied()).collect::<Vec<_>>();
     assert_eq!(p.stops(), and(&["folder_up", "down", "full", "close", "line", "switch", "line", "switch"]));
     p.click("folder_up");
@@ -290,6 +312,7 @@ fn folders_lead_to_skins_and_back() {
         "shelf",
         "add_skins",
         "to_layouts",
+        "to_connections",
         "to_settings",
         "down",
         "full",
@@ -318,6 +341,16 @@ fn layouts_have_their_buttons() {
     p.click("to_layouts");
     let first = ["layout_field", "layout_save", "layout_use", "layout_over", "layout_delete"];
     let all = SIDE.into_iter().chain(FRAME).chain(first).chain(["layout_delete", "layouts_back"]);
+    assert_eq!(p.stops(), all.collect::<Vec<_>>());
+}
+
+#[test]
+fn connections_have_their_buttons() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("to_connections");
+    let new = ["connect_field", "connect_paste", "connect_file"];
+    let rows = ["connect_again", "connect_remove", "connect_again", "connect_remove", "connect_keep"];
+    let all = SIDE.into_iter().chain(FRAME).chain(new).chain(rows).chain(["connect_sure"]);
     assert_eq!(p.stops(), all.collect::<Vec<_>>());
 }
 
@@ -373,6 +406,8 @@ fn everything_can_be_reached_on_every_screen() {
             p.click("to_home");
             p.all_in_reach();
             p.click("to_layouts");
+            p.all_in_reach();
+            p.click("to_connections");
             p.all_in_reach();
             p.click("to_settings");
             p.all_in_reach();

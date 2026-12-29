@@ -1,0 +1,235 @@
+
+# ---- The connections: calendars and files with events, tasks and notes. See own/connect_page.rs. ----
+
+[part.connect_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["connect_head", "connect_body"]
+
+[part.connect_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["connect_title", "flex", "frame"]
+
+[part.connect_title]
+type = "column"
+gap = 2
+content = ["connect_heading", "connect_about"]
+
+[part.connect_heading]
+text = "Connections"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.connect_about]
+text = "Events, tasks and notes from elsewhere, for the skins that may see them."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.connect_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 10
+align = "top"
+scroll = true
+content = ["connect_new", "connect_said", "connect_none"]
+when."my.has_connections" = { content = ["connect_new", "connect_said", "connect_list"] }
+
+[part.connect_new]
+type = "column"
+width = "fill"
+gap = 8
+padding = [12, 12]
+radius = 12
+background = "side"
+content = ["connect_field", "connect_ways", "connect_how"]
+
+[part.connect_field]
+type = "field"
+value = "my.connect_name"
+placeholder = "A name for it, such as Work"
+label = "Name for the new connection"
+width = "fill"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+when.focus = { border = "accent" }
+
+[part.connect_ways]
+type = "row"
+width = "fill"
+gap = 8
+content = ["connect_paste", "connect_file", "flex"]
+
+[part.connect_paste]
+text = "Paste its address"
+label = "Connect the calendar whose address you have copied"
+padding = [8, 14]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run connect_paste"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.connect_file]
+text = "Choose a file"
+label = "Connect a calendar or JSON file on this computer"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run connect_file"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.connect_how]
+text = "Google, Outlook and iCloud each give a calendar an address that ends in .ics. Copy it there. Whoever has it can read the calendar, so it is kept encrypted, never shown, and sent to its own server only."
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "quiet"
+
+[part.connect_said]
+type = "column"
+width = "fill"
+content = []
+when."my.connect_note" = { content = ["connect_note"] }
+
+[part.connect_note]
+text = "{my.connect_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"
+
+[part.connect_none]
+text = "Nothing is connected yet. Tasks and notes that you write in a skin are there without any connection."
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.connect_list]
+type = "list"
+of = "my.connections"
+each = "connection"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.connection]
+type = "row"
+width = "fill"
+gap = 8
+padding = [12, 12, 12, 14]
+radius = 12
+background = "side"
+border = "none"
+content = ["connection_words", "connect_again", "connect_remove"]
+when."item.sure" = { content = ["connection_words", "connect_keep", "connect_sure"] }
+
+[part.connection_words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["connection_name", "connection_from", "connection_state"]
+
+[part.connection_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+wrap = false
+
+[part.connection_from]
+text = "{item.from}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+
+[part.connection_state]
+text = "{item.state}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = true
+when."item.bad" = { color = "bad" }
+when."item.sure" = { text = "Remove it here? The calendar or file itself stays as it is.", color = "quiet" }
+
+[part.connect_again]
+text = "Read again"
+label = "Read {item.name} again now"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run connect_again"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.connect_remove]
+type = "stack"
+width = 30
+height = 30
+radius = 8
+border = "none"
+color = "quiet"
+move = "calm"
+label = "Remove the connection {item.name}"
+content = ["connect_bin"]
+on.click = "run connect_remove"
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.connect_bin]
+type = "icon"
+symbol = "E74D"
+size = 13
+
+[part.connect_keep]
+text = "Keep it"
+label = "Keep the connection {item.name}"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run connect_keep"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.connect_sure]
+text = "Remove"
+label = "Yes, remove the connection {item.name}"
+padding = [7, 12]
+radius = 8
+background = "#ff7a9040"
+border = "none"
+move = "calm"
+on.click = "run connect_sure"
+when.hover = { background = "#ff7a9066" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

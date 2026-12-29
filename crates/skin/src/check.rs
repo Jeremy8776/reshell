@@ -318,6 +318,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         let (n, word) = match a {
             Action::Empty(n) => (n, "to empty"),
             Action::Go(_, crate::go::To::My(n)) => (n, "to go to"),
+            Action::AddItem(_, n, _) => (n, "to add"),
             _ => continue,
         };
         if !own.contains(n.as_str()) {
@@ -338,6 +339,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         Origin::Search { find: own, .. } | Origin::Folder { sort: SortBy::Own(own), .. } => {
             Some(Name::My(own.clone()))
         }
+        Origin::Items(i) => i.day.clone().map(Name::My),
         _ => None,
     });
     for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches).chain(sought) {
@@ -435,6 +437,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::Paste(_)
             | Action::NewFolder(_)
             | Action::UndoChange => crate::change::check(rd, skin, *at, a),
+            Action::AddItem(..) | Action::FinishItem | Action::RemoveItem | Action::UndoRemove => {
+                crate::items::check_action(rd, skin, *at, a)
+            }
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
                 if read_feed::dismisses_notices(skin, a) {

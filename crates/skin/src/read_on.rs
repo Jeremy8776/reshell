@@ -25,7 +25,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 37] = [
+const ACTIONS: [&str; 40] = [
     "open",
     "close",
     "toggle",
@@ -63,6 +63,9 @@ const ACTIONS: [&str; 37] = [
     "power",
     "media",
     "dismiss",
+    "add",
+    "finish",
+    "remove",
 ];
 const MOST: usize = 50;
 
@@ -169,6 +172,7 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
 fn by_sight(a: &Action) -> bool {
     use Action::*;
     matches!(a, VisitItem | RenameItem | RecycleItem | CutItem | Paste(_) | NewFolder(_) | UndoChange)
+        || matches!(a, AddItem(..) | FinishItem | RemoveItem | UndoRemove)
 }
 
 /// Files are only changed by a click or a key. `enter`: also with Enter in a field.
@@ -230,7 +234,15 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             by_the_person(key, text, false)?;
             Action::UndoChange
         }
-        "undo" => return Err("undo is written as \"undo change\"".into()),
+        "undo" if with == "remove" => {
+            by_the_person(key, text, false)?;
+            Action::UndoRemove
+        }
+        "undo" => return Err("undo is written as \"undo change\" or \"undo remove\"".into()),
+        "add" | "finish" | "remove" => {
+            by_the_person(key, text, what == "add")?;
+            crate::items::action(what, with)?
+        }
         "reveal" | "copy" => return Err(format!("{what} is written as \"{what} item\"")),
         "enter" => return Err("enter is written as \"enter item\"".into()),
         "up" | "back" | "forward" => {

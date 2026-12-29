@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
 use crate::files::{Card, called};
+use crate::items::{self, Items};
 use crate::paint;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
@@ -11,8 +12,8 @@ use crate::wanted::{About, Shows, Wanted, about, wanted};
 use crate::web::{Answered, read_picture};
 use reshell_skin::Origin;
 use reshell_sources::{
-    Answer, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing, Look, Media, Noticed,
-    Notices, Page, Picture, Playing, Quest, Reading, Searches, Web, WebNews,
+    Answer, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing, Look,
+    Media, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web, WebNews,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -32,6 +33,7 @@ pub enum News {
     Clips(Answer<Vec<Clip>>),
     Page(Page, Answer<Found>),
     Search(Quest, Answer<Hits>),
+    Book(BooksNews),
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -43,8 +45,12 @@ pub struct Sources {
     notices: Notices,
     pub clips: Clips,
     searches: Searches,
-    wanted: Wanted,
-    said: BTreeMap<About, Said>,
+    books: Books,
+    /// What the books were told to read.
+    places: Vec<(u32, Place)>,
+    pub items: Items,
+    pub wanted: Wanted,
+    pub said: BTreeMap<About, Said>,
     asks: Web,
     pub web: Answered,
 }
@@ -67,6 +73,7 @@ impl Default for Sources {
         let clips = Clips::new(|a| post(Event::Source(Box::new(News::Clips(a)))));
         let rank = |names: &[&str], typed: &str| reshell_skin::ranked(names.iter().copied(), typed);
         let searches = Searches::new(rank, |(q, a)| post(Event::Source(Box::new(News::Search(q, a)))));
+        let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
                 WebNews::Page(p, a) => News::Page(p, a),
@@ -84,6 +91,9 @@ impl Default for Sources {
             notices,
             clips,
             searches,
+            books,
+            places: vec![],
+            items: Items::read(&crate::home::folder()),
             wanted: Wanted::default(),
             said: BTreeMap::new(),
             asks,
@@ -103,6 +113,15 @@ impl Sources {
     pub fn wants(&self, p: &Page) -> bool {
         self.wanted.pages.iter().any(|w| w.0 == *p)
     }
+    pub fn watch_books(&mut self, all: Vec<(u32, Place)>) {
+        if all != self.places {
+            self.books.watch(all.clone());
+            self.places = all;
+        }
+    }
+    pub fn read_again(&mut self, number: u32) {
+        self.books.again(number);
+    }
     pub fn forget_page(&mut self, p: &Page) {
         self.said.remove(&About::Web(p.clone()));
     }
@@ -118,6 +137,7 @@ impl Desk {
         let open: Vec<usize> = (0..skin.panels.len()).filter(|p| self.session.is_open(skin, *p)).collect();
         let mentions = |w: &str| self.live.scripts().values().any(|s| reshell_script::mentions(s, w));
         let nobody = |_: &str| false;
+        let today = items::now();
         let shown = |s: reshell_skin::Shown| {
             let feed = skin.feeds.iter().position(|o| o.name == s.feed.name)?;
             let mut places = vec![];
@@ -144,7 +164,8 @@ impl Desk {
                 }
             }
             let (sought, sort) = (self.session.sought(&s.feed.from), self.session.sorted(&s.feed.from));
-            Some(Shows { feed, position: s.position, places, sought, sort })
+            let span = self.session.span(&s.feed.from, today);
+            Some(Shows { feed, position: s.position, places, sought, span, sort })
         };
         skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
@@ -163,16 +184,21 @@ impl Desk {
                 // Another skin may have been allowed to see the same.
                 continue;
             }
-            let sought = shown.and_then(|s| s.sought.as_deref());
-            if sought.is_none() && matches!(feed.from, Origin::Search { .. }) {
+            let nothing = match feed.from {
                 // Nor does it keep any names from before.
-                self.changed |= self.session.hear(&feed.name, &Rc::new(searches::idle())) && shown.is_some();
+                Origin::Search { .. } if shown.is_none_or(|s| s.sought.is_none()) => Some(searches::idle()),
+                Origin::Items(_) if shown.is_some_and(|s| s.span.is_none()) => Some(items::idle()),
+                _ => None,
+            };
+            if let Some(a) = nothing {
+                self.changed |= self.session.hear(&feed.name, &Rc::new(a)) && shown.is_some();
                 continue;
             }
-            let sort = shown.map_or_else(|| self.session.sorted(&feed.from), |s| s.sort);
+            let hidden = || Shows { sort: self.session.sorted(&feed.from), ..Default::default() };
+            let now = shown.cloned().unwrap_or_else(hidden);
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
-                let Some(about) = about(feed, place, sought, sort, &self.filled.pages) else { continue };
+                let Some(about) = about(feed, place, &now, &self.filled.pages) else { continue };
                 if only.is_some_and(|o| *o != about) {
                     continue;
                 }
@@ -185,7 +211,9 @@ impl Desk {
                 };
                 let new = match about {
                     About::Folder(l) => s.told_files(place, called(&l.root, &[]), icon),
-                    About::Notices | About::Clips | About::Search(_) => s.told_files(place, "", icon),
+                    About::Notices | About::Clips | About::Search(_) | About::Items(_) => {
+                        s.told_files(place, "", icon)
+                    }
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
                 self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
@@ -247,7 +275,11 @@ impl App {
                 s.said.retain(|a, _| !matches!(a, About::Search(_)));
             }
         }
+        let new: Vec<_> = now.items.difference(&s.wanted.items).cloned().collect();
+        s.said.retain(|a, _| !matches!(a, About::Items(i) if !now.items.contains(i)));
         s.wanted = now;
+        self.follow_items(&new);
+        self.follow_connections();
         if uncounted {
             self.look_at_pins();
         }
@@ -307,6 +339,7 @@ impl App {
                 s.said.retain(|a, _| !matches!(a, About::Search(o) if !s.wanted.quests.contains(o)));
                 (About::Search(q), a.map(|a| self.files.found(a)))
             }
+            News::Book(b) => return self.book_news(b),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
@@ -334,9 +367,8 @@ impl App {
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                if about(f, &l.inside, None, d.session.sorted(&f.from), &d.filled.pages)
-                    == Some(About::Folder(l.clone()))
-                {
+                let now = Shows { sort: d.session.sorted(&f.from), ..Default::default() };
+                if about(f, &l.inside, &now, &d.filled.pages) == Some(About::Folder(l.clone())) {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;
                 }

@@ -1,5 +1,6 @@
 //! Which data sources the open panels of all skins want to have read: each thing once, whatever a skin calls it, and as often
 //! as the one that wants it most often. `sources.rs` has it read.
+use reshell_items::Span;
 use reshell_skin::{Feed, FileSort, Origin, Skin};
 use reshell_sources::{Counter, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,6 +17,8 @@ pub enum About {
     Clips,
     /// With what is looked for.
     Search(Quest),
+    /// Events, tasks and notes on these days.
+    Items(Span),
     /// With everything that is asked there.
     Web(Page),
 }
@@ -36,30 +39,32 @@ pub struct Wanted {
     pub notices: bool,
     pub clips: bool,
     pub quests: BTreeSet<Quest>,
+    pub items: BTreeSet<Span>,
     pub pages: Vec<(Page, Duration)>,
 }
 
-/// `inside`: the way from the folder that the skin names to the one that a panel shows. `sought`: what a search looks for.
-/// `sort`: the order that a folder is shown in. `None`: something has to be filled in or typed first.
-pub fn about(f: &Feed, inside: &[String], sought: Option<&str>, sort: Order, pages: &Pages) -> Option<About> {
+/// `inside`: the way from the folder that the skin names to the one that a panel shows. `now`: what is typed and chosen
+/// for it. `None`: something has to be filled in or typed first.
+pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<About> {
     Some(match &f.from {
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
         Origin::Media => About::Media,
         Origin::Notices => About::Notices,
         Origin::Clips => About::Clips,
         Origin::Search { folders, .. } => {
-            About::Search(Quest { roots: folders.clone(), words: sought?.into() })
+            About::Search(Quest { roots: folders.clone(), words: now.sought.clone()? })
         }
+        Origin::Items(_) => About::Items(now.span.clone()?),
         Origin::Folder { folder, only, .. } => About::Folder(Look {
             root: folder.clone(),
             inside: inside.into(),
-            sort: match sort.0 {
+            sort: match now.sort.0 {
                 FileSort::Name => Sort::Name,
                 FileSort::Changed => Sort::Changed,
                 FileSort::Size => Sort::Size,
                 FileSort::Kind => Sort::Kind,
             },
-            turned: sort.1,
+            turned: now.sort.1,
             only: only.clone(),
         }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
@@ -84,6 +89,7 @@ pub fn explained(f: &Feed) -> String {
             format!("files by their names in {all} and all folders inside, while my.{find} has letters")
         }
         Origin::Folder { folder, .. } => format!("the names in the folder {folder}, when they change"),
+        Origin::Items(i) => items(i),
         Origin::Counter { path, every, .. } if f.from.lists() => {
             format!("the counters {path}, as a list every {every} s")
         }
@@ -97,6 +103,18 @@ pub fn explained(f: &Feed) -> String {
     format!("data.{}: {what}", f.name)
 }
 
+fn items(i: &reshell_skin::Items) -> String {
+    let kinds = i.kinds.iter().map(|k| format!("{}s", k.name())).collect::<Vec<_>>().join(", ");
+    let day = i.day.as_ref().map_or("today".into(), |d| format!("the day in my.{d}"));
+    let around = match (i.back, i.ahead) {
+        (0, 0) => String::new(),
+        (0, ahead) => format!(" and {ahead} days after it"),
+        (back, 0) => format!(" and {back} days before it"),
+        (back, ahead) => format!(", {back} days before it and {ahead} after"),
+    };
+    format!("{kinds} of {day}{around}, when they change")
+}
+
 /// A source that open panels show.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shows {
@@ -108,6 +126,8 @@ pub struct Shows {
     pub places: Vec<Vec<String>>,
     /// What a search looks for. `None`: too little is typed.
     pub sought: Option<String>,
+    /// The days of events, tasks and notes. `None`: its text is no day.
+    pub span: Option<Span>,
     /// The order that a folder is in.
     pub sort: Order,
 }
@@ -117,11 +137,11 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
     let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, false);
-    let mut quests = BTreeSet::new();
+    let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
-            let Some(what) = about(feed, &[], s.sought.as_deref(), s.sort, pages) else { continue };
+            let Some(what) = about(feed, &[], s, pages) else { continue };
             match (what, &feed.from) {
                 (About::Counter(c), Origin::Counter { every, .. }) => {
                     let least = counters.entry(c).or_insert(*every);
@@ -133,6 +153,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                 (About::Notices, _) => notices = true,
                 (About::Clips, _) => clips = true,
                 (About::Search(q), _) => _ = quests.insert(q),
+                (About::Items(s), _) => _ = items.insert(s),
                 (About::Web(p), _) => {
                     let every = pages[&feed.name].1;
                     let least = asked.entry(p).or_insert(every);
@@ -151,6 +172,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         notices,
         clips,
         quests,
+        items,
         pages,
     }
 }
@@ -284,5 +306,12 @@ mod tests {
         let all: Vec<_> = skin("gpu", 5).feeds.iter().map(explained).collect();
         assert_eq!(all[0], r"data.gpu: the counter \GPU Engine(*)\Usage, every 5 s");
         assert_eq!(all[1], "data.song: what is playing, when it changes");
+        let src = "[permissions]\nitems=['event','task']\n[my]\nd=''\n[data.a]\nfrom='items'\n\
+                   [data.b]\nfrom='items'\nkinds='task'\nday='my.d'\nahead=6";
+        let all: Vec<_> = parse(src).unwrap_or_else(|e| panic!("{e}")).feeds.iter().map(explained).collect();
+        let what = "of today, when they change";
+        assert_eq!(all[0], format!("data.a: events, tasks {what}"));
+        let what = "of the day in my.d and 6 days after it, when they change";
+        assert_eq!(all[1], format!("data.b: tasks {what}"));
     }
 }

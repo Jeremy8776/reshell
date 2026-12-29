@@ -3,7 +3,7 @@
 use crate::ask::Ask;
 use crate::condition::Cond;
 use crate::control::{Asks, Order};
-use crate::feed::Feed;
+use crate::feed::{Feed, ItemKind};
 use crate::props::{Place, Props};
 use crate::reader;
 use crate::sort::SkinKind;
@@ -357,6 +357,13 @@ pub enum Action {
     DismissItem,
     /// And all that this source has.
     DismissAll(String),
+    /// Keep a new task or note: its kind, the text in `my.` that it gets, and the one that has its day.
+    AddItem(ItemKind, String, Option<String>),
+    /// Tick the task of the list entry off, or on again.
+    FinishItem,
+    RemoveItem,
+    /// Put the one back that was removed last.
+    UndoRemove,
     /// Open Windows' own Start menu.
     WindowsStart,
     ShowDesktop,

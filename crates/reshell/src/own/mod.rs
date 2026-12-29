@@ -7,6 +7,8 @@
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
 mod ask_facts;
+mod connect_page;
+mod dialog;
 pub mod editor;
 mod editor_rows;
 mod edits;
@@ -37,6 +39,7 @@ use crate::shortcut;
 use crate::startup;
 use crate::theme;
 use crate::winkey;
+pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
 use key_facts::OWN;
 pub use layout_page::Shown as LayoutPage;
@@ -59,13 +62,14 @@ const SKIN: &str = concat!(
     include_str!("version.toml"),
     include_str!("themes.toml"),
     include_str!("layouts.toml"),
+    include_str!("connections.toml"),
     include_str!("editor.toml"),
     include_str!("picker.toml")
 );
 /// The only panel in it.
 const MAIN: usize = 0;
 fn own_skin() -> std::result::Result<Skin, String> {
-    reshell_skin::parse(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
+    reshell_skin::parse_own(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
 }
 
 /// Its name in messages, and for the place that is kept for it. There is no such file.
@@ -235,6 +239,7 @@ impl App {
         let mut values = values(&facts);
         values.extend(self.updates.values());
         values.extend(self.layout_values());
+        values.extend(self.connect_values());
         let Some(p) = &mut self.panel else { return };
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
@@ -314,7 +319,7 @@ impl App {
             }
             // Whatever comes next finds the file as it is on the screen.
             self.save_edits(true);
-            if self.obey_layout(&order, &who) {
+            if self.obey_layout(&order, &who) || self.obey_connect(&order, &who) {
                 continue;
             }
             let done = self.obey_order(&order, &who)?;
@@ -503,8 +508,15 @@ mod tests {
         let skin = own_skin().unwrap();
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
-        let mut known =
-            [&ORDERS[..], &edits::ORDERS, &ask_facts::ORDERS, &update::ORDERS, &layout_page::ORDERS].concat();
+        let mut known = [
+            &ORDERS[..],
+            &edits::ORDERS,
+            &ask_facts::ORDERS,
+            &update::ORDERS,
+            &layout_page::ORDERS,
+            &connect_page::ORDERS,
+        ]
+        .concat();
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.
@@ -512,7 +524,8 @@ mod tests {
         given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
-        given.insert("layout_name".into(), Val::Text(String::new()));
+        given.extend(connect_page::values(&Default::default(), &Default::default()));
+        given.extend(["layout_name", "connect_name"].map(|n| (n.into(), Val::Text(String::new()))));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {

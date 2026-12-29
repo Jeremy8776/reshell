@@ -3,6 +3,7 @@
 use crate::check;
 use crate::condition::Cond;
 use crate::control::{Asks, Control};
+use crate::feed::Feed;
 use crate::props::{Backdrop, Props};
 use crate::read_feed;
 use crate::read_on;
@@ -63,7 +64,17 @@ pub fn parse_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
 
 /// The same, with what was left out of it.
 pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), Problems> {
+    read_all(Reader::new(src), src, theme)
+}
+
+/// A window that comes inside Reshell, such as the control panel. It may have more parts than a skin. Never for a file.
+pub fn parse_own(src: &'static str) -> Result<Skin, Problems> {
     let mut rd = Reader::new(src);
+    rd.own = true;
+    read_all(rd, src, &Colors::new()).map(|made| made.0)
+}
+
+fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), Problems> {
     let doc = table(&rd, src)?;
     let doc = doc.get_ref();
     if let Some(old) = first_format(doc) {
@@ -164,11 +175,12 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         .collect::<std::collections::BTreeMap<&str, smooth_motion::Spring>>();
     let data = top.sub("data");
     let load_every = data.number("load_every", 0.5..=60.0).unwrap_or(2.0);
-    let (feeds, feeds_at) = read_feed::read(&data).into_iter().unzip();
+    let (mut feeds, feeds_at): (Vec<Feed>, _) = read_feed::read(&data).into_iter().unzip();
     data.finish_except(|v| matches!(v, DeValue::Table(_)));
     let (ask, ask_at) = crate::ask::read(&top.sub("ask")).into_iter().unzip();
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
+    let (items, keep) = crate::items::permissions(&asks);
     let wants = Asks {
         programs: read_programs(&asks),
         controls: read_controls(&asks),
@@ -178,7 +190,10 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         web: crate::read_web::hosts(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
         windows: asks.flag("windows").unwrap_or(false),
+        items,
+        keep,
     };
+    crate::items::fill(&mut feeds, &wants.items);
     let change = read_feed::change(&asks, &wants.folders);
     let clipboard = asks.flag("clipboard").unwrap_or(false);
     let search = read_feed::folders(&asks, "search");
@@ -192,7 +207,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     if panels.len() > MOST_PANELS {
         rd.report(first(&panels), format!("a skin can have at most {MOST_PANELS} panels"));
     }
-    if parts.len() > MOST_PARTS {
+    if parts.len() > MOST_PARTS && !rd.own {
         rd.report(first(&parts), format!("a skin can have at most {MOST_PARTS} parts"));
     }
     let names = Names {

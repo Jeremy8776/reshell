@@ -5,16 +5,12 @@
 //! - A secret is kept only as Windows encrypts it for this account, tied to the skin, the question and the host that may
 //!   get it. A line that was moved to another skin, or a skin that names another host, has no secret any more.
 //! - No secret is in a message, and nothing with one in it can be printed.
+use crate::sealed::{bytes, hex, open, seal};
 use crate::settings::quoted;
 use crate::store;
 use crate::watch::plain;
 use reshell_skin::{Ask, AskKind};
 use std::path::{Path, PathBuf};
-use windows::Win32::Foundation::{HLOCAL, LocalFree};
-use windows::Win32::Security::Cryptography::{
-    CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
-};
-use windows::core::{PCWSTR, w};
 
 const NAME: &str = "answers.toml";
 
@@ -123,8 +119,7 @@ fn written(all: &[Kept]) -> String {
         text += &match &k.said {
             Said::Plain(t) => format!("value = {}\n", quoted(t)),
             Said::Secret { sealed, to } => {
-                let hex: String = sealed.iter().map(|b| format!("{b:02x}")).collect();
-                format!("to = {}\nsecret = \"{hex}\"\n", quoted(to))
+                format!("to = {}\nsecret = \"{}\"\n", quoted(to), hex(sealed))
             }
         };
     }
@@ -150,53 +145,9 @@ fn parse(text: &str) -> (Vec<Kept>, bool) {
     (good, whole)
 }
 
-fn bytes(hex: &str) -> Option<Vec<u8>> {
-    let hex = hex.as_bytes();
-    let one = |two: &[u8]| u8::from_str_radix(std::str::from_utf8(two).ok()?, 16).ok();
-    if hex.len() % 2 == 1 { None } else { hex.chunks(2).map(one).collect() }
-}
-
 /// Windows needs the same text again to open it.
 fn tie(skin: &str, name: &str, to: &str) -> Vec<u8> {
     [skin, name, to].join("\n").into_bytes()
-}
-
-fn blob(b: &[u8]) -> CRYPT_INTEGER_BLOB {
-    CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as *mut u8 }
-}
-
-/// Take over what Windows made. It is wiped before it goes back, because it can be the secret itself.
-fn taken(b: CRYPT_INTEGER_BLOB) -> Vec<u8> {
-    // SAFETY: Windows says how long it is, and it is ours to free.
-    unsafe {
-        let made = std::slice::from_raw_parts_mut(b.pbData, b.cbData as usize);
-        let out = made.to_vec();
-        for v in made {
-            std::ptr::write_volatile(v, 0);
-        }
-        LocalFree(Some(HLOCAL(b.pbData as _)));
-        out
-    }
-}
-
-fn seal(text: &str, tie: &[u8]) -> Option<Vec<u8>> {
-    let mut out = CRYPT_INTEGER_BLOB::default();
-    let (text, tie) = (blob(text.as_bytes()), blob(tie));
-    let what: PCWSTR = w!("Reshell");
-    // SAFETY: Windows only reads both, and they live until it is done.
-    let done =
-        unsafe { CryptProtectData(&text, what, Some(&tie), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out) };
-    done.ok().map(|_| taken(out))
-}
-
-fn open(sealed: &[u8], tie: &[u8]) -> Option<String> {
-    let mut out = CRYPT_INTEGER_BLOB::default();
-    let (sealed, tie) = (blob(sealed), blob(tie));
-    // SAFETY: as above.
-    let done = unsafe {
-        CryptUnprotectData(&sealed, None, Some(&tie), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
-    };
-    done.ok().and_then(|_| String::from_utf8(taken(out)).ok())
 }
 
 #[cfg(test)]
