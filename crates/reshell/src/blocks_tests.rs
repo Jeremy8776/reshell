@@ -94,6 +94,28 @@ fn windows_leave_room_as_far_as_the_last_bar_that_asks() {
 }
 
 #[test]
+fn bars_that_snap_to_the_same_place_keep_their_order() {
+    // As `controls` and `tray` stand at the right end: the narrow one was dropped a little left of the wide one, but its
+    // middle would be further right once both touch the end.
+    let sized =
+        |wide: f32, middle, turn| [Row { moved: Some((middle, turn)), ..row(7, Edge::Bottom, 44.0, wide) }];
+    for (first, second) in [(1, 2), (2, 1)] {
+        let (narrow, wide) = (sized(44.0, 985.0, first), sized(102.0, 1000.0, second));
+        for skins in [[&narrow[..], &wide[..]], [&wide[..], &narrow[..]]] {
+            let mut at = middles(&skins, true);
+            at.sort_by(f32::total_cmp);
+            assert_eq!(at, [860.0, 941.0]);
+        }
+        // The same at the left end and in the middle.
+        let (wide, narrow) = (sized(102.0, 0.0, first), sized(44.0, 15.0, second));
+        assert_eq!(middles(&[&narrow, &wide], true), [140.0, 59.0]);
+        let (left, right) = (sized(102.0, 490.0, first), sized(44.0, 510.0, second));
+        let at = middles(&[&right, &left], true);
+        assert!(at[1] < at[0], "{at:?}");
+    }
+}
+
+#[test]
 fn dragged_bars_snap_to_the_grid_and_others_do_not() {
     let (left, middle, right) = ([at(75.0, 1)], [at(470.0, 2)], [at(700.0, 3)]);
     assert_eq!(middles(&[&left, &middle, &right], true), [58.0, 500.0, 702.0]);

@@ -210,7 +210,7 @@ fn line_of(
             let from = b.wants - b.long / 2.0;
             let snapped = || grid::snap(from, b.long, long, MIDDLE) + b.long / 2.0;
             let wants = if b.turn.is_some() && grid(b) { snapped() } else { b.wants };
-            Piece { long: b.long, wants, turn: b.turn, pinned: b.pinned }
+            Piece { long: b.long, wants, order: b.wants, turn: b.turn, pinned: b.pinned }
         };
         line::arrange(&its.iter().map(piece).collect::<Vec<_>>(), long)
     };
