@@ -1,9 +1,10 @@
-//! What the person has pinned to the bar, for all skins together, and how many notifications the windows and the pinned programs
+//! What the person has pinned to the bar, for all skins together, and how many new notifications the windows and the pinned programs
 //! have. The Start menu has pinned programs of its own, in `programs.rs`.
 //!
 //! Invariants:
 //! - A program that is gone stays in the file, so it is back on the bar after it has been installed again.
 //! - Each notification counts once: at the first window of its program, or at the pinned program when that has no window.
+//! - Only those count that came since the program was last in front (`unread.rs`).
 //! - The numbers go only to a skin that the person allows to see notifications.
 use crate::app::App;
 use crate::desk::Desk;
@@ -12,7 +13,9 @@ use crate::home;
 use crate::menu;
 use crate::owners::{self, Owner};
 use crate::programs::{Installed, is_program, lines, write};
+use crate::unread::Unread;
 use reshell_skin::{NO_NOTICES, Pin};
+use reshell_sources::clock;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
@@ -28,6 +31,7 @@ pub struct BarPins {
     pub pins: Vec<Pin>,
     notices: BTreeMap<u64, u32>,
     pub owners: HashMap<isize, Owner>,
+    unread: Unread,
 }
 
 impl Default for BarPins {
@@ -47,7 +51,8 @@ struct Its<'a> {
 impl BarPins {
     fn read(place: PathBuf) -> BarPins {
         let ids = lines(&place.join(NAME), MOST);
-        BarPins { place, ids, pins: vec![], notices: BTreeMap::new(), owners: HashMap::new() }
+        let unread = Unread::new(clock());
+        BarPins { place, ids, pins: vec![], notices: BTreeMap::new(), owners: HashMap::new(), unread }
     }
 
     /// Pin this one after the others, or take it off again.
@@ -83,6 +88,15 @@ impl BarPins {
             Some(Its { window: *w as u64, owner, id })
         };
         windows.iter().filter_map(one).collect()
+    }
+
+    /// The program of this window is in front, or was until now. Windows can have two names for it.
+    fn see(&mut self, window: isize, all: &[Installed], now: i64) {
+        let names: Vec<String> = {
+            let its = self.windows(&[window], all);
+            its.iter().flat_map(|w| [w.id, w.owner.id.as_deref()]).flatten().map(String::from).collect()
+        };
+        names.iter().for_each(|n| self.unread.see(n, now));
     }
 
     /// What it all comes to. `notices` has the program of each notification.
@@ -128,13 +142,15 @@ fn loose(id: &str) -> Installed {
 impl App {
     /// Windows, programs, icons or notifications are different now.
     pub fn look_at_pins(&mut self) {
+        self.see_program();
         let windows: Vec<isize> = self.windows.iter().map(|w| w.window.id).collect();
         self.bar.owners.retain(|w, _| windows.contains(w));
-        let from = |c: &'_ crate::files::Card| c.notice.is_some();
-        let cards = self.hub.sources.cards().filter(|c| from(c));
+        let cards = self.hub.sources.cards();
         let notices: Vec<&str> = cards
-            .filter_map(|c| match &c.whose {
-                Whose::Program(id) => Some(id.as_str()),
+            .filter_map(|c| match (&c.whose, c.notice) {
+                (Whose::Program(id), Some((_, came))) if self.bar.unread.is_new(id, came) => {
+                    Some(id.as_str())
+                }
                 _ => None,
             })
             .collect();
@@ -147,6 +163,13 @@ impl App {
         if notices != self.bar.notices {
             self.bar.notices = notices;
             self.look_again(|n| n.notices);
+        }
+    }
+
+    /// The person is at the program of the window in front.
+    pub fn see_program(&mut self) {
+        if let Some(w) = self.active {
+            self.bar.see(w, &self.programs.all, clock());
         }
     }
 
@@ -247,5 +270,24 @@ mod tests {
         assert_eq!(n, BTreeMap::from([(2, 2), (3, 1), (pins[0].id, 1)]));
         let (pins, n) = count(&b, &[3]);
         assert_eq!(n, BTreeMap::from([(3, 1), (pins[0].id, 1), (pins[1].id, 2)]));
+    }
+
+    #[test]
+    fn a_program_in_front_has_seen_its_notifications() {
+        let mut b = BarPins::read(place("bar-seen"));
+        b.unread = Unread::new(100);
+        b.owners = HashMap::from([
+            (1, owner(None, r"c:\MAPS.exe")),
+            (2, owner(Some("Chat"), r"C:\chat.exe")),
+            (3, owner(None, r"C:\other.exe")),
+        ]);
+        b.see(1, &all(), 200);
+        b.see(3, &all(), 200);
+        // A window that is not known yet belongs to no program.
+        b.see(9, &all(), 200);
+        assert!(!b.unread.is_new("Maps", 150) && b.unread.is_new("Maps", 250));
+        assert!(b.unread.is_new("Chat", 150));
+        b.see(2, &all(), 200);
+        assert!(!b.unread.is_new("chat", 150));
     }
 }

@@ -18,6 +18,7 @@ use windows::UI::Notifications::Management::{
 };
 use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, UserNotification};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 use windows::core::Result;
 
 /// One look at 19 of them costs about 40 ms of a processor, here and in Windows together. See `docs/DECISIONS.md`.
@@ -42,6 +43,14 @@ pub struct Notice {
     pub text: String,
     /// When it came, by the clock on the wall: `2026-12-27T12:30:05`.
     pub time: String,
+    /// The same moment as [`clock`] tells it.
+    pub came: i64,
+}
+
+/// The clock that says when a notification came: tenths of a millionth of a second since 1601, as Windows counts.
+pub fn clock() -> i64 {
+    let t = unsafe { GetSystemTimeAsFileTime() };
+    (t.dwHighDateTime as i64) << 32 | t.dwLowDateTime as i64
 }
 
 /// A program that sends notifications.
@@ -113,7 +122,7 @@ impl Memory {
             }
             // One that comes back after all is not new.
             came |= newest.is_none_or(|n| at > n);
-            (at, Notice { id, time: local(at).unwrap_or_default(), ..read(&what) })
+            (at, Notice { id, time: local(at).unwrap_or_default(), came: at, ..read(&what) })
         };
         let all: Vec<_> = found.into_iter().map(one).collect();
         self.known = all;

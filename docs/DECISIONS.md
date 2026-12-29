@@ -411,7 +411,10 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   else the file that runs. The file is compared with what the entries of the Start menu start. When several start the same file, the
   one with the shortest name counts. The hints are read together with the icon, on that thread, and again while the icon settles.
 - **The button of a pinned program is that of its first window**, so it stays where it is when the program starts or ends.
-- **A number counts the notifications of Windows**, each once, at the first window of the program. Windows does not tell other programs
+- **A number counts the new notifications of a program** (`unread.rs`), as chat programs do: those that came since it was last in front.
+  Windows keeps old ones until somebody dismisses them, so counting all gave numbers that never went away. Those from before Reshell
+  started count as old, and nothing about it is written down. Nothing is dismissed either: `notices` still lists all of them.
+- **Each counts once**, at the first window of the program. Windows does not tell other programs
   what a program paints on its own taskbar button. The numbers go only to a skin that may see notifications.
 - **A look at a window** (`peek`, `peek.rs`) opens after 400 ms and closes 250 ms after the mouse has left, which is enough for the way
   from the button to the panel. A press, or another panel at the same bar, keeps it shut until the mouse has left the button.

@@ -48,8 +48,8 @@ pub struct Card {
     /// The number of its picture. Files of one kind share theirs.
     pub picture: u64,
     pub whose: Whose,
-    /// What Windows calls it, when it is a notification.
-    pub notice: Option<u32>,
+    /// What Windows calls it, and when it came, when it is a notification.
+    pub notice: Option<(u32, i64)>,
     /// And when it is a copied text.
     pub clip: Option<String>,
     /// Where it is, when a search has found it: the allowed folder, and the way down from there.

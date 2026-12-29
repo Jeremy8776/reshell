@@ -84,6 +84,7 @@ mod tray;
 mod tray_icons;
 mod typing;
 mod uia;
+mod unread;
 mod update;
 mod use_file;
 mod view;

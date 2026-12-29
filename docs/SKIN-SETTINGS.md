@@ -381,8 +381,8 @@ when."item.notices > 0" = { opacity = 1 }
   pinned belongs to you, not to the skin, so all such lists show the same. The Start menu has pinned programs of its own.
 - `item.open` holds when there is a window. `item.pinned` holds when its program is pinned. For a program without a window
   `item.title` is its name.
-- `item.notices` is how many notifications of Windows its program has. Each counts once, at the first window of the program. A skin gets
-  only the numbers, and only when you allow it to see notifications. Windows does not know the numbers that some programs paint
+- `item.notices` is how many new notifications its program has: those that came since it was last in front. Go to the program, and it is 0.
+  Those from before Reshell started do not count. Each counts once, at the first window of the program. A skin gets only the numbers, and only when you allow it to see notifications. Windows does not know the numbers that some programs paint
   on their own taskbar button.
 
 ### The screens
