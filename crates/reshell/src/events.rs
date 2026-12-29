@@ -59,6 +59,8 @@ pub enum Event {
     Renamed(isize),
     /// This window asks for attention: Windows would flash its button.
     Attention(isize),
+    /// GitHub has said which version is the newest, or why not.
+    Update(Box<crate::update::Answer>),
     /// An ordinary window of ours, such as the control panel, was used from the taskbar.
     Frame(isize, crate::own::frame::Frame),
     /// This window of another program came to the front.

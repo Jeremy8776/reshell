@@ -28,6 +28,7 @@ impl Page {
         let mut session = Session::default();
         session.adopt(&skin);
         session.my.extend(values(f));
+        session.my.extend(crate::update::Updates::default().values());
         session.my.insert("editing".into(), Val::Flag(false));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -193,8 +194,8 @@ fn each_page_has_what_belongs_to_it() {
     assert_eq!(p.stops(), skin);
     let settings = ["add_skins", "to_settings", "close"].into_iter().chain(["theme"; 4]);
     let settings = settings.chain(["wallpaper", "light_page"]).chain(["choice"; 6]);
-    let settings =
-        settings.chain(["windows_key", "alt_tab", "folders", "taskbar", "icons", "startup", "quit"]);
+    let settings = settings.chain(["windows_key", "alt_tab", "folders", "taskbar", "icons", "startup"]);
+    let settings = settings.chain(["update_check", "update_daily", "quit"]);
     let settings: Vec<&str> = settings.collect();
     p.click("to_settings");
     assert_eq!(p.stops(), settings);
@@ -210,6 +211,19 @@ fn each_page_has_what_belongs_to_it() {
         assert_eq!(p.stops()[2..], settings, "switching leads nowhere");
         p.click("skin");
         assert_eq!(p.stops()[2..], skin, "{way}");
+    }
+}
+
+#[test]
+fn a_newer_version_has_its_buttons_for_the_keyboard() {
+    for area in [LARGE, SMALL] {
+        let mut p = Page::new(&full(&[]), area);
+        p.session.my.extend(crate::update::Updates::with_newer().values());
+        p.click("to_settings");
+        let stops = p.stops();
+        let ours = ["update_page", "update_skip", "update_check", "update_daily", "quit"];
+        assert_eq!(stops[stops.len() - 5..], ours);
+        p.all_in_reach();
     }
 }
 

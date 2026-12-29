@@ -41,6 +41,7 @@ impl App {
         let listen = self.skins().any(|d| d.listens);
         self.clicks.listen(listen, &self.control);
         self.refresh_panel()?;
+        self.refresh_offer()?;
         self.tell_theme()?;
         self.pile_up();
         self.follow_tiling();
@@ -163,8 +164,8 @@ impl App {
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
                     Some(i) => i,
                     None => {
-                        let mut v =
-                            View::new(key, p, panel.layer, self.desk.own || panel.window, screen, &c)?;
+                        let ordinary = self.desk.control_panel() || panel.window;
+                        let mut v = View::new(key, p, panel.layer, ordinary, screen, &c)?;
                         if panel.window {
                             v.window = true;
                             crate::sizing::mark(v.input().0);

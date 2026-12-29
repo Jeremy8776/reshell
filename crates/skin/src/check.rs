@@ -54,6 +54,14 @@ fn panel_content(p: &Panel) -> impl Iterator<Item = usize> {
     all.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied()))
 }
 
+/// The names of the parts that no panel and no part holds.
+pub fn loose(skin: &Skin) -> Vec<&str> {
+    let mut held = vec![false; skin.parts.len()];
+    let parts = (0..skin.parts.len()).flat_map(|p| inside(skin, p));
+    parts.chain(skin.panels.iter().flat_map(panel_content)).for_each(|p| held[p] = true);
+    skin.parts.iter().zip(held).filter(|(_, h)| !h).map(|(p, _)| &p.name[..]).collect()
+}
+
 struct Walk<'a> {
     skin: &'a Skin,
     seen: &'a Seen,

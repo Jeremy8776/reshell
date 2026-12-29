@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "folder_part", "bar_part", "icons_part", "startup_part", "quit_part"]
+content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "folder_part", "bar_part", "icons_part", "startup_part", "version_part", "quit_part"]
 
 [part.choice_part]
 type = "column"

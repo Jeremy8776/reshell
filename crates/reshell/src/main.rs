@@ -73,6 +73,7 @@ mod tray;
 mod tray_icons;
 mod typing;
 mod uia;
+mod update;
 mod use_file;
 mod view;
 mod wallpaper;

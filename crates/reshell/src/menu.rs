@@ -1,4 +1,5 @@
 //! The menu of the program itself. A plain Windows menu: it must work whatever the skin does.
+use crate::app::App;
 use crate::question;
 use std::path::Path;
 use windows::Win32::Foundation::*;
@@ -53,6 +54,31 @@ pub fn ask(owner: HWND, hiding: bool, skin: Option<&str>) -> Option<Choice> {
             3 => Some(Choice::HideTaskbar(!hiding)),
             _ => None,
         }
+    }
+}
+
+impl App {
+    /// Our own menu. `window` is the one that was clicked, if it was one of a panel.
+    pub fn menu(&mut self, window: Option<isize>) -> Result<()> {
+        let seat = window.and_then(|w| self.seat(|d| !d.own && d.has(w)));
+        let skin = seat.and_then(|s| self.desk_at(s)).map(|d| (d.live.skin().name.clone(), d.file.clone()));
+        let choice = ask(self.control.0, self.takeover.on(), skin.as_ref().map(|s| &s.0[..]));
+        match (choice, skin) {
+            (Some(Choice::Panel), about) => {
+                about.iter().for_each(|s| self.choose_skin(&s.1));
+                self.open_panel()?;
+            }
+            (Some(Choice::Edit), Some((_, file))) => edit(&file),
+            (Some(Choice::Off), Some((_, file))) => {
+                if let Err(e) = self.switch_skin(&file, false) {
+                    tell(self.control.0, &e);
+                }
+            }
+            (Some(Choice::Quit), _) => self.quit_now(),
+            (Some(Choice::HideTaskbar(on)), _) => self.hide_taskbar(on)?,
+            _ => {}
+        }
+        Ok(())
     }
 }
 

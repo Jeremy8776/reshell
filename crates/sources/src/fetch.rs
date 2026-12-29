@@ -27,11 +27,13 @@ pub struct Trouble {
     pub why: String,
     /// The server said when to come back.
     pub wait: Option<Duration>,
+    /// The number of its answer, when there was one.
+    pub status: Option<u32>,
 }
 
 impl From<String> for Trouble {
     fn from(why: String) -> Trouble {
-        Trouble { why, wait: None }
+        Trouble { why, wait: None, status: None }
     }
 }
 
@@ -72,7 +74,7 @@ fn fetch_by(
                     429 => format!("{} was asked too often ({s})", url.host),
                     s => format!("{} has no answer ({s})", url.host),
                 };
-                return Err(Trouble { why, wait: r.retry.as_deref().and_then(wait) });
+                return Err(Trouble { why, wait: r.retry.as_deref().and_then(wait), status: Some(s) });
             }
         }
     }
