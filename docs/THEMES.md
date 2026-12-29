@@ -10,8 +10,8 @@ Written on 28/12/2026. The first four stages are built. Only the third changes s
 
 ## Themes
 
-This is the first part of what a theme is meant to be. Since 29/12/2026 the word means a whole look, with skins, icons and behaviour as well, see
-[the words we use](TERMS.md). What is built is this:
+A theme is a set of colours, ready-made or saved, and a skin can bring themes of its own, see [the words we use](TERMS.md).
+What is built is the theme for all skins. Themes inside a skin, and saving one, are not built yet.
 
 A theme is one small file that lies over the skins that are on. It names colours, and a wallpaper if it brings one. A font is for later:
 
@@ -64,7 +64,7 @@ ink = "#20242c"
 
 | Question | Answer |
 |---|---|
-| Is a theme a file that lies over the skins, or a set of skins that are switched on together? | The file first (28/12/2026). A set of skins can be a second kind of theme later, and a theme can name one. On 29/12/2026: a theme is both, and more, see [the words](TERMS.md). |
+| Is a theme a file that lies over the skins, or a set of skins that are switched on together? | The file first (28/12/2026). On 29/12/2026: a theme is colours only. A set of skins is a pack, and a skin can bring themes of its own, see [the words](TERMS.md). |
 | May a theme change the wallpaper? | Yes, with a tick in the control panel, and the old one is given back (28/12/2026). |
 | May it switch Windows between light and dark, by the registry? | Not at first. A button to that page of Windows Settings does it (28/12/2026). |
 | What is in the settings app, apart from what `quick` has? | The output for sound, the screens, and power (28/12/2026). |
