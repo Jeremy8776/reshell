@@ -196,6 +196,15 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - Contents, actions and texts are not in the editor. Those are easier to write than to click together.
 - For this, sliders and fields can also set a value of a list entry (`item.`), which every skin can use.
 
+## Layouts
+
+- A layout is a name for how it all stands: the skins that are on, where they were dragged to, and the theme. `layouts.rs` keeps them in `layouts.toml`, 24 at most.
+- What a skin looks like is not in it. That is in the files of the skin, and a second copy would go out of step with them.
+- Switching keeps how it was, so one press goes back, also after a restart. Going back can be undone the same way.
+- A skin of a layout that is gone or broken is left out, and the page says which one. The rest still comes.
+- A skin that is in both layouts is not started again unless it has to move, so its script keeps what it knows.
+- The control panel has a page for them, and the menu beside the clock a list, because switching should not need the panel.
+
 ## Scrolling and the keyboard
 
 - **Something that scrolls lays out all of it** and shows the part in sight. With a few hundred entries that is quick

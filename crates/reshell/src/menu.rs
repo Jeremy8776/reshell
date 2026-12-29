@@ -1,6 +1,7 @@
 //! The menu of the program itself. A plain Windows menu: it must work whatever the skin does.
 use crate::app::App;
 use crate::bonds::Bar;
+use crate::layouts::Layouts;
 use crate::question;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::*;
@@ -18,12 +19,19 @@ pub enum Choice {
     /// Two for the panel that was clicked: pin it where it is or let it go, and take it from those it is joined to.
     Pin(bool),
     Separate,
+    /// Go to the layout with this place in the list, back to how it was, or to the page where they are saved.
+    Layout(usize),
+    LayoutBefore,
+    Layouts,
     Grid(bool),
     /// Its lines on every screen.
     Lines(bool),
     HideTaskbar(bool),
     Quit,
 }
+
+/// The numbers of the layouts in the menu begin here.
+const FIRST_LAYOUT: usize = 100;
 
 /// The panel that was clicked.
 pub struct Clicked {
@@ -39,11 +47,33 @@ pub struct Clicked {
 
 /// Waits for an answer. `hiding` says whether the taskbar is hidden at the moment, `grid` whether panels
 /// snap to the grid and whether its lines are shown. `owner` must be one of our windows.
-pub fn ask(owner: HWND, hiding: bool, grid: (bool, bool), clicked: Option<&Clicked>) -> Option<Choice> {
+pub fn ask(
+    owner: HWND,
+    hiding: bool,
+    grid: (bool, bool),
+    layouts: &Layouts,
+    clicked: Option<&Clicked>,
+) -> Option<Choice> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         let _ = AppendMenuW(menu, MF_STRING, 4, w!("&Control panel"));
         let tick = |on: bool| if on { MF_STRING | MF_CHECKED } else { MF_STRING };
+        // It goes away together with the menu that has it.
+        if let Ok(sub) = CreatePopupMenu() {
+            for (i, l) in layouts.all.iter().enumerate() {
+                let on = layouts.now.as_ref() == Some(&l.name);
+                let _ =
+                    AppendMenuW(sub, tick(on), FIRST_LAYOUT + i, &HSTRING::from(l.name.replace('&', "&&")));
+            }
+            if !layouts.all.is_empty() {
+                let _ = AppendMenuW(sub, MF_SEPARATOR, 0, None);
+            }
+            if layouts.before.is_some() {
+                let _ = AppendMenuW(sub, MF_STRING, 10, w!("&Back to how it was"));
+            }
+            let _ = AppendMenuW(sub, MF_STRING, 11, w!("&Save this one..."));
+            let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("&Layouts"));
+        }
         if let Some(c) = clicked {
             // A single & would underline the next letter instead of being shown.
             let name = c.name.replace('&', "&&");
@@ -85,6 +115,9 @@ pub fn ask(owner: HWND, hiding: bool, grid: (bool, bool), clicked: Option<&Click
             7 => Some(Choice::Separate),
             8 => Some(Choice::Grid(!grid.0)),
             9 => Some(Choice::Lines(!grid.1)),
+            10 => Some(Choice::LayoutBefore),
+            11 => Some(Choice::Layouts),
+            n if n as usize >= FIRST_LAYOUT => Some(Choice::Layout(n as usize - FIRST_LAYOUT)),
             _ => None,
         }
     }
@@ -101,8 +134,8 @@ impl App {
                 Ok(())
             })?;
         }
-        let choice =
-            ask(self.control.0, self.takeover.on(), (self.grid.snaps, self.grid.shown), clicked.as_ref());
+        let grid = (self.grid.snaps, self.grid.shown);
+        let choice = ask(self.control.0, self.takeover.on(), grid, &self.layouts, clicked.as_ref());
         match (choice, clicked) {
             (Some(Choice::Panel), about) => match about {
                 Some(c) => self.open_panel_at(&c.file)?,
@@ -122,6 +155,13 @@ impl App {
                     })?;
                 }
             }
+            (Some(Choice::Layouts), _) => self.open_layouts()?,
+            (Some(Choice::Layout(i)), _) => {
+                if let Some(name) = self.layouts.all.get(i).map(|l| l.name.clone()) {
+                    self.go_to_layout(Some(&name));
+                }
+            }
+            (Some(Choice::LayoutBefore), _) => self.go_to_layout(None),
             (Some(Choice::Separate), Some(c)) => self.separate(&Bar::new(&c.file, &c.panel)),
             (Some(Choice::Grid(on)), _) => {
                 if let Err(e) = self.choose_grid(on) {
@@ -138,6 +178,14 @@ impl App {
             _ => {}
         }
         Ok(())
+    }
+
+    /// The person reads what did not work, because no page is there to say it.
+    fn go_to_layout(&mut self, name: Option<&str>) {
+        let told = self.choose_layout(name).map_or_else(|e| e, |notes| notes.join("\n"));
+        if !told.is_empty() {
+            tell(self.control.0, &told);
+        }
     }
 
     /// The panel of the skin at hand with this window.

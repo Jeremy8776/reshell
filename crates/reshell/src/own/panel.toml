@@ -58,6 +58,7 @@ content = ["side", "home_page"]
 when."my.page == \"folder\"" = { content = ["side", "folder_page"] }
 when."my.page == \"skin\"" = { content = ["side", "page"] }
 when."my.page == \"settings\"" = { content = ["side", "settings_page"] }
+when."my.page == \"layouts\"" = { content = ["side", "layouts_page"] }
 when."my.editing" = { content = ["things_page", "editor"] }
 
 [part.flex]
@@ -145,7 +146,7 @@ height = "fill"
 padding = [12, 8, 10, 10]
 gap = 4
 background = "side"
-content = ["to_home", "skins", "add_skins", "rule", "to_settings"]
+content = ["to_home", "skins", "add_skins", "rule", "to_layouts", "to_settings"]
 
 [part.to_home]
 type = "row"
@@ -350,6 +351,34 @@ color = "quiet"
 
 [part.add_skins_text]
 text = "Add skins"
+align = "left"
+text_align = "left"
+
+[part.to_layouts]
+type = "row"
+width = "fill"
+gap = 10
+padding = [8, 10, 8, 8]
+radius = 9
+border = "none"
+move = "calm"
+label = "Layouts: save what is on the screens, and switch"
+content = ["to_layouts_icon", "to_layouts_text"]
+on.click = "run layouts"
+when.hover = { background = "raised" }
+when."my.page == \"layouts\"" = { background = "lit" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.to_layouts_icon]
+type = "icon"
+symbol = "F0E2"
+width = 28
+height = 16
+color = "quiet"
+
+[part.to_layouts_text]
+text = "Layouts"
 align = "left"
 text_align = "left"
 

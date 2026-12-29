@@ -14,6 +14,7 @@ mod facts;
 mod folder_facts;
 pub mod frame;
 mod key_facts;
+mod layout_page;
 mod packs;
 #[cfg(test)]
 mod pages;
@@ -37,6 +38,7 @@ use crate::theme;
 use crate::winkey;
 use facts::{Facts, values};
 use key_facts::OWN;
+pub use layout_page::Shown as LayoutPage;
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Val, Who};
 pub use shelves::Browse;
 use shelves::Page;
@@ -55,6 +57,7 @@ const SKIN: &str = concat!(
     include_str!("settings_system.toml"),
     include_str!("version.toml"),
     include_str!("themes.toml"),
+    include_str!("layouts.toml"),
     include_str!("editor.toml"),
     include_str!("picker.toml")
 );
@@ -229,6 +232,7 @@ impl App {
         };
         let mut values = values(&facts);
         values.extend(self.updates.values());
+        values.extend(self.layout_values());
         let Some(p) = &mut self.panel else { return };
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
@@ -308,6 +312,9 @@ impl App {
             }
             // Whatever comes next finds the file as it is on the screen.
             self.save_edits(true);
+            if self.obey_layout(&order, &who) {
+                continue;
+            }
             let done = self.obey_order(&order, &who)?;
             if let Err(problem) = done {
                 menu::tell(self.control.0, &problem);
@@ -501,13 +508,15 @@ mod tests {
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
         let mut known =
-            [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..], &update::ORDERS[..]].concat();
+            [&ORDERS[..], &edits::ORDERS, &ask_facts::ORDERS, &update::ORDERS, &layout_page::ORDERS].concat();
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.
         let mut given = values(&facts::tests::facts(&[], None));
         given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
+        given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
+        given.insert("layout_name".into(), Val::Text(String::new()));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {

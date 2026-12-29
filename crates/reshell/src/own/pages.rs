@@ -2,6 +2,7 @@
 //! reached on a small screen as well.
 use super::facts::{Facts, tests::facts, values};
 use super::{MAIN, editor::Editor, own_skin};
+use crate::layouts::{Layout, Layouts};
 use crate::startup::State;
 use reshell_skin::*;
 use std::path::PathBuf;
@@ -30,6 +31,8 @@ impl Page {
         session.my.extend(values(f));
         session.my.extend(crate::update::Updates::default().values());
         session.my.insert("editing".into(), Val::Flag(false));
+        session.my.extend(layouts());
+        session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
         session.run(&skin, &[Action::Panel(Switch::On, MAIN)], &who, Instant::now());
@@ -68,7 +71,7 @@ impl Page {
             // These orders of the program do nothing but show another page.
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
-                    "home" | "settings" => self.go(order),
+                    "home" | "settings" | "layouts" => self.go(order),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
                     _ => {}
@@ -109,13 +112,26 @@ impl Page {
     }
 }
 
+/// Two with long names, one of them as it is now.
+fn layouts() -> Record {
+    let one = |i: usize| Layout {
+        name: format!("The longest name of them all, with {i}"),
+        skins: vec![PathBuf::from("a"); i],
+        theme: Some("a theme with a very long name/theme.toml".into()),
+        ..Layout::default()
+    };
+    let all = Layouts { all: vec![one(0), one(2)], before: Some(one(1)), now: Some(one(0).name) };
+    super::layout_page::values(&all, &one(2), &Default::default())
+}
+
 const GROUPS: [&str; 5] = ["head_look", "head_keys", "head_drag", "head_system", "head_program"];
 /// The three buttons of a window.
 const FRAME: [&str; 3] = ["down", "full", "close"];
 /// The left, without any skins.
-const SIDE: [&str; 3] = ["to_home", "add_skins", "to_settings"];
+const SIDE: [&str; 4] = ["to_home", "add_skins", "to_layouts", "to_settings"];
 /// The left and the top of the page of a skin.
-const HEAD: [&str; 7] = ["to_home", "add_skins", "to_settings", "page_up", "down", "full", "close"];
+const HEAD: [&str; 8] =
+    ["to_home", "add_skins", "to_layouts", "to_settings", "page_up", "down", "full", "close"];
 
 const LARGE: (f32, f32) = (2560.0, 1400.0);
 /// 1280 by 720 at 150%, without the taskbar.
@@ -252,7 +268,8 @@ fn folders_lead_to_skins_and_back() {
     let holder = super::shelves::holder(&all, &all[0].file).unwrap();
     let at = super::Browse { page: super::Page::Folder(holder.clone()), open: [holder].into() };
     let mut p = Page::new(&Facts { at: &at, ..full(&all) }, LARGE);
-    let side = ["to_home", "shelf", "skin", "switch", "skin", "switch", "add_skins", "to_settings"];
+    let side =
+        ["to_home", "shelf", "skin", "switch", "skin", "switch", "add_skins", "to_layouts", "to_settings"];
     let and = |more: &[&'static str]| side.into_iter().chain(more.iter().copied()).collect::<Vec<_>>();
     assert_eq!(p.stops(), and(&["folder_up", "down", "full", "close", "line", "switch", "line", "switch"]));
     p.click("folder_up");
@@ -268,7 +285,17 @@ fn folders_lead_to_skins_and_back() {
     // Closed, the folder keeps its skins to itself.
     let at = super::Browse::default();
     let p = Page::new(&Facts { at: &at, ..full(&all) }, LARGE);
-    let closed = ["to_home", "shelf", "add_skins", "to_settings", "down", "full", "close", "folder_card"];
+    let closed = [
+        "to_home",
+        "shelf",
+        "add_skins",
+        "to_layouts",
+        "to_settings",
+        "down",
+        "full",
+        "close",
+        "folder_card",
+    ];
     assert_eq!(p.stops(), closed);
 }
 
@@ -286,6 +313,15 @@ fn a_newer_version_has_its_buttons_for_the_keyboard() {
 }
 
 #[test]
+fn layouts_have_their_buttons() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("to_layouts");
+    let first = ["layout_field", "layout_save", "layout_use", "layout_over", "layout_delete"];
+    let all = SIDE.into_iter().chain(FRAME).chain(first).chain(["layout_delete", "layouts_back"]);
+    assert_eq!(p.stops(), all.collect::<Vec<_>>());
+}
+
+#[test]
 fn a_copy_has_no_button_for_starting_with_windows() {
     let mut p = Page::new(&Facts { startup: &State::NotOurs, ..full(&[]) }, LARGE);
     p.all_settings();
@@ -295,24 +331,24 @@ fn a_copy_has_no_button_for_starting_with_windows() {
 #[test]
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops()[..7], HEAD);
-    assert_eq!(p.stops()[7..], ["screen_switch", "look", "copy", "edit", "folder"]);
+    assert_eq!(p.stops()[..HEAD.len()], HEAD);
+    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "look", "copy", "edit", "folder"]);
     // There is nothing to remove yet.
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops()[10..14], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
+    assert_eq!(p.stops()[HEAD.len() + 3..][..4], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // One that wants nothing but to show what was copied has that one question.
     let p =
         Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
     let one = ["screen_switch", "look", "copy", "refuse_change", "allow_change", "edit", "folder"];
-    assert_eq!(p.stops()[7..], one);
+    assert_eq!(p.stops()[HEAD.len()..], one);
     let folders = ["Music".to_string()];
     let p =
         Page::new(&Facts { ever: true, opens: false, search: (&folders, None), ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops()[7..], one);
+    assert_eq!(p.stops()[HEAD.len()..], one);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);
-    assert_eq!(p.stops()[7..], ["edit", "folder", "screen_switch", "look", "copy"]);
+    assert_eq!(p.stops()[HEAD.len()..], ["edit", "folder", "screen_switch", "look", "copy"]);
 }
 
 #[test]
@@ -335,6 +371,8 @@ fn everything_can_be_reached_on_every_screen() {
             let inside = super::Browse { page: super::Page::Folder(holder), open: at.open.clone() };
             Page::new(&Facts { at: &inside, ..f.clone() }, area).all_in_reach();
             p.click("to_home");
+            p.all_in_reach();
+            p.click("to_layouts");
             p.all_in_reach();
             p.click("to_settings");
             p.all_in_reach();

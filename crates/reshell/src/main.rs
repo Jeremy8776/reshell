@@ -41,6 +41,7 @@ mod icons;
 mod kept;
 mod keys;
 mod language;
+mod layouts;
 mod line;
 mod load;
 mod menu;
