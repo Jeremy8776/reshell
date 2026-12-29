@@ -217,6 +217,16 @@ mod tests {
     use crate::fetch::server::{Server, ok, says};
     use std::sync::mpsc::channel;
 
+    #[test]
+    fn the_example_in_the_guide_is_read() {
+        let guide = include_str!("../../../docs/CONNECTIONS.md");
+        let one = guide.split("```json").nth(1).and_then(|t| t.split("```").next()).unwrap();
+        let book = parse(one.as_bytes()).unwrap();
+        assert_eq!((book.entries.len(), book.left, &book.why), (4, 0, &None));
+        let missing: Vec<_> = FIELDS.iter().filter(|f| !guide.contains(&format!("`{f}`"))).collect();
+        assert!(missing.is_empty(), "not in docs/CONNECTIONS.md: {missing:?}");
+    }
+
     const CALENDAR: &str = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Boat\r\nDTSTART:20270103\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
     #[test]

@@ -726,7 +726,8 @@ An action is one of these. A list of them is done one after the other.
 | `"volume 50"`, `"volume +5"`, `"flip muted"` and others | Changes something on the computer, see below. |
 
 The first time a skin wants to start a program or change something on the computer, Reshell asks you once for
-everything in `permissions`. Another list means another question. To change your answer, open Reshell's control panel: click its icon beside the clock.
+everything in `permissions`. Another list means another question. In `programs` stands the name of a program, such as `notepad`, or the full path of its
+file. A web address, an address such as `ms-settings:`, or a program on another computer is refused. To change your answer, open Reshell's control panel: click its icon beside the clock.
 
 ## The computer itself
 
@@ -1363,7 +1364,7 @@ on.click = "dismiss copied"
 
 ### Events, tasks and notes: `from = "items"`
 
-One list for everything that has a day or has to be done. Reshell keeps tasks and notes itself. The person can connect more in Reshell's
+One list for everything that has a day or has to be done. Reshell keeps tasks and notes itself. The person can [connect more](CONNECTIONS.md) in Reshell's
 control panel, under "Connections": a calendar of Google, Outlook or iCloud, or any file that a program writes. A skin sees them all in the
 same way, and all skins show the same ones: a task that was written in one stands in the others too.
 

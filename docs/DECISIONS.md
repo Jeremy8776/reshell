@@ -27,7 +27,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
   A similar part with a place of its own does not count: without `clock`, `start` still has its `lock`. What needs the part
   to mean anything, such as `each` of a list or a place beside it, is still a mistake.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
-- Limits: 32 panels and 400 parts for each skin, one font for all of it.
+- Limits: 32 panels and 400 parts for each skin, one font for all of it. The control panel comes inside Reshell and may have more parts.
 
 ## Several skins at once
 
@@ -110,7 +110,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`panel.toml`, `home.toml`, `page.toml`, `settings.toml` and one file for each of its groups, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  (`panel.toml`, `home.toml`, `page.toml`, `layouts.toml`, `connections.toml`, `settings.toml` and one file for each of its groups, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
 - **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
   and the control panel has one as well. A broken skin cannot take the control panel with it.
@@ -635,6 +635,25 @@ Jeremy chose it on 29/12/2026, after a look at [PixelPerch](https://github.com/R
   chooses a file ends typing in a field of the same panel, or the Space would go into the field.
 - The way to find a handler and to hand it the file is adapted from PixelPerch (MIT). Its licence lies beside the code and goes into the release.
 
+### Events, tasks and notes
+
+Jeremy asked for it on 29/12/2026: a calendar that can be connected to Google and others, and lists of tasks and notes that skins share. How to use it is in [Connect anything](CONNECTIONS.md).
+
+- **One general item, not one for each service.** An event, a task and a note have the same 13 fields, whatever they come from. So each skin works with each source, and
+  something new needs a file and no change in Reshell.
+- **A connection is a place and a name.** What it is, what is in it says: iCalendar or Reshell's JSON. Nobody has to choose a kind.
+- **The person connects, not the skin.** A skin names kinds, such as "event", and never a place. So one connection serves all skins, and none of them learns an address.
+- **An address of a calendar is a secret**, because whoever has it can read the calendar. It is sealed like a key in `answers.toml`, tied to its connection and its host. If somebody changes
+  the host in the file, Windows does not open it. No message, page or log has more than the host. A server that sends Reshell on to another host is not followed.
+- **What Reshell keeps belongs to the person**, in `items.toml`, and not to a skin. The file is read again before each change, so another program can write there too.
+- **Only a click or Enter changes something**, with a permission of its own, `keep`. A script and a timer cannot, and an entry that a script made up is not taken for a real one.
+  Removing needs no question, because the last one can be put back.
+- **What is connected is only read.** Changing it needs a sign-in, and that needs Reshell to be registered with each company. That is Jeremy's to decide.
+- **Read by our own code** (`crates/items`), without a new dependency and without Windows. The time zones come from the calendar file itself, so there is no table that gets old.
+- **A file made to do harm cannot hold anything up.** Size, entries, dates and the steps to work out what repeats are all limited, and what is cut off is said on the page.
+- Skins that show the same days share one list. It is worked out again only when something has changed, and at midnight.
+- Links in events are left out: an invitation can come from a stranger.
+
 ### Live pictures of windows
 
 - `DwmRegisterThumbnail`, documented, in `mirror.rs`. The design and what was tried is in `WINDOWS.md`.
@@ -818,6 +837,9 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **No proxy.** When Windows is told to use one, web sources on the internet have `failed`. Behind a proxy Reshell could not see where a name leads.
 - An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
 - What was filled in stays in `answers.toml` when a skin is deleted.
+- A calendar is not kept on the disk either, so after a start its events come a moment later than the tasks of Reshell.
+- A task that comes again and again in a connected calendar is there once. Rules for hours, numbered weeks and days of the year count for the first day only.
+- `"undo remove"` knows one item, and only until Reshell quits.
 
 - The picture of a file in a preview is made by Windows, in our process where a program has asked for that. Explorer does the same.
 - A click into a preview handler left the keyboard with the panel, with those of PowerToys for texts and of Acrobat for PDF (tried on 29/12/2026). Another handler could still take it. A click on the panel would bring it back.

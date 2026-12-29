@@ -47,6 +47,20 @@ first one off and on again. Or give one of them keys of its own: click "Keys of 
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
 first if you want to keep the example as it is.
 
+The left of the editor has six topics, such as colours and movement. Open one, then choose what to change. Quicker: click **Point at it**, then click the thing itself on the
+screen, also on another skin.
+
+**When a skin needs your permission,** a window of Reshell's own asks, for all skins that are on at once. "Allow all" is for those that stay on this computer. What goes online stands apart, with the
+address it goes to, and needs a yes of its own. You can change each answer on the page of the skin.
+
+**Keep how it all stands.** "Layouts" in the control panel saves under a name which skins are on, where they are, and the theme. Click a name to switch. The menu of Reshell's icon beside the clock has them
+too, and "back to how it was" undoes a switch.
+
+**Connect your calendars and lists.** "Connections" in the control panel takes the address of a calendar from Google, Outlook or iCloud, or a file. All skins that you allow show what is in it. Tasks and notes
+that you write in one skin are in the others too, and stay when Reshell restarts. How to get the address, and how any program can write such a file: [connect anything](docs/CONNECTIONS.md).
+
+**Another order.** Pull the icons beside the clock, and the pinned programs in the dock and in Start, to where you want them. With the keyboard: Alt, Shift and an arrow.
+
 **One set of colours for all skins:** click a theme beside "Colours" in the settings of the control panel. `Paper` is light, `Moss` is dark green.
 It lies over the skins that are on and leaves their files as they are, and "Those of each skin" takes it away again. To make your own, copy
 a folder in `themes`, change the colours in it and choose it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
@@ -59,12 +73,13 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `dock` | Move the mouse along the buttons. Rest it on one to see the window. Open and close a program |
 | `bubble` | Click the clock, and a panel bubbles out of the bar |
 | `toss` | Take the widget on the desktop and throw it |
-| `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
+| `notes` | Allow it once, then write a note on the desktop and press Enter. Click a note to drop it. "Put it back" brings the last one back |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `controls` | Click the sliders on the bar: sound, screens, network and power in one panel. A click on a title opens that page of Windows Settings |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V. Type `/` and a part of a name to find a file: Enter opens it, a right click shows it in Explorer. Each of the two asks you once |
 | `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
-| `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel |
+| `tasks` | Allow it once: what is on today and what there is to do. Write a task and press Enter, click one to tick it off |
+| `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel. Allow it once, and it has a dot below each day on which something is. Click a day to see what, and to write a task for it |
 | `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. After a click in it the arrow keys go from file to file, and Space shows what is in one. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
@@ -134,6 +149,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history and the web are built. Your own programs are a design so far.
+- [Connect anything](docs/CONNECTIONS.md): calendars, files, and how a program or an assistant writes one.
 - [In place of Explorer](docs/EXPLORER.md): a file window of our own, and how it opens where Explorer would.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
@@ -320,7 +336,7 @@ which programs were open on the other screens.
 
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
-- The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
+- What you connect is only read. Google Tasks, Microsoft To Do and changing a calendar need a sign-in, which is not built.
 - There are no previews. Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
 - A panel with `layer = "top"` can cover Windows' own window that says that a file is in use. The `files` skin is below all windows, so it does not.
 - What Explorer or another program moved out of the `files` skin with the mouse, only that program can bring back.

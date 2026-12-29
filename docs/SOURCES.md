@@ -1,6 +1,6 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, `clipboard` and `search`, which this design had left out.** Helpers are still a design. His three
+**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, `clipboard`, `search` and `items`, which this design had left out.** Helpers are still a design. His three
 decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
 
 What step 3 decided beyond this design is in the [decisions](DECISIONS.md#the-web), and so is [looking for files](DECISIONS.md#looking-for-files).
@@ -300,7 +300,8 @@ Signing should come before step 4 reaches other people: an unsigned program that
 
 ## Left out for now
 
-RSS and calendar files, sending data (POST), orders to a helper, and reading what is in a file.
+RSS, sending data (POST), orders to a helper, and reading what is in a file. Calendars, and files with events, tasks and notes, are in: the person
+[connects](CONNECTIONS.md) them, and a skin sees only what is in them.
 
 ## Decided by Jeremy on 27/12/2026
 
