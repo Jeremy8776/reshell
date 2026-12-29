@@ -2,6 +2,7 @@
 //! Everything that waits for a time shares one timer, and without anything to wait for there is none.
 use crate::app::App;
 use crate::apps;
+use crate::permit;
 use reshell_skin::{Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -122,6 +123,13 @@ impl App {
         if !self.desk.permits.start(what) {
             self.handover = None;
         }
+    }
+
+    /// A page that a window of Reshell itself has a button for. How much the skin on this desk has started just before
+    /// does not count here: the person has clicked, and would see nothing happen.
+    pub fn open_own(&mut self, page: &str) {
+        self.expect_window();
+        permit::launch(page.into());
     }
 
     /// Windows' own Start menu, also when the Windows key is ours. A hidden taskbar comes out with it.

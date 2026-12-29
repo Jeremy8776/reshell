@@ -29,11 +29,14 @@ impl Version {
         all.next().is_none().then_some(Version { numbers, finished: more.is_none() })
     }
 
-    /// Of a release for everybody.
+    /// Of a release for everybody. Only what would be written the same way again: the address of its page is made from
+    /// it, and the settings keep it.
+    pub fn of_release(text: &str) -> Option<Version> {
+        Version::parse(text).filter(|v| v.finished && v.to_string() == text)
+    }
+
     pub fn of_tag(tag: &str) -> Option<Version> {
-        // Only what would be written the same way again: the address of its page is made from it.
-        let version = Version::parse(tag.strip_prefix('v')?).filter(|v| v.finished)?;
-        (version.tag() == tag).then_some(version)
+        Version::of_release(tag.strip_prefix('v')?)
     }
 
     pub fn tag(&self) -> String {

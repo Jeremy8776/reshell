@@ -230,7 +230,7 @@ impl App {
                 self.end_offer();
             }
             "update_page" => {
-                newer.into_iter().for_each(|v| self.open(&place().page(v)));
+                newer.into_iter().for_each(|v| self.open_own(&place().page(v)));
                 self.updates.later = newer;
                 self.end_offer();
             }

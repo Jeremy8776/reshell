@@ -93,8 +93,9 @@ impl Settings {
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
             "skip_version" => {
-                let version = value.as_str().and_then(Version::parse);
-                self.skip_version = Some(version.ok_or("skip_version must be a version such as \"0.2.0\"")?);
+                let version = value.as_str().and_then(Version::of_release);
+                self.skip_version =
+                    Some(version.ok_or("skip_version must be the version of a release, such as \"0.2.0\"")?);
             }
             "theme" => {
                 let file = value.as_str().ok_or("theme must be the path of a file")?;
@@ -259,6 +260,9 @@ mod tests {
             ("look_for_updates = 'daily'", "true or false"),
             ("skip_version = 'new'", "0.2.0"),
             ("skip_version = 2", "0.2.0"),
+            // Neither would be the same after the next writing.
+            ("skip_version = '0.2.0-beta'", "0.2.0"),
+            ("skip_version = '0.2.0+5'", "0.2.0"),
             ("theme = true", "path"),
             ("hide = true", "hide"),
             ("x", ""),

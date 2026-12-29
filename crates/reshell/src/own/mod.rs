@@ -355,7 +355,7 @@ impl App {
                 return Ok(self.choose_theme(file));
             }
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
-            "light_page" => self.open(reshell_skin::COLORS),
+            "light_page" => self.open_own(reshell_skin::COLORS),
             "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),

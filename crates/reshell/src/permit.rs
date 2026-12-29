@@ -236,8 +236,8 @@ impl Permits {
     }
 }
 
-/// On a thread of its own, because finding a program can take long.
-fn launch(program: String) {
+/// On a thread of its own, because finding a program can take long. What a skin starts goes through `Permits::start`.
+pub fn launch(program: String) {
     let _ = std::thread::Builder::new().name("start".into()).spawn(move || unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         // Without arguments. Windows itself says when there is no such program.
