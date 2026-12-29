@@ -9,6 +9,8 @@
 use crate::effect::Effect;
 use crate::feed::Answer;
 use crate::go::{Steps, To, Whither, read_to, way_name};
+use crate::looks::{Awaited, Looks};
+use crate::places::panel_of;
 use crate::session::{Session, Who};
 use crate::skin::{Action, Skin, Switch};
 use crate::value::{Record, Val};
@@ -58,6 +60,7 @@ struct Tab {
     id: u64,
     at: Vec<String>,
     steps: Steps,
+    looks: Looks,
 }
 
 #[derive(Clone)]
@@ -71,7 +74,7 @@ pub(crate) struct Tabs {
 
 impl Default for Tabs {
     fn default() -> Tabs {
-        let first = Tab { id: 0, at: vec![], steps: Steps::default() };
+        let first = Tab { id: 0, at: vec![], steps: Steps::default(), looks: Looks::default() };
         Tabs { all: vec![first], shown: 0, last: 0, closed: vec![] }
     }
 }
@@ -136,18 +139,27 @@ impl Session {
     fn lay_down(&mut self, panel: &str, feed: &str) {
         let at = self.place(panel, feed).to_vec();
         let steps = self.room(panel).steps.remove(feed).unwrap_or_default();
+        let looks = self.looks(panel, feed);
         let tabs = self.tabs(panel, feed);
-        let i = tabs.shown;
-        (tabs.all[i].at, tabs.all[i].steps) = (at, steps);
+        let tab = &mut tabs.all[tabs.shown];
+        (tab.at, tab.steps, tab.looks) = (at, steps, looks);
     }
 
     /// The panel shows this one, whatever it showed before.
     fn pick_up(&mut self, panel: &str, feed: &str, i: usize) {
         let tabs = self.tabs(panel, feed);
         tabs.shown = i;
-        let (at, steps) = (tabs.all[i].at.clone(), std::mem::take(&mut tabs.all[i].steps));
+        let tab = &mut tabs.all[i];
+        let (at, steps, looks) =
+            (tab.at.clone(), std::mem::take(&mut tab.steps), std::mem::take(&mut tab.looks));
         self.room(panel).steps.insert(feed.into(), steps);
-        self.go(panel, feed, at);
+        self.go(panel, feed, at.clone());
+        if self.fed_of(panel).get(feed).is_some_and(|a| a.place == at) {
+            self.begin_at_top(panel, feed);
+            self.put_back(looks);
+        } else {
+            self.room(panel).awaited = Some(Awaited { feed: feed.into(), at, looks });
+        }
         self.tell_steps(panel, feed);
     }
 
@@ -158,7 +170,7 @@ impl Session {
         }
         let tabs = self.tabs(panel, feed);
         tabs.last += 1;
-        tabs.all.push(Tab { id: tabs.last, at, steps: Steps::default() });
+        tabs.all.push(Tab { id: tabs.last, at, steps: Steps::default(), looks: Looks::default() });
         let i = tabs.all.len() - 1;
         if behind {
             self.tell_tabs(panel, feed);
@@ -226,6 +238,23 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// The numbers of the tabs that this list shows, in their order.
+    pub fn tab_order(&self, key: &str, list: &str) -> Vec<String> {
+        let tabs = tabs_of(list).and_then(|feed| self.rooms.get(panel_of(key))?.tabs.get(feed));
+        tabs.map_or(vec![], |t| t.all.iter().map(|t| t.id.to_string()).collect())
+    }
+
+    /// The person has put them in another order. The one that is shown stays the same.
+    pub fn order_tabs(&mut self, key: &str, list: &str, all: &[String]) {
+        let (panel, Some(feed)) = (panel_of(key).to_string(), tabs_of(list)) else { return };
+        let tabs = self.tabs(&panel, feed);
+        let shown = tabs.all[tabs.shown].id;
+        let place = |t: &Tab| all.iter().position(|a| *a == t.id.to_string()).unwrap_or(usize::MAX);
+        tabs.all.sort_by_key(place);
+        tabs.shown = tabs.all.iter().position(|t| t.id == shown).unwrap_or(0);
+        self.tell_tabs(&panel, feed);
     }
 
     /// Where a tab leads, by its number for ever or by the place that it has now.

@@ -64,6 +64,8 @@ pub struct Session {
     /// What the panels were told about them last, by panel and source.
     pub(crate) told: BTreeMap<(String, String), crate::chosen::Told>,
     pub(crate) last_chosen: Option<String>,
+    /// What scrolls beside the files of a source: the key of the part, and the source. See `looks.rs`.
+    pub(crate) beside: std::collections::BTreeSet<(String, String)>,
     /// The one that the arrows go on from. See `walk.rs`.
     pub(crate) cursor: Option<String>,
     /// Files are carried over this, and would go there.

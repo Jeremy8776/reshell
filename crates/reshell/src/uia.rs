@@ -22,6 +22,8 @@ struct Item {
     key: String,
     name: String,
     role: Role,
+    /// An entry that can be chosen, and whether it is.
+    chosen: Option<bool>,
     at: Rect,
 }
 
@@ -35,6 +37,9 @@ struct Content {
     focus: Option<String>,
 }
 
+/// Files that are said to be chosen, of many at once. Nobody listens to more.
+const MOST_TOLD: usize = 20;
+
 type Shared = Rc<RefCell<Content>>;
 
 /// What a screen reader gets to know, from front to back in the order of the skin.
@@ -47,7 +52,13 @@ fn items(scene: &Scene, on_screen: &dyn Fn(Rect) -> Rect) -> Vec<Item> {
         let said = n.says.as_ref().filter(|s| !named || s.0 != Role::Text);
         if let Some((role, name)) = said {
             let at = on_screen(n.touch.offset(by.0, by.1));
-            out.push(Item { key: n.key.clone(), name: name.clone(), role: role.clone(), at });
+            out.push(Item {
+                key: n.key.clone(),
+                name: name.clone(),
+                role: role.clone(),
+                chosen: n.chosen,
+                at,
+            });
         }
         n.kids.iter().for_each(|k| walk(k, named || n.says.is_some(), by, on_screen, out));
     }
@@ -88,6 +99,13 @@ impl Tree {
             .filter(|i| c.items.iter().any(|o| o.key == i.key && o.role != i.role))
             .cloned()
             .collect();
+        let chosen: Vec<Item> = items
+            .iter()
+            .filter(|i| i.chosen == Some(true))
+            .filter(|i| !c.items.iter().any(|o| o.key == i.key && o.chosen == i.chosen))
+            .take(MOST_TOLD)
+            .cloned()
+            .collect();
         let focus = c.focus.take();
         *c = Content { name, bar, bounds, items, focus };
         drop(c);
@@ -98,6 +116,17 @@ impl Tree {
             let root: IRawElementProviderSimple = self.root().into();
             let kind = StructureChangeType_ChildrenInvalidated;
             let _ = unsafe { UiaRaiseStructureChangedEvent(&root, kind, std::ptr::null_mut(), 0) };
+        }
+        let alone = chosen.len() == 1
+            && self.content.borrow().items.iter().filter(|i| i.chosen == Some(true)).count() == 1;
+        for i in chosen {
+            let one: IRawElementProviderSimple = self.child(i.key).into();
+            let what = if alone {
+                UIA_SelectionItem_ElementSelectedEventId
+            } else {
+                UIA_SelectionItem_ElementAddedToSelectionEventId
+            };
+            let _ = unsafe { UiaRaiseAutomationEvent(&one, what) };
         }
         for i in changed {
             let (id, value): (_, VARIANT) = match i.role {
@@ -242,6 +271,7 @@ impl IRawElementProviderFragmentRoot_Impl for Root_Impl {
     IRawElementProviderSimple,
     IRawElementProviderFragment,
     IInvokeProvider,
+    ISelectionItemProvider,
     IRangeValueProvider,
     IValueProvider
 )]
@@ -271,7 +301,11 @@ impl IRawElementProviderSimple_Impl for Child_Impl {
         Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
     }
     fn GetPatternProvider(&self, id: UIA_PATTERN_ID) -> Result<IUnknown> {
-        match (id, self.item()?.1.role) {
+        let item = self.item()?.1;
+        match (id, item.role) {
+            (UIA_SelectionItemPatternId, _) if item.chosen.is_some() => {
+                Ok(self.to_interface::<ISelectionItemProvider>().into())
+            }
             (UIA_InvokePatternId, Role::Button) => Ok(self.to_interface::<IInvokeProvider>().into()),
             (UIA_RangeValuePatternId, Role::Slider(_)) => {
                 Ok(self.to_interface::<IRangeValueProvider>().into())
@@ -285,6 +319,7 @@ impl IRawElementProviderSimple_Impl for Child_Impl {
         Ok(match id {
             UIA_NamePropertyId => BSTR::from(n.name).into(),
             UIA_ControlTypePropertyId => match n.role {
+                _ if n.chosen.is_some() => UIA_ListItemControlTypeId,
                 Role::Text => UIA_TextControlTypeId,
                 Role::Button => UIA_ButtonControlTypeId,
                 Role::Slider(_) => UIA_SliderControlTypeId,
@@ -293,6 +328,7 @@ impl IRawElementProviderSimple_Impl for Child_Impl {
             .0
             .into(),
             UIA_IsEnabledPropertyId => true.into(),
+            UIA_SelectionItemIsSelectedPropertyId if n.chosen.is_some() => (n.chosen == Some(true)).into(),
             UIA_IsKeyboardFocusablePropertyId => (n.role != Role::Text).into(),
             UIA_HasKeyboardFocusPropertyId => {
                 (self.content.borrow().focus.as_ref() == Some(&self.key)).into()
@@ -348,6 +384,25 @@ impl IRawElementProviderFragment_Impl for Child_Impl {
 impl IInvokeProvider_Impl for Child_Impl {
     fn Invoke(&self) -> Result<()> {
         self.touch(Touch::Press)
+    }
+}
+
+/// What is chosen among the files. A screen reader can choose one, too, as a click with or without Ctrl does.
+impl ISelectionItemProvider_Impl for Child_Impl {
+    fn Select(&self) -> Result<()> {
+        self.touch(Touch::Choose(false))
+    }
+    fn AddToSelection(&self) -> Result<()> {
+        if self.item()?.1.chosen == Some(true) { Ok(()) } else { self.touch(Touch::Choose(true)) }
+    }
+    fn RemoveFromSelection(&self) -> Result<()> {
+        if self.item()?.1.chosen == Some(true) { self.touch(Touch::Choose(true)) } else { Ok(()) }
+    }
+    fn IsSelected(&self) -> Result<BOOL> {
+        Ok((self.item()?.1.chosen == Some(true)).into())
+    }
+    fn SelectionContainer(&self) -> Result<IRawElementProviderSimple> {
+        nothing()
     }
 }
 

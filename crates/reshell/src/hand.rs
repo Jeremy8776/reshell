@@ -508,6 +508,10 @@ impl App {
             Touch::Slide(v) => self.slide(key, v as f64),
             Touch::Write(text) => self.write(key, &text),
             Touch::Focus => self.type_in(key),
+            Touch::Choose(add) => {
+                self.desk.session.choose(self.desk.live.skin(), key, add, false);
+                self.desk.changed = true;
+            }
         }
     }
 }

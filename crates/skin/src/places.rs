@@ -13,6 +13,7 @@ use crate::entry::FileMark;
 use crate::feed::{Answer, Fed, Origin, source_of};
 use crate::folder_view::{LEAST_SOUGHT, letters};
 use crate::go::{AllSteps, keep, steps_name, way_name};
+use crate::looks::Awaited;
 use crate::session::{Session, Who};
 use crate::skin::{Kind, Skin, Source};
 use crate::tabs::{Tabs, tabs_name};
@@ -22,6 +23,8 @@ use std::rc::Rc;
 
 /// Folders inside each other. The crate `sources` has the same limit.
 pub(crate) const DEEPEST: usize = 40;
+/// Files that open together. Explorer has the same limit.
+const MOST_OPENED: usize = 15;
 
 /// A panel that has gone into a folder.
 #[derive(Clone, Default)]
@@ -34,6 +37,8 @@ pub(crate) struct Room {
     pub(crate) tabs: BTreeMap<String, Tabs>,
     /// What is unfolded, by the name of the source.
     pub(crate) trees: BTreeMap<String, Tree>,
+    /// A tab is shown again, and its folder is not there yet.
+    pub(crate) awaited: Option<Awaited>,
     /// What it shows: the answers for all, but its own for these sources.
     pub(crate) fed: Fed,
 }
@@ -89,20 +94,21 @@ impl Session {
                 new = true;
             }
         }
-        left.iter().for_each(|p| self.begin_at_top(p));
+        for panel in left {
+            self.begin_at_top(&panel, feed);
+            let its = |a: &mut Awaited| a.feed == feed && a.at == answer.place;
+            if let Some(a) = self.rooms.get_mut(&panel).and_then(|r| r.awaited.take_if(its)) {
+                self.put_back(a.looks);
+            }
+        }
         new
-    }
-
-    /// Another folder is shown from its beginning.
-    fn begin_at_top(&mut self, panel: &str) {
-        self.scrolls.retain(|k, _| !belongs(k, panel));
-        self.picks.retain(|k, _| !belongs(k, panel));
-        self.forget_chosen(panel);
     }
 
     pub(crate) fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
         let top = to.is_empty();
-        self.room(panel).at.insert(feed.into(), to);
+        let room = self.room(panel);
+        room.at.insert(feed.into(), to);
+        room.awaited.take_if(|a| a.feed == feed);
         // The top may be known, because others show it.
         let known = self.fed.get(feed).filter(|_| top).cloned();
         known.iter().for_each(|a| {
@@ -225,6 +231,11 @@ impl Session {
             return self.effects.push(Effect::OpenSender(id));
         }
         let (mut place, file, folder) = (f.place(place), f.file.clone(), f.folder);
+        // All that are chosen, as in Explorer: with more than that it is hardly meant, and only this one opens.
+        let others = self.files_at(skin, &who.key).map_or(0, |f| f.3.len());
+        if (1..MOST_OPENED).contains(&others) {
+            return self.point_at_file(skin, who, FileUse::Open);
+        }
         if !(enter && folder) {
             self.effects.push(Effect::Open { feed, place, file, more: vec![], how: FileUse::Open });
         } else if place.len() < DEEPEST {

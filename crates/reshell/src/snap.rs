@@ -73,8 +73,6 @@ impl App {
         if self.desk.own { OWN_LEAST } else { LEAST }
     }
 
-    // shortcut: the size from before is forgotten when Reshell ends, and then the half is its own size. Keep it with the places
-    // of `bars.rs` when somebody misses it.
     fn take_part(&mut self, view: usize, snap: Snap) {
         let v = &self.desk.views[view];
         let Some(body) = v.scene.as_ref().map(|s| &s.body) else { return };

@@ -289,7 +289,7 @@ One copy of a part for every entry.
 | `most` | Never more entries than this, 1 to 500. Default 200. |
 | `indent` | In a [tree](#a-tree-of-folders): how much further to the right each level stands. Default 14. |
 | `choose` | true lets you choose several files with Ctrl and Shift. `"click"` does the same, and a click alone chooses too: only a double click does what the skin says. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
-| `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned" or "programs.pinned" they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
+| `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned", "programs.pinned" or the tabs of a folder source they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
 | `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). |
@@ -348,7 +348,7 @@ something is typed.
 
 ### Putting entries in another order
 
-With `drag = true` a person can pull an entry of `tray`, "apps.pinned" or "programs.pinned" to another place in its list. The others
+With `drag = true` a person can pull an entry of `tray`, "apps.pinned", "programs.pinned" or [tabs](#tabs-and-more-windows) to another place in its list. The order of tabs is only kept while their window is there. The others
 make way, and the new order stays, also after a restart. It is one order for all skins.
 
 - `when.dragged` of the entry is how it looks in the hand, such as `when.dragged = { scale = 1.1 }`.
@@ -1357,6 +1357,8 @@ on.middle_click = "tab files behind item"
 ```
 
 - `data.files.tabs` is the list of the tabs in this panel. An entry has `item.name`, and `item.shown` for the one that is shown. Any folder source has it.
+- With `drag = true` the person can put the tabs in another order. With `drop = true` files go into the folder of the tab that they are dropped on, which needs `change` like any other list.
+- A tab keeps how far its files were scrolled and which of them were chosen.
 - Each tab has its own folder and its own way back and forward. What is chosen, and values in `my`, belong to the panel. At most 50 tabs.
 
 | Action | What it does |
@@ -1420,7 +1422,7 @@ on.click = ["close menu", "reveal item"]
 With `choose = true` in the list, a click with Ctrl chooses a file or takes it out again, and a click with Shift chooses all from the last one to this one.
 Neither opens anything. Show what is chosen with `when.chosen` in the part that the list repeats.
 
-- `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` opens only the one that was clicked.
+- `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` and `"enter item"` open all of them, up to 15 files. With more than that only the one that was clicked opens.
 - A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
 - `choose = "click"` is the way of Explorer: a click alone chooses that file and lets go of the others, and only a double click does what the skin says under `on.click`.
   That goes for everything inside the entry, so a button in there waits for the double click, too. Enter and screen readers open at once.

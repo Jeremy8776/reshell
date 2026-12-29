@@ -177,6 +177,11 @@ impl App {
             }
             return;
         }
+        let of_files = !matches!(what, FileChange::Paste | FileChange::NewFolder | FileChange::NewFile(_));
+        if root == COMPUTER && inside.is_empty() && of_files {
+            let what = "A whole disk cannot be renamed, moved or put into the Recycle Bin here. Choose something on it.";
+            return menu::tell(self.control.0, what);
+        }
         if folder == NETWORK && !self.desk.live.skin().change.contains(&folder) {
             return menu::tell(self.control.0, "This skin does not change files on other computers.");
         }

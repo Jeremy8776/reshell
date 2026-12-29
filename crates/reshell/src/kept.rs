@@ -21,6 +21,16 @@ pub enum At {
     Window(Rect),
     /// It fills its screen, and this is where it goes back to.
     Full(Rect),
+    /// It takes a part of its screen, and this second one is where it goes back to.
+    Part(Rect, Rect),
+}
+
+/// Four numbers in a row, as a place and a size.
+fn four(text: &str) -> Option<Rect> {
+    let all: Vec<f32> =
+        text.split(' ').map(|n| n.parse().ok().filter(|n: &f32| n.is_finite())).collect::<Option<_>>()?;
+    let [x, y, w, h] = all[..] else { return None };
+    Some(rect(x, y, w.max(1.0), h.max(1.0)))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +89,10 @@ impl Places {
                         _ => {
                             let r = rect(x, y, number("w")?.max(1.0), number("h")?.max(1.0));
                             match text("full") {
-                                None => At::Window(r),
+                                None => match text("was") {
+                                    None => At::Window(r),
+                                    Some(was) => At::Part(r, four(was)?),
+                                },
                                 Some("yes") => At::Full(r),
                                 Some(_) => return None,
                             }
@@ -114,8 +127,14 @@ impl Places {
                     format!("edge = \"{edge}\"\nalong = \"{along}\"\n")
                 }
                 At::Free(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\n"),
-                At::Window(Rect { x, y, w, h }) | At::Full(Rect { x, y, w, h }) => {
-                    let full = if matches!(k.at, At::Full(_)) { "full = \"yes\"\n" } else { "" };
+                At::Window(Rect { x, y, w, h })
+                | At::Full(Rect { x, y, w, h })
+                | At::Part(Rect { x, y, w, h }, _) => {
+                    let full = match k.at {
+                        At::Full(_) => "full = \"yes\"\n".into(),
+                        At::Part(_, b) => format!("was = \"{} {} {} {}\"\n", b.x, b.y, b.w, b.h),
+                        _ => String::new(),
+                    };
                     format!("x = \"{x}\"\ny = \"{y}\"\nw = \"{w}\"\nh = \"{h}\"\n{full}")
                 }
             };
@@ -187,6 +206,7 @@ mod tests {
         p.keep(a, "bar", 7, At::Edge(Edge::Left, 1.0));
         p.keep(b, "files", 7, At::Window(rect(10.0, 20.5, 900.0, 600.0)));
         p.keep(b, "wide", 7, At::Full(rect(1.0, 2.0, 900.0, 600.0)));
+        p.keep(b, "half", 7, At::Part(rect(0.0, 0.0, 960.0, 1040.0), rect(-1.5, 2.0, 900.0, 600.0)));
         p.write(&folder).unwrap();
         assert_eq!(Places::read(&folder), p);
         std::fs::remove_dir_all(folder).unwrap();
@@ -194,9 +214,9 @@ mod tests {
         let its: Vec<_> = p.of(Path::new("E:/it's/skin.toml")).map(|k| (k.0, k.1.at)).collect();
         assert_eq!(its, [(2, At::Edge(Edge::Left, 1.0))]);
         p.copy(a, Path::new("c"));
-        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 6));
+        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 7));
         assert!(p.forget(a, None) && !p.forget(a, None) && !p.forget(b, Some("other")));
-        assert_eq!(p.0.len(), 4);
+        assert_eq!(p.0.len(), 5);
     }
 
     #[test]
@@ -209,6 +229,7 @@ mod tests {
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nedge='up'\nalong='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='no'\nx='1'\ny='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nw='9'",
+            "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nw='9'\nh='9'\nwas='1 2 3'",
         ] {
             assert_eq!(Places::parse(text), (Places::default(), false), "{text}");
         }

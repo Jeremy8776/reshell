@@ -50,6 +50,8 @@ pub enum Touch {
     Slide(f32),
     Write(String),
     Focus,
+    /// `true`: with what is chosen already, or no longer.
+    Choose(bool),
 }
 
 /// What is down together with a key.

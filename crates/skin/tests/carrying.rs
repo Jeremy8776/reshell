@@ -103,6 +103,25 @@ fn a_file_goes_with_all_that_are_chosen() {
 }
 
 #[test]
+fn all_that_are_chosen_open_together() {
+    let mut d = desk();
+    d.session.choose(&d.skin, &key("a.txt"), true, false);
+    d.session.choose(&d.skin, &key("b.txt"), true, false);
+    d.trigger(&key("a.txt"), Trigger::Click, Instant::now());
+    let opened = |e: Vec<Effect>| match &e[..] {
+        [Effect::Open { file, more, how: FileUse::Open, .. }] => (file.clone(), more.len()),
+        e => panic!("{e:?}"),
+    };
+    assert_eq!(opened(d.session.effects()), ("a.txt".into(), 1));
+    // More than fifteen are hardly meant.
+    let many: Vec<String> = (0..16).map(|i| format!("{i}.txt")).collect();
+    d.session.hear("desk", &answer(&[], &many.iter().map(String::as_str).collect::<Vec<_>>()));
+    many.iter().for_each(|n| _ = d.session.choose(&d.skin, &key(n), true, false));
+    d.trigger(&key("3.txt"), Trigger::Click, Instant::now());
+    assert_eq!(opened(d.session.effects()), ("3.txt".into(), 0));
+}
+
+#[test]
 fn files_go_into_what_is_shown_there() {
     let mut d = desk();
     let to = |d: &Desk, key: &str| d.session.landing(&d.skin, key).map(|l| (l.place, l.folder, l.key));

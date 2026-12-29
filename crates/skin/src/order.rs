@@ -1,6 +1,6 @@
-//! Entries that the person puts in another order with the mouse, in a list with `drag = true`: icons beside the clock and
-//! pinned programs. Here it only becomes clear which entry is in the hand, where it is painted, and whose place it takes.
-//! The program keeps the order, because it is the same one for all skins.
+//! Entries that the person puts in another order with the mouse, in a list with `drag = true`: icons beside the clock,
+//! pinned programs and tabs. Here it only becomes clear which entry is in the hand, where it is painted, and whose place it takes.
+//! The program keeps the order, because it is the same one for all skins. That of tabs belongs to their window.
 //!
 //! Invariants:
 //! - The one in the hand is painted under the mouse. Its place in the list, which the others make way for, is where it goes.
@@ -8,6 +8,7 @@
 use crate::carry::around;
 use crate::scene::{joined, within};
 use crate::skin::{Kind, Skin, Source, Which};
+use crate::tabs::tabs_of;
 use crate::{Node, Rect, Scene, Session};
 
 /// An entry in the hand of the person.
@@ -22,7 +23,15 @@ pub struct InHand {
 
 /// Whether the order of this list is the person's own.
 pub(crate) fn has_order(of: &Source) -> bool {
-    matches!(of, Source::Tray | Source::Apps { pinned: true, .. } | Source::Programs(Which::Pinned))
+    match of {
+        Source::Data(n) => tabs_of(n).is_some(),
+        _ => matches!(of, Source::Tray | Source::Apps { pinned: true, .. } | Source::Programs(Which::Pinned)),
+    }
+}
+
+/// The number that an entry of such a list has: that of a window, a program or a tab.
+pub fn number_of(n: &Node) -> Option<u64> {
+    n.app.or_else(|| n.key.rsplit('/').next()?.split_once(':')?.1.parse().ok())
 }
 
 /// The entry around the part with this key and what its list is of, when the person can put it somewhere else.
@@ -50,7 +59,9 @@ fn groups(s: &Scene, key: &str, group: &dyn Fn(u64) -> u64) -> Vec<Group> {
     let mut out: Vec<Group> = vec![];
     let holder = key.rsplit_once('/').and_then(|(h, _)| s.body.find(h));
     let its = |n: &&Node| n.key.starts_with(list_of(key));
-    for (app, at) in holder.iter().flat_map(|h| &h.kids).filter(its).filter_map(|n| Some((n.app?, n.touch))) {
+    for (app, at) in
+        holder.iter().flat_map(|h| &h.kids).filter(its).filter_map(|n| Some((number_of(n)?, n.touch)))
+    {
         let id = group(app);
         match out.iter_mut().find(|g| g.id == id) {
             Some(g) => g.at = joined(g.at, at),
@@ -63,7 +74,7 @@ fn groups(s: &Scene, key: &str, group: &dyn Fn(u64) -> u64) -> Vec<Group> {
 impl Scene {
     /// Whose place the entry with this key takes with the hand here. Entries that `group` gives the same number stay together.
     pub fn gives_way(&self, key: &str, hand: (f32, f32), group: &dyn Fn(u64) -> u64) -> Option<u64> {
-        let mine = group(self.body.find(key)?.app?);
+        let mine = group(number_of(self.body.find(key)?)?);
         let all = groups(self, key, group);
         let me = all.iter().find(|g| g.id == mine)?.at;
         let it = all.iter().find(|g| g.id != mine && g.at.contains(hand.0, hand.1))?;
@@ -81,7 +92,7 @@ impl Scene {
 
     /// The one before or after the entry with this key.
     pub fn next_to(&self, key: &str, back: bool, group: &dyn Fn(u64) -> u64) -> Option<u64> {
-        let mine = group(self.body.find(key)?.app?);
+        let mine = group(number_of(self.body.find(key)?)?);
         let all = groups(self, key, group);
         let i = all.iter().position(|g| g.id == mine)?;
         let to = if back { i.checked_sub(1)? } else { i + 1 };

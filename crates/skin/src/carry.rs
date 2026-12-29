@@ -11,6 +11,7 @@ use crate::places::panel_of;
 use crate::reader::Reader;
 use crate::session::part_of;
 use crate::skin::{Kind, Skin, Source};
+use crate::tabs::tabs_of;
 use crate::{FileMark, Session, within};
 
 /// Files in the hand of the person: where they come from, and which.
@@ -79,9 +80,16 @@ impl Session {
         let Kind::List { of: Source::Data(feed), drop: true, .. } = a.kind else { return None };
         // What is shown may be from before, or nobody has allowed it yet.
         let shown = self.fed_of(panel_of(key)).get(feed).filter(|f| f.known && f.failed.is_none())?;
-        let (tree, feed) = (tree_of(feed).is_some(), source_of(feed));
+        let (tree, tab, feed) = (tree_of(feed).is_some(), tabs_of(feed), source_of(feed));
         if !skin.changes(feed) {
             return None;
+        }
+        if let Some(feed) = tab {
+            // Into the folder of that tab, which need not be the one that is shown. Beside the tabs there is none.
+            let (entry, (_, i)) = (a.entry?, self.entry_at(skin, key)?);
+            let id = shown.list.get(i)?.get("id")?.number();
+            let place = self.place_of_tab(panel_of(key), feed, id.map(|n| n as u64), i)?;
+            return Some(Landing { feed: feed.into(), place, key: entry.into(), folder: true });
         }
         let mut to =
             Landing { feed: feed.into(), place: shown.place.clone(), key: a.list.into(), folder: false };
@@ -107,7 +115,7 @@ impl Session {
 pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, kind: &Kind) {
     let Kind::List { of, drag, drop, .. } = kind else { return };
     let from = match of {
-        Source::Data(n) => match skin.feed(tree_of(n).unwrap_or(n)) {
+        Source::Data(n) => match skin.feed(tree_of(n).or(tabs_of(n)).unwrap_or(n)) {
             Some(f) => Some(&f.from),
             // That is said elsewhere.
             None => return,
@@ -126,7 +134,7 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, kind: &Kind) {
             _ if word == "drag" && has_order(of) => {}
             _ if word == "drag" => rd.report(
                 at,
-                "drag only works in a list of a source with from = \"folder\", and of \"tray\", \"apps.pinned\" or \"programs.pinned\"",
+                "drag only works in a list of a source with from = \"folder\", and of \"tray\", \"apps.pinned\", \"programs.pinned\" or tabs",
             ),
             _ => rd.report(at, format!("{word} only works in a list of a source with from = \"folder\"")),
         }

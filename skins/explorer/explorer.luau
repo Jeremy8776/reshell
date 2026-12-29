@@ -1,8 +1,14 @@
 -- The order of the files and the address bar. Names of files come in here, and the path of the folder that is shown.
 
 -- Another folder is shown: the address bar follows, and what was looked for belongs to the one before.
+local arrived_before = false
+
 function arrived()
-	my.path = data.files.path or ""
+	-- The first folder can come late, when somebody has begun to type already.
+	if arrived_before or my.path == "" then
+		my.path = data.files.path or ""
+	end
+	arrived_before = true
 	my.find = ""
 	my.filter = ""
 end

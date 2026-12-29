@@ -159,6 +159,8 @@ content = ["tabs", "new_tab", "strip_room", "minimise", "maximise", "shut"]
 type = "list"
 of = "data.files.tabs"
 each = "tab"
+drag = true                                 # another order, as long as the window is there
+drop = true                                 # files go into the folder of that tab
 direction = "row"
 gap = 4
 align = "left"
@@ -184,6 +186,7 @@ when.new = { opacity = 0, scale = 0.9 }
 when.gone = { opacity = 0, scale = 0.9 }
 when.hover = { background = "raised", opacity = 1 }
 when."item.shown" = { background = "lit", opacity = 1 }
+when.receiving = { background = "lit", border = "ink", opacity = 1 }
 when.focus = { border = "ink" }
 
 [part.tab_name]
@@ -1409,6 +1412,8 @@ when."data.files.deep and not data.files.whole" = { text = "{data.files.count} f
 when."data.files.busy" = { text = "{data.files.count} found, still looking" }
 when."data.files.chosen > 0" = { text = "{data.files.count} entries, {data.files.chosen} chosen, {data.files.chosen_size:size}" }
 when."data.files.chosen > 0 and not data.files.chosen_size" = { text = "{data.files.count} entries, {data.files.chosen} chosen" }
+when."data.files.chosen > 0 and data.files.count == 1" = { text = "1 entry, chosen, {data.files.chosen_size:size}" }
+when."data.files.chosen > 0 and data.files.count == 1 and not data.files.chosen_size" = { text = "1 entry, chosen" }
 when."data.files.going" = { text = "Looking for that folder" }                 # another computer can take long
 
 [part.take]                                 # folders that you open anywhere open in here. Reshell asks first, and says what does not
@@ -2065,7 +2070,8 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "open item"]
-when."item.chosen > 1" = { text = "Open this one" }
+when."item.chosen > 1" = { text = "Open all of these" }
+when."item.chosen > 15" = { text = "Open this one" }
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 

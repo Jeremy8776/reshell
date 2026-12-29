@@ -70,6 +70,7 @@ pub(crate) struct Told {
 impl Session {
     /// Work out what is chosen in the panels that are open.
     pub fn tell_chosen(&mut self, skin: &Skin) {
+        self.tell_beside(skin);
         for (p, panel) in skin.panels.iter().enumerate() {
             if !self.is_open(skin, p) {
                 continue;

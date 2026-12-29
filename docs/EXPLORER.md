@@ -159,7 +159,7 @@ Tabs and windows, in the same way:
 - A new tab, one behind, going from one to the next, closing by its cross, the middle button, the menu and Ctrl+W, and Ctrl+Shift+T. The last one closes the window.
 - Another window at the same folder, there after about half a second, with its own view and its own way back. Closing either one leaves the other.
 
-Not built of that: putting tabs in another order by dragging, and dropping a file on a tab.
+Built since then, with tests, and not tried in the window yet: tabs in another order by dragging, dropping a file on a tab, a tab that keeps its place and its choice, Enter for several files, and the size from before a snap after a restart.
 
 Finding, in the same way:
 

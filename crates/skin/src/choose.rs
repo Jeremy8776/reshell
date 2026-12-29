@@ -76,6 +76,15 @@ impl Session {
         true
     }
 
+    /// Whether this is an entry that can be chosen, and is.
+    pub(crate) fn chosen_entry(&self, skin: &Skin, key: &str) -> Option<bool> {
+        let last = &key[key.rfind('/')? + 1..];
+        last.contains(':')
+            .then(|| spot(skin, key))?
+            .filter(|s| s.entry == key)
+            .map(|_| self.chosen.contains(key))
+    }
+
     /// The entry that this part belongs to, if it takes a double click to use it.
     pub fn takes_two<'a>(&self, skin: &'a Skin, key: &'a str) -> Option<&'a str> {
         spot(skin, key).filter(|s| s.click).map(|s| s.entry)

@@ -13,7 +13,7 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
-/// Opens a file as Explorer would, with all of Windows' own questions and warnings, or shows it there, or copies it. `find` gives its path, on the same
+/// Opens files as Explorer would, with all of Windows' own questions and warnings, or shows them there, or copies them. `find` gives its path, on the same
 /// thread, because the folder may be on a disk that sleeps. `at`: where on the desktop the person has clicked.
 pub fn use_file(
     how: FileUse,
@@ -28,7 +28,7 @@ pub fn use_file(
         let all =
             paths.iter().map(|p| ILCreateFromPathW(&HSTRING::from(p.as_path()))).filter(|i| !i.is_null());
         let all: Vec<*mut ITEMIDLIST> = all.collect();
-        let (Some(first), Some(path)) = (all.first(), paths.first()) else { return };
+        let Some(path) = paths.first().filter(|_| !all.is_empty()) else { return };
         match how {
             FileUse::Copy => _ = copy(&all),
             FileUse::Show => {
@@ -39,19 +39,19 @@ pub fn use_file(
             FileUse::Path => post(Event::Copied(as_text(&paths))),
             FileUse::Properties => _ = helper::start(Job::Properties, &paths, at),
             FileUse::Menu => _ = helper::start(Job::Menu, &paths, at),
-            FileUse::Open => {
+            FileUse::Open => paths.iter().zip(&all).for_each(|(path, id)| {
                 let folder = HSTRING::from(path.parent().unwrap_or(path));
                 let mut i = SHELLEXECUTEINFOW {
                     cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
                     // This thread ends right after.
                     fMask: SEE_MASK_IDLIST | SEE_MASK_NOASYNC,
-                    lpIDList: *first as _,
+                    lpIDList: *id as _,
                     lpDirectory: PCWSTR(folder.as_ptr()),
                     nShow: SW_SHOWNORMAL.0,
                     ..Default::default()
                 };
                 let _ = ShellExecuteExW(&mut i);
-            }
+            }),
         }
         all.iter().for_each(|i| ILFree(Some(*i)));
     });

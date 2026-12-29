@@ -8,6 +8,7 @@ use std::time::Instant;
 const SKIN: &str = r##"
 [permissions]
 folders = ["Computer"]
+change = ["Computer"]
 [my]
 path = "D:"
 [data.files]
@@ -24,6 +25,8 @@ content = ["shut_it", "tear"]
 type = "list"
 of = "data.files.tabs"
 each = "tab"
+drag = true
+drop = true
 [part.tab]
 text = "{item.name}"
 on.click = "tab files show item"
@@ -40,6 +43,7 @@ on.click = ["another a files item", "tab files close item"]
 type = "list"
 of = "data.files"
 each = "file"
+choose = true
 [part.file]
 text = "{item.name}"
 on.click = "enter item"
@@ -158,6 +162,78 @@ fn each_tab_goes_its_own_way() {
     w.click("second");
     w.click("back");
     assert_eq!(w.tabs(), "x Computer* y ");
+}
+
+#[test]
+fn a_tab_keeps_what_was_chosen_and_how_far_it_was_scrolled() {
+    let mut w = Window::new();
+    let far = |w: &Window| w.0.session.scrolls.get("a@7/files").copied();
+    let chosen = |w: &Window| w.0.session.is_chosen("a@7/files/file:y");
+    w.0.session.choose(&w.0.skin, "a@7/files/file:y", true, false);
+    w.0.session.scrolls.insert("a@7/files".into(), 40.0);
+    w.click("plus");
+    // The same folder, but from its beginning.
+    assert_eq!((far(&w), chosen(&w)), (None, false));
+    w.click("files/file:x");
+    w.0.session.scrolls.insert("a@7/files".into(), 7.0);
+    w.click("tabs/tab:0");
+    assert_eq!((far(&w), chosen(&w)), (Some(40.0), true));
+    // Its folder has to be asked for first.
+    assert!(w.0.trigger("a@7/last", Trigger::Click, Instant::now()));
+    w.0.session.hear("files", &answer(&["x".into()]));
+    assert_eq!((far(&w), chosen(&w)), (Some(7.0), false));
+    // Whoever goes on before it is there begins at the top.
+    w.click("tabs/tab:0");
+    assert!(w.0.trigger("a@7/last", Trigger::Click, Instant::now()));
+    w.click("back");
+    w.click("files/file:x");
+    assert_eq!(far(&w), None);
+}
+
+#[test]
+fn what_scrolls_beside_the_files_stays_where_it_is() {
+    let mut w = Window::new();
+    for part in ["files", "tabs"] {
+        w.0.session.scrolls.insert(format!("a@7/{part}"), 40.0);
+    }
+    w.0.session.tell_chosen(&w.0.skin);
+    w.click("files/file:x");
+    // The tabs show the same source, and a text shows none.
+    assert_eq!(w.0.session.scrolls.len(), 0);
+    w.0.session.scrolls.insert("a@7/back".into(), 40.0);
+    w.0.session.tell_chosen(&w.0.skin);
+    w.click("files/file:y");
+    assert_eq!(w.0.session.scrolls.len(), 1);
+}
+
+#[test]
+fn the_person_puts_tabs_in_another_order() {
+    let mut w = Window::new();
+    w.click("files/file:x");
+    w.click("plus");
+    w.click("plus");
+    w.click("files/file:y");
+    assert_eq!(w.tabs(), "x Computer y* y");
+    let (key, list) = ("a@7/tabs/tab:2", "files/tabs");
+    let (entry, of) = can_move(&w.0.skin, key).unwrap();
+    assert_eq!((entry, of), (key, &Source::Data(list.into())));
+    assert_eq!(w.0.session.tab_order(key, list), ["0", "1", "2"]);
+    w.0.session.order_tabs(key, list, &["2", "0", "1"].map(String::from));
+    assert_eq!(w.tabs(), "y* x Computer y");
+    w.click("next");
+    assert_eq!(w.tabs(), "y x* Computer x");
+}
+
+#[test]
+fn files_go_into_the_folder_of_a_tab() {
+    let mut w = Window::new();
+    w.click("files/file:x");
+    w.click("plus");
+    let to =
+        |w: &Window, key: &str| w.0.session.landing(&w.0.skin, key).map(|l| (l.place.join("/"), l.folder));
+    assert_eq!(to(&w, "a@7/tabs/tab:0"), Some(("x".into(), true)));
+    assert_eq!(to(&w, "a@7/tabs/tab:1"), Some((String::new(), true)));
+    assert_eq!(to(&w, "a@7/tabs"), None);
 }
 
 #[test]

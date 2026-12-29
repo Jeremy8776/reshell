@@ -1,5 +1,6 @@
-//! The person puts icons beside the clock and pinned programs in another order: with the mouse, or with Alt, Shift and an
-//! arrow, as in Windows. Each kind has one order for all skins, kept beside the settings.
+//! The person puts icons beside the clock, pinned programs and tabs in another order: with the mouse, or with Alt, Shift and an
+//! arrow, as in Windows. Each kind has one order for all skins, kept beside the settings. Tabs have one in each window, for as
+//! long as it is there.
 //!
 //! Invariants:
 //! - Every panel follows at once, but it is only written down when the hand lets go. Taken away by Windows, it all goes back.
@@ -7,7 +8,7 @@
 use crate::app::App;
 use crate::hand::{Hold, STEADY};
 use crate::menu;
-use reshell_skin::{InHand, Source, can_move, within};
+use reshell_skin::{InHand, Source, can_move, number_of, within};
 
 /// An entry that may be on its way to another place.
 pub struct Mover {
@@ -43,7 +44,7 @@ impl App {
     /// The number that the part with this key is about.
     fn about(&self, key: &str) -> Option<u64> {
         let v = self.desk.views.iter().find(|v| within(key, &v.key))?;
-        v.scene.as_ref()?.body.find(key)?.app
+        number_of(v.scene.as_ref()?.body.find(key)?)
     }
 
     /// The mouse goes down on the part with this key. Whether that is an entry that can be moved.
@@ -78,7 +79,7 @@ impl App {
             let grip = (from.0 - at.cx(), from.1 - at.cy());
             self.desk.session.in_hand = Some(InHand { key: key.clone(), grip, hand });
             self.desk.session.pressed = None;
-            let was = self.order_of(&of);
+            let was = self.order_of(&of, &key);
             if let Hold::Entry(m) = &mut self.desk.hold {
                 m.was = Some(was);
             }
@@ -90,7 +91,7 @@ impl App {
                 h.hand = hand;
             }
             if let (Some(id), Some(to)) = (self.about(&key), to) {
-                self.put_at(&of, id, to);
+                self.put_at(&of, &key, id, to);
             }
         }
         self.desk.changed = true;
@@ -101,8 +102,8 @@ impl App {
         self.desk.session.in_hand = None;
         let Some(was) = m.was else { return false };
         if !up {
-            self.set_order(&m.of, was);
-        } else if was != self.order_of(&m.of) {
+            self.set_order(&m.of, &m.key, was);
+        } else if was != self.order_of(&m.of, &m.key) {
             self.keep_order(&m.of);
         }
         true
@@ -113,10 +114,10 @@ impl App {
         let Some(v) = self.desk.views.iter().find(|v| v.is_input(window)) else { return };
         let Some(at) = self.desk.session.at.as_ref().filter(|k| within(k, &v.key)) else { return };
         let Some((key, of)) = can_move(self.desk.live.skin(), at) else { return };
-        let (of, id) = (of.clone(), self.about(key));
-        let to = v.scene.as_ref().and_then(|s| s.next_to(key, back, &|id| self.group(&of, id)));
+        let (key, of, id) = (key.to_string(), of.clone(), self.about(key));
+        let to = v.scene.as_ref().and_then(|s| s.next_to(&key, back, &|id| self.group(&of, id)));
         if let (Some(id), Some(to)) = (id.filter(|id| self.has_place(&of, *id)), to)
-            && self.put_at(&of, id, to)
+            && self.put_at(&of, &key, id, to)
         {
             self.keep_order(&of);
             self.desk.changed = true;
@@ -127,32 +128,38 @@ impl App {
     fn name_in_order(&self, of: &Source, id: u64) -> Option<String> {
         match of {
             Source::Tray => self.tray_icons.names.get(&id).cloned(),
+            Source::Data(_) => Some(id.to_string()),
             _ => self.program(self.group(of, id)).map(|p| p.id),
         }
     }
 
-    fn put_at(&mut self, of: &Source, id: u64, to: u64) -> bool {
+    fn put_at(&mut self, of: &Source, key: &str, id: u64, to: u64) -> bool {
         let (Some(from), Some(to)) = (self.name_in_order(of, id), self.name_in_order(of, to)) else {
             return false;
         };
-        let mut all = self.order_of(of);
+        let mut all = self.order_of(of, key);
         let new = shift(&mut all, &from, &to);
         if new {
-            self.set_order(of, all);
+            self.set_order(of, key, all);
         }
         new
     }
 
-    fn order_of(&self, of: &Source) -> Vec<String> {
+    fn order_of(&self, of: &Source, key: &str) -> Vec<String> {
         match of {
             Source::Tray => self.tray_icons.whole_order(),
+            Source::Data(list) => self.desk.session.tab_order(key, list),
             Source::Apps { .. } => self.bar.ids.clone(),
             _ => self.programs.pinned.clone(),
         }
     }
 
-    fn set_order(&mut self, of: &Source, all: Vec<String>) {
+    fn set_order(&mut self, of: &Source, key: &str, all: Vec<String>) {
         match of {
+            Source::Data(list) => {
+                self.desk.session.order_tabs(key, list, &all);
+                self.desk.changed = true;
+            }
             Source::Tray => {
                 self.tray_icons.put_in_order(all);
                 self.look_again(|n| n.tray);
@@ -172,6 +179,7 @@ impl App {
     fn keep_order(&mut self, of: &Source) {
         let done = match of {
             Source::Tray => self.tray_icons.keep(),
+            Source::Data(_) => Ok(()),
             Source::Apps { .. } => self.bar.keep(),
             _ => self.programs.keep_pinned(),
         };

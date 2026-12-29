@@ -125,6 +125,7 @@ impl Nodes<'_, '_> {
             rows: k.rows.clone().map(|r| Rows { first: r.first.offset(on_screen.x, on_screen.y), ..r }),
             touch: self.touch(k, on_screen, look),
             says: self.says(k),
+            chosen: self.0.session.chosen_entry(self.0.skin, &k.key),
             scroll: k.props.scroll.filter(|s| *s).map(|_| k.scroll),
             ..plain(k.key.clone(), r, look, motion)
         };
@@ -401,6 +402,7 @@ fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {
         through: false,
         touch: Rect::default(),
         says: None,
+        chosen: None,
         scroll: None,
         rows: None,
         steady: false,
