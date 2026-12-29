@@ -4,16 +4,15 @@
 use crate::about::{About, AboutWindow};
 use crate::carry::Landing;
 use crate::change::FileChange;
-use crate::control::Order;
-use crate::feed::{Fed, ItemKind};
+use crate::effect::{Effect, FileUse};
+use crate::feed::Fed;
 use crate::join::Fused;
 use crate::place::{Moved, Stand};
 use crate::places::{Room, belongs, panel_of};
 use crate::props::Edge;
 use crate::scene::within;
-use crate::skin::{Action, Kind, Press, Skin, Source, Switch, Trigger};
+use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
 use crate::value::{Name, Record, Val};
-use crate::walk::Pick;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -27,112 +26,6 @@ pub struct Who {
     pub app: Option<u64>,
     /// What a script gets to know about it.
     pub event: Record,
-}
-
-/// What is to be done with a file that was clicked. Nothing here changes it: see `FileChange` for that.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FileUse {
-    Open,
-    /// In Explorer, marked.
-    Show,
-    /// To the clipboard.
-    Copy,
-    /// Where it is, as text on the clipboard.
-    Path,
-    /// Windows' own window with its properties.
-    Properties,
-}
-
-impl FileUse {
-    /// No window comes of it, and doing it twice does no harm.
-    pub fn quiet(self) -> bool {
-        matches!(self, FileUse::Copy | FileUse::Path)
-    }
-}
-
-/// What an action needs from the rest of the program.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Effect {
-    /// Choose files in the list of this panel.
-    ChooseMany(String, Pick),
-    /// The keyboard goes to this text field of this panel.
-    TypeIn(String, usize),
-    StopTyping,
-    /// Bring a window to the front, or minimise it if it is there already.
-    SwitchWindow(u64),
-    /// Bring it to the front, and leave it there.
-    ShowWindow(u64),
-    Start(String),
-    /// An installed program.
-    Launch(u64),
-    /// This panel is an ordinary window: down to the taskbar, or in front of the others.
-    Minimise(usize),
-    /// It fills the screen, or is as large as before again.
-    Maximise(usize),
-    Front(usize),
-    /// Pass a click on to an icon beside the clock.
-    Press(u64, Press),
-    /// Pin this one, or take it off again.
-    Pin(u64),
-    /// The same on the bar, for the program of a window or a program that is pinned there.
-    PinToBar(u64),
-    /// The brightness is from now on the one of this screen, counted from 1, or of all together.
-    PickScreen(Option<usize>),
-    /// A file or folder, by what it is called on the disk: in the folder of this source, after this way down from there.
-    Open {
-        feed: String,
-        place: Vec<String>,
-        file: String,
-        /// Others that are chosen as well, in the same place. Only for `Copy` and `Show`.
-        more: Vec<String>,
-        how: FileUse,
-    },
-    /// The same for one that a search has found, by its number.
-    UseFound(u64, FileUse),
-    /// Change files in the folder of this source, after this way down from there. Only a click or a key of the person
-    /// does this.
-    Change {
-        feed: String,
-        place: Vec<String>,
-        what: FileChange,
-    },
-    /// Take the last change back.
-    UndoChange,
-    /// This panel wants to show the folder that the person has named or typed. What was found comes back through
-    /// [`Session::arrive`].
-    Go {
-        panel: String,
-        feed: String,
-        to: String,
-    },
-    /// The program that sent this notification.
-    OpenSender(u64),
-    /// Take these notifications out of Windows' notification centre, or these texts out of the clipboard history.
-    Dismiss(Vec<u64>),
-    /// Press this button of this question, counted from 1. Only a click of the person does this.
-    Answer(u64, usize),
-    /// Put this text of the clipboard history on the clipboard again.
-    PutBack(u64),
-    /// Empty the clipboard history, but for what is pinned.
-    ClearClips,
-    /// Keep a new task or note, with this text, on this day.
-    AddItem {
-        kind: ItemKind,
-        text: String,
-        day: Option<String>,
-    },
-    /// Tick the one with this `id` off, or on again.
-    FinishItem(String),
-    RemoveItem(String),
-    UndoRemove,
-    /// This page, in the browser.
-    Visit(String),
-    WindowsStart,
-    ShowDesktop,
-    NextLanguage,
-    Control(Order),
-    /// Call a function of the panel's script.
-    Run(String, Who),
 }
 
 struct Waiting {
@@ -476,6 +369,8 @@ impl Session {
                 Action::UndoChange => self.effects.push(Effect::UndoChange),
                 Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
                 Action::Go(feed, to) => self.go_to(skin, &who, feed, to),
+                Action::Tab(feed, what) => self.tab(skin, &who, feed, what),
+                Action::Another(p, at) => self.another(skin, &who, p, at),
                 Action::Back(feed) => self.step_again(&skin.panels[who.panel].name, &feed, true),
                 Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
                 Action::Answer(n) => self.answer(skin, &who, n),

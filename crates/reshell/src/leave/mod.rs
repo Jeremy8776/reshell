@@ -183,7 +183,8 @@ impl App {
             for wish in Wish::all(skin) {
                 let asked = self.leave.waits(d.number, &wish);
                 // What it wants may have been answered in the control panel meanwhile.
-                if (asked || (self.leave.all || mine) && d.can_be_asked(&wish))
+                let first = d.twin.is_none();
+                if (asked || (self.leave.all || mine) && first && d.can_be_asked(&wish))
                     && d.permits.said(&wish) == Ok(None)
                 {
                     out.push(Row {
@@ -307,6 +308,13 @@ impl App {
         Ok(true)
     }
 
+    /// What was said about a skin holds for all its windows.
+    pub fn tell_other_windows(&mut self, desk: usize, wish: &Wish, allowed: bool) {
+        let Some(file) = self.skins().find(|d| d.number == desk).map(|d| d.file.clone()) else { return };
+        let others = self.desks_mut().filter(|d| !d.own && d.number != desk && d.file == file);
+        others.for_each(|d| d.heard(wish, allowed));
+    }
+
     /// Keep the same answer for all of these, and do what was waiting for a yes.
     fn answer_leave(&mut self, rows: Vec<Row>, allowed: bool) -> Result<()> {
         let mut done = vec![];
@@ -322,6 +330,7 @@ impl App {
                 }
                 Ok(())
             })?;
+            self.tell_other_windows(r.desk, &r.wish, allowed);
             self.leave.asked.retain(|(d, w)| (*d, w) != (r.desk, &r.wish));
             done.push((r.desk, r.wish));
         }

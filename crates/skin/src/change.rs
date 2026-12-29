@@ -6,11 +6,12 @@
 //!   waited can. `read_on.rs` sees to it that a skin cannot be written in another way.
 //! - An order names the file as it was when it was shown. The new name is what the person typed in a field of the panel
 //!   that is about this file. No script reaches that, so a name is never made up.
+use crate::effect::Effect;
 use crate::entry::FileMark;
 use crate::feed::Origin;
 use crate::places::panel_of;
 use crate::reader::Reader;
-use crate::session::{Effect, Session, Who};
+use crate::session::{Session, Who};
 use crate::skin::{Action, Kind, Skin, Source};
 use crate::value::{Name, Val};
 

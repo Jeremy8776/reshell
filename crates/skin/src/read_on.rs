@@ -10,9 +10,10 @@ use crate::walk::Pick;
 use toml::Spanned;
 use toml::de::DeValue;
 
-const ANYWHERE: [(&str, Trigger); 8] = [
+const ANYWHERE: [(&str, Trigger); 9] = [
     ("click", Trigger::Click),
     ("right_click", Trigger::RightClick),
+    ("middle_click", Trigger::MiddleClick),
     ("scroll_up", Trigger::ScrollUp),
     ("scroll_down", Trigger::ScrollDown),
     ("hover", Trigger::Hover),
@@ -28,7 +29,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 46] = [
+const ACTIONS: [&str; 48] = [
     "open",
     "close",
     "toggle",
@@ -65,6 +66,8 @@ const ACTIONS: [&str; 46] = [
     "undo",
     "up",
     "go",
+    "tab",
+    "another",
     "back",
     "forward",
     "windows",
@@ -201,7 +204,7 @@ fn by_sight(a: &Action) -> bool {
 /// Files are only changed by a click or a key. `enter`: also with Enter in a field.
 fn by_the_person(key: &str, text: &str, enter: bool) -> Result<(), String> {
     match key {
-        "click" | "right_click" => Ok(()),
+        "click" | "right_click" | "middle_click" => Ok(()),
         "enter" if enter => Ok(()),
         _ if enter => Err(format!("\"{text}\" only works in on.click, on.right_click and on.enter")),
         _ => Err(format!("\"{text}\" only works in on.click and on.right_click")),
@@ -306,6 +309,19 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
         "go" => {
             by_the_person(key, text, true)?;
             crate::go::read(with)?
+        }
+        "tab" => {
+            by_the_person(key, text, true)?;
+            crate::tabs::read(with)?
+        }
+        "another" => {
+            need("the name of a panel with window = true")?;
+            by_the_person(key, text, true)?;
+            let (window, to) = with.split_once(' ').unwrap_or((with, ""));
+            match names.panel(s, (window, at)) {
+                Some(p) => crate::tabs::read_another(p, to.trim())?,
+                None => return Ok(None),
+            }
         }
         "open" | "close" | "toggle" => {
             need("the name of a panel")?;

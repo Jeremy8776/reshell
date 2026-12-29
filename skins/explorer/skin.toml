@@ -1,7 +1,7 @@
 # Explorer: a file window of our own. All of it is in this file: what is where, the colours, the shapes and the movement.
 # Shows: an ordinary window (window = true) that you move and pull larger, the whole computer as a folder, back and forward, an
 # address bar, a click that chooses, tiles and a table that a click on a column sorts, and menus that change files.
-# Space shows what is in the chosen file.
+# Space shows what is in the chosen file. Tabs, and as many windows as you like.
 # The script only turns the order round and keeps the address bar up to date.
 #
 # It opens as soon as you switch it on, and with the shortcut if you give it one. Folders that you open anywhere else still open in
@@ -70,7 +70,7 @@ backdrop = "blur"
 border = "line"
 text_color = "ink"
 label = "{data.files.here}"                 # what its button on the taskbar says
-content = ["strip", "bar", "body", "foot"]
+content = ["strip", "bar", "way", "body", "foot"]
 # The keys of Windows File Explorer. Those for a file are in [part.tile] and [part.line].
 on.key."alt+left" = "back files"
 on.key."backspace" = "back files"
@@ -95,19 +95,111 @@ on.key."ctrl+shift+6" = "run view_5"
 on.key."ctrl+shift+7" = "run view_6"
 on.key."ctrl+shift+8" = "run view_7"
 on.key."ctrl+h" = "run flip_hidden"
-on.key."ctrl+w" = "close window"
+on.key."ctrl+t" = "tab files new"
+on.key."ctrl+w" = "tab files close"             # the last one closes the window
+on.key."ctrl+shift+t" = "tab files again"
+on.key."ctrl+tab" = "tab files next"
+on.key."ctrl+shift+tab" = "tab files previous"
+on.key."ctrl+1" = "tab files 1"
+on.key."ctrl+2" = "tab files 2"
+on.key."ctrl+3" = "tab files 3"
+on.key."ctrl+4" = "tab files 4"
+on.key."ctrl+5" = "tab files 5"
+on.key."ctrl+6" = "tab files 6"
+on.key."ctrl+7" = "tab files 7"
+on.key."ctrl+8" = "tab files 8"
+on.key."ctrl+9" = "tab files last"
+on.key."ctrl+n" = "another window files here"
 when.closed = { opacity = 0, scale = 0.96 }
 
-# The strip at the top: where we are, and the buttons of the window
+# The strip at the top: the tabs, and the buttons of the window
 
 [part.strip]
 type = "row"
 width = "fill"
 height = 32
 gap = 6
-content = ["way", "minimise", "maximise", "shut"]
+content = ["tabs", "new_tab", "strip_room", "minimise", "maximise", "shut"]
 
-[part.way]                                  # a click goes back up to that folder
+[part.tabs]
+type = "list"
+of = "data.files.tabs"
+each = "tab"
+direction = "row"
+gap = 4
+align = "left"
+border = "none"
+
+[part.tab]
+type = "row"
+width = 170
+height = 32
+padding = [0, 6, 0, 12]
+gap = 6
+radius = 10
+border = "none"
+move = "calm"
+shrink = true
+label = "Tab {item.name}"
+content = ["tab_name", "tab_shut"]
+on.click = "tab files show item"
+on.middle_click = "tab files close item"
+on.right_click = "open tab_menu"
+opacity = 0.65
+when.new = { opacity = 0, scale = 0.9 }
+when.gone = { opacity = 0, scale = 0.9 }
+when.hover = { background = "raised", opacity = 1 }
+when."item.shown" = { background = "lit", opacity = 1 }
+when.focus = { border = "ink" }
+
+[part.tab_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.tab_shut]
+type = "stack"
+width = 20
+height = 20
+radius = 10
+border = "none"
+move = "calm"
+label = "Close the tab {item.name}"
+content = ["tab_shut_sign"]
+on.click = "tab files close item"
+when.hover = { background = "lit" }
+when.focus = { border = "ink" }
+
+[part.tab_shut_sign]
+type = "icon"
+symbol = "E8BB"
+size = 8
+
+[part.new_tab]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+border = "none"
+move = "calm"
+label = "New tab"
+content = ["new_tab_sign"]
+on.click = "tab files new"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.new_tab_sign]
+type = "icon"
+symbol = "E710"
+size = 12
+
+[part.strip_room]                           # take the window here to move it
+type = "space"
+size = "flex"
+
+[part.way]                                  # the folders around this one. A click goes back up to it
 type = "list"
 of = "data.files.way"
 each = "step"
@@ -119,8 +211,8 @@ border = "none"
 
 [part.step]
 text = "{item.name}"
-padding = [5, 9, 5, 9]
-radius = 9
+padding = [3, 9, 3, 9]
+radius = 8
 border = "none"
 text_size = 14
 color = "quiet"
@@ -128,10 +220,11 @@ wrap = false
 shrink = true
 move = "calm"
 on.click = "go files item"
+on.middle_click = "tab files behind item"
 when.hover = { background = "raised", color = "ink" }
 when.pressed = { background = "lit" }
 when.focus = { border = "quiet" }
-when."item.last" = { color = "ink", text_weight = 600, text_size = 16 }
+when."item.last" = { color = "ink", text_weight = 600 }
 
 [part.minimise]
 type = "stack"
@@ -564,6 +657,7 @@ move = "calm"
 label = "{item.name}, {item.free:size} free"
 content = ["disk_name", "disk_full"]
 on.click = "go files item"
+on.middle_click = "tab files behind item"
 when.hover = { background = "raised" }
 when.pressed = { background = "lit" }
 when.focus = { border = "quiet" }
@@ -629,6 +723,8 @@ move = "glide"                              # files glide to their new places
 label = "{item.name}"
 content = ["tile_icon", "tile_name"]
 on.click = "enter item"                     # goes into a folder, and opens anything else
+on.middle_click = "tab files behind item"   # a folder in a new tab
+on.key."ctrl+enter" = "another window files item"
 on.right_click = "open menu"
 on.space = "open preview"                   # this and the keys: for the file the keyboard is at, or the one you chose last
 on.key."ctrl+c" = "copy item"
@@ -779,6 +875,8 @@ move = "glide"
 label = "{item.name}"
 content = ["line_icon", "line_name", "line_changed", "line_kind", "line_size"]
 on.click = "enter item"
+on.middle_click = "tab files behind item"
+on.key."ctrl+enter" = "another window files item"
 on.right_click = "open menu"
 on.space = "open preview"
 on.key."ctrl+c" = "copy item"
@@ -1097,8 +1195,8 @@ move = "calm"
 content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"]
 on.click_outside = "close menu"
 when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "bin", "properties"] }
-when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
-when."item.kind == 'disk'" = { content = ["about", "into", "show", "as_path", "properties"] }
+when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "in_tab", "in_window", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
+when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "show", "as_path", "properties"] }
 when.closed = { opacity = 0, scale = 0.95 }
 
 [part.about]
@@ -1133,6 +1231,30 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "go files item"]  # in the window where you asked for the menu
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.in_tab]
+text = "Open in a new tab"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "tab files new item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.in_window]
+text = "Open in a new window"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "another window files item"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 
@@ -1241,6 +1363,75 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "properties item"]    # Windows' own window about it
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# The menu of a tab
+
+[panel.tab_menu]
+of = "item"
+open = false
+place = "mouse"
+width = 210
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Menu of the tab {item.name}"
+keys = true
+move = "calm"
+content = ["tab_close", "tab_others", "tab_again", "tab_away"]
+on.click_outside = "close tab_menu"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.tab_close]
+text = "Close this tab"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close tab_menu", "tab files close item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.tab_others]
+text = "Close all others"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close tab_menu", "tab files close others"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.tab_again]
+text = "Bring the last one back"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close tab_menu", "tab files again"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.tab_away]
+text = "Move to a new window"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close tab_menu", "another window files item", "tab files close item"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 

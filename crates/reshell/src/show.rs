@@ -61,6 +61,7 @@ impl App {
         })?;
         self.follow_folders()?;
         self.follow_values();
+        self.follow_twins()?;
         let risen = risen || self.risen;
         self.refresh_leave(news, risen)?;
         // With an answer there is more to read.
@@ -370,6 +371,8 @@ impl App {
             None if stopped.is_some() => {
                 stopped.map(|(panel, p)| Message::stopped(&self.desk.file_name, panel, p))
             }
+            // The first window says the rest.
+            _ if self.desk.twin.is_some() => None,
             None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
                 Some(Message::font_missing(&self.desk.file_name, font))
             }

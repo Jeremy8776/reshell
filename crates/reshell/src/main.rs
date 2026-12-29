@@ -89,6 +89,7 @@ mod thumbs;
 mod tiling;
 mod tray;
 mod tray_icons;
+mod twins;
 mod typing;
 mod uia;
 mod unread;

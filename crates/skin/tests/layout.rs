@@ -179,6 +179,27 @@ fn too_many_windows_never_leave_the_bar() {
 }
 
 #[test]
+fn rows_with_a_width_get_narrower_together() {
+    let src = "[panel.p]\nplace='center'\nwidth=600\npadding=0\ncontent=['line']\n\
+        [part.line]\ntype='row'\nwidth='fill'\ngap=0\ncontent=['tabs','new','room','end']\n\
+        [part.tabs]\ntype='list'\nof='apps'\neach='tab'\ndirection='row'\ngap=2\n\
+        [part.tab]\ntype='row'\nwidth=170\nshrink=true\ncontent=['name']\n\
+        [part.name]\ntext='{item.title}'\nwidth='fill'\nwrap=false\n\
+        [part.room]\ntype='space'\nsize='flex'\n[part.new]\ntype='shape'\nwidth=30\nheight=20\n\
+        [part.end]\ntype='shape'\nwidth=50\nheight=20\n";
+    for (n, wide) in [(1, 170.0), (3, 170.0), (5, 102.0), (40, 28.0)] {
+        let mut d = Desk::new(src);
+        d.apps = apps(n);
+        d.active = Some(n);
+        let first = if n == 40 { "p@7/line/tabs/tab:40" } else { "p@7/line/tabs/tab:1" };
+        assert_eq!(d.node(first).rect.w, wide, "{n}");
+        let (tabs, new, end) =
+            (d.node("p@7/line/tabs").rect, d.node("p@7/line/new").rect, d.node("p@7/line/end").rect);
+        assert!(tabs.right() <= new.x + 0.01 && end.right() == 600.0, "{n}: {tabs:?} {new:?} {end:?}");
+    }
+}
+
+#[test]
 fn no_open_windows_leave_no_hole() {
     let with = Desk::new(&(bar("content=['apps','a','z']") + APPS + TWO)).scene("b").body.rect;
     assert_eq!(with, Desk::new(&(bar(BOTH) + TWO)).scene("b").body.rect);

@@ -192,7 +192,7 @@ A panel with `window = true` and `explorer = "files"` can open wherever Windows 
 **A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders". That is `replace_explorer = true` in `settings.toml`, and it is off until then.
 The skin also needs your permission to see the names of all files and folders.
 
-- A folder that opens while the window is there goes into the same window. `"back files"` leads to the folder from before.
+- A folder that opens while the window is there gets a new [tab](#tabs-and-more-windows) in it. With several windows, in the one that you used last.
 - Home and This PC open as "Computer".
 - What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file, other computers, and "Show in Explorer", which marks one file in its folder.
 - With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
@@ -253,7 +253,7 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `color` | Colour of the text. | the panel's `text_color` |
 | `text_align` | "left", "center" or "right". | "center" |
 | `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. With false and `width = "fill"` one line takes what the others leave, and ends in dots when that is too little. | true in a column |
-| `shrink` | true shortens the text when a list runs out of room. | false |
+| `shrink` | true shortens the text when a list runs out of room. A row or column with a `width` can have it too: then it gets narrower, such as tabs. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
 
@@ -679,6 +679,7 @@ opacity = 0.5
 | Trigger | When |
 |---|---|
 | `click`, `right_click` | The mouse clicks it. Shift and right click always opens Reshell's own menu. |
+| `middle_click` | The mouse wheel is pressed on it. |
 | `scroll_up`, `scroll_down` | The mouse wheel turns on it. |
 | `hover`, `leave` | The mouse comes and goes. |
 | `timer` | Again and again: `every` is the number of seconds (at least 0.1), `do` the action. Only while it can be seen. |
@@ -731,6 +732,8 @@ An action is one of these. A list of them is done one after the other.
 | `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
 | `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
+| `"tab files new item"` | The folder of this list entry in a new tab. There is more, see [tabs](#tabs-and-more-windows). Only by a click or a key, as the next one. |
+| `"another window"` | The panel `window` once more, in a [window of its own](#tabs-and-more-windows). |
 | `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history, or puts this question away without an answer. Only in `on.click` and `on.right_click`. |
 | `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. With a source of [what you have copied](#what-you-have-copied-from--clipboard) it empties the history. Only in `on.click` and `on.right_click`. |
 | `"answer 1"` | Presses the first button of the [question](#questions-from--questions) of this list entry. Up to `"answer 5"`. Only in `on.click`. |
@@ -777,7 +780,7 @@ on.key."delete" = "recycle item"
 
 - They work only while the panel has the keyboard. For keys that open a panel from anywhere, see `shortcut`.
 - What a part says goes for what the keyboard is at in it, or else for the entry that was [chosen](#several-files-at-once) last. What the panel says always goes.
-- Write `ctrl`, `alt` and `shift` with a `+`, then a letter, a digit, `f1` to `f12`, `enter`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `left`, `right`, `up` or `down`.
+- Write `ctrl`, `alt` and `shift` with a `+`, then a letter, a digit, `f1` to `f12`, `enter`, `tab`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `left`, `right`, `up` or `down`.
 - A letter, a digit and what moves through a panel need `ctrl` or `alt`. Not both, because on many keyboards that types a sign. Alt and F4 always closes.
 - While somebody types in a field, Ctrl and A, C, V, X or Z, Delete, Backspace and the arrows belong to the field.
 - A key that is held down does it once. Everything that needs a click works here as well.
@@ -1083,6 +1086,68 @@ on.click = "enter item"
   there is no such folder, Reshell says so.
 - Folders on other computers in the network are not part of it. Neither is a drive with nothing in it. A disk that comes or goes shows after 5 seconds at most.
 - No [search](#files-by-a-part-of-their-name-from--search) looks through all of "Computer".
+
+#### Tabs and more windows
+
+```toml
+[data.files]
+from = "folder"
+folder = "Computer"
+
+[permissions]
+folders = ["Computer"]
+
+[panel.window]
+window = true
+content = ["tabs", "plus", "list"]
+on.key."ctrl+t" = "tab files new"
+on.key."ctrl+w" = "tab files close"
+on.key."ctrl+n" = "another window files here"
+
+[part.tabs]
+type = "list"
+of = "data.files.tabs"
+each = "tab"
+direction = "row"
+
+[part.tab]
+text = "{item.name}"
+on.click = "tab files show item"
+on.middle_click = "tab files close item"
+when."item.shown".background = "#ffffff22"
+
+[part.plus]
+text = "+"
+on.click = "tab files new"
+
+[part.list]
+type = "list"
+of = "data.files"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+on.click = "enter item"
+on.middle_click = "tab files behind item"
+```
+
+- `data.files.tabs` is the list of the tabs in this panel. An entry has `item.name`, and `item.shown` for the one that is shown. Any folder source has it.
+- Each tab has its own folder and its own way back and forward. What is chosen, and values in `my`, belong to the panel. At most 50 tabs.
+
+| Action | What it does |
+|---|---|
+| `"tab files new"` | A new tab with the first folder of the source. |
+| `"tab files new item"` | With the folder of this list entry. In place of `item` also `here`, `Downloads` or `my.path`, as after `go files`. |
+| `"tab files behind item"` | The same, but the tab from before stays in front. |
+| `"tab files show item"` | Shows the tab of this list entry. Also `"tab files next"`, `"tab files previous"`, `"tab files last"` and `"tab files 3"`. |
+| `"tab files close"` | Closes the tab that is shown. The last one closes the panel. `"tab files close item"` is for the tab of this list entry, or of a [menu](#a-menu-for-a-file) about it. |
+| `"tab files close others"` | All but this one. |
+| `"tab files again"` | Brings the one back that was closed last. |
+| `"another window"` | One more window of the panel `window`, which needs `window = true`. |
+| `"another window files item"` | The same, where the source `files` begins with this folder. Also `here`, `Downloads` and `my.path`. |
+
+- Each window has values, tabs and a size of its own, and up to 15 can be added. When it closes it is forgotten. A list in `remember`, such as pins, is the same in all of them.
+- The shortcut and "Put it back" are about the first window.
 
 #### A menu for a file
 

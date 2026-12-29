@@ -66,7 +66,7 @@ impl App {
             (_, Some(s), None) => At::Free(s.0, s.1),
             _ => return,
         };
-        if self.desk.own && !self.desk.control_panel() {
+        if self.desk.own && !self.desk.control_panel() || self.desk.twin.is_some() {
             return;
         }
         let is_bar = matches!(at, At::Edge(..));
@@ -97,7 +97,7 @@ impl App {
     /// The same for all skins, except one that is in the hand.
     pub fn recall_all(&mut self) {
         let App { desk, rest, kept, screens, .. } = self;
-        let all = std::iter::once(desk).chain(rest).filter(|d| !d.own && d.shown);
+        let all = std::iter::once(desk).chain(rest).filter(|d| !d.own && d.shown && d.twin.is_none());
         all.filter(|d| !matches!(d.hold, Hold::Panel(_))).for_each(|d| recall(d, kept, screens));
     }
 

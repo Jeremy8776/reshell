@@ -15,10 +15,11 @@ use crate::hand::Hold;
 use crate::notice::{Message, Notice};
 use crate::permit::Permits;
 use crate::scripts::Scripts;
+use crate::twins::Twin;
 use crate::typing::Typing;
 use crate::view::View;
 use crate::watch::Watch;
-use reshell_skin::{LiveSkin, Needs, Session, Skin};
+use reshell_skin::{LiveSkin, Needs, Record, Session, Skin};
 use std::path::PathBuf;
 use windows::core::Result;
 
@@ -46,6 +47,10 @@ pub struct Desk {
     pub untold: bool,
     /// Its window for folders waits for one, because it takes the place of Explorer. Only when Reshell starts, and has the permission.
     pub quiet: bool,
+    /// It is only there for one more window of its skin.
+    pub twin: Option<Twin>,
+    /// What the skin wants to have remembered, as it was last looked at.
+    pub remembers: Record,
     pub views: Vec<View>,
     /// What is going on in the skin.
     pub session: Session,
@@ -119,6 +124,8 @@ impl Desk {
             notice: None,
             untold: false,
             quiet: false,
+            twin: None,
+            remembers: Record::new(),
             views: vec![],
             session: Session::default(),
             hold: Hold::default(),

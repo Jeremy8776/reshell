@@ -146,6 +146,8 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     if sort == Text {
         p.text = s.template("text");
         p.wrap = s.flag("wrap");
+    }
+    if is(&[Text, Line]) {
         p.shrink = s.flag("shrink");
     }
     if sort == Field {

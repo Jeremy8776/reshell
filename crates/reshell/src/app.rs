@@ -79,6 +79,8 @@ pub struct App {
     pub desk: Desk,
     /// Those of all other skins that are on.
     pub rest: Vec<Desk>,
+    /// Further windows of a panel that skins have asked for.
+    pub twins: Vec<crate::twins::Order>,
     /// Another desk than that of the chosen skin is at hand.
     pub away: bool,
     /// The highest number that a desk has got.
@@ -198,6 +200,7 @@ impl App {
         let mut app = App {
             desk: Desk::new(PathBuf::new(), fallback.clone(), 0),
             rest: vec![],
+            twins: vec![],
             away: false,
             numbers: 0,
             settle: false,
@@ -385,15 +388,7 @@ impl App {
             Event::File { file, read } if self.themes.chosen.as_ref() == Some(&file) => {
                 self.theme_read(&read.skin)
             }
-            Event::File { file, read } => {
-                // There may be none any more: the last word about a skin that was switched off.
-                if let Some(s) = self.seat(|d| !d.own && d.file == file) {
-                    self.at(s, |a| {
-                        a.file(read);
-                        Ok(())
-                    })?;
-                }
-            }
+            Event::File { file, read } => self.skin_read(&file, read)?,
             Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
             Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
@@ -401,7 +396,7 @@ impl App {
             Event::Thumbnail { of, image } => self.thumbnail(of, image),
             Event::Looked { number, got } => self.looked(number, got),
             Event::Changed(went) => self.changed_files(*went)?,
-            Event::Arrived(a) => self.arrived(*a),
+            Event::Arrived(a) => self.arrived(*a)?,
             Event::Folder(n) => self.folder_news(n)?,
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),

@@ -6,11 +6,14 @@
 //! Invariants:
 //! - Only the person goes to a place by name: with a click, or with Enter in a field. See `read_on.rs`.
 //! - A skin says a name or shows a field, and the program finds the folder. It comes back through [`Session::arrive`].
+use crate::effect::Effect;
 use crate::feed::{Answer, COMPUTER, FOLDERS, Fed, Origin};
 use crate::places::{DEEPEST, panel_of};
 use crate::reader::{Reader, did_you_mean};
-use crate::session::{Effect, Session, Who};
-use crate::skin::{Action, Kind, Skin, Source};
+use crate::session::{Session, Who};
+use crate::skin::{Action, Kind, Part, Skin, Source};
+use crate::tabs::{TabDo, Which};
+use crate::tabs::{only_one, tabs_name, tabs_of};
 use crate::value::{Name, Record, Val};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -32,6 +35,25 @@ pub enum To {
     My(String),
     /// "Computer", or one of [`FOLDERS`].
     Known(String),
+    /// The folder that is shown.
+    Here,
+    /// The one that the source begins at.
+    Top,
+}
+
+/// Where that is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whither {
+    /// In place of the folder that is there. Where the person was is the first place on the way back.
+    Here,
+    /// The panel begins there, with nothing from before.
+    Fresh,
+    /// In a new tab.
+    Tab,
+    /// The same, while the one that is shown stays.
+    TabBehind,
+    /// In another window of this panel of the skin.
+    Window(usize),
 }
 
 /// The places before and after the one that a panel shows. The last of each is the nearest.
@@ -73,6 +95,9 @@ pub fn keep(fed: &mut Fed, feed: &str, answer: &Rc<Answer>) {
     if !answer.way.is_empty() {
         let list = answer.way.clone();
         fed.insert(way_name(feed), Rc::new(Answer { list, known: true, ..Default::default() }));
+        if let Some(one) = only_one(&answer.way).filter(|_| !fed.contains_key(&tabs_name(feed))) {
+            fed.insert(tabs_name(feed), Rc::new(one));
+        }
     }
     fed.insert(feed.into(), answer.clone());
 }
@@ -105,7 +130,7 @@ impl Session {
     }
 
     fn steps(&mut self, panel: &str, feed: &str) -> &mut Steps {
-        self.rooms.entry(panel.into()).or_default().steps.entry(feed.into()).or_default()
+        self.room(panel).steps.entry(feed.into()).or_default()
     }
 
     /// `"back name"` and `"forward name"`.
@@ -143,18 +168,25 @@ impl Session {
 
     /// `"go name …"`.
     pub(crate) fn go_to(&mut self, skin: &Skin, who: &Who, feed: String, to: To) {
+        self.lead(skin, who, feed, to, Whither::Here);
+    }
+
+    /// The same, here, in a tab or in another window.
+    pub(crate) fn lead(&mut self, skin: &Skin, who: &Who, feed: String, to: To, into: Whither) {
         let panel = self.goes_in(&who.key);
-        let to = match to {
-            To::Known(name) => name,
-            To::My(name) => self.my.get(&name).map(Val::show).unwrap_or_default(),
-            To::Item => {
-                if let Some(place) = self.place_of_item(skin, &who.key, &feed) {
-                    self.step(&panel, &feed, place);
-                }
-                return;
+        let place = match to {
+            To::Known(name) => return self.effects.push(Effect::Go { panel, feed, to: name, into }),
+            To::My(name) => {
+                let to = self.my.get(&name).map(Val::show).unwrap_or_default();
+                return self.effects.push(Effect::Go { panel, feed, to, into });
             }
+            To::Item => self.place_of_item(skin, &who.key, &feed),
+            To::Here => Some(self.place(&panel, &feed).to_vec()),
+            To::Top => Some(vec![]),
         };
-        self.effects.push(Effect::Go { panel, feed, to });
+        if let Some(place) = place {
+            self.arrive(&panel, &feed, place, into);
+        }
     }
 
     /// Where the entry with this key is, for a source that shows the whole computer.
@@ -164,6 +196,16 @@ impl Session {
         {
             let shown = self.fed_of(panel_of(key)).get(of).filter(|_| of == feed)?;
             return Some(shown.place.get(..i)?.to_vec());
+        }
+        let at = self.about.get(panel_of(key)).filter(|a| a.file.is_none());
+        if let Some(a) = at.filter(|a| tabs_of(&a.feed) == Some(feed)) {
+            let Val::Num(id) = a.entry.get("id")? else { return None };
+            return self.place_of_tab(&a.panel, feed, Some(*id as u64), 0);
+        }
+        if let Some((Source::Data(of), i)) = self.entry_at(skin, key)
+            && tabs_of(of) == Some(feed)
+        {
+            return self.place_of_tab(panel_of(key), feed, None, i);
         }
         let (of, place, file) = self.file(skin, key)?;
         let fits = file.folder && is_computer(skin, &of) && is_computer(skin, feed) && place.len() < DEEPEST;
@@ -175,16 +217,22 @@ impl Session {
         self.open.insert(panel.into(), false);
     }
 
-    /// The program has found the folder. `fresh`: the panel begins there, and there is no way back.
-    pub fn arrive(&mut self, panel: &str, feed: &str, place: Vec<String>, fresh: bool) {
+    /// The folder is known, or the program has found it.
+    pub fn arrive(&mut self, panel: &str, feed: &str, place: Vec<String>, into: Whither) {
         if place.len() > DEEPEST {
             return;
         }
-        if fresh {
-            self.rooms.remove(panel);
-            self.go(panel, feed, place);
-        } else {
-            self.step(panel, feed, place);
+        match into {
+            Whither::Here => self.step(panel, feed, place),
+            Whither::Fresh => {
+                self.rooms.remove(panel);
+                self.go(panel, feed, place);
+            }
+            Whither::Tab => self.open_tab(panel, feed, place, false),
+            Whither::TabBehind => self.open_tab(panel, feed, place, true),
+            Whither::Window(window) => {
+                self.effects.push(Effect::Another { window, at: Some((feed.into(), place)) })
+            }
         }
     }
 }
@@ -194,18 +242,23 @@ pub(crate) fn read(with: &str) -> Result<Action, String> {
     let how = "go is written as \"go files item\", \"go files Downloads\" or \"go files my.path\", with the name of \
                your source";
     let (feed, to) = with.split_once(' ').ok_or(how)?;
-    let to = match to.trim() {
+    Ok(Action::Go(feed.into(), read_to(to.trim(), how)?))
+}
+
+/// One place by its name.
+pub(crate) fn read_to(to: &str, how: &str) -> Result<To, String> {
+    Ok(match to {
         "item" => To::Item,
+        "here" => To::Here,
         t if t == COMPUTER || FOLDERS.contains(&t) => To::Known(t.into()),
         t => match Name::parse(t) {
             Ok(Name::My(n)) => To::My(n),
             _ => {
-                let hint = did_you_mean(t, FOLDERS.into_iter().chain([COMPUTER, "item"]));
+                let hint = did_you_mean(t, FOLDERS.into_iter().chain([COMPUTER, "item", "here"]));
                 return Err(format!("there is no way to go to \"{t}\"{hint}. {how}"));
             }
         },
-    };
-    Ok(Action::Go(feed.into(), to))
+    })
 }
 
 /// Mistakes with these actions that only show when the whole file has been read.
@@ -215,6 +268,8 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::Back(n) => ("back", n),
         Action::Forward(n) => ("forward", n),
         Action::Go(n, _) => ("go", n),
+        Action::Tab(n, _) => ("tab", n),
+        Action::Another(_, Some((n, _))) => ("another", n),
         _ => return,
     };
     if !folder(feed) {
@@ -222,12 +277,29 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         let what = format!("needs a source called \"{feed}\" with from = \"folder\"{hint}");
         return rd.report(at, format!("\"{word} {feed}\" {what}"));
     }
-    let Action::Go(_, to) = a else { return };
+    let to = match a {
+        Action::Go(_, to) | Action::Tab(_, TabDo::New { to, .. }) | Action::Another(_, Some((_, to)))
+            if !matches!(to, To::Here | To::Top) =>
+        {
+            to
+        }
+        Action::Tab(_, TabDo::Show(Which::Item) | TabDo::Close(Which::Item)) => {
+            let its = |p: &Part| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if tabs_of(n) == Some(feed));
+            if !skin.parts.iter().any(its) {
+                rd.report(
+                    at,
+                    format!("\"item\" is a tab here, which needs a list with of = \"data.{feed}.tabs\""),
+                );
+            }
+            return;
+        }
+        _ => return,
+    };
     let lists = |fits: &dyn Fn(&str) -> bool| {
         skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n)))
     };
     // A part of its own way lies in what has been allowed, whatever that is.
-    let own_way = *to == To::Item && lists(&|n| way_of(n) == Some(feed));
+    let own_way = *to == To::Item && lists(&|n| [way_of(n), tabs_of(n)].contains(&Some(feed)));
     if !own_way && !is_computer(skin, feed) {
         let what = "only a source with folder = \"Computer\" can go to any folder";
         return rd.report(at, format!("\"go {feed}\": {what}. Use \"enter item\" and \"up {feed}\" here"));

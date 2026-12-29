@@ -52,6 +52,7 @@ fn chord(key: u16, h: Held) -> Option<Chord> {
         VK_END => Key::End,
         VK_PRIOR => Key::PageUp,
         VK_NEXT => Key::PageDown,
+        VK_TAB if h.ctrl => Key::Tab,
         VK_LEFT => Key::Left,
         VK_RIGHT => Key::Right,
         VK_UP => Key::Up,
@@ -279,6 +280,7 @@ mod tests {
         {
             assert_eq!(chord(key, h), Chord::parse(text).ok(), "{text}");
         }
-        assert_eq!(chord(VK_TAB.0, h), None);
+        assert_eq!(chord(VK_TAB.0, h), Chord::parse("ctrl+tab").ok());
+        assert_eq!(chord(VK_TAB.0, Held::default()), None, "it goes from one thing to the next");
     }
 }

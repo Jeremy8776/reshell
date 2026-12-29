@@ -16,7 +16,7 @@ use crate::apps;
 use crate::desk::{Desk, Seat};
 use crate::menu;
 use held::Stage;
-use reshell_skin::{Skin, Switch};
+use reshell_skin::{Skin, Switch, Whither};
 use watch::Watch;
 use windows::core::Result as Done;
 
@@ -74,6 +74,12 @@ impl App {
     /// The skin that opens folders. When several have a panel for it, the one that was on first does.
     pub fn answers_folders(&self) -> Option<Seat> {
         self.seat(|d| d.shown && !d.own && allowed_panel(d).is_some())
+    }
+    /// The window of it that the person used last.
+    fn folder_window(&self) -> Option<Seat> {
+        let seat = self.answers_folders()?;
+        let name = allowed_panel(self.desk_at(seat)?)?;
+        Some(self.last_used(seat, &name))
     }
     /// The one that would, if it was allowed to see them.
     pub fn could_answer_folders(&self) -> Option<Seat> {
@@ -141,20 +147,21 @@ impl App {
         Ok(())
     }
 
-    /// Show this folder in our window. One that is open already goes there, and its way back leads to where it was.
+    /// Show this folder in our window. One that is open already gets a tab for it.
     fn open_folder(&mut self, window: isize, way: Vec<String>) -> Done<()> {
         if !self.folders.holds(window) {
             // It took too long, and Explorer shows it.
             return Ok(());
         }
-        let Some(seat) = self.answers_folders() else { return Ok(()) };
+        let Some(seat) = self.folder_window() else { return Ok(()) };
         self.at(seat, |a| {
             let skin = a.desk.live.skin();
             let Some((p, feed)) = panel(skin) else { return Ok(()) };
             let (name, feed) = (skin.panels[p].name.clone(), feed.to_string());
             let was_open = a.desk.session.is_open(skin, p);
             a.key_panel(p, Switch::On);
-            a.desk.session.arrive(&name, &feed, way, !was_open);
+            let into = if was_open { Whither::Tab } else { Whither::Fresh };
+            a.desk.session.arrive(&name, &feed, way, into);
             a.desk.changed = true;
             Ok(())
         })?;
@@ -176,7 +183,7 @@ impl App {
     }
 
     fn folders_to_front(&mut self) -> Done<()> {
-        let Some(seat) = self.answers_folders() else { return Ok(()) };
+        let Some(seat) = self.folder_window() else { return Ok(()) };
         self.at(seat, |a| {
             let Some((p, _)) = panel(a.desk.live.skin()) else { return Ok(()) };
             if let Some(v) = a.desk.views.iter().find(|v| v.panel == p) {

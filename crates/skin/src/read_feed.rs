@@ -6,6 +6,7 @@ use crate::read::{Seen, named};
 use crate::read_web;
 use crate::reader::{Reader, Section, did_you_mean};
 use crate::skin::{Action, Choosing, Kind, Skin, Source};
+use crate::tabs::tabs_of;
 use crate::value::Name;
 use toml::de::DeValue;
 
@@ -378,11 +379,11 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         }
         crate::carry::check(rd, skin, *at, &p.kind);
         match &p.kind {
-            Kind::List { of: Source::Data(n), .. } if way_of(n).is_some() => {
-                let of = way_of(n).unwrap_or(n);
+            Kind::List { of: Source::Data(n), .. } if way_of(n).or(tabs_of(n)).is_some() => {
+                let (of, what) = n.split_once('/').unwrap_or((n, ""));
                 if !skin.feed(of).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
                     let what =
-                        format!("\"data.{of}.way\" needs a source called \"{of}\" with from = \"folder\"");
+                        format!("\"data.{of}.{what}\" needs a source called \"{of}\" with from = \"folder\"");
                     rd.report(*at, format!("{what}{}", hint(of)));
                 }
             }

@@ -135,10 +135,23 @@ impl App {
     /// After each round of events.
     pub fn follow_values(&mut self) {
         let mut new = false;
-        for d in std::iter::once(&self.desk).chain(&self.rest).filter(|d| !d.own && d.shown && d.read) {
-            let (skin, known) = (d.live.skin(), self.remembered.of(&d.file).is_some());
-            if known || !skin.remember.is_empty() {
-                new |= self.remembered.keep(&d.file, d.session.to_remember(skin));
+        let mut told = vec![];
+        for d in std::iter::once(&mut self.desk).chain(&mut self.rest).filter(|d| d.shown && d.read) {
+            let Some((news, lists)) = d.values_news() else { continue };
+            // Another window of the same skin may have kept something else meanwhile, which stays.
+            let known = self.remembered.of(&d.file).cloned().unwrap_or_default();
+            let mut all: Record = known.into_iter().filter(|v| d.remembers.contains_key(&v.0)).collect();
+            all.extend(news);
+            new |= self.remembered.keep(&d.file, all);
+            if !lists.is_empty() {
+                told.push((d.number, d.file.clone(), lists));
+            }
+        }
+        for (number, file, lists) in told {
+            for d in self.desks_mut().filter(|d| !d.own && d.shown && d.number != number && d.file == file) {
+                d.session.my.extend(lists.clone());
+                d.remembers.extend(lists.clone());
+                d.changed = true;
             }
         }
         if new {

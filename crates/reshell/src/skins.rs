@@ -122,7 +122,9 @@ impl App {
         self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
         self.desk.answered_search(search.filter(|_| !self.desk.live.skin().search.is_empty()));
         self.hear(None);
-        self.recall_places();
+        if self.desk.twin.is_none() {
+            self.recall_places();
+        }
         self.start_scripts();
     }
 
@@ -161,7 +163,8 @@ impl App {
 
     /// The files of all skins that are on, in the order in which they were switched on.
     pub fn switched_on(&self) -> Vec<PathBuf> {
-        let all = self.seats().into_iter().filter_map(|s| self.desk_at(s)).filter(|d| d.on);
+        let all =
+            self.seats().into_iter().filter_map(|s| self.desk_at(s)).filter(|d| d.on && d.twin.is_none());
         all.map(|d| d.file.clone()).collect()
     }
 
@@ -174,6 +177,9 @@ impl App {
         if on && self.switched_on().len() >= MOST {
             return Err(too_many());
         }
+        self.end_twins(file);
+        // Without them it can be in another seat.
+        let seat = self.seat(|d| !d.own && d.file == file);
         println!("{} {}", if on { "Showing" } else { "Taking away" }, file.display());
         match seat {
             // The chosen one stays chosen.
@@ -226,6 +232,7 @@ impl App {
     /// Put this copy in the place of the chosen skin, which it looks like.
     pub fn put_in_place(&mut self, copy: PathBuf) -> Result<(), String> {
         self.end_editor();
+        self.end_twins(&self.desk.file.clone());
         self.kept.copy(&self.desk.file, &copy);
         // Its folder is there already. Without the answers it is still a good copy.
         if let Err(e) = self.answers.copy(&self.desk.file, &copy) {

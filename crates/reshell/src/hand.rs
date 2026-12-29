@@ -135,6 +135,7 @@ impl App {
                     post(Event::Menu(Some(window)));
                 }
             }
+            Mouse::Middle => _ = hit.is_some_and(|k| self.fire(&k, Trigger::MiddleClick, Record::new())),
             Mouse::Wheel { up, by } => {
                 let t = if up { Trigger::ScrollUp } else { Trigger::ScrollDown };
                 if let Some(key) = hit

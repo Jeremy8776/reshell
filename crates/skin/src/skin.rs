@@ -257,6 +257,7 @@ pub struct Throw {
 pub enum Trigger {
     Click,
     RightClick,
+    MiddleClick,
     ScrollUp,
     ScrollDown,
     Hover,
@@ -371,6 +372,10 @@ pub enum Action {
     Up(String),
     /// To another folder of this source. See `go.rs` for this one and the next two.
     Go(String, crate::go::To),
+    /// Open, show or close a tab of this source. See `tabs.rs` for this one and the next.
+    Tab(String, crate::tabs::TabDo),
+    /// This panel once more, and where its source begins.
+    Another(usize, Option<(String, crate::go::To)>),
     Back(String),
     Forward(String),
     /// Take the notification of the list entry out of Windows' notification centre, or a text out of the clipboard history.

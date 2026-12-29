@@ -1,10 +1,12 @@
 //! Reads one part: what kind it is, and what only that kind has.
 use crate::control::Dial;
+use crate::go::way_name;
 use crate::read::{FLOWS, Seen, TYPES, read_when};
 use crate::read_on;
 use crate::read_props::{self, Names, Sort};
 use crate::reader::Section;
 use crate::skin::*;
+use crate::tabs::tabs_name;
 use crate::value::Name;
 use toml::Spanned;
 use toml::de::DeValue;
@@ -82,12 +84,13 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
 }
 
 fn list(s: &Section, names: &Names) -> Option<Kind> {
-    // `data.song` alone is no value, but it is a list. So is the way to a folder, `data.files.way`.
+    // `data.song` alone is no value, but it is a list. So are the way to a folder, `data.files.way`, and its tabs.
     let data = |t: &str| {
         let n = t.strip_prefix("data.")?;
-        let (n, way) = n.strip_suffix(".way").map_or((n, false), |n| (n, true));
-        let good = !n.is_empty() && !n.contains(['.', '/']);
-        good.then(|| Source::Data(if way { crate::go::way_name(n) } else { n.into() }))
+        let good = |n: &str| !n.is_empty() && !n.contains(['.', '/']);
+        let kept = |end: &str, name: fn(&str) -> String| n.strip_suffix(end).filter(|n| good(n)).map(name);
+        let plain = || good(n).then(|| n.to_string());
+        kept(".way", way_name).or_else(|| kept(".tabs", tabs_name)).or_else(plain).map(Source::Data)
     };
     let of = match s.text("of") {
         Some((t, at)) => match (Source::NAMED.iter().find(|n| n.0 == t), Name::parse(t)) {

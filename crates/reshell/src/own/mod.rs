@@ -387,6 +387,7 @@ impl App {
     fn answer_here(&mut self, wish: Wish, allowed: bool) -> std::result::Result<(), String> {
         self.desk.permits.say(&wish, allowed)?;
         self.desk.heard(&wish, allowed);
+        self.tell_other_windows(self.desk.number, &wish, allowed);
         self.leave.stale = true;
         Ok(())
     }

@@ -4,12 +4,14 @@ use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::entry::{PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
 use crate::feed::{Origin, SortBy, Whether};
+use crate::go::To;
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
 use crate::read_tiles;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
+use crate::tabs::TabDo;
 use crate::value::Name;
 use std::collections::BTreeSet;
 
@@ -300,6 +302,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if skin.feeds.iter().any(|f| of(&Source::Data(crate::go::way_name(&f.name)))) {
         all.extend(crate::go::WAY_FIELDS);
     }
+    if skin.feeds.iter().any(|f| of(&Source::Data(crate::tabs::tabs_name(&f.name)))) {
+        all.extend(crate::tabs::TAB_FIELDS);
+    }
     fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     if windows(skin) || fields.is_empty() {
         fields.extend(crate::entry::APP_FIELDS);
@@ -317,7 +322,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     for (at, a) in seen.actions.borrow().iter() {
         let (n, word) = match a {
             Action::Empty(n) => (n, "to empty"),
-            Action::Go(_, crate::go::To::My(n)) => (n, "to go to"),
+            Action::Go(_, To::My(n))
+            | Action::Tab(_, TabDo::New { to: To::My(n), .. })
+            | Action::Another(_, Some((_, To::My(n)))) => (n, "to go to"),
             Action::AddItem(_, n, _) => (n, "to add"),
             _ => continue,
         };
@@ -415,9 +422,13 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                     rd.report(*at, format!("\"{word} item\" {how}"));
                 }
             }
-            Action::Minimise(p) | Action::Maximise(p) if !skin.panels[*p].window => {
+            Action::Minimise(p) | Action::Maximise(p) | Action::Another(p, _) if !skin.panels[*p].window => {
                 let name = &skin.panels[*p].name;
-                let word = if matches!(a, Action::Minimise(_)) { "minimise" } else { "maximise" };
+                let word = match a {
+                    Action::Minimise(_) => "minimise",
+                    Action::Maximise(_) => "maximise",
+                    _ => "another",
+                };
                 rd.report(*at, format!("\"{word} {name}\" needs window = true in [panel.{name}]"));
             }
             Action::TypeIn(p) if !matches!(skin.parts[*p].kind, Kind::Field(_)) => {
@@ -442,7 +453,11 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::Choose(_)
             | Action::VisitItem
             | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
-            Action::Go(..) | Action::Back(_) | Action::Forward(_) => crate::go::check(rd, skin, *at, a),
+            Action::Go(..)
+            | Action::Back(_)
+            | Action::Forward(_)
+            | Action::Tab(..)
+            | Action::Another(_, Some(_)) => crate::go::check(rd, skin, *at, a),
             Action::RenameItem
             | Action::RecycleItem
             | Action::CutItem

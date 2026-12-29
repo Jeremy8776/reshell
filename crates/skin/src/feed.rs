@@ -5,6 +5,7 @@
 use crate::entry::FileMark;
 use crate::go::{STEPS, steps_name, way_of};
 use crate::skin::{Kind, Skin, Source};
+use crate::tabs::tabs_of;
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
 pub use reshell_items::Kind as ItemKind;
@@ -333,7 +334,7 @@ impl Skin {
             .iter()
             .flat_map(|p| crate::check::parts_of(self, *p))
             .filter_map(|p| match &self.parts[p].kind {
-                Kind::List { of: Source::Data(n), .. } => Some(way_of(n).unwrap_or(n)),
+                Kind::List { of: Source::Data(n), .. } => Some(way_of(n).or(tabs_of(n)).unwrap_or(n)),
                 _ => None,
             })
             .collect();

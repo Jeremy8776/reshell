@@ -21,6 +21,8 @@ pub enum Key {
     /// F1 to F12.
     F(u8),
     Enter,
+    /// Only with Ctrl.
+    Tab,
     Backspace,
     Delete,
     Insert,
@@ -34,8 +36,9 @@ pub enum Key {
     Down,
 }
 
-const NAMED: [(&str, Key); 12] = [
+const NAMED: [(&str, Key); 13] = [
     ("enter", Key::Enter),
+    ("tab", Key::Tab),
     ("backspace", Key::Backspace),
     ("delete", Key::Delete),
     ("insert", Key::Insert),
@@ -76,12 +79,15 @@ impl Chord {
     fn allowed(&self, text: &str) -> Result<(), String> {
         use Key::*;
         let arrow = matches!(self.key, Left | Right | Up | Down);
-        let moves = arrow || matches!(self.key, Enter | Home | End | PageUp | PageDown);
+        let moves = arrow || matches!(self.key, Enter | Tab | Home | End | PageUp | PageDown);
         if self.ctrl && self.alt {
             return Err(format!("\"{text}\" types a letter on many keyboards. Use Ctrl or Alt, not both"));
         }
         if self.alt && self.key == F(4) {
             return Err("alt+f4 closes the window, in every program".into());
+        }
+        if self.alt && self.key == Tab {
+            return Err("alt+tab goes to another window, in every program".into());
         }
         if self.alt && self.shift && arrow {
             return Err("alt, shift and an arrow put an entry of a list somewhere else".into());
@@ -127,6 +133,7 @@ mod tests {
         assert_eq!((Chord::parse("ctrl+shift+n"), Chord::parse(" Shift + CTRL+N")), (Ok(c), Ok(c)));
         assert_eq!(Chord::parse("f2").unwrap().key, Key::F(2));
         assert_eq!(Chord::parse("alt+left").unwrap().key, Key::Left);
+        assert_eq!(Chord::parse("ctrl+shift+tab").unwrap().key, Key::Tab);
         assert!(Chord::parse("delete").is_ok() && Chord::parse("backspace").is_ok());
     }
 
@@ -138,6 +145,8 @@ mod tests {
             "shift+c",
             "left",
             "shift+down",
+            "tab",
+            "alt+tab",
             "enter",
             "home",
             "tab",

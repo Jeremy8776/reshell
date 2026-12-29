@@ -57,6 +57,7 @@ The keyboard goes to our window only if Explorer's would have had it.
 | `of = "data.files.way"` | The folders around the one that is shown, for an address bar |
 | `choose = "click"` in a list | A click chooses and a double click opens, as in Explorer |
 | `sort = "my.sort"` | The order is a value of the skin, so a click on a column can change it |
+| `"tab files ..."`, `of = "data.files.tabs"`, `"another window ..."` | Tabs, and one more window of the same skin |
 | `type = "preview"` and `on.space` | Space shows what is in the chosen file. Built on 29/12/2026, see [the settings](SKIN-SETTINGS.md#what-is-in-a-file-preview) |
 | `explorer = "files"` in a panel | This is the one that opens in place of Explorer, if the person has switched that on, and `files` is the source that shows the folder |
 
@@ -83,7 +84,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Icons in four sizes, List, Details, Tiles, Content | Built, seven of them. "Small icons" is the same as List here | 4 |
 | Hidden files, file endings | Built, two switches in the menu "View". The files of Windows itself stay hidden | 4 |
 | Long lists | Built, up to 20,000 entries in a folder. More are counted and not shown | 4 |
-| Tabs, and more than one window | Missing | 5 |
+| Tabs, and more than one window | Built. Each window has its own tabs, view and size. A folder that another program opens is a new tab in the window used last | 5 |
 | Search in all folders inside | Missing, only in this folder | 6 |
 | Filters on a column, grouping | Missing | 6 |
 | Details pane, preview pane | Only the preview on Space | 6 |
@@ -106,7 +107,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 2. **In place of Explorer** (built): the switch in the control panel.
 3. **By hand and by key** (built): shortcuts, maximise, properties, the path, a shortcut to a file.
 4. **Looking** (built): thumbnails, views, hidden files, long lists.
-5. **Tabs and windows.**
+5. **Tabs and windows** (built): tabs with the keys of Explorer, and up to 16 windows of a skin.
 6. **Finding**: in all folders inside, filters, groups, panes.
 7. **Places**: a tree, pins, recent files, new files.
 8. **With others**: "More...", ZIP files, a marked file, snapping.
@@ -136,7 +137,14 @@ Looking, in the same way:
 - A folder with 6,000 files: End was there after 0.15 s, letters go to a name, all of them chosen, finding one. Reshell took 25 MB before and up to 97 MB after.
 - Hidden files on and off, names without endings. The processes that make the pictures end by themselves.
 
-Not tried of that: Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
+Tabs and windows, in the same way:
+
+- A new tab, one behind, going from one to the next, closing by its cross, the middle button, the menu and Ctrl+W, and Ctrl+Shift+T. The last one closes the window.
+- Another window at the same folder, there after about half a second, with its own view and its own way back. Closing either one leaves the other.
+
+Not built of that: putting tabs in another order by dragging, and dropping a file on a tab.
+
+Not tried of "Looking": Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
 
 Not tried of the rest: the keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
 Not seen by Reshell: a folder that opens as a tab in a window of Explorer that is there already.

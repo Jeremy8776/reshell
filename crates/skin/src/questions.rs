@@ -2,10 +2,11 @@
 //! notifications with buttons and from programs that ask Reshell directly, and a skin sees no difference.
 use crate::check::controls;
 use crate::control::Control;
+use crate::effect::Effect;
 use crate::feed::{MOST_BUTTONS, Origin};
 use crate::read_feed::listed;
 use crate::reader::Reader;
-use crate::session::{Effect, Session, Who};
+use crate::session::{Session, Who};
 use crate::skin::{Action, Skin};
 
 impl Skin {

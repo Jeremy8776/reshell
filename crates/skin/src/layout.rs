@@ -463,9 +463,14 @@ pub(crate) fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) 
     }
 }
 
-/// Texts that may shrink get at most this much room. None of them stay when that is nothing.
+/// What may shrink gets at most this much room. No text of it stays when that is nothing, but a row keeps a little.
 fn limit(n: &mut Inst, cap: Option<f32>) {
-    if n.props.shrink == Some(true) {
+    if n.props.shrink == Some(true) && matches!(n.part.kind, Kind::Holder(_)) {
+        n.props.width.clone_from(&n.width);
+        if let (Some(c), Some(Size::Is(Num::Is(w)))) = (cap, &n.width) {
+            n.props.width = Some(Size::Is(Num::Is(w.min(c.max(LEAST_TEXT)))));
+        }
+    } else if n.props.shrink == Some(true) {
         n.cap = cap;
         n.absent = cap == Some(0.0);
         if let Some(c) = cap

@@ -5,11 +5,13 @@
 //! - A place is the names of folders from the allowed one down, so there is no name for anything above it.
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
+use crate::effect::{Effect, FileUse};
 use crate::entry::FileMark;
 use crate::feed::{Answer, Fed, FileSort, Origin, SortBy, Whether};
 use crate::go::{AllSteps, keep, steps_name, way_name};
-use crate::session::{Effect, FileUse, Session, Who};
+use crate::session::{Session, Who};
 use crate::skin::{Skin, Source};
+use crate::tabs::{Tabs, tabs_name};
 use crate::value::Val;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -25,9 +27,11 @@ const LONGEST_SOUGHT: usize = 100;
 #[derive(Clone, Default)]
 pub(crate) struct Room {
     /// Where it wants to be, by the name of the source.
-    at: BTreeMap<String, Vec<String>>,
+    pub(crate) at: BTreeMap<String, Vec<String>>,
     /// Where it was before.
     pub(crate) steps: AllSteps,
+    /// By the name of the source. None: there has never been more than one.
+    pub(crate) tabs: BTreeMap<String, Tabs>,
     /// What it shows: the answers for all, but its own for these sources.
     pub(crate) fed: Fed,
 }
@@ -77,16 +81,21 @@ impl Session {
     }
 
     pub(crate) fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
-        let all = &self.fed;
-        let new = || Room { fed: all.clone(), ..Default::default() };
-        let r = self.rooms.entry(panel.into()).or_insert_with(new);
         let top = to.is_empty();
-        r.at.insert(feed.into(), to);
+        self.room(panel).at.insert(feed.into(), to);
         // The top may be known, because others show it.
-        let known = all.get(feed).filter(|_| top).cloned();
+        let known = self.fed.get(feed).filter(|_| top).cloned();
         known.iter().for_each(|a| {
             self.hear(feed, a);
         });
+        self.tell_tabs(panel, feed);
+    }
+
+    /// Where this panel is. It begins with what all others show.
+    pub(crate) fn room(&mut self, panel: &str) -> &mut Room {
+        let all = &self.fed;
+        let new = || Room { fed: all.clone(), ..Default::default() };
+        self.rooms.entry(panel.into()).or_insert_with(new)
     }
 
     /// Out of the folder that is shown. Never above the first one.
@@ -114,13 +123,15 @@ impl Session {
         let mut all = vec![&mut self.fed];
         all.extend(self.rooms.values_mut().map(|r| &mut r.fed));
         for fed in all {
-            [feed.to_string(), way_name(feed), steps_name(feed)].iter().for_each(|n| _ = fed.remove(n));
+            let all = [feed.to_string(), way_name(feed), steps_name(feed), tabs_name(feed)];
+            all.iter().for_each(|n| _ = fed.remove(n));
         }
         self.about.retain(|_, a| a.feed != feed);
         self.chosen.clear();
         for r in self.rooms.values_mut() {
             r.at.remove(feed);
             r.steps.remove(feed);
+            r.tabs.remove(feed);
         }
     }
 

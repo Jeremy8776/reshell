@@ -6,9 +6,10 @@
 //! - Only the person adds, ticks off and removes, with a click or Enter, and at once. No timer and no script can.
 //! - Only what Reshell keeps itself can be changed. An entry of a connected calendar is only read.
 use crate::control::Asks;
+use crate::effect::Effect;
 use crate::feed::{Feed, ItemKind, Items, Origin};
 use crate::reader::{Reader, Section, did_you_mean};
-use crate::session::{Effect, Session};
+use crate::session::Session;
 use crate::skin::{Action, Skin, Source};
 use crate::time::LocalTime;
 use crate::value::Val;
