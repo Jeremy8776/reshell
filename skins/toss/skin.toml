@@ -4,6 +4,7 @@
 format = 2
 name = "Toss"
 about = "Take the widget on the desktop and throw it. It counts how often it hits a wall."
+kind = "demo"
 
 [colors]
 paper = "#ffd166"

@@ -5,6 +5,7 @@
 format = 2
 name = "Tuck"
 about = "A bar on every screen that hides itself, with the windows of that screen. Move the mouse to the edge."
+kind = "bar"
 
 [colors]
 paper = "#1d2126e0"

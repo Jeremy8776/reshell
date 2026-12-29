@@ -1,0 +1,7 @@
+[package]
+name = "reshell-items"
+description = "Events, tasks and notes: what they are, how calendar files say them, and which fall on which days. No Windows code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true

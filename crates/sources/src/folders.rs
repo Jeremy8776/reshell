@@ -1,9 +1,11 @@
 //! The names in folders, read again when something changes in them.
 use crate::alarm::Alarm;
+use crate::lanes::Lanes;
 use crate::listing::{self, Listing, Look};
-use crate::{Answer, TRY_AGAIN, Tell, Worker};
+use crate::search::Rank;
+use crate::{Answer, TRY_AGAIN, Tell};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Unpacking or copying changes a folder many times, one right after the other.
 const GATHER: Duration = Duration::from_millis(150);
@@ -15,26 +17,32 @@ const PART: u32 = 20;
 /// Nothing says when a disk comes or goes, and asking for them costs next to nothing.
 const DISKS: Duration = Duration::from_secs(5);
 
+/// How often the time of a folder is looked at that is not held open. That reads nothing in it.
+const GLANCE: Duration = Duration::from_secs(2);
+/// The same for a folder of another computer that does not say when something changes in it.
+const FAR: Duration = Duration::from_secs(10);
+
 type News = (Look, Answer<Listing>);
 
-pub struct Folders(Worker<Todo, News>);
+/// With a thread for each other computer, because one that is switched off lets everybody wait who asks it.
+pub struct Folders(Rank, Lanes<Todo, News>);
 
 pub enum Todo {
-    Watch(Vec<Look>),
+    /// With what says which names fit some letters.
+    Watch(Rank, Vec<Look>),
     /// Something changed in the one with this number.
     Changed(u64),
 }
 
 impl Folders {
     /// `tell` gets what is in a folder, and then only what is different from the last time.
-    pub fn new(tell: impl Fn(News) + Send + 'static) -> Folders {
-        Folders(Worker::new("folders", work, Box::new(tell)))
+    pub fn new(rank: Rank, tell: impl Fn(News) + Send + Sync + 'static) -> Folders {
+        Folders(rank, Lanes::new("folders", work, tell))
     }
     /// From now on these, and nothing else.
     pub fn watch(&mut self, all: Vec<Look>) {
-        if !all.is_empty() || self.0.started() {
-            self.0.send(Todo::Watch(all));
-        }
+        let rank = self.0;
+        self.1.share(all, Look::lane, |all| Todo::Watch(rank, all));
     }
 }
 
@@ -47,22 +55,42 @@ struct Watched {
     due: Option<Instant>,
     /// Not before, however much changes.
     rest: Instant,
+    /// Of a loose one: its own time when it was read, and when that was.
+    turned: Option<(SystemTime, Instant)>,
 }
 
 impl Watched {
-    fn look(&mut self, own: &Sender<Todo>) -> Option<Answer<Listing>> {
-        let (own, number) = (own.clone(), self.number);
-        let (shown, above) = listing::places(&self.what);
-        // Before reading, so that nothing gets lost in between.
-        self.alarm = Alarm::new(shown.as_deref(), above.as_deref(), move || {
-            let _ = own.send(Todo::Changed(number));
-        });
+    fn look(&mut self, own: &Sender<Todo>, rank: Rank) -> Option<Answer<Listing>> {
         let begin = Instant::now();
-        let got = listing::read(&self.what);
+        // Before reading, so that nothing gets lost in between.
+        // Of the bin, too, only the time is looked at: it lies on several disks.
+        let glances = self.what.loose || self.what.is_bin();
+        if glances {
+            let turned = listing::turned(&self.what);
+            // Not every disk keeps the time of its folders.
+            let same = self.turned.is_some_and(|(t, read)| Some(t) == turned && begin - read < TRY_AGAIN);
+            if same {
+                self.due = Some(begin + GLANCE);
+                return None;
+            }
+            self.turned = turned.map(|t| (t, begin));
+        } else {
+            let (own, number) = (own.clone(), self.number);
+            let (shown, above) = listing::places(&self.what);
+            self.alarm = Alarm::new(shown.as_deref(), above.as_deref(), move || {
+                let _ = own.send(Todo::Changed(number));
+            });
+        }
+        let got = listing::read(&self.what, rank);
         let now = Instant::now();
         self.rest = now + PAUSE.max((now - begin) * PART);
         // A stick that is put back in changes no folder that could be watched.
-        let again = if self.what.is_computer() { DISKS } else { TRY_AGAIN };
+        let again = match &self.what {
+            w if w.is_computer() => DISKS,
+            _ if glances => GLANCE,
+            w if w.is_far() => FAR,
+            _ => TRY_AGAIN,
+        };
         self.due = (got.is_err() || self.alarm.is_none()).then(|| now + again);
         if self.last.as_ref() == Some(&got) {
             return None;
@@ -82,7 +110,15 @@ fn follow(mut had: Vec<Watched>, wanted: Vec<Look>, numbers: &mut u64, now: Inst
         Some(i) => had.swap_remove(i),
         None => {
             *numbers += 1;
-            Watched { what, number: *numbers, alarm: None, last: None, due: Some(now), rest: now }
+            Watched {
+                what,
+                number: *numbers,
+                alarm: None,
+                last: None,
+                due: Some(now),
+                rest: now,
+                turned: None,
+            }
         }
     };
     wanted.into_iter().map(one).collect()
@@ -91,6 +127,7 @@ fn follow(mut had: Vec<Watched>, wanted: Vec<Look>, numbers: &mut u64, now: Inst
 fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
     let mut all: Vec<Watched> = vec![];
     let mut numbers = 0;
+    let mut rank: Rank = |_, _| vec![];
     loop {
         let news = match all.iter().filter_map(|w| w.due).min() {
             Some(t) => line.recv_timeout(t.saturating_duration_since(Instant::now())),
@@ -104,12 +141,15 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
         let now = Instant::now();
         for t in first.into_iter().chain(line.try_iter()) {
             match t {
-                Todo::Watch(wanted) => all = follow(all, wanted, &mut numbers, now),
+                Todo::Watch(r, wanted) => {
+                    rank = r;
+                    all = follow(all, wanted, &mut numbers, now);
+                }
                 Todo::Changed(n) => all.iter_mut().filter(|w| w.number == n).for_each(|w| w.changed(now)),
             }
         }
         for w in all.iter_mut().filter(|w| w.due.is_some_and(|t| t <= now)) {
-            if let Some(got) = w.look(&own) {
+            if let Some(got) = w.look(&own, rank) {
                 tell((w.what.clone(), got));
             }
         }
@@ -119,10 +159,9 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Sort;
 
     fn look(root: &str) -> Look {
-        Look { root: root.into(), inside: vec![], sort: Sort::Name, turned: false, only: vec![] }
+        Look { root: root.into(), ..Default::default() }
     }
 
     #[test]

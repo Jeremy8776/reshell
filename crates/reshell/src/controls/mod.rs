@@ -14,6 +14,7 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, post};
 use crate::menu;
+use crate::permit::Wish;
 use reshell_skin::{Dial, Energy, Level, Needs, Network, Order, Toggle};
 use std::sync::mpsc::{Receiver, Sender, channel};
 pub use tray::{Seen, Todo as TrayOrder};
@@ -27,7 +28,8 @@ pub enum News {
     },
     /// The output for sound that is in use now.
     Output(Option<String>),
-    Light(Option<u8>),
+    /// The lasting names of the screens that answer, the main one first, and their levels.
+    Light(Vec<(u64, u8)>),
     Network(Network),
     Radios {
         wifi: Option<bool>,
@@ -75,6 +77,7 @@ pub struct Hub {
     now: Needs,
     sound: Worker<sound::Todo>,
     light: Worker<light::Todo>,
+    lights: light::Lights,
     net: Worker<net::Todo>,
     pub tray: Worker<tray::Todo>,
     energy: energy::Watch,
@@ -87,6 +90,7 @@ impl Default for Hub {
             now: Needs::default(),
             sound: Worker::new("sound", sound::work),
             light: Worker::new("light", light::work),
+            lights: Default::default(),
             net: Worker::new("net", net::work),
             tray: Worker::new("tray", tray::work),
             energy: Default::default(),
@@ -159,17 +163,23 @@ impl App {
         if self.desk.feeding.iter().any(|f| !f.places.is_empty()) {
             self.ask_file_icons();
         }
+        self.ask_thumbnails();
         if n.tray && !was.tray {
             self.learn_tray();
         }
     }
 
     pub fn control_news(&mut self, n: News) {
+        if let News::Light(levels) = n {
+            self.hub.lights.learn(levels);
+            self.show_light();
+            return self.look_again(|n| n.brightness);
+        }
         let mut c = self.data.controls.clone();
         match n {
             News::Sound { volume, muted } => (c.volume, c.muted) = (volume, muted),
             News::Output(o) => c.output = o,
-            News::Light(b) => c.brightness = b,
+            News::Light(_) => {}
             News::Network(n) => c.network = Some(n),
             News::Radios { wifi, bluetooth } => (c.wifi, c.bluetooth) = (wifi, bluetooth),
             News::Energy(e) => c.energy = Energy { mode: c.energy.mode, ..e },
@@ -183,25 +193,18 @@ impl App {
 
     /// Whether the person allows what the skin asks for. The first time that is a question.
     pub fn allowed(&mut self) -> bool {
-        let skin = self.desk.live.skin();
-        let answer = self.desk.permits.allowed(self.control.0, &skin.name, &skin.asks);
-        match answer {
-            Ok(allowed) => {
-                self.desk.answered(Some(allowed));
-                allowed
-            }
-            // That is no answer of the person, so what they said before still counts.
-            Err(e) => {
-                self.desk.vain = true;
-                menu::tell(self.control.0, &e);
-                false
-            }
-        }
+        self.allowed_by(false)
+    }
+    /// `by_itself`: the skin wants it without a click.
+    pub fn allowed_by(&mut self, by_itself: bool) -> bool {
+        let asks = self.desk.live.skin().asks.clone();
+        // One that asks for nothing has nothing to be allowed.
+        !asks.nothing() && self.may(Wish::Skin(asks), by_itself)
     }
 
     /// Whether they have allowed it already.
     pub fn has_leave(&self) -> bool {
-        self.desk.permits.answer(&self.desk.live.skin().asks) == Ok(Some(true))
+        self.desk.permits.said(&Wish::Skin(self.desk.live.skin().asks.clone())) == Ok(Some(true))
     }
 
     /// Do it, if the person allows it.
@@ -228,8 +231,9 @@ impl App {
             }
             Order::Turn(Dial::Brightness, to) => {
                 let Some(now) = c.brightness.map(|v| to.from(v)) else { return };
-                c.brightness = Some(now);
-                self.hub.light.send(light::Todo::Set(now));
+                let todo = self.hub.lights.turn(now);
+                self.hub.light.send(todo);
+                self.show_light();
             }
             Order::Flip(t, s) => {
                 let is = match t {
@@ -302,7 +306,10 @@ mod tests {
     fn only_the_last_place_of_a_slider_counts() {
         use light::Todo::{Read, Set};
         let (tx, rx) = channel();
-        [Set(2), Set(3), Read, Set(4), Set(5)].into_iter().for_each(|t| tx.send(t).unwrap());
-        assert_eq!(latest(Set(1), &rx), [Set(3), Read, Set(5)]);
+        let one = Some(7);
+        let all = [Set(None, 2), Set(None, 3), Read, Set(None, 4), Set(None, 5), Set(one, 6), Set(one, 7)];
+        all.into_iter().for_each(|t| tx.send(t).unwrap());
+        let left = [Set(None, 3), Read, Set(None, 5), Set(one, 7)];
+        assert_eq!(latest(Set(None, 1), &rx), left, "one screen does not stand for another");
     }
 }

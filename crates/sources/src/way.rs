@@ -1,10 +1,14 @@
 //! Finds the way through the computer to a folder that somebody names or types: the disk first, then one name after
 //! the other. That is how the places of the folder "Computer" are written.
 //!
-//! Invariant: the way is the real one, after all links, and it leads to a folder on a disk of this computer. So
-//! whoever follows it from there finds the same folder.
-use crate::drives::COMPUTER;
-use crate::listing::{for_shell, open, really, root};
+//! Invariants:
+//! - The way is the real one, after all links, so whoever follows it from there finds the same folder.
+//! - A way to another computer comes only from a path that says so: one that begins with `\\`, or with a disk that is such
+//!   a folder. Whoever may not go there can tell by [`server_in`] before anything is asked, and by [`is_far`] after it.
+use crate::binned::RECYCLE_BIN;
+use crate::drives::{COMPUTER, begin, is_disk};
+use crate::far;
+use crate::listing::{for_shell, open, plain, really, root};
 use std::path::{Component, Path, PathBuf, Prefix};
 
 const NONE: &str = "There is no such folder on this computer";
@@ -16,11 +20,14 @@ pub fn way_of(wanted: &str) -> Result<Vec<String>, String> {
     if ["", COMPUTER, "This PC"].iter().any(|w| w.eq_ignore_ascii_case(wanted)) {
         return Ok(vec![]);
     }
-    let text = filled_in(wanted).replace('/', r"\");
-    if text.starts_with(r"\\") {
-        return Err("Folders on other computers can only be opened in Explorer".into());
+    if RECYCLE_BIN.eq_ignore_ascii_case(wanted) {
+        return Ok(vec![RECYCLE_BIN.into()]);
     }
-    let whole = if crate::drives::is_disk(&text) { format!(r"{text}\") } else { text };
+    let text = path_in(wanted);
+    if text.starts_with(r"\\") || text.get(..2).is_some_and(far::is_far_disk) {
+        return far_way(&text);
+    }
+    let whole = if is_disk(&text) { format!(r"{text}\") } else { text };
     let mut at = root(&whole).ok_or(NONE)?;
     if std::fs::metadata(&at).map_err(|_| NONE)?.is_file() {
         at.pop();
@@ -29,6 +36,63 @@ pub fn way_of(wanted: &str) -> Result<Vec<String>, String> {
     names(&for_shell(really(&f).ok_or(NONE)?)).ok_or_else(|| {
         "This folder is on another computer, or on a disk without a letter. Explorer can open it".into()
     })
+}
+
+fn path_in(typed: &str) -> String {
+    filled_in(typed.trim().trim_matches('"').trim()).replace('/', r"\")
+}
+
+/// The other computer that this leads to, if it does, such as `\\server`. Nothing is asked there for that.
+pub fn server_in(typed: &str) -> Option<String> {
+    let text = path_in(typed);
+    let server = text.strip_prefix(r"\\")?.split('\\').next()?;
+    Some(format!(r"\\{}", server.to_lowercase())).filter(|s| far::is_server(s))
+}
+
+/// Whether this is the Recycle Bin: as a folder of its own, or on the way through the computer.
+pub fn is_bin(root: &str, inside: &[String]) -> bool {
+    crate::drives::is_bin(root, inside)
+}
+
+/// Whether this way through the computer leads to another one.
+pub fn is_far(way: &[String]) -> bool {
+    way.first().is_some_and(|f| far::is_far(f))
+}
+
+/// The way to a folder of another computer. It is asked for each part of it, which can take long.
+fn far_way(text: &str) -> Result<Vec<String>, String> {
+    let rest = text.trim_start_matches('\\').trim_end_matches('\\');
+    let mut way: Vec<String> = rest.split('\\').map(String::from).collect();
+    if text.starts_with(r"\\") {
+        way[0] = format!(r"\\{}", way[0].to_lowercase());
+        if !far::is_server(&way[0]) {
+            return Err(NONE.into());
+        }
+        if way.len() == 1 {
+            return far::shares(&way[0], &mut |_| {}).map(|_| way);
+        }
+    }
+    if !way[1..].iter().all(|n| plain(n)) {
+        return Err(NONE.into());
+    }
+    let (top, inside) = begin(COMPUTER, &way).ok_or(NONE)?;
+    let known = way.len() - inside.len();
+    let home = PathBuf::from(top);
+    let mut at = inside.iter().fold(home.clone(), |p, n| p.join(n));
+    let refused = |e: std::io::Error| far::why(&e).to_string();
+    if !inside.is_empty() && std::fs::metadata(&at).map_err(refused)?.is_file() {
+        at.pop();
+    }
+    let real = |p: &Path| Ok::<_, String>(really(&open(p, false).map_err(refused)?).ok_or(far::SILENT)?);
+    let (home, at) = (real(&home)?, real(&at)?);
+    // By the names that they have there, in large and small letters.
+    let inside = at.strip_prefix(&home).map_err(|_| far::SILENT)?;
+    way.truncate(known);
+    // The top of a shared folder can come without a \\ at its end, which is then the first part of the rest.
+    for n in inside.components().filter(|n| *n != Component::RootDir) {
+        way.push(n.as_os_str().to_str().ok_or(NONE)?.into());
+    }
+    Ok(way)
 }
 
 /// `%TEMP%` and the like. What Windows does not know stays as it is, because a name can have a `%` in it.
@@ -65,6 +129,7 @@ fn names(at: &Path) -> Option<Vec<String>> {
 pub fn written(way: &[String]) -> String {
     match way {
         [] => COMPUTER.into(),
+        [one] if !is_disk(one) => one.clone(),
         [disk] => format!(r"{disk}\"),
         [disk, rest @ ..] => {
             let at = rest.iter().fold(PathBuf::from(format!(r"{disk}\")), |p, n| p.join(n));
@@ -107,7 +172,11 @@ mod tests {
     fn what_is_no_folder_here_is_said() {
         for bad in [
             "Secrets",
-            r"\\server\a",
+            r"\\",
+            r"\\.\pipe\a",
+            r"\\?\C:\Windows",
+            r"\\localhost\C$\a\..\b",
+            r"\\a@SSL\b",
             r"C:\no such folder",
             r"C:\a\..\b",
             "::{20D04FE0}",
@@ -129,5 +198,21 @@ mod tests {
     fn a_way_is_written_as_a_path() {
         let way = |w: &[&str]| written(&w.iter().map(|n| n.to_string()).collect::<Vec<_>>());
         assert_eq!([way(&[]), way(&["C:"]), way(&["C:", "a", "b c"])], ["Computer", r"C:\", r"C:\a\b c"]);
+        assert_eq!([way(&[r"\\nas"]), way(&[r"\\nas", "a", "b"])], [r"\\nas", r"\\nas\a\b"]);
+        assert_eq!(way(&["Recycle Bin"]), "Recycle Bin");
+    }
+
+    #[test]
+    fn another_computer_is_told_before_it_is_asked() {
+        for (typed, server) in
+            [(r"\\NAS\a b\c", r"\\nas"), ("//nas/a", r"\\nas"), (" \"\\\\nas\" ", r"\\nas")]
+        {
+            assert_eq!(server_in(typed).as_deref(), Some(server), "{typed}");
+        }
+        for typed in ["", "C:", r"C:\a", "nas", "Computer", "Recycle Bin"] {
+            assert_eq!(server_in(typed), None, "{typed}");
+        }
+        assert!(is_far(&[r"\\nas".into(), "a".into()]) && !is_far(&[]) && !is_far(&["Recycle Bin".into()]));
+        assert_eq!(way_of("recycle bin"), Ok(vec!["Recycle Bin".into()]));
     }
 }

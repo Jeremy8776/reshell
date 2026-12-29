@@ -1,5 +1,6 @@
 //! Sizes and places inside a panel. First every part says how large it wants to be (`measure`), then each
 //! holder shares out what there is (`arrange`).
+use crate::long::Rows;
 use crate::props::{AS_FIT, Align, Num, Size};
 use crate::scene::Measure;
 use crate::skin::{Flow, Kind, Shape};
@@ -56,8 +57,13 @@ fn patience(n: &Inst) -> u8 {
     match n.part.kind {
         _ if scrolls(n) => 2,
         Kind::List { .. } => 1,
+        _ if cut_short(n) => 1,
         _ => n.kids.iter().map(patience).max().unwrap_or(0),
     }
+}
+/// One line of text that fills what is there: with less room it ends in dots.
+fn cut_short(n: &Inst) -> bool {
+    matches!(n.part.kind, Kind::Text) && n.props.wrap == Some(false) && fills(n).0
 }
 fn gives_way(n: &Inst) -> bool {
     patience(n) > 0
@@ -80,9 +86,13 @@ impl<'a> Layout<'_, 'a> {
         let room = inner((w.unwrap_or(room.0), h.unwrap_or(room.1)), pad);
         if scrolls(n) {
             // As high as what is in it, until there is no more room.
-            let c = self.kids(n, (room.0, ENDLESS));
+            let c = match n.long.is_some() {
+                true => self.long_size(n, room.0),
+                false => self.kids(n, (room.0, ENDLESS)),
+            };
             n.tall = c.1;
-            n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(c.1.min(room.1) + pad[0] + pad[2]));
+            let high = (c.1.min(room.1) + pad[0] + pad[2]).min(n.props.most_height.unwrap_or(ENDLESS));
+            n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(high));
             return n.size;
         }
         let c = match &n.part.kind {
@@ -98,8 +108,8 @@ impl<'a> Layout<'_, 'a> {
                 (LEAST_FILL, self.m.line("Ag", l.size, l.weight).1.ceil())
             }
             Kind::Slider(_) => (LEAST_FILL, 8.0),
-            Kind::Icon { window: true } => (24.0, 24.0),
-            Kind::Icon { window: false } => (16.0, 16.0),
+            Kind::Icon { window: true, .. } => (24.0, 24.0),
+            Kind::Icon { window: false, .. } => (16.0, 16.0),
             Kind::Image { .. } => (64.0, 64.0),
             Kind::Window => (240.0, 150.0),
             Kind::Preview => (480.0, 360.0),
@@ -239,7 +249,7 @@ impl<'a> Layout<'_, 'a> {
         let w =
             n.lines.iter().map(|x| self.m.line(&x.0, l.size, l.weight).0.ceil() + 1.0).fold(0.0, f32::max);
         let h = n.lines.iter().map(|x| x.1).sum();
-        (if n.cap.is_some() || wrap { w.min(most) } else { w }, h)
+        (if n.cap.is_some() || wrap || cut_short(n) { w.min(most) } else { w }, h)
     }
 
     /// Too many entries for the room: titles get narrower, then go, and then the last entries go.
@@ -323,6 +333,52 @@ impl<'a> Layout<'_, 'a> {
         }
     }
 
+    /// The size of all entries of a long list, by the one that is there to be measured.
+    fn long_size(&mut self, n: &mut Inst<'a>, wide: f32) -> Pair {
+        let (flow, gap, columns) = (n.flow, n.props.gap.unwrap_or(6.0), n.props.columns);
+        // The first entry, and the part above a group if there are any.
+        let mut sizes = n.kids.iter_mut().map(|k| self.outer(k, (wide, ENDLESS), flow));
+        let Some(one) = sizes.next() else { return (0.0, 0.0) };
+        let head = sizes.next();
+        let Some(long) = &n.long else { return (0.0, 0.0) };
+        let mut rows = Rows::new(long.count, columns, flow, one, gap, wide);
+        if let Some(h) = head {
+            rows = rows.with(&long.groups, h.1);
+        }
+        let across = if flow == Flow::Grid { rows.across.min(rows.count).max(1) } else { 1 };
+        let size = (across as f32 * (one.0 + gap) - gap, rows.high());
+        n.rows = Some(rows);
+        size
+    }
+
+    /// Make those of its entries that are near what is seen, which is `high`, and give them their places.
+    fn long_kids(&mut self, n: &mut Inst<'a>, wide: f32, at: Pair, high: f32) {
+        let (flow, gap) = (n.flow, n.props.gap.unwrap_or(6.0));
+        let Some(long) = n.long.clone() else { return };
+        let mut sizes = n.kids.iter().map(|k| (k.size.0 * k.zoom, k.size.1 * k.zoom));
+        let Some(one) = sizes.next() else { return };
+        let mut rows = Rows::new(long.count, n.props.columns, flow, one, gap, wide);
+        if let Some(h) = sizes.next() {
+            rows = rows.with(&long.groups, h.1);
+        }
+        drop(sizes);
+        let made = long.made(rows.near(n.scroll.0, high), &n.key, self.builder.session);
+        let heads = if long.steady() { rows.heads(n.scroll.0, high) } else { 0..rows.sections.len() };
+        self.builder.some(n, &long, &made, heads.clone());
+        let rows = Rows { first: rows.first.offset(at.0, at.1), ..rows };
+        let entries = made.len();
+        for (k, i) in n.kids.iter_mut().zip(made) {
+            self.outer(k, (rows.first.w, ENDLESS), flow);
+            let r = rows.spot(i);
+            self.put(k, (r.w, r.h), (r.x, r.y));
+        }
+        for (k, i) in n.kids.iter_mut().skip(entries).zip(heads) {
+            self.outer(k, (wide, ENDLESS), Flow::Column);
+            self.put(k, (wide, rows.head - gap), (at.0, at.1 + rows.sections[i].top));
+        }
+        n.rows = Some(rows);
+    }
+
     /// Give a part its final size and its children their places.
     pub fn arrange(&mut self, n: &mut Inst<'a>, size: Pair) {
         n.size = size;
@@ -335,6 +391,9 @@ impl<'a> Layout<'_, 'a> {
             n.scroll = (gone.clamp(0.0, most), most);
             room.1 += most;
             at.1 -= n.scroll.0;
+            if n.long.is_some() {
+                return self.long_kids(n, room.0, at, size.1);
+            }
         }
         self.share(&mut n.kids, n.flow, gap, n.props.columns, room, at);
     }
@@ -412,7 +471,7 @@ impl<'a> Layout<'_, 'a> {
 }
 
 /// How many columns there is place for, also when there are fewer entries. `fit`: the room, the widest entry and the gap.
-fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) -> usize {
+pub(crate) fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) -> usize {
     let (room, one, gap) = fit;
     match columns {
         Some(AS_FIT) => (((room + gap + 0.01) / (one + gap).max(1.0)) as usize).max(1),
@@ -421,9 +480,14 @@ fn columns_for(n: usize, columns: Option<f32>, fit: (f32, f32, f32)) -> usize {
     }
 }
 
-/// Texts that may shrink get at most this much room. None of them stay when that is nothing.
+/// What may shrink gets at most this much room. No text of it stays when that is nothing, but a row keeps a little.
 fn limit(n: &mut Inst, cap: Option<f32>) {
-    if n.props.shrink == Some(true) {
+    if n.props.shrink == Some(true) && matches!(n.part.kind, Kind::Holder(_)) {
+        n.props.width.clone_from(&n.width);
+        if let (Some(c), Some(Size::Is(Num::Is(w)))) = (cap, &n.width) {
+            n.props.width = Some(Size::Is(Num::Is(w.min(c.max(LEAST_TEXT)))));
+        }
+    } else if n.props.shrink == Some(true) {
         n.cap = cap;
         n.absent = cap == Some(0.0);
         if let Some(c) = cap

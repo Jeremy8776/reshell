@@ -1,7 +1,7 @@
 //! What the data sources have said last, and the form in which a skin gets it.
 use crate::files::Card;
 use reshell_skin::{Answer as Told, FileMark, MOST_ENTRIES, Record, Val, crumbs};
-use reshell_sources::{Player, Playing, Reading};
+use reshell_sources::{NewKind, Player, Playing, Reading};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -81,6 +81,19 @@ pub fn from_reading(r: Reading) -> (Record, Vec<Record>, Vec<Card>) {
     }
 }
 
+pub fn from_kinds(all: &[NewKind]) -> (Record, Vec<Record>, Vec<Card>) {
+    let entry = |k: &NewKind| {
+        let ending = Val::Text(k.ending.clone());
+        Record::from([
+            ("id".into(), ending.clone()),
+            ("name".into(), Val::Text(k.name.clone())),
+            ("ending".into(), ending),
+        ])
+    };
+    let count = ("count".into(), Val::Num(all.len() as f64));
+    (Record::from([count]), all.iter().map(entry).collect(), vec![])
+}
+
 impl Said {
     pub fn news(&mut self, got: Result<(Record, Vec<Record>, Vec<Card>), String>) {
         match got {
@@ -104,6 +117,7 @@ impl Said {
         let mark = |c: &Card| FileMark {
             id: c.id,
             file: c.file.clone(),
+            below: c.below.clone(),
             folder: c.folder,
             stamp: c.stamp.into(),
             icon: icon(c.picture).map(|v| (c.picture, v)),
@@ -122,17 +136,25 @@ impl Said {
     pub fn dress(&mut self, values: Record, list: Vec<Record>) {
         (self.values, self.list, self.ready) = (values, list, None);
     }
-    /// The files in a folder have other pictures now.
+    /// The entries have other pictures now.
     pub fn undress(&mut self) {
         self.ready = None;
     }
 
     /// For a skin that shows the folder at the end of `place`, which begins at the one called `top`.
-    pub fn told_files(&mut self, place: &[String], top: &str, icon: &dyn Fn(u64) -> Option<u32>) -> Rc<Told> {
+    /// `sought`: the letters that all of it fits.
+    pub fn told_files(
+        &mut self,
+        place: &[String],
+        top: &str,
+        sought: &str,
+        icon: &dyn Fn(u64) -> Option<u32>,
+    ) -> Rc<Told> {
         if let Some(r) = &self.ready {
             return r.clone();
         }
-        let new = Told { place: place.into(), way: crumbs(top, place), ..self.told(false, icon) };
+        let (way, sought) = (crumbs(top, place), sought.into());
+        let new = Told { place: place.into(), way, sought, ..self.told(false, icon) };
         if self.failed.is_some() {
             // It gets older.
             return Rc::new(new);
@@ -186,14 +208,14 @@ mod tests {
         let entry = Record::from([("name".into(), Val::Text("a.txt".into()))]);
         said.news(Ok((Record::new(), vec![entry], vec![])));
         let place = ["in".to_string()];
-        let first = said.told_files(&place, "", &|_| None);
+        let first = said.told_files(&place, "", "", &|_| None);
         assert_eq!((&first.place[..], first.list.len(), first.age), (&place[..], 1, 0));
-        assert!(Rc::ptr_eq(&first, &said.told_files(&place, "", &|_| None)));
+        assert!(Rc::ptr_eq(&first, &said.told_files(&place, "", "", &|_| None)));
         said.undress();
-        assert!(!Rc::ptr_eq(&first, &said.told_files(&place, "", &|_| None)));
+        assert!(!Rc::ptr_eq(&first, &said.told_files(&place, "", "", &|_| None)));
         // The names stay when it cannot be read any more, with the reason beside them.
         said.news(Err("no".into()));
-        let told = said.told_files(&place, "", &|_| None);
+        let told = said.told_files(&place, "", "", &|_| None);
         assert!(told.failed.is_some() && told.list == first.list);
     }
 }

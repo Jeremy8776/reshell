@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TARGET = "x86_64-pc-windows-msvc"
 TOP = "Reshell"
 FOLDERS = ["skins", "themes"]
-FILES = ["restore-taskbar.cmd", "tools/restore-taskbar.ps1", "LICENSE-MIT", "LICENSE-APACHE"]
+FILES = ["restore-taskbar.cmd", "tools/restore-taskbar.ps1", "tools/claude-code/permission.ps1", "LICENSE-MIT", "LICENSE-APACHE"]
 LICENCE = re.compile(r"(licen[sc]e|copying|copyright|notice|unlicense)", re.I)
 # It has no licence file of its own. It comes from the same repository as mlua.
 SAME_AS = {"mlua-sys": "mlua"}

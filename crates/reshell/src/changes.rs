@@ -9,11 +9,13 @@
 use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, post};
+use crate::landing::Plan;
 use crate::menu;
+use crate::permit::Wish;
 use crate::question;
 use reshell_files::{Done, Named, Order, Outcome, Person, Place, Problem, Question, carry_out};
-use reshell_skin::{FileChange, FileMark, Origin};
-use reshell_sources::Stamp;
+use reshell_skin::{COMPUTER, FileChange, FileMark, NETWORK, Origin};
+use reshell_sources::{Stamp, is_bin, is_far};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -52,6 +54,7 @@ pub struct Went {
     /// The folder that was allowed, as the skin names it.
     folder: String,
     outcome: Outcome,
+    plan: Option<Plan>,
 }
 
 impl Changes {
@@ -76,7 +79,7 @@ impl Changes {
 }
 
 pub fn named(m: FileMark) -> Named {
-    Named { file: m.file, stamp: Stamp::from(m.stamp) }
+    Named { below: m.below, file: m.file, stamp: Stamp::from(m.stamp) }
 }
 
 fn order(at: Place, what: FileChange) -> Order {
@@ -84,9 +87,14 @@ fn order(at: Place, what: FileChange) -> Order {
     match what {
         FileChange::Rename { what, to } => Order::Rename { at, what: named(what), to },
         FileChange::Recycle(w) => Order::Recycle { at, what: all(w) },
+        FileChange::Restore(w) => Order::Restore(all(w)),
         FileChange::Cut(w) => Order::Cut { at, what: all(w) },
+        FileChange::Link(w) => Order::Link { at, what: all(w) },
+        FileChange::Compress(w) => Order::Compress { at, what: all(w) },
+        FileChange::Extract(w) => Order::Extract { at, what: all(w) },
         FileChange::Paste => Order::Paste { at },
         FileChange::NewFolder => Order::NewFolder { at },
+        FileChange::NewFile(ending) => Order::NewFile { at, ending },
     }
 }
 
@@ -122,10 +130,10 @@ impl Desk {
     }
 
     pub fn carry_out(&mut self, folder: String, order: Order) {
-        let desk = self.number;
+        let (desk, plan) = (self.number, self.plan(&order));
         let work = move || {
             let outcome = carry_out(order, &Person { ask: &ask, windows: true });
-            post(Event::Changed(Box::new(Went { desk, folder, outcome })));
+            post(Event::Changed(Box::new(Went { desk, folder, outcome, plan })));
         };
         let mut all = AT_WORK.lock().unwrap_or_else(|e| e.into_inner());
         all.retain(|t| !t.is_finished());
@@ -140,6 +148,11 @@ impl Desk {
     }
 }
 
+/// Which question covers changes here: other computers have one of their own.
+pub fn change_in(root: &str, inside: &[String]) -> String {
+    if root == COMPUTER && is_far(inside) { NETWORK } else { root }.into()
+}
+
 impl App {
     /// Whether the person lets this skin change files in this folder. The first time that is a question.
     pub fn may_change(&mut self, folder: &str) -> bool {
@@ -148,13 +161,7 @@ impl App {
         if !skin.change.iter().any(|c| c == folder) || !self.allowed() {
             return false;
         }
-        let name = &self.desk.live.skin().name;
-        let answer = self.desk.permits.may_change(self.control.0, name, folder);
-        self.news_for_panel = true;
-        answer.unwrap_or_else(|e| {
-            menu::tell(self.control.0, &e);
-            false
-        })
+        self.may(Wish::Change(folder.into()), false)
     }
 
     /// The person has clicked something that changes files.
@@ -162,11 +169,29 @@ impl App {
         let Some(Origin::Folder { folder, .. }) = self.desk.live.skin().feed(feed).map(|f| &f.from) else {
             return;
         };
-        let folder = folder.clone();
+        let root = folder.clone();
+        let folder = change_in(&root, &inside);
+        if is_bin(&root, &inside) != matches!(what, FileChange::Restore(_)) {
+            if !matches!(what, FileChange::Restore(_)) {
+                menu::tell(self.control.0, "In the Recycle Bin, things can only be put back.");
+            }
+            return;
+        }
+        let of_files = !matches!(what, FileChange::Paste | FileChange::NewFolder | FileChange::NewFile(_));
+        if root == COMPUTER && inside.is_empty() && of_files {
+            let what = "A whole disk cannot be renamed, moved or put into the Recycle Bin here. Choose something on it.";
+            return menu::tell(self.control.0, what);
+        }
+        if folder == NETWORK && !self.desk.live.skin().change.contains(&folder) {
+            return menu::tell(self.control.0, "This skin does not change files on other computers.");
+        }
         if self.desk.changes.again(Some(&what), Instant::now()) || !self.may_change(&folder) {
             return;
         }
-        let at = Place { root: folder.clone(), inside };
+        if matches!(what, FileChange::Recycle(_)) {
+            self.remember_neighbour();
+        }
+        let at = Place { root, inside };
         self.desk.carry_out(folder, order(at, what));
     }
 
@@ -185,15 +210,17 @@ impl App {
 
     /// A change is over.
     pub fn changed_files(&mut self, went: Went) -> windows::core::Result<()> {
-        let Went { desk, folder, outcome } = went;
+        let Went { desk, folder, outcome, plan } = went;
         // The skin may have been switched off meanwhile.
         if let Some(s) = self.seat(|d| !d.own && d.number == desk) {
             self.at(s, |a| {
+                a.desk.landed(plan, outcome.done.as_ref());
                 a.desk.changes.over(folder, outcome.done);
                 a.desk.say_undoable();
                 Ok(())
             })?;
         }
+        self.hub.sources.look_again();
         // Whoever stopped it knows.
         if let Some(p) = outcome.problem.filter(|p| *p != Problem::Stopped) {
             menu::tell(self.control.0, &p.to_string());
@@ -234,7 +261,14 @@ mod tests {
     #[test]
     fn the_file_that_was_seen_is_named() {
         let stamp = Stamp::new(7, 9);
-        let m = FileMark { id: 1, file: "a.txt".into(), folder: false, stamp: stamp.into(), icon: None };
-        assert_eq!(named(m), Named { file: "a.txt".into(), stamp });
+        let m = FileMark {
+            id: 1,
+            file: "a.txt".into(),
+            folder: false,
+            stamp: stamp.into(),
+            icon: None,
+            ..Default::default()
+        };
+        assert_eq!(named(m), Named { below: vec![], file: "a.txt".into(), stamp });
     }
 }

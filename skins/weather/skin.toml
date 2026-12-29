@@ -4,6 +4,7 @@
 format = 2
 name = "Weather"
 about = "The weather now and for five days, from Open-Meteo. Fill in where you are, and it begins."
+kind = "widget"
 
 # Reshell asks you once, and goes to no other address for this skin. The service sees your internet address and the
 # place that you have filled in. It is free and needs no key.

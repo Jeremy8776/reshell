@@ -1,0 +1,257 @@
+# ---- The layouts: which skins are on, where they stand, and the theme, under a name. See own/layout_page.rs. ----
+
+[part.layouts_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["layouts_head", "layouts_body"]
+
+[part.layouts_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["layouts_title", "flex", "frame"]
+
+[part.layouts_title]
+type = "column"
+gap = 2
+content = ["layouts_name", "layouts_about"]
+
+[part.layouts_name]
+text = "Layouts"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.layouts_about]
+text = "The skins that are on, where they stand, and the theme."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.layouts_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 10
+align = "top"
+scroll = true
+content = ["layout_new", "layouts_said", "layouts_none", "layouts_back_row"]
+when."my.has_layouts" = { content = ["layout_new", "layouts_said", "layouts_list", "layouts_back_row"] }
+
+# Save how it is now.
+
+[part.layout_new]
+type = "row"
+width = "fill"
+gap = 8
+padding = [12, 12]
+radius = 12
+background = "side"
+content = ["layout_field", "layout_save"]
+
+[part.layout_field]
+type = "field"
+value = "my.layout_name"
+placeholder = "Name this layout, such as Work"
+label = "Name for the layout that is on the screens now"
+width = "fill"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+on.enter = "run layout_save"
+when.focus = { border = "accent" }
+
+[part.layout_save]
+text = "Save it"
+label = "Save the layout that is on the screens now"
+padding = [8, 14]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run layout_save"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.layouts_said]
+type = "column"
+width = "fill"
+content = []
+when."my.layout_note" = { content = ["layouts_note"] }
+
+[part.layouts_note]
+text = "{my.layout_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"
+
+[part.layouts_none]
+text = "Nothing is saved yet. Put your skins where you want them, then give the whole of it a name here."
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.layouts_list]
+type = "list"
+of = "my.layouts"
+each = "layout"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.layout]
+type = "row"
+width = "fill"
+gap = 8
+padding = [12, 12, 12, 14]
+radius = 12
+background = "side"
+border = "none"
+content = ["layout_words", "layout_use", "layout_over", "layout_delete"]
+when."item.active" = { border = "accent" }
+when."item.same" = { content = ["layout_words", "layout_delete"] }
+when."item.sure" = { content = ["layout_words", "layout_keep", "layout_sure"] }
+
+[part.layout_words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["layout_name", "layout_about"]
+
+[part.layout_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+wrap = false
+
+[part.layout_about]
+text = "{item.about}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = true
+when."item.sure" = { text = "Delete it? The skins stay as they are." }
+
+[part.layout_use]
+text = "Switch to it"
+label = "Switch to the layout {item.name}"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run layout_use"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.layout_over]
+text = "Save over"
+label = "Save how it is now as {item.name}"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run layout_over"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.layout_delete]
+type = "stack"
+width = 30
+height = 30
+radius = 8
+border = "none"
+color = "quiet"
+move = "calm"
+label = "Delete the layout {item.name}"
+content = ["layout_bin"]
+on.click = "run layout_delete"
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.layout_bin]
+type = "icon"
+symbol = "E74D"
+size = 13
+
+[part.layout_keep]
+text = "Keep it"
+label = "Keep the layout {item.name}"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run layout_keep"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.layout_sure]
+text = "Delete"
+label = "Yes, delete the layout {item.name}"
+padding = [7, 12]
+radius = 8
+background = "#ff7a9040"
+border = "none"
+move = "calm"
+on.click = "run layout_sure"
+when.hover = { background = "#ff7a9066" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# The way back, from the first switch on.
+
+[part.layouts_back_row]
+type = "column"
+width = "fill"
+content = []
+when."my.layout_before" = { content = ["layouts_back"] }
+
+[part.layouts_back]
+type = "row"
+width = "fill"
+gap = 10
+padding = [10, 12]
+radius = 12
+border = "none"
+move = "calm"
+label = "Go back to how it was before: {my.layout_before}"
+content = ["layouts_back_sign", "layouts_back_text", "layouts_back_says"]
+on.click = "run layout_back"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.layouts_back_sign]
+type = "icon"
+symbol = "E7A7"
+size = 14
+color = "quiet"
+
+[part.layouts_back_text]
+text = "Go back to how it was"
+
+[part.layouts_back_says]
+text = "{my.layout_before}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+

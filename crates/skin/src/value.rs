@@ -2,6 +2,7 @@
 use crate::control::Controls;
 use crate::entry::{App, Entry, Program, TrayIcon};
 use crate::feed::{self, Fed};
+use crate::pins::Pin;
 use crate::time::{ClockStep, LocalTime, TimeFormat};
 use std::collections::BTreeMap;
 
@@ -105,6 +106,10 @@ pub struct World<'a> {
     /// In the order of Windows.
     pub tray: &'a [TrayIcon],
     pub active: Option<u64>,
+    /// What the person has pinned to the bar, in that order.
+    pub pins: &'a [Pin],
+    /// How many notifications wait, by the number of a window or of a pinned program. Empty for a skin that may not see them.
+    pub notices: &'a BTreeMap<u64, u32>,
 }
 
 /// What a skin wants to know. Nothing else is read from the system.
@@ -127,6 +132,8 @@ pub struct Needs {
     pub language: bool,
     /// The open windows. Everybody knows them, so nothing is read for this: it only says who shows them.
     pub apps: bool,
+    /// How many notifications the windows have.
+    pub notices: bool,
     /// Battery, plug and power mode.
     pub energy: bool,
     /// The list of screens.
@@ -145,6 +152,7 @@ impl Needs {
         self.programs |= o.programs;
         self.tray |= o.tray;
         self.apps |= o.apps;
+        self.notices |= o.notices;
         self.language |= o.language;
         self.energy |= o.energy;
         self.screens |= o.screens;
@@ -184,6 +192,8 @@ pub enum Name {
     Plugged,
     PowerMode,
     Brightness,
+    /// The name of the screen that was picked for it.
+    BrightnessScreen,
     Network,
     NetworkKind,
     Wifi,
@@ -209,7 +219,7 @@ pub enum Name {
 }
 
 /// For error messages.
-pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, sound.output, brightness, \
+pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, sound.output, brightness, brightness.screen, \
                          battery, battery.charging, power.plugged, power.mode, \
                          network, network.kind, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
                          hour, minute, weekday, day, month, time:HH:mm, item. and a name in a list, my. and a name of your own, \
@@ -237,6 +247,7 @@ impl Name {
             "power.plugged" => Name::Plugged,
             "power.mode" => Name::PowerMode,
             "brightness" => Name::Brightness,
+            "brightness.screen" => Name::BrightnessScreen,
             "network" => Name::Network,
             "network.kind" => Name::NetworkKind,
             "wifi" => Name::Wifi,
@@ -284,7 +295,7 @@ impl Name {
                 Needs { energy: true, ..Default::default() }
             }
             Name::Volume | Name::Muted | Name::Output => Needs { sound: true, ..Default::default() },
-            Name::Brightness => Needs { brightness: true, ..Default::default() },
+            Name::Brightness | Name::BrightnessScreen => Needs { brightness: true, ..Default::default() },
             Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },
             Name::Wifi | Name::Bluetooth => Needs { radios: true, ..Default::default() },
             Name::Hour | Name::Minute | Name::Weekday | Name::Day | Name::Month => clock(ClockStep::Minute),
@@ -317,6 +328,7 @@ impl Name {
             Name::Plugged => flag(c.energy.plugged),
             Name::PowerMode => c.energy.mode.map_or(Val::Nothing, |m| Val::Text(m.into())),
             Name::Brightness => num(c.brightness.map(f64::from)),
+            Name::BrightnessScreen => c.lit.as_ref().map_or(Val::Nothing, |n| Val::Text(n.clone())),
             Name::Network => net.map_or(Val::Nothing, |n| Val::Text(n.name.clone())),
             Name::NetworkKind => net.map_or(Val::Nothing, |n| Val::Text(n.kind.into())),
             Name::Wifi => flag(c.wifi),

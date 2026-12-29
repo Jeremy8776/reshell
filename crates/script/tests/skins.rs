@@ -2,6 +2,8 @@
 mod common;
 use common::*;
 use reshell_skin::*;
+use std::rc::Rc;
+use std::time::Duration;
 
 fn text(d: &Desk, name: &str) -> String {
     match d.my.get(name) {
@@ -121,6 +123,7 @@ fn the_launcher_tells_copies_from_programs() {
 /// The calendar on this day, whose weekday is given.
 fn calendar(year: u16, month: u16, day: u16, weekday: u16) -> Desk {
     let mut d = Desk::empty();
+    d.skin = parse(include_str!("../../../skins/calendar/skin.toml")).unwrap_or_else(|e| panic!("{e}"));
     d.data.time = LocalTime { year, month, day, weekday, ..Default::default() };
     d.start(include_str!("../../../skins/calendar/calendar.luau")).unwrap_or_else(|p| panic!("{p}"));
     d
@@ -164,8 +167,52 @@ fn the_calendar_knows_its_months() {
 }
 
 #[test]
-fn the_island_shows_the_volume_only_when_it_changes() {
+fn the_calendar_marks_the_days_on_which_something_is() {
+    let mut d = calendar(2026, 12, 28, 1);
+    let day = |t: &str| Val::Text(t.into());
+    let plan =
+        |first: &str, last: &str| Record::from([("day".into(), day(first)), ("last".into(), day(last))]);
+    // One for three days, one on no day, and one task from before the page.
+    let list = vec![plan("2026-12-30", "2027-01-01"), Record::new(), plan("2026-11-01", "2026-11-01")];
+    d.fed.insert("plans".into(), std::rc::Rc::new(Answer { list, known: true, ..Default::default() }));
+    d.call("page").unwrap();
+    let on = |d: &Desk, k: &str| {
+        let Some(Val::List(l)) = d.my.get("days") else { panic!() };
+        l.iter().filter(|r| r[k] == Val::Flag(true)).map(|r| r["day"].show()).collect::<Vec<_>>()
+    };
+    assert_eq!(on(&d, "busy"), ["2026-12-30", "2026-12-31", "2027-01-01"]);
+    assert_eq!((text(&d, "first"), text(&d, "day")), ("2026-11-30".into(), "2026-12-28".into()));
+    assert_eq!(
+        (on(&d, "chosen"), text(&d, "day_name")),
+        (vec!["2026-12-28".into()], "Monday 28 December".into())
+    );
+    // A click on a day of the next month, which is on the same page.
+    let Some(Val::List(l)) = d.my.get("days").cloned() else { panic!() };
+    let new_year = l.iter().find(|r| r["day"].show() == "2027-01-01").unwrap();
+    assert_eq!(new_year["label"].show(), "Friday 1, something is on");
+    d.call_with("choose", &Record::new(), Some(new_year)).unwrap();
+    assert_eq!(
+        (on(&d, "chosen"), text(&d, "day_name")),
+        (vec!["2027-01-01".into()], "Friday 1 January".into())
+    );
+}
+
+/// The states that the script switches on.
+fn on(names: &[&str]) -> Vec<Action> {
+    names.iter().map(|n| Action::State(Switch::On, None, n.to_string())).collect()
+}
+
+/// A world with the source of questions that the island has.
+fn island() -> Desk {
     let mut d = Desk::empty();
+    let more = "[data.asks]\nfrom='questions'\n";
+    d.skin = parse(&format!("{SKIN}[permissions]\nnotifications=true\n{more}")).unwrap();
+    d
+}
+
+#[test]
+fn the_island_shows_the_volume_only_when_it_changes() {
+    let mut d = island();
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
     d.data.controls.volume = Some(40);
     d.call("loud").unwrap();
@@ -174,12 +221,12 @@ fn the_island_shows_the_volume_only_when_it_changes() {
     d.call("loud").unwrap();
     assert_eq!(d.out.todo.len(), 1);
     // Changed again after a second: the first one no longer ends it.
-    d.now += std::time::Duration::from_millis(1000);
+    d.now += Duration::from_millis(1000);
     d.call("loud").unwrap();
     assert!(d.wait(600).is_some() && d.out.todo.is_empty());
     assert!(d.wait(1000).is_some() && d.out.todo.len() == 1);
     // Known from the start: then the first call is a change.
-    let mut d = Desk::empty();
+    let mut d = island();
     d.data.controls.volume = Some(40);
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
     d.data.controls.volume = Some(41);
@@ -189,17 +236,41 @@ fn the_island_shows_the_volume_only_when_it_changes() {
 
 #[test]
 fn the_island_keeps_a_notification_open_while_the_mouse_is_on_it() {
-    let mut d = Desk::empty();
+    let mut d = island();
     d.start(include_str!("../../../skins/island/island.luau")).unwrap();
     d.call("come").unwrap();
-    assert_eq!(d.out.todo, vec![], "there is none to read");
+    assert_eq!(d.out.todo, on(&["near"]), "there is none to read");
     d.call("read").unwrap();
-    assert_eq!(d.out.todo.len(), 1);
+    assert_eq!(d.out.todo, on(&["near", "reading"]));
     // The mouse slips off and is back at once.
     d.call("go").unwrap();
-    d.now += std::time::Duration::from_millis(200);
+    d.now += Duration::from_millis(200);
     d.call("come").unwrap();
     assert!(d.wait(400).is_some() && d.out.todo.is_empty());
     d.call("go").unwrap();
-    assert!(d.wait(400).is_some() && d.out.todo.len() == 1);
+    assert!(d.wait(400).is_some() && d.out.todo.len() == 2);
+}
+
+#[test]
+fn the_island_shows_a_question_for_a_while_when_one_more_comes() {
+    let mut d = island();
+    let wait_for = |d: &mut Desk, many: f64| {
+        let values = [("count".to_string(), Val::Num(many))].into_iter().collect();
+        d.fed.insert("asks".into(), Rc::new(Answer { values, known: true, ..Default::default() }));
+    };
+    d.start(include_str!("../../../skins/island/island.luau")).unwrap();
+    wait_for(&mut d, 1.0);
+    d.call("wonder").unwrap();
+    assert_eq!(d.out.todo, on(&["asking"]));
+    // One more after ten seconds: the first one no longer ends it.
+    d.now += Duration::from_secs(10);
+    wait_for(&mut d, 2.0);
+    d.call("wonder").unwrap();
+    assert_eq!(d.out.todo, on(&["asking"]));
+    assert!(d.wait(5000).is_some() && d.out.todo.is_empty());
+    assert!(d.wait(10_000).is_some() && d.out.todo.len() == 1);
+    // One fewer is nothing new.
+    wait_for(&mut d, 1.0);
+    d.call("wonder").unwrap();
+    assert_eq!(d.out.todo, vec![]);
 }

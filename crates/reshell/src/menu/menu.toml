@@ -1,0 +1,111 @@
+# The menu of the program itself, at the mouse. It is part of the program, like the control panel, and no skin or theme can
+# change it. The program answers "run menu_pick" and fills in the rows. See rows.rs and window.rs.
+format = 2
+name = "Menu"
+
+[colors]
+paper = "#17181df2"
+raised = "#ffffff12"
+lit = "#ffffff24"
+line = "#ffffff18"
+ink = "#f2f2f5"
+quiet = "#a9abb8"
+accent = "#8ab4f8"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+
+[panel.main]
+place = "mouse"
+layer = "top"
+keys = true                                 # arrows and Enter choose, Esc closes
+open = false
+script = "program.luau"
+label = "Reshell menu"
+width = 268
+padding = 6
+gap = 0
+direction = "column"
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+content = ["rows"]
+on.click_outside = "close main"
+
+[panel.main.when.closed]
+opacity = 0
+scale = 0.97
+move = "calm"
+
+[part.rows]
+type = "list"
+of = "my.rows"
+each = "entry"
+direction = "column"
+width = "fill"
+gap = 0
+
+# A line above the first one of each group
+[part.entry]
+type = "column"
+width = "fill"
+gap = 0
+content = ["button"]
+when."item.first" = { content = ["rule", "button"] }
+
+[part.rule]
+type = "column"
+width = "fill"
+padding = [5, 8]
+content = ["rule_line"]
+
+[part.rule_line]
+type = "shape"
+width = "fill"
+height = 1
+background = "line"
+
+[part.button]
+type = "row"
+width = "fill"
+gap = 10
+padding = [7, 10]
+radius = 9
+border = "none"
+move = "calm"
+label = "{item.label}"
+content = ["tick", "word"]
+on.click = "run menu_pick"
+when."item.more" = { content = ["tick", "word", "more"] }
+when."item.back" = { content = ["back", "word"], color = "quiet" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised", border = "accent" }
+when.pressed = { background = "raised" }
+
+[part.tick]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+color = "accent"
+when."item.ticked" = { opacity = 1 }
+
+[part.word]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.more]
+type = "icon"
+symbol = "E76C"
+size = 10
+color = "quiet"
+
+[part.back]
+type = "icon"
+symbol = "E76B"
+size = 12
+color = "quiet"

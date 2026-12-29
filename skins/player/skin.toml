@@ -4,6 +4,7 @@
 format = 2
 name = "Player"
 about = "Shows what is playing on the desktop, with buttons, and how busy the graphics card is."
+kind = "widget"
 
 # Showing what is playing needs no permission. The buttons do, and Reshell asks you once.
 [permissions]

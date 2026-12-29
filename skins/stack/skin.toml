@@ -1,13 +1,17 @@
-# Stack: a dock for your windows, with your newest downloads in a stack that opens from it. No script.
-# Shows: a panel beside a button, a folder with the newest files first, and dates and sizes in a text.
+# Stack: a dock for your windows and the programs that you pin, with your newest downloads in a stack that opens from it. No script.
+# Shows: pinned programs, a live picture of the window under the mouse, how many notifications it has, a menu for a window, a panel
+# beside a button, a folder with the newest files first, and dates and sizes in a text.
 
 format = 2
 name = "Stack"
-about = "A dock with a stack of your newest downloads. Click the stack to open it, and a file to use it."
+about = "A dock for your windows, with a stack of your newest downloads. Rest the mouse on a button to see its window, and right-click it to pin the program."
+kind = "bar"
 
 # Reshell asks you once, as soon as the skin is there.
 [permissions]
 folders = ["Downloads"]
+launch = true                               # to start the programs that you pin
+notifications = true                        # for the numbers on the buttons
 
 # Nothing is read while the stack is closed.
 [data.new]
@@ -23,6 +27,7 @@ ink = "#f5f6f8"
 quiet = "#f5f6f899"
 line = "#ffffff20"
 glow = "#8fd0ff"
+call = "#ff6b5e"
 
 [springs]
 calm = { speed = 26, damping = 1 }
@@ -45,9 +50,10 @@ content = ["apps", "line", "stack"]
 
 [part.apps]
 type = "list"
-of = "apps"
+of = "apps.pinned"                          # those that you pinned, and then all other windows
 each = "app"
 gap = 4
+drag = true                                 # pull a pinned program to put it somewhere else
 
 [part.app]
 type = "stack"
@@ -57,10 +63,12 @@ radius = 12
 border = "none"
 move = "calm"
 label = "{item.title}"
-content = ["app_icon", "dot"]
-on.click = "switch item"
-when.hover = { background = "raised" }
+content = ["app_icon", "dot", "badge"]
+on.click = "switch item"                    # starts a pinned program that is not open
+on.right_click = "open menu"
+when.hover = { scale = 1.08 }                # no tile: that is only for a button in the hand
 when.pressed = { scale = 0.9 }
+when.dragged = { background = "lit", scale = 1.08 }
 when.new = { scale = 0.4, opacity = 0 }
 when.gone = { scale = 0.4, opacity = 0 }
 
@@ -77,7 +85,27 @@ size = 0
 align = "bottom"
 y = -1
 background = "glow"
-when."item.active" = { size = 4 }
+when."item.open" = { size = 3, background = "quiet" }
+when."item.active" = { size = 4, background = "glow" }
+when."item.attention" = { size = 6, background = "call" }     # it wants something, until you look at it
+
+[part.badge]                                # how many notifications its program has
+text = "{item.notices}"
+align = "top right"
+width = 16
+height = 16
+opacity = 0
+scale = 0.4
+radius = 8
+background = "call"
+border = "none"
+color = "#ffffff"
+text_size = 10
+text_weight = 700
+move = "pop"
+when."item.notices > 0" = { opacity = 1, scale = 1 }
+when."item.notices > 9" = { width = 20 }
+when."item.notices > 99" = { width = 26, text = "99+" }
 
 [part.line]
 type = "shape"
@@ -95,8 +123,7 @@ move = "calm"
 label = "Newest downloads"
 content = ["sheet_back", "sheet_middle", "sheet_front"]
 on.click = "toggle new"
-when.hover = { background = "raised" }
-when."new.open" = { background = "lit" }
+when.hover = { scale = 1.08 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 # Three sheets of paper that fan out while the stack is open
@@ -129,6 +156,99 @@ radius = 4
 background = "glow"
 move = "pop"
 when."new.open" = { rotate = 24, x = 6 }
+
+# A look at the window while the mouse rests on its button
+
+[panel.look]
+peek = true                                 # opens by itself, and closes when the mouse has left
+of = "item"                                 # it is about that window, so item works in here too
+place = "beside dock.app"
+label = "{item.title}"
+margin = 10
+padding = 8
+gap = 8
+radius = 16
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+content = ["look_title", "look_picture"]
+on.click = ["show item", "close look"]
+when."not item.open" = { content = ["look_name"] }     # pinned, and not started yet
+when.closed = { opacity = 0, scale = 0.96, y = 8 }
+
+[part.look_title]
+text = "{item.title}"
+width = 240
+height = 18                                 # one line, and dots when it is too long
+padding = [0, 4]
+text_size = 12
+text_align = "left"
+wrap = true
+
+[part.look_picture]                         # Windows paints it. Reshell and this skin never have it
+type = "window"
+width = 240
+height = 136
+
+[part.look_name]
+text = "{item.title}"
+text_size = 12
+
+# The menu of a button
+
+[panel.menu]
+of = "item"
+open = false
+place = "beside dock.app"
+keys = true                                 # arrows and Enter choose, Esc closes
+label = "Menu of {item.title}"
+margin = 10
+width = 200
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+content = ["menu_title", "menu_open", "menu_pin"]
+on.click_outside = "close menu"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.menu_title]
+text = "{item.title}"
+width = "fill"
+height = 28
+padding = [5, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = true
+
+[part.menu_open]
+text = "Show it"
+width = "fill"
+padding = [7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+on.click = ["show item", "close menu"]
+when."not item.open" = { text = "Open it" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.menu_pin]
+text = "Pin to the bar"
+width = "fill"
+padding = [7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+on.click = ["pin item", "close menu"]
+when."item.pinned" = { text = "Unpin from the bar" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
 
 # The stack
 

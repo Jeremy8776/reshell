@@ -12,10 +12,12 @@ use reshell_taskbar::Guard;
 use std::cell::RefCell;
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -73,6 +75,21 @@ struct Here {
     timer: usize,
 }
 
+/// Until when the next window stays with Explorer, in milliseconds since the start of the computer.
+static SPARED: AtomicU64 = AtomicU64::new(0);
+/// Explorer needs up to a second for a window. After that, one more is somebody else's.
+const SHOWS: u64 = 3000;
+
+/// The person wants to see the next folder in Explorer, and has said so in the very window that takes its place.
+pub fn spare_next() {
+    SPARED.store(unsafe { GetTickCount64() } + SHOWS, Ordering::Release);
+}
+
+/// Whether this one is meant. It counts once.
+fn spared() -> bool {
+    SPARED.swap(0, Ordering::AcqRel) > unsafe { GetTickCount64() }
+}
+
 thread_local!(static HERE: RefCell<Option<Here>> = const { RefCell::new(None) });
 
 fn watch(held: Arc<Held>, guard: impl Fn() -> Command) -> Result<(), String> {
@@ -126,6 +143,10 @@ extern "system" fn heard(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, child: 
         return;
     };
     held.forget(window::exists);
+    // One that is open already comes to the front as well.
+    if !held.knows(id) && spared() {
+        return held.know(id);
+    }
     if !held.take(id, Instant::now()) {
         return;
     }
@@ -202,12 +223,15 @@ fn answer(held: &Held, asked: &Receiver<()>) {
             for w in all {
                 match asker.as_ref().map_or(Answer::NotYet, |a| a.ask(w)) {
                     Answer::NotYet => {}
-                    Answer::Folder(way) => {
-                        if !way.is_empty() && !choice.is_over(w, held.age(w, Instant::now())) {
+                    Answer::Folder(way, chosen) => {
+                        if !way.is_empty()
+                            && chosen.is_empty()
+                            && !choice.is_over(w, held.age(w, Instant::now()))
+                        {
                             continue;
                         }
                         if held.step(w, Stage::Asking, Stage::Found) {
-                            tell(News::Found { window: w, way });
+                            tell(News::Found { window: w, way, chosen });
                         }
                     }
                     Answer::Other => {

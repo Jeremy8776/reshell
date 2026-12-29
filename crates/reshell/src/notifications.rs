@@ -21,11 +21,12 @@ impl Files {
         Card {
             id,
             file: String::new(),
+            below: vec![],
             folder: false,
             picture: self.number(&whose),
             whose,
             stamp: Default::default(),
-            notice: Some(n.id),
+            notice: Some((n.id, n.came)),
             clip: None,
             found: None,
         }
@@ -54,10 +55,11 @@ impl Files {
 }
 
 impl App {
-    /// Open the program that sent a notification, if the person allows the skin to see them. Windows has no way to open
+    /// Open the program that sent a notification or asks something, if the person allows the skin to see them. Windows has no way to open
     /// the very message for another program.
     pub fn open_sender(&mut self, id: u64) {
-        let card = self.hub.sources.cards().find(|c| c.id == id && c.notice.is_some());
+        let s = &self.hub.sources;
+        let card = s.cards().find(|c| c.id == id && (c.notice.is_some() || s.questions.has(id)));
         let Some(Whose::Program(program)) = card.map(|c| c.whose.clone()) else { return };
         if program.is_empty()
             || !self.desk.live.skin().asks.notifications
@@ -72,7 +74,7 @@ impl App {
     /// Dismiss these, if the person allows the skin to. Only a click gets here.
     pub fn dismiss(&mut self, ids: &[u64]) {
         let cards = self.hub.sources.cards().filter(|c| ids.contains(&c.id));
-        let all: Vec<u32> = cards.filter_map(|c| c.notice).collect();
+        let all: Vec<u32> = cards.filter_map(|c| c.notice.map(|n| n.0)).collect();
         if !all.is_empty()
             && self.desk.live.skin().asks.controls.contains(&Control::Notifications)
             && self.allowed()
@@ -97,6 +99,8 @@ mod tests {
             title: "Letter".into(),
             text: String::new(),
             time: time.into(),
+            came: 0,
+            buttons: vec![],
         };
         let all = vec![
             one(77, program("Mail"), "2026-12-27T12:30:05"),
@@ -113,7 +117,10 @@ mod tests {
         assert_eq!(cards[0].picture, cards[1].picture);
         assert!(cards[0].id != cards[1].id && cards[0].id != cards[2].id);
         assert!(cards.iter().zip(&list).all(|(c, r)| is_file(c.id) && r["id"].show() == c.id.to_string()));
-        assert_eq!(cards.iter().map(|c| c.notice).collect::<Vec<_>>(), [Some(77), Some(78), Some(77)]);
+        assert_eq!(
+            cards.iter().map(|c| c.notice.map(|n| n.0)).collect::<Vec<_>>(),
+            [Some(77), Some(78), Some(77)]
+        );
         // The number stays from one look to the next, and is another one after a new start.
         assert_eq!(f.noticed(Noticed { all: all.clone(), fresh: false }).2, cards);
         assert_ne!(Files::default().noticed(Noticed { all, fresh: false }).2[0].id, cards[0].id);

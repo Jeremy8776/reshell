@@ -3,6 +3,7 @@
 use crate::check;
 use crate::condition::Cond;
 use crate::control::{Asks, Control};
+use crate::feed::Feed;
 use crate::props::{Backdrop, Props};
 use crate::read_feed;
 use crate::read_on;
@@ -63,7 +64,17 @@ pub fn parse_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
 
 /// The same, with what was left out of it.
 pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), Problems> {
+    read_all(Reader::new(src), src, theme)
+}
+
+/// A window that comes inside Reshell, such as the control panel. It may have more parts than a skin. Never for a file.
+pub fn parse_own(src: &'static str) -> Result<Skin, Problems> {
     let mut rd = Reader::new(src);
+    rd.own = true;
+    read_all(rd, src, &Colors::new()).map(|made| made.0)
+}
+
+fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), Problems> {
     let doc = table(&rd, src)?;
     let doc = doc.get_ref();
     if let Some(old) = first_format(doc) {
@@ -147,6 +158,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let top = Section::new(rd, "", 0, Some(doc));
     let name = top.text("name").map_or("Unnamed", |t| t.0).to_string();
     let about = top.text("about").map_or("", |t| t.0).to_string();
+    let kind = top.choice("kind", &crate::sort::KINDS);
     let font = top.text("font").map_or("", |t| t.0).to_string();
     if let Some(v) = top.get("format") {
         top.as_number("format", v, 2.0..=2.0);
@@ -163,25 +175,31 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         .collect::<std::collections::BTreeMap<&str, smooth_motion::Spring>>();
     let data = top.sub("data");
     let load_every = data.number("load_every", 0.5..=60.0).unwrap_or(2.0);
-    let (feeds, feeds_at) = read_feed::read(&data).into_iter().unzip();
+    let (mut feeds, feeds_at): (Vec<Feed>, _) = read_feed::read(&data).into_iter().unzip();
     data.finish_except(|v| matches!(v, DeValue::Table(_)));
     let (ask, ask_at) = crate::ask::read(&top.sub("ask")).into_iter().unzip();
     let my = read_my(&top.sub("my"));
     let asks = top.sub("permissions");
+    let (items, keep) = crate::items::permissions(&asks);
     let wants = Asks {
         programs: read_programs(&asks),
         controls: read_controls(&asks),
         launch: asks.flag("launch").unwrap_or(false),
         tray: asks.flag("tray").unwrap_or(false),
-        folders: read_feed::folders(&asks, "folders"),
+        folders: read_feed::allowed(&asks),
         web: crate::read_web::hosts(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
         windows: asks.flag("windows").unwrap_or(false),
+        items,
+        keep,
     };
+    crate::items::fill(&mut feeds, &wants.items);
     let change = read_feed::change(&asks, &wants.folders);
     let clipboard = asks.flag("clipboard").unwrap_or(false);
     let search = read_feed::folders(&asks, "search");
+    read_feed::no_bin(&asks, "search");
     asks.finish();
+    let remember = crate::remember::read(&top, &my, clipboard || wants.notifications);
     let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens, &springs).into_iter().unzip();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));
@@ -191,7 +209,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     if panels.len() > MOST_PANELS {
         rd.report(first(&panels), format!("a skin can have at most {MOST_PANELS} panels"));
     }
-    if parts.len() > MOST_PARTS {
+    if parts.len() > MOST_PARTS && !rd.own {
         rd.report(first(&parts), format!("a skin can have at most {MOST_PARTS} parts"));
     }
     let names = Names {
@@ -207,9 +225,10 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         ask: ask_at,
         ..Default::default()
     };
-    let skin = Skin {
+    let mut skin = Skin {
         name,
         about,
+        kind,
         font,
         load_every,
         feeds,
@@ -219,12 +238,14 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         parts: parts.into_iter().filter_map(|(n, s)| read_part(n, s, &names, &mut seen)).collect(),
         windows,
         my,
+        remember,
         asks: wants,
         change,
         clipboard,
         search,
     };
     top.finish();
+    crate::branches::mark(&mut skin);
     (skin, seen)
 }
 
@@ -291,9 +312,15 @@ fn read_programs(s: &Section) -> Vec<String> {
         s.rd.report(p.1, "a skin can ask for at most 20 programs");
     }
     for (p, at) in &all {
-        let odd = |c: char| c.is_control() || (!c.is_ascii() && !c.is_alphanumeric()) || c == '"';
-        let far = p.starts_with("\\\\") || p.starts_with("//");
-        if p.trim() != *p || p.is_empty() || p.len() > 200 || p.contains(odd) || far {
+        let odd =
+            |c: char| c.is_control() || (!c.is_ascii() && !c.is_alphanumeric()) || "\"?*<>|".contains(c);
+        // Windows takes / for \, so any two of them lead to another computer. A : anywhere but behind the letter of a disk
+        // makes an address of it, such as https: or search-ms:, and that would be a way out that nobody is told about.
+        let far = p.starts_with(['\\', '/']) && p[1..].starts_with(['\\', '/']);
+        let bytes = p.as_bytes();
+        let disk = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+        let address = if disk { p[2..].contains(':') } else { p.contains(':') };
+        if p.trim() != *p || p.is_empty() || p.len() > 200 || p.contains(odd) || far || address {
             s.rd.report(
                 *at,
                 "a program must be a plain name or path on this computer, of at most 200 characters",
@@ -373,7 +400,8 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
             Some(made)
         }
     });
-    let open = s.flag("open").unwrap_or(true);
+    let peek = s.flag("peek").unwrap_or(false);
+    let open = s.flag("open").unwrap_or(!peek);
     let panel = Panel {
         name: name.into(),
         screens: screens(&s),
@@ -386,6 +414,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         window,
         explorer: s.text("explorer").map(|t| t.0.to_string()),
         about: about(&s),
+        peek,
         keys: s.flag("keys").unwrap_or(window),
         shortcut: s.flag("shortcut").unwrap_or(false),
         windows_key: s.flag("windows_key").unwrap_or(false),

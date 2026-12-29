@@ -40,7 +40,17 @@ fn answer(all: &[(u64, &str)]) -> Rc<Answer> {
     let one = |(id, name): &(u64, &str)| {
         let texts = [("id", id.to_string()), ("name", name.to_string()), ("folder", "Letters".into())];
         let r = texts.into_iter().map(|(n, t)| (n.to_string(), Val::Text(t))).collect();
-        (r, FileMark { id: *id, file: name.to_string(), folder: false, stamp: [0; 2], icon: None })
+        (
+            r,
+            FileMark {
+                id: *id,
+                file: name.to_string(),
+                folder: false,
+                stamp: [0; 2],
+                icon: None,
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = all.iter().map(one).unzip();
     let values = Record::from([("count".into(), Val::Num(all.len() as f64))]);

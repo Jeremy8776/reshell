@@ -1,6 +1,6 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, `clipboard` and `search`, which this design had left out.** Helpers are still a design. His three
+**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, `questions`, `clipboard`, `search` and `items`, which this design had left out.** Helpers are still a design. His three
 decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
 
 What step 3 decided beyond this design is in the [decisions](DECISIONS.md#the-web), and so is [looking for files](DECISIONS.md#looking-for-files).
@@ -128,16 +128,17 @@ label = "{item.name}"
 on.click = "open item"
 ```
 
-- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or `"{ask.place}"`.
+- `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent", a full path on this computer, or `"{ask.place}"`.
 - An entry has `name`, `kind` ("folder", "file" or "link"), `ending`, `size` and `changed`. A skin sees names, never paths, as with programs.
-- `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out.
+- `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out unless `hidden` says otherwise. `find`,
+  `deep`, `filter` and `group` find files in all folders inside, keep some kinds, and put them together, see [the settings](SKIN-SETTINGS.md#finding-files-in-the-folders-inside).
 - `"open item"` opens it as Explorer would, with all of Windows' own warnings. Only in `on.click`.
 - `"reveal item"` shows it in Explorer, marked, and `"copy item"` puts it on the clipboard. In `on.click` and `on.right_click`.
 - `"enter item"` goes into a folder and `"up desk"` back out, never above the folder that was allowed. `{data.desk.here}` is the name of the
   one that is shown, and `{data.desk.depth}` how many folders below the allowed one it is. Each panel has a place of its own, so two panels can show two folders.
 - **OneDrive files that are only online stay there** until somebody opens one. Names and sizes come from the listing alone. Such files get the icon of their kind,
   and no preview is made.
-- At most 2,000 entries are kept. `{data.desk.more}` says how many are left out.
+- At most 20,000 entries are kept. `{data.desk.more}` says how many are left out.
 
 Moving, renaming, deleting and dragging files is not in here. That is step 7 of the [brief](../BRIEF.md) and needs undo and questions of its own.
 
@@ -300,7 +301,8 @@ Signing should come before step 4 reaches other people: an unsigned program that
 
 ## Left out for now
 
-RSS and calendar files, sending data (POST), orders to a helper, and reading what is in a file.
+RSS, sending data (POST), orders to a helper, and reading what is in a file. Calendars, and files with events, tasks and notes, are in: the person
+[connects](CONNECTIONS.md) them, and a skin sees only what is in them.
 
 ## Decided by Jeremy on 27/12/2026
 

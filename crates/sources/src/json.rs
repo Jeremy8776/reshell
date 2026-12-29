@@ -45,19 +45,66 @@ pub struct Found {
 
 impl Cut {
     pub fn take(&self, answer: &[u8]) -> Result<Found, String> {
-        let bad = || "The answer is not JSON".to_string();
-        let text = std::str::from_utf8(answer).map_err(|_| bad())?;
-        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        measure(text)?;
-        let whole = JsonValue::Parse(&HSTRING::from(text)).map_err(|_| bad())?;
-        let whole = whole.cast::<IJsonValue>().map_err(|_| bad())?;
+        let whole = whole(answer)?;
         let values = self.pick.iter().map(|(n, p)| (n.clone(), fact(at(&whole, p)))).collect();
         let list = match &self.rows {
             None => vec![],
-            Some((rows, row)) => at(&whole, rows).map_or(vec![], |rows| entries(&rows, row)),
+            Some((rows, row)) => at(&whole, rows).map_or(vec![], |rows| entries(&rows, row, MOST)),
         };
         Ok(Found { values, list })
     }
+}
+
+/// The entries of the list at the end of `rows`, at most so many. `None`: there is no list.
+pub fn list(
+    answer: &[u8],
+    rows: &[String],
+    row: &[(String, Path)],
+    most: usize,
+) -> Result<Option<Vec<Facts>>, String> {
+    let found = at(&whole(answer)?, rows).filter(|v| v.ValueType() == Ok(JsonValueType::Array));
+    Ok(found.map(|rows| entries(&rows, row, most)))
+}
+
+/// The entries of a list that can be long, and the name of its next page. `None`: there is no such list.
+pub(crate) type Page = (Option<Vec<Facts>>, Option<String>);
+
+pub(crate) fn page(
+    answer: &[u8],
+    rows: &[String],
+    row: &[(String, Path)],
+    next: Option<&[String]>,
+    most: usize,
+) -> Result<Page, String> {
+    let all = whole(answer)?;
+    let found = at(&all, rows).filter(|v| v.ValueType() == Ok(JsonValueType::Array));
+    let next = next.and_then(|n| text_at(&all, n)).filter(|t| !t.is_empty());
+    Ok((found.map(|rows| entries(&rows, row, most)), next))
+}
+
+/// A text of any length.
+pub(crate) fn text_at(from: &IJsonValue, path: &[String]) -> Option<String> {
+    let v = at(from, path)?;
+    if v.ValueType().ok()? != JsonValueType::String {
+        None
+    } else {
+        Some(v.GetString().ok()?.to_string_lossy())
+    }
+}
+
+pub(crate) fn number_at(from: &IJsonValue, path: &[String]) -> Option<f64> {
+    match fact(at(from, path)) {
+        Fact::Num(n) => Some(n),
+        _ => None,
+    }
+}
+
+pub(crate) fn whole(answer: &[u8]) -> Result<IJsonValue, String> {
+    let bad = || "The answer is not JSON".to_string();
+    let text = std::str::from_utf8(answer).map_err(|_| bad())?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    measure(text)?;
+    JsonValue::Parse(&HSTRING::from(text)).and_then(|w| w.cast::<IJsonValue>()).map_err(|_| bad())
 }
 
 /// Refuse what would cost too much to read.
@@ -87,7 +134,7 @@ fn measure(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn at(from: &IJsonValue, path: &[String]) -> Option<IJsonValue> {
+pub(crate) fn at(from: &IJsonValue, path: &[String]) -> Option<IJsonValue> {
     let Some((first, rest)) = path.split_first() else { return Some(from.clone()) };
     let next = match from.ValueType().ok()? {
         JsonValueType::Object => {
@@ -100,7 +147,7 @@ fn at(from: &IJsonValue, path: &[String]) -> Option<IJsonValue> {
     at(&next, rest)
 }
 
-fn item(all: &JsonArray, i: usize) -> Option<IJsonValue> {
+pub(crate) fn item(all: &JsonArray, i: usize) -> Option<IJsonValue> {
     ((i as u64) < all.Size().ok()? as u64).then(|| all.GetAt(i as u32).ok()).flatten()
 }
 
@@ -118,12 +165,12 @@ fn fact(v: Option<IJsonValue>) -> Fact {
     v.and_then(get).unwrap_or_default()
 }
 
-fn entries(rows: &IJsonValue, row: &[(String, Path)]) -> Vec<Facts> {
+fn entries(rows: &IJsonValue, row: &[(String, Path)], most: usize) -> Vec<Facts> {
     let one = |get: &dyn Fn(&[String]) -> Option<IJsonValue>| -> Facts {
         row.iter().map(|(n, p)| (n.clone(), fact(get(p)))).collect()
     };
     if let Ok(all) = rows.GetArray() {
-        let all = (0..MOST).map_while(|i| item(&all, i));
+        let all = (0..most).map_while(|i| item(&all, i));
         return all.map(|e| one(&|p| at(&e, p))).collect();
     }
     let Ok(group) = rows.GetObject() else { return vec![] };
@@ -141,7 +188,7 @@ fn entries(rows: &IJsonValue, row: &[(String, Path)]) -> Vec<Facts> {
         let of = |c: &Option<(JsonArray, Path)>| c.as_ref().and_then(|(l, rest)| at(&item(l, i)?, rest));
         columns.iter().map(|(n, c)| (n.to_string(), fact(of(c)))).collect()
     };
-    (0..long.min(MOST)).map(one).collect()
+    (0..long.min(most)).map(one).collect()
 }
 
 #[cfg(test)]

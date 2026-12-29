@@ -76,7 +76,7 @@ fn id(n: &str) -> u64 {
 }
 fn mark(n: &str) -> FileMark {
     let (file, folder) = (n.trim_end_matches('/').to_string(), n.ends_with('/'));
-    FileMark { id: id(n), file, folder, stamp: [id(n), 1], icon: None }
+    FileMark { id: id(n), file, folder, stamp: [id(n), 1], icon: None, ..Default::default() }
 }
 /// A name with a / at the end is a folder.
 fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {

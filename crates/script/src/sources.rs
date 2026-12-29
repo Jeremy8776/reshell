@@ -5,6 +5,10 @@ use crate::{Given, values};
 use mlua::{Error, Lua, Result, Table, Value};
 use reshell_skin::{Answer, STATES, Skin, did_you_mean, steps_of};
 
+/// A script gets a copy of every entry with each call, so of a list with more it gets the first ones. `count` still says
+/// how many there are.
+pub const MOST_GIVEN: usize = 2000;
+
 /// Where the table is kept that notices spelling mistakes.
 fn kept(name: &str) -> String {
     format!("data.{name}")
@@ -51,7 +55,7 @@ pub fn set(lua: &Lua, data: &Table, given: &Given, feeds: &[String]) -> Result<(
         says.set_readonly(true);
         // The entries lie in a table of their own, so that a loop goes over them and nothing else.
         let out = lua.create_table()?;
-        for entry in &answer.list {
+        for entry in answer.list.iter().take(MOST_GIVEN) {
             let one = values::table(lua, entry)?;
             one.set_readonly(true);
             out.raw_push(one)?;

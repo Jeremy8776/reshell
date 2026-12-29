@@ -7,51 +7,76 @@
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
 mod ask_facts;
+mod connect_page;
+mod dialog;
 pub mod editor;
+mod editor_rows;
 mod edits;
 mod facts;
 mod folder_facts;
 pub mod frame;
 mod key_facts;
+mod layout_page;
 mod packs;
 #[cfg(test)]
 mod pages;
+mod pointing;
 mod save;
 mod shelf;
+mod shelves;
+mod sign_page;
 mod theme_facts;
 
 use crate::alt_tab;
 use crate::app::App;
+use crate::bars::recall;
 use crate::blocks;
 use crate::combo::Combo;
 use crate::desk::Desk;
 use crate::menu;
+use crate::permit::Wish;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
 use crate::theme;
 use crate::winkey;
+pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
 use key_facts::OWN;
+pub use layout_page::Shown as LayoutPage;
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Val, Who};
+pub use shelves::Browse;
+use shelves::Page;
+pub use sign_page::Sign;
 use std::path::{Path, PathBuf};
 use windows::core::Result;
 
 const SKIN: &str = concat!(
     include_str!("panel.toml"),
+    include_str!("home.toml"),
     include_str!("page.toml"),
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
+    include_str!("settings_keys.toml"),
+    include_str!("settings_drag.toml"),
+    include_str!("settings_system.toml"),
     include_str!("version.toml"),
     include_str!("themes.toml"),
-    include_str!("editor.toml")
+    include_str!("layouts.toml"),
+    include_str!("connections.toml"),
+    include_str!("sign_in.toml"),
+    include_str!("editor.toml"),
+    include_str!("picker.toml")
 );
 /// The only panel in it.
 const MAIN: usize = 0;
 fn own_skin() -> std::result::Result<Skin, String> {
-    reshell_skin::parse(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
+    reshell_skin::parse_own(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
 }
+
+/// Its name in messages, and for the place that is kept for it. There is no such file.
+const NAME: &str = "control panel";
 
 /// The size that the skin of the control panel gives it.
 fn size(panel: &Panel) -> (f32, f32) {
@@ -95,26 +120,23 @@ impl App {
                     return Ok(());
                 }
             };
-            // The name is only for messages. There is no such file.
-            let mut desk = Desk::new(PathBuf::from("control panel"), skin, 0);
+            let mut desk = Desk::new(PathBuf::from(NAME), skin, 0);
             (desk.own, desk.ever, desk.shown) = (true, true, true);
             desk.typing.had = Some(vec![]);
+            // As large as the last time, and there.
+            recall(&mut desk, &self.kept, &self.screens);
             self.panel = Some(Box::new(desk));
         }
         // Somebody may have switched them on in Windows' own menu, which tells nobody.
         self.takeover.check_icons();
         self.show_facts();
         self.show_editor();
-        let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
+        let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
         self.aside(|a| {
-            let Some(screen) = home else { return Ok(()) };
-            let panel = &a.desk.live.skin().panels[MAIN];
-            let name = panel.name.clone();
-            if !a.desk.session.spots.contains_key(&name) {
-                let ((w, h), area) = (size(panel), screen.area());
-                let spot = (((area.0 - w) / 2.0).max(0.0), ((area.1 - h) / 2.0).max(0.0));
-                a.desk.session.spots.insert(name.clone(), spot);
-            }
+            let name = a.desk.live.skin().panels[MAIN].name.clone();
+            let kept = a.desk.session.home.get(&name).map(|h| h.0);
+            let kept = kept.and_then(|id| a.screens.iter().find(|s| s.id == id)).copied();
+            let Some(screen) = kept.or(main) else { return Ok(()) };
             let key = format!("{name}@{}", screen.id);
             let who = Who { panel: MAIN, screen: screen.id, key, app: None, event: Record::new() };
             a.run(&[Action::Panel(Switch::On, MAIN)], &who);
@@ -142,8 +164,9 @@ impl App {
             return;
         }
         let panel = &p.live.skin().panels[MAIN];
+        let size = p.session.sizes.get(&panel.name).copied().unwrap_or(size(panel));
         if let Some(spot) = p.session.spots.get_mut(&panel.name) {
-            *spot = same_share(*spot, size(panel), old.area(), new.area());
+            *spot = same_share(*spot, size, old.area(), new.area());
         }
     }
 
@@ -165,11 +188,13 @@ impl App {
         let key_opener = self.answers_windows_key().and_then(|s| self.desk_at(s));
         let tab_opener = self.answers_alt_tab().and_then(|s| self.desk_at(s));
         let skin = self.desk.live.skin();
-        let may = |f: &String| (f.clone(), self.desk.permits.change_answer(f).unwrap_or_default());
-        let changes: Vec<_> = skin.change.iter().map(may).collect();
+        let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
+        let may = |f: &String| (f.clone(), said(Wish::Change(f.clone())));
+        let changes: Vec<_> = skin.change.iter().map(may).chain(self.desk.permits.servers()).collect();
         let themes = theme::list(&self.places, self.themes.chosen.as_deref());
         let facts = Facts {
             skins: &skins,
+            at: &self.browse,
             on: &on,
             chosen: &self.desk.file,
             shown: self.desk.shown,
@@ -184,11 +209,11 @@ impl App {
             name: &skin.name,
             about: &skin.about,
             asks: &skin.asks,
-            answer: self.desk.permits.answer(&skin.asks).unwrap_or_default(),
+            answer: said(Wish::Skin(skin.asks.clone())),
             changes: &changes,
             fills: self.fills(),
-            clips: skin.clipboard.then(|| self.desk.permits.clip_answer().unwrap_or_default()),
-            search: (&skin.search, self.desk.permits.search_answer(&skin.search).unwrap_or_default()),
+            clips: skin.clipboard.then(|| said(Wish::Clips)),
+            search: (&skin.search, said(Wish::Search(skin.search.clone()))),
             hidden: self.takeover.on(),
             icons_hidden: self.takeover.icons_hidden(),
             opens: shortcut::panel(skin).is_some(),
@@ -216,6 +241,8 @@ impl App {
         };
         let mut values = values(&facts);
         values.extend(self.updates.values());
+        values.extend(self.layout_values());
+        values.extend(self.connect_values());
         let Some(p) = &mut self.panel else { return };
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
@@ -250,7 +277,7 @@ impl App {
         if self.panel.as_deref().is_some_and(gone) {
             self.end_editor();
             self.listen(false);
-            (self.panel, self.listed) = (None, None);
+            (self.panel, self.listed, self.browse) = (None, None, Browse::default());
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
         }
@@ -286,7 +313,11 @@ impl App {
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
-            if self.obey_update(&order) || self.obey_edit(&order, &who) {
+            if self.obey_menu(&order, &who)?
+                || self.obey_leave(&order, &who)?
+                || self.obey_update(&order)
+                || self.obey_edit(&order, &who)
+            {
                 continue;
             }
             self.follow_fills(true);
@@ -295,6 +326,9 @@ impl App {
             }
             // Whatever comes next finds the file as it is on the screen.
             self.save_edits(true);
+            if self.obey_layout(&order, &who) || self.obey_connect(&order, &who) {
+                continue;
+            }
             let done = self.obey_order(&order, &who)?;
             if let Err(problem) = done {
                 menu::tell(self.control.0, &problem);
@@ -302,6 +336,36 @@ impl App {
             self.news_for_panel = true;
         }
         Ok(())
+    }
+
+    /// The folder of the list that has the chosen skin.
+    fn holder(&mut self) -> Option<String> {
+        let on = self.switched_on();
+        let skins = shelf::list(&mut self.places, &self.desk.file, &on);
+        shelves::holder(&skins, &self.desk.file)
+    }
+
+    /// Show another page on the right.
+    fn turn_to(&mut self, page: Page) {
+        // It begins at its top.
+        if let Some(p) = &mut self.panel {
+            p.session.scrolls.retain(|k, _| k.ends_with("/skins"));
+        }
+        if page == Page::Skin {
+            // Its folder is open on the left, so that one sees where it is.
+            let holder = self.holder();
+            self.browse.open.extend(holder);
+            self.listed = None;
+        }
+        self.browse.page = page;
+        self.news_for_panel = true;
+    }
+
+    /// The page about this skin, for whoever has clicked something of it.
+    pub fn open_panel_at(&mut self, skin: &Path) -> Result<()> {
+        self.choose_skin(skin);
+        self.turn_to(Page::Skin);
+        self.open_panel()
     }
 
     /// What the entry of a list that was clicked stands for.
@@ -319,17 +383,36 @@ impl App {
         })
     }
 
+    /// The person has answered on the page of the chosen skin.
+    fn answer_here(&mut self, wish: Wish, allowed: bool) -> std::result::Result<(), String> {
+        self.desk.permits.say(&wish, allowed)?;
+        self.desk.heard(&wish, allowed);
+        self.tell_other_windows(self.desk.number, &wish, allowed);
+        self.leave.stale = true;
+        Ok(())
+    }
+
     fn obey_order(&mut self, order: &str, who: &Who) -> Result<std::result::Result<(), String>> {
         let was_listening = shortcut::listening();
         self.listen(false);
         match order {
             "pick" => {
-                // Another page begins at its top.
-                if let Some(p) = &mut self.panel {
-                    p.session.scrolls.retain(|k, _| !k.ends_with("/page_body"));
-                }
                 if let Some(file) = self.entry_id(who) {
                     self.choose_skin(Path::new(&file));
+                    self.turn_to(Page::Skin);
+                }
+            }
+            "home" => self.turn_to(Page::Home),
+            "settings" => self.turn_to(Page::Fixed("settings")),
+            "up" => {
+                let page = self.holder().map_or(Page::Home, Page::Folder);
+                self.turn_to(page);
+            }
+            "fold" | "open_folder" => {
+                let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
+                if !self.browse.open.remove(&id) || order == "open_folder" {
+                    self.browse.open.insert(id.clone());
+                    self.turn_to(Page::Folder(id));
                 }
             }
             "switch" => {
@@ -370,30 +453,17 @@ impl App {
             "skins_folder" => menu::folder(packs::root_of(&self.desk.file)),
             "folder" => self.desk.file.parent().into_iter().for_each(menu::folder),
             "allow" | "refuse" => {
-                let done = self.desk.permits.set(&self.desk.live.skin().asks, order == "allow");
-                if done.is_ok() {
-                    self.desk.answered(Some(order == "allow"));
-                }
-                return Ok(done);
+                return Ok(self.answer_here(Wish::Skin(self.desk.live.skin().asks.clone()), order == "allow"));
             }
             "allow_change" | "refuse_change" => {
-                let Some(folder) = self.entry_id(who) else { return Ok(Ok(())) };
-                let allowed = order == "allow_change";
-                if folder == facts::SEARCH {
-                    let done = self.desk.permits.set_search(&self.desk.live.skin().search, allowed);
-                    if done.is_ok() {
-                        self.desk.answered_search(Some(allowed));
-                    }
-                    return Ok(done);
-                }
-                if folder != facts::CLIPS {
-                    return Ok(self.desk.permits.set_change(&folder, allowed));
-                }
-                let done = self.desk.permits.set_clips(allowed);
-                if done.is_ok() {
-                    self.desk.answered_clips(Some(allowed));
-                }
-                return Ok(done);
+                let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
+                let wish = match &id[..] {
+                    facts::SEARCH => Wish::Search(self.desk.live.skin().search.clone()),
+                    facts::CLIPS => Wish::Clips,
+                    server if server.starts_with(r"\\") => Wish::Server(id),
+                    _ => Wish::Change(id),
+                };
+                return Ok(self.answer_here(wish, order == "allow_change"));
             }
             "taskbar" => self.hide_taskbar(!self.takeover.on())?,
             "icons" => self.takeover.switch_icons(!self.takeover.icons_hidden()),
@@ -409,7 +479,12 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 25] = [
+    const ORDERS: [&str; 30] = [
+        "home",
+        "settings",
+        "up",
+        "fold",
+        "open_folder",
         "pick",
         "switch",
         "put_back",
@@ -442,14 +517,25 @@ mod tests {
         let skin = own_skin().unwrap();
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
-        let mut known =
-            [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..], &update::ORDERS[..]].concat();
+        let mut known = [
+            &ORDERS[..],
+            &edits::ORDERS,
+            &ask_facts::ORDERS,
+            &update::ORDERS,
+            &layout_page::ORDERS,
+            &connect_page::ORDERS,
+            &sign_page::ORDERS,
+        ]
+        .concat();
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.
         let mut given = values(&facts::tests::facts(&[], None));
         given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
+        given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
+        given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
+        given.extend(["layout_name", "connect_name"].map(|n| (n.into(), Val::Text(String::new()))));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {

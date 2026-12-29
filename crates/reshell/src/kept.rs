@@ -5,7 +5,7 @@ use crate::settings::quoted;
 use crate::store;
 use crate::watch::plain;
 use reshell_skin::{Edge, Rect, rect};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const NAME: &str = "places.toml";
 const EDGES: [(&str, Edge); 4] =
@@ -19,6 +19,18 @@ pub enum At {
     Free(f32, f32),
     /// The same of an ordinary window, and its size.
     Window(Rect),
+    /// It fills its screen, and this is where it goes back to.
+    Full(Rect),
+    /// It takes a part of its screen, and this second one is where it goes back to.
+    Part(Rect, Rect),
+}
+
+/// Four numbers in a row, as a place and a size.
+fn four(text: &str) -> Option<Rect> {
+    let all: Vec<f32> =
+        text.split(' ').map(|n| n.parse().ok().filter(|n: &f32| n.is_finite())).collect::<Option<_>>()?;
+    let [x, y, w, h] = all[..] else { return None };
+    Some(rect(x, y, w.max(1.0), h.max(1.0)))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,7 +46,7 @@ pub struct Kept {
 }
 
 /// All that is known. The later one of two was dragged later.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Places(pub(crate) Vec<Kept>);
 
 impl Places {
@@ -52,7 +64,12 @@ impl Places {
     /// The places, and whether everything made sense.
     fn parse(text: &str) -> (Places, bool) {
         let Ok(all) = toml::de::DeTable::parse(text) else { return (Places::default(), false) };
-        let Some(list) = all.get_ref().get("panel") else { return (Places::default(), true) };
+        Places::parse_in(all.get_ref())
+    }
+
+    /// The same of a part of a file. A layout has places too, see `layouts.rs`.
+    pub fn parse_in(all: &toml::de::DeTable) -> (Places, bool) {
+        let Some(list) = all.get("panel") else { return (Places::default(), true) };
         let one = |v: &toml::de::DeValue| {
             let t = v.as_table()?;
             let text = |n: &str| t.get(n)?.get_ref().as_str();
@@ -69,7 +86,17 @@ impl Places {
                     let (x, y) = (number("x")?, number("y")?);
                     match (t.get("w"), t.get("h")) {
                         (None, None) => At::Free(x, y),
-                        _ => At::Window(rect(x, y, number("w")?.max(1.0), number("h")?.max(1.0))),
+                        _ => {
+                            let r = rect(x, y, number("w")?.max(1.0), number("h")?.max(1.0));
+                            match text("full") {
+                                None => match text("was") {
+                                    None => At::Window(r),
+                                    Some(was) => At::Part(r, four(was)?),
+                                },
+                                Some("yes") => At::Full(r),
+                                Some(_) => return None,
+                            }
+                        }
                     }
                 }
             };
@@ -84,23 +111,36 @@ impl Places {
     }
 
     pub fn write(&self, folder: &Path) -> Result<(), String> {
-        let mut text = String::from("# Where you have dragged panels to. Reshell writes this file.\n");
+        let head = "# Where you have dragged panels to. Reshell writes this file.\n";
+        store::write(folder, NAME, &(head.to_string() + &self.text("panel")), |old| Places::parse(old).1)
+    }
+
+    /// As a file has it, under this name.
+    pub fn text(&self, name: &str) -> String {
+        let (mut text, group) = (String::new(), name);
         for k in &self.0 {
             let (skin, name) = (quoted(&k.skin), quoted(&k.panel));
-            text += &format!("\n[[panel]]\nskin = {skin}\nname = {name}\nscreen = \"{:x}\"\n", k.screen);
+            text += &format!("\n[[{group}]]\nskin = {skin}\nname = {name}\nscreen = \"{:x}\"\n", k.screen);
             text += &match k.at {
                 At::Edge(e, along) => {
                     let edge = EDGES.iter().find(|n| n.1 == e).map_or("", |n| n.0);
                     format!("edge = \"{edge}\"\nalong = \"{along}\"\n")
                 }
                 At::Free(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\n"),
-                At::Window(Rect { x, y, w, h }) => {
-                    format!("x = \"{x}\"\ny = \"{y}\"\nw = \"{w}\"\nh = \"{h}\"\n")
+                At::Window(Rect { x, y, w, h })
+                | At::Full(Rect { x, y, w, h })
+                | At::Part(Rect { x, y, w, h }, _) => {
+                    let full = match k.at {
+                        At::Full(_) => "full = \"yes\"\n".into(),
+                        At::Part(_, b) => format!("was = \"{} {} {} {}\"\n", b.x, b.y, b.w, b.h),
+                        _ => String::new(),
+                    };
+                    format!("x = \"{x}\"\ny = \"{y}\"\nw = \"{w}\"\nh = \"{h}\"\n{full}")
                 }
             };
             text += &k.tie.lines();
         }
-        store::write(folder, NAME, &text, |old| Places::parse(old).1)
+        text
     }
 
     /// The panels of this skin, each with a number that is higher the later it was dragged.
@@ -124,6 +164,22 @@ impl Places {
         let (skin, before) = (plain(skin), self.0.len());
         self.0.retain(|k| k.skin != skin || panel.is_some_and(|p| p != k.panel));
         self.0.len() != before
+    }
+    /// Only those of these skins, in the same order.
+    pub fn only(&self, skins: &[PathBuf]) -> Places {
+        let skins: Vec<String> = skins.iter().map(|s| plain(s)).collect();
+        Places(self.0.iter().filter(|k| skins.contains(&k.skin)).cloned().collect())
+    }
+    /// The panels of these skins stand as `other` says from now on, and where it says nothing, as their skins say.
+    pub fn take(&mut self, skins: &[PathBuf], other: &Places) {
+        skins.iter().for_each(|s| {
+            self.forget(s, None);
+        });
+        self.0.extend(other.only(skins).0);
+    }
+    /// The same panels in the same places. When they were dragged makes no difference.
+    pub fn same(&self, other: &Places) -> bool {
+        self.0.len() == other.0.len() && self.0.iter().all(|k| other.0.contains(k))
     }
     /// A copy of a skin stands where the first one does. It is joined to nothing.
     pub fn copy(&mut self, from: &Path, to: &Path) {
@@ -149,6 +205,8 @@ mod tests {
         p.keep(b, "bar", 7, At::Free(-3.5, 1200.0));
         p.keep(a, "bar", 7, At::Edge(Edge::Left, 1.0));
         p.keep(b, "files", 7, At::Window(rect(10.0, 20.5, 900.0, 600.0)));
+        p.keep(b, "wide", 7, At::Full(rect(1.0, 2.0, 900.0, 600.0)));
+        p.keep(b, "half", 7, At::Part(rect(0.0, 0.0, 960.0, 1040.0), rect(-1.5, 2.0, 900.0, 600.0)));
         p.write(&folder).unwrap();
         assert_eq!(Places::read(&folder), p);
         std::fs::remove_dir_all(folder).unwrap();
@@ -156,9 +214,9 @@ mod tests {
         let its: Vec<_> = p.of(Path::new("E:/it's/skin.toml")).map(|k| (k.0, k.1.at)).collect();
         assert_eq!(its, [(2, At::Edge(Edge::Left, 1.0))]);
         p.copy(a, Path::new("c"));
-        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 5));
+        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 7));
         assert!(p.forget(a, None) && !p.forget(a, None) && !p.forget(b, Some("other")));
-        assert_eq!(p.0.len(), 3);
+        assert_eq!(p.0.len(), 5);
     }
 
     #[test]
@@ -171,6 +229,7 @@ mod tests {
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nedge='up'\nalong='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='no'\nx='1'\ny='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nw='9'",
+            "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nw='9'\nh='9'\nwas='1 2 3'",
         ] {
             assert_eq!(Places::parse(text), (Places::default(), false), "{text}");
         }

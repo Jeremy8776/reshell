@@ -1,15 +1,19 @@
 //! Mistakes that only show when the whole file has been read: parts that hold themselves, states that
 //! nobody switches, values that nobody sets.
+use crate::branches::tree_name;
+use crate::chosen::chosen_name;
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
-use crate::entry::{APP_FIELDS, PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
-use crate::feed::{Origin, SortBy};
+use crate::entry::{PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
+use crate::feed::Origin;
+use crate::go::To;
 use crate::props::Place;
 use crate::read::Seen;
 use crate::read_feed;
 use crate::read_tiles;
 use crate::reader::{Reader, did_you_mean};
 use crate::skin::*;
+use crate::tabs::TabDo;
 use crate::value::Name;
 use std::collections::BTreeSet;
 
@@ -25,6 +29,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     read_feed::check(rd, src, skin, seen);
     crate::ask::check(rd, src, skin, &seen.ask);
     read_tiles::check(rd, skin, &seen.windows);
+    crate::check_apps::check(rd, src, skin, seen);
     states(rd, skin, seen);
     values(rd, src, skin, seen);
     actions(rd, skin, seen);
@@ -43,13 +48,13 @@ pub fn inside(skin: &Skin, part: usize) -> Vec<usize> {
     let p = &skin.parts[part];
     let props = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)).chain(&p.new).chain(&p.gone);
     let mut out: Vec<usize> = props.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied())).collect();
-    if let Kind::List { each, more, none, .. } = &p.kind {
-        out.extend([Some(*each), *more, *none].into_iter().flatten());
+    if let Kind::List { each, more, none, heads, .. } = &p.kind {
+        out.extend([Some(*each), *more, *none, *heads].into_iter().flatten());
     }
     out
 }
 
-fn panel_content(p: &Panel) -> impl Iterator<Item = usize> {
+pub fn panel_content(p: &Panel) -> impl Iterator<Item = usize> {
     let all = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1));
     all.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied()))
 }
@@ -130,7 +135,7 @@ pub fn parts_of(skin: &Skin, panel: usize) -> BTreeSet<usize> {
 }
 
 /// These parts and everything in them.
-fn all_in(skin: &Skin, mut todo: Vec<usize>) -> BTreeSet<usize> {
+pub(crate) fn all_in(skin: &Skin, mut todo: Vec<usize>) -> BTreeSet<usize> {
     let mut been = BTreeSet::new();
     while let Some(i) = todo.pop() {
         if been.insert(i) {
@@ -153,8 +158,9 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
     }
     opens_folders(rd, skin, seen);
     for (i, (p, at)) in skin.panels.iter().zip(&seen.panels).enumerate().filter(|p| p.1.0.alt_tab) {
-        let recent = Source::Apps { here: false, recent: true };
-        let lists = |i: usize| matches!(&skin.parts[i].kind, Kind::List { of, .. } if *of == recent);
+        let lists = |i: usize| {
+            matches!(&skin.parts[i].kind, Kind::List { of: Source::Apps { recent: true, .. }, .. })
+        };
         if skin.panels[..i].iter().any(|p| p.alt_tab) {
             rd.report(*at, format!("only one panel can have Alt+Tab, so [panel.{}] cannot", p.name));
         } else if !parts_of(skin, i).into_iter().any(lists) {
@@ -293,18 +299,30 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if of(&Source::Screens) {
         fields.extend(SCREEN_FIELDS.iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     }
-    let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
+    let feeds = skin.feeds.iter().filter(|f| {
+        let names = [f.name.clone(), chosen_name(&f.name), tree_name(&f.name)];
+        names.into_iter().any(|n| of(&Source::Data(n)))
+    });
     let mut all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();
     if skin.feeds.iter().any(|f| of(&Source::Data(crate::go::way_name(&f.name)))) {
         all.extend(crate::go::WAY_FIELDS);
     }
+    if skin.feeds.iter().any(|f| of(&Source::Data(tree_name(&f.name)))) {
+        all.extend(crate::branches::TREE_FIELDS);
+    }
+    if skin.feeds.iter().any(|f| of(&Source::Data(crate::tabs::tabs_name(&f.name)))) {
+        all.extend(crate::tabs::TAB_FIELDS);
+    }
     fields.extend(all.into_iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     if windows(skin) || fields.is_empty() {
-        fields.extend(APP_FIELDS);
+        fields.extend(crate::entry::APP_FIELDS);
     }
     // How many files a menu is about. No entry of a list has it.
     if skin.panels.iter().any(|p| p.about) {
         fields.push("chosen");
+        if !fields.contains(&"path") {
+            fields.push("path");
+        }
     }
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let by_hand = skin.parts.iter().filter_map(|p| match &p.kind {
@@ -315,7 +333,10 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     for (at, a) in seen.actions.borrow().iter() {
         let (n, word) = match a {
             Action::Empty(n) => (n, "to empty"),
-            Action::Go(_, crate::go::To::My(n)) => (n, "to go to"),
+            Action::Go(_, To::My(n))
+            | Action::Tab(_, TabDo::New { to: To::My(n), .. })
+            | Action::Another(_, Some((_, To::My(n)))) => (n, "to go to"),
+            Action::AddItem(_, n, _) => (n, "to add"),
             _ => continue,
         };
         if !own.contains(n.as_str()) {
@@ -332,12 +353,13 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         Kind::List { find: Some(n), .. } => Some(Name::My(n.clone())),
         _ => None,
     });
-    let sought = skin.feeds.iter().filter_map(|f| match &f.from {
-        Origin::Search { find: own, .. } | Origin::Folder { sort: SortBy::Own(own), .. } => {
-            Some(Name::My(own.clone()))
-        }
-        _ => None,
+    let sought = skin.feeds.iter().flat_map(|f| match &f.from {
+        Origin::Search { find, .. } => vec![find.clone()],
+        Origin::Folder { manner, .. } => manner.own().cloned().collect(),
+        Origin::Items(i) => i.day.clone().into_iter().collect(),
+        _ => vec![],
     });
+    let sought = sought.map(Name::My);
     for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches).chain(sought) {
         let (full, hint) = match &n {
             Name::My(n) if !scripts && !own.contains(n.as_str()) => {
@@ -361,7 +383,7 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
 }
 
 /// Whether there is a list of the open windows.
-fn windows(skin: &Skin) -> bool {
+pub(crate) fn windows(skin: &Skin) -> bool {
     skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Apps { .. }, .. }))
 }
 
@@ -369,7 +391,7 @@ fn programs(skin: &Skin) -> bool {
     skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Programs(_), .. }))
 }
 
-fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
+pub(crate) fn controls(rd: &Reader, skin: &Skin, at: usize, c: Control) {
     if !skin.asks.controls.contains(&c) {
         let n = c.name();
         rd.report(at, format!("this needs permission: add control = [\"{n}\"] under [permissions]"));
@@ -380,6 +402,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let (windows, programs) = (windows(skin), programs(skin));
     let tray = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Tray, .. }));
+    let screens = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Screens, .. }));
     for (at, a) in seen.actions.borrow().iter() {
         match a {
             Action::Run(f) if !scripts => {
@@ -397,16 +420,32 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::Control(o) if !skin.asks.cover(*o) => controls(rd, skin, *at, o.control()),
             Action::StartItem | Action::PinItem => {
                 let word = if *a == Action::PinItem { "pin" } else { "start" };
-                if !programs {
-                    rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\""));
+                if !programs && !(windows && *a == Action::PinItem) {
+                    let or = if *a == Action::PinItem { " or \"apps\"" } else { "" };
+                    rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\"{or}"));
                 } else if !skin.asks.launch {
                     let how = "needs permission: add launch = true under [permissions]";
                     rd.report(*at, format!("\"{word} item\" {how}"));
                 }
             }
-            Action::Minimise(p) if !skin.panels[*p].window => {
+            Action::Minimise(p) | Action::Maximise(p) | Action::Snap(p, _) | Action::Another(p, _)
+                if !skin.panels[*p].window =>
+            {
                 let name = &skin.panels[*p].name;
-                rd.report(*at, format!("\"minimise {name}\" needs window = true in [panel.{name}]"));
+                let word = match a {
+                    Action::Minimise(_) => "minimise",
+                    Action::Maximise(_) => "maximise",
+                    Action::Snap(..) => "snap",
+                    _ => "another",
+                };
+                rd.report(*at, format!("\"{word} {name}\" needs window = true in [panel.{name}]"));
+            }
+            Action::TypeIn(p) if !matches!(skin.parts[*p].kind, Kind::Field(_)) => {
+                let name = &skin.parts[*p].name;
+                rd.report(*at, format!("\"type {name}\" needs type = \"field\" in [part.{name}]"));
+            }
+            Action::PickItem if !screens => {
+                rd.report(*at, "\"pick item\" only works in a list of \"screens\"");
             }
             Action::PressItem(_) if !tray => {
                 rd.report(*at, "\"press item\" only works in a list of \"tray\"");
@@ -418,19 +457,44 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::EnterItem
             | Action::RevealItem
             | Action::CopyItem
+            | Action::CopyPath
+            | Action::Properties
+            | Action::WindowsMenu
+            | Action::Choose(_)
             | Action::VisitItem
             | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
-            Action::Go(..) | Action::Back(_) | Action::Forward(_) => crate::go::check(rd, skin, *at, a),
+            Action::Go(..)
+            | Action::Back(_)
+            | Action::Forward(_)
+            | Action::Tab(..)
+            | Action::Explorer(_)
+            | Action::Another(_, Some(_)) => crate::go::check(rd, skin, *at, a),
             Action::RenameItem
             | Action::RecycleItem
+            | Action::RestoreItem
             | Action::CutItem
+            | Action::LinkItem
+            | Action::CompressItem
+            | Action::ExtractItem
             | Action::Paste(_)
             | Action::NewFolder(_)
+            | Action::NewFile(..)
             | Action::UndoChange => crate::change::check(rd, skin, *at, a),
+            Action::AddItem(..) | Action::FinishItem | Action::RemoveItem | Action::UndoRemove => {
+                crate::items::check_action(rd, skin, *at, a)
+            }
+            Action::Unfold(_) => crate::branches::check(rd, skin, *at, a),
+            Action::Answer(_) => crate::questions::check(rd, skin, *at, a),
+            Action::TakeFolders if skin.panels.iter().all(|p| p.explorer.is_none()) => {
+                rd.report(*at, "\"take folders\" needs a panel with explorer = and the name of a source");
+            }
             Action::DismissItem | Action::DismissAll(_) => {
                 read_feed::entry_action(rd, skin, *at, a);
                 if read_feed::dismisses_notices(skin, a) {
                     controls(rd, skin, *at, Control::Notifications);
+                }
+                if *a == Action::DismissItem {
+                    crate::questions::check(rd, skin, *at, a);
                 }
             }
             Action::SwitchItem | Action::ShowItem if !windows => {
@@ -471,16 +535,6 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
         {
             let how = "Only a field with \"item.name\" does, in a panel with of = \"item\", for the new name of a file";
             rd.report(seen.parts[i], format!("\"item.{n}\" changes nothing here. {how}"));
-        }
-    }
-    let entries = skin.parts.iter().filter_map(|p| match &p.kind {
-        Kind::List { of: Source::Apps { .. }, each, .. } => Some(*each),
-        _ => None,
-    });
-    let shown = all_in(skin, entries.collect());
-    for (i, at) in seen.parts.iter().enumerate() {
-        if skin.parts[i].kind == Kind::Window && !shown.contains(&i) {
-            rd.report(*at, "type = \"window\" only works in a list of \"apps\"");
         }
     }
     crate::preview::check(rd, skin, seen);

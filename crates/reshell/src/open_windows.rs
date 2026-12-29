@@ -73,6 +73,7 @@ impl App {
         };
         self.buttons = self.windows.iter().map(button).collect();
         self.look_again(|n| n.apps);
+        self.look_at_pins();
     }
 
     /// This window is in use now, so it is the first of those that were used last.

@@ -66,6 +66,16 @@ impl Held {
         l.all.push(One { window, since: now, stage: Stage::Asking });
         true
     }
+    /// This one stays with Explorer.
+    pub fn know(&self, window: isize) {
+        let mut l = self.list();
+        if !l.known.contains(&window) {
+            l.known.push(window);
+        }
+    }
+    pub fn knows(&self, window: isize) -> bool {
+        self.list().known.contains(&window)
+    }
     /// Forget the windows that are gone: Windows may give their number to a new one.
     pub fn forget(&self, exists: impl Fn(isize) -> bool) {
         self.list().known.retain(|w| exists(*w));

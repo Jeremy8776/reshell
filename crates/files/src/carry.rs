@@ -37,13 +37,11 @@ pub struct Fit {
 
 /// These files as any program understands them. `Err` when one of them is another file by now.
 pub fn load(at: &Place, what: &[Named]) -> Result<IDataObject, Problem> {
-    let folder = held(at)?;
-    match find_all(&folder.path, what)? {
-        all if all.is_empty() => {
-            Err(Problem::Vanished(what.first().map_or(String::new(), |n| n.file.clone())))
-        }
-        all => clip::object(&all),
+    let found = find_all(at, what)?.outermost();
+    if found.paths.is_empty() {
+        return Err(Problem::Vanished(what.first().map_or(String::new(), |n| n.file.clone())));
     }
+    clip::object(&found.paths)
 }
 
 /// The files in what another program gives us. Empty: there are none on a disk.

@@ -38,6 +38,20 @@ fn a_panel_fits_its_content_in_the_order_of_the_line() {
 }
 
 #[test]
+fn a_line_that_fills_ends_where_the_others_begin() {
+    let of = |how: &str| {
+        let d = Desk::new(&format!(
+            "[panel.p]\nplace='center'\nwidth=200\npadding=0\ncontent=['row']\n\
+            [part.row]\ntype='row'\nwidth='fill'\ngap=0\ncontent=['long','end']\n[part.long]\ntext='A line that is much longer than all the room in this panel'\n{how}\n\
+            [part.end]\ntype='shape'\nwidth=50\nheight=20\n"
+        ));
+        (d.node("p@7/row/long").rect.w, d.node("p@7/row/end").rect.right())
+    };
+    assert_eq!(of("width='fill'\nwrap=false"), (150.0, 200.0));
+    assert!(of("wrap=false").1 > 200.0, "one that is as wide as it is keeps its width");
+}
+
+#[test]
 fn a_part_can_be_used_twice() {
     let d = Desk::new(&(bar("content=['a','z','a']") + TWO));
     assert!(d.node("b@7/a").rect.x < d.node("b@7/a#2").rect.x);
@@ -161,6 +175,27 @@ fn too_many_windows_never_leave_the_bar() {
                 "titles shrink"
             );
         }
+    }
+}
+
+#[test]
+fn rows_with_a_width_get_narrower_together() {
+    let src = "[panel.p]\nplace='center'\nwidth=600\npadding=0\ncontent=['line']\n\
+        [part.line]\ntype='row'\nwidth='fill'\ngap=0\ncontent=['tabs','new','room','end']\n\
+        [part.tabs]\ntype='list'\nof='apps'\neach='tab'\ndirection='row'\ngap=2\n\
+        [part.tab]\ntype='row'\nwidth=170\nshrink=true\ncontent=['name']\n\
+        [part.name]\ntext='{item.title}'\nwidth='fill'\nwrap=false\n\
+        [part.room]\ntype='space'\nsize='flex'\n[part.new]\ntype='shape'\nwidth=30\nheight=20\n\
+        [part.end]\ntype='shape'\nwidth=50\nheight=20\n";
+    for (n, wide) in [(1, 170.0), (3, 170.0), (5, 102.0), (40, 28.0)] {
+        let mut d = Desk::new(src);
+        d.apps = apps(n);
+        d.active = Some(n);
+        let first = if n == 40 { "p@7/line/tabs/tab:40" } else { "p@7/line/tabs/tab:1" };
+        assert_eq!(d.node(first).rect.w, wide, "{n}");
+        let (tabs, new, end) =
+            (d.node("p@7/line/tabs").rect, d.node("p@7/line/new").rect, d.node("p@7/line/end").rect);
+        assert!(tabs.right() <= new.x + 0.01 && end.right() == 600.0, "{n}: {tabs:?} {new:?} {end:?}");
     }
 }
 

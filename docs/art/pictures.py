@@ -112,16 +112,16 @@ def desktop() -> None:
         x += rest[2] - rest[0] - lap
     for image, place in zip(bars, places):
         paste(whole, image, place)
-    paste(whole, render(SKINS / "notes"), 0)
+    paste(whole, render(SKINS / "notes"), -700, 60)
     paste(whole, render(SKINS / "toss"), 1150)
     save(whole.crop((0, 60, whole.width, whole.height)), "desktop.png")
 
 
-def paste(whole: Image.Image, image: Image.Image, by: int) -> None:
+def paste(whole: Image.Image, image: Image.Image, by: int, down: int = 0) -> None:
     box = used(image)
     piece = image.crop(box)
     mask = ImageChops.difference(image, empty(image)).convert("L").point(lambda v: 255 if v else 0).crop(box)
-    at = (box[0] + by, box[1], box[2] + by, box[3])
+    at = (box[0] + by, box[1] + down, box[2] + by, box[3] + down)
     if min(piece.convert("L").getextrema()) < 60:  # a dark panel: its shadow must not wipe out what is under it
         soft = ImageChops.difference(image, empty(image)).convert("L").point(lambda v: 255 if 0 < v < 12 else 0).crop(box)
         there = ImageChops.difference(whole, empty(whole)).convert("L").point(lambda v: 255 if v else 0).crop(at)

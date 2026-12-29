@@ -1,6 +1,7 @@
 //! What the skin editor offers: everything in a skin that has a look, and for each its colours, sizes, places
 //! and movement, with the value that is in the file now. Which settings a kind of part has comes from the
 //! reader itself, so the two cannot drift apart. Nothing is changed here; that is `write`.
+use crate::topics::Topic;
 use crate::write::{find, quoted};
 use std::sync::LazyLock;
 use toml::de::{DeTable, DeValue};
@@ -77,7 +78,7 @@ const PLACES: &str = "Place";
 const MOVES: &str = "Movement";
 
 /// Setting, what people read, heading, how it is changed. In the order in which they are shown.
-const ALL: [(&str, &str, &str, Means); 31] = [
+const ALL: [(&str, &str, &str, Means); 32] = [
     ("background", "Background", COLORS, Means::Color),
     ("text_color", "Text", COLORS, Means::Color),
     ("color", "Text, symbols", COLORS, Means::Color),
@@ -96,6 +97,7 @@ const ALL: [(&str, &str, &str, Means); 31] = [
     ("text_size", "Text size", SIZES, slider(6.0, 80.0, 0.5)),
     ("text_weight", "Text weight", SIZES, slider(100.0, 900.0, 100.0)),
     ("thickness", "Ring thickness", SIZES, slider(0.5, 20.0, 0.5)),
+    ("most_height", "Highest, then it scrolls", SIZES, slider(20.0, 1000.0, 5.0)),
     ("line", "Line thickness", SIZES, slider(0.0, 20.0, 0.5)),
     ("knob", "Slider button", SIZES, slider(0.0, 40.0, 1.0)),
     ("scale", "Scale", SIZES, slider(0.0, 3.0, 0.01)),
@@ -291,8 +293,22 @@ impl Page<'_, '_> {
 
 /// All that can be changed about one thing. States have only what they set, below the rest.
 pub fn knobs(src: &str, thing: &[String]) -> Vec<Knob> {
+    DeTable::parse(src).map(|doc| of(src, doc.get_ref(), thing)).unwrap_or_default()
+}
+
+/// The things that have a setting of this topic in the file, which is what one looks for first. The rest of what they
+/// could have is in [`Topic::All`].
+pub fn things_with(src: &str, topic: Topic) -> Vec<Thing> {
     let Ok(doc) = DeTable::parse(src) else { return vec![] };
-    let doc = doc.get_ref();
+    let mut all = things(src);
+    all.retain(|t| {
+        let its = || of(src, doc.get_ref(), &t.path);
+        topic == Topic::All || topic.of(&its()).iter().any(|k| k.written.is_some())
+    });
+    all
+}
+
+fn of(src: &str, doc: &DeTable, thing: &[String]) -> Vec<Knob> {
     let mut page = Page { src, doc, out: vec![] };
     let Some(its) = table(doc, thing) else { return vec![] };
     match thing[0].as_str() {

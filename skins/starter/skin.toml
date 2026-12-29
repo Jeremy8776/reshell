@@ -4,6 +4,7 @@
 format = 2
 name = "Starter"
 about = "A bar with your windows, the load of the computer and a clock. A good one to begin with."
+kind = "bar"
 
 # Name a colour once, then use the name anywhere below.
 # "#rrggbb", or "#rrggbbaa" where the last two digits are the opacity (00 clear, ff solid).
@@ -149,3 +150,36 @@ text = "{time:HH:mm}"
 text_size = 15
 text_weight = 600
 width = 42
+
+# ---- A second panel: a look at the window while the mouse rests on its button. ----
+
+[panel.look]
+peek = true                                 # opens by itself, and closes when the mouse has left
+of = "item"                                 # it is about that window, so item works in here too
+place = "beside bar.app"
+label = "{item.title}"
+margin = 10
+padding = 8
+gap = 8
+radius = 16
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+content = ["look_title", "look_picture"]
+on.click = ["show item", "close look"]
+when.closed = { opacity = 0, scale = 0.96, y = 8 }
+
+[part.look_title]
+text = "{item.title}"
+width = 240
+height = 18                                 # one line, and dots when it is too long
+padding = [0, 4]
+text_size = 12
+text_align = "left"
+wrap = true
+
+[part.look_picture]                         # Windows paints it. Reshell and this skin never have it
+type = "window"
+width = 240
+height = 136

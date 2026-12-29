@@ -1,5 +1,8 @@
 //! The look, the content and the name of every node, from settings that hold and sizes that are known.
 use crate::build::{ACCENT, GLIDE, LEAVE, PAPER, PART, Stage, TRACK, motion};
+use crate::entry::Thing;
+use crate::long::Rows;
+use crate::photos::Photo;
 use crate::places::panel_of;
 use crate::props::*;
 use crate::scene::*;
@@ -116,10 +119,13 @@ impl Nodes<'_, '_> {
             border_width: p.border_width.unwrap_or(1.0),
             zoom: k.zoom,
             sharp,
-            from: k.part.new.as_ref().map(|more| self.other(k, more, PART)),
-            to: k.part.gone.as_ref().map(|more| self.other(k, more, LEAVE)),
+            from: k.part.new.as_ref().filter(|_| !k.steady).map(|more| self.other(k, more, PART)),
+            to: k.part.gone.as_ref().filter(|_| !k.steady).map(|more| self.other(k, more, LEAVE)),
+            steady: k.steady,
+            rows: k.rows.clone().map(|r| Rows { first: r.first.offset(on_screen.x, on_screen.y), ..r }),
             touch: self.touch(k, on_screen, look),
             says: self.says(k),
+            chosen: self.0.session.chosen_entry(self.0.skin, &k.key),
             scroll: k.props.scroll.filter(|s| *s).map(|_| k.scroll),
             ..plain(k.key.clone(), r, look, motion)
         };
@@ -162,14 +168,25 @@ impl Nodes<'_, '_> {
         out
     }
 
+    /// The picture that stands for it now.
+    fn icon(&self, t: Thing, thumbnail: bool) -> Option<Photo> {
+        let photos = &self.0.session.photos;
+        match (t.file, thumbnail) {
+            (false, _) => t.icon,
+            (true, false) => photos.icon(t.icon),
+            (true, true) => photos.best(t.id, t.icon),
+        }
+    }
+
     fn content(&self, k: &Inst, n: &mut Node) {
         let (p, s) = (&k.props, &k.scope);
         let (w, h) = k.size;
         let fill = self.paint(&p.fill, s).unwrap_or(ACCENT);
         match &k.part.kind {
             Kind::Text => n.art = self.text(k),
-            Kind::Icon { window: true } => {
-                n.art = match k.thing.map(|t| (t.icon, t.name)) {
+            Kind::Icon { window: true, thumbnail } => {
+                n.thumbnail = *thumbnail && k.thing.is_some_and(|t| t.file);
+                n.art = match k.thing.map(|t| (self.icon(t, *thumbnail), t.name)) {
                     Some((Some((app, version)), _)) => Art::Icon { app, version },
                     Some((None, title)) => letter(title, k),
                     None => Art::None,
@@ -191,7 +208,7 @@ impl Nodes<'_, '_> {
                 n.art = k.thing.map_or(Art::None, |t| Art::Preview {
                     file: t.id,
                     ready: self.0.session.sights.contains(&t.id),
-                    icon: t.icon,
+                    icon: self.icon(t, false),
                 });
             }
             Kind::Shape(Shape::Figure(points)) => {
@@ -385,7 +402,11 @@ fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {
         through: false,
         touch: Rect::default(),
         says: None,
+        chosen: None,
         scroll: None,
+        rows: None,
+        steady: false,
+        thumbnail: false,
         kids: vec![],
     }
 }

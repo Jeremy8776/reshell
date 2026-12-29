@@ -24,6 +24,9 @@ pub fn record(number: usize, name: String, size: (f64, f64), percent: f64, hertz
         ("height".into(), Val::Num(size.1)),
         ("scale".into(), Val::Num(percent)),
         ("hertz".into(), if hertz > 0.0 { Val::Num(hertz) } else { Val::Nothing }),
+        // `controls::light` knows more.
+        ("brightness".into(), Val::Nothing),
+        ("picked".into(), Val::Flag(false)),
     ])
 }
 
@@ -89,10 +92,11 @@ fn name(p: &DISPLAYCONFIG_PATH_INFO) -> String {
 
 impl App {
     pub fn learn_screens(&mut self) {
-        let now = records(&self.screens, &outputs());
-        if now != self.data.screens {
-            self.data.screens = now;
-            self.look_again(|n| n.screens);
+        let old = std::mem::replace(&mut self.data.screens, records(&self.screens, &outputs()));
+        self.forget_lost_light();
+        self.show_light();
+        if old != self.data.screens {
+            self.look_again(|n| n.screens || n.brightness);
         }
     }
 }

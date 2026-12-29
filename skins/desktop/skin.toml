@@ -5,6 +5,7 @@
 format = 2
 name = "Desktop"
 about = "The files of your desktop on the wallpaper. Click one to open it, right-click it for more, or right-click the space beside it for a new folder. To hide Windows' own icons, go to Reshell's settings."
+kind = "widget"
 
 # Reshell asks you once, as soon as the panel is there. A skin sees the names in these folders and in those inside them,
 # and nothing else. It only asks to change files in your own, when you first click something that does.

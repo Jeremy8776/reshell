@@ -38,6 +38,7 @@ impl Files {
     }
 }
 
+#[derive(Clone)]
 pub struct LiveSkin {
     skin: Skin,
     /// The text of each script the skin uses, by name.

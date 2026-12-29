@@ -4,15 +4,19 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
 use crate::files::{Card, called};
+use crate::items::{self, Items};
 use crate::paint;
+use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
-use crate::wanted::{About, Shows, Wanted, about, wanted};
+use crate::wanted::{About, Shows, Wanted, about, places_of, wanted};
 use crate::web::{Answered, read_picture};
+use reshell_service::Grant;
 use reshell_skin::Origin;
 use reshell_sources::{
-    Answer, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing, Look, Media, Noticed,
-    Notices, Page, Picture, Playing, Quest, Reading, Searches, Web, WebNews,
+    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
+    Look, Media, NewKind, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web,
+    WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -29,9 +33,17 @@ pub enum News {
     Media(Answer<(Playing, Vec<(u64, Image)>)>),
     Folder(Look, Answer<Listing>),
     Notices(Answer<Noticed>),
+    /// A program asks something, or does not any more.
+    Ask(AskNews),
     Clips(Answer<Vec<Clip>>),
+    NewFiles(Vec<NewKind>),
     Page(Page, Answer<Found>),
     Search(Quest, Answer<Hits>),
+    Book(BooksNews),
+    /// What came of the sign-in with this number.
+    Signed(u32, Answer<Grant>),
+    /// A service could not be told that a key does not count any more.
+    NotGivenBack(String),
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -40,11 +52,16 @@ pub struct Sources {
     counters: Counters,
     media: Media,
     folders: Folders,
-    notices: Notices,
+    pub notices: Notices,
+    pub questions: Questions,
     pub clips: Clips,
     searches: Searches,
-    wanted: Wanted,
-    said: BTreeMap<About, Said>,
+    books: Books,
+    /// What the books were told to read.
+    places: Vec<(u32, Place)>,
+    pub items: Items,
+    pub wanted: Wanted,
+    pub said: BTreeMap<About, Said>,
     asks: Web,
     pub web: Answered,
 }
@@ -62,11 +79,20 @@ impl Default for Sources {
             };
             post(Event::Source(Box::new(News::Media(a.map(with)))));
         });
-        let folders = Folders::new(|(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
+        let rank = |names: &[&str], typed: &str| reshell_skin::ranked(names.iter().copied(), typed);
+        let folders = Folders::new(rank, |(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
         let notices = Notices::new(|a| post(Event::Source(Box::new(News::Notices(a)))));
         let clips = Clips::new(|a| post(Event::Source(Box::new(News::Clips(a)))));
-        let rank = |names: &[&str], typed: &str| reshell_skin::ranked(names.iter().copied(), typed);
-        let searches = Searches::new(rank, |(q, a)| post(Event::Source(Box::new(News::Search(q, a)))));
+        let searches = Searches::new(rank, |(q, a)| {
+            post(Event::Source(Box::new(match q.within.clone() {
+                Some(l) => {
+                    let found = a.map(|h| h.listing(&l));
+                    News::Folder(l, found)
+                }
+                None => News::Search(q, a),
+            })))
+        });
+        let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
                 WebNews::Page(p, a) => News::Page(p, a),
@@ -82,8 +108,12 @@ impl Default for Sources {
             media,
             folders,
             notices,
+            questions: Questions::default(),
             clips,
             searches,
+            books,
+            places: vec![],
+            items: Items::read(&crate::home::folder()),
             wanted: Wanted::default(),
             said: BTreeMap::new(),
             asks,
@@ -103,6 +133,21 @@ impl Sources {
     pub fn wants(&self, p: &Page) -> bool {
         self.wanted.pages.iter().any(|w| w.0 == *p)
     }
+    pub fn watch_books(&mut self, all: Vec<(u32, Place)>) {
+        if all != self.places {
+            self.books.watch(all.clone());
+            self.places = all;
+        }
+    }
+    // shortcut: what a search in all folders inside has found is only looked for again after a change of ours. Watch the folders
+    // that were found in once somebody misses what other programs do.
+    /// Reshell has changed files.
+    pub fn look_again(&mut self) {
+        self.searches.again();
+    }
+    pub fn read_again(&mut self, number: u32) {
+        self.books.again(number);
+    }
     pub fn forget_page(&mut self, p: &Page) {
         self.said.remove(&About::Web(p.clone()));
     }
@@ -118,6 +163,7 @@ impl Desk {
         let open: Vec<usize> = (0..skin.panels.len()).filter(|p| self.session.is_open(skin, *p)).collect();
         let mentions = |w: &str| self.live.scripts().values().any(|s| reshell_script::mentions(s, w));
         let nobody = |_: &str| false;
+        let today = items::now();
         let shown = |s: reshell_skin::Shown| {
             let feed = skin.feeds.iter().position(|o| o.name == s.feed.name)?;
             let mut places = vec![];
@@ -129,22 +175,28 @@ impl Desk {
                 if !self.may_see(&s.feed.from) {
                     return None;
                 }
-                for p in &open {
+                let asks = |p: &usize| {
                     let panel = &skin.panels[*p];
-                    let script = panel.script.as_ref().and_then(|f| self.live.scripts().get(f));
-                    let said = script.is_some_and(|t| reshell_script::mentions(t, &s.feed.name));
                     let place = self.session.place(&panel.name, &s.feed.name);
-                    let its = said || skin.feeds_of(&[*p], &nobody).iter().any(|o| o.feed == s.feed);
-                    if its && !places.iter().any(|o| o == place) {
-                        places.push(place.to_vec());
+                    if skin.feeds_of(&[*p], &nobody).iter().any(|o| o.feed == s.feed) {
+                        return Some((true, place));
                     }
-                }
-                if places.is_empty() {
-                    places.push(vec![]);
-                }
+                    let script = panel.script.as_ref().and_then(|f| self.live.scripts().get(f));
+                    script.filter(|t| reshell_script::mentions(t, &s.feed.name)).map(|_| (false, place))
+                };
+                // A tree shows many folders at once, and begins at the first one wherever the panel is.
+                let top: &[String] = &[];
+                let trees = open.iter().filter(|p| skin.has_tree(**p, &s.feed.name));
+                let trees = trees.flat_map(|p| {
+                    let inside = self.session.unfolded(&skin.panels[*p].name, &s.feed.name);
+                    std::iter::once(top).chain(inside.map(Vec::as_slice)).map(|w| (true, w))
+                });
+                places = places_of(open.iter().filter_map(asks).chain(trees));
             }
-            let (sought, sort) = (self.session.sought(&s.feed.from), self.session.sorted(&s.feed.from));
-            Some(Shows { feed, position: s.position, places, sought, sort })
+            let far = self.goes_far();
+            let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
+            let span = self.session.span(&s.feed.from, today);
+            Some(Shows { feed, position: s.position, places, sought, span, view, far })
         };
         skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
@@ -163,16 +215,25 @@ impl Desk {
                 // Another skin may have been allowed to see the same.
                 continue;
             }
-            let sought = shown.and_then(|s| s.sought.as_deref());
-            if sought.is_none() && matches!(feed.from, Origin::Search { .. }) {
+            let nothing = match feed.from {
                 // Nor does it keep any names from before.
-                self.changed |= self.session.hear(&feed.name, &Rc::new(searches::idle())) && shown.is_some();
+                Origin::Search { .. } if shown.is_none_or(|s| s.sought.is_none()) => Some(searches::idle()),
+                Origin::Items(_) if shown.is_some_and(|s| s.span.is_none()) => Some(items::idle()),
+                _ => None,
+            };
+            if let Some(a) = nothing {
+                self.changed |= self.session.hear(&feed.name, &Rc::new(a)) && shown.is_some();
                 continue;
             }
-            let sort = shown.map_or_else(|| self.session.sorted(&feed.from), |s| s.sort);
+            let unseen = || Shows {
+                view: self.session.view_of(&feed.from),
+                far: self.goes_far(),
+                ..Default::default()
+            };
+            let now = shown.cloned().unwrap_or_else(unseen);
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
-                let Some(about) = about(feed, place, sought, sort, &self.filled.pages) else { continue };
+                let Some(about) = about(feed, place, &now, &self.filled.pages) else { continue };
                 if only.is_some_and(|o| *o != about) {
                     continue;
                 }
@@ -184,8 +245,10 @@ impl Desk {
                     continue;
                 };
                 let new = match about {
-                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), icon),
-                    About::Notices | About::Clips | About::Search(_) => s.told_files(place, "", icon),
+                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), &l.find, &|_| Some(0)),
+                    About::Notices | About::Questions | About::Clips | About::Search(_) | About::Items(_) => {
+                        s.told_files(place, "", "", icon)
+                    }
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
                 self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
@@ -206,8 +269,13 @@ impl App {
     pub fn follow_sources(&mut self) {
         let now = {
             let seen = self.desks().filter(|d| d.visible());
-            wanted(seen.map(|d| (d.live.skin(), &d.filled.pages, &d.feeding[..])))
+            let mut now = wanted(seen.map(|d| (d.live.skin(), &d.filled.pages, &d.feeding[..])));
+            // For the numbers on the buttons of windows.
+            let counts = |d: &Desk| d.watched.notices && d.live.skin().asks.notifications;
+            now.notices |= self.desks().any(|d| d.visible() && counts(d) && d.leave == Some(true));
+            now
         };
+        let mut uncounted = false;
         let s = &mut self.hub.sources;
         let pages = now.pages != s.wanted.pages;
         if now.counters != s.wanted.counters {
@@ -217,7 +285,7 @@ impl App {
             s.media.watch(now.media);
         }
         if now.folders != s.wanted.folders {
-            s.folders.watch(now.folders.iter().cloned().collect());
+            s.folders.watch(now.folders.iter().filter(|l| Quest::below(l).is_none()).cloned().collect());
             // The first folder is shown again when a panel opens. What was inside it is not kept.
             s.said.retain(|a, _| match a {
                 About::Folder(l) => l.inside.is_empty() || now.folders.contains(l),
@@ -228,20 +296,45 @@ impl App {
             s.notices.watch(now.notices);
             // What they said is not kept for later.
             s.said.remove(&About::Notices);
+            uncounted = true;
         }
+        let asked = (now.questions != s.wanted.questions).then_some(now.questions);
         if now.clips != s.wanted.clips {
             s.clips.watch(now.clips);
             // Neither is what was copied.
             s.said.remove(&About::Clips);
         }
-        if now.quests != s.wanted.quests {
-            s.searches.watch(now.quests.iter().cloned().collect());
+        // Programs come and go, so whoever opens the menu gets what there is now.
+        if now.new_files && !s.wanted.new_files {
+            let find = || post(Event::Source(Box::new(News::NewFiles(new_kinds()))));
+            if let Err(e) = std::thread::Builder::new().name("new files".into()).spawn(find) {
+                eprintln!("{e}");
+            }
+        }
+        let quests = |w: &Wanted| -> Vec<Quest> {
+            w.quests.iter().cloned().chain(w.folders.iter().filter_map(Quest::below)).collect()
+        };
+        let sought = quests(&now);
+        if sought != quests(&s.wanted) {
+            s.searches.watch(sought);
             // What was found last can still be clicked until there is something newer.
             if now.quests.is_empty() {
                 s.said.retain(|a, _| !matches!(a, About::Search(_)));
             }
         }
+        let new: Vec<_> = now.items.difference(&s.wanted.items).cloned().collect();
+        s.said.retain(|a, _| !matches!(a, About::Items(i) if !now.items.contains(i)));
         s.wanted = now;
+        self.end_unseen_questions();
+        if let Some(on) = asked {
+            self.watch_questions(on);
+            self.tell_questions();
+        }
+        self.follow_items(&new);
+        self.follow_connections();
+        if uncounted {
+            self.look_at_pins();
+        }
         if pages {
             self.follow_web();
         }
@@ -289,15 +382,23 @@ impl App {
                 (About::Folder(l), seen)
             }
             News::Notices(_) if !self.hub.sources.wanted.notices => return,
-            News::Notices(a) => (About::Notices, a.map(|a| self.files.noticed(a))),
+            News::Notices(a) => {
+                self.hub.sources.questions.hear(a.as_ref().map_or(&[], |n| &n.all));
+                (About::Notices, a.map(|a| self.files.noticed(a)))
+            }
+            News::Ask(n) => return self.ask_news(n),
             News::Clips(_) if !self.hub.sources.wanted.clips => return,
             News::Clips(a) => (About::Clips, a.map(|a| self.files.clipped(a))),
+            News::NewFiles(all) => (About::NewFiles, Ok(crate::said::from_kinds(&all))),
             News::Search(q, _) if !self.hub.sources.wanted.quests.contains(&q) => return,
             News::Search(q, a) => {
                 let s = &mut self.hub.sources;
                 s.said.retain(|a, _| !matches!(a, About::Search(o) if !s.wanted.quests.contains(o)));
                 (About::Search(q), a.map(|a| self.files.found(a)))
             }
+            News::Book(b) => return self.book_news(b),
+            News::Signed(n, g) => return self.signed(n, g),
+            News::NotGivenBack(why) => return self.not_given_back(why),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
@@ -314,8 +415,10 @@ impl App {
             self.forget_file_icons();
         }
         self.hear(Some(&about));
-        if matches!(about, About::Web(_)) {
-            self.follow_web();
+        match about {
+            About::Web(_) => self.follow_web(),
+            About::Notices => self.look_at_pins(),
+            _ => {}
         }
     }
 
@@ -323,9 +426,8 @@ impl App {
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                if about(f, &l.inside, None, d.session.sorted(&f.from), &d.filled.pages)
-                    == Some(About::Folder(l.clone()))
-                {
+                let now = Shows { view: d.session.view_of(&f.from), far: d.goes_far(), ..Default::default() };
+                if about(f, &l.inside, &now, &d.filled.pages) == Some(About::Folder(l.clone())) {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;
                 }
@@ -339,7 +441,9 @@ impl App {
         let mut said = std::mem::take(&mut self.hub.sources.said);
         let icons = std::mem::take(&mut self.files.news);
         if icons {
-            said.values_mut().for_each(Said::undress);
+            // Folders have so many entries that their pictures are told in another way: see `Photos`.
+            let others = said.iter_mut().filter(|s| !matches!(s.0, About::Folder(_)));
+            others.for_each(|s| s.1.undress());
         }
         // New icons can belong to any folder.
         let only = only.filter(|_| !icons);

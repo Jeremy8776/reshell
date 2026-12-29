@@ -101,7 +101,7 @@ mod tests {
 
     fn show_with(s: &str, data: &Data) -> String {
         let my = Record::from([("hits".into(), Val::Num(3.0))]);
-        let world = World { data, apps: &[], programs: &[], tray: &[], active: None };
+        let world = World::of(data);
         Template::parse(s).unwrap().show(&Scope {
             world: &world,
             my: &my,

@@ -1,8 +1,11 @@
 //! The skin editor without its windows: the text that is being changed, what was changed before, and what is
-//! chosen. It knows the file only as text. `edits.rs` shows each new text on the screen and saves it.
+//! chosen. It knows the file only as text. `editor_rows.rs` says what the page shows of it, and `edits.rs` shows each new
+//! text on the screen and saves it.
 use reshell_skin::knobs::{self, Knob, Means, Thing, number};
-use reshell_skin::{Color, Record, Skin, Val, write};
-use std::collections::BTreeMap;
+use reshell_skin::topics::Topic;
+use reshell_skin::{Color, write};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 type Path = Vec<String>;
 
@@ -28,6 +31,20 @@ pub struct Editor {
     /// Path of the thing whose settings are shown.
     pub thing: Path,
     pub knobs: Vec<Knob>,
+    /// The question that is open on the left, and whether the person has closed even that one.
+    pub topic: Topic,
+    pub folded: bool,
+    /// What has something to say about it. The thing that is shown belongs to them in any case.
+    pub fitting: Vec<Path>,
+    /// The states whose settings are open, such as "When hover".
+    pub states: BTreeSet<String>,
+    /// The next click on the desktop chooses a part. See `pointing.rs`.
+    pub pointing: bool,
+    /// What the mouse is on meanwhile, and what was clicked: the skin file and the path in it.
+    pub under: Option<(PathBuf, Path)>,
+    pub pointed: Option<(PathBuf, Path)>,
+    /// The panel that is open only because it is worked on, by its name.
+    pub opened: Option<String>,
     /// The setting with an open choice of colours or words.
     pub chosen: Option<Path>,
     /// The line of a choice that was just opened, by its key. It has to stay in sight.
@@ -36,7 +53,7 @@ pub struct Editor {
     reach: BTreeMap<Path, (f32, f32)>,
     /// Hue, strength, lightness and opacity from 0 to 1, and the colour that they make. A grey has no hue, so
     /// the hue has to be kept.
-    mix: [f32; 4],
+    pub mix: [f32; 4],
     mixed: String,
     pub note: Option<String>,
     /// The size of the screen, for the sliders of a free panel.
@@ -52,10 +69,6 @@ pub fn id_of(path: &[String]) -> String {
 pub fn color_text(c: Color) -> String {
     let a = (c.a.clamp(0.0, 1.0) * 255.0).round() as u8;
     if a == 255 { c.hex() } else { format!("{}{a:02x}", c.hex()) }
-}
-
-fn text(s: impl Into<String>) -> Val {
-    Val::Text(s.into())
 }
 
 impl Editor {
@@ -77,6 +90,14 @@ impl Editor {
             thing: things.first().map(|t| t.path.clone()).unwrap_or_default(),
             things,
             knobs: vec![],
+            topic: Topic::default(),
+            folded: false,
+            fitting: vec![],
+            states: BTreeSet::new(),
+            pointing: false,
+            under: None,
+            pointed: None,
+            opened: None,
             chosen: None,
             reveal: None,
             reach: BTreeMap::new(),
@@ -105,6 +126,7 @@ impl Editor {
     fn look(&mut self) {
         self.things = knobs::things(&self.text);
         self.knobs = knobs::knobs(&self.text, &self.thing);
+        self.fitting = knobs::things_with(&self.text, self.topic).into_iter().map(|t| t.path).collect();
         if self.chosen.as_ref().is_some_and(|c| !self.knobs.iter().any(|k| k.path == *c)) {
             self.chosen = None;
         }
@@ -135,7 +157,33 @@ impl Editor {
     pub fn pick(&mut self, thing: Path) {
         (self.thing, self.chosen, self.pull, self.note) = (thing, None, None, None);
         self.reach.clear();
+        self.states.clear();
         self.look();
+    }
+
+    /// Open a topic, or close it. The thing stays when it has something to say about it, and otherwise the first that
+    /// has takes its place. True: another thing is shown now.
+    pub fn turn(&mut self, topic: Topic) -> bool {
+        if topic == self.topic && !self.folded {
+            self.folded = true;
+            return false;
+        }
+        (self.topic, self.folded, self.chosen) = (topic, false, None);
+        self.look();
+        match self.fitting.first() {
+            Some(first) if !self.fitting.contains(&self.thing) => {
+                self.pick(first.clone());
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Open the settings of a state, or close them.
+    pub fn unfold(&mut self, state: &str) {
+        if !self.states.remove(state) {
+            self.states.insert(state.into());
+        }
     }
 
     pub fn knob(&self, id: &str) -> Option<&Knob> {
@@ -206,7 +254,7 @@ impl Editor {
     }
 
     /// Where its slider is.
-    fn at(&self, k: &Knob) -> f32 {
+    pub fn at(&self, k: &Knob) -> f32 {
         let Some((lo, hi)) = self.reach.get(&k.path) else { return 0.0 };
         k.shown.parse::<f32>().map_or(0.0, |v| ((v - lo) / (hi - lo).max(0.001)).clamp(0.0, 1.0))
     }
@@ -220,125 +268,19 @@ impl Editor {
     }
 
     /// Bring the picker to the colour that is chosen, unless it has just made it.
-    fn follow_color(&mut self, c: Color) {
+    pub fn follow_color(&mut self, c: Color) {
         if color_text(c) != self.mixed {
             let (h, s, l) = c.hsl();
             self.mix = [if s > 0.0 { h / 360.0 } else { self.mix[0] }, s, l, c.a];
             self.mixed = color_text(c);
         }
     }
-
-    /// Everything the page shows, for the values under `my`.
-    pub fn values(&mut self, skin: &Skin) -> Record {
-        let things = self.things.iter().map(|t| {
-            Record::from([
-                ("id".into(), text(id_of(&t.path))),
-                ("name".into(), text(&t.name)),
-                ("kind".into(), text(&t.kind)),
-                // Not a part, which belongs to something above it.
-                ("top".into(), Val::Flag(t.path[0] != "part")),
-                ("active".into(), Val::Flag(t.path == self.thing)),
-            ])
-        });
-        let things = things.collect();
-        let thing = self.things.iter().find(|t| t.path == self.thing);
-        let (name, kind) = thing.map_or(("", ""), |t| (&t.name[..], &t.kind[..]));
-        let mut out = Record::from([
-            ("things".into(), Val::List(things)),
-            ("thing".into(), text(name)),
-            ("kind".into(), text(kind)),
-            ("knobs".into(), Val::List(self.rows(skin))),
-            ("undo".into(), Val::Flag(!self.back.is_empty())),
-            ("redo".into(), Val::Flag(!self.forth.is_empty())),
-            ("note".into(), text(self.note.clone().unwrap_or_default())),
-        ]);
-        let chosen = self.chosen.as_ref().and_then(|c| self.knobs.iter().find(|k| k.path == *c)).cloned();
-        let is = |m: Means| chosen.as_ref().is_some_and(|k| k.means == m);
-        let mut color = None;
-        if let Some(k) = chosen.as_ref().filter(|_| is(Means::Color)) {
-            color = skin.color(&k.shown);
-            self.follow_color(color.unwrap_or(Color::WHITE));
-        }
-        let [h, s, l, a] = self.mix;
-        for (name, v) in [("hue", h), ("strength", s), ("light", l), ("solid", a)] {
-            out.insert(name.into(), Val::Num((v as f64 * 1000.0).round() / 1000.0));
-        }
-        let words = chosen.as_ref().filter(|_| is(Means::Choice)).map(|k| {
-            let word = |w: String| {
-                Record::from([
-                    ("id".into(), text(&w)),
-                    ("active".into(), Val::Flag(k.written.is_some() && w == k.shown)),
-                    ("name".into(), text(w)),
-                ])
-            };
-            knobs::choices(&self.text, &k.path).into_iter().map(word).collect()
-        });
-        // The colours have names so that others can use them. Among each other they would depend on the order.
-        let named = chosen.as_ref().filter(|k| is(Means::Color) && k.path[0] != "colors").map(|k| {
-            let one = |(n, c): (&String, &Color)| {
-                Record::from([
-                    ("id".into(), text(n)),
-                    ("name".into(), text(n)),
-                    ("color".into(), text(color_text(*c))),
-                    ("active".into(), Val::Flag(*n == k.shown)),
-                ])
-            };
-            skin.colors.iter().map(one).collect::<Vec<_>>()
-        });
-        out.extend([
-            ("picking".into(), Val::Flag(is(Means::Color))),
-            ("choosing".into(), Val::Flag(is(Means::Choice))),
-            ("chosen".into(), text(chosen.as_ref().map_or("", |k| &k.label))),
-            ("pure".into(), text(Color::from_hsl(h * 360.0, 1.0, 0.5).hex())),
-            ("now".into(), text(color.map_or("none".into(), color_text))),
-            ("words".into(), Val::List(words.unwrap_or_default())),
-            ("named".into(), Val::Flag(named.as_ref().is_some_and(|n| !n.is_empty()))),
-            ("names".into(), Val::List(named.unwrap_or_default())),
-        ]);
-        out
-    }
-
-    fn rows(&self, skin: &Skin) -> Vec<Record> {
-        let mut out = vec![];
-        let mut group = "";
-        for k in &self.knobs {
-            if k.group != group {
-                group = &k.group;
-                let spring = k.path[0] == "springs";
-                out.push(Record::from([
-                    ("id".into(), text(format!("{}|~", id_of(&k.path[..k.path.len() - 1])))),
-                    ("heading".into(), text(group)),
-                    ("spring".into(), Val::Flag(spring)),
-                ]));
-            }
-            let live = k.shown.starts_with('{');
-            let (slider, color, word) = match k.means {
-                Means::Slider { .. } => (!live, false, false),
-                Means::Color => (false, true, false),
-                Means::Choice => (false, false, true),
-            };
-            let swatch = if color { skin.color(&k.shown).map(color_text) } else { None };
-            out.push(Record::from([
-                ("id".into(), text(id_of(&k.path))),
-                ("label".into(), text(&k.label)),
-                ("shown".into(), text(&k.shown)),
-                ("at".into(), Val::Num(self.at(k) as f64)),
-                ("set".into(), Val::Flag(k.written.is_some())),
-                ("optional".into(), Val::Flag(k.optional())),
-                ("slider".into(), Val::Flag(slider)),
-                ("word".into(), Val::Flag(word)),
-                ("color".into(), Val::Flag(color)),
-                ("swatch".into(), text(swatch.unwrap_or("none".into()))),
-                ("open".into(), Val::Flag(self.chosen.as_ref() == Some(&k.path))),
-            ]));
-        }
-        out
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use reshell_skin::{Skin, Val};
 
     const FILE: &str = "\u{feff}[colors]\nink = '#fff' # white\n[panel.a]\nplace = 'free'\nx = 100\nradius = 10     # round\n\
                         content = ['b']\n[part.b]\ntext = 'x'\ncolor = 'ink'\n";

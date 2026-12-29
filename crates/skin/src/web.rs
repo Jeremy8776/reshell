@@ -6,9 +6,10 @@
 //!   for anything else, so nothing that a skin sees on this computer can go out with it.
 //! - The host always stands in the skin. The person allows exactly that one.
 //! - What was filled in, secrets among it, is put in at the last moment by whoever asks, and is not kept in here.
+use crate::effect::Effect;
 use crate::feed::Origin;
 use crate::places::panel_of;
-use crate::session::{Effect, Session};
+use crate::session::Session;
 use crate::skin::{Skin, Source};
 use crate::template::Template;
 use crate::value::{Name, Val};

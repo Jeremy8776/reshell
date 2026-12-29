@@ -1,0 +1,273 @@
+
+# ---- The folders with the skins. This file goes on where panel.toml ends. ----
+# First a card for each folder, then one line for each skin in it. What is in which folder is in own/shelves.rs.
+
+[part.home_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["home_head", "home_folders"]
+
+[part.home_head]
+type = "row"
+width = "fill"
+content = ["home_title", "flex", "frame"]
+
+[part.home_title]
+type = "column"
+gap = 2
+padding = [4, 0, 0, 0]
+content = ["home_name", "home_about"]
+
+[part.home_name]
+text = "Skins"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.home_about]
+text = "{my.home_text}"
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.home_folders]
+type = "list"
+of = "my.folders"
+each = "folder_card"
+direction = "grid"
+columns = "fit"
+scroll = true
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 12
+align = "top"
+
+# No width of its own, so that the cards share the whole room. The last thing in it keeps it from getting too narrow.
+[part.folder_card]
+type = "column"
+align = "fill"
+gap = 3
+padding = [10, 10, 12, 10]
+radius = 14
+background = "side"
+border = "line"
+move = "calm"
+label = "{item.label}. {item.about}"
+content = ["card_inside", "card_name", "card_says", "card_least"]
+on.click = "run open_folder"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.card_inside]
+type = "row"
+width = "fill"
+height = 74
+radius = 10
+gap = 8
+background = "raised"
+content = ["flex", "card_one", "card_two", "card_three", "flex"]
+when."item.demo" = { opacity = 0.6 }
+
+[part.card_one]
+type = "stack"
+width = 32
+height = 32
+radius = 8
+background = "{item.paper0}"
+border = "line"
+content = ["card_one_dot"]
+[part.card_one_dot]
+type = "shape"
+shape = "circle"
+size = 9
+background = "{item.accent0}"
+
+[part.card_two]
+type = "stack"
+width = 32
+height = 32
+radius = 8
+background = "{item.paper1}"
+border = "line"
+content = ["card_two_dot"]
+[part.card_two_dot]
+type = "shape"
+shape = "circle"
+size = 9
+background = "{item.accent1}"
+
+[part.card_three]
+type = "stack"
+width = 32
+height = 32
+radius = 8
+background = "{item.paper2}"
+border = "line"
+content = ["card_three_dot"]
+[part.card_three_dot]
+type = "shape"
+shape = "circle"
+size = 9
+background = "{item.accent2}"
+
+[part.card_name]
+text = "{item.heading}"
+align = "left"
+text_align = "left"
+text_weight = 600
+wrap = false
+padding = [7, 0, 0, 2]
+
+[part.card_says]
+text = "{item.says}"
+align = "left"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+padding = [0, 0, 0, 2]
+when."item.some" = { color = "accent" }
+when."item.broken" = { color = "bad" }
+
+[part.card_least]
+type = "shape"
+width = 150
+height = 1
+background = "none"
+
+# One folder.
+
+[part.folder_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 12
+content = ["folder_head", "folder_body"]
+
+[part.folder_head]
+type = "row"
+width = "fill"
+content = ["folder_title", "flex", "frame"]
+
+[part.folder_title]
+type = "column"
+gap = 2
+content = ["folder_up", "folder_name", "folder_about"]
+
+# The way back up. On the page of a skin the same leads to its folder.
+[part.folder_up]
+text = "Skins"
+label = "Back to all folders"
+align = "left"
+text_size = 12
+padding = [3, 8]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+x = -8
+on.click = "run home"
+when.hover = { background = "raised", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.folder_name]
+text = "{my.folder_name}"
+text_size = 21
+text_weight = 600
+align = "left"
+text_align = "left"
+
+[part.folder_about]
+text = "{my.folder_about}"
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.folder_body]
+type = "list"
+of = "my.inside"
+each = "line_row"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 6
+align = "top"
+
+[part.line_row]
+type = "row"
+width = "fill"
+gap = 12
+padding = [0, 14, 0, 0]
+radius = 12
+background = "side"
+content = ["line", "switch"]
+
+[part.line]
+type = "row"
+width = "fill"
+gap = 12
+padding = [10, 8, 10, 12]
+radius = 12
+border = "none"
+move = "calm"
+label = "{item.label}. {item.about}"
+content = ["tile", "line_text"]
+on.click = "run pick"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.line_text]
+type = "column"
+width = "fill"
+gap = 2
+content = ["line_top", "line_about"]
+when."item.says" = { content = ["line_top", "line_says", "line_about"] }
+
+[part.line_top]
+type = "row"
+align = "left"
+gap = 8
+content = ["line_name"]
+when."item.demo" = { content = ["line_name", "demo_tag"] }
+
+[part.line_name]
+text = "{item.name}"
+text_weight = 600
+text_align = "left"
+wrap = true
+
+[part.demo_tag]
+text = "Demo"
+label = "Only to try things out"
+text_size = 10.5
+text_weight = 600
+padding = [2, 7]
+radius = 8
+background = "#f5c26b26"
+color = "#f5c26b"
+
+[part.line_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+when."item.broken" = { color = "bad" }
+
+[part.line_about]
+text = "{item.about}"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = true

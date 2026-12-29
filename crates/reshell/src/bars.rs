@@ -58,13 +58,21 @@ impl App {
         let Some(v) = self.desk.views.iter().find(|v| v.key == key) else { return };
         let name = self.desk.live.skin().panels[v.panel].name.clone();
         let s = &self.desk.session;
+        let s_full = s.full.contains(&name);
         let at = match (s.moved.get(&name), s.spots.get(&name), s.sizes.get(&name)) {
             (Some(m), ..) => At::Edge(m.edge, m.along),
-            (_, Some(s), Some(z)) => At::Window(rect(s.0, s.1, z.0, z.1)),
+            (_, Some(s), Some(z)) if s_full => At::Full(rect(s.0, s.1, z.0, z.1)),
+            (_, Some(s), Some(z)) => {
+                let now = rect(s.0, s.1, z.0, z.1);
+                match self.desk.snapped.get(&name) {
+                    Some((p, b)) => At::Part(now, rect(p.0, p.1, b.0, b.1)),
+                    None => At::Window(now),
+                }
+            }
             (_, Some(s), None) => At::Free(s.0, s.1),
             _ => return,
         };
-        if self.desk.own {
+        if self.desk.own && !self.desk.control_panel() || self.desk.twin.is_some() {
             return;
         }
         let is_bar = matches!(at, At::Edge(..));
@@ -95,7 +103,7 @@ impl App {
     /// The same for all skins, except one that is in the hand.
     pub fn recall_all(&mut self) {
         let App { desk, rest, kept, screens, .. } = self;
-        let all = std::iter::once(desk).chain(rest).filter(|d| !d.own && d.shown);
+        let all = std::iter::once(desk).chain(rest).filter(|d| !d.own && d.shown && d.twin.is_none());
         all.filter(|d| !matches!(d.hold, Hold::Panel(_))).for_each(|d| recall(d, kept, screens));
     }
 
@@ -111,6 +119,7 @@ impl App {
         s.spots.retain(|n, _| !its(n));
         s.moved.retain(|n, _| !its(n));
         s.sizes.retain(|n, _| !its(n));
+        s.full.retain(|n| !its(n));
         if !self.kept.forget(&self.desk.file, panel) {
             return;
         }
@@ -123,9 +132,10 @@ impl App {
 }
 
 /// As far as their screens are there. Without its screen a panel is where its skin says, until the screen is back.
-fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
+pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
     let s = &mut desk.session;
     s.moved.clear();
+    s.full.clear();
     for (turn, k) in kept.of(&desk.file) {
         let Some(screen) = screens.iter().find(|s| s.name == k.screen) else { continue };
         match k.at {
@@ -133,9 +143,17 @@ fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
                 s.moved.insert(k.panel.clone(), Moved { screen: screen.id, edge, along, turn });
             }
             // One that flies ends where it is remembered already.
-            At::Free(x, y) | At::Window(Rect { x, y, .. }) => {
-                if let At::Window(r) = k.at {
+            At::Free(x, y)
+            | At::Window(Rect { x, y, .. })
+            | At::Full(Rect { x, y, .. })
+            | At::Part(Rect { x, y, .. }, _) => {
+                if let At::Window(r) | At::Full(r) | At::Part(r, _) = k.at {
                     s.sizes.insert(k.panel.clone(), (r.w, r.h));
+                }
+                match k.at {
+                    At::Full(_) => _ = s.full.insert(k.panel.clone()),
+                    At::Part(_, b) => _ = desk.snapped.insert(k.panel.clone(), ((b.x, b.y), (b.w, b.h))),
+                    _ => _ = desk.snapped.remove(&k.panel),
                 }
                 s.spots.insert(k.panel.clone(), (x, y));
                 s.home.insert(k.panel.clone(), (screen.id, (x, y)));

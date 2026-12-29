@@ -4,11 +4,14 @@
 //! Invariants:
 //! - Pulling a file of a list with `drag` never moves the panel. Everywhere else in the panel pulling does.
 //! - Files only go where the skin may ask to change something, and into the folder that is shown there at that moment.
-use crate::feed::Origin;
+use crate::branches::tree_of;
+use crate::feed::{Origin, source_of};
+use crate::order::has_order;
 use crate::places::panel_of;
 use crate::reader::Reader;
 use crate::session::part_of;
 use crate::skin::{Kind, Skin, Source};
+use crate::tabs::tabs_of;
 use crate::{FileMark, Session, within};
 
 /// Files in the hand of the person: where they come from, and which.
@@ -32,13 +35,13 @@ pub struct Landing {
 }
 
 /// The list around the part with this key, and the key of the entry in it, if it is in one.
-struct Around<'a> {
-    kind: &'a Kind,
+pub(crate) struct Around<'a> {
+    pub kind: &'a Kind,
     list: &'a str,
-    entry: Option<&'a str>,
+    pub entry: Option<&'a str>,
 }
 
-fn around<'a>(skin: &'a Skin, key: &'a str) -> Option<Around<'a>> {
+pub(crate) fn around<'a>(skin: &'a Skin, key: &'a str) -> Option<Around<'a>> {
     let mut end = 0;
     for piece in key.split('/') {
         end += piece.len();
@@ -77,16 +80,27 @@ impl Session {
         let Kind::List { of: Source::Data(feed), drop: true, .. } = a.kind else { return None };
         // What is shown may be from before, or nobody has allowed it yet.
         let shown = self.fed_of(panel_of(key)).get(feed).filter(|f| f.known && f.failed.is_none())?;
+        let (tree, tab, feed) = (tree_of(feed).is_some(), tabs_of(feed), source_of(feed));
         if !skin.changes(feed) {
             return None;
         }
+        if let Some(feed) = tab {
+            // Into the folder of that tab, which need not be the one that is shown. Beside the tabs there is none.
+            let (entry, (_, i)) = (a.entry?, self.entry_at(skin, key)?);
+            let id = shown.list.get(i)?.get("id")?.number();
+            let place = self.place_of_tab(panel_of(key), feed, id.map(|n| n as u64), i)?;
+            return Some(Landing { feed: feed.into(), place, key: entry.into(), folder: true });
+        }
         let mut to =
-            Landing { feed: feed.clone(), place: shown.place.clone(), key: a.list.into(), folder: false };
+            Landing { feed: feed.into(), place: shown.place.clone(), key: a.list.into(), folder: false };
         if let Some(entry) = a.entry
             && let Some((_, _, f)) = self.file(skin, entry).filter(|f| f.2.folder)
         {
-            to.place.push(f.file.clone());
+            to.place = f.way(&to.place);
             (to.key, to.folder) = (entry.into(), true);
+        } else if tree {
+            // Beside its entries there is no folder that somebody could mean.
+            return None;
         }
         Some(to)
     }
@@ -101,7 +115,7 @@ impl Session {
 pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, kind: &Kind) {
     let Kind::List { of, drag, drop, .. } = kind else { return };
     let from = match of {
-        Source::Data(n) => match skin.feed(n) {
+        Source::Data(n) => match skin.feed(tree_of(n).or(tabs_of(n)).unwrap_or(n)) {
             Some(f) => Some(&f.from),
             // That is said elsewhere.
             None => return,
@@ -117,6 +131,11 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, kind: &Kind) {
                     rd.report(at, format!("drop = true needs permission: {how}"));
                 }
             }
+            _ if word == "drag" && has_order(of) => {}
+            _ if word == "drag" => rd.report(
+                at,
+                "drag only works in a list of a source with from = \"folder\", and of \"tray\", \"apps.pinned\", \"programs.pinned\" or tabs",
+            ),
             _ => rd.report(at, format!("{word} only works in a list of a source with from = \"folder\"")),
         }
     }

@@ -1,17 +1,17 @@
 //! What is going on: which panels are open, which states are on, where the mouse is, what waits. The skin
 //! says how that looks. Actions change it here; what reaches further, such as starting a program, comes
 //! out as an [`Effect`].
-use crate::about::About;
+use crate::about::{About, AboutWindow};
 use crate::carry::Landing;
 use crate::change::FileChange;
-use crate::control::Order;
+use crate::effect::{Effect, FileUse};
 use crate::feed::Fed;
 use crate::join::Fused;
 use crate::place::{Moved, Stand};
 use crate::places::{Room, belongs, panel_of};
 use crate::props::Edge;
 use crate::scene::within;
-use crate::skin::{Action, Kind, Press, Skin, Source, Switch, Trigger};
+use crate::skin::{Action, Kind, Skin, Source, Switch, Trigger};
 use crate::value::{Name, Record, Val};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -26,78 +26,6 @@ pub struct Who {
     pub app: Option<u64>,
     /// What a script gets to know about it.
     pub event: Record,
-}
-
-/// What is to be done with a file that was clicked. Nothing here changes it: see `FileChange` for that.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FileUse {
-    Open,
-    /// In Explorer, marked.
-    Show,
-    /// To the clipboard.
-    Copy,
-}
-
-/// What an action needs from the rest of the program.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Effect {
-    /// Bring a window to the front, or minimise it if it is there already.
-    SwitchWindow(u64),
-    /// Bring it to the front, and leave it there.
-    ShowWindow(u64),
-    Start(String),
-    /// An installed program.
-    Launch(u64),
-    /// This panel is an ordinary window: down to the taskbar, or in front of the others.
-    Minimise(usize),
-    Front(usize),
-    /// Pass a click on to an icon beside the clock.
-    Press(u64, Press),
-    /// Pin this one, or take it off again.
-    Pin(u64),
-    /// A file or folder, by what it is called on the disk: in the folder of this source, after this way down from there.
-    Open {
-        feed: String,
-        place: Vec<String>,
-        file: String,
-        /// Others that are chosen as well, in the same place. Only for `Copy` and `Show`.
-        more: Vec<String>,
-        how: FileUse,
-    },
-    /// The same for one that a search has found, by its number.
-    UseFound(u64, FileUse),
-    /// Change files in the folder of this source, after this way down from there. Only a click or a key of the person
-    /// does this.
-    Change {
-        feed: String,
-        place: Vec<String>,
-        what: FileChange,
-    },
-    /// Take the last change back.
-    UndoChange,
-    /// This panel wants to show the folder that the person has named or typed. What was found comes back through
-    /// [`Session::arrive`].
-    Go {
-        panel: String,
-        feed: String,
-        to: String,
-    },
-    /// The program that sent this notification.
-    OpenSender(u64),
-    /// Take these notifications out of Windows' notification centre, or these texts out of the clipboard history.
-    Dismiss(Vec<u64>),
-    /// Put this text of the clipboard history on the clipboard again.
-    PutBack(u64),
-    /// Empty the clipboard history, but for what is pinned.
-    ClearClips,
-    /// This page, in the browser.
-    Visit(String),
-    WindowsStart,
-    ShowDesktop,
-    NextLanguage,
-    Control(Order),
-    /// Call a function of the panel's script.
-    Run(String, Who),
 }
 
 struct Waiting {
@@ -115,7 +43,7 @@ pub struct Session {
     pub(crate) open: BTreeMap<String, bool>,
     /// The screen on which a panel was opened, and the place of the mouse then.
     pub home: BTreeMap<String, (isize, (f32, f32))>,
-    states: BTreeSet<(String, String)>,
+    pub(crate) states: BTreeSet<(String, String)>,
     pub my: Record,
     /// What the person has filled in for the skin. No secrets. Nothing in here changes it.
     pub ask: Record,
@@ -123,21 +51,39 @@ pub struct Session {
     pub fed: Fed,
     /// Those panels, by name.
     pub(crate) rooms: BTreeMap<String, Room>,
+    /// The panel that each panel without folders of its own was opened from, by name. It is in the same place.
+    pub(crate) openers: BTreeMap<String, String>,
     /// What panels with `of = "item"` are about, by name.
     pub(crate) about: BTreeMap<String, About>,
+    /// The same for those about a window.
+    pub(crate) windows: BTreeMap<String, AboutWindow>,
+    /// What panels with `peek = true` wait for. See `peek.rs`.
+    pub(crate) peeks: BTreeMap<String, crate::peek::Peek>,
     /// The keys of the files that are chosen, and of the one that Shift counts from.
-    pub(crate) chosen: BTreeSet<String>,
+    pub(crate) chosen: crate::chosen::Choice,
+    /// What the panels were told about them last, by panel and source.
+    pub(crate) told: BTreeMap<(String, String), crate::chosen::Told>,
     pub(crate) last_chosen: Option<String>,
+    /// What scrolls beside the files of a source: the key of the part, and the source. See `looks.rs`.
+    pub(crate) beside: std::collections::BTreeSet<(String, String)>,
+    /// The one that the arrows go on from. See `walk.rs`.
+    pub(crate) cursor: Option<String>,
     /// Files are carried over this, and would go there.
     pub receiving: Option<Landing>,
     /// The files in a preview whose picture is there, by their numbers.
     pub sights: BTreeSet<u64>,
+    /// The pictures of files that are there. The same for all skins.
+    pub photos: std::rc::Rc<crate::Photos>,
     /// There is a change of files that can be taken back.
     pub undoable: bool,
+    /// Folders that are opened anywhere come to a window of this skin.
+    pub takes_folders: bool,
     /// The key of what is under the mouse, under a pressed button, being dragged, and has the keyboard.
     pub hover: Option<String>,
     pub pressed: Option<String>,
     pub dragged: Option<String>,
+    /// An entry of a list that the person puts somewhere else. See `order.rs`.
+    pub in_hand: Option<crate::InHand>,
     pub focus: Option<Focus>,
     /// What the keyboard is at, when it is not a text field.
     pub at: Option<String>,
@@ -155,6 +101,8 @@ pub struct Session {
     pub sizes: BTreeMap<String, (f32, f32)>,
     /// Those of them of which only the button on the taskbar is there.
     pub minimised: BTreeSet<String>,
+    /// Those that fill their screen. What they had before stays in `spots` and `sizes`.
+    pub full: BTreeSet<String>,
     /// Where bars were dragged to, by the name of the panel.
     pub moved: BTreeMap<String, Moved>,
     /// Where bars stand because of others, by panel and screen, for those that have to make way.
@@ -208,8 +156,11 @@ impl Session {
             ask: self.ask.clone(),
             fed: self.fed.clone(),
             rooms: self.rooms.clone(),
+            openers: self.openers.clone(),
             about: self.about.clone(),
+            windows: self.windows.clone(),
             undoable: self.undoable,
+            takes_folders: self.takes_folders,
             ..Default::default()
         }
     }
@@ -240,8 +191,10 @@ impl Session {
         match state {
             "hover" => of(&self.hover),
             "pressed" => of(&self.pressed),
-            "dragged" => of(&self.dragged),
+            "dragged" => of(&self.dragged) || self.in_hand.as_ref().is_some_and(|h| h.key == key),
             "undoable" => self.undoable,
+            "takes_folders" => self.takes_folders,
+            "maximised" => self.full.contains(panel_of(key)),
             "chosen" => self.chosen.contains(key),
             "receiving" => self.receives(key),
             "focus" => self.focused().is_some_and(|f| within(f, key)),
@@ -263,7 +216,10 @@ impl Session {
         // A source with the same name can be another one now.
         self.fed.clear();
         self.rooms.clear();
+        self.openers.clear();
         self.about.clear();
+        self.windows.clear();
+        self.peeks.clear();
         self.chosen.clear();
         self.receiving = None;
         self.waiting.clear();
@@ -289,10 +245,11 @@ impl Session {
             if let (Some(Kind::List { of: of @ (Source::My(_) | Source::Data(_)), .. }), Some((_, id))) =
                 (list, piece.split_once(':'))
             {
-                return entry_ids(self.records(panel_of(key), of))
-                    .iter()
-                    .position(|i| i == id)
-                    .map(|i| (of, i));
+                let place = |ids: &[String]| ids.iter().position(|i| i == id).map(|i| (of, i));
+                return match of {
+                    Source::Data(n) => place(self.fed_of(panel_of(key)).get(n)?.ids()),
+                    _ => place(&entry_ids(self.records(panel_of(key), of))),
+                };
             }
             holder = piece;
         }
@@ -331,6 +288,7 @@ impl Session {
 
     /// Nothing is pressed, carried or typed in any more. The skin these belonged to has changed.
     pub fn start_over(&mut self) {
+        self.in_hand = None;
         (self.pressed, self.dragged, self.focus, self.at, self.was_at) = (None, None, None, None, None);
     }
 
@@ -361,7 +319,10 @@ impl Session {
                     if was && now_open && panel.window {
                         self.effects.push(Effect::Front(p));
                     }
-                    let other = now_open && self.tell_about(skin, p, &who.key);
+                    let other = now_open && self.tell_about(skin, p, &who);
+                    if now_open {
+                        self.tell_opener(skin, p, &who.key);
+                    }
                     if was == now_open {
                         if other {
                             self.home.insert(panel.name.clone(), (who.screen, self.mouse));
@@ -382,6 +343,8 @@ impl Session {
                     line.extend(panel.on.get(t).unwrap_or(&[]).iter().map(|a| (its.clone(), a.clone())));
                 }
                 Action::Minimise(p) => self.effects.push(Effect::Minimise(p)),
+                Action::Maximise(p) => self.effects.push(Effect::Maximise(p)),
+                Action::Snap(p, side) => self.effects.push(Effect::Snap(p, side)),
                 Action::State(s, of, state) => {
                     let owner = self.owner(skin, &who, of.as_deref());
                     let had = self.states.contains(&(owner.clone(), state.clone()));
@@ -395,27 +358,59 @@ impl Session {
                 Action::ShowItem => self.effects.extend(who.app.map(Effect::ShowWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
-                Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
+                Action::PinItem => {
+                    let bar = self.of_windows(skin, &who.key);
+                    self.effects.extend(who.app.map(if bar { Effect::PinToBar } else { Effect::Pin }))
+                }
+                Action::PickItem => {
+                    self.effects.extend(screen_of(skin, &who.key).map(|n| Effect::PickScreen(Some(n))))
+                }
+                Action::PickAll => self.effects.push(Effect::PickScreen(None)),
                 Action::OpenItem => self.use_file(skin, &who, false),
                 Action::EnterItem => self.use_file(skin, &who, true),
+                Action::Unfold(how) => _ = self.unfold(skin, &who.key, how),
                 Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
                 Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
+                Action::CopyPath => self.point_at_file(skin, &who, FileUse::Path),
+                Action::Properties => self.point_at_file(skin, &who, FileUse::Properties),
+                Action::WindowsMenu => self.point_at_file(skin, &who, FileUse::Menu),
+                Action::Choose(what) => self.effects.push(Effect::ChooseMany(self.goes_in(&who.key), what)),
+                Action::TypeIn(p) => self.effects.push(Effect::TypeIn(panel_of(&who.key).into(), p)),
+                Action::StopTyping => self.effects.push(Effect::StopTyping),
+                Action::LinkItem => self.change_files(skin, &who, FileChange::Link),
+                Action::CompressItem => self.change_files(skin, &who, FileChange::Compress),
+                Action::ExtractItem => self.change_files(skin, &who, FileChange::Extract),
                 Action::VisitItem => self.visit(skin, &who.key),
                 Action::RenameItem => self.rename(skin, &who),
                 Action::RecycleItem => self.change_files(skin, &who, FileChange::Recycle),
+                Action::RestoreItem => self.change_files(skin, &who, FileChange::Restore),
                 Action::CutItem => self.change_files(skin, &who, FileChange::Cut),
                 Action::Paste(feed) => self.change_here(skin, &who, feed, FileChange::Paste),
+                Action::NewFile(feed, ending) => self.new_file(skin, &who, feed, ending),
                 Action::NewFolder(feed) => self.change_here(skin, &who, feed, FileChange::NewFolder),
                 Action::UndoChange => self.effects.push(Effect::UndoChange),
-                Action::Up(feed) => self.go_up(&skin.panels[who.panel].name, &feed),
+                Action::Up(feed) => self.go_up(&self.goes_in(&who.key), &feed),
                 Action::Go(feed, to) => self.go_to(skin, &who, feed, to),
-                Action::Back(feed) => self.step_again(&skin.panels[who.panel].name, &feed, true),
-                Action::Forward(feed) => self.step_again(&skin.panels[who.panel].name, &feed, false),
+                Action::Explorer(feed) => self.in_explorer(&who, &feed),
+                Action::Tab(feed, what) => self.tab(skin, &who, feed, what),
+                Action::Another(p, at) => self.another(skin, &who, p, at),
+                Action::Back(feed) => self.step_again(&self.goes_in(&who.key), &feed, true),
+                Action::Forward(feed) => self.step_again(&self.goes_in(&who.key), &feed, false),
+                Action::Answer(n) => self.answer(skin, &who, n),
                 Action::DismissItem => self.dismiss(skin, &who, None),
                 Action::DismissAll(feed) => self.dismiss(skin, &who, Some(&feed)),
+                Action::AddItem(kind, text, day) => self.add_item(kind, &text, day.as_deref()),
+                Action::FinishItem => {
+                    self.effects.extend(self.kept_item(skin, &who.key).map(Effect::FinishItem))
+                }
+                Action::RemoveItem => {
+                    self.effects.extend(self.kept_item(skin, &who.key).map(Effect::RemoveItem))
+                }
+                Action::UndoRemove => self.effects.push(Effect::UndoRemove),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),
+                Action::TakeFolders => self.effects.push(Effect::TakeFolders),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));
                     self.picks.clear();
@@ -456,7 +451,7 @@ impl Session {
         }
     }
     pub fn next(&self) -> Option<Instant> {
-        self.waiting.iter().map(|w| w.due).chain(self.next_to_hide()).min()
+        self.waiting.iter().map(|w| w.due).chain(self.next_to_hide()).chain(self.next_peek()).min()
     }
     pub fn effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)
@@ -501,6 +496,24 @@ pub fn entry_ids(all: &[Record]) -> Vec<String> {
         if used.insert(id.clone()) { id } else { format!("{id}_{i}") }
     });
     ids.collect()
+}
+
+/// The number of the screen that the part with this key belongs to, in a list of screens.
+fn screen_of(skin: &Skin, key: &str) -> Option<usize> {
+    list_of(skin, key).filter(|l| *l.0 == Source::Screens)?.1.parse().ok()
+}
+
+/// The list that the part with this key is an entry of, or in one, and what tells that entry from the others.
+pub(crate) fn list_of<'a>(skin: &'a Skin, key: &'a str) -> Option<(&'a Source, &'a str)> {
+    let mut holder = "";
+    for piece in key.split('/') {
+        let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
+        if let (Some(Kind::List { of, .. }), Some((_, id))) = (list, piece.split_once(':')) {
+            return Some((of, id));
+        }
+        holder = piece;
+    }
+    None
 }
 
 /// The name of the part in one piece of a key: `app` in `app:17` and in `app#2`.

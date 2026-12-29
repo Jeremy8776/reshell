@@ -1,6 +1,7 @@
 //! What the control panel says about opening folders in the window of a skin, in place of Windows Explorer.
 use super::facts::Facts;
 use crate::app::App;
+use crate::explorer::{STAYS, UNCHANGED};
 
 /// The skin with a window for folders.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,8 +20,6 @@ impl App {
 }
 
 pub fn folder_text(f: &Facts) -> String {
-    const REST: &str =
-        "What it cannot show, such as the Control Panel or a phone, still opens in Windows Explorer.";
     match (f.folders, &f.folder_opener) {
         (false, None) => {
             "Folders open in Windows Explorer. A skin can have a window for them, such as the skin \
@@ -28,8 +27,8 @@ pub fn folder_text(f: &Facts) -> String {
                 .into()
         }
         (false, Some(o)) => format!(
-            "Folders open in Windows Explorer. The window that the skin {} has for them can open in its place. Nothing \
-             in Windows is changed for that, and everything is as before when Reshell ends in any way.",
+            "Folders open in Windows Explorer. The window that the skin {} has for them can open in its place. \
+             {UNCHANGED}",
             o.name
         ),
         (true, None) => {
@@ -42,7 +41,7 @@ pub fn folder_text(f: &Facts) -> String {
             o.name
         ),
         (true, Some(o)) => {
-            format!("Folders open in the window that the skin {} has for them. {REST}", o.name)
+            format!("Folders open in the window that the skin {} has for them. {STAYS}", o.name)
         }
     }
 }

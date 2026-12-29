@@ -47,7 +47,10 @@ impl App {
     /// After each new picture: begin and stop reading. True: there is something new to show.
     pub fn follow_readings(&mut self) -> bool {
         let seen = || self.desks().filter(|d| d.visible());
-        let now = Reads::of(seen().map(|d| (d.needs, d.live.skin().load_every)));
+        let mut now = Reads::of(seen().map(|d| (d.needs, d.live.skin().load_every)));
+        // What is today is something else after midnight.
+        let days = seen().any(|d| d.feeding.iter().any(|f| f.span.is_some()));
+        now.clock = now.clock.or(days.then_some(ClockStep::Minute));
         let mut watched = Needs::default();
         seen().for_each(|d| watched.add(d.watched));
         self.hub.watch(watched);
@@ -78,6 +81,7 @@ impl App {
             Some(step) => {
                 self.data.time = load::time();
                 self.hear(None);
+                self.follow_day();
                 self.look_again(|n| n.clock.is_some());
                 self.timer(CLOCK, until_next(&self.data.time, step) + 2);
             }

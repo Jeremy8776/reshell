@@ -1,9 +1,12 @@
--- Makes the pages of the calendar: six weeks, with the ends of the months beside it.
+-- Makes the pages of the calendar: six weeks, with the ends of the months beside it, and a dot where something is on.
+-- Days are written as "2027-01-03", as in every list of events and tasks. In that form a later one is a greater text.
 local FIRST = 1 -- the day a week begins with: 1 is Monday, 0 is Sunday
 local NAMES = {
 	"January", "February", "March", "April", "May", "June",
 	"July", "August", "September", "October", "November", "December",
 }
+
+local WEEK = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
 
 local year, month = 0, 0 -- of the page that is open
 
@@ -29,21 +32,61 @@ local function weekday_of_first(y, m)
 	return days % 7
 end
 
-local function page()
+local function written(y, m, d)
+	return string.format("%04d-%02d-%02d", y, m, d)
+end
+
+-- Day `n` of the page's month. It can also be before its first or after its last day.
+local function day_of(n)
+	local y, m = year, month
+	if n < 1 then
+		y, m = if m == 1 then y - 1 else y, (m - 2) % 12 + 1
+		n += length(y, m)
+	elseif n > length(y, m) then
+		n -= length(y, m)
+		y, m = if m == 12 then y + 1 else y, m % 12 + 1
+	end
+	return written(y, m, n), n
+end
+
+-- The days on which something is, by their text.
+local function busy(days)
+	local found = {}
+	for _, item in data.plans do
+		for _, day in days do
+			if item.day and day >= item.day and day <= (item.last or item.day) then
+				found[day] = true
+			end
+		end
+	end
+	return found
+end
+
+function page()
 	local before = (weekday_of_first(year, month) - FIRST) % 7
 	local last = length(year, month)
-	local older = if month == 1 then length(year - 1, 12) else length(year, month - 1)
-	local days = {}
+	local all, days = {}, {}
 	for i = 1, 42 do
+		all[i] = day_of(i - before)
+	end
+	local full = busy(all)
+	local now = written(data.year, data.month, data.day)
+	for i, day in all do
 		local n = i - before
 		local other = n < 1 or n > last
+		local _, number = day_of(n)
 		days[i] = {
 			id = i,
-			text = tostring(if n < 1 then older + n elseif n > last then n - last else n),
+			text = tostring(number),
+			day = day,
+			label = WEEK[(FIRST + i - 1) % 7 + 1] .. " " .. number .. (if full[day] then ", something is on" else ""),
 			other = other,
-			today = not other and n == data.day and month == data.month and year == data.year,
+			today = not other and day == now,
+			busy = full[day] or false,
+			chosen = day == my.day,
 		}
 	end
+	my.first = all[1]
 	my.days = days
 	my.month = NAMES[month] .. " " .. year
 end
@@ -66,8 +109,20 @@ function next()
 	go(1)
 end
 
+local function choose_day(day, weekday)
+	my.day = day
+	local m, d = tonumber(string.sub(day, 6, 7)), tonumber(string.sub(day, 9, 10))
+	my.day_name = WEEK[weekday + 1] .. " " .. d .. " " .. NAMES[m]
+end
+
+function choose(event)
+	choose_day(event.item.day, (FIRST + event.item.id - 1) % 7)
+	page()
+end
+
 function today()
 	year, month = data.year, data.month
+	choose_day(written(data.year, data.month, data.day), data.weekday)
 	page()
 end
 

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "vendor/*"]
-default-members = ["crates/address", "crates/skin", "crates/script", "crates/sources", "crates/files", "crates/taskbar", "crates/tray", "crates/winkey", "crates/reshell"]
+default-members = ["crates/address", "crates/items", "crates/skin", "crates/script", "crates/service", "crates/sources", "crates/files", "crates/taskbar", "crates/tray", "crates/winkey", "crates/reshell"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,8 +12,10 @@ publish = false
 [workspace.dependencies]
 reshell-address = { path = "crates/address" }
 reshell-files = { path = "crates/files" }
+reshell-items = { path = "crates/items" }
 reshell-skin = { path = "crates/skin" }
 reshell-script = { path = "crates/script" }
+reshell-service = { path = "crates/service" }
 reshell-sources = { path = "crates/sources" }
 reshell-taskbar = { path = "crates/taskbar" }
 reshell-tray = { path = "crates/tray" }

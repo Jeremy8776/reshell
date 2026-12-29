@@ -25,6 +25,14 @@ pub fn says(status: &str, headers: &str) -> Vec<u8> {
     format!("HTTP/1.1 {status}\r\n{headers}Content-Length: 0\r\n\r\n").into()
 }
 
+/// Whether the question is there, with its form when it has one.
+fn whole(got: &[u8]) -> bool {
+    let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") else { return false };
+    let head = String::from_utf8_lossy(&got[..end]).to_ascii_lowercase();
+    let long = head.split("content-length:").nth(1).and_then(|l| l.lines().next()?.trim().parse().ok());
+    got.len() >= end + 4 + long.unwrap_or(0)
+}
+
 impl Server {
     /// `answer` gets the whole question, and the stream for whoever wants to write to it in an odd way.
     pub fn new(answer: impl Fn(&str, &mut TcpStream) -> Vec<u8> + Send + Sync + 'static) -> Server {
@@ -38,7 +46,7 @@ impl Server {
                 let (all, answer) = (all.clone(), answer.clone());
                 std::thread::spawn(move || {
                     let (mut got, mut b) = (vec![], [0; 4096]);
-                    while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    while !whole(&got) {
                         match c.read(&mut b) {
                             Ok(n) if n > 0 => got.extend_from_slice(&b[..n]),
                             _ => return,

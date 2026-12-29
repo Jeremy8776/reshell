@@ -74,7 +74,17 @@ fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {
             ("name".into(), Val::Text(format!("<{n}>"))),
             ("free".into(), Val::Num(2048.0)),
         ]);
-        (r, FileMark { id: i as u64, file: (*n).into(), folder: true, stamp: [0; 2], icon: None })
+        (
+            r,
+            FileMark {
+                id: i as u64,
+                file: (*n).into(),
+                folder: true,
+                stamp: [0; 2],
+                icon: None,
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = all.iter().enumerate().map(one).unzip();
     let place: Vec<String> = place.iter().map(|p| p.to_string()).collect();
@@ -167,18 +177,19 @@ fn an_address_bar() {
 #[test]
 fn the_program_finds_a_place_that_is_named_or_typed() {
     let mut w = Window::new();
-    let go = |to: &str| Effect::Go { panel: "a".into(), feed: "files".into(), to: to.into() };
+    let go =
+        |to: &str| Effect::Go { panel: "a".into(), feed: "files".into(), to: to.into(), into: Whither::Here };
     w.click("home");
     assert_eq!((w.0.session.effects(), w.at()), (vec![go("Downloads")], "".into()));
     w.0.session.my.insert("path".into(), Val::Text(r"C:\a".into()));
     w.0.trigger("a@7/typed", Trigger::Enter, Instant::now());
     assert_eq!(w.0.session.effects(), [go(r"C:\a")]);
     let way = |all: &[&str]| all.iter().map(|n| n.to_string()).collect::<Vec<_>>();
-    w.0.session.arrive("a", "files", way(&["C:", "a"]), false);
+    w.0.session.arrive("a", "files", way(&["C:", "a"]), Whither::Here);
     assert_eq!((w.at().as_str(), w.ways()), ("C:/a", (true, false)));
-    w.0.session.arrive("a", "files", way(&["D:"]), true);
+    w.0.session.arrive("a", "files", way(&["D:"]), Whither::Fresh);
     assert_eq!((w.at().as_str(), w.ways()), ("D:", (false, false)), "it began there");
-    w.0.session.arrive("a", "files", vec!["a".into(); 41], false);
+    w.0.session.arrive("a", "files", vec!["a".into(); 41], Whither::Here);
     assert_eq!(w.at(), "D:", "too deep");
 }
 
@@ -195,7 +206,7 @@ fn a_value_of_the_skin_says_the_order() {
         ("-", (FileSort::Name, false)),
     ] {
         w.0.session.my.insert("sort".into(), Val::Text(text.into()));
-        assert_eq!(w.0.session.sorted(&from), order, "{text}");
+        assert_eq!(w.0.session.view_of(&from).sort, order, "{text}");
     }
 }
 

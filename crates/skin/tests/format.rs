@@ -24,7 +24,7 @@ const NOTES: &str = include_str!("../../../skins/notes/skin.toml");
 #[test]
 fn the_examples_are_valid() {
     let s = parse(BAR).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!((s.name.as_str(), s.panels.len()), ("Starter", 1));
+    assert_eq!((s.name.as_str(), s.panels.len()), ("Starter", 2));
     assert!(s.panels[0].reserve);
     assert_eq!(
         s.needs(),
@@ -184,6 +184,25 @@ fn programs_need_permission() {
     for odd in ["", " x", "a\\nb", "\\u202e", "a\\\"b", "\\\\\\\\pc\\\\x.exe"] {
         says(&format!("[permissions]\nprograms=[\"{odd}\"]\n"), "plain name");
     }
+    // Neither another computer nor an address, which would be a way out past the list under web.
+    for far in [
+        r"\\evil.example\a.exe",
+        "//evil.example/a.exe",
+        r"\/evil.example/a.exe",
+        r"/\evil.example\a.exe",
+        r"\??\UNC\evil.example\a.exe",
+        "https://evil.example/?1",
+        "HTTP://evil.example",
+        "mailto:a@evil.example",
+        "search-ms:crumb=location:evil.example",
+        r"C:\a.exe:b",
+        "x:",
+    ] {
+        says(&format!("[permissions]\nprograms=['{far}']\n"), "plain name");
+    }
+    for near in ["notepad", r"C:\Program Files\a b\c.exe", "D:/tools/a.exe", "calc.exe"] {
+        parse(&format!("[permissions]\nprograms=['{near}']\n")).unwrap();
+    }
 }
 
 #[test]
@@ -330,6 +349,15 @@ fn a_text_is_tried_without_harm() {
     assert_eq!(live.offer(with("name='two'"), &no_check), Change::Nothing);
 }
 
+#[test]
+fn only_what_comes_inside_reshell_may_have_more_parts() {
+    let many = |n: usize| (0..n).map(|i| format!("[part.p{i}]\ntext='x'\n")).collect::<String>();
+    assert!(parse(&many(400)).is_ok());
+    let e = parse(&many(401)).unwrap_err();
+    assert!(e.0[0].message.contains("at most 400 parts"), "{e}");
+    assert!(parse_own(many(401).leak()).is_ok());
+}
+
 const GUIDE: &str = include_str!("../../../docs/SKIN-SETTINGS.md");
 
 #[test]
@@ -342,7 +370,7 @@ fn the_guide_explains_every_setting() {
 #[test]
 fn the_examples_in_the_guide_work() {
     let all: Vec<&str> = GUIDE.split("```toml").skip(1).filter_map(|t| t.split("```").next()).collect();
-    assert_eq!(all.len(), 22);
+    assert_eq!(all.len(), 33);
     let (packs, skins): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|t| t.contains("author = "));
     assert_eq!(packs.len(), 1);
     assert_eq!(Pack::parse(packs[0]).unwrap().name, "Neon");

@@ -1,4 +1,5 @@
--- Shows the volume for a moment each time it changes, and keeps a notification open while the mouse is on it.
+-- Shows the volume for a moment each time it changes, keeps a notification open while the mouse is on it, and shows a new question
+-- for a while.
 local STAYS = 1500 -- milliseconds
 local last = data.volume -- what it was before. Nothing yet when Windows has not said it
 local turn = 0
@@ -28,10 +29,12 @@ local over = false
 
 function come()
 	over = true
+	set("near")
 end
 
 function read()
 	over = true
+	set("near")
 	set("reading")
 end
 
@@ -40,6 +43,28 @@ function go()
 	after(SLIPS, function()
 		if not over then
 			clear("reading")
+			clear("near")
+		end
+	end)
+end
+
+-- A question that has just come shows its buttons at once. After that it rests as one line, and the mouse opens it again.
+local SHOWS = 15000 -- milliseconds
+local waited = data.asks.count or 0
+local asked = 0
+
+function wonder()
+	local before = waited
+	waited = data.asks.count or 0
+	if waited <= before then
+		return
+	end
+	asked += 1
+	local mine = asked
+	set("asking")
+	after(SHOWS, function()
+		if mine == asked then
+			clear("asking")
 		end
 	end)
 end

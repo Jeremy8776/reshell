@@ -55,6 +55,7 @@ fn answer(ids: &[u64], fresh: bool) -> Rc<Answer> {
                 folder: false,
                 stamp: [0; 2],
                 icon: (*id == 5).then_some((99, 4)),
+                ..Default::default()
             },
         )
     };

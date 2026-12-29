@@ -31,7 +31,8 @@ impl Session {
         });
         for (p, screen) in places.iter().filter(|at| skin.panels[at.0].slide_away) {
             let key = format!("{}@{screen}", skin.panels[*p].name);
-            let on = [&self.hover, &self.pressed, &self.dragged].into_iter().flatten().map(String::as_str);
+            let on = [&self.hover, &self.pressed, &self.dragged].into_iter().flatten();
+            let on = on.chain(self.in_hand.as_ref().map(|h| &h.key)).map(String::as_str);
             let used = on.chain(self.focused()).any(|k| within(k, &key));
             let beside = |q: usize| matches!(skin.panels[q].base.place, Some(Place::Beside { panel, .. }) if panel == *p);
             let holds = || places.iter().any(|(q, id)| id == screen && beside(*q) && self.is_open(skin, *q));

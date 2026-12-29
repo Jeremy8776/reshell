@@ -3,9 +3,11 @@
 use crate::ask::Ask;
 use crate::condition::Cond;
 use crate::control::{Asks, Order};
-use crate::feed::Feed;
+use crate::feed::{Feed, ItemKind};
 use crate::props::{Place, Props};
 use crate::reader;
+use crate::size::Side;
+use crate::sort::SkinKind;
 use crate::tiles::Arrangement;
 use crate::value::{Name, Needs, Record};
 use smooth_shapes::color::Color;
@@ -16,6 +18,8 @@ pub struct Skin {
     pub name: String,
     /// What it is and what to do with it, in a sentence. Empty when it does not say.
     pub about: String,
+    /// What it is for, which decides the folder that it is in in the control panel.
+    pub kind: Option<SkinKind>,
     /// Empty: the Windows typeface.
     pub font: String,
     /// Seconds between two readings of processor and memory load.
@@ -31,6 +35,8 @@ pub struct Skin {
     pub windows: Vec<Arrangement>,
     /// The values the skin starts with.
     pub my: Record,
+    /// Those of them that are there again after a restart.
+    pub remember: Vec<String>,
     /// What it needs the permission of the person for.
     pub asks: Asks,
     /// The folders among those in which it changes files when the person says so. Each needs a permission of its own.
@@ -61,6 +67,8 @@ pub struct Panel {
     pub explorer: Option<String>,
     /// It is about the entry of a list that opened it. See `about.rs`.
     pub about: bool,
+    /// It shows itself while the mouse rests on the button of a window. See `peek.rs`.
+    pub peek: bool,
     /// Takes the keyboard when the person opens it.
     pub keys: bool,
     /// Opened and closed by the shortcut that the person has chosen, if any.
@@ -107,6 +115,8 @@ pub enum Kind {
         of: Source,
         each: usize,
         more: Option<usize>,
+        /// Stands above the entries that belong together, when a source has put them in groups.
+        heads: Option<usize>,
         /// Shown when there are no entries.
         none: Option<usize>,
         /// Only the entries that fit the text in this value of the skin, the best first. The arrows in the
@@ -115,15 +125,19 @@ pub enum Kind {
         /// How many of them.
         most: usize,
         choose: Choosing,
-        /// Files can be carried out of it, and into it. See `carry.rs`.
+        /// Files can be carried out of it, and into it. See `carry.rs`. Icons and pinned programs change places. See `order.rs`.
         drag: bool,
         drop: bool,
+        /// How much further in each level of a tree stands. See `branches.rs`.
+        indent: f32,
         /// `None`: the direction of what it is in.
         flow: Option<Flow>,
     },
     /// The icon of the window of a list entry, or a symbol from Windows' icon font.
     Icon {
         window: bool,
+        /// For a file, what is in it if there is a picture of that.
+        thumbnail: bool,
     },
     /// A file beside the skin, or what this value has. The file stands in while the value has no picture.
     Image {
@@ -160,6 +174,8 @@ pub enum Source {
     Apps {
         here: bool,
         recent: bool,
+        /// What the person has pinned first, open or not. See `pins.rs`.
+        pinned: bool,
     },
     Programs(Which),
     /// The icons of programs beside the clock.
@@ -185,10 +201,11 @@ pub enum Which {
 
 impl Source {
     /// As written after `of`, apart from the lists of the skin's own.
-    pub const NAMED: [(&str, Source); 9] = [
-        ("apps", Source::Apps { here: false, recent: false }),
-        ("apps.here", Source::Apps { here: true, recent: false }),
-        ("apps.recent", Source::Apps { here: false, recent: true }),
+    pub const NAMED: [(&str, Source); 10] = [
+        ("apps", Source::Apps { here: false, recent: false, pinned: false }),
+        ("apps.here", Source::Apps { here: true, recent: false, pinned: false }),
+        ("apps.recent", Source::Apps { here: false, recent: true, pinned: false }),
+        ("apps.pinned", Source::Apps { here: false, recent: false, pinned: true }),
         ("programs", Source::Programs(Which::All)),
         ("programs.names", Source::Programs(Which::Names)),
         ("programs.pinned", Source::Programs(Which::Pinned)),
@@ -245,6 +262,7 @@ pub struct Throw {
 pub enum Trigger {
     Click,
     RightClick,
+    MiddleClick,
     ScrollUp,
     ScrollDown,
     Hover,
@@ -254,11 +272,15 @@ pub enum Trigger {
     Wall,
     /// The Space key.
     Space,
+    /// Keys that are pressed together, in a panel that has the keyboard.
+    Key(crate::chord::Chord),
     Slide,
     Enter,
     Open,
     Close,
     ClickOutside,
+    /// The person has just made this new folder here.
+    Made,
 }
 
 /// What happens when.
@@ -301,6 +323,9 @@ pub enum Action {
     Panel(Switch, usize),
     /// Down to the taskbar, for a panel with `window = true`.
     Minimise(usize),
+    /// The same: as large as the screen, or as before again.
+    Maximise(usize),
+    Snap(usize, Side),
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
     /// Bring the window of the list entry to the front, or minimise it when it is there.
@@ -311,43 +336,84 @@ pub enum Action {
     StartItem,
     /// Click the icon of the list entry, as if it were the one beside the clock.
     PressItem(Press),
-    /// Pin it, or take it off again.
+    /// Pin it, or take it off again. A window: its program, to the bar.
     PinItem,
+    /// The brightness is the one of the screen of the list entry, or of all screens again.
+    PickItem,
+    PickAll,
     /// Open the file or folder of the list entry, as Explorer would, or the program that sent the notification.
     OpenItem,
     /// Go into the folder of the list entry. Opens what is none.
     EnterItem,
+    /// Show what is in this folder of a tree below it, or not any more. See `branches.rs`.
+    Unfold(Switch),
     /// Show the file or folder of the list entry in Explorer, marked.
     RevealItem,
     /// Put it on the clipboard, as Explorer does. An entry of the clipboard history is put back there.
     CopyItem,
+    /// Put its path on the clipboard, as text.
+    CopyPath,
+    /// Windows' own window about it.
+    Properties,
+    WindowsMenu,
+    /// Choose files in the list of this panel.
+    Choose(crate::walk::Pick),
+    /// The keyboard goes to this text field.
+    TypeIn(usize),
+    /// Nobody types any more. The keys are for the panel again.
+    StopTyping,
+    /// Make a shortcut to it, beside it. See `change.rs`.
+    LinkItem,
+    CompressItem,
+    ExtractItem,
     /// Open the page of the list entry in the browser.
     VisitItem,
     /// Give the file of this panel the name that was typed in it. See `change.rs` for this one and the next five.
     RenameItem,
     /// Put it into the Recycle Bin.
     RecycleItem,
+    /// Out of the Recycle Bin.
+    RestoreItem,
+    /// The folder that this source shows, in Windows' own Explorer.
+    Explorer(String),
     /// Put it on the clipboard, to be moved to where it is pasted.
     CutItem,
     /// Bring what is on the clipboard into the folder that this source shows.
     Paste(String),
     NewFolder(String),
+    /// A new file in the folder that this source shows, by its ending. `None`: that of the list entry.
+    NewFile(String, Option<String>),
     /// Take the last change back.
     UndoChange,
     /// Out of the folder that this source shows in the panel.
     Up(String),
     /// To another folder of this source. See `go.rs` for this one and the next two.
     Go(String, crate::go::To),
+    /// Open, show or close a tab of this source. See `tabs.rs` for this one and the next.
+    Tab(String, crate::tabs::TabDo),
+    /// This panel once more, and where its source begins.
+    Another(usize, Option<(String, crate::go::To)>),
     Back(String),
     Forward(String),
     /// Take the notification of the list entry out of Windows' notification centre, or a text out of the clipboard history.
     DismissItem,
+    /// Press this button of the question that the list entry is, counted from 1.
+    Answer(usize),
     /// And all that this source has.
     DismissAll(String),
+    /// Keep a new task or note: its kind, the text in `my.` that it gets, and the one that has its day.
+    AddItem(ItemKind, String, Option<String>),
+    /// Tick the task of the list entry off, or on again.
+    FinishItem,
+    RemoveItem,
+    /// Put the one back that was removed last.
+    UndoRemove,
     /// Open Windows' own Start menu.
     WindowsStart,
     ShowDesktop,
     NextLanguage,
+    /// Open folders in the window of this skin and not in Explorer, or no longer.
+    TakeFolders,
     /// Take the text out of a value of the skin's own.
     Empty(String),
     Start(String),
@@ -363,9 +429,9 @@ impl Skin {
     }
 
     /// The first panel that this part is in.
-    pub fn panel_with(&self, part: &str) -> Option<usize> {
-        let part = self.parts.iter().position(|p| p.name == part)?;
-        (0..self.panels.len()).find(|p| crate::check::parts_of(self, *p).contains(&part))
+    pub fn panels_with(&self, part: &str) -> Vec<usize> {
+        let Some(part) = self.parts.iter().position(|p| p.name == part) else { return vec![] };
+        (0..self.panels.len()).filter(|p| crate::check::parts_of(self, *p).contains(&part)).collect()
     }
 
     /// A colour as written in a skin file.
@@ -411,9 +477,15 @@ impl Skin {
                     n.tray |= matches!(of, Source::Tray);
                     n.screens |= matches!(of, Source::Screens);
                     n.apps |= matches!(of, Source::Apps { .. });
+                    n.programs |= matches!(of, Source::Apps { pinned: true, .. });
                 }
             }
         }
+        // Screens are only asked for it when a list of them shows it.
+        n.brightness |= n.screens && names.iter().any(|v| matches!(v, Name::Item(f) if f == "brightness"));
+        // Whose they are is known from the list of programs.
+        n.notices = n.apps && names.iter().any(|v| matches!(v, Name::Item(f) if f == "notices"));
+        n.programs |= n.notices;
         names.into_iter().for_each(|v| n.add(v.needs()));
         n
     }

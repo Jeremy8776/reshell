@@ -7,6 +7,7 @@ use crate::paint::{Fonts, painter};
 use crate::{flat, scripts, watch};
 use reshell_skin::*;
 use smooth_compose::Gfx;
+use std::collections::BTreeMap;
 use std::path::Path;
 use windows::Win32::Graphics::Imaging::IWICBitmap;
 
@@ -24,6 +25,8 @@ struct Sample {
     apps: Vec<App>,
     programs: Vec<Program>,
     tray: Vec<TrayIcon>,
+    pins: Vec<Pin>,
+    notices: BTreeMap<u64, u32>,
 }
 
 impl Sample {
@@ -45,6 +48,7 @@ impl Sample {
                 volume: Some(60),
                 muted: Some(false),
                 brightness: Some(80),
+                lit: None,
                 network: Some(network),
                 wifi: Some(true),
                 bluetooth: Some(false),
@@ -108,6 +112,12 @@ impl Sample {
                 .zip(ids(200))
                 .map(|(n, id)| TrayIcon { id, name: n.to_string(), tip: n.to_string(), icon: Some(0) })
                 .collect(),
+            // The music is playing, and the letters are closed.
+            pins: vec![
+                Pin { id: 104, name: "Letters".into(), icon: Some(0), windows: vec![] },
+                Pin { id: 106, name: "Music".into(), icon: Some(0), windows: vec![3] },
+            ],
+            notices: BTreeMap::from([(104, 2), (4, 1)]),
         }
     }
     fn world(&self) -> World<'_> {
@@ -117,6 +127,8 @@ impl Sample {
             programs: &self.programs,
             tray: &self.tray,
             active: Some(1),
+            pins: &self.pins,
+            notices: &self.notices,
         }
     }
     fn letter(&self, id: u64) -> char {
@@ -162,8 +174,9 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> R
     }
     let sample = Sample::new();
     let world = sample.world();
-    let session =
+    let mut session =
         scripts::run_once(&skin, live.scripts(), &world, given.ask, given.fed).map_err(|p| wrong(&p))?;
+    session.tell_trees(&skin);
     let fonts = Fonts(gfx);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
     let mut scenes: Vec<Scene> = vec![];

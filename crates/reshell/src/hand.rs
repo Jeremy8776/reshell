@@ -3,6 +3,7 @@
 use crate::act::event;
 use crate::app::App;
 use crate::events::{Event, Mouse, Touch, post};
+use crate::order::Mover;
 use crate::screens::{Effects, Screen};
 use crate::sizing::Pull;
 use crate::view::View;
@@ -15,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::Result;
 
 /// Less than this, in pixels of the skin, is an unsteady click and not a drag.
-const STEADY: f32 = 4.0;
+pub const STEADY: f32 = 4.0;
 /// One step of the mouse wheel on a slider.
 const STEP: f64 = 0.05;
 
@@ -33,6 +34,8 @@ pub enum Hold {
     Text,
     /// A file that can be carried away, by its key, and where the mouse went down.
     File(String, (i32, i32)),
+    /// An entry of a list that goes to another place in it.
+    Entry(Box<Mover>),
     Panel(Box<Carry>),
     /// An edge of an ordinary window.
     Size(Box<Pull>),
@@ -53,6 +56,13 @@ pub struct Carry {
     way: Vec<(f32, f32, f32)>,
     /// The windows on the screen it came from. They keep the mouse until the button goes up.
     kept: Option<View>,
+}
+
+impl Carry {
+    /// Whether this panel is on its way with the hand.
+    pub fn carries(&self, key: &str) -> bool {
+        self.moving && self.key == key
+    }
 }
 
 impl Hold {
@@ -84,6 +94,10 @@ impl App {
             (_, Mouse::Move) => return self.pull(x, y),
             (_, Mouse::Up | Mouse::Cancel) => return self.let_go(window, what == Mouse::Up, x, y),
             _ => return Ok(()),
+        }
+        if self.points() {
+            self.point_with_mouse(window, what, x, y);
+            return Ok(());
         }
         let Some(i) = self.desk.views.iter().position(|v| v.is_input(window)) else { return Ok(()) };
         let now = Instant::now();
@@ -128,6 +142,7 @@ impl App {
                     post(Event::Menu(Some(window)));
                 }
             }
+            Mouse::Middle => _ = hit.is_some_and(|k| self.fire(&k, Trigger::MiddleClick, Record::new())),
             Mouse::Wheel { up, by } => {
                 let t = if up { Trigger::ScrollUp } else { Trigger::ScrollDown };
                 if let Some(key) = hit
@@ -235,14 +250,18 @@ impl App {
         self.take_keys(i);
         self.desk.session.at = None;
         self.desk.changed = true;
-        if let Some(pull) = Pull::begin(&self.desk.views[i], x, y) {
+        let v = &self.desk.views[i];
+        let full = self.desk.session.full.contains(&self.desk.live.skin().panels[v.panel].name);
+        if let Some(pull) = Pull::begin(v, self.desk.own, full, x, y) {
+            // From now on it has a size of its own again.
+            self.desk.snapped.remove(&self.desk.live.skin().panels[v.panel].name);
             self.desk.hold = Hold::Size(Box::new(pull));
             return Ok(());
         }
         self.desk.session.pressed = Some(key.clone());
         if let Some(name) = self.slider(&key) {
             if Dial::of(&name).is_some() && !self.has_leave() {
-                // The question takes the mouse, so the next pull is the first that counts.
+                // The next pull is the first that counts.
                 self.desk.session.pressed = None;
                 self.allowed();
                 return Ok(());
@@ -257,7 +276,7 @@ impl App {
         }
         let now = Instant::now();
         // The hand stops a panel that flies, wherever it touches it.
-        if !self.desk.views[i].flying(now) && self.take_file(&key, x, y) {
+        if !self.desk.views[i].flying(now) && (self.take_file(&key, x, y) || self.take_entry(&key, x, y)) {
             return Ok(());
         }
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
@@ -314,6 +333,10 @@ impl App {
             }
             return Ok(());
         }
+        if let Hold::Entry(_) = &self.desk.hold {
+            self.move_entry(x, y);
+            return Ok(());
+        }
         if let Hold::Size(p) = &self.desk.hold {
             if p.go(&mut self.desk.session, x, y) {
                 self.desk.changed = true;
@@ -323,12 +346,17 @@ impl App {
         let Hold::Panel(c) = &mut self.desk.hold else { return self.select(x, y) };
         let Some(view) = self.desk.views.iter().position(|v| v.key == c.key) else { return Ok(()) };
         let screen = self.desk.views[view].screen;
-        let gone = ((x - c.from.0) as f32 / screen.scale, (y - c.from.1) as f32 / screen.scale);
+        let mut gone = ((x - c.from.0) as f32 / screen.scale, (y - c.from.1) as f32 / screen.scale);
         let begins = !c.moving;
         if begins && gone.0.hypot(gone.1) < STEADY {
             return Ok(());
         }
         c.moving = true;
+        if begins && let Some(spot) = self.take_down(view, x, y) {
+            let Hold::Panel(c) = &mut self.desk.hold else { return Ok(()) };
+            (c.start, c.from, gone) = (spot, (x, y), (0.0, 0.0));
+        }
+        let Hold::Panel(c) = &mut self.desk.hold else { return Ok(()) };
         let t = c.began.elapsed().as_secs_f32();
         c.way.push((t, x as f32 / screen.scale, y as f32 / screen.scale));
         if c.way.len() > 64 {
@@ -357,6 +385,7 @@ impl App {
                 }
             }
             self.desk.session.spots.insert(name, spot);
+            self.show_snap(x, y);
         }
         let Hold::Panel(c) = &self.desk.hold else { return Ok(()) };
         let key = c.key.clone();
@@ -383,10 +412,11 @@ impl App {
         c.kept.get_or_insert(view);
         let s = &mut self.desk.session;
         s.home.insert(name, (to.id, to.to_scene(x, y)));
-        for k in [&mut s.hover, &mut s.pressed, &mut s.dragged].into_iter().flatten() {
-            if let Some(rest) = k.strip_prefix(&old) {
-                *k = format!("{new}{rest}");
-            }
+        s.cross(&old, &new);
+        // It is no panel that has just been opened, so what has the keyboard keeps it.
+        let t = &mut self.desk.typing;
+        for k in t.had.iter_mut().flatten().chain(&mut t.below).filter(|k| **k == old) {
+            k.clone_from(&new);
         }
         self.desk.starting = true;
     }
@@ -395,8 +425,17 @@ impl App {
     fn let_go(&mut self, window: isize, up: bool, x: i32, y: i32) -> Result<()> {
         let pressed = self.desk.session.pressed.take();
         self.desk.changed = true;
+        // While the hand still has it.
+        let snapped = up && self.drop_at_edge(x, y);
+        self.snap = None;
         let (c, clicks) = match std::mem::take(&mut self.desk.hold) {
             Hold::File(..) => (None, true),
+            Hold::Entry(m) => {
+                if self.drop_entry(*m, up) {
+                    return Ok(());
+                }
+                (None, true)
+            }
             Hold::Panel(c) if !c.moving => (None, !c.caught),
             Hold::Panel(c) => (Some(c), false),
             Hold::Size(p) => {
@@ -410,7 +449,9 @@ impl App {
             let v = self.desk.views.iter().find(|v| v.is_input(window));
             let over = v.and_then(|v| v.hit(x, y, now)).map(|n| n.key.clone());
             if up && clicks && over.is_some() && over == pressed {
-                self.click_by_mouse(&over.unwrap_or_default());
+                let over = over.unwrap_or_default();
+                self.title_clicked(&over, y);
+                self.click_by_mouse(&over);
             }
             return Ok(());
         };
@@ -420,8 +461,10 @@ impl App {
             c.way.push((c.began.elapsed().as_secs_f32(), last.0, last.1));
             flight::speed(&c.way)
         });
-        self.land(&c.key, speed)?;
-        self.keep_place(&c.key);
+        if !snapped {
+            self.land(&c.key, speed)?;
+            self.keep_place(&c.key);
+        }
         // On another screen it goes on in another window, which nobody has clicked yet.
         if let Some(i) = self.desk.views.iter().position(|v| c.kept.is_some() && v.window && v.key == c.key) {
             self.take_keys(i);
@@ -466,6 +509,10 @@ impl App {
             Touch::Slide(v) => self.slide(key, v as f64),
             Touch::Write(text) => self.write(key, &text),
             Touch::Focus => self.type_in(key),
+            Touch::Choose(add) => {
+                self.desk.session.choose(self.desk.live.skin(), key, add, false);
+                self.desk.changed = true;
+            }
         }
     }
 }

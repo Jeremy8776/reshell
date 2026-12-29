@@ -8,7 +8,8 @@
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
-use crate::events::{Event, Mouse, post};
+use crate::events::{Event, Held, Mouse, post};
+use crate::explorer::entry;
 use crate::own::frame::Frame;
 use crate::{clicks, home, shortcut, sizing, uia};
 use reshell_skin::Layer;
@@ -178,8 +179,8 @@ pub fn input_window(layer: Layer) -> Result<Window> {
     create(INPUT, above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
 }
 
-/// The same with a button on the taskbar.
-pub fn frame_window(layer: Layer) -> Result<Window> {
+/// The same with a button on the taskbar. `files`: it is the window for folders, which has an icon of its own.
+pub fn frame_window(layer: Layer, files: bool) -> Result<Window> {
     let w = create(FRAME, above(layer) | WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP)?;
     unsafe {
         // Without these the button does not minimise it, and has no "Close window".
@@ -187,6 +188,9 @@ pub fn frame_window(layer: Layer) -> Result<Window> {
         // What is to be seen is in another window, so a preview would be empty. Windows shows the icon instead.
         let on = BOOL(1);
         let _ = DwmSetWindowAttribute(w.0, DWMWA_FORCE_ICONIC_REPRESENTATION, &raw const on as _, 4);
+    }
+    if files {
+        entry::mark(w.0);
     }
     Ok(w)
 }
@@ -359,6 +363,10 @@ extern "system" fn glass(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 extern "system" fn frame(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let tell = |what| post(Event::Frame(h.0 as isize, what));
     match m {
+        WM_DESTROY => {
+            entry::unmark(h);
+            return input(h, m, wp, lp);
+        }
         WM_CLOSE => tell(Frame::Close),
         WM_SYSCOMMAND if wp.0 as u32 & 0xfff0 == SC_CLOSE => tell(Frame::Close),
         WM_SETCURSOR if sizing::cursor(h) => return LRESULT(1),
@@ -408,6 +416,7 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             WM_CAPTURECHANGED => say(Mouse::Cancel),
             WM_RBUTTONUP => say(Mouse::Right { shift: wp.0 & MK_SHIFT.0 as usize != 0 }),
+            WM_MBUTTONUP => say(Mouse::Middle),
             WM_MOUSEWHEEL => {
                 let by = (wp.0 >> 16) as i16 as f32 / WHEEL_DELTA as f32;
                 say(Mouse::Wheel { up: by > 0.0, by: by.abs() });
@@ -425,6 +434,28 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     post(Event::Pressed { mods, key: wp.0 as u16 })
                 }
             }
+            // As in the Start menu of Windows: what the keyboard is at goes to another place.
+            WM_SYSKEYDOWN if held(VK_SHIFT) && matches!(VIRTUAL_KEY(wp.0 as u16), VK_LEFT | VK_UP) => {
+                post(Event::Reorder { window, back: true })
+            }
+            WM_SYSKEYDOWN if held(VK_SHIFT) && matches!(VIRTUAL_KEY(wp.0 as u16), VK_RIGHT | VK_DOWN) => {
+                post(Event::Reorder { window, back: false })
+            }
+            // Alt and a key that a skin may have a use for. All others are for Windows, such as Alt and F4 or Space.
+            WM_SYSKEYDOWN if held(VK_MENU) && for_a_skin(VIRTUAL_KEY(wp.0 as u16)) => {
+                let its = Held {
+                    shift: held(VK_SHIFT),
+                    alt: true,
+                    again: lp.0 & (1 << 30) != 0,
+                    ..Default::default()
+                };
+                post(Event::Key { window, key: wp.0 as u16, held: its })
+            }
+            WM_SYSKEYDOWN if wp.0 as u16 == VK_F10.0 && held(VK_SHIFT) => post(Event::Key {
+                window,
+                key: wp.0 as u16,
+                held: Held { shift: true, ..Default::default() },
+            }),
             // Windows would look for a menu that is not there, and beep.
             WM_SYSCHAR => {}
             WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),
@@ -433,7 +464,8 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_KEYDOWN => {
                 // AltGr is both, and types a letter.
                 let ctrl = held(VK_CONTROL) && !held(VK_MENU);
-                post(Event::Key { window, key: wp.0 as u16, shift: held(VK_SHIFT), ctrl })
+                let its = Held { shift: held(VK_SHIFT), ctrl, alt: false, again: lp.0 & (1 << 30) != 0 };
+                post(Event::Key { window, key: wp.0 as u16, held: its })
             }
             WM_KILLFOCUS => post(Event::Blur(window)),
             WM_DPICHANGED => post(Event::Settings),
@@ -447,4 +479,10 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
     }
     LRESULT(0)
+}
+
+/// Whether a panel may get this key together with Alt.
+fn for_a_skin(key: VIRTUAL_KEY) -> bool {
+    matches!(key, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_RETURN | VK_HOME | VK_END)
+        || matches!(key.0, 0x30..=0x39 | 0x41..=0x5a)
 }

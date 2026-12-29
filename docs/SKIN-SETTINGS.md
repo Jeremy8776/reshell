@@ -29,7 +29,7 @@ What each one shows:
 | [bubble](../skins/bubble/skin.toml) | A second panel that bubbles out of the bar |
 | [dock](../skins/dock/skin.toml) | Buttons that swell under the mouse, and windows that drop in |
 | [toss](../skins/toss/skin.toml) | A widget you throw across the desktop, with a script |
-| [notes](../skins/notes/skin.toml) | A list whose items fall into place, with a text field |
+| [notes](../skins/notes/skin.toml) | Your notes, in a list whose items fall into place, with a text field |
 | [quick](../skins/quick/skin.toml) | Quick settings: volume, brightness, network and Bluetooth |
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
@@ -39,7 +39,8 @@ What each one shows:
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
 | [stack](../skins/stack/skin.toml) | A dock with a stack of your newest downloads that opens from it |
 | [island](../skins/island/skin.toml) | One pill whose content changes with what goes on: a song, a notification, the volume |
-| [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script |
+| [tasks](../skins/tasks/skin.toml) | What is on today and what there is to do, from Reshell and from connected calendars |
+| [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script, with what is on each day |
 | [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
@@ -100,7 +101,9 @@ text_size = 30
 | `format` | Version of this format. Always 2. | 2 |
 | `name` | Name of the skin. | "Unnamed" |
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
+| `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins that come with Reshell into folders by it, and marks demos wherever they are. | none |
 | `font` | Name of an installed font. Empty for the Windows font. | "" |
+| `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 
 | Section | Holds |
 |---|---|
@@ -109,7 +112,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -136,6 +139,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
+| `peek` | true opens the panel by itself while the mouse rests on the button of a window, and closes it a moment after the mouse has left. It needs `of = "item"` and a place beside the entries of a list of windows. See [a look at a window](#a-look-at-a-window). | false |
 | `keys` | true gives it the keyboard when you open or click it, and takes it away again when it closes. Its first text field is ready to type in. Tab and the arrows go from one button, slider or field to the next, Enter or Space uses it, Esc closes the panel. One that is open from the start stays open. | false |
 | `shortcut` | true lets the shortcut of your choice open and close this panel. One panel at most. You choose the keys in the settings of the control panel, or on the page of the skin for this skin alone. They are off until then. | false |
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
@@ -177,20 +181,30 @@ on.click = "close files"
 - It starts out with `place = "free"` in the middle of the screen, `layer = "normal"`, `drag = true`, `keys = true` and `margin = 0`. `x` and `y` give it another place at first.
 - Give the parts inside `width = "fill"` or `height = "fill"`, or they do not follow when its size changes.
 - Esc does not close it. `"open files"` also brings it back from the taskbar.
-- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own maximising and snapping do not work.
+- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own snapping does not work, but Reshell has the same:
+  drop it at the left or right edge of the screen for that half, near a corner for a quarter, and at the top to fill the screen. Pulling it away gives it its old size back.
+  `"snap left files"` and `"snap right files"` do it by a key or a button, and once more puts it back.
+- `"maximise files"` lets it fill the screen without the taskbar, or go back to the size from before. A double click on a free place at its top does the same.
+  Pulling it away from there gives it its old size back. `maximised` is a state of its panel and of all parts in it, such as for a button with another symbol.
 
 ### In place of Explorer
 
 A panel with `window = true` and `explorer = "files"` can open wherever Windows would open a folder in Explorer: from the desktop, from another program, or with Windows and E.
 `files` is the name of a source with `folder = "Computer"`. The skin `explorer` does this.
 
-**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders". That is `replace_explorer = true` in `settings.toml`, and it is off until then.
+**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders", or with a button in the skin: `on.click = "take folders"`.
+That is `replace_explorer = true` in `settings.toml`, and it is off until then.
 The skin also needs your permission to see the names of all files and folders.
 
-- A folder that opens while the window is there goes into the same window. `"back files"` leads to the folder from before.
+- The button alone changes nothing: Reshell asks in a window of its own, says what still opens in Windows Explorer, and waits for a yes. No timer, script or key press of a program can give it.
+- While folders open in a window of this skin, the state `takes_folders` is on, and the same action gives them back to Windows at once: `when.takes_folders = { text = "Back to Windows Explorer" }`.
+- A folder that opens while the window is there gets a new [tab](#tabs-and-more-windows) in it. With several windows, in the one that you used last.
 - Home and This PC open as "Computer".
-- What stays with Explorer: the Recycle Bin, the Control Panel, a phone, a ZIP file, other computers, and "Show in Explorer", which marks one file in its folder.
+- The Recycle Bin and the folders of a computer that you have allowed open here as well, if the skin has the [permission for them](#other-computers).
+- What stays with Explorer: the Control Panel, a phone, a ZIP file, the list of computers under "Network", and any computer that you have not allowed yet.
+- "Show in Explorer" of another program opens the folder here, with the file chosen. `"reveal item"` in this window itself still goes to Explorer.
 - With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
+- The window has an icon of its own that looks like a folder, and stands in lists of `programs` as "Explorer (Reshell)", with the name of the skin. While folders open in it, "File Explorer" there has that icon and opens it.
 - With several such skins, the one that was switched on first opens the folders.
 - Nothing in Windows is changed. When Reshell quits or crashes, folders open in Explorer again.
 
@@ -247,8 +261,8 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `text_weight` | 100 to 900. 400 is normal, 700 bold. | 400 |
 | `color` | Colour of the text. | the panel's `text_color` |
 | `text_align` | "left", "center" or "right". | "center" |
-| `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. | true in a column |
-| `shrink` | true shortens the text when a list runs out of room. | false |
+| `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. With false and `width = "fill"` one line takes what the others leave, and ends in dots when that is too little. | true in a column |
+| `shrink` | true shortens the text when a list runs out of room. A row or column with a `width` can have it too: then it gets narrower, such as tabs. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
 
@@ -260,7 +274,8 @@ the other.
 
 `scroll` set to true on a row, column, grid or list keeps it inside the room there is. The mouse wheel moves what does not
 fit, and a thin line at the right shows how far you are. `bar` is the colour of that line, "none" hides it. Such a list
-needs no `more`. A slider in there does not turn with the wheel.
+needs no `more`. A slider in there does not turn with the wheel. `most_height` is a number: with it, it gets no higher than
+that, and what does not fit scrolls.
 
 ### List: `"list"`
 
@@ -268,18 +283,20 @@ One copy of a part for every entry.
 
 | Setting | Meaning |
 |---|---|
-| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "programs" for the installed programs (see below), "tray" for the icons beside the clock, "screens" for the [screens](#the-screens), a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
+| `of` | "apps" for the open windows, "apps.here" for those on the screen of this panel, "apps.recent" for all with the one used last first, "apps.pinned" for the [programs that you pinned](#pinned-programs-and-numbers-on-buttons) and then all other windows, "programs" for the installed programs (see below), "tray" for the icons beside the clock, "screens" for the [screens](#the-screens), a list of your own such as "my.notes", or a [source](#data-sources) such as "data.song". |
 | `each` | The part to repeat. In it, `item.` is the entry: `{item.title}`. |
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
+| `indent` | In a [tree](#a-tree-of-folders): how much further to the right each level stands. Default 14. |
 | `choose` | true lets you choose several files with Ctrl and Shift. `"click"` does the same, and a click alone chooses too: only a double click does what the skin says. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
-| `drag` | true lets you pull files out of the list, to another panel or program. Only for a source with `from = "folder"`. See [dragging files](#dragging-files). Default false. |
+| `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned", "programs.pinned" or the tabs of a folder source they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
+| `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
-A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. An entry of your own has the fields the script gives
+A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. It also has `item.open`, `item.pinned` and `item.notices`, [explained below](#pinned-programs-and-numbers-on-buttons). An entry of your own has the fields the script gives
 it, or `item.text` when you write the list in `[my]`. A program has `item.name` and `item.pinned`, and an icon beside the clock `item.name` and `item.tip`. With a field `id` an entry glides when the order changes.
 
 The installed programs come in several lists:
@@ -330,15 +347,68 @@ One entry of such a list is `picked`, the first one to begin with. The up and do
 and Enter clicks it unless the field has an `on.enter` of its own. The programs you started last come first until
 something is typed.
 
+### Putting entries in another order
+
+With `drag = true` a person can pull an entry of `tray`, "apps.pinned", "programs.pinned" or [tabs](#tabs-and-more-windows) to another place in its list. The order of tabs is only kept while their window is there. The others
+make way, and the new order stays, also after a restart. It is one order for all skins.
+
+- `when.dragged` of the entry is how it looks in the hand, such as `when.dragged = { scale = 1.1 }`.
+- Pulling an entry does not move the panel. Leave some room beside the entries to pull the panel by.
+- Of "apps.pinned" only the pinned programs can be moved, each with its windows.
+- With the keyboard it is Alt, Shift and an arrow, in a panel with `keys = true`.
+
+### Pinned programs and numbers on buttons
+
+With `of = "apps.pinned"` a list begins with the programs that you pinned to the bar, in their order, each with its windows. Then come all
+other windows. A pinned program that is not open is there too, so its button stays in its place.
+
+```toml
+[permissions]
+launch = true                               # a click starts a pinned program that is not open
+notifications = true                        # for item.notices
+
+[part.apps]
+type = "list"
+of = "apps.pinned"
+each = "app"
+
+[part.app]
+type = "stack"
+content = ["icon", "number"]
+on.click = "switch item"
+on.right_click = "pin item"
+when."not item.open" = { opacity = 0.6 }
+
+[part.icon]
+type = "icon"
+of = "item"
+
+[part.number]
+text = "{item.notices}"
+align = "top right"
+opacity = 0
+when."item.notices > 0" = { opacity = 1 }
+```
+
+- `"pin item"` pins the program of a window, or lets it go. It works in every list of windows and in a panel about a window. What is
+  pinned belongs to you, not to the skin, so all such lists show the same. The Start menu has pinned programs of its own.
+- `item.open` holds when there is a window. `item.pinned` holds when its program is pinned. For a program without a window
+  `item.title` is its name.
+- `item.notices` is how many new notifications its program has: those that came since it was last in front. Go to the program, and it is 0.
+  Those from before Reshell started do not count. Each counts once, at the first window of the program. A skin gets only the numbers, and only when you allow it to see notifications. Windows does not know the numbers that some programs paint
+  on their own taskbar button.
+
 ### The screens
 
-A list with `of = "screens"` has one entry for each screen, from left to right. It needs no permission and changes nothing.
+A list with `of = "screens"` has one entry for each screen, from left to right. It needs no permission. `on.click = "pick item"`
+in it picks that screen for the brightness, and the same click again or `"pick all"` anywhere lets it go.
 
 | Write | Shows |
 |---|---|
 | `{item.name}` | Its name, such as "MSI MAG272CQR", or "Screen 2" when it does not say |
 | `{item.number}`, `{item.main}` | Its number as in `screens`, and whether it is the main one |
 | `{item.width}`, `{item.height}` | Its size in pixels |
+| `{item.brightness}`, `{item.picked}` | Its brightness in per cent, a dash when it does not answer, and whether it was picked |
 | `{item.scale}`, `{item.hertz}` | The scale in per cent, and how often it draws in a second |
 
 ### The icons beside the clock
@@ -382,6 +452,13 @@ Write `of = "item"` for the icon of the window, program, tray icon or file in a 
 code, such as "E713". `size` sets width and height together, `color` the colour of a symbol. Default size: 24, a
 symbol 16.
 
+`thumbnail = true` beside `of = "item"` shows what is in a file instead: a picture, a film, a PDF, whatever Windows has a picture of. It is for lists of files. Until
+the picture is there, and for files that have none, it is the icon.
+
+- Reshell makes one only for what can be seen, in a small process of its own. A file that breaks it takes nothing else with it.
+- Files that are only online are not fetched for it.
+- The skin cannot see the picture, only show it.
+
 ### Picture: `"image"`
 
 `file` is a .png or .jpg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
@@ -391,7 +468,7 @@ beside it stands in while there is none.
 
 ### Live picture of a window: `"window"`
 
-In a list of "apps" it shows what that window looks like right now. `width` and `height`, by default 240 by 150. The window keeps its
+In a list of "apps", or in a panel about one of its entries, it shows what that window looks like right now. `width` and `height`, by default 240 by 150. The window keeps its
 shape, in the middle of the part.
 
 ```toml
@@ -423,9 +500,45 @@ text = "{item.title}"
 - It has no round corners and does not turn. `radius`, `background` and `border` belong to the part behind it.
 - A minimised window shows what it looked like last.
 
+### A look at a window
+
+A panel with `peek = true` shows itself while the mouse rests on the button of a window. It goes along when the mouse goes to the next button,
+and stays while the mouse is on it. A click on the button, or another panel that opens there, puts it away.
+
+```toml
+[panel.bar]
+place = "bottom"
+content = ["apps"]
+
+[part.apps]
+type = "list"
+of = "apps"
+each = "app"
+
+[part.app]
+type = "icon"
+of = "item"
+on.click = "switch item"
+
+[panel.look]
+peek = true
+of = "item"                                 # item is that window
+place = "beside bar.app"                    # app is the part that the list repeats
+content = ["title", "live"]
+on.click = "show item"
+
+[part.title]
+text = "{item.title}"
+
+[part.live]
+type = "window"
+```
+
+A menu about a window works the same way without `peek`: `of = "item"`, `open = false`, and `on.right_click = "open menu"` on the button.
+
 ### What is in a file: `"preview"`
 
-In a panel with `of = "item"` it shows the file that the panel is about: pictures, PDF, text, and whatever else the preview of Explorer can show on
+In a panel with `of = "item"`, or in a list of the [chosen files](#what-is-chosen), it shows the file that this is about: pictures, PDF, text, and whatever else the preview of Explorer can show on
 your computer. `width` and `height`, by default 480 by 360.
 
 ```toml
@@ -473,7 +586,7 @@ height = 500
 - First comes the picture that Windows has of the file, or its icon. When Windows has a preview handler for that kind of file, that follows in its place as soon as it has something to show, and you can scroll in it. Some take a few seconds.
 - **A file from the internet shows only its picture**, as in Explorer. "Unblock" in the properties of the file changes that.
 - A file that is only online is not downloaded for it. That one, a folder and a shortcut show their icon.
-- **It lies above everything else in the panel**, as the picture of a window does, and it has no round corners. The panel needs `layer = "top"`, which is the default.
+- **It lies above everything else in the panel**, as the picture of a window does, and it has no round corners. The panel needs `layer = "top"`, which is the default, or `window = true`.
 - The [files](../skins/files/skin.toml) skin has one.
 
 ### Shape: `"shape"`
@@ -530,7 +643,8 @@ color = "#ff7a90"
 - Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus` for what has the keyboard, `first` and `last` in a
   list, `picked` in a list with `find`, `chosen` in a list with `choose`, and `undoable` while there is a
   [change of files](#changing-files) to take back. `receiving` for a list, or a folder in it, while you hold
-  [files](#dragging-files) over it that would go there.
+  [files](#dragging-files) over it that would go there. `maximised` in [an ordinary window](#an-ordinary-window) that fills the screen.
+  `takes_folders` while folders open [in this skin](#in-place-of-explorer) and not in Explorer.
 - Your own: any other name, switched by an action or a script.
 - `today.open` looks at another panel, `app.hover` at a part around this one.
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
@@ -577,6 +691,7 @@ opacity = 0.5
 | Trigger | When |
 |---|---|
 | `click`, `right_click` | The mouse clicks it. Shift and right click always opens Reshell's own menu. |
+| `middle_click` | The mouse wheel is pressed on it. |
 | `scroll_up`, `scroll_down` | The mouse wheel turns on it. |
 | `hover`, `leave` | The mouse comes and goes. |
 | `timer` | Again and again: `every` is the number of seconds (at least 0.1), `do` the action. Only while it can be seen. |
@@ -587,6 +702,8 @@ opacity = 0.5
 | `slide` | Slider only: its value changes. |
 | `enter` | Field only: the Enter key. |
 | `space` | The Space key, in a panel with `keys = true`: at what the keyboard is at, or else at the entry that was [chosen](#several-files-at-once) last, or in the panel. Without it Space does what a click does, and so it does on a button inside the part that has it. |
+| `made` | The person has just made this new file or folder here. `on.made = "open naming"` asks for its name at once. |
+| `key` | Keys that are pressed together, such as `on.key."ctrl+c" = "copy item"`, in a panel with `keys = true`, at the same place as `space`, or in the panel. See [keys of your own](#keys-of-your-own). |
 
 An action is one of these. A list of them is done one after the other.
 
@@ -594,31 +711,54 @@ An action is one of these. A list of them is done one after the other.
 |---|---|
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
 | `"minimise files"` | Sends [an ordinary window](#an-ordinary-window) down to the taskbar. |
+| `"maximise files"` | Lets it fill the screen, or gives it back the size from before. |
+| `"snap left files"`, `"snap right files"` | Gives it that half of the screen, or the place and size from before when it is there already. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
-| `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
+| `"switch item"` | Brings the window of this list entry to the front, or minimises it. Starts a pinned program that has none. |
 | `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
-| `"pin item"` | Pins the program of this list entry, or lets it go. Only in `on.click` and `on.right_click`. |
+| `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
+| `"copy_path item"` | Puts the path of the file or folder on the clipboard as text, in quotes, as "Copy as path" in Explorer does. Only in `on.click`, `on.right_click` and `on.key`, as the next four. |
+| `"properties item"` | Opens Windows' own window with its properties. |
+| `"windows_menu item"` | Opens Windows' own menu for it, at the mouse, with what other programs have added, such as 7-Zip, Git, "Open with" and "Send to". Delete, cut, copy, rename and shortcuts are left out, because the actions here do that with "Undo" and without deleting for good. |
+| `"choose all"`, `"choose none"`, `"choose others"` | Chooses files in a list with [choose](#several-files-at-once) in this panel. |
+| `"type find"` | The keyboard goes to the text field `[part.find]`. `"type none"` ends typing, so the keys are for the files again. |
+| `"add task my.line"`, `"add note my.line"` | Keeps what is in this text of your own as a new [task or note](#events-tasks-and-notes-from--items). With `on my.day` after it, it is for the day in that text. Only in `on.click`, `on.right_click` and `on.enter`, and not after a `wait`. The next three are for the two clicks only. |
+| `"finish item"` | Ticks off the task of this list entry, or takes the tick away again. |
+| `"remove item"` | Removes the task or note of this list entry. |
+| `"undo remove"` | Puts back the one that was removed last. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
-| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one and the five below [change files](#changing-files). |
+| `"link item"` | Makes a shortcut to the file or folder, beside it. |
+| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the eight below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
 | `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
+| `"restore item"` | Puts this list entry of the [Recycle Bin](#the-recycle-bin) back to where it was. |
 | `"paste desk"` | Brings the files on the clipboard into the folder that the [source](#files-from--folder) `desk` shows here. |
 | `"new_folder desk"` | Makes a new folder there. |
+| `"new_file desk txt"`, `"new_file desk item"` | Makes a new file there with this ending, or of the kind of this entry of a list of [new files](#new-files). |
+| `"compress item"` | Puts the file or folder, or all that are chosen, into a new ZIP file beside it, which then asks for its name (`on.made`). |
+| `"extract item"` | Takes everything out of a ZIP file into a new folder beside it. Nothing is written over. |
 | `"undo change"` | Takes the last change of files by this skin back. |
 | `"enter item"` | Shows what is in the folder of this list entry. Opens it when it is no folder. Only in `on.click`. |
+| `"unfold item"`, `"fold item"`, `"toggle item"` | Shows what is in the folder of this entry of a [tree](#a-tree-of-folders) below it, or not any more. `toggle` does either. Only by a click or a key. |
 | `"up desk"` | Goes back out of a folder of the [source](#files-from--folder) `desk`. |
 | `"back desk"`, `"forward desk"` | To the folder that this panel showed before, and forward again. See [the whole computer](#the-whole-computer). |
-| `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
-| `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
+| `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. In a list of your own it goes to the `path` of the entry. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
+| `"go files Downloads"` | To one of Windows' own folders, to "Computer" or to the ["Recycle Bin"](#the-recycle-bin). Only for a source with `folder = "Computer"`. |
+| `"go files around"` | To the folder that this file was [found in](#finding-files-in-the-folders-inside). |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
-| `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history. Only in `on.click` and `on.right_click`. |
+| `"explorer files"` | Opens the folder that is shown in Windows' own Explorer. Only for a source with `folder = "Computer"`, and only by a click or a key. |
+| `"take folders"` | Lets folders open [in this skin](#in-place-of-explorer) in place of Windows Explorer, after a question by Reshell, or gives them back. Only in `on.click`. |
+| `"tab files new item"` | The folder of this list entry in a new tab. There is more, see [tabs](#tabs-and-more-windows). Only by a click or a key, as the next one. |
+| `"another window"` | The panel `window` once more, in a [window of its own](#tabs-and-more-windows). |
+| `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history, or puts this question away without an answer. Only in `on.click` and `on.right_click`. |
 | `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. With a source of [what you have copied](#what-you-have-copied-from--clipboard) it empties the history. Only in `on.click` and `on.right_click`. |
+| `"answer 1"` | Presses the first button of the [question](#questions-from--questions) of this list entry. Up to `"answer 5"`. Only in `on.click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
@@ -628,7 +768,44 @@ An action is one of these. A list of them is done one after the other.
 | `"volume 50"`, `"volume +5"`, `"flip muted"` and others | Changes something on the computer, see below. |
 
 The first time a skin wants to start a program or change something on the computer, Reshell asks you once for
-everything in `permissions`. Another list means another question. To change your answer, open Reshell's control panel: click its icon beside the clock.
+everything in `permissions`. Another list means another question. In `programs` stands the name of a program, such as `notepad`, or the full path of its
+file. A web address, an address such as `ms-settings:`, or a program on another computer is refused. To change your answer, open Reshell's control panel: click its icon beside the clock.
+
+### Keys of your own
+
+```toml
+[permissions]
+folders = ["Desktop"]
+change = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[panel.files]
+window = true
+content = ["list"]
+on.key."ctrl+v" = "paste desk"
+on.key."ctrl+a" = "choose all"
+
+[part.list]
+type = "list"
+of = "data.desk"
+each = "file"
+choose = "click"
+
+[part.file]
+text = "{item.name}"
+on.click = "open item"
+on.key."delete" = "recycle item"
+```
+
+- They work only while the panel has the keyboard. For keys that open a panel from anywhere, see `shortcut`.
+- What a part says goes for what the keyboard is at in it, or else for the entry that was [chosen](#several-files-at-once) last. What the panel says always goes.
+- Write `ctrl`, `alt` and `shift` with a `+`, then a letter, a digit, `f1` to `f12`, `enter`, `tab`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `left`, `right`, `up` or `down`.
+- A letter, a digit and what moves through a panel need `ctrl` or `alt`. Not both, because on many keyboards that types a sign. Alt and F4 always closes.
+- While somebody types in a field, Ctrl and A, C, V, X or Z, Delete, Backspace and the arrows belong to the field.
+- A key that is held down does it once. Everything that needs a click works here as well.
 
 ## The computer itself
 
@@ -660,11 +837,13 @@ when."not wifi" = { opacity = 0.5 }
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 | `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
 | `"notifications"` | `"dismiss item"` and `"dismiss news"`, for your [notifications](#notifications-from--notifications) |
+| `"answers"` | `"answer 1"` to `"answer 5"`, and `"dismiss item"`, for [questions](#questions-from--questions) |
 
 - Showing a value needs no permission.
 - Before each `power` action Reshell asks the person, in its own window and words. No skin can leave that out.
 - `brightness` shows the one of the main screen, or of the first other screen that answers when the main one does not. It
-  sets every screen that answers to the same level. Screens do that over their cable. Some do not, and the built-in
+  sets every screen that answers to the same level, until one is picked in a list of the [screens](#the-screens): then it
+  is the one of that screen alone, in all skins. Screens do that over their cable. Some do not, and the built-in
   screen of a laptop does not yet.
 - What the computer does not have, or does not say, shows as a dash. `wifi >= 0` is true when there is Wi-Fi, on or off.
 - Turning the volume up ends muting. Switching things on and off and opening pages works 5 times in 10 seconds at most.
@@ -677,7 +856,8 @@ when."not wifi" = { opacity = 0.5 }
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
 | `{volume}`, `{muted}` | Volume in per cent, and whether the sound is off |
 | `{sound.output}` | The name of the output for sound that is in use, such as "Speakers (USB Audio)" |
-| `{brightness}` | Brightness in per cent, of the main screen if it answers |
+| `{brightness}` | Brightness in per cent, of the main screen if it answers, or of the one that was picked |
+| `{brightness.screen}` | The name of the screen that was picked for it. Empty while it is for all of them, so `not brightness.screen` is true |
 | `{battery}`, `{battery.charging}` | The battery in per cent, and whether it is charging. A dash without one, so `battery >= 0` is true when there is one |
 | `{power.plugged}`, `{power.mode}` | Whether the computer is plugged in, and the power mode: "battery saver", "best power efficiency", "balanced", "better performance", "best performance", "game mode" or "mixed reality" |
 | `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none". Without the internet behind it, only "wifi" and "mobile" count as a connection |
@@ -745,7 +925,10 @@ text = "Graphics {data.gpu.value:0}%"
 | "folder" | The names in a folder, never what is in the files | When it changes |
 | "search" | The names of files in some folders and in all folders inside them | When other letters are typed |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
+| "questions" | What waits for your answer: new notifications with buttons, and programs that ask | When it changes. Notifications as above |
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
+| "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
+| "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
@@ -830,34 +1013,130 @@ text = "{item.name}"
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it. Write the same in `folders` under `permissions`. | required |
+| `folder` | "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Recent" for [what was opened lately](#places-of-your-own), or a full path on this computer in single quotes, such as `'D:\Photos'`. "Computer" has [all disks](#the-whole-computer) in it, and "Recycle Bin" [what was deleted](#the-recycle-bin). Write the same in `folders` under `permissions`. | required |
 | `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
+| `hidden` | true shows what Windows hides as well. Or a value of your own, such as "my.hidden", that says so. | false |
+| `find` | A text of your own, such as "my.find". Only files whose names fit it are shown. | all |
+| `deep` | true looks for that text in all folders inside as well. Or a value of your own, such as "my.deep". Needs `find`. See [finding files](#finding-files-in-the-folders-inside). | false |
+| `filter` | Only some kinds of files, such as `["pictures", "today"]`. Or a text of your own, such as "my.filter", that has them with spaces between. See [filters](#filters). | all |
+| `group` | Files that belong together stand together: by "name", "kind", "changed" or "size", or a text of your own. With a `-` before it the last group comes first. See [groups](#groups-of-files). | none |
 
 | An entry has | |
 |---|---|
 | `item.name` | Its name. A shortcut has no ending, as in Explorer |
+| `item.short` | The same without its ending, as Windows shows it to those who want none |
+| `item.hidden` | Whether Windows hides it. Good for `when."item.hidden" = { opacity = 0.5 }` |
+| `item.online` | Whether what is in it is not on this computer |
 | `item.kind` | "folder", "file" or "link". A link is a shortcut, or a folder that really is somewhere else |
 | `item.ending` | Such as "png", in small letters |
 | `item.size` | Bytes. Show it as `{item.size:size}`. A folder has none |
 | `item.changed` | When, for codes such as `{item.changed:dd/MM HH:mm}` |
+| `item.folder` | Where a file that was found in a folder inside lies, such as "2026\Rome". Empty for one that is right here |
+| `item.from` | The folder that something in the [Recycle Bin](#the-recycle-bin) was in. Only in "Computer" and "Recycle Bin" |
+| `item.group`, `item.group_count` | The name of its group, and how many are in that |
 | `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
 - **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
-- A skin sees names and never paths, but for ["Computer"](#the-whole-computer). Files that are hidden are left out.
+- A skin sees names and never paths, but for ["Computer"](#the-whole-computer). Files that are hidden are left out, unless `hidden` says otherwise. The files of Windows itself, which are "hidden" and "system", never show.
 - `{data.desk.here}` is the name of the folder that is shown. Each panel has a place of its own, so two panels can show two folders. A panel
   that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
 - `{data.desk.depth}` is how many folders below that one it is, so 0 for the first. It is good for a button that goes back:
   `opacity = 0` and `when."data.desk.depth > 0" = { opacity = 1 }`.
 - `{data.desk.count}` is how many entries there are.
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
-- At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
-- **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.
+- At most 20,000 entries are kept, the first ones by `sort`. Of a long list only what is near the part that can be seen is made, so `most = 20000` is fine. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
+- **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. For a picture of what is in a file see [`thumbnail`](#icon-icon).
 - When a folder inside goes away, the panel shows the one around it. When the first one does, the names from before stay and the source has `failed`.
 - Nothing is read again until something changes, and a folder that changes all the time is read once a second at most.
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`. The `desktop` skin shows both.
 - A skin cannot hide Windows' own icons on the desktop. The person does that in the settings of the control panel.
+
+#### Finding files in the folders inside
+
+With `find` and `deep` the list shows what fits in this folder and in all folders inside it, and `find` in the list itself shows at once what is there already.
+Give both the same text:
+
+```toml
+[permissions]
+folders = ["Documents"]
+
+[my]
+find = ""
+
+[data.docs]
+from = "folder"
+folder = "Documents"
+find = "my.find"
+deep = true
+group = "changed"
+
+[panel.docs]
+content = ["seek", "all", "said"]
+width = 400
+height = 300
+
+[part.seek]
+type = "field"
+value = "my.find"
+
+[part.all]
+type = "list"
+of = "data.docs"
+each = "doc"
+heads = "when"
+find = "my.find"
+choose = "click"
+direction = "column"
+width = "fill"
+height = 200
+scroll = true
+
+[part.doc]
+text = "{item.name}  {item.folder}"
+height = 24
+on.click = "enter item"
+on.right_click = "go docs around"
+
+[part.when]
+text = "{item.group}"
+height = 28
+
+[part.said]
+text = "{data.docs.count} found, {data.docs.chosen} chosen, {data.docs.chosen_size:size}"
+when."data.docs.busy" = { text = "Still looking" }
+```
+
+- It begins with two letters. Until then, and when the text is empty, the folder is shown as ever.
+- `{data.docs.busy}` holds while it looks, and what it has found so far is shown meanwhile. `{data.docs.deep}` holds while the list is what was found below.
+- It finds up to 5,000 files and looks for a minute at most. `{data.docs.whole}` holds when it has seen everything.
+- `"go docs around"` goes to the folder that the file lies in, as "Open file location" does. Only in a list of this source, and in a panel about a file of it.
+- Everything else works on a file further down as on any other: opening, renaming, copying, the Recycle Bin and Undo.
+- It does not go into folders that really are somewhere else, nor into those that Windows hides, unless `hidden` says so.
+
+#### Filters
+
+| Words | |
+|---|---|
+| `folders`, `documents`, `pictures`, `films`, `music`, `archives`, `programs`, `shortcuts`, `others` | What it is |
+| `today`, `yesterday`, `week`, `month`, `year`, `older` | When it was changed. "week" is this week without the two days, and so on |
+| `empty`, `tiny`, `small`, `medium`, `large`, `huge`, `gigantic` | How large: nothing, up to 16 KB, 1 MB, 128 MB, 1 GB, 4 GB, and more |
+
+Words of one row mean either of them, and words of different rows have to be true together. So "pictures films today" shows the pictures and films of today.
+
+#### Groups of files
+
+With `group` the files that belong together stand together, and each has `item.group`, such as "Last week" or "Pictures". `heads` in the list names a part that stands above each group.
+`item` in it is the first file of the group.
+
+- The list needs `scroll = true`, and the part under `each` a `height` in numbers.
+- While the list shows the best fits for a text first, there are no groups. They come back as soon as the source has looked for the text itself.
+
+#### What is chosen
+
+`{data.docs.chosen}` is how many files are chosen in this panel, and `{data.docs.chosen_size:size}` their size together. That is a dash while a folder is among them, because Windows does not say how large a folder is.
+`of = "data.docs.chosen"` is a list of them. With `most = 1` it is a pane beside the files that says more about one, and it can have a [preview](#what-is-in-a-file-preview) in it.
 
 #### The whole computer
 
@@ -920,8 +1199,183 @@ on.click = "enter item"
   meter wants it.
 - What is typed can be a path, `%TEMP%` and the like, or the name of one of Windows' own folders. For a file it is the folder where the file is. When
   there is no such folder, Reshell says so.
-- Folders on other computers in the network are not part of it. Neither is a drive with nothing in it. A disk that comes or goes shows after 5 seconds at most.
+- A drive with nothing in it is left out. A disk that comes or goes shows after 5 seconds at most.
+- `data.files.going` holds while Reshell looks for a folder that was named or typed. Another computer can take long to answer.
+- For other computers and the Recycle Bin the skin needs [more than this permission](#other-computers).
 - No [search](#files-by-a-part-of-their-name-from--search) looks through all of "Computer".
+
+#### Other computers
+
+```toml
+[permissions]
+folders = ["Computer", "Network"]
+change = ["Computer", "Network"]
+```
+
+- With `"Network"` beside `"Computer"`, what is typed can be a path such as `\\nas\Photos`, and `\\nas` alone has all folders that this computer shares.
+- **Reshell asks you once for each computer**, before anything is asked there. Windows signs in there with your account, and that computer sees which folders are
+  opened. So no skin can go to a computer that you have not named and allowed. You can take that back in the control panel.
+- Disks that are such a folder, with a letter that you have given them in Explorer, stand among the others. They have no `item.size` and no `item.free`.
+- Changing files there is a question of its own, `change = ["Network"]`. Most of these folders have no Recycle Bin. Then Reshell deletes nothing and says so.
+- A computer that is slow or switched off holds up nothing else: the window goes on, and `data.files.going` or `data.files.waiting` holds meanwhile.
+- Files there have the icon of their kind and no thumbnail. A list is read again every 10 seconds, because other computers do not always say when something changes.
+- Reshell does not ask for a name and a password. When a computer wants one, open it in Explorer once: `"explorer files"` is the way there.
+- Reshell does not look for the computers around you. Explorer has them under "Network".
+
+#### The Recycle Bin
+
+```toml
+[permissions]
+folders = ["Recycle Bin"]
+change = ["Recycle Bin"]
+
+[data.bin]
+from = "folder"
+folder = "Recycle Bin"
+sort = "changed"
+
+[panel.bin]
+content = ["all"]
+
+[part.all]
+type = "list"
+of = "data.bin"
+each = "one"
+
+[part.one]
+text = "{item.name}, was in {item.from}"
+on.right_click = "restore item"
+```
+
+- It has what you have deleted on all disks of this computer. `item.changed` is when it was deleted, and `item.from` the folder that it was in.
+- With `folder = "Computer"` and both names in `folders`, `"go files Recycle Bin"` shows the same in a file window. Putting back then needs `change = ["Computer"]`.
+- `"restore item"` puts it back, with all that are chosen. A folder that is gone is made again, and when the name is taken it gets another one. "Undo" takes it back.
+- Nothing in it can be opened, copied or changed before it is back. A preview shows what is in a file.
+- Reshell does not empty it and deletes nothing in it. `"explorer files"` opens it in Windows' own Explorer, which can.
+
+#### A tree of folders
+
+`of = "data.places.tree"` is a list of the folders of a source with those that are inside them, as at the left side of Windows' own Explorer:
+
+```toml
+[permissions]
+folders = ["Computer"]
+
+[data.files]
+from = "folder"
+folder = "Computer"
+
+[data.places]
+from = "folder"
+folder = "Computer"
+filter = ["folders"]
+
+[panel.window]
+content = ["tree"]
+
+[part.tree]
+type = "list"
+of = "data.places.tree"
+each = "branch"
+indent = 14
+
+[part.branch]
+type = "row"
+content = ["turn", "name"]
+on.click = "go files item"
+when."item.path == data.files.path".background = "#ffffff22"
+
+[part.turn]
+text = ">"
+on.click = "toggle item"
+when."item.open".text = "v"
+when."item.empty".opacity = 0
+
+[part.name]
+text = "{item.name}"
+```
+
+- Give the tree a source of its own, as here. It begins at the folder of that source wherever the files are, and `filter = ["folders"]` leaves the files out.
+- An entry has all that a file in a list has, and `item.level`, from 0 for the first ones, `item.open` while it is unfolded, and `item.empty` when it is unfolded and
+  nothing is in it. In a tree of "Computer" it also has `item.path`, the full path.
+- `indent` is how much further to the right each level stands. Without it that is 14.
+- In a panel with `keys = true` the right arrow unfolds the folder that the keyboard is at, or goes into it. The left arrow folds it, or goes to the folder around it.
+- All that can be done with a file in a list works here: a menu, `drag`, `drop` onto a folder. Only `choose` does not.
+- What is not unfolded is not read. News in a folder further in shows after 2 seconds, because Reshell does not hold these folders open.
+
+#### Places of your own
+
+- **Pinned folders** are a list of your own with a `path` in each entry, such as `pins = []` under `[my]`. `"go files item"`, `"tab files new item"` and `"another window files item"` go to that path. Reshell looks at it as if
+  you had typed it, so it is not a way around a permission.
+- In a panel with `of = "item"` about a file of "Computer", `item.path` is its full path. A function of the script can keep it: `table.insert(all, { id = event.item.path, name = event.item.name, path = event.item.path })`.
+  With `remember = ["pins"]` it is there after a restart.
+- **What was opened lately** is in the folder "Recent", where Windows keeps a shortcut to each file and folder: `folder = "Recent"`, `sort = "changed"`, `filter = ["shortcuts"]`. It is asked for by its own name, because it says what you did in all programs.
+  `"open item"` opens the file, and `item.short` is its name.
+- The skin [explorer](../skins/explorer/skin.toml) has both.
+
+#### Tabs and more windows
+
+```toml
+[data.files]
+from = "folder"
+folder = "Computer"
+
+[permissions]
+folders = ["Computer"]
+
+[panel.window]
+window = true
+content = ["tabs", "plus", "list"]
+on.key."ctrl+t" = "tab files new"
+on.key."ctrl+w" = "tab files close"
+on.key."ctrl+n" = "another window files here"
+
+[part.tabs]
+type = "list"
+of = "data.files.tabs"
+each = "tab"
+direction = "row"
+
+[part.tab]
+text = "{item.name}"
+on.click = "tab files show item"
+on.middle_click = "tab files close item"
+when."item.shown".background = "#ffffff22"
+
+[part.plus]
+text = "+"
+on.click = "tab files new"
+
+[part.list]
+type = "list"
+of = "data.files"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+on.click = "enter item"
+on.middle_click = "tab files behind item"
+```
+
+- `data.files.tabs` is the list of the tabs in this panel. An entry has `item.name`, and `item.shown` for the one that is shown. Any folder source has it.
+- With `drag = true` the person can put the tabs in another order. With `drop = true` files go into the folder of the tab that they are dropped on, which needs `change` like any other list.
+- A tab keeps how far its files were scrolled and which of them were chosen.
+- Each tab has its own folder and its own way back and forward. Values in `my` belong to the panel. At most 50 tabs.
+
+| Action | What it does |
+|---|---|
+| `"tab files new"` | A new tab with the first folder of the source. |
+| `"tab files new item"` | With the folder of this list entry. In place of `item` also `here`, `Downloads` or `my.path`, as after `go files`. |
+| `"tab files behind item"` | The same, but the tab from before stays in front. |
+| `"tab files show item"` | Shows the tab of this list entry. Also `"tab files next"`, `"tab files previous"`, `"tab files last"` and `"tab files 3"`. |
+| `"tab files close"` | Closes the tab that is shown. The last one closes the panel. `"tab files close item"` is for the tab of this list entry, or of a [menu](#a-menu-for-a-file) about it. |
+| `"tab files close others"` | All but this one. |
+| `"tab files again"` | Brings the one back that was closed last. |
+| `"another window"` | One more window of the panel `window`, which needs `window = true`. |
+| `"another window files item"` | The same, where the source `files` begins with this folder. Also `here`, `Downloads` and `my.path`. |
+
+- Each window has values, tabs and a size of its own, and up to 15 can be added. When it closes it is forgotten. A list in `remember`, such as pins, is the same in all of them.
+- The shortcut and "Put it back" are about the first window.
 
 #### A menu for a file
 
@@ -969,11 +1423,12 @@ on.click = ["close menu", "reveal item"]
 With `choose = true` in the list, a click with Ctrl chooses a file or takes it out again, and a click with Shift chooses all from the last one to this one.
 Neither opens anything. Show what is chosen with `when.chosen` in the part that the list repeats.
 
-- `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` opens only the one that was clicked.
+- `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` and `"enter item"` open all of them, up to 15 files. With more than that only the one that was clicked opens.
 - A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
 - `choose = "click"` is the way of Explorer: a click alone chooses that file and lets go of the others, and only a double click does what the skin says under `on.click`.
   That goes for everything inside the entry, so a button in there waits for the double click, too. Enter and screen readers open at once.
-- At most 500 files at a time.
+  The arrows, Home, End, Page Up and Page Down go through the files as in Explorer, with Shift they choose all on the way, and letters go to a name that begins with them.
+- At most 2,000 files at a time.
 
 #### Changing files
 
@@ -1030,10 +1485,63 @@ on.click = ["close naming", "recycle item"]
 - A field with `value = "item.name"` works in a panel with `of = "item"`. It changes only what stands in the field, until `"rename item"` uses it. The ending of a shortcut is not shown and stays. Another ending is asked about first.
 - A panel that is opened from a menu is about the same file as the menu. So "Rename" in a menu can open a panel for the name.
 - `"recycle item"` and `"cut item"` on a chosen file are about all that are chosen. `"rename item"` is about one.
-- `"paste desk"` and `"new_folder desk"` go into the folder that the panel shows, and in the menu of a file into the folder of that file.
-- `"undo change"` takes the last change back, then the one before, up to 20 while the skin is on. Copies and new folders go into the Recycle Bin. Nothing can be taken back while another change is still going on.
+- `"paste desk"`, `"new_folder desk"` and `"new_file desk txt"` go into the folder that the panel shows, and in the menu of a file into the folder of that file. In a menu that shows no files, it is the folder of the window which it was opened from.
+- `"undo change"` takes the last change back, then the one before, up to 20 while the skin is on. Copies, new files and new folders go into the Recycle Bin. Nothing can be taken back while another change is still going on.
 - Windows does the work, so its own window shows the progress, and its messages say when a file is in use or you do not have the right. When something has to be downloaded first, Reshell asks you.
 - The [files](../skins/files/skin.toml) skin has all of it.
+
+#### New files
+
+```toml
+[permissions]
+folders = ["Desktop"]
+change = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[data.kinds]
+from = "new_files"
+
+[panel.files]
+content = ["all", "new"]
+
+[part.all]
+type = "list"
+of = "data.desk"
+each = "file"
+
+[part.file]
+text = "{item.name}"
+
+[part.new]
+text = "New"
+on.click = "open menu"
+
+[panel.menu]
+open = false
+place = "mouse"
+keys = true
+content = ["folder", "kinds"]
+
+[part.folder]
+text = "Folder"
+on.click = ["close menu", "new_folder desk"]
+
+[part.kinds]
+type = "list"
+of = "data.kinds"
+each = "kind"
+
+[part.kind]
+text = "{item.name}"
+on.click = ["close menu", "new_file desk item"]
+```
+
+- An entry has `item.name`, such as "Text Document", and `item.ending`, such as "txt". They are the ones in the menu "New" of Explorer, but for those that a program makes itself.
+- What a new file has in it comes from Windows and the program it belongs to, never from a skin. Its name is the name of its kind, and a part of the list can ask for another one with `on.made`.
+- The list needs no permission. Making a file needs the one to change files.
 
 #### Dragging files
 
@@ -1215,6 +1723,63 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
 - For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
   until you switch them off in Windows.
 
+### Questions: `from = "questions"`
+
+What waits for an answer, the newest first: new notifications with buttons, and programs that [ask Reshell](ASK.md). A click on a button answers:
+
+```toml
+[permissions]
+notifications = true
+control = ["answers"]
+
+[data.asks]
+from = "questions"
+
+[panel.asks]
+content = "list"
+
+[part.list]
+type = "list"
+of = "data.asks"
+each = "one"
+direction = "column"
+
+[part.one]
+type = "column"
+content = ["what", "yes", "no"]
+when."item.buttons == 1" = { content = ["what", "yes"] }
+
+[part.what]
+text = "{item.app}: {item.title}. {item.text}"
+
+[part.yes]
+text = "{item.button_1}"
+on.click = "answer 1"
+
+[part.no]
+text = "{item.button_2}"
+on.click = "answer 2"
+```
+
+| Value | Meaning |
+|---|---|
+| `data.asks.count` | How many wait |
+
+| An entry has | |
+|---|---|
+| `item.app` | Who asks. A dash when nobody knows |
+| `item.title` | The question |
+| `item.text` | The rest, up to 1,000 characters |
+| `item.time` | When it came |
+| `item.buttons` | How many buttons it has, 1 to 5 |
+| `item.button_1` to `item.button_5` | The words on them. A dash when there is no such button |
+
+- **Show all of the text.** Nobody should allow what they cannot read. A long one can [scroll](#holders-row-column-grid-stack).
+- Show every button that there is, as the [island](../skins/island/skin.toml) does with `item.buttons`.
+- `"open item"` opens the program that asks. `"dismiss item"` puts the question away: a program that asked directly hears that nobody has answered, and a notification is dismissed.
+- A press in the first 0.6 seconds of a question does not count, so that nobody answers what has only just come under the mouse.
+- Reshell asks you once for the skin, as for notifications.
+
 ### What you have copied: `from = "clipboard"`
 
 This shows the texts in Windows' own clipboard history, the one of the Windows key and V. The newest comes first. A click puts one on the
@@ -1259,6 +1824,91 @@ on.click = "dismiss copied"
 - Windows keeps the last 25, and those that you pin. After a restart only the pinned ones are left.
 - The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
   with `"settings clipboard"`.
+
+### Events, tasks and notes: `from = "items"`
+
+One list for everything that has a day or has to be done. Reshell keeps tasks and notes itself. The person can [connect more](CONNECTIONS.md) in Reshell's
+control panel, under "Connections": a calendar of Google, Outlook or iCloud, or any file that a program writes. A skin sees them all in the
+same way, and all skins show the same ones: a task that was written in one stands in the others too.
+
+This shows what is on today, with a field for a new task:
+
+```toml
+[permissions]
+items = ["event", "task"]
+keep = ["task"]
+
+[my]
+line = ""
+
+[data.agenda]
+from = "items"
+
+[panel.agenda]
+content = ["list", "new"]
+
+[part.list]
+type = "list"
+of = "data.agenda"
+each = "entry"
+direction = "column"
+
+[part.entry]
+text = "{item.time} {item.title}"
+on.click = "finish item"
+on.right_click = "remove item"
+when."item.done" = { opacity = 0.5 }
+
+[part.new]
+type = "field"
+value = "my.line"
+placeholder = "Add a task"
+on.enter = ["add task my.line", "empty my.line"]
+```
+
+In `permissions`:
+
+| Setting | Meaning |
+|---|---|
+| `items` | The kinds that the skin sees: "event", "task" and "note". |
+| `keep` | The kinds that it may add, tick off and remove: "task" and "note". They have to be in `items` too. Reshell only reads events. |
+
+In the source:
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `kinds` | Only these. They have to be in `items`. | all in `items` |
+| `day` | The text of your own that has the day, such as "my.day" with `2027-01-03` in it. When it has another day, the list is another one. | today |
+| `back`, `ahead` | So many days before and after that day as well, up to 366. | 0 |
+| `undated` | Also what is on no day. | true, and false with a `day` |
+
+| Value | Meaning |
+|---|---|
+| `count` | How many there are |
+| `more` | How many of them are not in the list, because it ends at 500 |
+| `today` | The day it is, written as the entries have it |
+| `removed` | There is one that `"undo remove"` can put back |
+| `version` | Another number whenever something in the list is different, for `on.change` |
+
+| In the list | Meaning |
+|---|---|
+| `item.kind` | "event", "task" or "note" |
+| `item.title`, `item.text`, `item.place` | What it is called, what else it says, and where |
+| `item.day`, `item.last` | Its first and its last day, such as `2027-01-03`. `{item.day:ddd d MMM}` writes them in another way |
+| `item.time`, `item.until` | When it begins and ends, such as `14:30`. Empty: all day |
+| `item.done` | A task that is ticked off |
+| `item.late` | A task from before today that is not done. It stands in the list of today until it is |
+| `item.source` | "Reshell", or the name that the person gave the connection |
+| `item.own` | Reshell keeps it, so it can be changed here |
+
+- **They come in the order of time**: first by day, and on a day those without a time before the others. What is on no day comes last.
+- What happens again and again stands on each of its days, and what lasts several days is there once, with `last`.
+- **What is connected is only read.** `"finish item"` and `"remove item"` do nothing with it, so show the difference with `when."item.own"`.
+- Only the person changes something, with a click or Enter. A script and a timer cannot.
+- `failed` says that a connection did not answer. What it said last stays, and everything else is there as usual. The control panel says which one it is.
+- A skin never learns an address or where a file is. Links in events are left out, because anybody can send an invitation.
+- A text that is no day, such as an empty one, gives an empty list.
+- **`--render` shows made-up ones.** In a picture it is 18/06/2026.
 
 ### Web: `from = "web"`
 

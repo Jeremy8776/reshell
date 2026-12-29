@@ -1,7 +1,7 @@
-//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications and power, and which pages of
+//! What a skin can change on the computer itself: volume, brightness, Wi-Fi, Bluetooth, what is playing, notifications, questions and power, and which pages of
 //! Windows Settings it can open. All of it needs the permission of the person, so a skin has to list what it
 //! wants to control. Looking at these values needs none.
-use crate::feed::{COMPUTER, FOLDERS};
+use crate::feed::{COMPUTER, FOLDERS, ItemKind, NETWORK, RECENT, RECYCLE_BIN};
 use crate::skin::Switch;
 use crate::value::Name;
 use reshell_address::Host;
@@ -18,11 +18,13 @@ pub enum Control {
     Media,
     /// Dismissing them.
     Notifications,
+    /// Pressing the buttons of what waits for an answer.
+    Answers,
 }
 
 impl Control {
     /// As written after `control =`.
-    pub const ALL: [(&str, Control); 8] = [
+    pub const ALL: [(&str, Control); 9] = [
         ("volume", Control::Volume),
         ("brightness", Control::Brightness),
         ("wifi", Control::Wifi),
@@ -31,6 +33,7 @@ impl Control {
         ("power", Control::Power),
         ("media", Control::Media),
         ("notifications", Control::Notifications),
+        ("answers", Control::Answers),
     ];
     pub fn name(self) -> &'static str {
         Control::ALL.iter().find(|c| c.1 == self).map_or("", |c| c.0)
@@ -46,6 +49,9 @@ impl Control {
             Control::Power => "lock, sleep, sign out, restart and shut down, each time after a question",
             Control::Media => "play, pause and skip what is playing",
             Control::Notifications => "dismiss your notifications",
+            Control::Answers => {
+                "pass your clicks on to the buttons of notifications and of programs that ask you something, such as \"Allow\""
+            }
         }
     }
 }
@@ -64,16 +70,23 @@ pub struct Asks {
     pub folders: Vec<String>,
     /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it.
     pub web: Vec<String>,
-    /// The notifications of Windows, with all they say.
+    /// The notifications of Windows, with all they say, and what programs ask Reshell.
     pub notifications: bool,
     /// The windows of all programs, which it moves and gives another size.
     pub windows: bool,
+    /// Which of events, tasks and notes it shows, wherever they come from.
+    pub items: Vec<ItemKind>,
+    /// Which of those that Reshell keeps it adds, ticks off and removes.
+    pub keep: Vec<ItemKind>,
 }
 
 /// How a folder is called when the person is asked about it.
 pub fn whose(folder: &str) -> String {
     match folder {
         COMPUTER => "all folders on this computer".into(),
+        RECYCLE_BIN => "the Recycle Bin".into(),
+        NETWORK => "the folders of other computers".into(),
+        RECENT => "the files and folders that you opened lately".into(),
         f if FOLDERS.contains(&f) => format!("your folder {folder}"),
         // Nobody is asked about this one before it has been chosen.
         f if crate::ask::placeholder(f).is_some() => "the folder that you choose for it".into(),
@@ -115,13 +128,21 @@ impl Asks {
                         in a file, and open those you click"
                     .to_string();
             }
+            if f == NETWORK {
+                return "show the disks that are folders of other computers, and after one more question for each, any other \
+                        computer in your network"
+                    .to_string();
+            }
+            if f == RECYCLE_BIN {
+                return "see the names of what is in the Recycle Bin, and where it was".to_string();
+            }
             let whose = whose(f);
             format!(
                 "see the names of the files in {whose} and in all folders inside it, and open those you click"
             )
         });
         let notices = self.notifications.then(|| {
-            "see your notifications with all they say, such as private messages and login codes, \
+            "see your notifications and what programs ask you, with all they say, such as private messages and login codes, \
              and open the program of one you click"
                 .to_string()
         });
@@ -130,6 +151,7 @@ impl Asks {
         notices
             .into_iter()
             .chain(windows)
+            .chain(crate::items::lines(self))
             .chain(controls)
             .chain(folders)
             .chain(self.web.iter().map(|h| online(h)))
@@ -295,7 +317,10 @@ pub struct Controls {
     pub muted: Option<bool>,
     /// The output for sound that is in use.
     pub output: Option<String>,
+    /// Of the screen that was picked, or else of the main one.
     pub brightness: Option<u8>,
+    /// The name of the screen that the person has picked for the brightness. `None`: all of them together.
+    pub lit: Option<String>,
     pub network: Option<Network>,
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,

@@ -17,6 +17,9 @@ use windows::core::HSTRING;
 pub const MOST: usize = 1 << 20;
 /// For all steps together.
 const LONGEST: Duration = Duration::from_secs(10);
+const LONGEST_LARGE: Duration = Duration::from_secs(40);
+/// Not named, because whoever sends us there has chosen the name.
+const ELSEWHERE: &str = "It sends us on to another host, which is not under web in the permissions";
 const MOST_STEPS: usize = 5;
 /// No server can keep us away for longer.
 const LONGEST_WAIT: Duration = Duration::from_secs(24 * 3600);
@@ -41,6 +44,34 @@ pub fn fetch(url: &Url, headers: &[(String, String)], allowed: &[Host]) -> Resul
     fetch_by(url, headers, allowed, LONGEST, None)
 }
 
+/// The same for something that can be large, from this one host and no other.
+pub fn fetch_large(url: &Url, most: usize) -> Result<Vec<u8>, Trouble> {
+    let until = Instant::now() + LONGEST_LARGE;
+    steps(url, &[], std::slice::from_ref(&url.host), most, until, None).map_err(elsewhere)
+}
+
+/// The same with a key to an account, which goes to this one host and no other.
+pub fn fetch_signed(url: &Url, key: &str, most: usize, until: Instant) -> Result<Vec<u8>, Trouble> {
+    let headers = [("Authorization".to_string(), format!("Bearer {key}"))];
+    let until = until.min(Instant::now() + LONGEST_LARGE);
+    steps(url, &headers, std::slice::from_ref(&url.host), most, until, None).map_err(elsewhere)
+}
+
+fn elsewhere(t: Trouble) -> Trouble {
+    if t.why == ELSEWHERE { "It sends us on to another host".to_string().into() } else { t }
+}
+
+/// Send a form to exactly this address, and get the number and the text of the answer, also when it says no.
+pub fn send(url: &Url, form: &str) -> Result<(u32, Vec<u8>), Trouble> {
+    let headers = [("Accept".to_string(), "application/json".to_string())];
+    let r = wire::ask(url, &headers, Some(form), MOST, Instant::now() + LONGEST, None)?;
+    if r.status == 429 || r.status >= 500 {
+        let why = format!("{} has no answer ({})", url.host, r.status);
+        return Err(Trouble { why, wait: r.retry.as_deref().and_then(wait), status: Some(r.status) });
+    }
+    Ok((r.status, r.body))
+}
+
 fn fetch_by(
     url: &Url,
     headers: &[(String, String)],
@@ -48,16 +79,23 @@ fn fetch_by(
     longest: Duration,
     resolve: Option<&str>,
 ) -> Result<Vec<u8>, Trouble> {
-    let until = Instant::now() + longest;
+    steps(url, headers, allowed, MOST, Instant::now() + longest, resolve)
+}
+
+fn steps(
+    url: &Url,
+    headers: &[(String, String)],
+    allowed: &[Host],
+    most: usize,
+    until: Instant,
+    resolve: Option<&str>,
+) -> Result<Vec<u8>, Trouble> {
     let (mut url, mut headers) = (url.clone(), headers);
     for _ in 0..MOST_STEPS {
         if !allowed.contains(&url.host) {
-            // Not named, because whoever sends us there has chosen the name.
-            return Err("It sends us on to another host, which is not under web in the permissions"
-                .to_string()
-                .into());
+            return Err(ELSEWHERE.to_string().into());
         }
-        let r = wire::ask(&url, headers, MOST, until, resolve)?;
+        let r = wire::ask(&url, headers, None, most, until, resolve)?;
         match (r.status, &r.location) {
             (200..=299, _) => return Ok(r.body),
             (301 | 302 | 303 | 307 | 308, Some(to)) => {

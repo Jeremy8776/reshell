@@ -6,9 +6,10 @@
 //! - A file that really is somewhere else gets the icon of its kind, because only opening it would tell where.
 //! - Nothing is fetched from another computer. An icon that is said to be there is replaced by the one of the kind.
 use crate::events::Image;
-use crate::icons::{from_icon, installed, picture};
+use crate::icons::{ask, from_icon, installed, picture};
 use reshell_sources::path_of;
 use std::path::Path;
+use windows::Win32::Foundation::SIZE;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
@@ -64,7 +65,10 @@ pub fn read(whose: &Whose) -> Option<Image> {
 /// What Windows shows for any file with this ending. It looks at no file for that.
 fn of_kind(ending: &str, folder: bool) -> Option<Image> {
     // Large enough for most panels. The next size is 256, which Windows never lets go of.
-    const LIST: i32 = SHIL_EXTRALARGE as i32;
+    listed(ending, folder, SHIL_EXTRALARGE as i32)
+}
+
+fn listed(ending: &str, folder: bool, which: i32) -> Option<Image> {
     let name = if ending.is_empty() { "a".into() } else { format!("a.{ending}") };
     let kind = if folder { FILE_ATTRIBUTE_DIRECTORY } else { FILE_ATTRIBUTE_NORMAL };
     unsafe {
@@ -74,12 +78,30 @@ fn of_kind(ending: &str, folder: bool) -> Option<Image> {
         if SHGetFileInfoW(&HSTRING::from(name), kind, Some(&mut i), size, how) == 0 {
             return None;
         }
-        let list: IImageList = SHGetImageList(LIST).ok()?;
+        let list: IImageList = SHGetImageList(which).ok()?;
         let icon = list.GetIcon(i.iIcon, ILD_TRANSPARENT.0).ok()?;
         let out = from_icon(icon);
         let _ = DestroyIcon(icon);
         out
     }
+}
+
+/// The icon of one file or folder, as large as this. As with the small ones, nothing is fetched for it.
+pub fn large(p: &Path, ending: &str, side: i32) -> Option<Image> {
+    let folder = p.is_dir();
+    let own = Some(p).filter(|p| stays_here(p, folder, ending)).and_then(|p| unsafe {
+        let item: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(p), None).ok()?;
+        ask(&item, SIZE { cx: side, cy: side }, SIIGBF_ICONONLY)
+    });
+    own.or_else(|| large_kind(ending, folder))
+}
+
+/// The one of a kind with 256 pixels. `None`: there is only a small one. Only for a process that soon ends, see `icons.rs`.
+pub fn large_kind(ending: &str, folder: bool) -> Option<Image> {
+    let i = listed(ending, folder, SHIL_JUMBO as i32)?;
+    // A small one lies in the corner of an empty picture.
+    let used = |(n, p): (usize, &[u8; 4])| p[3] != 0 && (n as u32 % i.w).max(n as u32 / i.w) >= i.w / 4;
+    i.bgra.as_chunks::<4>().0.iter().enumerate().any(used).then_some(i)
 }
 
 /// Whether Windows finds the icon on this computer.
@@ -252,6 +274,9 @@ mod tests {
             assert!(i.bgra != folder.bgra, "{e}");
         }
         // What is gone by now still gets the one of its kind.
+        // A large one is really large, and there is none for what only has a small one.
+        let large = large_kind("", true).unwrap();
+        assert!(large.w == 256 && large.bgra.iter().any(|b| *b != 0));
         let root = std::env::temp_dir().to_str().unwrap().trim_end_matches('\\').to_string();
         let own = Whose::Own {
             root,
