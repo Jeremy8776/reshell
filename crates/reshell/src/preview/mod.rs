@@ -17,7 +17,11 @@ use show::{Show, Way};
 use smooth_compose::Bitmap;
 use smooth_shapes::Rect;
 use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
+
+/// A part that has not moved for this long has arrived.
+const STILL: Duration = Duration::from_millis(15);
 
 /// All files that are looked into in one panel.
 #[derive(Default)]
@@ -28,8 +32,8 @@ struct Sight {
     key: String,
     file: u64,
     show: Show,
-    /// Where the part was at the last look.
-    last: Option<RECT>,
+    /// Where the part is, and since when.
+    last: Option<(RECT, Instant)>,
     /// Where the window of the handler is, if it is to be seen.
     up: Option<RECT>,
 }
@@ -73,16 +77,21 @@ impl Sights {
 
     /// Let go of what is not among these any more, and put the rest in place. `off` is where the usable part of the screen
     /// begins on the desktop. True: something moves, so look again soon.
-    pub fn follow(&mut self, spots: &[Spot], off: (f32, f32)) -> bool {
+    pub fn follow(&mut self, spots: &[Spot], off: (f32, f32), now: Instant) -> bool {
         let at = |s: &Sight| spots.iter().find(|p| p.key == s.key && p.lies == Lies::File(s.file));
         self.0.retain(|s| at(s).is_some());
         let mut moves = false;
         for s in &mut self.0 {
             let Some(spot) = at(s) else { continue };
-            let now = whole(spot.room.offset(off.0, off.1));
-            let still = s.last.replace(now) == Some(now);
+            let room = whole(spot.room.offset(off.0, off.1));
+            if s.last.is_none_or(|l| l.0 != room) {
+                s.last = Some((room, now));
+            }
+            // Two looks can follow each other at once, and see the same in the middle of a movement.
+            let still = s.last.is_some_and(|l| now.duration_since(l.1) >= STILL);
             moves |= !still;
-            let to = seen(spot).then_some(now).filter(|r| still || s.up.is_some_and(|u| size(&u) == size(r)));
+            let same = s.up.is_some_and(|u| size(&u) == size(&room));
+            let to = (seen(spot) && (still || same)).then_some(room);
             s.put(to);
         }
         moves

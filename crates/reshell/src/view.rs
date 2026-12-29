@@ -268,7 +268,7 @@ impl View {
             // The panel fades with the picture below it.
             self.sights.clear();
         } else if !self.covered {
-            return self.sights.follow(&files, (work.left as f32, work.top as f32));
+            return self.sights.follow(&files, (work.left as f32, work.top as f32), now);
         }
         false
     }

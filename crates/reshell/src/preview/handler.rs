@@ -169,7 +169,20 @@ mod tests {
         std::fs::write(&p, "A made-up text").unwrap();
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         let r = Running::start(&of(&p).expect("a handler for texts"), &p, (400, 300)).unwrap();
-        let drawn = unsafe { GetWindow(r.host, GW_CHILD) }.expect("something is in the window");
+        // The handler may take its time, and needs our answers for it.
+        let begin = std::time::Instant::now();
+        let drawn = loop {
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                unsafe { DispatchMessageW(&m) };
+            }
+            match unsafe { GetWindow(r.host, GW_CHILD) } {
+                Ok(h) => break h,
+                Err(_) => assert!(begin.elapsed().as_secs() < 10, "nothing came into the window"),
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        println!("after {:?}", begin.elapsed());
         let mut process = 0;
         unsafe { GetWindowThreadProcessId(drawn, Some(&mut process)) };
         assert!(process != 0 && process != std::process::id());
