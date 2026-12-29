@@ -1,0 +1,1086 @@
+# Explorer: a file window of our own. All of it is in this file: what is where, the colours, the shapes and the movement.
+# Shows: an ordinary window (window = true) that you move and pull larger, the whole computer as a folder, back and forward, an
+# address bar, a click that chooses, tiles and a table that a click on a column sorts, and menus that change files.
+# Space shows what is in the chosen file.
+# The script only turns the order round and keeps the address bar up to date.
+#
+# It opens as soon as you switch it on, and with the shortcut if you give it one. Folders that you open anywhere else still open in
+# Windows File Explorer. The settings of the control panel have a switch that opens them in here.
+
+format = 2
+name = "Explorer"
+about = "A file window that you can change completely. Double-click opens, right click has more, and the edges change its size."
+
+# Reshell asks you once. This is more than for one folder: the skin sees the names of all your files and folders and where they
+# are. It never sees what is in a file, and has no way to send anything anywhere.
+# "change" is a question of its own, when you first click something that changes files. Nothing is ever deleted for good.
+[permissions]
+folders = ["Computer"]
+change = ["Computer"]
+
+[my]
+sort = "name"                               # "kind", "changed" or "size", and "-name" for the other way round
+path = ""                                   # what the address bar shows, and what you type there
+find = ""                                   # only what fits this is shown
+
+[data.files]                                # the folder in the middle
+from = "folder"
+folder = "Computer"
+sort = "my.sort"
+
+[data.disks]                                # the disks at the side. It stays at the first folder
+from = "folder"
+folder = "Computer"
+
+[colors]
+paper = "#181b22f2"
+raised = "#ffffff12"
+lit = "#ffffff22"
+ink = "#f4f6fa"
+quiet = "#f4f6fa99"
+line = "#ffffff1c"
+accent = "#8ab4f8"
+
+[springs]
+calm = { speed = 24, damping = 1 }
+glide = { speed = 16, damping = 0.85 }
+
+# The window
+
+[panel.window]
+window = true                               # a button on the taskbar, Alt+Tab, and a size that you change at the edges
+explorer = "files"                          # it can open in place of Windows File Explorer, and shows the folder in this source
+open = true                                 # false: only with the shortcut, or in place of Windows File Explorer
+shortcut = true
+script = "explorer.luau"
+width = 980
+height = 640
+padding = 12
+gap = 10
+radius = 18
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "{data.files.here}"                 # what its button on the taskbar says
+content = ["strip", "bar", "body", "foot"]
+when.closed = { opacity = 0, scale = 0.96 }
+
+# The strip at the top: where we are, and the buttons of the window
+
+[part.strip]
+type = "row"
+width = "fill"
+height = 32
+gap = 6
+content = ["way", "minimise", "shut"]
+
+[part.way]                                  # a click goes back up to that folder
+type = "list"
+of = "data.files.way"
+each = "step"
+direction = "row"
+width = "fill"
+gap = 2
+align = "left"
+border = "none"
+
+[part.step]
+text = "{item.name}"
+padding = [5, 9, 5, 9]
+radius = 9
+border = "none"
+text_size = 14
+color = "quiet"
+wrap = false
+shrink = true
+move = "calm"
+on.click = "go files item"
+when.hover = { background = "raised", color = "ink" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."item.last" = { color = "ink", text_weight = 600, text_size = 16 }
+
+[part.minimise]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Minimise"
+content = ["minimise_sign"]
+on.click = "minimise window"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.minimise_sign]
+type = "icon"
+symbol = "E921"
+size = 11
+
+[part.shut]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Close"
+content = ["shut_sign"]
+on.click = "close window"
+when.hover = { background = "#e0525f" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.shut_sign]
+type = "icon"
+symbol = "E8BB"
+size = 11
+
+# The bar: back, forward, up, the path to read or to type, and a part of a name to look for in this folder
+
+[part.bar]
+type = "row"
+width = "fill"
+gap = 6
+content = ["back", "forward", "up", "path", "find", "look"]
+
+[part.back]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Back"
+content = ["back_sign"]
+on.click = "back files"
+opacity = 0.35
+when."data.files.back" = { opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.back_sign]
+type = "icon"
+symbol = "E72B"
+size = 13
+
+[part.forward]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Forward"
+content = ["forward_sign"]
+on.click = "forward files"
+opacity = 0.35
+when."data.files.forward" = { opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.forward_sign]
+type = "icon"
+symbol = "E72A"
+size = 13
+
+[part.up]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Up"
+content = ["up_sign"]
+on.click = "up files"
+opacity = 0.35
+when."data.files.depth > 0" = { opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.up_sign]
+type = "icon"
+symbol = "E74A"
+size = 13
+
+[part.path]
+type = "field"
+value = "my.path"
+placeholder = "Type a path, or Downloads"
+width = "fill"
+height = 32
+padding = [0, 12, 0, 12]
+radius = 16
+background = "raised"
+border = "none"
+label = "Address"
+move = "calm"
+on.enter = "go files my.path"
+on.change = { of = "data.files.path", do = "run arrived" }
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.find]
+type = "field"
+value = "my.find"
+placeholder = "Find here"
+width = 180
+height = 32
+padding = [0, 12, 0, 12]
+radius = 16
+background = "raised"
+border = "none"
+label = "Find in this folder"
+move = "calm"
+when.hover = { background = "lit" }
+when.focus = { width = 260, border = "accent" }
+
+[part.look]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Tiles or details"
+content = ["look_sign"]
+on.click = "flip window.details"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.look_sign]
+type = "icon"
+symbol = "E8FD"
+size = 13
+
+# Below it: places and disks at the side, and the files
+
+[part.body]
+type = "row"
+width = "fill"
+height = "fill"
+gap = 12
+content = ["side", "main"]
+
+[part.side]
+type = "column"
+width = 178
+height = "fill"
+gap = 2
+align = "top"
+scroll = true
+bar = "none"
+border = "none"
+content = ["computer", "desktop", "downloads", "documents", "pictures", "music", "videos", "disks_head", "disks"]
+
+[part.computer]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "This computer"
+content = ["computer_sign", "computer_name"]
+on.click = "go files Computer"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Computer'" = { background = "lit" }
+
+[part.computer_sign]
+type = "icon"
+symbol = "E7F4"
+size = 15
+color = "accent"
+
+[part.computer_name]
+text = "This computer"
+width = "fill"
+text_align = "left"
+
+[part.desktop]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Desktop"
+content = ["desktop_sign", "desktop_name"]
+on.click = "go files Desktop"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Desktop'" = { background = "lit" }
+
+[part.desktop_sign]
+type = "icon"
+symbol = "E8FC"
+size = 15
+color = "accent"
+
+[part.desktop_name]
+text = "Desktop"
+width = "fill"
+text_align = "left"
+
+[part.downloads]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Downloads"
+content = ["downloads_sign", "downloads_name"]
+on.click = "go files Downloads"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Downloads'" = { background = "lit" }
+
+[part.downloads_sign]
+type = "icon"
+symbol = "E896"
+size = 15
+color = "accent"
+
+[part.downloads_name]
+text = "Downloads"
+width = "fill"
+text_align = "left"
+
+[part.documents]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Documents"
+content = ["documents_sign", "documents_name"]
+on.click = "go files Documents"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Documents'" = { background = "lit" }
+
+[part.documents_sign]
+type = "icon"
+symbol = "E8A5"
+size = 15
+color = "accent"
+
+[part.documents_name]
+text = "Documents"
+width = "fill"
+text_align = "left"
+
+[part.pictures]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Pictures"
+content = ["pictures_sign", "pictures_name"]
+on.click = "go files Pictures"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Pictures'" = { background = "lit" }
+
+[part.pictures_sign]
+type = "icon"
+symbol = "E91B"
+size = 15
+color = "accent"
+
+[part.pictures_name]
+text = "Pictures"
+width = "fill"
+text_align = "left"
+
+[part.music]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Music"
+content = ["music_sign", "music_name"]
+on.click = "go files Music"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Music'" = { background = "lit" }
+
+[part.music_sign]
+type = "icon"
+symbol = "E8D6"
+size = 15
+color = "accent"
+
+[part.music_name]
+text = "Music"
+width = "fill"
+text_align = "left"
+
+[part.videos]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Videos"
+content = ["videos_sign", "videos_name"]
+on.click = "go files Videos"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when."data.files.here == 'Videos'" = { background = "lit" }
+
+[part.videos_sign]
+type = "icon"
+symbol = "E8B2"
+size = 15
+color = "accent"
+
+[part.videos_name]
+text = "Videos"
+width = "fill"
+text_align = "left"
+
+[part.disks_head]
+text = "Disks"
+width = "fill"
+padding = [12, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.disks]
+type = "list"
+of = "data.disks"
+each = "disk"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.disk]
+type = "column"
+width = "fill"
+padding = [7, 10, 9, 10]
+gap = 6
+radius = 10
+border = "none"
+move = "calm"
+label = "{item.name}, {item.free:size} free"
+content = ["disk_name", "disk_full"]
+on.click = "go files item"
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+
+[part.disk_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.disk_full]
+type = "meter"
+value = "item.used"
+width = "fill"
+height = 4
+radius = 2
+background = "lit"
+fill = "accent"
+
+# The files, as tiles or as a table
+
+[part.main]
+type = "column"
+width = "fill"
+height = "fill"
+gap = 4
+content = ["tiles"]
+when."window.details" = { content = ["heads", "rows"] }
+
+[part.tiles]
+type = "list"
+of = "data.files"
+each = "tile"
+none = "nothing"
+find = "my.find"
+most = 500
+choose = "click"                            # a click chooses, a double click opens. true: a click opens, Ctrl and Shift choose
+drag = true                                 # pull files to another window
+drop = true                                 # and drop them here
+direction = "grid"
+columns = "fit"                             # as many as there is room for
+gap = 4
+align = "left"
+width = "fill"
+height = "fill"
+scroll = true
+radius = 12
+border = "none"
+move = "calm"
+when."data.files.failed" = { opacity = 0.4 }
+when.receiving = { border = "accent" }
+
+[part.tile]
+type = "column"
+width = 98
+height = 104
+padding = [10, 4, 4, 4]
+gap = 6
+radius = 12
+border = "none"
+move = "glide"                              # files glide to their new places
+label = "{item.name}"
+content = ["tile_icon", "tile_name"]
+on.click = "enter item"                     # goes into a folder, and opens anything else
+on.right_click = "open menu"
+on.space = "open preview"                      # for the file the keyboard is at, or the one you chose last
+when.new = { opacity = 0, scale = 0.8 }
+when.gone = { opacity = 0, scale = 0.8 }
+when.hover = { background = "raised" }
+when."picked and my.find != ''" = { border = "quiet" }
+when.chosen = { background = "lit", border = "accent" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "ink" }
+when.receiving = { background = "lit", border = "ink" }
+
+[part.tile_icon]
+type = "icon"
+of = "item"
+size = 44
+
+[part.tile_name]
+text = "{item.name}"
+width = 90
+height = 34                                 # two lines
+text_size = 12
+text_align = "center"
+wrap = true
+
+[part.heads]                                # a click on a column sorts by it, another click turns it round
+type = "row"
+width = "fill"
+height = 28
+padding = [0, 12, 0, 40]
+gap = 12
+content = ["head_name", "head_changed", "head_kind", "head_size"]
+
+[part.head_name]
+text = "Name"
+width = "fill"
+height = 24
+text_size = 12
+text_align = "left"
+color = "quiet"
+border = "none"
+radius = 8
+wrap = false
+move = "calm"
+on.click = "run by_name"
+when.hover = { color = "ink" }
+when.focus = { border = "quiet" }
+when."my.sort == 'name'" = { text = "Name ↓", color = "ink" }
+when."my.sort == '-name'" = { text = "Name ↑", color = "ink" }
+
+[part.head_changed]
+text = "Changed"
+width = 130
+height = 24
+text_size = 12
+text_align = "left"
+color = "quiet"
+border = "none"
+radius = 8
+wrap = false
+move = "calm"
+on.click = "run by_changed"
+when.hover = { color = "ink" }
+when.focus = { border = "quiet" }
+when."my.sort == 'changed'" = { text = "Changed ↓", color = "ink" }
+when."my.sort == '-changed'" = { text = "Changed ↑", color = "ink" }
+
+[part.head_kind]
+text = "Type"
+width = 60
+height = 24
+text_size = 12
+text_align = "left"
+color = "quiet"
+border = "none"
+radius = 8
+wrap = false
+move = "calm"
+on.click = "run by_kind"
+when.hover = { color = "ink" }
+when.focus = { border = "quiet" }
+when."my.sort == 'kind'" = { text = "Type ↓", color = "ink" }
+when."my.sort == '-kind'" = { text = "Type ↑", color = "ink" }
+
+[part.head_size]
+text = "Size"
+width = 76
+height = 24
+text_size = 12
+text_align = "right"
+color = "quiet"
+border = "none"
+radius = 8
+wrap = false
+move = "calm"
+on.click = "run by_size"
+when.hover = { color = "ink" }
+when.focus = { border = "quiet" }
+when."my.sort == 'size'" = { text = "Size ↓", color = "ink" }
+when."my.sort == '-size'" = { text = "Size ↑", color = "ink" }
+
+[part.rows]
+type = "list"
+of = "data.files"
+each = "line"
+none = "nothing"
+find = "my.find"
+most = 500
+choose = "click"
+drag = true
+drop = true
+direction = "column"
+gap = 1
+align = "left"
+width = "fill"
+height = "fill"
+scroll = true
+radius = 12
+border = "none"
+move = "calm"
+when."data.files.failed" = { opacity = 0.4 }
+when.receiving = { border = "accent" }
+
+[part.line]
+type = "row"
+width = "fill"
+height = 30
+padding = [0, 12, 0, 8]
+gap = 12
+radius = 8
+border = "none"
+move = "glide"
+label = "{item.name}"
+content = ["line_icon", "line_name", "line_changed", "line_kind", "line_size"]
+on.click = "enter item"
+on.right_click = "open menu"
+on.space = "open preview"
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
+when.hover = { background = "raised" }
+when."picked and my.find != ''" = { border = "quiet" }
+when.chosen = { background = "lit", border = "accent" }
+when.focus = { border = "ink" }
+when.receiving = { background = "lit", border = "ink" }
+
+[part.line_icon]
+type = "icon"
+of = "item"
+size = 20
+
+[part.line_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.line_changed]
+text = "{item.changed:dd/MM/yyyy HH:mm}"
+width = 130
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+when."item.kind == 'disk'" = { text = "{item.free:size} free" }
+
+[part.line_kind]
+text = "{item.ending}"
+width = 60
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+when."item.kind == 'folder'" = { text = "folder" }
+when."item.kind == 'link'" = { text = "link" }
+when."item.kind == 'disk'" = { text = "disk" }
+
+[part.line_size]
+text = "{item.size:size}"
+width = 76
+text_size = 12
+text_align = "right"
+color = "quiet"
+wrap = false
+when."item.kind == 'folder'" = { text = "" }
+
+[part.nothing]
+text = "Nothing in here"
+width = "fill"
+padding = 24
+color = "quiet"
+when."data.files.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+
+# The foot: how many there are, and what can be done in this folder
+
+[part.foot]
+type = "row"
+width = "fill"
+height = 30
+gap = 6
+content = ["count", "undo", "new_folder", "paste"]
+
+[part.count]
+text = "{data.files.count} entries"
+width = "fill"
+padding = [0, 0, 0, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+when."data.files.count == 1" = { text = "1 entry" }
+when."data.files.failed" = { text = "This folder cannot be read now" }
+when."data.files.more > 0" = { text = "{data.files.count} entries, and {data.files.more} more that are not shown" }
+
+[part.undo]
+type = "stack"
+width = 30
+height = 30
+radius = 15
+background = "raised"
+border = "none"
+move = "calm"
+label = "Undo the last change"
+content = ["undo_sign"]
+on.click = "undo change"
+opacity = 0.35
+when.undoable = { opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.undo_sign]
+type = "icon"
+symbol = "E7A7"
+size = 13
+
+[part.new_folder]
+type = "stack"
+width = 30
+height = 30
+radius = 15
+background = "raised"
+border = "none"
+move = "calm"
+label = "New folder"
+content = ["new_folder_sign"]
+on.click = "new_folder files"
+opacity = 0.35
+when."data.files.depth > 0" = { opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.new_folder_sign]
+type = "icon"
+symbol = "E8F4"
+size = 13
+
+[part.paste]
+type = "stack"
+width = 30
+height = 30
+radius = 15
+background = "raised"
+border = "none"
+move = "calm"
+label = "Paste"
+content = ["paste_sign"]
+on.click = "paste files"
+opacity = 0.35
+when."data.files.depth > 0" = { opacity = 1 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.paste_sign]
+type = "icon"
+symbol = "E77F"
+size = 13
+
+# The menu of a file
+
+[panel.menu]
+of = "item"                                 # it is about the file that opened it, so item works in here too
+open = false
+place = "mouse"
+width = 200
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Menu of {item.name}"
+keys = true                                 # arrows and Enter choose, Esc closes
+move = "calm"
+content = ["about", "open", "look_into", "show", "cut", "copy", "rename", "bin"]
+on.click_outside = "close menu"
+when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "bin"] }
+when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "show", "cut", "copy", "rename", "bin"] }
+when."item.kind == 'disk'" = { content = ["about", "into", "show"] }
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.about]
+text = "{item.name}"
+width = "fill"
+padding = [6, 10, 6, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
+when."item.chosen > 1" = { text = "{item.chosen} chosen" }
+
+[part.open]
+text = "Open"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "open item"]
+when."item.chosen > 1" = { text = "Open this one" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.into]
+text = "Open"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "go files item"]  # in the window where you asked for the menu
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.look_into]
+text = "Preview"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["open preview", "close menu"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.cut]
+text = "Cut"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "cut item"]        # it moves when you paste it, here or in Explorer
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.copy]
+text = "Copy"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "copy item"]      # paste it anywhere with Ctrl+V
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show]
+text = "Show in Explorer"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "reveal item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.rename]
+text = "Rename"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["open naming", "close menu"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.bin]
+text = "Move to Recycle Bin"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "recycle item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# A look into a file. The arrow keys go on to the next one, Space or Esc closes it
+
+[panel.preview]
+of = "item"                                 # it is about the file that was chosen
+open = false
+place = "center"
+width = 760
+padding = 12
+gap = 10
+radius = 18
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Preview of {item.name}"
+keys = true
+move = "calm"
+content = ["look_head", "inside"]
+on.space = "close preview"
+on.click_outside = "close preview"
+when.closed = { opacity = 0, scale = 0.96 }
+
+[part.look_head]
+type = "row"
+width = "fill"
+gap = 8
+content = ["look_name", "look_size", "look_open"]
+
+[part.look_name]
+text = "{item.name}"
+width = "fill"
+padding = [0, 0, 0, 4]
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.look_size]                            # a folder has none
+text = "{item.size:size}"
+text_size = 12
+color = "quiet"
+when."item.kind == 'folder'" = { text = "Folder" }
+
+[part.look_open]
+text = "Open"
+padding = [6, 14, 6, 14]
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+on.click = ["close preview", "open item"]
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.95 }
+when.focus = { border = "ink" }
+
+[part.inside]
+type = "preview"                            # Reshell shows the file here. The skin never learns what is in it
+width = "fill"
+height = 520
+label = "What is in {item.name}"
+
+# The new name of a file
+
+[panel.naming]
+of = "item"                                 # opened by the menu, it is about the same file
+open = false
+place = "mouse"
+width = 280
+padding = 10
+gap = 8
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "New name"
+keys = true                                 # type at once, Esc closes
+move = "calm"
+content = ["naming_head", "new_name"]
+on.click_outside = "close naming"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.naming_head]
+text = "New name, then Enter"
+width = "fill"
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.new_name]
+type = "field"
+value = "item.name"                         # only here: what you type becomes the name with "rename item"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+radius = 9
+background = "raised"
+border = "line"
+label = "New name"
+on.enter = ["rename item", "close naming"]
+when.focus = { border = "quiet" }

@@ -45,6 +45,7 @@ mod scene;
 mod screens;
 mod session;
 mod shown;
+pub mod size;
 mod skin;
 mod swing;
 mod template;

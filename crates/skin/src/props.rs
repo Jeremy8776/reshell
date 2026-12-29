@@ -72,6 +72,9 @@ impl Edge {
     }
 }
 
+/// `columns = "fit"`: as many as there is room for.
+pub const AS_FIT: f32 = 0.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Place {
     /// In the middle of an edge.
@@ -155,6 +158,7 @@ props! {
     mouse: bool,
     // Content.
     content: Rc<[usize]>,
+    /// Or [`AS_FIT`].
     columns: f32,
     /// What does not fit is reached with the mouse wheel. `bar` shows how far.
     scroll: bool,

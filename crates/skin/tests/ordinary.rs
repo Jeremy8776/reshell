@@ -1,0 +1,74 @@
+//! Panels that are ordinary windows: `window = true`.
+mod common;
+use common::*;
+use reshell_skin::*;
+use std::time::Instant;
+
+const SKIN: &str = "[panel.w]\nwindow = true\nwidth = 600\nheight = 400\ncontent = ['a']\n\
+    [panel.bar]\nplace = 'bottom'\ncontent = ['go', 'down']\n\
+    [part.a]\ntext = 'x'\nwidth = 'fill'\n[part.go]\ntext = 'go'\non.click = 'toggle w'\n\
+    [part.down]\ntext = 'down'\non.click = 'minimise w'\n";
+
+fn wrong(src: &str, what: &str) {
+    let p = parse(src).expect_err(src).0;
+    assert_eq!(p.len(), 1, "{src}\n{p:?}");
+    assert!(p[0].message.contains(what), "{src}\nsays: {}", p[0].message);
+}
+
+#[test]
+fn it_is_in_the_middle_and_has_the_size_that_it_is_pulled_to() {
+    let mut d = Desk::new(SKIN);
+    let p = &d.skin.panels[0];
+    assert_eq!(
+        (p.layer, p.drag, p.keys, p.base.place.clone()),
+        (Layer::Normal, true, true, Some(Place::Free))
+    );
+    let at = |d: &Desk| {
+        let n = d.node("w@7");
+        (n.look.x, n.look.y, n.rect.w, n.rect.h)
+    };
+    let area = AREA.size;
+    assert_eq!(at(&d), ((area.0 - 600.0) / 2.0, (area.1 - 400.0) / 2.0, 600.0, 400.0));
+    let wide = d.node("w@7/a").rect.w;
+    d.session.spots.insert("w".into(), (10.0, 20.0));
+    d.session.sizes.insert("w".into(), (700.0, 300.0));
+    assert_eq!(at(&d), (10.0, 20.0, 700.0, 300.0));
+    assert_eq!(d.node("w@7/a").rect.w, wide + 100.0, "what is in it follows");
+    d.session.sizes.insert("w".into(), (1e5, 1e5));
+    assert_eq!((at(&d).2, at(&d).3), area, "no larger than the screen");
+}
+
+#[test]
+fn it_goes_down_and_comes_back() {
+    let mut d = Desk::new(SKIN);
+    let click = |d: &mut Desk, k: &str| {
+        d.trigger(k, Trigger::Click, Instant::now());
+        d.session.effects()
+    };
+    assert_eq!(click(&mut d, "bar@7/down"), [Effect::Minimise(0)]);
+    d.session.minimised.insert("w".into());
+    assert_eq!(click(&mut d, "bar@7/go"), [Effect::Front(0)], "it is open, but only on the taskbar");
+    assert!(d.session.is_open(&d.skin, 0));
+    d.session.minimised.clear();
+    assert_eq!(click(&mut d, "bar@7/go"), []);
+    assert!(!d.session.is_open(&d.skin, 0));
+    let open = SKIN.replace("toggle w", "open w");
+    let mut d = Desk::new(&open);
+    assert_eq!(click(&mut d, "bar@7/go"), [Effect::Front(0)]);
+}
+
+#[test]
+fn what_does_not_go_with_it() {
+    wrong(&SKIN.replace("window = true", "window = true\nplace = 'center'"), "needs place = \"free\"");
+    wrong(&SKIN.replace("window = true", "window = true\nlayer = 'desktop'"), "needs layer = \"normal\"");
+    wrong(&SKIN.replace("window = true", "window = true\nscreens = 'all'"), "leave out screens");
+    wrong(&SKIN.replace("window = true\n", ""), "\"minimise w\" needs window = true");
+    let files = "[permissions]\nfolders = ['Computer', 'Desktop']\n[data.all]\nfrom = 'folder'\nfolder = 'Computer'\n\
+        [data.desk]\nfrom = 'folder'\nfolder = 'Desktop'\n";
+    let with = |said: &str| files.to_string() + &SKIN.replace("window = true", said);
+    parse(&with("window = true\nexplorer = 'all'")).unwrap();
+    wrong(&with("window = true\nexplorer = 'desk'"), "with folder = \"Computer\"");
+    wrong(&with("window = true\nexplorer = 'none'"), "with folder = \"Computer\"");
+    let two = with("window = true\nexplorer = 'all'") + "[panel.v]\nwindow = true\nexplorer = 'all'\n";
+    wrong(&two, "only one panel can open in place of Explorer");
+}

@@ -3,7 +3,8 @@
 use crate::act::event;
 use crate::app::App;
 use crate::events::{Event, Mouse, Touch, post};
-use crate::screens::Screen;
+use crate::screens::{Effects, Screen};
+use crate::sizing::Pull;
 use crate::view::View;
 use reshell_skin::flight::{self, Flight};
 use reshell_skin::{Dial, Record, Trigger, answers, within};
@@ -33,6 +34,8 @@ pub enum Hold {
     /// A file that can be carried away, by its key, and where the mouse went down.
     File(String, (i32, i32)),
     Panel(Box<Carry>),
+    /// An edge of an ordinary window.
+    Size(Box<Pull>),
 }
 
 pub struct Carry {
@@ -55,7 +58,12 @@ pub struct Carry {
 impl Hold {
     /// Whether this panel follows the hand.
     pub fn carries(&self, key: &str) -> bool {
-        matches!(self, Hold::Panel(c) if c.key == key)
+        matches!(self, Hold::Panel(c) if c.key == key) || matches!(self, Hold::Size(p) if p.key == key)
+    }
+    /// A window follows the hand at its edge without a delay.
+    pub fn effects(&self, key: &str, all: Effects) -> Effects {
+        let sized = matches!(self, Hold::Size(p) if p.key == key);
+        Effects { animation: all.animation && !sized, ..all }
     }
     /// Whether it keeps this window, because the mouse button went down there.
     pub fn keeps(&self, window: isize) -> bool {
@@ -221,9 +229,13 @@ impl App {
     fn press(&mut self, i: usize, key: String, x: i32, y: i32) -> Result<()> {
         self.come_up(i);
         self.take_keys(i);
-        self.desk.session.pressed = Some(key.clone());
         self.desk.session.at = None;
         self.desk.changed = true;
+        if let Some(pull) = Pull::begin(&self.desk.views[i], x, y) {
+            self.desk.hold = Hold::Size(Box::new(pull));
+            return Ok(());
+        }
+        self.desk.session.pressed = Some(key.clone());
         if let Some(name) = self.slider(&key) {
             if Dial::of(&name).is_some() && !self.has_leave() {
                 // The question takes the mouse, so the next pull is the first that counts.
@@ -295,6 +307,12 @@ impl App {
             if ((x - from.0) as f32).hypot((y - from.1) as f32) >= steady {
                 let key = key.clone();
                 self.lift(&key);
+            }
+            return Ok(());
+        }
+        if let Hold::Size(p) = &self.desk.hold {
+            if p.go(&mut self.desk.session, x, y) {
+                self.desk.changed = true;
             }
             return Ok(());
         }
@@ -374,6 +392,10 @@ impl App {
             Hold::File(..) => (None, true),
             Hold::Panel(c) if !c.moving => (None, !c.caught),
             Hold::Panel(c) => (Some(c), false),
+            Hold::Size(p) => {
+                self.keep_place(&p.key);
+                return Ok(());
+            }
             _ => return Ok(()),
         };
         let Some(mut c) = c else {
@@ -393,6 +415,10 @@ impl App {
         });
         self.land(&c.key, speed)?;
         self.keep_place(&c.key);
+        // On another screen it goes on in another window, which nobody has clicked yet.
+        if let Some(i) = self.desk.views.iter().position(|v| c.kept.is_some() && v.window && v.key == c.key) {
+            self.take_keys(i);
+        }
         let e = event(&[("speed", speed.0.hypot(speed.1) as f64)]);
         self.fire(&c.key, Trigger::Drop, e);
         Ok(())

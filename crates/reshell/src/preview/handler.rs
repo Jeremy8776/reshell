@@ -160,4 +160,21 @@ mod tests {
         assert_eq!(of(Path::new(r"C:\a.no such ending")), None);
         assert_eq!(of(Path::new(r"C:\a")), None);
     }
+
+    /// Needs the handlers of this computer. Nothing is to be seen.
+    #[test]
+    #[ignore]
+    fn windows_draws_a_file_in_another_process() {
+        let p = std::env::temp_dir().join(format!("reshell-handler-{}.txt", std::process::id()));
+        std::fs::write(&p, "A made-up text").unwrap();
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let r = Running::start(&of(&p).expect("a handler for texts"), &p, (400, 300)).unwrap();
+        let drawn = unsafe { GetWindow(r.host, GW_CHILD) }.expect("something is in the window");
+        let mut process = 0;
+        unsafe { GetWindowThreadProcessId(drawn, Some(&mut process)) };
+        assert!(process != 0 && process != std::process::id());
+        assert!(!unsafe { IsWindowVisible(r.host) }.as_bool(), "nobody has shown it yet");
+        drop(r);
+        std::fs::remove_file(p).expect("nobody holds the file any more");
+    }
 }

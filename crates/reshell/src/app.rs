@@ -311,7 +311,7 @@ impl App {
             })?,
             Event::Menu(window) => self.menu(window)?,
             Event::Icon => self.open_panel()?,
-            Event::Frame(what) => self.framed(what)?,
+            Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.
             Event::Settings => self.timer(SETTINGS, 200),

@@ -35,6 +35,10 @@ pub struct View {
     pub screen: Screen,
     pub scene: Option<Scene>,
     layer: Layer,
+    /// An ordinary window. A full-screen program lies above it, so it does not have to go.
+    pub window: bool,
+    /// What its button on the taskbar says.
+    title: String,
     /// Before its window, so it goes first.
     pub pad: Pad,
     show: Window,
@@ -97,6 +101,8 @@ impl View {
             screen,
             scene: None,
             layer,
+            window: false,
+            title: String::new(),
             pad: Pad::new(input.0),
             show,
             input,
@@ -136,6 +142,7 @@ impl View {
         self.covered
     }
     pub fn cover(&mut self, covered: bool) {
+        let covered = covered && !self.window;
         if self.covered != covered {
             self.covered = covered;
             self.windows(self.shown && !covered);
@@ -187,6 +194,11 @@ impl View {
         }
     }
 
+    /// Down to the taskbar. Windows tells us when that is done, see `minimised`.
+    pub fn go_down(&self) {
+        window::minimise(&self.input);
+    }
+
     /// Below everything else again, after it had the keyboard.
     pub fn settle_down(&self) {
         if self.layer == Layer::Desktop {
@@ -227,6 +239,12 @@ impl View {
             smooth_shapes::rect(work.left as f32 + r.x * k, work.top as f32 + r.y * k, r.w * k, r.h * k)
         });
         self.open = scene.open;
+        if self.window
+            && let Some((_, says)) = scene.body.says.as_ref().filter(|s| s.1 != self.title)
+        {
+            window::call(&self.input, says);
+            self.title = says.clone();
+        }
         self.scene = Some(scene);
         if !self.shown {
             (self.shown, self.since) = (true, c.now);

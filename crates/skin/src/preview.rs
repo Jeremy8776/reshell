@@ -60,19 +60,31 @@ impl Session {
         last.filter(its).or_else(|| self.chosen.iter().find(its)).map(String::as_str)
     }
 
+    /// The panel with the list that this one got its file from.
+    pub fn came_from(&self, panel: &str) -> Option<&str> {
+        self.about.get(panel).map(|a| &a.panel[..])
+    }
+
     /// The file after the one that this panel is about, or before it, in the list that it came from. When that one alone was
     /// chosen there, or the keyboard was at it, the next one is instead. Gives its key, to bring it into sight. At the ends
-    /// it stays.
-    pub fn next_about(&mut self, skin: &Skin, panel: &str, back: bool) -> Option<String> {
+    /// it stays. `shown` are the numbers in the order in which the list shows them, which can be less than all when it only
+    /// shows what fits some letters. Without any the source says the order.
+    pub fn next_about(&mut self, skin: &Skin, panel: &str, back: bool, shown: &[u64]) -> Option<String> {
         if !skin.panel(panel).is_some_and(|p| skin.panels[p].about) {
             return None;
         }
         let a = self.about.get(panel)?;
-        let shown = self.fed_of(&a.panel).get(&a.feed).filter(|s| s.place == a.place)?.clone();
-        let at = shown.files.iter().position(|f| Some(f.id) == a.file.as_ref().map(|f| f.id))?;
-        let to = if back { at.checked_sub(1)? } else { at + 1 };
-        let (mut entry, file) = (shown.list.get(to)?.clone(), shown.files.get(to)?.clone());
-        let ids = entry_ids(&shown.list);
+        let all = self.fed_of(&a.panel).get(&a.feed).filter(|s| s.place == a.place)?.clone();
+        let place = |id: u64| all.files.iter().position(|f| f.id == id);
+        let at = place(a.file.as_ref()?.id)?;
+        let mut order: Vec<usize> = shown.iter().filter_map(|id| place(*id)).collect();
+        if order.is_empty() {
+            order = (0..all.files.len()).collect();
+        }
+        let now = order.iter().position(|i| *i == at)?;
+        let to = *order.get(if back { now.checked_sub(1)? } else { now + 1 })?;
+        let (mut entry, file) = (all.list.get(to)?.clone(), all.files.get(to)?.clone());
+        let ids = entry_ids(&all.list);
         entry.insert("chosen".into(), Val::Num(1.0));
         let from = a.panel.clone();
         let a = self.about.get_mut(panel)?;

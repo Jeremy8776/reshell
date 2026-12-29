@@ -177,18 +177,24 @@ pub fn answer(from: &Origin) -> Answer {
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::Folder { folder, sort, only } => {
-            let here = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+            // A file window is in a folder. The disks beside it are not.
+            let inside = folder == COMPUTER && !matches!(sort, SortBy::Is(_));
+            let place = ["C:", "Users", "You", "Documents"].map(String::from);
+            let place = if inside { &place[..] } else { &[] };
+            let first = folder.trim_end_matches('\\').rsplit('\\').next().unwrap_or_default();
+            let here = place.last().map_or(first, |p| p);
             values.insert("here".into(), Val::Text(here.into()));
             if folder == COMPUTER {
-                values.insert("path".into(), Val::Text(here.into()));
+                values.insert("path".into(), Val::Text(place.join("\\")));
             }
-            way = crumbs(here, &[]);
+            way = crumbs(first, place);
             values.insert("back".into(), Val::Flag(true));
             values.insert("forward".into(), Val::Flag(false));
-            values.insert("depth".into(), Val::Num(0.0));
+            values.insert("depth".into(), Val::Num(place.len() as f64));
             values.insert("more".into(), Val::Num(0.0));
             let sort = if let SortBy::Is(s) = sort { *s } else { FileSort::Name };
-            (list, marks) = if folder == COMPUTER { disks() } else { files(sort, only) };
+            (list, marks) = if folder == COMPUTER && !inside { disks() } else { files(sort, only) };
+            values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::Search { .. } => {
             (list, marks) = files(FileSort::Changed, &[]);

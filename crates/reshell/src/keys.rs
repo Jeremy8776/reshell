@@ -205,8 +205,8 @@ impl App {
             (VK_TAB, _) => self.go(i, shift),
             // A field that was gone to by hand is left first.
             (VK_ESCAPE, _) if typing && !self.desk.typing.with_panel => return false,
-            // What is there from the start would not come back.
-            (VK_ESCAPE, _) if self.desk.live.skin().panels[self.desk.views[i].panel].open => {
+            // An ordinary window stays, and so does what is there from the start: nothing would bring it back.
+            (VK_ESCAPE, _) if self.stays(i) => {
                 (self.desk.session.at, self.desk.changed) = (None, true);
             }
             (VK_ESCAPE, _) => self.close_view(i),
@@ -231,14 +231,26 @@ impl App {
         true
     }
 
+    fn stays(&self, view: usize) -> bool {
+        let v = &self.desk.views[view];
+        v.window || self.desk.live.skin().panels[v.panel].open
+    }
+
     fn looks_into(&self, view: usize) -> bool {
         previews(self.desk.live.skin(), self.desk.views[view].panel)
     }
 
-    /// Look into the next file of the list, or the one before.
+    /// Look into the next file of the list, or the one before, as far as the list shows them.
     fn look_on(&mut self, view: usize, back: bool) {
-        let panel = &self.desk.live.skin().panels[self.desk.views[view].panel].name;
-        let key = self.desk.session.next_about(self.desk.live.skin(), panel, back);
+        let skin = self.desk.live.skin();
+        let panel = &skin.panels[self.desk.views[view].panel].name;
+        let from = self.desk.session.came_from(panel).and_then(|p| skin.panel(p));
+        let mut shown = vec![];
+        let list = self.desk.views.iter().find(|v| Some(v.panel) == from).and_then(|v| v.scene.as_ref());
+        if let Some(s) = list {
+            s.body.walk(&mut |n| shown.extend(n.app.filter(|id| shown.last() != Some(id))));
+        }
+        let key = self.desk.session.next_about(skin, panel, back, &shown);
         self.desk.changed = true;
         let list = key.and_then(|k| Some((self.desk.views.iter().position(|v| within(&k, &v.key))?, k)));
         if let Some((i, key)) = list {
@@ -334,7 +346,7 @@ impl App {
         true
     }
 
-    fn close_view(&mut self, view: usize) {
+    pub fn close_view(&mut self, view: usize) {
         let v = &self.desk.views[view];
         let (panel, screen, key) = (v.panel, v.screen.id, v.key.clone());
         let who = Who { panel, screen, key, app: None, event: Record::new() };

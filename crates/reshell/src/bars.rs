@@ -7,7 +7,7 @@ use crate::hand::Hold;
 use crate::home;
 use crate::kept::{At, Places};
 use crate::screens::Screen;
-use reshell_skin::{Edge, Moved};
+use reshell_skin::{Edge, Moved, Rect, rect};
 
 /// The edge for a mouse at this share of the screen, for a bar that lies or stands like `said`.
 fn edge_for(said: Edge, across: (f32, f32)) -> Edge {
@@ -57,9 +57,10 @@ impl App {
         let Some(v) = self.desk.views.iter().find(|v| v.key == key) else { return };
         let name = self.desk.live.skin().panels[v.panel].name.clone();
         let s = &self.desk.session;
-        let at = match (s.moved.get(&name), s.spots.get(&name)) {
-            (Some(m), _) => At::Edge(m.edge, m.along),
-            (_, Some(s)) => At::Free(s.0, s.1),
+        let at = match (s.moved.get(&name), s.spots.get(&name), s.sizes.get(&name)) {
+            (Some(m), ..) => At::Edge(m.edge, m.along),
+            (_, Some(s), Some(z)) => At::Window(rect(s.0, s.1, z.0, z.1)),
+            (_, Some(s), None) => At::Free(s.0, s.1),
             _ => return,
         };
         if self.desk.own {
@@ -104,6 +105,7 @@ impl App {
         let its = |n: &String| panel.is_none_or(|p| p == n);
         s.spots.retain(|n, _| !its(n));
         s.moved.retain(|n, _| !its(n));
+        s.sizes.retain(|n, _| !its(n));
         if !self.kept.forget(&self.desk.file, panel) {
             return;
         }
@@ -126,7 +128,10 @@ fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
                 s.moved.insert(k.panel.clone(), Moved { screen: screen.id, edge, along, turn });
             }
             // One that flies ends where it is remembered already.
-            At::Free(x, y) => {
+            At::Free(x, y) | At::Window(Rect { x, y, .. }) => {
+                if let At::Window(r) = k.at {
+                    s.sizes.insert(k.panel.clone(), (r.w, r.h));
+                }
                 s.spots.insert(k.panel.clone(), (x, y));
                 s.home.insert(k.panel.clone(), (screen.id, (x, y)));
             }

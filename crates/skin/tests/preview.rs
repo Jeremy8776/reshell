@@ -93,7 +93,7 @@ fn the_arrows_go_on_to_the_next_file_and_the_choice_goes_along() {
     let mut d = desk();
     d.session.choose(&d.skin, "a@7/files/file:2", false, false);
     space(&mut d, "a@7/files/file:2");
-    let next = |d: &mut Desk, back| d.session.next_about(&d.skin, "look", back);
+    let next = |d: &mut Desk, back| d.session.next_about(&d.skin, "look", back, &[]);
     assert_eq!(next(&mut d, false).as_deref(), Some("a@7/files/file:3"));
     assert_eq!((title(&d), d.session.chosen_in("a")), ("c.png".into(), Some("a@7/files/file:3")));
     assert_eq!(next(&mut d, false), None);
@@ -111,7 +111,20 @@ fn the_arrows_go_on_to_the_next_file_and_the_choice_goes_along() {
     d.session.hear("desk", &answer(&[], &[(1, "a.txt")]));
     assert_eq!((next(&mut d, false), title(&d)), (None, "b.pdf".into()));
     // A panel that is about nothing has no next one.
-    assert_eq!(d.session.next_about(&d.skin, "a", false), None);
+    assert_eq!(d.session.next_about(&d.skin, "a", false, &[]), None);
+}
+
+#[test]
+fn it_goes_through_what_the_list_shows() {
+    let mut d = desk();
+    space(&mut d, "a@7/files/file:3");
+    assert_eq!(d.session.came_from("look"), Some("a"));
+    // The best match first, and the second file does not fit the letters. 99 is no file of this list.
+    let mut next = |back| {
+        d.session.next_about(&d.skin, "look", back, &[99, 3, 1]);
+        title(&d)
+    };
+    assert_eq!([next(false), next(false), next(true)], ["a.txt", "a.txt", "c.png"]);
 }
 
 #[test]
@@ -120,7 +133,7 @@ fn the_keyboard_goes_along_to_the_next_file() {
     let key = "a@7/files/file:1";
     d.session.at = Some(key.into());
     space(&mut d, key);
-    assert_eq!(d.session.next_about(&d.skin, "look", false).as_deref(), Some("a@7/files/file:2"));
+    assert_eq!(d.session.next_about(&d.skin, "look", false, &[]).as_deref(), Some("a@7/files/file:2"));
     assert_eq!((d.session.at.as_deref(), d.session.chosen_in("a")), (Some("a@7/files/file:2"), None));
 }
 
