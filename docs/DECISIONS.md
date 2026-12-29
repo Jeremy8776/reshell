@@ -120,7 +120,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   and the control panel has one as well. A broken skin cannot take the control panel with it.
 - **It opens with folders** (Jeremy, 29/12/2026). First a card for each folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
-- **Folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last folder and carry a mark, so nobody takes one for something to use every day.
+- **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder, "Comes with Reshell", with folders in it. The person's own skins and packs stand beside it.
+  On the left the roof is open at first. While nothing stands beside it, the first page shows what is in it at once, because a page with a single card would only be one more click.
+- **Those folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last one and carry a mark, so nobody takes one for something to use every day.
   A copy is in "Your own", whatever it is for, and keeps the mark of a demo.
 - **What belongs together stands together.** On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,

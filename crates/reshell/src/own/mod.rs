@@ -362,8 +362,9 @@ impl App {
         }
         if page == Page::Skin {
             // Its folder is open on the left, so that one sees where it is.
-            let holder = self.holder();
-            self.browse.open.extend(holder);
+            if let Some(holder) = self.holder() {
+                self.browse.reveal(holder);
+            }
             self.listed = None;
         }
         self.browse.page = page;
@@ -419,10 +420,18 @@ impl App {
             }
             "fold" | "open_folder" => {
                 let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
-                if !self.browse.open.remove(&id) || order == "open_folder" {
-                    self.browse.open.insert(id.clone());
-                    self.turn_to(Page::Folder(id));
+                if order == "open_folder" {
+                    self.browse.reveal(id.clone());
+                } else if !self.browse.fold(&id) {
+                    return Ok(Ok(()));
                 }
+                self.turn_to(Page::Folder(id));
+            }
+            "above" => {
+                let on = self.switched_on();
+                let skins = shelf::list(&mut self.places, &self.desk.file, &on);
+                let Page::Folder(id) = &self.browse.page else { return Ok(Ok(())) };
+                self.turn_to(shelves::above(&skins, id));
             }
             "switch" => {
                 // From the list, or from the page of the chosen one.
@@ -489,10 +498,11 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 31] = [
+    const ORDERS: [&str; 32] = [
         "home",
         "settings",
         "up",
+        "above",
         "fold",
         "open_folder",
         "pick",
