@@ -77,11 +77,19 @@ impl Default for Sources {
             };
             post(Event::Source(Box::new(News::Media(a.map(with)))));
         });
-        let folders = Folders::new(|(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
+        let rank = |names: &[&str], typed: &str| reshell_skin::ranked(names.iter().copied(), typed);
+        let folders = Folders::new(rank, |(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
         let notices = Notices::new(|a| post(Event::Source(Box::new(News::Notices(a)))));
         let clips = Clips::new(|a| post(Event::Source(Box::new(News::Clips(a)))));
-        let rank = |names: &[&str], typed: &str| reshell_skin::ranked(names.iter().copied(), typed);
-        let searches = Searches::new(rank, |(q, a)| post(Event::Source(Box::new(News::Search(q, a)))));
+        let searches = Searches::new(rank, |(q, a)| {
+            post(Event::Source(Box::new(match q.within.clone() {
+                Some(l) => {
+                    let found = a.map(|h| h.listing(&l));
+                    News::Folder(l, found)
+                }
+                None => News::Search(q, a),
+            })))
+        });
         let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
@@ -129,6 +137,12 @@ impl Sources {
             self.places = all;
         }
     }
+    // shortcut: what a search in all folders inside has found is only looked for again after a change of ours. Watch the folders
+    // that were found in once somebody misses what other programs do.
+    /// Reshell has changed files.
+    pub fn look_again(&mut self) {
+        self.searches.again();
+    }
     pub fn read_again(&mut self, number: u32) {
         self.books.again(number);
     }
@@ -173,10 +187,9 @@ impl Desk {
                     places.push(vec![]);
                 }
             }
-            let (sought, sort) = (self.session.sought(&s.feed.from), self.session.sorted(&s.feed.from));
+            let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
-            let hidden = self.session.shows_hidden(&s.feed.from);
-            Some(Shows { feed, position: s.position, places, sought, span, sort, hidden })
+            Some(Shows { feed, position: s.position, places, sought, span, view })
         };
         skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
     }
@@ -205,11 +218,7 @@ impl Desk {
                 self.changed |= self.session.hear(&feed.name, &Rc::new(a)) && shown.is_some();
                 continue;
             }
-            let unseen = || Shows {
-                sort: self.session.sorted(&feed.from),
-                hidden: self.session.shows_hidden(&feed.from),
-                ..Default::default()
-            };
+            let unseen = || Shows { view: self.session.view_of(&feed.from), ..Default::default() };
             let now = shown.cloned().unwrap_or_else(unseen);
             let top = [vec![]];
             for place in shown.filter(|_| private).map_or(&top[..], |s| &s.places) {
@@ -225,9 +234,9 @@ impl Desk {
                     continue;
                 };
                 let new = match about {
-                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), &|_| Some(0)),
+                    About::Folder(l) => s.told_files(place, called(&l.root, &[]), &l.find, &|_| Some(0)),
                     About::Notices | About::Questions | About::Clips | About::Search(_) | About::Items(_) => {
-                        s.told_files(place, "", icon)
+                        s.told_files(place, "", "", icon)
                     }
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
@@ -265,7 +274,7 @@ impl App {
             s.media.watch(now.media);
         }
         if now.folders != s.wanted.folders {
-            s.folders.watch(now.folders.iter().cloned().collect());
+            s.folders.watch(now.folders.iter().filter(|l| Quest::below(l).is_none()).cloned().collect());
             // The first folder is shown again when a panel opens. What was inside it is not kept.
             s.said.retain(|a, _| match a {
                 About::Folder(l) => l.inside.is_empty() || now.folders.contains(l),
@@ -284,8 +293,12 @@ impl App {
             // Neither is what was copied.
             s.said.remove(&About::Clips);
         }
-        if now.quests != s.wanted.quests {
-            s.searches.watch(now.quests.iter().cloned().collect());
+        let quests = |w: &Wanted| -> Vec<Quest> {
+            w.quests.iter().cloned().chain(w.folders.iter().filter_map(Quest::below)).collect()
+        };
+        let sought = quests(&now);
+        if sought != quests(&s.wanted) {
+            s.searches.watch(sought);
             // What was found last can still be clicked until there is something newer.
             if now.quests.is_empty() {
                 s.said.retain(|a, _| !matches!(a, About::Search(_)));
@@ -393,11 +406,7 @@ impl App {
     fn leave_folder(&mut self, l: &Look) {
         for d in self.desks_mut().filter(|d| d.shown) {
             for f in &d.live.skin().feeds {
-                let now = Shows {
-                    sort: d.session.sorted(&f.from),
-                    hidden: d.session.shows_hidden(&f.from),
-                    ..Default::default()
-                };
+                let now = Shows { view: d.session.view_of(&f.from), ..Default::default() };
                 if about(f, &l.inside, &now, &d.filled.pages) == Some(About::Folder(l.clone())) {
                     d.session.leave(&f.name, &l.inside);
                     d.changed = true;

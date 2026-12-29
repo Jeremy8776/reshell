@@ -22,7 +22,14 @@ fn desk(photos: Photos) -> Desk {
         ("short".into(), text("boat")),
         ("hidden".into(), Val::Flag(true)),
     ]);
-    let m = FileMark { id: 1, file: "boat.png".into(), folder: false, stamp: [1, 0], icon: Some((5, 0)) };
+    let m = FileMark {
+        id: 1,
+        file: "boat.png".into(),
+        folder: false,
+        stamp: [1, 0],
+        icon: Some((5, 0)),
+        ..Default::default()
+    };
     let told = Answer { list: vec![r], files: vec![m], known: true, ..Default::default() };
     d.session.hear("desk", &Rc::new(told));
     d.session.photos = Rc::new(photos);
@@ -51,13 +58,13 @@ fn a_thumbnail_takes_the_place_of_the_icon_when_it_is_there() {
 fn the_skin_says_whether_hidden_files_are_shown() {
     let mut d = desk(Photos::default());
     let from = d.skin.feeds[0].from.clone();
-    assert!(!d.session.shows_hidden(&from));
+    assert!(!d.session.view_of(&from).hidden);
     d.session.my.insert("all".into(), Val::Flag(true));
-    assert!(d.session.shows_hidden(&from));
+    assert!(d.session.view_of(&from).hidden);
     let is = |src: &str| parse(src).unwrap().feeds[0].from.clone();
     assert!(matches!(
         is(&SKIN.replace("'my.all'", "true")),
-        Origin::Folder { hidden: Whether::Is(true), .. }
+        Origin::Folder { manner: Manner { hidden: Whether::Is(true), .. }, .. }
     ));
 }
 

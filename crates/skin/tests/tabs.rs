@@ -88,7 +88,17 @@ fn answer(place: &[String]) -> Rc<Answer> {
     let one = |(i, n): (usize, &&str)| {
         let r =
             Record::from([("id".into(), Val::Text((*n).into())), ("name".into(), Val::Text((*n).into()))]);
-        (r, FileMark { id: i as u64, file: (*n).into(), folder: true, stamp: [0; 2], icon: None })
+        (
+            r,
+            FileMark {
+                id: i as u64,
+                file: (*n).into(),
+                folder: true,
+                stamp: [0; 2],
+                icon: None,
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = ["x", "y"].iter().enumerate().map(one).unzip();
     let way = crumbs("Computer", place);

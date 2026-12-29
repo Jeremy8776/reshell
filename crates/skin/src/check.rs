@@ -3,7 +3,7 @@
 use crate::condition::BUILT_IN;
 use crate::control::{Control, Dial};
 use crate::entry::{PROGRAM_FIELDS, SCREEN_FIELDS, TRAY_FIELDS};
-use crate::feed::{Origin, SortBy, Whether};
+use crate::feed::Origin;
 use crate::go::To;
 use crate::props::Place;
 use crate::read::Seen;
@@ -46,13 +46,13 @@ pub fn inside(skin: &Skin, part: usize) -> Vec<usize> {
     let p = &skin.parts[part];
     let props = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1)).chain(&p.new).chain(&p.gone);
     let mut out: Vec<usize> = props.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied())).collect();
-    if let Kind::List { each, more, none, .. } = &p.kind {
-        out.extend([Some(*each), *more, *none].into_iter().flatten());
+    if let Kind::List { each, more, none, heads, .. } = &p.kind {
+        out.extend([Some(*each), *more, *none, *heads].into_iter().flatten());
     }
     out
 }
 
-fn panel_content(p: &Panel) -> impl Iterator<Item = usize> {
+pub fn panel_content(p: &Panel) -> impl Iterator<Item = usize> {
     let all = std::iter::once(&p.base).chain(p.when.iter().map(|w| &w.1));
     all.flat_map(|p| p.content.iter().flat_map(|c| c.iter().copied()))
 }
@@ -297,7 +297,9 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     if of(&Source::Screens) {
         fields.extend(SCREEN_FIELDS.iter().filter(|f| !fields.contains(f)).collect::<Vec<_>>());
     }
-    let feeds = skin.feeds.iter().filter(|f| of(&Source::Data(f.name.clone())));
+    let feeds = skin.feeds.iter().filter(|f| {
+        of(&Source::Data(f.name.clone())) || of(&Source::Data(crate::chosen::chosen_name(&f.name)))
+    });
     let mut all: BTreeSet<&str> = feeds.flat_map(|f| f.from.fields()).collect();
     if skin.feeds.iter().any(|f| of(&Source::Data(crate::go::way_name(&f.name)))) {
         all.extend(crate::go::WAY_FIELDS);
@@ -342,18 +344,13 @@ fn values(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         Kind::List { find: Some(n), .. } => Some(Name::My(n.clone())),
         _ => None,
     });
-    let sought = skin.feeds.iter().filter_map(|f| match &f.from {
-        Origin::Search { find: own, .. } | Origin::Folder { sort: SortBy::Own(own), .. } => {
-            Some(Name::My(own.clone()))
-        }
-        Origin::Items(i) => i.day.clone().map(Name::My),
-        _ => None,
+    let sought = skin.feeds.iter().flat_map(|f| match &f.from {
+        Origin::Search { find, .. } => vec![find.clone()],
+        Origin::Folder { manner, .. } => manner.own().cloned().collect(),
+        Origin::Items(i) => i.day.clone().into_iter().collect(),
+        _ => vec![],
     });
-    let hides = skin.feeds.iter().filter_map(|f| match &f.from {
-        Origin::Folder { hidden: Whether::Own(own), .. } => Some(Name::My(own.clone())),
-        _ => None,
-    });
-    let sought = sought.chain(hides);
+    let sought = sought.map(Name::My);
     for n in skin.names().into_iter().cloned().chain(lists.iter().cloned()).chain(searches).chain(sought) {
         let (full, hint) = match &n {
             Name::My(n) if !scripts && !own.contains(n.as_str()) => {

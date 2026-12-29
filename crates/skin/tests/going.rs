@@ -74,7 +74,17 @@ fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {
             ("name".into(), Val::Text(format!("<{n}>"))),
             ("free".into(), Val::Num(2048.0)),
         ]);
-        (r, FileMark { id: i as u64, file: (*n).into(), folder: true, stamp: [0; 2], icon: None })
+        (
+            r,
+            FileMark {
+                id: i as u64,
+                file: (*n).into(),
+                folder: true,
+                stamp: [0; 2],
+                icon: None,
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = all.iter().enumerate().map(one).unzip();
     let place: Vec<String> = place.iter().map(|p| p.to_string()).collect();
@@ -196,7 +206,7 @@ fn a_value_of_the_skin_says_the_order() {
         ("-", (FileSort::Name, false)),
     ] {
         w.0.session.my.insert("sort".into(), Val::Text(text.into()));
-        assert_eq!(w.0.session.sorted(&from), order, "{text}");
+        assert_eq!(w.0.session.view_of(&from).sort, order, "{text}");
     }
 }
 

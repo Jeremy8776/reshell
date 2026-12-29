@@ -5,7 +5,6 @@
 //! - Only disks of this computer count. One of another computer in the network is neither listed nor opened.
 //! - A drive with nothing in it is left out, and Windows does not ask the person to put something in.
 use crate::listing::{Item, Kind, Listing, root};
-use crate::stamp::Stamp;
 use std::path::PathBuf;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Diagnostics::Debug::{
@@ -67,7 +66,7 @@ pub(crate) fn read() -> Listing {
     unsafe {
         let _ = SetThreadErrorMode(before, None);
     }
-    Listing { items, more: 0 }
+    Listing { items, ..Default::default() }
 }
 
 fn one(letter: char) -> Option<Item> {
@@ -89,14 +88,10 @@ fn one(letter: char) -> Option<Item> {
     Some(Item {
         file: format!("{letter}:"),
         kind: Kind::Folder,
-        ending: String::new(),
         size: Some(all),
-        changed: String::new(),
-        online: false,
-        hidden: false,
         dressed: true,
-        stamp: Stamp::default(),
         disk: Some(Disk { name: format!("{name} ({letter}:)"), free }),
+        ..Default::default()
     })
 }
 

@@ -333,7 +333,7 @@ impl App {
     fn unmade(&self, s: &Scene, key: &str) -> Option<Rect> {
         let list = s.body.find(key.rsplit_once('/')?.0)?;
         let all = self.desk.session.shown_in(self.desk.live.skin(), &list.key);
-        let rows = list.rows?;
+        let rows = list.rows.as_ref()?;
         all.iter().take(rows.count).position(|e| e.0 == key).map(|i| rows.spot(i))
     }
 
@@ -349,7 +349,7 @@ impl App {
                 Some(Kind::Field(_)) => fields += 1,
                 Some(Kind::List { find: Some(f), each, .. }) => {
                     let its = n.kids.iter().filter(|k| k.part == Some(*each));
-                    let all = match n.rows {
+                    let all = match &n.rows {
                         Some(r) => {
                             let all = self.desk.session.shown_in(self.desk.live.skin(), &n.key);
                             all.into_iter().take(r.count).map(|e| e.0).collect()

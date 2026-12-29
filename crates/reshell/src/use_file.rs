@@ -26,7 +26,11 @@ pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String
         let (Some(first), Some(path)) = (all.first(), paths.first()) else { return };
         match how {
             FileUse::Copy => _ = copy(&all),
-            FileUse::Show => _ = show(&all),
+            FileUse::Show => {
+                let beside = |p: &&PathBuf| p.parent() == path.parent();
+                let its = paths.iter().zip(&all).filter(|(p, _)| beside(p)).map(|(_, i)| *i);
+                _ = show(&its.collect::<Vec<_>>());
+            }
             FileUse::Path => post(Event::Copied(as_text(&paths))),
             FileUse::Properties => _ = helper::start(Job::Properties, &paths),
             FileUse::Open => {
@@ -52,7 +56,7 @@ fn as_text(paths: &[PathBuf]) -> String {
     paths.iter().map(|p| format!("\"{}\"", p.display())).collect::<Vec<_>>().join("\r\n")
 }
 
-/// In Explorer, all marked. They are in one folder.
+/// In Explorer, all marked that are in the folder of the first one.
 unsafe fn show(all: &[*mut ITEMIDLIST]) -> windows::core::Result<()> {
     unsafe {
         let folder = ILClone(all[0]);

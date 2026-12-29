@@ -178,12 +178,17 @@ impl View {
         self.minimised = on;
         if on {
             window::show(&self.show, false);
+            self.sights.hide();
         } else {
             // The panel may have changed its place or its shape meanwhile.
             (self.behind, self.shape) = (true, vec![]);
             self.windows(self.shown && !self.covered);
         }
         !on
+    }
+    /// The one that is on the taskbar, if this is an ordinary window.
+    pub fn as_window(&self) -> Option<isize> {
+        (self.layer == Layer::Normal).then_some(self.input.0.0 as isize)
     }
     pub fn restore(&self) {
         window::restore(&self.input);
@@ -278,7 +283,7 @@ impl View {
         if !self.open {
             // The panel fades with the picture below it.
             self.sights.clear();
-        } else if !self.covered {
+        } else if !self.covered && !self.minimised {
             return self.sights.follow(&files, (work.left as f32, work.top as f32), now);
         }
         false

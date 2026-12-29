@@ -87,7 +87,7 @@ impl App {
             let Some(p) = n.part.filter(|p| skin.walks(*p)) else { return };
             let Kind::List { each, .. } = skin.parts[p].kind else { return };
             let its = n.kids.iter().filter(|k| k.part == Some(each)).map(|k| (k.key.clone(), k.touch));
-            let entries = match n.rows {
+            let entries = match &n.rows {
                 Some(r) => {
                     let all = self.desk.session.shown_in(skin, &n.key);
                     all.into_iter().take(r.count).enumerate().map(|(i, e)| (e.0, r.spot(i))).collect()

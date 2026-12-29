@@ -44,7 +44,17 @@ fn notices() -> (Vec<Record>, Vec<FileMark>) {
     let one = |(id, (app, title, text, time)): (u64, (&str, &str, &str, &str))| {
         let all = [("app", app), ("title", title), ("text", text), ("time", time), ("id", &id.to_string())];
         let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
-        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     (NOTICES..).zip(SAID).map(one).unzip()
 }
@@ -63,7 +73,17 @@ fn clips() -> (Vec<Record>, Vec<FileMark>) {
     let one = |(id, (text, time)): (u64, (&str, &str))| {
         let all = [("text", text), ("time", time), ("id", &id.to_string())];
         let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
-        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     (CLIPS..).zip(COPIED).map(one).unzip()
 }
@@ -111,7 +131,17 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
             ("size".into(), if folder { Val::Nothing } else { Val::Num(size) }),
             ("changed".into(), text(changed)),
         ]);
-        (r, FileMark { id, file: name.into(), folder, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: name.into(),
+                folder,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     all.into_iter().map(one).unzip()
 }
@@ -141,7 +171,17 @@ fn questions() -> (Vec<Record>, Vec<FileMark>) {
         for i in 0..reshell_skin::MOST_BUTTONS {
             r.insert(format!("button_{}", i + 1), text(buttons.get(i).unwrap_or(&"")));
         }
-        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     (ASKS..).zip(ASKED).map(one).unzip()
 }
@@ -158,7 +198,17 @@ fn disks() -> (Vec<Record>, Vec<FileMark>) {
             ("free".into(), Val::Num(free)),
             ("used".into(), Val::Num(1.0 - free / all)),
         ]);
-        (r, FileMark { id, file: letter.into(), folder: true, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: letter.into(),
+                folder: true,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     let all = [("C:", "Windows", 1.0e12, 3.1e11), ("D:", "Photos", 2.0e12, 1.5e12)];
     (FILES..).zip(all).map(one).unzip()
@@ -264,7 +314,8 @@ pub fn answer(from: &Origin) -> Answer {
             (list, marks) = clips();
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
-        Origin::Folder { folder, sort, only, .. } => {
+        Origin::Folder { folder, only, manner } => {
+            let sort = &manner.sort;
             // A file window is in a folder. The disks beside it are not.
             let inside = folder == COMPUTER && !matches!(sort, SortBy::Is(_));
             let place = ["C:", "Users", "You", "Documents"].map(String::from);
@@ -279,10 +330,19 @@ pub fn answer(from: &Origin) -> Answer {
             values.insert("back".into(), Val::Flag(true));
             values.insert("forward".into(), Val::Flag(false));
             values.insert("depth".into(), Val::Num(place.len() as f64));
-            values.insert("more".into(), Val::Num(0.0));
+            values.extend(["more", "chosen"].map(|n| (n.to_string(), Val::Num(0.0))));
+            values.insert("chosen_size".into(), Val::Nothing);
+            let flags = [("busy", false), ("whole", true), ("deep", false)];
+            values.extend(flags.map(|(n, on)| (n.to_string(), Val::Flag(on))));
             let sort = if let SortBy::Is(s) = sort { *s } else { FileSort::Name };
             (list, marks) = if folder == COMPUTER && !inside { disks() } else { files(sort, only) };
             values.insert("count".into(), Val::Num(list.len() as f64));
+            let group = [
+                ("folder", Val::Nothing),
+                ("group", Val::Nothing),
+                ("group_count", Val::Num(list.len() as f64)),
+            ];
+            list.iter_mut().for_each(|r| r.extend(group.clone().map(|(n, v)| (n.to_string(), v))));
         }
         Origin::Items(i) => (values, list) = items(i),
         Origin::Search { .. } => {

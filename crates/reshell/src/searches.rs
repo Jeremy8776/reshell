@@ -89,6 +89,7 @@ mod tests {
             dressed: false,
             stamp: Stamp::new(1, 2),
             disk: None,
+            ..Default::default()
         };
         Hit {
             root: r"D:\Private\Papers".into(),
@@ -101,7 +102,7 @@ mod tests {
     fn a_skin_sees_the_folder_and_not_the_way_to_it() {
         let f = Files::default();
         let hits = vec![hit(&[], "a.txt"), hit(&["Letters", "2026"], "a.txt")];
-        let (values, list, cards) = f.found(Hits { hits, busy: true, whole: false });
+        let (values, list, cards) = f.found(Hits { hits, busy: true, whole: false, more: 0 });
         assert_eq!([&values["count"], &values["busy"]], [&Val::Num(2.0), &Val::Flag(true)]);
         assert_eq!([list[0]["folder"].show(), list[1]["folder"].show()], ["Papers", "2026"]);
         let told = format!("{values:?}{list:?}");

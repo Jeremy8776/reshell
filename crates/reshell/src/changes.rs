@@ -79,7 +79,7 @@ impl Changes {
 }
 
 pub fn named(m: FileMark) -> Named {
-    Named { file: m.file, stamp: Stamp::from(m.stamp) }
+    Named { below: m.below, file: m.file, stamp: Stamp::from(m.stamp) }
 }
 
 fn order(at: Place, what: FileChange) -> Order {
@@ -196,6 +196,7 @@ impl App {
                 Ok(())
             })?;
         }
+        self.hub.sources.look_again();
         // Whoever stopped it knows.
         if let Some(p) = outcome.problem.filter(|p| *p != Problem::Stopped) {
             menu::tell(self.control.0, &p.to_string());
@@ -236,7 +237,14 @@ mod tests {
     #[test]
     fn the_file_that_was_seen_is_named() {
         let stamp = Stamp::new(7, 9);
-        let m = FileMark { id: 1, file: "a.txt".into(), folder: false, stamp: stamp.into(), icon: None };
-        assert_eq!(named(m), Named { file: "a.txt".into(), stamp });
+        let m = FileMark {
+            id: 1,
+            file: "a.txt".into(),
+            folder: false,
+            stamp: stamp.into(),
+            icon: None,
+            ..Default::default()
+        };
+        assert_eq!(named(m), Named { below: vec![], file: "a.txt".into(), stamp });
     }
 }

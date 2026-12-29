@@ -22,6 +22,8 @@ mod undo;
 pub use carry::{Fit, Keys, Way, carried, load};
 use engine::{Engine, Todo};
 use reshell_sources::{Held, Stamp, hold, plain};
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use undo::Step;
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
@@ -34,8 +36,10 @@ pub struct Place {
 }
 
 /// A file or folder as it was seen in a list.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Named {
+    /// The way to its folder from the one of the order. Empty: it is in that one.
+    pub below: Vec<String>,
     /// As it is called on the disk.
     pub file: String,
     pub stamp: Stamp,
@@ -224,10 +228,40 @@ fn find(folder: &Path, n: &Named) -> Result<Option<PathBuf>, Problem> {
     }
 }
 
+/// Files of an order that are still there, and their folders, which stay where they are for as long as this lives.
+struct Found {
+    paths: Vec<PathBuf>,
+    folders: Vec<Held>,
+}
+
+impl Found {
+    /// Without what goes along with a folder that is among them as well. That one could not go while something in it is held.
+    fn outermost(mut self) -> Found {
+        let whole: HashSet<PathBuf> = self.paths.iter().cloned().collect();
+        self.paths.retain(|p| !p.ancestors().skip(1).any(|a| whole.contains(a)));
+        let around: HashSet<&Path> = self.paths.iter().filter_map(|p| p.parent()).collect();
+        self.folders.retain(|f| around.contains(f.path.as_path()));
+        self
+    }
+}
+
 /// All of them, or none when one is another file now.
-fn find_all(folder: &Path, all: &[Named]) -> Result<Vec<PathBuf>, Problem> {
-    let found = all.iter().map(|n| find(folder, n)).collect::<Result<Vec<_>, _>>()?;
-    Ok(found.into_iter().flatten().collect())
+fn find_all(at: &Place, all: &[Named]) -> Result<Found, Problem> {
+    let mut folders: BTreeMap<&[String], Held> = BTreeMap::new();
+    let mut paths = vec![];
+    for n in all {
+        let folder = match folders.entry(&n.below) {
+            Entry::Occupied(f) => f.into_mut(),
+            Entry::Vacant(f) => f.insert(held(&within(at, n))?),
+        };
+        paths.extend(find(&folder.path, n)?);
+    }
+    Ok(Found { paths, folders: folders.into_values().collect() })
+}
+
+/// The folder that this is in.
+fn within(at: &Place, n: &Named) -> Place {
+    Place { root: at.root.clone(), inside: [&at.inside[..], &n.below].concat() }
 }
 
 pub(crate) fn name_of(p: &Path) -> String {
@@ -245,7 +279,7 @@ fn rename(at: &Place, what: &Named, to: &str, person: &Person, steps: &mut Vec<S
     if !plain(to) {
         return Err(Problem::BadName);
     }
-    let folder = held(at)?;
+    let folder = held(&within(at, what))?;
     let Some(path) = find(&folder.path, what)? else { return Ok(()) };
     if !path.is_dir() && ending(&what.file) != ending(to) && !(person.ask)(Question::Ending) {
         return Ok(());
@@ -264,14 +298,17 @@ fn rename(at: &Place, what: &Named, to: &str, person: &Person, steps: &mut Vec<S
 }
 
 fn recycle(at: &Place, what: &[Named], person: &Person, steps: &mut Vec<Step>) -> Tried {
-    let folder = held(at)?;
-    into_bin(find_all(&folder.path, what)?, person, steps)
+    let mut found = find_all(at, what)?.outermost();
+    into_bin(std::mem::take(&mut found.paths), person, steps)
 }
 
 pub(crate) fn into_bin(all: Vec<PathBuf>, person: &Person, steps: &mut Vec<Step>) -> Tried {
-    let Some(first) = all.first() else { return Ok(()) };
-    if !bin::there(first) {
-        return Err(Problem::NoBin(name_of(first)));
+    let mut folders = HashSet::new();
+    if let Some(p) = all.iter().filter(|p| folders.insert(p.parent())).find(|p| !bin::there(p)) {
+        return Err(Problem::NoBin(name_of(p)));
+    }
+    if all.is_empty() {
+        return Ok(());
     }
     if let Some(p) = all.iter().find(|p| cloud::online(p)) {
         return Err(Problem::Online(name_of(p)));
@@ -284,11 +321,8 @@ pub(crate) fn into_bin(all: Vec<PathBuf>, person: &Person, steps: &mut Vec<Step>
 }
 
 fn cut(at: &Place, what: &[Named]) -> Tried {
-    let folder = held(at)?;
-    match find_all(&folder.path, what)? {
-        all if all.is_empty() => Ok(()),
-        all => clip::cut(&all),
-    }
+    let found = find_all(at, what)?.outermost();
+    if found.paths.is_empty() { Ok(()) } else { clip::cut(&found.paths) }
 }
 
 fn paste(at: &Place, person: &Person, steps: &mut Vec<Step>) -> Tried {

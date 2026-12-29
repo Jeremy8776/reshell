@@ -2,7 +2,7 @@
 //!
 //! Invariant: nothing is written over. The name is taken with an empty file of ours first, and only that one is filled.
 use crate::undo::Step;
-use crate::{Named, Place, Problem, Tried, find_all, held, name_of};
+use crate::{Named, Place, Problem, Tried, find_all, name_of};
 use reshell_sources::Stamp;
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
@@ -15,15 +15,15 @@ use windows::core::{HSTRING, Interface};
 const MOST_TRIES: usize = 1000;
 
 pub(crate) fn link(at: &Place, what: &[Named], steps: &mut Vec<Step>) -> Tried {
-    let folder = held(at)?;
-    for p in find_all(&folder.path, what)? {
-        let now = free(&folder.path, &name_of(&p))?;
-        if let Err(e) = write(&p, &now) {
+    let found = find_all(at, what)?;
+    for p in found.paths.iter() {
+        let now = free(p.parent().unwrap_or(p), &name_of(p))?;
+        if let Err(e) = write(p, &now) {
             // It is the empty one from a moment ago.
             let _ = std::fs::remove_file(&now);
             return Err(Problem::Other(format!(
                 "Windows made no shortcut to \"{}\": {}",
-                name_of(&p),
+                name_of(p),
                 e.message()
             )));
         }

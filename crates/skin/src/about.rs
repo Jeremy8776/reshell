@@ -2,6 +2,7 @@
 //!
 //! The entry is kept as it was at that moment. The list may show something else before the person has chosen, and an
 //! order must still mean what was clicked, or nothing.
+use crate::chosen::chosen_of;
 use crate::places::{belongs, panel_of};
 use crate::{Entry, FileMark, Record, Session, Skin, Source, Val, Who, World};
 
@@ -61,7 +62,15 @@ impl Session {
             }
             let name = entry.get("name").map(Val::show).unwrap_or_default();
             let (panel, place) = (panel_of(from).to_string(), a.place.clone());
-            Some(About { panel, feed: feed.clone(), place, entry, name, file, others })
+            Some(About {
+                panel,
+                feed: chosen_of(feed).unwrap_or(feed).into(),
+                place,
+                entry,
+                name,
+                file,
+                others,
+            })
         });
         // From a menu it goes on about the same thing, such as a panel for its new name.
         let found = from_list.or_else(|| {

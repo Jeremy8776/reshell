@@ -8,6 +8,7 @@ use crate::skin::{Choosing, Kind, Source};
 use crate::value::Val;
 use crate::{Session, Skin};
 use smooth_shapes::Rect;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stride {
@@ -113,7 +114,7 @@ impl Session {
         }
         let all = self.shown_in(skin, list);
         let its = format!("{list}/");
-        let had: Vec<String> = self.chosen.iter().filter(|k| k.starts_with(&its)).cloned().collect();
+        let had: BTreeSet<String> = self.chosen.iter().filter(|k| k.starts_with(&its)).cloned().collect();
         self.chosen.retain(|k| !k.starts_with(&its));
         let new = all.into_iter().map(|e| e.0).filter(|k| match what {
             Pick::All => true,

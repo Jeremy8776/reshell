@@ -61,8 +61,8 @@ pub enum Effect {
         feed: String,
         place: Vec<String>,
         file: String,
-        /// Others that are chosen as well, in the same place. Only for `Copy` and `Show`.
-        more: Vec<String>,
+        /// Others that are chosen as well, each with its way. Not for `Open`.
+        more: Vec<(Vec<String>, String)>,
         how: FileUse,
     },
     /// The same for one that a search has found, by its number.

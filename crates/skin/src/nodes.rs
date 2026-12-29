@@ -122,7 +122,7 @@ impl Nodes<'_, '_> {
             from: k.part.new.as_ref().filter(|_| !k.steady).map(|more| self.other(k, more, PART)),
             to: k.part.gone.as_ref().filter(|_| !k.steady).map(|more| self.other(k, more, LEAVE)),
             steady: k.steady,
-            rows: k.rows.map(|r| Rows { first: r.first.offset(on_screen.x, on_screen.y), ..r }),
+            rows: k.rows.clone().map(|r| Rows { first: r.first.offset(on_screen.x, on_screen.y), ..r }),
             touch: self.touch(k, on_screen, look),
             says: self.says(k),
             scroll: k.props.scroll.filter(|s| *s).map(|_| k.scroll),

@@ -31,14 +31,12 @@ impl Drop for Place {
 
 fn look(root: &Path, inside: &[&str]) -> Look {
     let inside = inside.iter().map(|s| s.to_string()).collect();
-    Look {
-        root: root.to_str().unwrap().into(),
-        inside,
-        sort: Sort::Name,
-        turned: false,
-        only: vec![],
-        hidden: false,
-    }
+    Look { root: root.to_str().unwrap().into(), inside, ..Default::default() }
+}
+
+/// Those with the letters in them, in their order.
+fn rank(names: &[&str], words: &str) -> Vec<usize> {
+    (0..names.len()).filter(|i| names[*i].to_lowercase().contains(words)).collect()
 }
 
 struct Watcher(Folders, Receiver<(Look, Answer<Listing>)>);
@@ -49,7 +47,7 @@ impl Watcher {
         let tell = move |n| {
             let _ = tx.send(n);
         };
-        let mut w = Watcher(Folders::new(tell), rx);
+        let mut w = Watcher(Folders::new(rank, tell), rx);
         w.watch(all);
         w
     }
@@ -277,14 +275,7 @@ fn files_that_are_only_online_stay_there() {
 fn the_folders_of_windows() {
     // A computer may not have them all, but never may it be somewhere else.
     for f in ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"] {
-        let l = Look {
-            root: f.into(),
-            inside: vec![],
-            sort: Sort::Changed,
-            turned: false,
-            only: vec![],
-            hidden: false,
-        };
+        let l = Look { root: f.into(), sort: Sort::Changed, ..Default::default() };
         let got = once(&l);
         assert!(got.is_ok_and(|l| l.items.len() <= MOST_FILES), "{f}");
     }
@@ -321,4 +312,28 @@ fn what_windows_hides_is_shown_when_somebody_wants_it() {
     let all = [("folder", true), ("a.txt", false), ("hidden.txt", true), ("system.txt", false)];
     assert_eq!(names(true), of(&all), "those of Windows itself stay out");
     mark("both.txt", &["-h", "-s"]);
+}
+
+#[test]
+fn a_folder_can_show_less_and_in_groups() {
+    let p = Place::new("less");
+    create_dir(p.join("Boats")).unwrap();
+    for (f, n) in [("boat.png", 5), ("red boat.txt", 40_000), ("sail.png", 5), ("empty.txt", 0)] {
+        write(p.join(f), vec![0; n]).unwrap();
+    }
+    let see = |l: Look| -> Vec<(String, &'static str)> {
+        Watcher::new(&[&l]).next().unwrap().items.into_iter().map(|i| (i.file, i.group)).collect()
+    };
+    let names = |l: Look| see(l).into_iter().map(|e| e.0).collect::<Vec<_>>();
+    let all = || look(&p.0, &[]);
+    assert_eq!(names(Look { find: "boat".into(), ..all() }), ["Boats", "boat.png", "red boat.txt"]);
+    let filter = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+    assert_eq!(names(Look { filter: filter(&["pictures", "today"]), ..all() }), ["boat.png", "sail.png"]);
+    assert!(names(Look { filter: filter(&["older"]), ..all() }).is_empty());
+    let got =
+        see(Look { group: Some((Sort::Size, false)), filter: filter(&["pictures", "documents"]), ..all() });
+    let want =
+        [("empty.txt", "Empty"), ("boat.png", "Tiny"), ("sail.png", "Tiny"), ("red boat.txt", "Small")];
+    assert_eq!(got, want.map(|w| (w.0.to_string(), w.1)));
+    assert!(see(all()).iter().all(|e| e.1.is_empty()));
 }

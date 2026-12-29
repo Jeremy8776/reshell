@@ -8,7 +8,7 @@
 //!   that is about this file. No script reaches that, so a name is never made up.
 use crate::effect::Effect;
 use crate::entry::FileMark;
-use crate::feed::Origin;
+use crate::feed::{Origin, source_of};
 use crate::places::panel_of;
 use crate::reader::Reader;
 use crate::session::{Session, Who};
@@ -73,7 +73,7 @@ impl Session {
     pub(crate) fn change_here(&mut self, skin: &Skin, who: &Who, feed: String, what: FileChange) {
         let panel = panel_of(&who.key);
         let place = match self.about.get(panel).filter(|a| a.feed == feed) {
-            Some(a) => a.place.clone(),
+            Some(a) => a.file.as_ref().map_or(a.place.clone(), |f| f.place(&a.place)),
             // Before the first answer nobody knows whether this folder may be seen at all.
             None => match self.fed_of(panel).get(&feed) {
                 Some(a) => a.place.clone(),
@@ -125,7 +125,7 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::UndoChange => skin.asks.folders.iter().map(String::as_str).collect(),
         _ => {
             let listed = skin.parts.iter().filter_map(|p| match &p.kind {
-                Kind::List { of: Source::Data(n), .. } => folder(n),
+                Kind::List { of: Source::Data(n), .. } => folder(source_of(n)),
                 _ => None,
             });
             listed.collect()

@@ -59,6 +59,7 @@ The keyboard goes to our window only if Explorer's would have had it.
 | `sort = "my.sort"` | The order is a value of the skin, so a click on a column can change it |
 | `"tab files ..."`, `of = "data.files.tabs"`, `"another window ..."` | Tabs, and one more window of the same skin |
 | `type = "preview"` and `on.space` | Space shows what is in the chosen file. Built on 29/12/2026, see [the settings](SKIN-SETTINGS.md#what-is-in-a-file-preview) |
+| `find`, `deep`, `filter`, `group` in a source, `heads` in a list, `of = "data.files.chosen"` | Finding in all folders inside, filters, groups, and what is known about the chosen files |
 | `explorer = "files"` in a panel | This is the one that opens in place of Explorer, if the person has switched that on, and `files` is the source that shows the folder |
 
 **The permission is a larger one than before.** `folders = ["Computer"]` lets a skin see the names of all files and folders and where they are. It never sees what is in a file, also when it shows a preview. Reshell says exactly that when it asks.
@@ -85,9 +86,9 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Hidden files, file endings | Built, two switches in the menu "View". The files of Windows itself stay hidden | 4 |
 | Long lists | Built, up to 20,000 entries in a folder. More are counted and not shown | 4 |
 | Tabs, and more than one window | Built. Each window has its own tabs, view and size. A folder that another program opens is a new tab in the window used last | 5 |
-| Search in all folders inside | Missing, only in this folder | 6 |
-| Filters on a column, grouping | Missing | 6 |
-| Details pane, preview pane | Only the preview on Space | 6 |
+| Search in all folders inside | Built, by name, with "Go to its folder". Up to 5,000 files, and a minute at most. Not by what is in a file | 6 |
+| Filters on a column, grouping | Built: one menu for type, date and size, and groups by name, type, date or size | 6 |
+| Details pane, preview pane | Built, Alt+Shift+P and Alt+P. The foot says how many are chosen and how large they are | 6 |
 | Navigation tree | Missing, places and disks are there | 7 |
 | Quick access: own pins, recent files | Missing | 7 |
 | New text document and other new files | Missing | 7 |
@@ -108,7 +109,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 3. **By hand and by key** (built): shortcuts, maximise, properties, the path, a shortcut to a file.
 4. **Looking** (built): thumbnails, views, hidden files, long lists.
 5. **Tabs and windows** (built): tabs with the keys of Explorer, and up to 16 windows of a skin.
-6. **Finding**: in all folders inside, filters, groups, panes.
+6. **Finding** (built): in all folders inside, filters, groups, panes.
 7. **Places**: a tree, pins, recent files, new files.
 8. **With others**: "More...", ZIP files, a marked file, snapping.
 9. **Elsewhere**: other computers, the Recycle Bin, phones.
@@ -143,6 +144,11 @@ Tabs and windows, in the same way:
 - Another window at the same folder, there after about half a second, with its own view and its own way back. Closing either one leaves the other.
 
 Not built of that: putting tabs in another order by dragging, and dropping a file on a tab.
+
+Finding, in the same way:
+
+- A name in three folders below each other, there 0.02 s after the last letter. "Go to its folder", groups, a filter with words of two columns, and everything again.
+- The details of one file, of all, and the preview of a picture and a text. The window of the preview lies right above ours and below the windows of others, goes when ours is minimised, and comes back.
 
 Not tried of "Looking": Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
 

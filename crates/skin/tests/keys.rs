@@ -48,7 +48,17 @@ fn desk() -> Desk {
     let all = [(1, "a.txt"), (2, "b.pdf"), (3, "bc.png"), (4, "d.txt")].map(|(id, name)| {
         let text = |t: &str| Val::Text(t.to_string());
         let r = Record::from([("id".into(), text(&id.to_string())), ("name".into(), text(name))]);
-        (r, FileMark { id, file: name.into(), folder: false, stamp: [id, 0], icon: None })
+        (
+            r,
+            FileMark {
+                id,
+                file: name.into(),
+                folder: false,
+                stamp: [id, 0],
+                icon: None,
+                ..Default::default()
+            },
+        )
     });
     let (list, files) = all.into_iter().unzip();
     d.session.hear("desk", &Rc::new(Answer { list, files, known: true, ..Default::default() }));

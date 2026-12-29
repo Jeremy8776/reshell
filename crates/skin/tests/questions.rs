@@ -48,7 +48,17 @@ fn answer(ids: &[u64]) -> Rc<Answer> {
             ("button_1".into(), text("Yes")),
             ("button_2".into(), text("No")),
         ]);
-        (r, FileMark { id: *id, file: String::new(), folder: false, stamp: [0; 2], icon: None })
+        (
+            r,
+            FileMark {
+                id: *id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: None,
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = ids.iter().map(one).unzip();
     let values = Record::from([("count".into(), Val::Num(ids.len() as f64))]);

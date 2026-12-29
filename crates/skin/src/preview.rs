@@ -1,31 +1,56 @@
-//! Looking into a file without opening it: a part with `type = "preview"` in a panel with `of = "item"`.
+//! Looking into a file without opening it: a part with `type = "preview"` in a panel with `of = "item"`, or beside the files in
+//! a window, in a list of those that are chosen.
 //!
 //! Invariants:
 //! - What is in the file never comes here. A skin says where it is to be seen, and the program shows it there.
-//! - It is only in panels on top of all windows, because the program lays a window of its own over the part.
-use crate::check::parts_of;
+//! - It is only in panels on top of all windows and in windows, because the program lays a window of its own over the part, and
+//!   knows for these where that has to be among the others.
+use crate::check::{inside, panel_content, parts_of};
 use crate::chord::Chord;
+use crate::chosen::chosen_of;
 use crate::places::panel_of;
 use crate::read::Seen;
 use crate::reader::Reader;
 use crate::scene::{Scene, answers};
 use crate::session::Session;
-use crate::skin::{Kind, Layer, On, Skin, Trigger};
+use crate::skin::{Kind, Layer, On, Skin, Source, Trigger};
 use crate::value::Val;
+use std::collections::BTreeSet;
 
 /// Whether files are looked into in this panel.
 pub fn previews(skin: &Skin, panel: usize) -> bool {
     parts_of(skin, panel).into_iter().any(|i| skin.parts[i].kind == Kind::Preview)
 }
 
+/// Whether one of them is of no file: neither the panel is about one, nor is it in a list of the chosen ones.
+fn of_nothing(skin: &Skin, panel: usize) -> bool {
+    let mut left: Vec<usize> = panel_content(&skin.panels[panel]).collect();
+    let mut been = BTreeSet::new();
+    while let Some(i) = left.pop() {
+        let entry = match &skin.parts[i].kind {
+            Kind::Preview => return true,
+            Kind::List { of: Source::Data(n), each, .. } if chosen_of(n).is_some() => Some(*each),
+            _ => None,
+        };
+        let more: Vec<usize> =
+            inside(skin, i).into_iter().filter(|p| Some(*p) != entry && been.insert(*p)).collect();
+        left.extend(more);
+    }
+    false
+}
+
 pub(crate) fn check(rd: &Reader, skin: &Skin, seen: &Seen) {
     for (p, at) in seen.panels.iter().enumerate().filter(|p| previews(skin, p.0)) {
         let panel = &skin.panels[p];
-        if !panel.about {
+        if !panel.about && of_nothing(skin, p) {
             let what = "type = \"preview\" only works in a panel with of = \"item\"";
-            rd.report(*at, format!("{what}, so [panel.{}] needs that", panel.name));
-        } else if panel.layer != Layer::Top {
-            rd.report(*at, format!("a preview needs layer = \"top\" in [panel.{}]", panel.name));
+            let or = "or in a list of the chosen files, such as of = \"data.files.chosen\"";
+            rd.report(*at, format!("{what}, so [panel.{}] needs that, {or}", panel.name));
+        } else if panel.layer != Layer::Top && !panel.window {
+            rd.report(
+                *at,
+                format!("a preview needs layer = \"top\" or window = true in [panel.{}]", panel.name),
+            );
         }
     }
     let hears = |p: &usize| skin.panels[*p].keys;

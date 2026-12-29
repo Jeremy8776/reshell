@@ -51,7 +51,7 @@ impl Seeker {
     }
     /// The last answer to this.
     fn find(&mut self, roots: &[String], words: &str) -> Answer<Hits> {
-        let q = Quest { roots: roots.into(), words: words.into() };
+        let q = Quest { roots: roots.into(), words: words.into(), within: None };
         self.0.watch(vec![q.clone()]);
         let end = Instant::now() + LONGEST;
         loop {
@@ -169,7 +169,7 @@ fn many_files() {
     });
     let mut s = Seeker::new();
     let home = [p.root("")];
-    s.0.watch(vec![Quest { roots: home.to_vec(), words: "f1".into() }]);
+    s.0.watch(vec![Quest { roots: home.to_vec(), words: "f1".into(), within: None }]);
     let begin = Instant::now();
     let one = s.find(&home, "f399-49").unwrap();
     println!("20,000 files in {:?}", begin.elapsed());
@@ -184,4 +184,70 @@ fn many_files() {
     while s.1.try_recv().is_ok() {}
     p.file("f399-49 again.txt");
     assert!(s.1.recv_timeout(Duration::from_secs(1)).is_err());
+}
+
+/// From the folder that somebody is in: all that fits, in the order and with the groups that they want.
+#[test]
+fn from_a_folder_everything_below_is_found() {
+    let p = Place::new("below");
+    for f in ["boat.txt", "a/boat 2.png", "a/b/boat 10.png", "a/b/sail.png", ".git/boat 1.txt", "z/no.txt"] {
+        p.file(f);
+    }
+    let look = Look {
+        root: p.root(""),
+        inside: vec!["a".into()],
+        find: "boat".into(),
+        deep: true,
+        ..Default::default()
+    };
+    let mut s = Seeker::new();
+    let mut ask = |l: &Look| {
+        let q = Quest::below(l).unwrap();
+        s.0.watch(vec![q.clone()]);
+        loop {
+            let (of, got) = s.1.recv_timeout(LONGEST).expect("news");
+            let got = got.unwrap();
+            if of == q && !got.busy {
+                return got.listing(l);
+            }
+        }
+    };
+    let said = |l: &Listing| -> Vec<(String, String)> {
+        l.items.iter().map(|i| (i.below.join("/"), i.file.clone())).collect()
+    };
+    let of =
+        |all: &[(&str, &str)]| -> Vec<_> { all.iter().map(|a| (a.0.to_string(), a.1.to_string())).collect() };
+    let got = ask(&look);
+    assert_eq!(said(&got), of(&[("", "boat 2.png"), ("b", "boat 10.png")]));
+    assert!(!got.cut && !got.busy && got.more == 0);
+    let top = Look { inside: vec![], filter: vec!["documents".into()], ..look.clone() };
+    assert_eq!(said(&ask(&top)), of(&[(".git", "boat 1.txt"), ("", "boat.txt")]));
+    let turned = Look { filter: vec![], turned: true, group: Some((Sort::Kind, false)), ..top };
+    let got = ask(&turned);
+    let groups: Vec<_> = got.items.iter().map(|i| (i.group, i.file.as_str())).collect();
+    let want = [("Documents", "boat.txt"), ("Documents", "boat 1.txt"), ("Pictures", "boat 10.png")];
+    assert_eq!((&groups[..3], groups.len()), (&want[..], 4));
+    assert!(Quest::below(&Look { deep: false, ..look.clone() }).is_none());
+    assert!(Quest::below(&Look { find: String::new(), ..look }).is_none());
+}
+
+#[test]
+fn what_was_found_is_looked_for_again_when_files_have_gone() {
+    let p = Place::new("again");
+    p.file("in/boat.txt");
+    p.file("in/boat 2.txt");
+    let look = Look { root: p.root(""), find: "boat".into(), deep: true, ..Default::default() };
+    let mut s = Seeker::new();
+    s.0.watch(vec![Quest::below(&look).unwrap()]);
+    let next = || loop {
+        let got = s.1.recv_timeout(LONGEST).expect("news").1.unwrap();
+        if !got.busy {
+            return got.hits.len();
+        }
+    };
+    assert_eq!(next(), 2);
+    std::fs::remove_file(p.0.join("in/boat.txt")).unwrap();
+    s.0.again();
+    let got = s.1.recv_timeout(LONGEST).expect("news").1.unwrap();
+    assert_eq!((got.hits.len(), got.busy), (1, false), "and nothing half done before");
 }

@@ -53,7 +53,7 @@ text = "{item.name}"
 fn mark(n: &str) -> FileMark {
     let id = n.bytes().fold(7u64, |a, b| a * 31 + b as u64);
     let file = n.trim_end_matches('/').to_string();
-    FileMark { id, file, folder: n.ends_with('/'), stamp: [id, 1], icon: None }
+    FileMark { id, file, folder: n.ends_with('/'), stamp: [id, 1], icon: None, ..Default::default() }
 }
 /// A name with a / at the end is a folder.
 fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {

@@ -21,6 +21,7 @@ impl Files {
         Card {
             id,
             file: String::new(),
+            below: vec![],
             folder: false,
             picture: self.number(&whose),
             whose,

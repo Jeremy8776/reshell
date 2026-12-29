@@ -336,28 +336,45 @@ impl<'a> Layout<'_, 'a> {
     /// The size of all entries of a long list, by the one that is there to be measured.
     fn long_size(&mut self, n: &mut Inst<'a>, wide: f32) -> Pair {
         let (flow, gap, columns) = (n.flow, n.props.gap.unwrap_or(6.0), n.props.columns);
-        let Some(one) = n.kids.first_mut() else { return (0.0, 0.0) };
-        let one = self.outer(one, (wide, ENDLESS), flow);
-        let rows = Rows::new(n.long.as_ref().map_or(0, |l| l.count), columns, flow, one, gap, wide);
-        n.rows = Some(rows);
+        // The first entry, and the part above a group if there are any.
+        let mut sizes = n.kids.iter_mut().map(|k| self.outer(k, (wide, ENDLESS), flow));
+        let Some(one) = sizes.next() else { return (0.0, 0.0) };
+        let head = sizes.next();
+        let Some(long) = &n.long else { return (0.0, 0.0) };
+        let mut rows = Rows::new(long.count, columns, flow, one, gap, wide);
+        if let Some(h) = head {
+            rows = rows.with(&long.groups, h.1);
+        }
         let across = if flow == Flow::Grid { rows.across.min(rows.count).max(1) } else { 1 };
-        (across as f32 * (one.0 + gap) - gap, rows.high())
+        let size = (across as f32 * (one.0 + gap) - gap, rows.high());
+        n.rows = Some(rows);
+        size
     }
 
     /// Make those of its entries that are near what is seen, which is `high`, and give them their places.
     fn long_kids(&mut self, n: &mut Inst<'a>, wide: f32, at: Pair, high: f32) {
         let (flow, gap) = (n.flow, n.props.gap.unwrap_or(6.0));
-        let (Some(long), Some(rows)) = (n.long.clone(), n.rows) else { return };
-        let Some(one) = n.kids.first().map(|k| (k.size.0 * k.zoom, k.size.1 * k.zoom)) else { return };
-        let rows = Rows::new(rows.count, n.props.columns, flow, one, gap, wide);
-        let near = rows.near(n.scroll.0, high);
-        let made = long.made(near, &n.key, self.builder.session);
-        self.builder.some(n, &long, &made);
+        let Some(long) = n.long.clone() else { return };
+        let mut sizes = n.kids.iter().map(|k| (k.size.0 * k.zoom, k.size.1 * k.zoom));
+        let Some(one) = sizes.next() else { return };
+        let mut rows = Rows::new(long.count, n.props.columns, flow, one, gap, wide);
+        if let Some(h) = sizes.next() {
+            rows = rows.with(&long.groups, h.1);
+        }
+        drop(sizes);
+        let made = long.made(rows.near(n.scroll.0, high), &n.key, self.builder.session);
+        let heads = if long.steady() { rows.heads(n.scroll.0, high) } else { 0..rows.sections.len() };
+        self.builder.some(n, &long, &made, heads.clone());
         let rows = Rows { first: rows.first.offset(at.0, at.1), ..rows };
+        let entries = made.len();
         for (k, i) in n.kids.iter_mut().zip(made) {
             self.outer(k, (rows.first.w, ENDLESS), flow);
             let r = rows.spot(i);
             self.put(k, (r.w, r.h), (r.x, r.y));
+        }
+        for (k, i) in n.kids.iter_mut().skip(entries).zip(heads) {
+            self.outer(k, (wide, ENDLESS), Flow::Column);
+            self.put(k, (wide, rows.head - gap), (at.0, at.1 + rows.sections[i].top));
         }
         n.rows = Some(rows);
     }

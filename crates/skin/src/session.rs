@@ -58,7 +58,9 @@ pub struct Session {
     /// What panels with `peek = true` wait for. See `peek.rs`.
     pub(crate) peeks: BTreeMap<String, crate::peek::Peek>,
     /// The keys of the files that are chosen, and of the one that Shift counts from.
-    pub(crate) chosen: BTreeSet<String>,
+    pub(crate) chosen: crate::chosen::Choice,
+    /// What the panels were told about them last, by panel and source.
+    pub(crate) told: BTreeMap<(String, String), crate::chosen::Told>,
     pub(crate) last_chosen: Option<String>,
     /// The one that the arrows go on from. See `walk.rs`.
     pub(crate) cursor: Option<String>,

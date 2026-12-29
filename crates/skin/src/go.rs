@@ -7,7 +7,7 @@
 //! - Only the person goes to a place by name: with a click, or with Enter in a field. See `read_on.rs`.
 //! - A skin says a name or shows a field, and the program finds the folder. It comes back through [`Session::arrive`].
 use crate::effect::Effect;
-use crate::feed::{Answer, COMPUTER, FOLDERS, Fed, Origin};
+use crate::feed::{Answer, COMPUTER, FOLDERS, Fed, Origin, source_of};
 use crate::places::{DEEPEST, panel_of};
 use crate::reader::{Reader, did_you_mean};
 use crate::session::{Session, Who};
@@ -37,6 +37,8 @@ pub enum To {
     Known(String),
     /// The folder that is shown.
     Here,
+    /// The one that the entry which was clicked is in.
+    Around,
     /// The one that the source begins at.
     Top,
 }
@@ -182,6 +184,9 @@ impl Session {
             }
             To::Item => self.place_of_item(skin, &who.key, &feed),
             To::Here => Some(self.place(&panel, &feed).to_vec()),
+            To::Around => {
+                self.file(skin, &who.key).filter(|f| f.0 == feed).map(|(_, place, f)| f.place(place))
+            }
             To::Top => Some(vec![]),
         };
         if let Some(place) = place {
@@ -208,8 +213,9 @@ impl Session {
             return self.place_of_tab(panel_of(key), feed, None, i);
         }
         let (of, place, file) = self.file(skin, key)?;
-        let fits = file.folder && is_computer(skin, &of) && is_computer(skin, feed) && place.len() < DEEPEST;
-        fits.then(|| place.iter().chain([&file.file]).cloned().collect())
+        let fits = file.folder && is_computer(skin, &of) && is_computer(skin, feed);
+        // `arrive` sees to it that it is not too deep.
+        fits.then(|| file.way(place))
     }
 
     /// It waits for a folder, whatever the skin says about being open from the start.
@@ -250,11 +256,12 @@ pub(crate) fn read_to(to: &str, how: &str) -> Result<To, String> {
     Ok(match to {
         "item" => To::Item,
         "here" => To::Here,
+        "around" => To::Around,
         t if t == COMPUTER || FOLDERS.contains(&t) => To::Known(t.into()),
         t => match Name::parse(t) {
             Ok(Name::My(n)) => To::My(n),
             _ => {
-                let hint = did_you_mean(t, FOLDERS.into_iter().chain([COMPUTER, "item", "here"]));
+                let hint = did_you_mean(t, FOLDERS.into_iter().chain([COMPUTER, "item", "here", "around"]));
                 return Err(format!("there is no way to go to \"{t}\"{hint}. {how}"));
             }
         },
@@ -298,8 +305,12 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let lists = |fits: &dyn Fn(&str) -> bool| {
         skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n)))
     };
-    // A part of its own way lies in what has been allowed, whatever that is.
-    let own_way = *to == To::Item && lists(&|n| [way_of(n), tabs_of(n)].contains(&Some(feed)));
+    // A part of its own way lies in what has been allowed, whatever that is. So does the folder of one of its files.
+    let own_way = *to == To::Item && lists(&|n| [way_of(n), tabs_of(n)].contains(&Some(feed)))
+        || *to == To::Around && lists(&|n| source_of(n) == feed);
+    if *to == To::Around && !own_way {
+        return rd.report(at, format!("\"go {feed} around\" only works in a list of this source"));
+    }
     if !own_way && !is_computer(skin, feed) {
         let what = "only a source with folder = \"Computer\" can go to any folder";
         return rd.report(at, format!("\"go {feed}\": {what}. Use \"enter item\" and \"up {feed}\" here"));

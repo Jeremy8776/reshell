@@ -62,18 +62,31 @@ pub struct TrayIcon {
 }
 
 /// What a skin does not see of a file, a folder, a notification or a copied text in a list.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileMark {
     /// Never the same as the one of a window, an installed program or an icon beside the clock.
     pub id: u64,
     /// As it is called on the disk. Empty for a notification and a copied text.
     pub file: String,
+    /// The way to its folder from the one that is shown, when it was found further down.
+    pub below: Vec<String>,
     pub folder: bool,
     /// What the disk says to tell it from another one that gets its name later. Nothing here reads it.
     pub stamp: [u64; 2],
     /// The number of its picture, and which version of it. `None` while there is none yet. A notification has the
     /// one of its program.
     pub icon: Option<(u64, u32)>,
+}
+
+impl FileMark {
+    /// The way to the folder that it is in. `place`: the one that is shown.
+    pub fn place(&self, place: &[String]) -> Vec<String> {
+        place.iter().chain(&self.below).cloned().collect()
+    }
+    /// The way to itself.
+    pub fn way(&self, place: &[String]) -> Vec<String> {
+        place.iter().chain(&self.below).chain([&self.file]).cloned().collect()
+    }
 }
 
 /// One entry of a list.

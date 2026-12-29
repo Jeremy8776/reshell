@@ -26,7 +26,11 @@ impl Step {
     /// The one that came of it in a folder.
     pub fn came(&self) -> Option<Named> {
         let (now, stamp) = self.now();
-        (!matches!(self, Step::Recycled { .. })).then(|| Named { file: name_of(now), stamp })
+        (!matches!(self, Step::Recycled { .. })).then(|| Named {
+            file: name_of(now),
+            stamp,
+            ..Default::default()
+        })
     }
     /// What Reshell put there is still there.
     fn stands(&self) -> bool {

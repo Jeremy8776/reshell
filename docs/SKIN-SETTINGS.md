@@ -283,6 +283,7 @@ One copy of a part for every entry.
 | `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned" or "programs.pinned" they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
+| `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
 A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. It also has `item.open`, `item.pinned` and `item.notices`, [explained below](#pinned-programs-and-numbers-on-buttons). An entry of your own has the fields the script gives
@@ -527,7 +528,7 @@ A menu about a window works the same way without `peek`: `of = "item"`, `open = 
 
 ### What is in a file: `"preview"`
 
-In a panel with `of = "item"` it shows the file that the panel is about: pictures, PDF, text, and whatever else the preview of Explorer can show on
+In a panel with `of = "item"`, or in a list of the [chosen files](#what-is-chosen), it shows the file that this is about: pictures, PDF, text, and whatever else the preview of Explorer can show on
 your computer. `width` and `height`, by default 480 by 360.
 
 ```toml
@@ -575,7 +576,7 @@ height = 500
 - First comes the picture that Windows has of the file, or its icon. When Windows has a preview handler for that kind of file, that follows in its place as soon as it has something to show, and you can scroll in it. Some take a few seconds.
 - **A file from the internet shows only its picture**, as in Explorer. "Unblock" in the properties of the file changes that.
 - A file that is only online is not downloaded for it. That one, a folder and a shortcut show their icon.
-- **It lies above everything else in the panel**, as the picture of a window does, and it has no round corners. The panel needs `layer = "top"`, which is the default.
+- **It lies above everything else in the panel**, as the picture of a window does, and it has no round corners. The panel needs `layer = "top"`, which is the default, or `window = true`.
 - The [files](../skins/files/skin.toml) skin has one.
 
 ### Shape: `"shape"`
@@ -731,6 +732,7 @@ An action is one of these. A list of them is done one after the other.
 | `"back desk"`, `"forward desk"` | To the folder that this panel showed before, and forward again. See [the whole computer](#the-whole-computer). |
 | `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
 | `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
+| `"go files around"` | To the folder that this file was [found in](#finding-files-in-the-folders-inside). |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
 | `"tab files new item"` | The folder of this list entry in a new tab. There is more, see [tabs](#tabs-and-more-windows). Only by a click or a key, as the next one. |
 | `"another window"` | The panel `window` once more, in a [window of its own](#tabs-and-more-windows). |
@@ -994,6 +996,10 @@ text = "{item.name}"
 | `sort` | "name", "changed" for the newest first, "size" for the largest first, or "kind". Or a text of your own, such as "my.sort", that says one of them. With a `-` before it, as in "-name", it is the other way round. | "name" |
 | `only` | Only files with these endings, such as `["png", "jpg"]`. Folders stay. At most 50. | all |
 | `hidden` | true shows what Windows hides as well. Or a value of your own, such as "my.hidden", that says so. | false |
+| `find` | A text of your own, such as "my.find". Only files whose names fit it are shown. | all |
+| `deep` | true looks for that text in all folders inside as well. Or a value of your own, such as "my.deep". Needs `find`. See [finding files](#finding-files-in-the-folders-inside). | false |
+| `filter` | Only some kinds of files, such as `["pictures", "today"]`. Or a text of your own, such as "my.filter", that has them with spaces between. See [filters](#filters). | all |
+| `group` | Files that belong together stand together: by "name", "kind", "changed" or "size", or a text of your own. With a `-` before it the last group comes first. See [groups](#groups-of-files). | none |
 
 | An entry has | |
 |---|---|
@@ -1005,6 +1011,8 @@ text = "{item.name}"
 | `item.ending` | Such as "png", in small letters |
 | `item.size` | Bytes. Show it as `{item.size:size}`. A folder has none |
 | `item.changed` | When, for codes such as `{item.changed:dd/MM HH:mm}` |
+| `item.folder` | Where a file that was found in a folder inside lies, such as "2026\Rome". Empty for one that is right here |
+| `item.group`, `item.group_count` | The name of its group, and how many are in that |
 | `item.chosen` | How many files a menu is about. Only in a panel with `of = "item"` |
 
 - **Reshell asks you first**, once for the skin. Until you have said yes, the source stays `waiting`.
@@ -1022,6 +1030,91 @@ text = "{item.name}"
 - While a panel shows a folder inside another one, Windows does not let anybody rename the outer one. A USB stick can only be taken out safely when no open panel shows it.
 - What Windows puts on the desktop for all users is in a folder of its own, `'C:\Users\Public\Desktop'`. The `desktop` skin shows both.
 - A skin cannot hide Windows' own icons on the desktop. The person does that in the settings of the control panel.
+
+#### Finding files in the folders inside
+
+With `find` and `deep` the list shows what fits in this folder and in all folders inside it, and `find` in the list itself shows at once what is there already.
+Give both the same text:
+
+```toml
+[permissions]
+folders = ["Documents"]
+
+[my]
+find = ""
+
+[data.docs]
+from = "folder"
+folder = "Documents"
+find = "my.find"
+deep = true
+group = "changed"
+
+[panel.docs]
+content = ["seek", "all", "said"]
+width = 400
+height = 300
+
+[part.seek]
+type = "field"
+value = "my.find"
+
+[part.all]
+type = "list"
+of = "data.docs"
+each = "doc"
+heads = "when"
+find = "my.find"
+choose = "click"
+direction = "column"
+width = "fill"
+height = 200
+scroll = true
+
+[part.doc]
+text = "{item.name}  {item.folder}"
+height = 24
+on.click = "enter item"
+on.right_click = "go docs around"
+
+[part.when]
+text = "{item.group}"
+height = 28
+
+[part.said]
+text = "{data.docs.count} found, {data.docs.chosen} chosen, {data.docs.chosen_size:size}"
+when."data.docs.busy" = { text = "Still looking" }
+```
+
+- It begins with two letters. Until then, and when the text is empty, the folder is shown as ever.
+- `{data.docs.busy}` holds while it looks, and what it has found so far is shown meanwhile. `{data.docs.deep}` holds while the list is what was found below.
+- It finds up to 5,000 files and looks for a minute at most. `{data.docs.whole}` holds when it has seen everything.
+- `"go docs around"` goes to the folder that the file lies in, as "Open file location" does. Only in a list of this source, and in a panel about a file of it.
+- Everything else works on a file further down as on any other: opening, renaming, copying, the Recycle Bin and Undo.
+- It does not go into folders that really are somewhere else, nor into those that Windows hides, unless `hidden` says so.
+
+#### Filters
+
+| Words | |
+|---|---|
+| `folders`, `documents`, `pictures`, `films`, `music`, `archives`, `programs`, `shortcuts`, `others` | What it is |
+| `today`, `yesterday`, `week`, `month`, `year`, `older` | When it was changed. "week" is this week without the two days, and so on |
+| `empty`, `tiny`, `small`, `medium`, `large`, `huge`, `gigantic` | How large: nothing, up to 16 KB, 1 MB, 128 MB, 1 GB, 4 GB, and more |
+
+Words of one row mean either of them, and words of different rows have to be true together. So "pictures films today" shows the pictures and films of today.
+
+#### Groups of files
+
+With `group` the files that belong together stand together, and each has `item.group`, such as "Last week" or "Pictures". `heads` in the list names a part that stands above each group.
+`item` in it is the first file of the group.
+
+- The list needs `scroll = true`, and the part under `each` a `height` in numbers.
+- While the list shows the best fits for a text first, there are no groups. They come back as soon as the source has looked for the text itself.
+
+#### What is chosen
+
+`{data.docs.chosen}` is how many files are chosen in this panel, and `{data.docs.chosen_size:size}` their size together. That is a dash while a folder is among them, because Windows does not say how large a folder is.
+`of = "data.docs.chosen"` is a list of them. With `most = 1` it is a pane beside the files that says more about one, and it can have a [preview](#what-is-in-a-file-preview) in it.
 
 #### The whole computer
 

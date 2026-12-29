@@ -5,9 +5,11 @@
 //! - A place is the names of folders from the allowed one down, so there is no name for anything above it.
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
+use crate::chosen::{chosen_name, chosen_of};
 use crate::effect::{Effect, FileUse};
 use crate::entry::FileMark;
-use crate::feed::{Answer, Fed, FileSort, Origin, SortBy, Whether};
+use crate::feed::{Answer, Fed, Origin};
+use crate::folder_view::{LEAST_SOUGHT, letters};
 use crate::go::{AllSteps, keep, steps_name, way_name};
 use crate::session::{Session, Who};
 use crate::skin::{Skin, Source};
@@ -18,10 +20,6 @@ use std::rc::Rc;
 
 /// Folders inside each other. The crate `sources` has the same limit.
 pub(crate) const DEEPEST: usize = 40;
-/// Letters that a search needs. One alone would find half of all files.
-const LEAST_SOUGHT: usize = 2;
-/// Letters that it looks at.
-const LONGEST_SOUGHT: usize = 100;
 
 /// A panel that has gone into a folder.
 #[derive(Clone, Default)]
@@ -123,7 +121,8 @@ impl Session {
         let mut all = vec![&mut self.fed];
         all.extend(self.rooms.values_mut().map(|r| &mut r.fed));
         for fed in all {
-            let all = [feed.to_string(), way_name(feed), steps_name(feed), tabs_name(feed)];
+            let all =
+                [feed.to_string(), way_name(feed), steps_name(feed), tabs_name(feed), chosen_name(feed)];
             all.iter().for_each(|n| _ = fed.remove(n));
         }
         self.about.retain(|_, a| a.feed != feed);
@@ -143,35 +142,14 @@ impl Session {
         };
         let Source::Data(feed) = of else { return None };
         let a = self.fed_of(panel_of(key)).get(feed)?;
-        Some((feed.clone(), &a.place, a.files.get(i)?))
+        Some((chosen_of(feed).unwrap_or(feed).into(), &a.place, a.files.get(i)?))
     }
 
     /// What a source has to look for now. `None`: it is no search, or too little is typed.
     pub fn sought(&self, from: &Origin) -> Option<String> {
         let Origin::Search { find, .. } = from else { return None };
-        let typed = self.my.get(find).map(Val::show)?;
-        let typed: String = typed.trim().chars().take(LONGEST_SOUGHT).collect();
+        let typed = letters(&self.my.get(find).map(Val::show)?);
         (typed.chars().count() >= LEAST_SOUGHT).then_some(typed)
-    }
-
-    /// The order that a folder is shown in now, and whether it is the other way round.
-    pub fn sorted(&self, from: &Origin) -> (FileSort, bool) {
-        match from {
-            Origin::Folder { sort: SortBy::Is(s), .. } => (*s, false),
-            Origin::Folder { sort: SortBy::Own(n), .. } => {
-                self.my.get(n).map_or_else(Default::default, |t| FileSort::parse(&t.show()))
-            }
-            _ => Default::default(),
-        }
-    }
-
-    /// Whether a folder is shown with what Windows hides.
-    pub fn shows_hidden(&self, from: &Origin) -> bool {
-        match from {
-            Origin::Folder { hidden: Whether::Is(b), .. } => *b,
-            Origin::Folder { hidden: Whether::Own(n), .. } => self.my.get(n).is_some_and(Val::holds),
-            _ => false,
-        }
     }
 
     /// The number of the file behind the part with this key, when a search has found it.
@@ -191,8 +169,8 @@ impl Session {
             return self.effects.push(Effect::UseFound(id, how));
         }
         let Some((feed, place, f, others)) = self.files_at(skin, &who.key) else { return };
-        let more = others.into_iter().map(|o| o.file).collect();
-        self.effects.push(Effect::Open { feed, place, file: f.file, more, how });
+        let more = others.into_iter().map(|o| (o.place(&place), o.file)).collect();
+        self.effects.push(Effect::Open { feed, place: f.place(&place), file: f.file, more, how });
     }
 
     /// The file behind the part with this key, and the others that are chosen with it: their source, and where that was.
@@ -208,7 +186,7 @@ impl Session {
         }
         let about = self.about.get(panel_of(key)).filter(|_| self.entry_at(skin, key).is_none());
         let mut all = about.map_or_else(|| self.chosen_with(skin, key), |a| a.others.clone());
-        all.retain(|o| o.file != f.file);
+        all.retain(|o| o.file != f.file || o.below != f.below);
         Some((feed, place.to_vec(), f.clone(), all))
     }
 
@@ -222,7 +200,7 @@ impl Session {
             let id = f.id;
             return self.effects.push(Effect::OpenSender(id));
         }
-        let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
+        let (mut place, file, folder) = (f.place(place), f.file.clone(), f.folder);
         if !(enter && folder) {
             self.effects.push(Effect::Open { feed, place, file, more: vec![], how: FileUse::Open });
         } else if place.len() < DEEPEST {

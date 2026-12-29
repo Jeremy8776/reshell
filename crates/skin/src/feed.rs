@@ -2,10 +2,11 @@
 //! and what came of asking. Who asks Windows is the crate `sources`; here is only what the format says about it.
 //!
 //! In the code a source is a feed, because `Source` is where the entries of a list come from.
+use crate::chosen::{CHOSEN, chosen_name};
 use crate::entry::FileMark;
-use crate::go::{STEPS, steps_name, way_of};
+pub use crate::folder_view::*;
+use crate::go::{STEPS, steps_name};
 use crate::skin::{Kind, Skin, Source};
-use crate::tabs::tabs_of;
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
 pub use reshell_items::Kind as ItemKind;
@@ -57,9 +58,26 @@ pub const SCRIPT_DATA: [&str; 29] = [
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
-const FOLDER_VALUES: [&str; 6] = ["here", "depth", "count", "more", STEPS[0], STEPS[1]];
+/// `busy`: it is still looking in the folders inside. `whole`: nothing that fits was left out. `deep`: these are from the folders
+/// inside as well. The panel knows the last ones.
+const FOLDER_VALUES: [&str; 11] =
+    ["here", "depth", "count", "more", "busy", "whole", "deep", STEPS[0], STEPS[1], CHOSEN[0], CHOSEN[1]];
 /// `short`: the name without its ending. `online`: what is in it is not on this computer.
-const FILE_FIELDS: [&str; 8] = ["name", "short", "kind", "ending", "size", "changed", "hidden", "online"];
+/// `folder`: the way to it from the folder that is shown, when it is further down. `group`: what it stands together with, and
+/// `group_count` how many those are.
+const FILE_FIELDS: [&str; 11] = [
+    "name",
+    "short",
+    "kind",
+    "ending",
+    "size",
+    "changed",
+    "hidden",
+    "online",
+    "folder",
+    "group",
+    "group_count",
+];
 /// What the folder "Computer" says as well: the whole path of the one that is shown.
 const COMPUTER_VALUES: [&str; 1] = ["path"];
 /// And of its disks: the bytes that are free, and how full it is, from 0 to 1.
@@ -109,11 +127,9 @@ pub enum Origin {
     Folder {
         /// One of [`FOLDERS`], a full path or [`COMPUTER`]. The person allows exactly this.
         folder: String,
-        sort: SortBy,
         /// Files with these endings only, in small letters. Empty: all.
         only: Vec<String>,
-        /// Also those that Windows hides.
-        hidden: Whether,
+        manner: Manner,
     },
     /// The notifications of Windows.
     Notices,
@@ -146,48 +162,6 @@ pub struct Items {
     pub ahead: u16,
     /// Also those on no day.
     pub undated: bool,
-}
-
-/// Yes or no, or what this value of the skin in `my.` says.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Whether {
-    Is(bool),
-    Own(String),
-}
-
-/// Who says the order of the files in a folder.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SortBy {
-    Is(FileSort),
-    /// This text of the skin, in `my.`: one of the names in [`FileSort::ALL`], or with a `-` before it for the other way
-    /// round.
-    Own(String),
-}
-
-/// The order of the files in a folder.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FileSort {
-    #[default]
-    Name,
-    /// The newest first.
-    Changed,
-    /// The largest first.
-    Size,
-    Kind,
-}
-
-impl FileSort {
-    pub const ALL: [(&str, FileSort); 4] = [
-        ("name", FileSort::Name),
-        ("changed", FileSort::Changed),
-        ("size", FileSort::Size),
-        ("kind", FileSort::Kind),
-    ];
-    /// `true`: the other way round. What is no order is the one by name.
-    pub fn parse(text: &str) -> (FileSort, bool) {
-        let (name, turned) = text.strip_prefix('-').map_or((text, false), |n| (n, true));
-        FileSort::ALL.iter().find(|s| s.0 == name).map_or((FileSort::Name, false), |s| (s.1, turned))
-    }
 }
 
 /// How one number is made of many.
@@ -282,6 +256,8 @@ pub struct Answer {
     pub place: Vec<String>,
     /// The same with a name for each step, to show it. See `crumbs`.
     pub way: Vec<Record>,
+    /// The letters that everything in `list` fits already. Then its order is the one that was asked for.
+    pub sought: String,
     /// And what each entry of `list` stands for.
     pub files: Vec<FileMark>,
     pub memo: crate::memo::Memo,
@@ -308,7 +284,16 @@ pub fn said(fed: &Fed, source: &str, field: &str) -> Val {
     if STEPS.contains(&field) && own.is_none_or(|a| !a.values.contains_key(field)) {
         return fed.get(&steps_name(source)).map_or(Val::Flag(false), |a| a.get(field));
     }
+    if CHOSEN.contains(&field) && own.is_none_or(|a| !a.values.contains_key(field)) {
+        let none = if field == CHOSEN[0] { Val::Num(0.0) } else { Val::Nothing };
+        return fed.get(&chosen_name(source)).map_or(none, |a| a.get(field));
+    }
     own.map_or_else(|| Answer::default().get(field), |a| a.get(field))
+}
+
+/// The source that a list is about. It can show something else of it, such as the way to its folder.
+pub(crate) fn source_of(name: &str) -> &str {
+    name.split('/').next().unwrap_or(name)
 }
 
 /// A source that is on the screen.
@@ -334,7 +319,7 @@ impl Skin {
             .iter()
             .flat_map(|p| crate::check::parts_of(self, *p))
             .filter_map(|p| match &self.parts[p].kind {
-                Kind::List { of: Source::Data(n), .. } => Some(way_of(n).or(tabs_of(n)).unwrap_or(n)),
+                Kind::List { of: Source::Data(n), .. } => Some(source_of(n)),
                 _ => None,
             })
             .collect();

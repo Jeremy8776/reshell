@@ -114,6 +114,8 @@ pub enum Kind {
         of: Source,
         each: usize,
         more: Option<usize>,
+        /// Stands above the entries that belong together, when a source has put them in groups.
+        heads: Option<usize>,
         /// Shown when there are no entries.
         none: Option<usize>,
         /// Only the entries that fit the text in this value of the skin, the best first. The arrows in the

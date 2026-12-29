@@ -1,12 +1,11 @@
 //! Reads `[data.name]`, and looks for mistakes about sources that only show when the whole file has been read.
 use crate::ask::{check_folder, placeholder};
+use crate::chosen::chosen_of;
 use crate::feed::*;
-use crate::go::way_of;
 use crate::read::{Seen, named};
 use crate::read_web;
 use crate::reader::{Reader, Section, did_you_mean};
 use crate::skin::{Action, Choosing, Kind, Skin, Source};
-use crate::tabs::tabs_of;
 use crate::value::Name;
 use toml::de::DeValue;
 
@@ -75,15 +74,14 @@ fn one(s: &Section) -> Option<Origin> {
         From::Items => Origin::Items(crate::items::read(s)?),
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Folder => {
-            let sort = order(s);
+            let manner = crate::read_manner::read(s);
             let only = endings(s);
-            let hidden = whether(s, "hidden");
             if !s.has("folder") {
                 s.rd.report(s.at, "a folder needs its name, such as folder = \"Desktop\"");
             }
             let (folder, at) = s.text("folder")?;
             known_folder(folder).unwrap_or_else(|e| s.rd.report(at, e));
-            Origin::Folder { folder: folder.into(), sort, only, hidden }
+            Origin::Folder { folder: folder.into(), only, manner }
         }
         From::Search => {
             if !s.has("folders") {
@@ -99,13 +97,7 @@ fn one(s: &Section) -> Option<Origin> {
                     "a search needs the text that has the letters, such as find = \"my.search\"",
                 );
             }
-            let (find, at) = s.text("find")?;
-            let Ok(Name::My(find)) = Name::parse(find) else {
-                let what = "find must be a text of your own, such as \"my.search\"";
-                s.rd.report(at, format!("{what}, not \"{find}\""));
-                return None;
-            };
-            Origin::Search { folders, find }
+            Origin::Search { folders, find: crate::read_manner::find(s)? }
         }
         From::Counter => {
             let join = s.choice("join", &Join::ALL);
@@ -120,24 +112,6 @@ fn one(s: &Section) -> Option<Origin> {
             Origin::Counter { path: path.into(), join, every }
         }
     })
-}
-
-/// One of the orders, or a text of the skin that names one.
-fn order(s: &Section) -> SortBy {
-    let own = s.get("sort").and_then(|v| v.get_ref().as_str()).map(Name::parse);
-    match own {
-        Some(Ok(Name::My(n))) => SortBy::Own(n),
-        _ => SortBy::Is(s.choice("sort", &FileSort::ALL).unwrap_or_default()),
-    }
-}
-
-/// `true`, `false`, or a value of the skin that says so.
-fn whether(s: &Section, key: &'static str) -> Whether {
-    let own = s.get(key).and_then(|v| v.get_ref().as_str()).map(Name::parse);
-    match own {
-        Some(Ok(Name::My(n))) => Whether::Own(n),
-        _ => Whether::Is(s.flag(key).unwrap_or(false)),
-    }
 }
 
 fn endings(s: &Section) -> Vec<String> {
@@ -260,7 +234,9 @@ fn is(skin: &Skin, n: &str, from: Origin) -> bool {
 
 /// Whether a list shows a source that fits.
 pub(crate) fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
-    skin.parts.iter().any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(n)))
+    skin.parts
+        .iter()
+        .any(|p| matches!(&p.kind, Kind::List { of: Source::Data(n), .. } if fits(chosen_of(n).unwrap_or(n))))
 }
 
 /// Those of files, notifications and copied texts: `"open item"`, `"enter item"`, `"up name"`, `"dismiss item"` and `"dismiss name"`.
@@ -378,8 +354,9 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
             rd.report(*at, "choose only works in a list of a source with from = \"folder\"");
         }
         crate::carry::check(rd, skin, *at, &p.kind);
+        crate::long::check(rd, skin, *at, p);
         match &p.kind {
-            Kind::List { of: Source::Data(n), .. } if way_of(n).or(tabs_of(n)).is_some() => {
+            Kind::List { of: Source::Data(n), .. } if n.contains('/') => {
                 let (of, what) = n.split_once('/').unwrap_or((n, ""));
                 if !skin.feed(of).is_some_and(|f| matches!(f.from, Origin::Folder { .. })) {
                     let what =

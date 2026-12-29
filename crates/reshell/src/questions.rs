@@ -82,6 +82,7 @@ fn entry(files: &Files, from: From, q: &Question, time: &str) -> (Record, Card) 
     let card = Card {
         id,
         file: String::new(),
+        below: vec![],
         folder: false,
         picture: files.number(&whose),
         whose,

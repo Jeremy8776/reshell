@@ -1,8 +1,9 @@
 # Explorer: a file window of our own. All of it is in this file: what is where, the colours, the shapes and the movement.
 # Shows: an ordinary window (window = true) that you move and pull larger, the whole computer as a folder, back and forward, an
 # address bar, a click that chooses, tiles and a table that a click on a column sorts, and menus that change files.
-# Space shows what is in the chosen file. Tabs, and as many windows as you like.
-# The script only turns the order round and keeps the address bar up to date.
+# Space shows what is in the chosen file. Tabs, and as many windows as you like. It finds files in all folders inside, shows only
+# some kinds, puts files together, and has a pane for details or a preview.
+# The script only keeps the order, the filter and the address bar up to date.
 #
 # It opens as soon as you switch it on, and with the shortcut if you give it one. Folders that you open anywhere else still open in
 # Windows File Explorer. The settings of the control panel have a switch that opens them in here.
@@ -11,7 +12,7 @@ format = 2
 name = "Explorer"
 about = "A file window that you can change completely. Double-click opens, right click has more, and the edges change its size."
 kind = "window"
-remember = ["view", "sort", "hidden", "endings"]    # there again after a restart
+remember = ["view", "sort", "hidden", "endings", "group", "deep", "pane"]    # there again after a restart
 
 # Reshell asks you once. This is more than for one folder: the skin sees the names of all your files and folders and where they
 # are. It never sees what is in a file, and has no way to send anything anywhere.
@@ -28,12 +29,28 @@ view = "Medium icons"                       # one of these
 views = ["Extra large icons", "Large icons", "Medium icons", "List", "Details", "Tiles", "Content"]
 hidden = false                              # true: also the files that Windows hides
 endings = true                              # false: "boat" instead of "boat.png"
+deep = true                                 # finding goes into all folders inside. false: only in this one
+filter = ""                                 # what is shown alone, such as "pictures today". The script writes it
+group = ""                                  # what stands together: "name", "kind", "changed" or "size"
+pane = ""                                   # the pane at the right: "details" or "preview"
+orders = ["Name", "Changed", "Type", "Size"]
+groups = ["Nothing", "Name", "Changed", "Type", "Size"]
+sorted = "Name"                             # the names in the menu for sort and group, and whether it is turned round
+turned = false
+grouped = "Nothing"
+kinds = []                                  # what the filter can say. The script fills these in
+times = []
+sizes = []
 
 [data.files]                                # the folder in the middle
 from = "folder"
 folder = "Computer"
 sort = "my.sort"
 hidden = "my.hidden"
+find = "my.find"
+deep = "my.deep"
+filter = "my.filter"
+group = "my.group"
 
 [data.disks]                                # the disks at the side. It stays at the first folder
 from = "folder"
@@ -95,6 +112,8 @@ on.key."ctrl+shift+6" = "run view_5"
 on.key."ctrl+shift+7" = "run view_6"
 on.key."ctrl+shift+8" = "run view_7"
 on.key."ctrl+h" = "run flip_hidden"
+on.key."alt+p" = "run flip_preview"
+on.key."alt+shift+p" = "run flip_details"
 on.key."ctrl+t" = "tab files new"
 on.key."ctrl+w" = "tab files close"             # the last one closes the window
 on.key."ctrl+shift+t" = "tab files again"
@@ -294,7 +313,7 @@ size = 11
 type = "row"
 width = "fill"
 gap = 6
-content = ["back", "forward", "up", "path", "find", "look"]
+content = ["back", "forward", "up", "path", "find", "sifting", "sorting", "look"]
 
 [part.back]
 type = "stack"
@@ -382,7 +401,7 @@ when.focus = { border = "accent" }
 [part.find]
 type = "field"
 value = "my.find"
-placeholder = "Find here"
+placeholder = "Find here and inside"
 width = 180
 height = 32
 padding = [0, 12, 0, 12]
@@ -391,8 +410,50 @@ background = "raised"
 border = "none"
 label = "Find in this folder"
 move = "calm"
+when."not my.deep" = { placeholder = "Find here" }
 when.hover = { background = "lit" }
 when.focus = { width = 260, border = "accent" }
+
+[part.sifting]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Show only some"
+content = ["sifting_sign"]
+on.click = ["run open_sift", "toggle sift"]
+when."my.filter != ''" = { background = "accent", color = "#181b22" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.sifting_sign]
+type = "icon"
+symbol = "E71C"
+size = 13
+
+[part.sorting]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Order"
+content = ["sorting_sign"]
+on.click = ["run open_order", "toggle order"]
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.sorting_sign]
+type = "icon"
+symbol = "E8CB"
+size = 13
 
 [part.look]
 type = "stack"
@@ -422,6 +483,7 @@ width = "fill"
 height = "fill"
 gap = 12
 content = ["side", "main"]
+when."my.pane != ''" = { content = ["side", "main", "pane"] }
 
 [part.side]
 type = "column"
@@ -677,6 +739,126 @@ radius = 2
 background = "lit"
 fill = "accent"
 
+# The pane at the right: what is known about the chosen file, or what is in it
+
+[part.pane]
+type = "column"
+width = 300
+height = "fill"
+padding = 14
+gap = 10
+align = "top"
+radius = 12
+background = "raised"
+border = "none"
+label = "Details"
+content = ["pane_hint"]
+when."data.files.chosen == 1" = { content = ["about_chosen"] }
+when."data.files.chosen == 1 and my.pane == 'preview'" = { content = ["look_chosen"] }
+when."data.files.chosen > 1" = { content = ["pane_many", "pane_sum"] }
+
+[part.pane_hint]
+text = "Choose a file to see more about it"
+width = "fill"
+color = "quiet"
+wrap = true
+
+[part.pane_many]
+text = "{data.files.chosen} chosen"
+width = "fill"
+text_size = 15
+text_weight = 600
+text_align = "left"
+
+[part.pane_sum]
+text = "{data.files.chosen_size:size} together"
+width = "fill"
+text_align = "left"
+color = "quiet"
+when."not data.files.chosen_size" = { text = "" }
+
+[part.about_chosen]
+type = "list"
+of = "data.files.chosen"
+each = "about_one"
+most = 1
+direction = "column"
+width = "fill"
+
+[part.about_one]
+type = "column"
+width = "fill"
+gap = 8
+align = "left"
+content = ["about_picture", "about_name", "about_kind", "about_size", "about_changed", "about_folder"]
+
+[part.about_picture]
+type = "icon"
+of = "item"
+thumbnail = true
+size = 256
+
+[part.about_name]
+text = "{item.name}"
+width = "fill"
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = true
+
+[part.about_kind]
+text = "Type: {item.ending}"
+width = "fill"
+text_align = "left"
+color = "quiet"
+when."item.kind == 'folder'" = { text = "Folder" }
+when."item.kind == 'link'" = { text = "Link" }
+when."item.kind == 'disk'" = { text = "Disk" }
+
+[part.about_size]
+text = "Size: {item.size:size}"
+width = "fill"
+text_align = "left"
+color = "quiet"
+when."item.kind == 'folder'" = { text = "" }
+
+[part.about_changed]
+text = "Changed: {item.changed:dd/MM/yyyy HH:mm}"
+width = "fill"
+text_align = "left"
+color = "quiet"
+when."item.kind == 'disk'" = { text = "{item.free:size} free" }
+
+[part.about_folder]
+text = ""
+width = "fill"
+text_align = "left"
+color = "quiet"
+wrap = true
+when."item.folder" = { text = "In: {item.folder}" }
+
+[part.look_chosen]
+type = "list"
+of = "data.files.chosen"
+each = "look_one"
+most = 1
+direction = "column"
+width = "fill"
+height = "fill"
+
+[part.look_one]
+type = "column"
+width = "fill"
+height = "fill"
+gap = 8
+content = ["about_name", "pane_inside"]
+
+[part.pane_inside]
+type = "preview"
+width = "fill"
+height = "fill"
+label = "What is in {item.name}"
+
 # The files, as tiles or as a table
 
 [part.main]
@@ -692,6 +874,7 @@ when."my.view == 'List' or my.view == 'Tiles' or my.view == 'Content'" = { conte
 type = "list"
 of = "data.files"
 each = "tile"
+heads = "group"
 none = "nothing"
 find = "my.find"
 most = 20000                                # of a long list only what is near is made, so it can be as long as it likes
@@ -710,6 +893,25 @@ border = "none"
 move = "calm"
 when."data.files.failed" = { opacity = 0.4 }
 when.receiving = { border = "accent" }
+
+[part.group]                                 # above the files that stand together
+type = "row"
+height = 30
+width = "fill"
+padding = [0, 10, 0, 10]
+gap = 8
+label = "{item.group}, {item.group_count}"
+content = ["group_name", "group_count"]
+
+[part.group_name]
+text = "{item.group}"
+text_weight = 600
+color = "accent"
+
+[part.group_count]
+text = "{item.group_count}"
+text_size = 12
+color = "quiet"
 
 [part.tile]
 type = "column"
@@ -843,6 +1045,7 @@ when."my.sort == '-size'" = { text = "Size ↑", color = "ink" }
 type = "list"
 of = "data.files"
 each = "line"
+heads = "group"
 none = "nothing"
 find = "my.find"
 most = 20000
@@ -894,6 +1097,7 @@ when.chosen = { background = "lit", border = "accent" }
 when.focus = { border = "ink" }
 when.receiving = { background = "lit", border = "ink" }
 when."item.hidden" = { opacity = 0.5 }
+when."item.folder" = { label = "{item.name}, in {item.folder}", content = ["line_icon", "line_name", "line_where", "line_changed", "line_kind", "line_size"] }
 when."my.view == 'List'" = { width = 230, content = ["line_icon", "line_name"] }
 when."my.view == 'Tiles'" = { width = 250, height = 64, content = ["line_picture", "line_words"] }
 when."my.view == 'Content'" = { height = 56, content = ["line_picture", "line_words", "line_changed"] }
@@ -927,6 +1131,7 @@ wrap = false
 when."item.kind == 'folder'" = { text = "folder" }
 when."item.kind == 'link'" = { text = "link" }
 when."item.kind == 'disk'" = { text = "{item.free:size} free of {item.size:size}" }
+when."item.folder" = { text = "in {item.folder}" }
 
 [part.line_name]
 text = "{item.name}"
@@ -934,6 +1139,14 @@ width = "fill"
 text_align = "left"
 wrap = false
 when."not my.endings" = { text = "{item.short}" }
+
+[part.line_where]                           # only for what was found in a folder further down
+text = "{item.folder}"
+width = "fill"
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = false
 
 [part.line_changed]
 text = "{item.changed:dd/MM/yyyy HH:mm}"
@@ -969,6 +1182,8 @@ text = "Nothing in here"
 width = "fill"
 padding = 24
 color = "quiet"
+when."my.find != '' or my.filter != ''" = { text = "Nothing fits" }
+when."data.files.busy" = { text = "Looking in the folders inside" }
 when."data.files.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
 
 # The foot: how many there are, and what can be done in this folder
@@ -991,6 +1206,11 @@ wrap = false
 when."data.files.count == 1" = { text = "1 entry" }
 when."data.files.failed" = { text = "This folder cannot be read now" }
 when."data.files.more > 0" = { text = "{data.files.count} entries, and {data.files.more} more that are not shown" }
+when."data.files.deep" = { text = "{data.files.count} found" }
+when."data.files.deep and not data.files.whole" = { text = "{data.files.count} found, and there may be more. Type more letters" }
+when."data.files.busy" = { text = "{data.files.count} found, still looking" }
+when."data.files.chosen > 0" = { text = "{data.files.count} entries, {data.files.chosen} chosen, {data.files.chosen_size:size}" }
+when."data.files.chosen > 0 and not data.files.chosen_size" = { text = "{data.files.count} entries, {data.files.chosen} chosen" }
 
 [part.undo]
 type = "stack"
@@ -1075,7 +1295,7 @@ label = "View"
 keys = true
 move = "calm"
 script = "explorer.luau"
-content = ["view_list", "views_line", "show_hidden", "show_endings"]
+content = ["view_list", "views_line", "show_details", "show_preview", "views_line_2", "show_deep", "show_hidden", "show_endings"]
 on.click_outside = "close views"
 when.closed = { opacity = 0, scale = 0.95 }
 
@@ -1120,6 +1340,94 @@ shape = "box"
 width = "fill"
 height = 1
 background = "line"
+
+[part.show_details]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "Details at the side"
+content = ["show_details_mark", "show_details_name"]
+on.click = "run flip_details"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show_details_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.pane == 'details'" = { opacity = 1 }
+
+[part.show_details_name]
+text = "Details at the side"
+width = "fill"
+text_align = "left"
+
+[part.show_preview]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "Preview at the side"
+content = ["show_preview_mark", "show_preview_name"]
+on.click = "run flip_preview"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show_preview_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.pane == 'preview'" = { opacity = 1 }
+
+[part.show_preview_name]
+text = "Preview at the side"
+width = "fill"
+text_align = "left"
+
+[part.views_line_2]
+type = "shape"
+shape = "box"
+width = "fill"
+height = 1
+background = "line"
+
+[part.show_deep]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "Find in folders inside"
+content = ["show_deep_mark", "show_deep_name"]
+on.click = "run flip_deep"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.show_deep_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.deep" = { opacity = 1 }
+
+[part.show_deep_name]
+text = "Find in folders inside"
+width = "fill"
+text_align = "left"
 
 [part.show_hidden]
 type = "row"
@@ -1175,6 +1483,305 @@ text = "Endings, as in .png"
 width = "fill"
 text_align = "left"
 
+# The order of the files, and what stands together
+
+[panel.order]
+open = false
+place = "beside window.sorting"
+width = 210
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Order"
+keys = true
+move = "calm"
+script = "explorer.luau"
+content = ["order_head", "orders", "turned", "order_line", "group_head", "groups"]
+on.click_outside = "close order"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.order_head]
+text = "Sort by"
+width = "fill"
+padding = [6, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.orders]
+type = "list"
+of = "my.orders"
+each = "order_one"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.order_one]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "{item.text}"
+content = ["order_one_mark", "order_one_name"]
+on.click = "run pick_order"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.order_one_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."item.text == my.sorted" = { opacity = 1 }
+
+[part.order_one_name]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+
+[part.turned]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "The other way round"
+content = ["turned_mark", "turned_name"]
+on.click = "run turn_order"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.turned_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.turned" = { opacity = 1 }
+
+[part.turned_name]
+text = "The other way round"
+width = "fill"
+text_align = "left"
+
+[part.order_line]
+type = "shape"
+shape = "box"
+width = "fill"
+height = 1
+background = "line"
+
+[part.group_head]
+text = "Together by"
+width = "fill"
+padding = [6, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.groups]
+type = "list"
+of = "my.groups"
+each = "group_one"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.group_one]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "{item.text}"
+content = ["group_one_mark", "group_one_name"]
+on.click = "run pick_group"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.group_one_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."item.text == my.grouped" = { opacity = 1 }
+
+[part.group_one_name]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+
+# What is left out. Several of one column mean either of them
+
+[panel.sift]
+open = false
+place = "beside window.sifting"
+width = 520
+padding = 6
+gap = 2
+radius = 14
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+label = "Show only"
+keys = true
+move = "calm"
+script = "explorer.luau"
+content = ["sift_columns", "sift_line", "sift_all"]
+on.click_outside = "close sift"
+when.closed = { opacity = 0, scale = 0.95 }
+
+[part.sift_columns]
+type = "row"
+width = "fill"
+gap = 6
+align = "top"
+content = ["sift_kinds", "sift_times", "sift_sizes"]
+
+[part.sift_kinds]
+type = "column"
+width = "fill"
+gap = 2
+align = "top"
+content = ["kinds_head", "kinds"]
+
+[part.kinds_head]
+text = "Type"
+width = "fill"
+padding = [6, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.kinds]
+type = "list"
+of = "my.kinds"
+each = "sift_one"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.sift_times]
+type = "column"
+width = "fill"
+gap = 2
+align = "top"
+content = ["times_head", "times"]
+
+[part.times_head]
+text = "Changed"
+width = "fill"
+padding = [6, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.times]
+type = "list"
+of = "my.times"
+each = "sift_one"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.sift_sizes]
+type = "column"
+width = "fill"
+gap = 2
+align = "top"
+content = ["sizes_head", "sizes"]
+
+[part.sizes_head]
+text = "Size"
+width = "fill"
+padding = [6, 10, 4, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.sizes]
+type = "list"
+of = "my.sizes"
+each = "sift_one"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.sift_one]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["sift_one_mark", "sift_one_name"]
+on.click = "run flip_sift"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.sift_one_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."item.on" = { opacity = 1 }
+
+[part.sift_one_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+
+[part.sift_line]
+type = "shape"
+shape = "box"
+width = "fill"
+height = 1
+background = "line"
+
+[part.sift_all]
+type = "row"
+width = "fill"
+height = 32
+padding = [0, 10, 0, 10]
+gap = 10
+radius = 9
+border = "none"
+move = "calm"
+label = "Everything"
+content = ["sift_all_mark", "sift_all_name"]
+on.click = "run no_sift"
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.sift_all_mark]
+type = "icon"
+symbol = "E73E"
+size = 12
+opacity = 0
+when."my.filter == ''" = { opacity = 1 }
+
+[part.sift_all_name]
+text = "Everything"
+width = "fill"
+text_align = "left"
+
 # The menu of a file
 
 [panel.menu]
@@ -1195,6 +1802,7 @@ move = "calm"
 content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"]
 on.click_outside = "close menu"
 when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "bin", "properties"] }
+when."item.folder and item.chosen <= 1" = { content = ["about", "open", "place_of", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
 when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "in_tab", "in_window", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
 when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "show", "as_path", "properties"] }
 when.closed = { opacity = 0, scale = 0.95 }
@@ -1219,6 +1827,18 @@ text_align = "left"
 move = "calm"
 on.click = ["close menu", "open item"]
 when."item.chosen > 1" = { text = "Open this one" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.place_of]
+text = "Go to its folder"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "go files around"]
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 

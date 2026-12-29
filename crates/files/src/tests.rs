@@ -11,6 +11,7 @@ use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO
 use windows::Win32::System::Ole::{DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
 use windows::core::{GUID, HSTRING, PCWSTR};
 
+mod below;
 mod carried;
 
 /// Gone when the test is over, also when it failed.
@@ -35,7 +36,7 @@ impl Folder {
         self.named(name)
     }
     fn named(&self, name: &str) -> Named {
-        Named { file: name.into(), stamp: Stamp::of(&self.join(name)).unwrap() }
+        Named { file: name.into(), stamp: Stamp::of(&self.join(name)).unwrap(), ..Default::default() }
     }
     fn at(&self, inside: &[&str]) -> Place {
         Place {
@@ -152,7 +153,11 @@ fn another_name_and_back() {
     let d = f.folder("one.two");
     fine(name(&d, "three"));
     f.file("three\\in.txt", "");
-    let what = Named { file: "in.txt".into(), stamp: Stamp::of(&f.join("three\\in.txt")).unwrap() };
+    let what = Named {
+        file: "in.txt".into(),
+        stamp: Stamp::of(&f.join("three\\in.txt")).unwrap(),
+        ..Default::default()
+    };
     fine(Order::Rename { at: f.at(&["three"]), what, to: "out.txt".into() });
     assert_eq!(f.names("three"), ["out.txt"]);
 }
@@ -386,7 +391,8 @@ fn a_way_that_is_too_long() {
     let deep = PathBuf::from(format!(r"\\?\{}\{part}\{part}", f.0.display()));
     create_dir_all(&deep).unwrap();
     write(deep.join("a.txt"), "a").unwrap();
-    let what = Named { file: "a.txt".into(), stamp: Stamp::of(&deep.join("a.txt")).unwrap() };
+    let what =
+        Named { file: "a.txt".into(), stamp: Stamp::of(&deep.join("a.txt")).unwrap(), ..Default::default() };
     let at = || f.at(&[&part, &part]);
     let orders = [
         Order::Rename { at: at(), what: what.clone(), to: "b.txt".into() },

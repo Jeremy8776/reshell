@@ -46,7 +46,17 @@ fn answer(place: &[&str], all: &[(u64, &str)]) -> Rc<Answer> {
     let one = |(id, name): &(u64, &str)| {
         let name = Val::Text(name.to_string());
         let r = Record::from([("id".into(), Val::Text(id.to_string())), ("name".into(), name.clone())]);
-        (r, FileMark { id: *id, file: name.show(), folder: false, stamp: [*id, 0], icon: Some((99, 4)) })
+        (
+            r,
+            FileMark {
+                id: *id,
+                file: name.show(),
+                folder: false,
+                stamp: [*id, 0],
+                icon: Some((99, 4)),
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = all.iter().map(one).unzip();
     let place = place.iter().map(|p| p.to_string()).collect();
@@ -166,9 +176,56 @@ fn it_belongs_into_a_panel_about_a_file_on_top() {
     let alone = refused("of = \"item\"\nopen", "open");
     assert!(alone.contains("type = \"preview\" only works in a panel with of = \"item\""), "{alone}");
     let low = refused("open = false", "open = false\nlayer = \"desktop\"");
-    assert!(low.contains("a preview needs layer = \"top\" in [panel.look]"), "{low}");
+    assert!(low.contains("a preview needs layer = \"top\" or window = true in [panel.look]"), "{low}");
     let deaf = refused("place = \"top\"\nkeys = true", "place = \"top\"");
     assert!(deaf.contains("on.space and on.key need keys = true in the panel"), "{deaf}");
     let skin = parse(SKIN).unwrap();
     assert_eq!([previews(&skin, 0), previews(&skin, 1)], [false, true]);
+}
+
+/// Beside the files of a window, about the one that is chosen there.
+const PANE: &str = r#"
+[permissions]
+folders = ["Desktop"]
+[data.desk]
+from = "folder"
+folder = "Desktop"
+[panel.a]
+window = true
+width = 400
+height = 300
+content = ["files", "pane"]
+[part.files]
+type = "list"
+of = "data.desk"
+each = "file"
+choose = "click"
+[part.file]
+text = "{item.name}"
+[part.pane]
+type = "list"
+of = "data.desk.chosen"
+each = "page"
+most = 1
+[part.page]
+type = "preview"
+width = 200
+height = 200
+"#;
+
+#[test]
+fn a_window_shows_what_is_in_the_chosen_file_beside_the_others() {
+    let mut d = Desk::new(PANE);
+    d.session.hear("desk", &answer(&[], &[(1, "a.txt"), (2, "b.pdf")]));
+    let skin = d.skin.clone();
+    for (id, _) in [(2, "b.pdf"), (1, "a.txt")] {
+        d.session.choose(&skin, &format!("a@7/files/file:{id}"), false, false);
+        d.session.tell_chosen(&skin);
+        let key = format!("a@7/pane/page:{id}");
+        assert!(matches!(d.node(&key).art, Art::Preview { file, .. } if file == id));
+        assert_eq!(d.session.file(&skin, &key).map(|f| (f.0, f.2.id)), Some(("desk".into(), id)));
+    }
+    let loose = PANE.replace("of = \"data.desk.chosen\"", "of = \"data.desk\"");
+    let e = parse(&loose).unwrap_err().to_string();
+    assert!(e.contains("or in a list of the chosen files"), "{e}");
 }

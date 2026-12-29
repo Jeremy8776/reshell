@@ -317,7 +317,7 @@ impl<'a> Builder<'a> {
         l: Letters,
         picked: usize,
     ) -> (Vec<Inst<'a>>, Option<Long<'a>>) {
-        let Kind::List { of, each, none, find, most, .. } = &list.kind else { return (vec![], None) };
+        let Kind::List { of, each, heads, none, find, most, .. } = &list.kind else { return (vec![], None) };
         let session: &'a Session = self.session;
         let world: &'a World<'a> = self.world;
         let mut all: Vec<(String, Entry<'a>)> = match of {
@@ -342,12 +342,17 @@ impl<'a> Builder<'a> {
             Source::Data(n) => {
                 let Some(answer) = self.fed().get(n) else { return (self.none(*none, flow, l), None) };
                 let mut long = self.whole(answer, *each, l, find.as_deref(), (*most, picked));
-                if self.skin.long(&list.kind, props, flow, long.count) {
+                // Those that fit some letters best stand first, whatever group they are in.
+                if let Some(h) = heads.filter(|_| long.order.is_none()) {
+                    (long.heads, long.groups) = (Some(h), Long::groups(long.list, long.count));
+                }
+                if self.skin.long(&list.kind, props, flow, &long) {
                     let name = &self.skin.parts[*each].name;
                     let first = long.entry(0).map(|(id, e)| (format!("{name}:{id}"), e));
                     let first = first.map(|(key, e)| self.part(*each, key, flow, l, Some(e), None, 0));
                     if let Some(first) = first.filter(|f| fits(f, flow, props.columns)) {
-                        return (vec![first], Some(long));
+                        let head = self.head(&long, 0, l);
+                        return (std::iter::once(first).chain(head).collect(), Some(long));
                     }
                 }
                 long.count = long.count.min(MOST_MADE);
@@ -398,11 +403,36 @@ impl<'a> Builder<'a> {
         let order = find.and_then(|n| a.found(&self.session.my.get(n).map(|v| v.show()).unwrap_or_default()));
         let count = order.as_ref().map_or(a.list.len(), |o| o.len()).min(most);
         let picked = find.filter(|_| count > 0).map(|_| picked.min(count - 1));
-        Long { list: &a.list, files: &a.files, ids: a.ids().clone(), order, count, each, letters, picked }
+        Long {
+            list: &a.list,
+            files: &a.files,
+            ids: a.ids().clone(),
+            order,
+            count,
+            each,
+            letters,
+            picked,
+            heads: None,
+            groups: [].into(),
+        }
     }
 
-    /// Put these entries of a long list into it.
-    pub fn some(&mut self, list: &mut Inst<'a>, long: &Long<'a>, which: &std::collections::BTreeSet<usize>) {
+    /// The part above the group with this number.
+    fn head(&mut self, long: &Long<'a>, n: usize, l: Letters) -> Option<Inst<'a>> {
+        let (part, entry) = (long.heads?, long.entry(*long.groups.get(n)?)?.1);
+        let name = entry.get("group").show().replace(['/', ':', '#'], "_");
+        let piece = format!("{}#{name}", self.skin.parts[part].name);
+        Some(self.part(part, piece, Flow::Column, l, Some(entry), None, 0))
+    }
+
+    /// Put these entries of a long list into it, and after them the parts above these groups.
+    pub fn some(
+        &mut self,
+        list: &mut Inst<'a>,
+        long: &Long<'a>,
+        which: &std::collections::BTreeSet<usize>,
+        heads: std::ops::Range<usize>,
+    ) {
         // The way to the list, for the states of what is around it.
         let skin: &'a Skin = self.skin;
         let ends = list.key.match_indices('/').map(|m| m.0).skip(1).chain([list.key.len()]);
@@ -420,7 +450,7 @@ impl<'a> Builder<'a> {
             let turn = Place::of(i, long.count, long.picked);
             let key = format!("{name}:{id}");
             out.push(Inst {
-                steady: true,
+                steady: long.steady(),
                 ..self.part(long.each, key, list.flow, long.letters, Some(e), turn, 0)
             });
         }
@@ -428,6 +458,9 @@ impl<'a> Builder<'a> {
         let all: Vec<usize> = which.iter().copied().collect();
         let turn = |i: usize| all.get(i).and_then(|n| Place::of(*n, long.count, long.picked));
         list.glides = self.glides(&list.part.glide, &list.kids, &turn);
+        for h in heads.filter_map(|n| self.head(long, n, long.letters)).collect::<Vec<_>>() {
+            list.kids.push(Inst { steady: long.steady(), ..h });
+        }
         self.path.clear();
     }
 

@@ -1,6 +1,7 @@
 //! The names in folders, read again when something changes in them.
 use crate::alarm::Alarm;
 use crate::listing::{self, Listing, Look};
+use crate::search::Rank;
 use crate::{Answer, TRY_AGAIN, Tell, Worker};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
@@ -17,23 +18,24 @@ const DISKS: Duration = Duration::from_secs(5);
 
 type News = (Look, Answer<Listing>);
 
-pub struct Folders(Worker<Todo, News>);
+pub struct Folders(Rank, Worker<Todo, News>);
 
 pub enum Todo {
-    Watch(Vec<Look>),
+    /// With what says which names fit some letters.
+    Watch(Rank, Vec<Look>),
     /// Something changed in the one with this number.
     Changed(u64),
 }
 
 impl Folders {
     /// `tell` gets what is in a folder, and then only what is different from the last time.
-    pub fn new(tell: impl Fn(News) + Send + 'static) -> Folders {
-        Folders(Worker::new("folders", work, Box::new(tell)))
+    pub fn new(rank: Rank, tell: impl Fn(News) + Send + 'static) -> Folders {
+        Folders(rank, Worker::new("folders", work, Box::new(tell)))
     }
     /// From now on these, and nothing else.
     pub fn watch(&mut self, all: Vec<Look>) {
-        if !all.is_empty() || self.0.started() {
-            self.0.send(Todo::Watch(all));
+        if !all.is_empty() || self.1.started() {
+            self.1.send(Todo::Watch(self.0, all));
         }
     }
 }
@@ -50,7 +52,7 @@ struct Watched {
 }
 
 impl Watched {
-    fn look(&mut self, own: &Sender<Todo>) -> Option<Answer<Listing>> {
+    fn look(&mut self, own: &Sender<Todo>, rank: Rank) -> Option<Answer<Listing>> {
         let (own, number) = (own.clone(), self.number);
         let (shown, above) = listing::places(&self.what);
         // Before reading, so that nothing gets lost in between.
@@ -58,7 +60,7 @@ impl Watched {
             let _ = own.send(Todo::Changed(number));
         });
         let begin = Instant::now();
-        let got = listing::read(&self.what);
+        let got = listing::read(&self.what, rank);
         let now = Instant::now();
         self.rest = now + PAUSE.max((now - begin) * PART);
         // A stick that is put back in changes no folder that could be watched.
@@ -91,6 +93,7 @@ fn follow(mut had: Vec<Watched>, wanted: Vec<Look>, numbers: &mut u64, now: Inst
 fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
     let mut all: Vec<Watched> = vec![];
     let mut numbers = 0;
+    let mut rank: Rank = |_, _| vec![];
     loop {
         let news = match all.iter().filter_map(|w| w.due).min() {
             Some(t) => line.recv_timeout(t.saturating_duration_since(Instant::now())),
@@ -104,12 +107,15 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
         let now = Instant::now();
         for t in first.into_iter().chain(line.try_iter()) {
             match t {
-                Todo::Watch(wanted) => all = follow(all, wanted, &mut numbers, now),
+                Todo::Watch(r, wanted) => {
+                    rank = r;
+                    all = follow(all, wanted, &mut numbers, now);
+                }
                 Todo::Changed(n) => all.iter_mut().filter(|w| w.number == n).for_each(|w| w.changed(now)),
             }
         }
         for w in all.iter_mut().filter(|w| w.due.is_some_and(|t| t <= now)) {
-            if let Some(got) = w.look(&own) {
+            if let Some(got) = w.look(&own, rank) {
                 tell((w.what.clone(), got));
             }
         }
@@ -119,17 +125,9 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<News>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Sort;
 
     fn look(root: &str) -> Look {
-        Look {
-            root: root.into(),
-            inside: vec![],
-            sort: Sort::Name,
-            turned: false,
-            only: vec![],
-            hidden: false,
-        }
+        Look { root: root.into(), ..Default::default() }
     }
 
     #[test]

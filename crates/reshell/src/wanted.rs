@@ -1,7 +1,7 @@
 //! Which data sources the open panels of all skins want to have read: each thing once, whatever a skin calls it, and as often
 //! as the one that wants it most often. `sources.rs` has it read.
 use reshell_items::Span;
-use reshell_skin::{Feed, FileSort, Origin, Skin};
+use reshell_skin::{Feed, FileSort, FolderView, Origin, Skin};
 use reshell_sources::{Counter, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -24,9 +24,6 @@ pub enum About {
     Web(Page),
 }
 
-/// An order, and whether it is the other way round.
-pub type Order = (FileSort, bool);
-
 /// The pages of one skin, by the names of its sources, and how often it wants them.
 pub type Pages = BTreeMap<String, (Page, Duration)>;
 
@@ -36,6 +33,7 @@ pub struct Wanted {
     pub counters: Vec<(Counter, Duration)>,
     /// Whether somebody shows how far the song is.
     pub media: Option<bool>,
+    /// Some of them with everything that is further down.
     pub folders: BTreeSet<Look>,
     /// Also for questions, which some of them are.
     pub notices: bool,
@@ -56,21 +54,20 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
         Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
         Origin::Search { folders, .. } => {
-            About::Search(Quest { roots: folders.clone(), words: now.sought.clone()? })
+            About::Search(Quest { roots: folders.clone(), words: now.sought.clone()?, within: None })
         }
         Origin::Items(_) => About::Items(now.span.clone()?),
         Origin::Folder { folder, only, .. } => About::Folder(Look {
             root: folder.clone(),
             inside: inside.into(),
-            sort: match now.sort.0 {
-                FileSort::Name => Sort::Name,
-                FileSort::Changed => Sort::Changed,
-                FileSort::Size => Sort::Size,
-                FileSort::Kind => Sort::Kind,
-            },
-            turned: now.sort.1,
+            sort: sort(now.view.sort.0),
+            turned: now.view.sort.1,
             only: only.clone(),
-            hidden: now.hidden,
+            hidden: now.view.hidden,
+            find: now.view.find.clone(),
+            deep: now.view.deep,
+            filter: now.view.filter.clone(),
+            group: now.view.group.map(|g| (sort(g.0), g.1)),
         }),
         Origin::Counter { path, join, .. } => About::Counter(Counter {
             path: path.clone(),
@@ -81,6 +78,15 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
             }),
         }),
     })
+}
+
+fn sort(s: FileSort) -> Sort {
+    match s {
+        FileSort::Name => Sort::Name,
+        FileSort::Changed => Sort::Changed,
+        FileSort::Size => Sort::Size,
+        FileSort::Kind => Sort::Kind,
+    }
 }
 
 /// A line for `--check`: the source was found, and this is what it would read.
@@ -136,10 +142,8 @@ pub struct Shows {
     pub sought: Option<String>,
     /// The days of events, tasks and notes. `None`: its text is no day.
     pub span: Option<Span>,
-    /// The order that a folder is in.
-    pub sort: Order,
-    /// And whether it is shown with what Windows hides.
-    pub hidden: bool,
+    /// How a folder is shown.
+    pub view: FolderView,
 }
 
 /// Everything that these skins show, each thing once and as often as the one that wants it most often.
@@ -233,6 +237,11 @@ mod tests {
     }
 
     #[test]
+    fn the_words_of_a_filter_are_the_same_for_both() {
+        assert_eq!(reshell_skin::FILTERS, reshell_sources::FILTERS);
+    }
+
+    #[test]
     fn notifications_are_looked_for_only_when_shown() {
         let src = "[permissions]\nnotifications=true\n[data.n]\nfrom='notifications'";
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
@@ -300,7 +309,7 @@ mod tests {
             [("", None), (" r ", None), (" re ", Some("re")), ("Red boat", Some("Red boat"))]
         {
             d.session.my.insert("x".into(), reshell_skin::Val::Text(typed.into()));
-            let quest = |w: &str| Quest { roots: vec!["Music".into()], words: w.into() };
+            let quest = |w: &str| Quest { roots: vec!["Music".into()], words: w.into(), within: None };
             assert_eq!(of(&d), sought.map(quest).into_iter().collect(), "{typed}");
         }
         // An answer about anything else says nothing about this.

@@ -19,6 +19,7 @@ impl Files {
             let card = Card {
                 id: self.number(("clip", &c.id)),
                 file: String::new(),
+                below: vec![],
                 folder: false,
                 picture: self.number(&whose),
                 whose,

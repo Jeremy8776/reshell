@@ -130,7 +130,8 @@ on.click = "open item"
 
 - `folder` is "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", a full path on this computer, or `"{ask.place}"`.
 - An entry has `name`, `kind` ("folder", "file" or "link"), `ending`, `size` and `changed`. A skin sees names, never paths, as with programs.
-- `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out.
+- `sort` is "name", "changed", "size" or "kind". `only = ["png", "jpg"]` keeps some endings. Hidden files are left out unless `hidden` says otherwise. `find`,
+  `deep`, `filter` and `group` find files in all folders inside, keep some kinds, and put them together, see [the settings](SKIN-SETTINGS.md#finding-files-in-the-folders-inside).
 - `"open item"` opens it as Explorer would, with all of Windows' own warnings. Only in `on.click`.
 - `"reveal item"` shows it in Explorer, marked, and `"copy item"` puts it on the clipboard. In `on.click` and `on.right_click`.
 - `"enter item"` goes into a folder and `"up desk"` back out, never above the folder that was allowed. `{data.desk.here}` is the name of the

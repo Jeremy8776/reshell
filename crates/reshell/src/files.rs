@@ -42,6 +42,8 @@ pub struct Files {
 pub struct Card {
     pub id: u64,
     pub file: String,
+    /// The way to it from the folder that is shown.
+    pub below: Vec<String>,
     pub folder: bool,
     /// Tells it from another one that gets its name later.
     pub stamp: Stamp,
@@ -103,6 +105,7 @@ impl Files {
         Card {
             id,
             file: i.file.clone(),
+            below: vec![],
             folder,
             stamp: i.stamp,
             picture: self.number(&whose),
@@ -114,13 +117,29 @@ impl Files {
     }
 
     pub fn seen(&self, l: &Look, got: Listing) -> Seen {
-        let cards: Vec<Card> = got.items.iter().map(|i| self.card(&l.root, &l.inside, i)).collect();
-        let list = got.items.iter().zip(&cards).map(|(i, c)| record(i, c)).collect();
+        let one = |i: &Item| {
+            let inside = [&l.inside[..], &i.below].concat();
+            Card { below: i.below.clone(), ..self.card(&l.root, &inside, i) }
+        };
+        let cards: Vec<Card> = got.items.iter().map(one).collect();
+        let mut list: Vec<Record> = got.items.iter().zip(&cards).map(|(i, c)| record(i, c)).collect();
+        let mut from = 0;
+        for all in got.items.chunk_by(|a, b| a.group == b.group) {
+            for (r, i) in list[from..].iter_mut().zip(all) {
+                r.insert("folder".into(), text(&i.below.join("\\")));
+                r.insert("group".into(), text(i.group));
+                r.insert("group_count".into(), Val::Num(all.len() as f64));
+            }
+            from += all.len();
+        }
         let values = [
             ("here".into(), text(called(&l.root, &l.inside))),
             ("depth".into(), Val::Num(l.inside.len() as f64)),
             ("count".into(), Val::Num(got.items.len() as f64)),
             ("more".into(), Val::Num(got.more as f64)),
+            ("busy".into(), Val::Flag(got.busy)),
+            ("whole".into(), Val::Flag(!got.busy && !got.cut && got.more == 0)),
+            ("deep".into(), Val::Flag(l.deep)),
         ];
         let mut values = Record::from(values);
         if l.root == COMPUTER {
@@ -274,7 +293,7 @@ impl App {
         feed: &str,
         place: Vec<String>,
         file: String,
-        more: Vec<String>,
+        more: Vec<(Vec<String>, String)>,
         how: FileUse,
     ) {
         let skin = self.desk.live.skin();
@@ -298,7 +317,7 @@ impl App {
         root: String,
         place: Vec<String>,
         file: String,
-        more: Vec<String>,
+        more: Vec<(Vec<String>, String)>,
     ) {
         if !how.quiet() {
             self.expect_window();
@@ -309,7 +328,7 @@ impl App {
                 // One of the others may have gone meanwhile.
                 Ok([first]
                     .into_iter()
-                    .chain(more.iter().filter_map(|f| path_of(&root, &place, f).ok()))
+                    .chain(more.iter().filter_map(|f| path_of(&root, &f.0, &f.1).ok()))
                     .collect())
             });
         } else {
@@ -378,6 +397,7 @@ mod tests {
             dressed: false,
             stamp: Stamp::new(1, 2),
             disk: None,
+            ..Default::default()
         }
     }
     fn look(inside: &[&str]) -> Look {
@@ -389,6 +409,7 @@ mod tests {
             turned: false,
             only: vec![],
             hidden: false,
+            ..Default::default()
         }
     }
 
@@ -396,7 +417,8 @@ mod tests {
     fn a_skin_sees_names_and_no_paths() {
         let all = vec![item("in", Kind::Folder), item("a.txt", Kind::File), item("Game.lnk", Kind::Link)];
         let f = Files::default();
-        let (values, list, cards) = f.seen(&look(&["2026"]), Listing { items: all.clone(), more: 7 });
+        let (values, list, cards) =
+            f.seen(&look(&["2026"]), Listing { items: all.clone(), more: 7, ..Default::default() });
         assert_eq!((&values["here"], &values["more"]), (&Val::Text("2026".into()), &Val::Num(7.0)));
         assert_eq!(values["depth"], Val::Num(1.0));
         let name = |i: usize| list[i]["name"].show();
@@ -411,7 +433,8 @@ mod tests {
         };
         assert_eq!([here("Desktop"), here(r"D:\My Photos"), here(r"D:\")], ["Desktop", "My Photos", "D:"]);
         // Another start of Reshell gives other numbers.
-        let other = Files::default().seen(&look(&["2026"]), Listing { items: all, more: 7 }).2;
+        let other =
+            Files::default().seen(&look(&["2026"]), Listing { items: all, more: 7, ..Default::default() }).2;
         assert!(other.iter().zip(&cards).all(|(a, b)| a.id != b.id));
     }
 

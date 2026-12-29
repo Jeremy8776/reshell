@@ -1,6 +1,7 @@
 //! What is worked out once for an answer of a source and kept with it, because a folder can have thousands of files and
 //! a panel asks for this with every picture: what tells its entries apart, and which of them fit some letters.
 use crate::feed::Answer;
+use crate::folder_view::letters;
 use crate::session::entry_ids;
 use crate::value::Val;
 use std::cell::{OnceCell, RefCell};
@@ -26,10 +27,11 @@ impl Answer {
         self.memo.ids.get_or_init(|| entry_ids(&self.list).into())
     }
 
-    /// The entries that fit these letters, the best first. `None`: nothing is typed, so all of them do.
+    /// The entries that fit these letters, the best first. `None`: all of them do, as they stand.
     pub fn found(&self, typed: &str) -> Option<Rc<[usize]>> {
-        let typed = typed.trim();
-        if typed.is_empty() {
+        let typed = &letters(typed)[..];
+        // The source can know it better: it gives them in the order that somebody wants.
+        if typed.is_empty() || typed == self.sought {
             return None;
         }
         let mut found = self.memo.found.borrow_mut();
@@ -65,5 +67,11 @@ mod tests {
         assert_eq!(first[..], [1, 2]);
         assert!(Rc::ptr_eq(&first, &a.found("a ").unwrap()));
         assert_eq!(a.found("b").unwrap()[..], [0, 1]);
+        let known = Answer { sought: "b".into(), ..a.clone() };
+        assert_eq!(
+            (known.found(" b"), known.found("a").is_some()),
+            (None, true),
+            "the source has looked already"
+        );
     }
 }

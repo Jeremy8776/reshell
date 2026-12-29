@@ -122,7 +122,7 @@ impl App {
         for i in 0..self.desk.views.len() {
             for (key, file, room) in self.desk.views[i].unseen() {
                 let Some(way) = self.way_to(&key, file) else { continue };
-                let show = Show::begin(way, room);
+                let show = Show::begin(way, room, self.desk.views[i].as_window());
                 self.desk.views[i].sights.0.push(Sight { key, file, show, last: None, up: None });
             }
         }
@@ -150,7 +150,7 @@ impl App {
         match from {
             // The skin was checked for this, but it costs nothing to be sure.
             Origin::Folder { folder, .. } if skin.asks.folders.contains(folder) => {
-                Some((folder.clone(), place.to_vec(), f.file.clone()))
+                Some((folder.clone(), f.place(place), f.file.clone()))
             }
             Origin::Search { folders, .. } => {
                 let (root, inside) = self.hub.sources.cards().find(|c| c.id == id)?.found.clone()?;

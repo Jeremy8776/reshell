@@ -86,7 +86,7 @@ impl Session {
         if let Some(entry) = a.entry
             && let Some((_, _, f)) = self.file(skin, entry).filter(|f| f.2.folder)
         {
-            to.place.push(f.file.clone());
+            to.place = f.way(&to.place);
             (to.key, to.folder) = (entry.into(), true);
         }
         Some(to)

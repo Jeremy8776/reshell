@@ -20,7 +20,7 @@ fn desk(src: &str, n: u64, gone: f32) -> Desk {
         let text = |t: String| Val::Text(t);
         let r =
             Record::from([("id".into(), text(id.to_string())), ("name".into(), text(format!("file {id}")))]);
-        (r, FileMark { id, file: format!("file {id}"), folder: false, stamp: [id, 0], icon: None })
+        (r, FileMark { id, file: format!("file {id}"), folder: false, stamp: [id, 0], ..Default::default() })
     };
     let (list, files) = (1..=n).map(one).unzip();
     d.session.hear("desk", &Rc::new(Answer { list, files, known: true, ..Default::default() }));
