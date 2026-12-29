@@ -412,10 +412,11 @@ impl App {
         c.kept.get_or_insert(view);
         let s = &mut self.desk.session;
         s.home.insert(name, (to.id, to.to_scene(x, y)));
-        for k in [&mut s.hover, &mut s.pressed, &mut s.dragged].into_iter().flatten() {
-            if let Some(rest) = k.strip_prefix(&old) {
-                *k = format!("{new}{rest}");
-            }
+        s.cross(&old, &new);
+        // It is no panel that has just been opened, so what has the keyboard keeps it.
+        let t = &mut self.desk.typing;
+        for k in t.had.iter_mut().flatten().chain(&mut t.below).filter(|k| **k == old) {
+            k.clone_from(&new);
         }
         self.desk.starting = true;
     }

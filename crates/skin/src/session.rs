@@ -43,7 +43,7 @@ pub struct Session {
     pub(crate) open: BTreeMap<String, bool>,
     /// The screen on which a panel was opened, and the place of the mouse then.
     pub home: BTreeMap<String, (isize, (f32, f32))>,
-    states: BTreeSet<(String, String)>,
+    pub(crate) states: BTreeSet<(String, String)>,
     pub my: Record,
     /// What the person has filled in for the skin. No secrets. Nothing in here changes it.
     pub ask: Record,

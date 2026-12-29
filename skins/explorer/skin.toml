@@ -187,6 +187,7 @@ when.gone = { opacity = 0, scale = 0.9 }
 when.hover = { background = "raised", opacity = 1 }
 when."item.shown" = { background = "lit", opacity = 1 }
 when.receiving = { background = "lit", border = "ink", opacity = 1 }
+when.dragged = { background = "paper", border = "ink", opacity = 1 }        # so the others do not show through
 when.focus = { border = "ink" }
 
 [part.tab_name]
