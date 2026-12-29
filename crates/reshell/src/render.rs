@@ -45,6 +45,7 @@ impl Sample {
                 volume: Some(60),
                 muted: Some(false),
                 brightness: Some(80),
+                lit: None,
                 network: Some(network),
                 wifi: Some(true),
                 bluetooth: Some(false),

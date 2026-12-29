@@ -331,13 +331,15 @@ something is typed.
 
 ### The screens
 
-A list with `of = "screens"` has one entry for each screen, from left to right. It needs no permission and changes nothing.
+A list with `of = "screens"` has one entry for each screen, from left to right. It needs no permission. `on.click = "pick item"`
+in it picks that screen for the brightness, and the same click again or `"pick all"` anywhere lets it go.
 
 | Write | Shows |
 |---|---|
 | `{item.name}` | Its name, such as "MSI MAG272CQR", or "Screen 2" when it does not say |
 | `{item.number}`, `{item.main}` | Its number as in `screens`, and whether it is the main one |
 | `{item.width}`, `{item.height}` | Its size in pixels |
+| `{item.brightness}`, `{item.picked}` | Its brightness in per cent, a dash when it does not answer, and whether it was picked |
 | `{item.scale}`, `{item.hertz}` | The scale in per cent, and how often it draws in a second |
 
 ### The icons beside the clock
@@ -609,7 +611,8 @@ when."not wifi" = { opacity = 0.5 }
 - Showing a value needs no permission.
 - Before each `power` action Reshell asks the person, in its own window and words. No skin can leave that out.
 - `brightness` shows the one of the main screen, or of the first other screen that answers when the main one does not. It
-  sets every screen that answers to the same level. Screens do that over their cable. Some do not, and the built-in
+  sets every screen that answers to the same level, until one is picked in a list of the [screens](#the-screens): then it
+  is the one of that screen alone, in all skins. Screens do that over their cable. Some do not, and the built-in
   screen of a laptop does not yet.
 - What the computer does not have, or does not say, shows as a dash. `wifi >= 0` is true when there is Wi-Fi, on or off.
 - Turning the volume up ends muting. Switching things on and off and opening pages works 5 times in 10 seconds at most.
@@ -622,7 +625,8 @@ when."not wifi" = { opacity = 0.5 }
 | `{memory.used}`, `{memory.free}`, `{memory.total}` | Memory in GB |
 | `{volume}`, `{muted}` | Volume in per cent, and whether the sound is off |
 | `{sound.output}` | The name of the output for sound that is in use, such as "Speakers (USB Audio)" |
-| `{brightness}` | Brightness in per cent, of the main screen if it answers |
+| `{brightness}` | Brightness in per cent, of the main screen if it answers, or of the one that was picked |
+| `{brightness.screen}` | The name of the screen that was picked for it. Empty while it is for all of them, so `not brightness.screen` is true |
 | `{battery}`, `{battery.charging}` | The battery in per cent, and whether it is charging. A dash without one, so `battery >= 0` is true when there is one |
 | `{power.plugged}`, `{power.mode}` | Whether the computer is plugged in, and the power mode: "battery saver", "best power efficiency", "balanced", "better performance", "best performance", "game mode" or "mixed reality" |
 | `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none". Without the internet behind it, only "wifi" and "mobile" count as a connection |

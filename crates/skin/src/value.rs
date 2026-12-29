@@ -184,6 +184,8 @@ pub enum Name {
     Plugged,
     PowerMode,
     Brightness,
+    /// The name of the screen that was picked for it.
+    BrightnessScreen,
     Network,
     NetworkKind,
     Wifi,
@@ -209,7 +211,7 @@ pub enum Name {
 }
 
 /// For error messages.
-pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, sound.output, brightness, \
+pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, sound.output, brightness, brightness.screen, \
                          battery, battery.charging, power.plugged, power.mode, \
                          network, network.kind, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
                          hour, minute, weekday, day, month, time:HH:mm, item. and a name in a list, my. and a name of your own, \
@@ -237,6 +239,7 @@ impl Name {
             "power.plugged" => Name::Plugged,
             "power.mode" => Name::PowerMode,
             "brightness" => Name::Brightness,
+            "brightness.screen" => Name::BrightnessScreen,
             "network" => Name::Network,
             "network.kind" => Name::NetworkKind,
             "wifi" => Name::Wifi,
@@ -284,7 +287,7 @@ impl Name {
                 Needs { energy: true, ..Default::default() }
             }
             Name::Volume | Name::Muted | Name::Output => Needs { sound: true, ..Default::default() },
-            Name::Brightness => Needs { brightness: true, ..Default::default() },
+            Name::Brightness | Name::BrightnessScreen => Needs { brightness: true, ..Default::default() },
             Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },
             Name::Wifi | Name::Bluetooth => Needs { radios: true, ..Default::default() },
             Name::Hour | Name::Minute | Name::Weekday | Name::Day | Name::Month => clock(ClockStep::Minute),
@@ -317,6 +320,7 @@ impl Name {
             Name::Plugged => flag(c.energy.plugged),
             Name::PowerMode => c.energy.mode.map_or(Val::Nothing, |m| Val::Text(m.into())),
             Name::Brightness => num(c.brightness.map(f64::from)),
+            Name::BrightnessScreen => c.lit.as_ref().map_or(Val::Nothing, |n| Val::Text(n.clone())),
             Name::Network => net.map_or(Val::Nothing, |n| Val::Text(n.name.clone())),
             Name::NetworkKind => net.map_or(Val::Nothing, |n| Val::Text(n.kind.into())),
             Name::Wifi => flag(c.wifi),

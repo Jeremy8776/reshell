@@ -55,6 +55,8 @@ pub enum Effect {
     Press(u64, Press),
     /// Pin this one, or take it off again.
     Pin(u64),
+    /// The brightness is from now on the one of this screen, counted from 1, or of all together.
+    PickScreen(Option<usize>),
     /// A file or folder, by what it is called on the disk: in the folder of this source, after this way down from there.
     Open {
         feed: String,
@@ -392,6 +394,10 @@ impl Session {
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
                 Action::PinItem => self.effects.extend(who.app.map(Effect::Pin)),
+                Action::PickItem => {
+                    self.effects.extend(screen_of(skin, &who.key).map(|n| Effect::PickScreen(Some(n))))
+                }
+                Action::PickAll => self.effects.push(Effect::PickScreen(None)),
                 Action::OpenItem => self.use_file(skin, &who, false),
                 Action::EnterItem => self.use_file(skin, &who, true),
                 Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
@@ -497,6 +503,19 @@ pub fn entry_ids(all: &[Record]) -> Vec<String> {
         if used.insert(id.clone()) { id } else { format!("{id}_{i}") }
     });
     ids.collect()
+}
+
+/// The number of the screen that the part with this key belongs to, in a list of screens.
+fn screen_of(skin: &Skin, key: &str) -> Option<usize> {
+    let mut holder = "";
+    for piece in key.split('/') {
+        let list = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
+        if let (Some(Kind::List { of: Source::Screens, .. }), Some((_, id))) = (list, piece.split_once(':')) {
+            return id.parse().ok();
+        }
+        holder = piece;
+    }
+    None
 }
 
 /// The name of the part in one piece of a key: `app` in `app:17` and in `app#2`.

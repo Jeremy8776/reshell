@@ -81,6 +81,7 @@ impl App {
                     Effect::Launch(id) => self.launch(id),
                     Effect::Press(id, button) => self.press_icon(id, button),
                     Effect::Pin(id) => self.pin_program(id),
+                    Effect::PickScreen(n) => self.pick_screen(n),
                     Effect::Open { feed, place, file, more, how } => {
                         self.use_file(&feed, place, file, more, how)
                     }

@@ -19,7 +19,7 @@ pub const MOST_ENTRIES: usize = 500;
 pub const MOST_FILES: usize = 2000;
 
 /// The names that `data` has in scripts by itself, so no source can have one of them.
-pub const SCRIPT_DATA: [&str; 28] = [
+pub const SCRIPT_DATA: [&str; 29] = [
     "cpu",
     "memory",
     "memory_used",
@@ -33,6 +33,7 @@ pub const SCRIPT_DATA: [&str; 28] = [
     "power_plugged",
     "power_mode",
     "brightness",
+    "brightness_screen",
     "network",
     "network_kind",
     "wifi",

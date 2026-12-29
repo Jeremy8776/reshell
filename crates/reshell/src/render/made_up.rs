@@ -70,7 +70,9 @@ fn clips() -> (Vec<Record>, Vec<FileMark>) {
 /// Two that are not like each other.
 pub fn screens() -> Vec<Record> {
     let one = |(i, (name, w, h, scale, hertz)): (usize, (&str, f64, f64, f64, f64))| {
-        crate::screen_facts::record(i + 1, name.into(), (w, h), scale, hertz, i == 0)
+        let mut r = crate::screen_facts::record(i + 1, name.into(), (w, h), scale, hertz, i == 0);
+        r.insert("brightness".into(), Val::Num(80.0));
+        r
     };
     let all = [("Large screen", 2560.0, 1440.0, 100.0, 144.0), ("Small screen", 1920.0, 1080.0, 125.0, 60.0)];
     all.into_iter().enumerate().map(one).collect()

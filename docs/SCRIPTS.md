@@ -33,7 +33,7 @@ With `on.click = "run add"` on a part, each click counts one more. `{my.count}` 
 | `math`, `string`, `table`, `bit32`, `utf8` | The usual libraries. |
 
 `data` has `cpu`, `memory`, `memory_used`, `memory_free`, `memory_total`, `year`, `month`, `day`, `weekday`, `hour`,
-`minute`, `second`, `volume`, `muted`, `sound_output`, `battery`, `battery_charging`, `power_plugged`, `power_mode`, `brightness`, `network`, `network_kind`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
+`minute`, `second`, `volume`, `muted`, `sound_output`, `battery`, `battery_charging`, `power_plugged`, `power_mode`, `brightness`, `brightness_screen`, `network`, `network_kind`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
 start of Reshell. A reading that is not there yet is `nil`, so write `(data.cpu or 0)`.
 
 ### Data sources

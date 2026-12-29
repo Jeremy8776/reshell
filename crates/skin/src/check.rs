@@ -380,6 +380,7 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let scripts = skin.panels.iter().any(|p| p.script.is_some());
     let (windows, programs) = (windows(skin), programs(skin));
     let tray = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Tray, .. }));
+    let screens = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::Screens, .. }));
     for (at, a) in seen.actions.borrow().iter() {
         match a {
             Action::Run(f) if !scripts => {
@@ -407,6 +408,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             Action::Minimise(p) if !skin.panels[*p].window => {
                 let name = &skin.panels[*p].name;
                 rd.report(*at, format!("\"minimise {name}\" needs window = true in [panel.{name}]"));
+            }
+            Action::PickItem if !screens => {
+                rd.report(*at, "\"pick item\" only works in a list of \"screens\"");
             }
             Action::PressItem(_) if !tray => {
                 rd.report(*at, "\"press item\" only works in a list of \"tray\"");

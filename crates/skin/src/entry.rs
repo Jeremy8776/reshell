@@ -113,7 +113,8 @@ pub const PROGRAM_FIELDS: [&str; 2] = ["name", "pinned"];
 pub const TRAY_FIELDS: [&str; 2] = ["name", "tip"];
 
 /// And those of `screens`.
-pub const SCREEN_FIELDS: [&str; 7] = ["name", "number", "main", "width", "height", "scale", "hertz"];
+pub const SCREEN_FIELDS: [&str; 9] =
+    ["name", "number", "main", "width", "height", "scale", "hertz", "brightness", "picked"];
 
 impl<'a> Entry<'a> {
     pub fn thing(&self) -> Option<Thing<'a>> {

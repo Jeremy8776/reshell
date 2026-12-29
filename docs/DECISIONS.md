@@ -317,7 +317,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   not, so they are asked each time such a panel opens.
 - Sound, screens and radios each have a thread, because a screen took 0.1 seconds to answer here. Of the many places
   of a slider only the last one is sent.
-- One brightness for all screens: a panel on one screen that dims only that one would surprise people more.
+- One brightness for all screens, until the person picks one in a list of the screens (29/12/2026). A panel on one screen
+  that dims only that one without a word would surprise people more, so what was picked counts in all skins and has a name to show.
 - News about our own changes to the volume is left out. It would come late and pull the slider back.
 
 ## Launcher

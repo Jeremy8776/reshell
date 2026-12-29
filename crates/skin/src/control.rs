@@ -295,7 +295,10 @@ pub struct Controls {
     pub muted: Option<bool>,
     /// The output for sound that is in use.
     pub output: Option<String>,
+    /// Of the screen that was picked, or else of the main one.
     pub brightness: Option<u8>,
+    /// The name of the screen that the person has picked for the brightness. `None`: all of them together.
+    pub lit: Option<String>,
     pub network: Option<Network>,
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,

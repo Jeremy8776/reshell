@@ -309,6 +309,9 @@ pub enum Action {
     PressItem(Press),
     /// Pin it, or take it off again.
     PinItem,
+    /// The brightness is the one of the screen of the list entry, or of all screens again.
+    PickItem,
+    PickAll,
     /// Open the file or folder of the list entry, as Explorer would, or the program that sent the notification.
     OpenItem,
     /// Go into the folder of the list entry. Opens what is none.
@@ -410,6 +413,8 @@ impl Skin {
                 }
             }
         }
+        // Screens are only asked for it when a list of them shows it.
+        n.brightness |= n.screens && names.iter().any(|v| matches!(v, Name::Item(f) if f == "brightness"));
         names.into_iter().for_each(|v| n.add(v.needs()));
         n
     }

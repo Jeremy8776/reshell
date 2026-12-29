@@ -1,8 +1,13 @@
 //! The brightness of the screens, over the cable to each of them (DDC/CI). Screens take up to a tenth of a
 //! second to answer, and some do not answer at all. The built-in screen of a laptop has another way, which is
 //! not built yet.
+//!
+//! The person can pick one of them. Then the brightness is the one of that screen in all skins, until they pick
+//! another one or all together.
 use super::{News, Same, latest, tell};
+use crate::app::App;
 use crate::screens;
+use reshell_skin::{Record, Val};
 use std::sync::mpsc::{Receiver, Sender};
 use windows::Win32::Devices::Display::*;
 use windows::Win32::Graphics::Gdi::HMONITOR;
@@ -10,12 +15,48 @@ use windows::Win32::Graphics::Gdi::HMONITOR;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Todo {
     Read,
-    Set(u8),
+    /// Of the screen with this lasting name. `None`: of all.
+    Set(Option<u64>, u8),
 }
 
 impl Same for Todo {
     fn same(&self, later: &Todo) -> bool {
-        matches!((self, later), (Todo::Set(_), Todo::Set(_)) | (Todo::Read, Todo::Read))
+        match (self, later) {
+            (Todo::Set(a, _), Todo::Set(b, _)) => a == b,
+            (Todo::Read, Todo::Read) => true,
+            _ => false,
+        }
+    }
+}
+
+/// How bright the screens that answer are, the main one first.
+#[derive(Debug, Default)]
+pub struct Lights {
+    levels: Vec<(u64, u8)>,
+    /// By its lasting name.
+    picked: Option<u64>,
+}
+
+impl Lights {
+    /// What a slider shows. For all together it is the one of the main screen, or of the next one that answers.
+    pub fn level(&self) -> Option<u8> {
+        let one = |n: u64| self.levels.iter().find(|l| l.0 == n);
+        self.picked.map_or(self.levels.first(), one).map(|l| l.1)
+    }
+    pub fn learn(&mut self, levels: Vec<(u64, u8)>) {
+        self.levels = levels;
+    }
+    /// What there is to do for this level. It counts at once, before the screens have it.
+    pub fn turn(&mut self, to: u8) -> Todo {
+        let picked = self.picked;
+        self.levels.iter_mut().filter(|l| picked.is_none_or(|p| p == l.0)).for_each(|l| l.1 = to);
+        Todo::Set(picked, to)
+    }
+    /// What the entry of this screen in a list says about it.
+    fn mark(&self, name: u64, r: &mut Record) {
+        let level = self.levels.iter().find(|l| l.0 == name);
+        r.insert("brightness".into(), level.map_or(Val::Nothing, |l| Val::Num(l.1.into())));
+        r.insert("picked".into(), Val::Flag(self.picked == Some(name)));
     }
 }
 
@@ -38,9 +79,10 @@ impl Span {
     }
 }
 
-/// Every screen, the main one first.
-fn each(mut f: impl FnMut(&PHYSICAL_MONITOR, Span)) {
+/// Every screen that answers, or only the one with this lasting name. The main one comes first.
+fn each(only: Option<u64>, mut f: impl FnMut(u64, &PHYSICAL_MONITOR, Span)) {
     let mut all = screens::list();
+    all.retain(|s| only.is_none_or(|o| o == s.name));
     all.sort_by_key(|s| !s.primary);
     for s in all {
         let (m, mut n) = (HMONITOR(s.id as _), 0);
@@ -55,7 +97,7 @@ fn each(mut f: impl FnMut(&PHYSICAL_MONITOR, Span)) {
             for p in &found {
                 let (mut low, mut now, mut high) = (0, 0, 0);
                 if GetMonitorBrightness(p.hPhysicalMonitor, &mut low, &mut now, &mut high) != 0 {
-                    f(p, Span { low, now, high });
+                    f(s.name, p, Span { low, now, high });
                 }
             }
             let _ = DestroyPhysicalMonitors(&found);
@@ -68,11 +110,15 @@ pub fn work(line: Receiver<Todo>, _: Sender<Todo>) {
         for t in latest(first, &line) {
             match t {
                 Todo::Read => {
-                    let mut is = None;
-                    each(|_, s| is = is.or(s.percent()));
+                    let mut is: Vec<(u64, u8)> = vec![];
+                    each(None, |name, _, s| {
+                        // Two that show the same picture are one screen for Windows. The first one speaks for both.
+                        let new = s.percent().filter(|_| is.iter().all(|i| i.0 != name));
+                        is.extend(new.map(|p| (name, p)));
+                    });
                     tell(News::Light(is));
                 }
-                Todo::Set(to) => each(|p, s| {
+                Todo::Set(only, to) => each(only, |_, p, s| {
                     unsafe { SetMonitorBrightness(p.hPhysicalMonitor, s.at(to)) };
                 }),
             }
@@ -80,9 +126,57 @@ pub fn work(line: Receiver<Todo>, _: Sender<Todo>) {
     }
 }
 
+impl App {
+    /// What the skins get to know about it now.
+    pub fn show_light(&mut self) {
+        for (s, r) in self.screens.iter().zip(&mut self.data.screens) {
+            self.hub.lights.mark(s.name, r);
+        }
+        let c = &mut self.data.controls;
+        c.brightness = self.hub.lights.level();
+        let picked = self.hub.lights.picked;
+        let its = self.screens.iter().zip(&self.data.screens).find(|(s, _)| Some(s.name) == picked);
+        c.lit = its.and_then(|(_, r)| r.get("name")).map(Val::show);
+    }
+
+    /// From now on the brightness is the one of this screen, counted from 1. Again, or `None`: of all together.
+    pub fn pick_screen(&mut self, number: Option<usize>) {
+        let name = number.and_then(|n| self.screens.get(n.checked_sub(1)?)).map(|s| s.name);
+        self.hub.lights.picked = name.filter(|_| self.hub.lights.picked != name);
+        self.show_light();
+        self.look_again(|n| n.brightness || n.screens);
+    }
+
+    /// Nobody can see any more that a screen was picked once it is unplugged.
+    pub fn forget_lost_light(&mut self) {
+        let there = |n: &u64| self.screens.iter().any(|s| s.name == *n);
+        self.hub.lights.picked = self.hub.lights.picked.filter(there);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picked_screen_is_turned_alone() {
+        let mut l = Lights::default();
+        assert_eq!(l.level(), None);
+        l.learn(vec![(7, 80), (8, 40)]);
+        assert_eq!((l.level(), l.turn(60)), (Some(80), Todo::Set(None, 60)));
+        assert_eq!(l.levels, [(7, 60), (8, 60)]);
+        l.picked = Some(8);
+        assert_eq!((l.turn(20), l.level()), (Todo::Set(Some(8), 20), Some(20)));
+        assert_eq!(l.levels, [(7, 60), (8, 20)]);
+        let mut r = Record::new();
+        l.mark(8, &mut r);
+        assert_eq!((&r["brightness"], &r["picked"]), (&Val::Num(20.0), &Val::Flag(true)));
+        // One that does not answer can be picked. There is nothing to turn then.
+        l.picked = Some(9);
+        assert_eq!(l.level(), None);
+        l.mark(9, &mut r);
+        assert_eq!(r["brightness"], Val::Nothing);
+    }
 
     #[test]
     fn per_cent_of_what_the_screen_can_do() {
@@ -97,7 +191,7 @@ mod tests {
     #[ignore]
     fn screens_take_a_level() {
         let began = std::time::Instant::now();
-        each(|p, s| {
+        each(None, |_, p, s| {
             let done = unsafe { SetMonitorBrightness(p.hPhysicalMonitor, s.now) };
             println!("{s:?}, taken: {done}, after {:?}", began.elapsed());
         });

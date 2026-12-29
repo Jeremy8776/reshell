@@ -24,7 +24,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 36] = [
+const ACTIONS: [&str; 37] = [
     "open",
     "close",
     "toggle",
@@ -43,6 +43,7 @@ const ACTIONS: [&str; 36] = [
     "settings",
     "empty",
     "pin",
+    "pick",
     "enter",
     "reveal",
     "visit",
@@ -288,6 +289,12 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::PinItem
         }
         "pin" => return Err("pin is written as \"pin item\"".into()),
+        "pick" => match (with, key) {
+            ("item", "click") => Action::PickItem,
+            ("all", "click") => Action::PickAll,
+            ("item" | "all", _) => return Err(format!("\"{text}\" only works in on.click")),
+            _ => return Err("write \"pick item\" or \"pick all\"".into()),
+        },
         "dismiss" => {
             need("\"item\", or the name of a source with from = \"notifications\" or \"clipboard\"")?;
             if !matches!(key, "click" | "right_click") {
