@@ -173,6 +173,7 @@ Reshell is not signed yet, so Windows or a virus scanner may warn about it.
 | Page | What is in it |
 |---|---|
 | [Everyday use](START%20HERE.md) | All that the control panel, the skins and the command line can do, and what has been tested |
+| [Words](docs/TERMS.md) | What we call a widget, a shell, a skin and a theme |
 | [Skin settings](docs/SKIN-SETTINGS.md) | Every setting, with defaults and limits |
 | [Scripts](docs/SCRIPTS.md) | What a script can do and what it cannot |
 | [Hiding the taskbar](docs/TASKBAR-RECOVERY.md) | The design, every way to get it back, and the tests |

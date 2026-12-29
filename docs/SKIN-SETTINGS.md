@@ -1,6 +1,7 @@
 # Skin settings
 
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
+It is a widget on the desktop, or a shell for a part of Windows such as the taskbar. See [the words we use](TERMS.md).
 
 If the file has a mistake, the last good version stays and a message shows the line to fix.
 To be rid of a part, delete it, or only its name in `content`. A name in `content` without a part is left out, and the rest is shown.
