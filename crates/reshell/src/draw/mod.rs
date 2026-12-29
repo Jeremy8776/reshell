@@ -3,6 +3,7 @@
 //! - `drive`: the numbers a visual is made of, and how they get to a new value.
 //! - `piece`: one part with everything in it. Painted only when its content changes.
 //! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
+//! - `hollow`: the shadow of blurred glass, which is only around it.
 //! - `neck`: how bars that are joined, or about to be, grow together.
 //! - `bent`: glass at whose edge the wallpaper is bent.
 //! - `windows`: where the live pictures of windows belong.
@@ -11,6 +12,7 @@ mod art;
 mod bent;
 mod drive;
 pub mod figure;
+mod hollow;
 mod neck;
 mod piece;
 mod sheet;

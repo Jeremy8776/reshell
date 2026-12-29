@@ -69,6 +69,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     joined when the hand lets go. They are dragged as one. Shift keeps a bar apart or pulls it out. Only bars at an edge
     join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
     script and permissions are its own.
+  - **Blurred glass has no shadow below it**, only around it (`draw/hollow.rs`). Windows now and then took the shadow into the blur
+    when a neighbour was painted anew, so whole bars of a joined one changed their shade under the mouse. Measured over a plain
+    window on 29/12/2026: up to 12 of 255 before, up to 4 after.
   - Popups go with their bar. The room in place of the taskbar changes when the bar is let go, not on the way, so that
     windows do not jump about.
 - **Places made by hand are kept** in `places.toml` beside `settings.toml`, for bars and widgets: by skin file, panel and

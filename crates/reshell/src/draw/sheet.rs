@@ -5,7 +5,7 @@
 use super::drive::{C, N, Numbers, tone};
 use super::neck::{self, Neck};
 use super::piece::{CORNER, Kids, border, rounded};
-use super::{Ctx, Way, bent};
+use super::{Ctx, Way, bent, hollow};
 use reshell_skin::flight::Flight;
 use reshell_skin::{Backdrop, Look, Scene};
 use smooth_compose::effect::Effect;
@@ -39,6 +39,8 @@ pub struct Sheet {
 #[derive(Clone, Copy, PartialEq)]
 struct Dress {
     shadow: f32,
+    /// Blurred glass has no shadow below it, and this is how round the hole is, in physical pixels.
+    hole: Option<f32>,
     backdrop: Backdrop,
     clear: bool,
     dark: bool,
@@ -147,9 +149,14 @@ impl Sheet {
         // Without the wallpaper, or without transparency, it is like any other glass.
         let wall = c.wall.filter(|_| s.backdrop == Backdrop::Bent && c.effects.transparency);
         let plain = s.backdrop == Backdrop::Bent && wall.is_none();
+        let backdrop = if plain { Backdrop::Blur } else { s.backdrop };
+        let blurs = backdrop == Backdrop::Blur && c.effects.transparency;
+        // As `CORNER` has it once the panel is at rest.
+        let round = s.body.look.radius.min(s.body.rect.w.min(s.body.rect.h) / 2.0) * c.scale;
         let d = Dress {
             shadow: s.shadow,
-            backdrop: if plain { Backdrop::Blur } else { s.backdrop },
+            hole: (blurs && s.shadow > 0.0).then_some(round),
+            backdrop,
             clear: c.effects.transparency,
             dark: s.body.look.top.luminance() < 0.4,
             clip: s.clip,
@@ -177,11 +184,14 @@ impl Sheet {
         self.inside
             .SetClip(if d.clip { Some(self.edge.cast::<CompositionClip>()?) } else { None }.as_ref())?;
         if d.shadow > 0.0 {
-            let made = GlassStyle::new(c.gfx, Behind::Solid, c.scale, d.shadow)?;
-            self.shadow.SetBrush(&made.shadow)?;
-            let r = made.shadow_reach;
-            let down = (r * 0.18).round();
-            neck::shade(&self.shadow, c.gfx, d.upright, (r, down), &self.nums)?;
+            let (brush, reach, down) = if let Some(radius) = d.hole {
+                hollow::hollow(c.gfx, c.scale, d.shadow, radius)?
+            } else {
+                let made = GlassStyle::new(c.gfx, Behind::Solid, c.scale, d.shadow)?;
+                (made.shadow, made.shadow_reach, (made.shadow_reach * 0.18).round())
+            };
+            self.shadow.SetBrush(&brush)?;
+            neck::shade(&self.shadow, c.gfx, d.upright, (reach, down), &self.nums)?;
         }
         self.shadow.SetIsVisible(d.shadow > 0.0)?;
         self.show_neck()?;
