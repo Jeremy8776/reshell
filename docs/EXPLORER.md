@@ -115,7 +115,7 @@ Every row is settled since 29/12/2026: built and tried, or with Windows Explorer
 | Folders on other computers | Built: `\\name` in the address bar, and disks with a letter. One question for each computer, because Windows signs in there. A computer that does not answer holds up nothing. There is no Recycle Bin there, so Delete leaves the file and says so | 9 |
 | A computer that wants a name and a password | Stays with Explorer: a password has no business in a skin. Once it is open there, it opens here | 9 |
 | Recycle Bin: look into it, put back | Built: "Recycle Bin" at the side, "Put back" in its menu, with Undo | 9 |
-| Recycle Bin: empty it. Deleting for good (Shift+Delete) | Stays with Explorer, until Jeremy decides otherwise | |
+| Recycle Bin: empty it. Deleting for good (Shift+Delete) | Stays with Explorer, decided by Jeremy on 29/12/2026: nothing in Reshell deletes for good | |
 | Phones and cameras | Stay with Explorer: what is on a phone has no path. Undo, telling files apart and holding a folder still all rest on one, so changes there could not be as safe. "Open in Windows Explorer" in the menu "View" leads there | 9 |
 | Control Panel, the list of computers under Network, libraries | Stay with Explorer: they are no folders on a disk. The folders in a library can be pinned | |
 | Linux | Stays with Explorer as far as we know: `\\wsl.localhost` in the address bar should open like any other computer, but there is no Linux on this PC to try it with | 9 |
