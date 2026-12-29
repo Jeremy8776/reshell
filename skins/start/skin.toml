@@ -52,8 +52,7 @@ move = "calm"
 label = "Start"
 content = ["dots", "button_text"]
 on.click = "toggle start"
-when.hover = { background = "raised" }
-when."start.open" = { background = "lit" }
+when.hover = { color = "accent" }            # no tile, as the buttons of the dock
 when.pressed = { scale = 0.95 }
 
 [part.dots]

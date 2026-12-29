@@ -123,8 +123,7 @@ move = "calm"
 label = "Newest downloads"
 content = ["sheet_back", "sheet_middle", "sheet_front"]
 on.click = "toggle new"
-when.hover = { background = "raised" }
-when."new.open" = { background = "lit" }
+when.hover = { scale = 1.08 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 # Three sheets of paper that fan out while the stack is open

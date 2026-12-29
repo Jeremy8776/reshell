@@ -50,8 +50,7 @@ content = ["button_icon"]
 on.click = "toggle controls"
 on.scroll_up = "volume +2"                  # the mouse wheel on it changes the volume
 on.scroll_down = "volume -2"
-when.hover = { background = "raised" }
-when."controls.open" = { background = "lit" }
+when.hover = { scale = 1.15 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 [part.button_icon]

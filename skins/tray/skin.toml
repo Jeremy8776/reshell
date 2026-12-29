@@ -46,8 +46,7 @@ move = "calm"
 label = "Icons of programs"
 content = ["arrow"]
 on.click = "toggle tray"
-when.hover = { background = "raised" }
-when."tray.open" = { background = "lit" }
+when.hover = { scale = 1.15 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 [part.arrow]
