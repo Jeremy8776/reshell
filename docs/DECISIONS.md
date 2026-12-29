@@ -602,6 +602,24 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 - One look costs about 40 of these, because Windows hands over all of them with all they say each time. This is the most expensive source, so it is 3 seconds and not 2.
 - The usual times of a process count in steps of 15.6 thousandths. That was too coarse here and made 2 and 3 seconds look the same.
 
+### Questions
+
+Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: [answer programs](ASK.md).
+
+- **One list for two kinds.** Notifications with buttons and programs that ask directly come as the same source, so a skin needs to know nothing about either. No program is named in Reshell itself. What
+  belongs to Claude Code is a script in `tools/claude-code`.
+- **Windows tells nobody which buttons a notification has.** They are in its own store, a file of SQLite, which can be read and is not documented. When something in it does not fit, the notification has no buttons.
+- **A press reaches the program through the object that it has named to Windows** (`ToastActivatorCLSID`), as in Windows itself. Without such an object there is no button. Proved with notifications of our own.
+- **A program asks through `reshell --ask`** and not through a pipe of its own, so any language can do it and the pipe can change. Both ends check that the other belongs to the same person.
+- The question ends with whoever asks: `--ask` ends with the program that has started it. So nothing old stays when a hook runs out of time.
+- **Too long is refused and not cut.** A cut command looks harmless. The hook for Claude says how long it is and leaves out "Allow".
+- **The hook reads what Claude writes down** to see that a question was answered there, because its pages do not say whether a waiting hook is told. That form is not promised.
+- `most_height` came with this: a request of 60 lines made the island as high as the screen.
+- The list of programs is read as soon as a skin shows questions. Before, the icon was missing when no other skin had a list of programs.
+
+Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that
+comes too early, put away, the asker ended, the hook ended, and no skin that may show it. The hook also has tests with a stand-in: `python tools/claude-code/test_permission.py`.
+
 ### Clipboard history
 
 Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:
@@ -829,7 +847,7 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window whose class begins with `Reshell.Input` to use a panel
   without the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
 - `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.
-  Build without it afterwards.
+  Build without it afterwards. When the part under the mouse goes away, Reshell looks where the real mouse is. So send another move right after one that changes what is shown.
 - A closed panel keeps an input window without a size for about a second. Do not count it as open.
 - Windows can say that a window came to the front up to 15 ms before `GetForegroundWindow` names it (seen on 27/12/2026). So Reshell asks once more after 0.1 seconds
   when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.

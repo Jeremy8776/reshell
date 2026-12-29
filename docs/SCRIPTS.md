@@ -59,6 +59,7 @@ end
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
 - Of a search for files you get `data.hits.count`, `data.hits.busy`, `data.hits.whole`, `data.hits.idle` and the files: `data.hits[1].name` and `data.hits[1].folder`. A script cannot open one.
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
+- Of [questions](SKIN-SETTINGS.md#questions-from--questions) you get `data.asks.count` and the entries: `data.asks[1].title`. A script cannot answer one.
 - Of what was copied you get `data.copied.count` and the entries: `data.copied[1].text`. A script cannot put one back or take one out.
 - Of a source from the web you get the names in `pick`, and the entries of `rows` by number: `data.weather.temp`, `data.weather[1].high`. What the person filled in
   (`ask`) a script does not get.

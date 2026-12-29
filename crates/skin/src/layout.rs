@@ -87,7 +87,8 @@ impl<'a> Layout<'_, 'a> {
             // As high as what is in it, until there is no more room.
             let c = self.kids(n, (room.0, ENDLESS));
             n.tall = c.1;
-            n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(c.1.min(room.1) + pad[0] + pad[2]));
+            let high = (c.1.min(room.1) + pad[0] + pad[2]).min(n.props.most_height.unwrap_or(ENDLESS));
+            n.size = (w.unwrap_or(c.0 + pad[1] + pad[3]), h.unwrap_or(high));
             return n.size;
         }
         let c = match &n.part.kind {

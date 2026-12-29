@@ -81,7 +81,7 @@ cargo run -p reshell -- --panel
 </table>
 
 There are also `controls` with sound, screens, network and power in one panel, `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
-`desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification or the volume,
+`desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification, the volume, or a program that asks you something,
 `calendar` with the month on the desktop and what is on, `tasks` with what there is to do today, `weather` with the days to come,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `explorer`, a file window that can open in place of Windows Explorer,
@@ -91,6 +91,11 @@ There are also `controls` with sound, screens, network and power in one panel, `
 
 Google, Outlook, iCloud, or a file that any program can write: connect it once in the control panel, and every skin that you allow shows it.
 Tasks and notes are shared between skins as well. [How to connect anything](docs/CONNECTIONS.md).
+
+## Answer programs without opening them
+
+A program or an assistant asks, and you press its button on the island. Any program can ask, and there is a hook for Claude Code.
+[How it works](docs/ASK.md).
 
 ## Make it yours
 

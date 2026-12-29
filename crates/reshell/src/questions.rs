@@ -166,6 +166,10 @@ impl App {
         s.notices.buttons(on.then(|| self.bar.unread.since()));
         if on {
             s.questions.door.open();
+            // Who asks has an icon and can be opened only when it is on this list. No other skin may have wanted it yet.
+            if self.programs.all.is_empty() {
+                self.programs.read();
+            }
         } else {
             s.questions.noticed.clear();
             s.questions.told.clear();

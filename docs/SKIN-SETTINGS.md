@@ -264,7 +264,8 @@ the other.
 
 `scroll` set to true on a row, column, grid or list keeps it inside the room there is. The mouse wheel moves what does not
 fit, and a thin line at the right shows how far you are. `bar` is the colour of that line, "none" hides it. Such a list
-needs no `more`. A slider in there does not turn with the wheel.
+needs no `more`. A slider in there does not turn with the wheel. `most_height` is a number: with it, it gets no higher than
+that, and what does not fit scrolls.
 
 ### List: `"list"`
 
@@ -715,8 +716,9 @@ An action is one of these. A list of them is done one after the other.
 | `"go files item"` | To the folder of this list entry, or to this part of the way in an address bar. Only in `on.click`, `on.right_click` and `on.enter`, as the next two. |
 | `"go files Downloads"` | To one of Windows' own folders, or to "Computer". Only for a source with `folder = "Computer"`. |
 | `"go files my.path"` | To the folder whose path is in this text, such as one that you have typed. Only for a source with `folder = "Computer"`. |
-| `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history. Only in `on.click` and `on.right_click`. |
+| `"dismiss item"` | Dismisses the notification of this list entry, or takes this text out of the clipboard history, or puts this question away without an answer. Only in `on.click` and `on.right_click`. |
 | `"dismiss news"` | Dismisses all notifications that the [source](#notifications-from--notifications) `news` has. With a source of [what you have copied](#what-you-have-copied-from--clipboard) it empties the history. Only in `on.click` and `on.right_click`. |
+| `"answer 1"` | Presses the first button of the [question](#questions-from--questions) of this list entry. Up to `"answer 5"`. Only in `on.click`. |
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
@@ -759,6 +761,7 @@ when."not wifi" = { opacity = 0.5 }
 | `"power"` | `"power lock"`, `"power sleep"`, `"power sign_out"`, `"power restart"`, `"power shut_down"`. Only in `on.click` |
 | `"media"` | `"media play"`, which also pauses, `"media next"` and `"media previous"`, for the player that is in use |
 | `"notifications"` | `"dismiss item"` and `"dismiss news"`, for your [notifications](#notifications-from--notifications) |
+| `"answers"` | `"answer 1"` to `"answer 5"`, and `"dismiss item"`, for [questions](#questions-from--questions) |
 
 - Showing a value needs no permission.
 - Before each `power` action Reshell asks the person, in its own window and words. No skin can leave that out.
@@ -846,6 +849,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "folder" | The names in a folder, never what is in the files | When it changes |
 | "search" | The names of files in some folders and in all folders inside them | When other letters are typed |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
+| "questions" | What waits for your answer: new notifications with buttons, and programs that ask | When it changes. Notifications as above |
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
@@ -1316,6 +1320,63 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
   core. A panel that you open costs nothing while it is closed.
 - For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
   until you switch them off in Windows.
+
+### Questions: `from = "questions"`
+
+What waits for an answer, the newest first: new notifications with buttons, and programs that [ask Reshell](ASK.md). A click on a button answers:
+
+```toml
+[permissions]
+notifications = true
+control = ["answers"]
+
+[data.asks]
+from = "questions"
+
+[panel.asks]
+content = "list"
+
+[part.list]
+type = "list"
+of = "data.asks"
+each = "one"
+direction = "column"
+
+[part.one]
+type = "column"
+content = ["what", "yes", "no"]
+when."item.buttons == 1" = { content = ["what", "yes"] }
+
+[part.what]
+text = "{item.app}: {item.title}. {item.text}"
+
+[part.yes]
+text = "{item.button_1}"
+on.click = "answer 1"
+
+[part.no]
+text = "{item.button_2}"
+on.click = "answer 2"
+```
+
+| Value | Meaning |
+|---|---|
+| `data.asks.count` | How many wait |
+
+| An entry has | |
+|---|---|
+| `item.app` | Who asks. A dash when nobody knows |
+| `item.title` | The question |
+| `item.text` | The rest, up to 1,000 characters |
+| `item.time` | When it came |
+| `item.buttons` | How many buttons it has, 1 to 5 |
+| `item.button_1` to `item.button_5` | The words on them. A dash when there is no such button |
+
+- **Show all of the text.** Nobody should allow what they cannot read. A long one can [scroll](#holders-row-column-grid-stack).
+- Show every button that there is, as the [island](../skins/island/skin.toml) does with `item.buttons`.
+- `"open item"` opens the program that asks. `"dismiss item"` puts the question away: a program that asked directly hears that nobody has answered, and a notification is dismissed.
+- A press in the first 0.6 seconds of a question does not count, so that nobody answers what has only just come under the mouse.
+- Reshell asks you once for the skin, as for notifications.
 
 ### What you have copied: `from = "clipboard"`
 

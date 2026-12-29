@@ -121,6 +121,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     }
     if is(&[Line, Grid, List]) {
         p.scroll = s.flag("scroll");
+        p.most_height = s.number("most_height", 1.0..=10000.0);
         p.bar = paint(s, "bar");
     }
     if holder && sort != List {

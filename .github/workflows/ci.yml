@@ -23,3 +23,4 @@ jobs:
       - run: cargo fmt -p reshell -p reshell-skin -p reshell-script -p reshell-sources -p reshell-files -p reshell-taskbar -p reshell-tray -p reshell-winkey --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --no-fail-fast
+      - run: python tools/claude-code/test_permission.py

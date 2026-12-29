@@ -77,7 +77,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `controls` | Click the sliders on the bar: sound, screens, network and power in one panel. A click on a title opens that page of Windows Settings |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V. Type `/` and a part of a name to find a file: Enter opens it, a right click shows it in Explorer. Each of the two asks you once |
-| `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
+| `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. When a program asks you something, answer it there. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
 | `tasks` | Allow it once: what is on today and what there is to do. Write a task and press Enter, click one to tick it off |
 | `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel. Allow it once, and it has a dot below each day on which something is. Click a day to see what, and to write a task for it |
 | `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
@@ -148,8 +148,9 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history and the web are built. Your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history, questions and the web are built. Your own programs are a design so far.
 - [Connect anything](docs/CONNECTIONS.md): calendars, files, and how a program or an assistant writes one.
+- [Answer programs](docs/ASK.md): how a program, a script or an assistant asks you something, and the hook for Claude Code.
 - [In place of Explorer](docs/EXPLORER.md): a file window of our own, and how it opens where Explorer would.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
@@ -181,6 +182,8 @@ And quick ones, with any setting:
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `island` skin** (new on 28/12/2026) with your own songs and notifications, and the mouse on it. By a script it was seen resting and with the volume, on a copy in which a timer stood in for a change.
+- **Questions on the `island`** (new on 29/12/2026) with your own programs and your real mouse: a notification with buttons, such as one of a chat program, and a request of Claude. By a script only made-up ones were tried, see [decisions](docs/DECISIONS.md#questions).
+  Not tried: whether Claude ends the hook when you answer there first, a request of an assistant that works for Claude, a click beside the buttons that opens Claude, and Claude in a terminal.
 - **Bent glass** (new on 28/12/2026): the edge of the `calendar` bends the wallpaper. Seen on the first screen only, with a wallpaper spread over all screens. Not tried: dragging it, the other ways to lay a wallpaper, a slide show.
 - **The `weather` skin** (new on 28/12/2026) with your own place, on your own wallpaper. By a script it was tried with the real Open-Meteo and two places picked for the test, see below.
   Not tried: after sleep and wake, a connection that comes back, behind a proxy, and a second skin that shares its answer.

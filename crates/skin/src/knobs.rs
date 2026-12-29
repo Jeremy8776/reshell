@@ -78,7 +78,7 @@ const PLACES: &str = "Place";
 const MOVES: &str = "Movement";
 
 /// Setting, what people read, heading, how it is changed. In the order in which they are shown.
-const ALL: [(&str, &str, &str, Means); 31] = [
+const ALL: [(&str, &str, &str, Means); 32] = [
     ("background", "Background", COLORS, Means::Color),
     ("text_color", "Text", COLORS, Means::Color),
     ("color", "Text, symbols", COLORS, Means::Color),
@@ -97,6 +97,7 @@ const ALL: [(&str, &str, &str, Means); 31] = [
     ("text_size", "Text size", SIZES, slider(6.0, 80.0, 0.5)),
     ("text_weight", "Text weight", SIZES, slider(100.0, 900.0, 100.0)),
     ("thickness", "Ring thickness", SIZES, slider(0.5, 20.0, 0.5)),
+    ("most_height", "Highest, then it scrolls", SIZES, slider(20.0, 1000.0, 5.0)),
     ("line", "Line thickness", SIZES, slider(0.0, 20.0, 0.5)),
     ("knob", "Slider button", SIZES, slider(0.0, 40.0, 1.0)),
     ("scale", "Scale", SIZES, slider(0.0, 3.0, 0.01)),

@@ -513,7 +513,7 @@ size = 26
 type = "column"
 width = "fill"
 gap = 3
-content = ["asker", "question", "about_it"]
+content = ["asker", "question", "all_about_it"]
 
 [part.asker]
 text = "{item.app}"
@@ -533,12 +533,19 @@ text_weight = 650
 text_align = "left"
 wrap = true
 
+[part.all_about_it]                         # a long one scrolls
+type = "column"
+width = "fill"
+scroll = true
+most_height = 270
+content = ["about_it"]
+when."not item.text" = { content = [], height = 0 }
+
 [part.about_it]                             # all of it: nobody should allow what they cannot read
 text = "{item.text}"
 width = "fill"
 text_align = "left"
 wrap = true
-when."not item.text" = { text = "", height = 0 }
 
 [part.later]                                # puts it away without an answer
 type = "stack"

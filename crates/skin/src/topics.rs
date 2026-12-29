@@ -78,6 +78,7 @@ impl Topic {
                 "size"
                     | "width"
                     | "height"
+                    | "most_height"
                     | "padding"
                     | "gap"
                     | "scale"
