@@ -66,7 +66,7 @@ label = "{item.title}"
 content = ["app_icon", "dot", "badge"]
 on.click = "switch item"                    # starts a pinned program that is not open
 on.right_click = "open menu"
-when.hover = { background = "raised" }
+when.hover = { scale = 1.08 }                # no tile: that is only for a button in the hand
 when.pressed = { scale = 0.9 }
 when.dragged = { background = "lit", scale = 1.08 }
 when.new = { scale = 0.4, opacity = 0 }
