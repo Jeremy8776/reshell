@@ -4,6 +4,7 @@ use crate::item::mark;
 use crate::repeat::{Last, Repeat, Steps};
 use crate::zone::Zone;
 use crate::{Item, Kind, ToLocal};
+use std::collections::HashSet;
 
 /// For one question about one book. It is asked while the person waits.
 const STEPS: u32 = 300_000;
@@ -40,6 +41,11 @@ impl When {
             Frame::Zone(i) if self.minute.is_some() => at - zones.get(i).map_or(0, |z| z.offset(at)),
             _ => at,
         }
+    }
+    /// Equal for the same time, whatever clock it is written for. A whole day is no time on that day, and what the clock here
+    /// says is no time elsewhere.
+    fn key(&self, zones: &[Zone]) -> (Option<bool>, i64) {
+        (self.minute.map(|_| self.frame == Frame::Here), self.stamp(zones))
     }
     /// Whether this names the same time, or the whole day of the other.
     fn same(&self, o: &When, zones: &[Zone]) -> bool {
@@ -169,11 +175,13 @@ impl Book {
                 e.repeat.iter().flat_map(|r| r.days(first.day, from, to, &mut steps)).collect::<Vec<_>>();
             let several = e.repeat.is_some() || !e.extra.is_empty();
             let again = again.into_iter().map(|day| When { day, ..first });
+            // An added day can be one that is there already. That is still once.
+            let mut taken = HashSet::new();
             for w in [first].into_iter().chain(again).chain(e.extra.iter().copied()) {
                 if out.len() == MOST_FOUND {
                     return out;
                 }
-                if e.except.iter().any(|x| x.same(&w, &self.zones)) {
+                if !taken.insert(w.key(&self.zones)) || e.except.iter().any(|x| x.same(&w, &self.zones)) {
                     continue;
                 }
                 let ended = |l: &Last| matches!(l, Last::At(l) if w.stamp(&self.zones) > *l);

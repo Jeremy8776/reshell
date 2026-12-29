@@ -12,7 +12,7 @@ use crate::owners;
 use crate::store;
 use reshell_skin::{Program, Record, Val};
 use smooth_compose::Bitmap;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use windows::Win32::Storage::EnhancedStorage::PKEY_Link_TargetParsingPath;
@@ -69,6 +69,8 @@ pub struct Programs {
     pub pinned: Vec<String>,
     /// Those whose icon has been asked for.
     asked: BTreeSet<u64>,
+    /// The version of each icon that has come. Also of those that are not on the list now, because nobody asks a second time.
+    icons: BTreeMap<u64, u32>,
     ours: Option<Ours>,
 }
 
@@ -91,6 +93,7 @@ impl Default for Programs {
             list: vec![],
             pinned,
             asked: BTreeSet::new(),
+            icons: BTreeMap::new(),
             ours: None,
         }
     }
@@ -144,8 +147,6 @@ impl Programs {
     /// What the skins get to see. What they know already about the icons stays.
     pub fn make_list(&mut self) {
         let (recent, pinned) = (recent(&self.place), &self.pinned);
-        let icons: Vec<(u64, Option<u32>)> = self.list.iter().map(|p| (p.id, p.icon)).collect();
-        let icon = |id: u64| icons.iter().find(|i| i.0 == id).and_then(|i| i.1);
         // One entry is enough while Explorer's own opens the same window. One that the person has pinned stays.
         let twice = self.all.iter().any(|p| p.id == WINDOWS && self.pictured(WINDOWS) == FILES);
         let shown = |p: &&Installed| p.id != FILES || !twice || pinned.contains(&p.id);
@@ -156,11 +157,19 @@ impl Programs {
             .map(|p| Program {
                 id: p.number(),
                 name: p.name.clone(),
-                icon: icon(p.number()),
+                icon: self.icons.get(&p.number()).copied(),
                 recent: recent.contains(&p.id),
                 pinned: pinned.iter().position(|i| *i == p.id),
             })
             .collect();
+    }
+
+    /// The icon of this one is there, or a newer one.
+    fn has_icon(&mut self, id: u64, version: u32) {
+        self.icons.insert(id, version);
+        if let Some(p) = self.list.iter_mut().find(|p| p.id == id) {
+            p.icon = Some(version);
+        }
     }
 
     /// Write down the order that the pinned ones are in now.
@@ -304,9 +313,7 @@ impl App {
     pub fn program_icon(&mut self, id: u64, image: Option<Image>) {
         let Some(i) = image else { return };
         let version = self.pictures.get(&id).map_or(0, |p| p.0 + 1);
-        if let Some(p) = self.programs.list.iter_mut().find(|p| p.id == id) {
-            p.icon = Some(version);
-        }
+        self.programs.has_icon(id, version);
         self.pictures.insert(id, (version, Bitmap::new(i.w, i.h, i.bgra)));
         self.look_again(|n| n.programs);
         self.look_at_pins();
@@ -351,8 +358,15 @@ mod tests {
         assert!(p.set_ours(ours(false)) && !p.set_ours(ours(false)));
         assert_eq!(names(&p), ["File Explorer", "Mine (Reshell)", "Paint"]);
         assert_eq!((p.pictured(WINDOWS), p.pictured(FILES)), (WINDOWS, FILES));
+        let icon = |p: &Programs| p.list.iter().find(|l| l.name == "Mine (Reshell)").map(|l| l.icon);
+        let number = p.all.iter().find(|p| p.id == FILES).unwrap().number();
+        p.has_icon(number, 0);
+        assert_eq!(icon(&p), Some(Some(0)));
         assert!(p.set_ours(ours(true)));
         assert_eq!(names(&p), ["File Explorer", "Paint"]);
+        // It has its icon again, also one that came while it was not on the list.
+        p.has_icon(number, 1);
+        assert!(p.set_ours(ours(false)) && icon(&p) == Some(Some(1)) && p.set_ours(ours(true)));
         assert_eq!(p.pictured(WINDOWS), FILES);
         // What is pinned does not go away by itself.
         p.pinned = vec![FILES.into()];

@@ -73,6 +73,9 @@ impl App {
                     Then::Files(folder, order) => {
                         if a.may_change(&folder) {
                             a.desk.carry_out(folder, order);
+                        } else {
+                            // The folder can be a question of its own, after the one about the skin.
+                            a.files_wait(folder, order);
                         }
                     }
                 }

@@ -103,6 +103,24 @@ fn days_are_left_out_added_and_moved() {
 }
 
 #[test]
+fn a_day_that_is_added_twice_is_there_once() {
+    let days = |lines: &str| {
+        let all = times(&event(lines), "2027-01-01", "2027-01-31", 0);
+        all.iter().map(|t| t[8..16].trim().to_string()).collect::<Vec<_>>()
+    };
+    // The first one, one of the rule, one that is new and the same again, once in UTC.
+    let got = days(
+        "DTSTART;TZID=Europe/London:20270104T100000\nRRULE:FREQ=DAILY;COUNT=2\n\
+         RDATE;TZID=Europe/London:20270104T100000,20270105T100000,20270120T110000\nRDATE:20270120T110000Z",
+    );
+    assert_eq!(got, ["04 10:00", "05 10:00", "20 11:00"]);
+    let whole = event("DTSTART;VALUE=DATE:20270104\nRDATE;VALUE=DATE:20270104,20270106,20270106");
+    assert_eq!(all(&whole, "2027-01-01", "2027-01-31", 0).len(), 2);
+    // Two times on one day are two.
+    assert_eq!(days("DTSTART:20270104T100000Z\nRDATE:20270104T150000Z"), ["04 10:00", "04 15:00"]);
+}
+
+#[test]
 fn tasks_and_notes() {
     let b = book(
         "BEGIN:VTODO\nUID:1\nSUMMARY:Paint\nDUE;VALUE=DATE:20270101\nEND:VTODO\n\

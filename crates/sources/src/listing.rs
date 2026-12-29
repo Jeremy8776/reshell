@@ -68,10 +68,18 @@ pub struct Look {
     pub far: bool,
 }
 
+/// The other computer, when the way leads to it and to none of the folders that it shares.
+fn server<'a>(root: &str, inside: &'a [String]) -> Option<&'a str> {
+    match inside {
+        [one] if root == drives::COMPUTER && far::is_server(one) => Some(one),
+        _ => None,
+    }
+}
+
 impl Look {
     /// Only the names of the folders that another computer shares.
     pub(crate) fn is_server(&self) -> bool {
-        self.root == drives::COMPUTER && matches!(&self.inside[..], [one] if far::is_server(one))
+        server(&self.root, &self.inside).is_some()
     }
     pub(crate) fn is_bin(&self) -> bool {
         drives::is_bin(&self.root, &self.inside)
@@ -342,6 +350,10 @@ pub fn path_of(root: &str, inside: &[String], file: &str) -> Result<PathBuf, Str
     if !plain(file) {
         return Err("Windows cannot open a file with this name".into());
     }
+    // Another computer is no folder that could be opened, but what it shares is.
+    if let Some(server) = server(root, inside) {
+        return Ok(format!(r"{server}\{file}").into());
+    }
     Ok(for_shell(reach(root, inside, false)?.1.join(file)))
 }
 
@@ -452,6 +464,18 @@ mod tests {
         for bad in ["", ".", "..", "...", "a.", "a ", "a/b", r"a\b", "a:b", "C:", "a*", "a\n"] {
             assert!(!plain(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn what_another_computer_shares_has_a_path() {
+        let nas = [r"\\nas".to_string()];
+        assert_eq!(path_of("Computer", &nas, "music"), Ok(r"\\nas\music".into()));
+        for bad in ["", "..", r"a\b", "a "] {
+            assert!(path_of("Computer", &nas, bad).is_err(), "{bad}");
+        }
+        assert!(
+            path_of(r"C:\", &nas, "music").is_err() && path_of("Computer", &[r"\\.".into()], "a").is_err()
+        );
     }
 
     #[test]

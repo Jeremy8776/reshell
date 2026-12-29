@@ -7,6 +7,7 @@
 //! - What they say is in no message, no file and no picture, and goes only to skins that may see it.
 //! - A question that no skin can show is not kept: whoever asks is told at once that nobody answers.
 use crate::app::App;
+use crate::desk::Desk;
 use crate::events::{Event, post};
 use crate::file_icons::Whose;
 use crate::files::{Card, Files, Seen};
@@ -160,7 +161,22 @@ impl Questions {
     }
 }
 
+/// Whether this one shows questions, now or as soon as its panel opens.
+fn shows(d: &Desk) -> bool {
+    d.shown && d.leave == Some(true) && d.live.skin().feeds.iter().any(|f| f.from == Origin::Questions)
+}
+
 impl App {
+    /// Whoever asks hears that nobody answers, once no skin that is on can show it any more. A panel that is closed or covered
+    /// can come back, and a skin whose files are still being read may be one that shows them.
+    pub fn end_unseen_questions(&mut self) {
+        if !self.hub.sources.questions.asked.is_empty() && !self.skins().any(|d| shows(d) || d.on && !d.read)
+        {
+            // Letting go of the reply says so.
+            self.hub.sources.questions.asked.clear();
+        }
+    }
+
     /// From now on somebody shows them, or nobody does.
     pub fn watch_questions(&mut self, on: bool) {
         let s = &mut self.hub.sources;
@@ -194,11 +210,6 @@ impl App {
     pub fn ask_news(&mut self, n: AskNews) {
         match n {
             AskNews::Came(number, mut question, reply) => {
-                let shows = |d: &crate::desk::Desk| {
-                    d.shown
-                        && d.leave == Some(true)
-                        && d.live.skin().feeds.iter().any(|f| f.from == Origin::Questions)
-                };
                 if !self.desks().any(shows) {
                     // Letting go of the reply says so.
                     return;
@@ -289,6 +300,25 @@ mod tests {
         let question =
             Question { app: "Backup".into(), title: "Go on?".into(), buttons, ..Default::default() };
         Asked { number, question, reply: Reply::nowhere(), came }
+    }
+
+    #[test]
+    fn a_skin_shows_them_only_while_it_is_on_and_allowed() {
+        let of = |from: &str| {
+            let src = format!("[permissions]\nnotifications=true\n[data.d]\nfrom='{from}'");
+            let skin = reshell_skin::parse(&src).unwrap_or_else(|e| panic!("{e}"));
+            let mut d = Desk::new(Default::default(), skin, 1);
+            (d.shown, d.leave) = (true, Some(true));
+            d
+        };
+        let mut d = of("questions");
+        // None of its panels is on the screen, but one can come.
+        assert!(shows(&d) && !d.visible() && !shows(&of("notifications")));
+        d.leave = None;
+        assert!(!shows(&d));
+        d.leave = Some(true);
+        d.clear();
+        assert!(!shows(&d), "it was switched off");
     }
 
     #[test]

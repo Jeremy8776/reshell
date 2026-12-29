@@ -325,6 +325,7 @@ impl App {
         let new: Vec<_> = now.items.difference(&s.wanted.items).cloned().collect();
         s.said.retain(|a, _| !matches!(a, About::Items(i) if !now.items.contains(i)));
         s.wanted = now;
+        self.end_unseen_questions();
         if let Some(on) = asked {
             self.watch_questions(on);
             self.tell_questions();

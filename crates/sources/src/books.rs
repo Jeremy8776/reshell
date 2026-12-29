@@ -112,7 +112,10 @@ impl Drop for Books {
 struct One {
     place: Place,
     kept: Kept,
+    /// `None`: it has to be read, whatever its time and size are.
     seen: Option<Seen>,
+    /// Of a file: why it could not be read the last time.
+    failed: Option<String>,
     keys: Keys,
 }
 
@@ -126,7 +129,7 @@ fn follow(all: &mut BTreeMap<u32, One>, wanted: Vec<(u32, Place)>) {
         // One that leads somewhere else now is a new one.
         all.retain(|i, o| *i != id || o.place == place);
         let e = Some(every(&place));
-        let new = One { place, kept: Kept::default(), seen: None, keys: Keys::default() };
+        let new = One { place, kept: Kept::default(), seen: None, failed: None, keys: Keys::default() };
         all.entry(id).or_insert(new).kept.every = e;
     }
 }
@@ -154,14 +157,14 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
             Some(Order::Watch(wanted)) => follow(&mut all, wanted),
             Some(Order::Again(id)) => {
                 if let Some(o) = all.get_mut(&id).filter(|o| !o.kept.busy) {
-                    (o.kept, o.seen) = (o.kept.anew(), None);
+                    (o.kept, o.seen, o.failed) = (o.kept.anew(), None, None);
                 }
             }
             Some(Order::Done(d)) => {
                 // It may have been taken away meanwhile.
                 let Some(o) = all.get_mut(&d.id).filter(|o| o.place == d.place) else { continue };
                 o.kept.done(d.how, Instant::now());
-                o.seen = d.seen.or(o.seen);
+                o.seen = d.seen;
                 let mut renewed = None;
                 if let (Some(keys), Place::Account(a)) = (d.keys, &o.place) {
                     let new = keys.renew.clone().filter(|n| Some(n) != o.keys.renew.as_ref());
@@ -169,6 +172,13 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
                     o.keys = keys;
                 }
                 if let Some(book) = d.book {
+                    // One that stays locked is tried again and again. That is told once.
+                    let failed = book.as_ref().err().filter(|_| matches!(o.place, Place::File(_))).cloned();
+                    let known = failed.is_some() && failed == o.failed;
+                    o.failed = failed;
+                    if known {
+                        continue;
+                    }
                     tell(BooksNews { id: d.id, book, ended: d.ended, renewed });
                 }
             }
@@ -189,9 +199,13 @@ fn begin(id: u32, o: &One, own: Sender<Order>) -> bool {
             },
             Place::File(f) => {
                 let now = std::fs::metadata(f).and_then(|m| Ok((m.modified()?, m.len()))).ok();
-                let book = (before != Some(now)).then(|| file(f));
-                // One that is wrong is looked at again as soon as somebody changes it.
-                (Ok(()), Some(now), book)
+                match (before != Some(now)).then(|| file(f)) {
+                    // One that is wrong is looked at again as soon as somebody changes it.
+                    Some(Ok(all)) => (Ok(()), Some(now), Some(whole(&all))),
+                    // One that is there may only be locked for a moment, which changes neither its time nor its size.
+                    Some(Err(why)) => (Ok(()), now.is_none().then_some(now), Some(Err(why))),
+                    None => (Ok(()), Some(now), None),
+                }
             }
             Place::Account(a) => {
                 let out = read(a, had);
@@ -204,17 +218,22 @@ fn begin(id: u32, o: &One, own: Sender<Order>) -> bool {
     std::thread::Builder::new().name("book".into()).spawn(look).is_ok()
 }
 
-fn file(f: &std::path::Path) -> Answer<Book> {
+/// What is in it, and one byte more than there may be.
+fn file(f: &std::path::Path) -> Answer<Vec<u8>> {
     let open = std::fs::File::open(f).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "The file is not there any more".to_string(),
         _ => "The file cannot be opened".to_string(),
     })?;
     let mut all = vec![];
     open.take(LARGEST as u64 + 1).read_to_end(&mut all).map_err(|_| "The file cannot be read".to_string())?;
+    Ok(all)
+}
+
+fn whole(all: &[u8]) -> Answer<Book> {
     if all.len() > LARGEST {
         return Err(format!("The file is larger than {} MB", LARGEST >> 20));
     }
-    parse(&all)
+    parse(all)
 }
 
 /// What it is shows in what is in it.
@@ -304,6 +323,26 @@ mod tests {
         assert!(next(1).is_err(), "and that is told once");
         b.again(7);
         assert!(next(5).unwrap().1.is_err());
+    }
+
+    #[test]
+    fn a_file_that_was_locked_is_read_once_it_is_free() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = std::env::temp_dir().join(format!("reshell-books-locked-{}.ics", std::process::id()));
+        std::fs::write(&f, CALENDAR).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(0).open(&f).unwrap();
+        let (tx, rx) = channel();
+        let mut b = Books::new(move |n| _ = tx.send(n));
+        let next =
+            |s| rx.recv_timeout(Duration::from_secs(s)).map(|n: BooksNews| n.book.map(|b| b.entries.len()));
+        b.watch(vec![(7, Place::File(f.clone()))]);
+        assert_eq!(next(5), Ok(Err("The file cannot be opened".into())));
+        assert!(next(1).is_err(), "that is told once");
+        drop(lock);
+        assert_eq!(next(5), Ok(Ok(1)), "its time and size are the same as before");
+        assert!(next(1).is_err(), "nothing has changed");
+        drop(b);
+        std::fs::remove_file(&f).unwrap();
     }
 
     #[test]

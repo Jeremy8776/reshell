@@ -124,6 +124,15 @@ impl Remembered {
     }
 }
 
+/// What is kept from now on of a skin that names these. What is not among the news stays: another window of the skin may have
+/// kept it meanwhile, or it is too long now to be kept.
+fn with_news(known: Option<&Record>, names: &[String], news: Record) -> Record {
+    let old = known.into_iter().flatten().filter(|v| names.contains(v.0));
+    let mut all: Record = old.map(|(n, v)| (n.clone(), v.clone())).collect();
+    all.extend(news);
+    all
+}
+
 impl App {
     /// The skin at hand begins: what it wants to have again.
     pub fn recall_values(&mut self) {
@@ -138,10 +147,7 @@ impl App {
         let mut told = vec![];
         for d in std::iter::once(&mut self.desk).chain(&mut self.rest).filter(|d| d.shown && d.read) {
             let Some((news, lists)) = d.values_news() else { continue };
-            // Another window of the same skin may have kept something else meanwhile, which stays.
-            let known = self.remembered.of(&d.file).cloned().unwrap_or_default();
-            let mut all: Record = known.into_iter().filter(|v| d.remembers.contains_key(&v.0)).collect();
-            all.extend(news);
+            let all = with_news(self.remembered.of(&d.file), &d.live.skin().remember, news);
             new |= self.remembered.keep(&d.file, all);
             if !lists.is_empty() {
                 told.push((d.number, d.file.clone(), lists));
@@ -170,6 +176,19 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_not_new_stays_as_long_as_the_skin_names_it() {
+        let one = |n: &str, v: f64| Record::from([(n.to_string(), Val::Num(v))]);
+        let mut known = one("pins", 1.0);
+        known.extend(one("view", 2.0));
+        known.extend(one("gone", 3.0));
+        let names = ["pins".to_string(), "view".into(), "new".into()];
+        // The pins are too many now, so nothing is said of them.
+        let got = with_news(Some(&known), &names, one("view", 4.0));
+        assert_eq!(got, Record::from([("pins".into(), Val::Num(1.0)), ("view".into(), Val::Num(4.0))]));
+        assert_eq!(with_news(None, &names, one("new", 5.0)), one("new", 5.0));
+    }
 
     #[test]
     fn values_are_there_again() {
