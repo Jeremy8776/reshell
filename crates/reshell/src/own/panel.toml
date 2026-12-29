@@ -180,14 +180,16 @@ height = "fill"
 gap = 2
 align = "top"
 
-# A line is a folder, or a skin in the folder above it.
+# A line is a folder, or a skin in the folder above it. What is under the roof of Reshell's own skins stands further in.
 [part.shelf_row]
 type = "row"
 width = "fill"
 gap = 6
 padding = [0, 6, 0, 12]
 content = ["skin", "switch"]
+when."item.inner" = { padding = [0, 6, 0, 24] }
 when."item.heading" = { content = ["shelf"], padding = [0, 6, 0, 0] }
+when."item.heading and item.inner" = { content = ["shelf"], padding = [0, 6, 0, 12] }
 
 [part.shelf]
 type = "row"
@@ -238,7 +240,7 @@ radius = 9
 border = "none"
 move = "calm"
 label = "{item.label}"
-content = ["tile", "skin_text", "flex"]
+content = ["tile", "skin_text"]
 on.click = "run pick"
 when.hover = { background = "raised" }
 when."item.active" = { background = "raised", label = "{item.label}, chosen" }
@@ -282,22 +284,21 @@ color = "bad"
 
 [part.skin_text]
 type = "column"
+width = "fill"
 gap = 0
 content = ["skin_name"]
 when."item.says" = { content = ["skin_name", "skin_says"] }
 
 [part.skin_name]
 text = "{item.name}"
-align = "left"
 text_align = "left"
-width = 128
+width = "fill"
 wrap = false
 
 [part.skin_says]
 text = "{item.says}"
-align = "left"
 text_align = "left"
-width = 128
+width = "fill"
 wrap = false
 text_size = 11.5
 color = "quiet"

@@ -1,6 +1,7 @@
 
 # ---- The folders with the skins. This file goes on where panel.toml ends. ----
-# First a card for each folder, then one line for each skin in it. What is in which folder is in own/shelves.rs.
+# First a card for each folder, then one line for each skin in it. The folder with all that comes with Reshell has cards
+# for the folders in it. What is in which folder is in own/shelves.rs.
 
 [part.home_page]
 type = "column"
@@ -22,7 +23,7 @@ padding = [4, 0, 0, 0]
 content = ["home_name", "home_about"]
 
 [part.home_name]
-text = "Skins"
+text = "{my.home_name}"
 text_size = 21
 text_weight = 600
 align = "left"
@@ -149,6 +150,7 @@ height = "fill"
 padding = [12, 10, 0, 24]
 gap = 12
 content = ["folder_head", "folder_body"]
+when."my.folder_cards" = { content = ["folder_head", "home_folders"] }
 
 [part.folder_head]
 type = "row"
@@ -162,8 +164,8 @@ content = ["folder_up", "folder_name", "folder_about"]
 
 # The way back up. On the page of a skin the same leads to its folder.
 [part.folder_up]
-text = "Skins"
-label = "Back to all folders"
+text = "{my.folder_above}"
+label = "Back to {my.folder_above}"
 align = "left"
 text_size = 12
 padding = [3, 8]
@@ -172,7 +174,7 @@ border = "none"
 color = "quiet"
 move = "calm"
 x = -8
-on.click = "run home"
+on.click = "run above"
 when.hover = { background = "raised", color = "ink" }
 when.focus = { border = "accent" }
 

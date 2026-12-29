@@ -73,6 +73,7 @@ impl Page {
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
                     "home" | "settings" | "layouts" | "connections" => self.go(order),
+                    "above" => self.go("home"),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
                     _ => {}
@@ -279,7 +280,11 @@ fn each_page_has_what_belongs_to_it() {
 fn folders_lead_to_skins_and_back() {
     let all = skins(2);
     let holder = super::shelves::holder(&all, &all[0].file).unwrap();
-    let at = super::Browse { page: super::Page::Folder(holder.clone()), open: [holder].into() };
+    let at = super::Browse {
+        page: super::Page::Folder(holder.clone()),
+        open: [holder].into(),
+        ..Default::default()
+    };
     let mut p = Page::new(&Facts { at: &at, ..full(&all) }, LARGE);
     let side = [
         "to_home",
@@ -321,6 +326,31 @@ fn folders_lead_to_skins_and_back() {
         "folder_card",
     ];
     assert_eq!(p.stops(), closed);
+}
+
+#[test]
+fn all_that_comes_with_reshell_fits_under_its_roof() {
+    // Also further in on the left, with long names, and with cards on the page of the roof.
+    let mut all = skins(12);
+    let kinds = [SkinKind::Bar, SkinKind::Panel, SkinKind::Widget, SkinKind::Window, SkinKind::Demo];
+    for (s, kind) in all.iter_mut().zip(kinds.into_iter().cycle()).take(10) {
+        (s.group, s.kind) = (super::packs::Group::Default, Some(kind));
+    }
+    let holder = super::shelves::holder(&all, &all[0].file).unwrap();
+    let super::Page::Folder(roof) = super::shelves::above(&all, &holder) else { panic!() };
+    for area in [LARGE, SMALL, LEAST] {
+        let mut at = super::Browse::default();
+        at.reveal(holder.clone());
+        at.page = super::Page::Folder(roof.clone());
+        let p = Page::new(&Facts { at: &at, ..full(&all) }, area);
+        p.all_in_reach();
+        let stops = p.stops();
+        let cards = stops.iter().filter(|s| *s == "folder_card").count();
+        assert_eq!((cards, stops.iter().filter(|s| *s == "shelf").count()), (5, 7));
+        assert!(stops.iter().any(|s| s == "folder_up") && stops.iter().all(|s| s != "line"));
+        at.page = super::Page::Folder(holder.clone());
+        Page::new(&Facts { at: &at, ..full(&all) }, area).all_in_reach();
+    }
 }
 
 #[test]
@@ -417,10 +447,18 @@ fn everything_can_be_reached_on_every_screen() {
             Facts { problems: Some(&many), ..full(&all) },
         ] {
             let holder = super::shelves::holder(&all, &all[0].file).unwrap();
-            let at = super::Browse { page: super::Page::Skin, open: [holder.clone()].into() };
+            let at = super::Browse {
+                page: super::Page::Skin,
+                open: [holder.clone()].into(),
+                ..Default::default()
+            };
             let mut p = Page::new(&Facts { at: &at, ..f.clone() }, area);
             p.all_in_reach();
-            let inside = super::Browse { page: super::Page::Folder(holder), open: at.open.clone() };
+            let inside = super::Browse {
+                page: super::Page::Folder(holder),
+                open: at.open.clone(),
+                ..Default::default()
+            };
             Page::new(&Facts { at: &inside, ..f.clone() }, area).all_in_reach();
             p.click("to_home");
             p.all_in_reach();
