@@ -8,9 +8,9 @@
 //! complete at any time.
 use crate::act::Clock;
 use crate::app::{App, FIRST_WAKE, OWN_WAKE};
+use crate::blocks::Row;
 use crate::changes::Changes;
 use crate::draw::Images;
-use crate::edges::Row;
 use crate::hand::Hold;
 use crate::notice::{Message, Notice};
 use crate::permit::Permits;

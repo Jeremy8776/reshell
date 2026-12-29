@@ -194,7 +194,8 @@ fn each_page_has_what_belongs_to_it() {
     assert_eq!(p.stops(), skin);
     let settings = ["add_skins", "to_settings", "close"].into_iter().chain(["theme"; 4]);
     let settings = settings.chain(["wallpaper", "light_page"]).chain(["choice"; 6]);
-    let settings = settings.chain(["windows_key", "alt_tab", "taskbar", "icons", "startup"]);
+    let settings =
+        settings.chain(["windows_key", "alt_tab", "grid", "grid_lines", "taskbar", "icons", "startup"]);
     let settings = settings.chain(["update_check", "update_daily", "quit"]);
     let settings: Vec<&str> = settings.collect();
     p.click("to_settings");

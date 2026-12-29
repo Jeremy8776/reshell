@@ -72,6 +72,10 @@ pub struct Facts<'a> {
     pub opens_tab: bool,
     pub tab_opener: Option<(String, bool)>,
     pub alt_tab: bool,
+    /// Panels that are dragged snap to the grid.
+    pub on_grid: bool,
+    /// Its lines are on every screen.
+    pub grid_lines: bool,
     /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
     /// wrong with the file.
     pub themes: &'a [theme::Found],
@@ -318,6 +322,8 @@ pub fn values(f: &Facts) -> Record {
         ("windows_key".into(), Val::Flag(f.windows_key)),
         ("tab_text".into(), text(tab_text(f))),
         ("alt_tab".into(), Val::Flag(f.alt_tab)),
+        ("on_grid".into(), Val::Flag(f.on_grid)),
+        ("grid_lines".into(), Val::Flag(f.grid_lines)),
         ("choice_text".into(), text(choice_text(f))),
         ("startup_text".into(), text(startup)),
         ("startup_does".into(), text(startup_does)),
@@ -394,6 +400,8 @@ pub mod tests {
             opens_tab: false,
             tab_opener: None,
             alt_tab: false,
+            on_grid: true,
+            grid_lines: false,
             themes: &[],
             theme: None,
             theme_name: None,

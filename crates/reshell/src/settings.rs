@@ -23,6 +23,10 @@ pub struct Settings {
     pub windows_key: bool,
     /// Alt+Tab opens a panel of a skin.
     pub alt_tab: bool,
+    /// Panels stay exactly where they are dropped, and do not snap to the grid.
+    pub off_grid: bool,
+    /// The lines of the grid are on every screen.
+    pub grid_lines: bool,
     /// The file of the theme that lies over all skins.
     pub theme: Option<PathBuf>,
     /// It may change the wallpaper.
@@ -90,6 +94,8 @@ impl Settings {
             "hide_desktop_icons" => self.hide_desktop_icons = yes_or_no()?,
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
+            "snap_to_grid" => self.off_grid = !yes_or_no()?,
+            "show_grid" => self.grid_lines = yes_or_no()?,
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
             "skip_version" => {
@@ -177,6 +183,12 @@ impl Settings {
         if self.alt_tab {
             text += "\n# Alt and Tab open the panel of a skin with alt_tab = true, in place of Windows' own.\nalt_tab = true\n";
         }
+        if self.off_grid {
+            text += "\n# Panels that you drag stay exactly where you drop them. Without this line they snap to a grid.\nsnap_to_grid = false\n";
+        }
+        if self.grid_lines {
+            text += "\n# The lines of the grid are on every screen.\nshow_grid = true\n";
+        }
         if let Some(look) = self.look_for_updates {
             text += "\n# Ask GitHub once a day whether there is a newer Reshell. Without this line Reshell asks you first.\n";
             text += &format!("look_for_updates = {look}\n");
@@ -220,6 +232,8 @@ mod tests {
                 skin_shortcuts,
                 windows_key: hide_taskbar,
                 alt_tab: hide_taskbar,
+                off_grid: hide_taskbar,
+                grid_lines: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 theme_wallpaper: hide_taskbar,
                 look_for_updates: skins_said.then_some(hide_taskbar),
@@ -256,6 +270,8 @@ mod tests {
             ("skin_shortcuts = { 'a' = 'win' }", "the keys of a"),
             ("windows_key = 'yes'", "true or false"),
             ("alt_tab = 1", "true or false"),
+            ("snap_to_grid = 8", "true or false"),
+            ("show_grid = 8", "true or false"),
             ("theme_wallpaper = 1", "true or false"),
             ("look_for_updates = 'daily'", "true or false"),
             ("skip_version = 'new'", "0.2.0"),

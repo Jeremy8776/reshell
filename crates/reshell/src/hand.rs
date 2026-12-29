@@ -243,7 +243,7 @@ impl App {
         }
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
         let panel = &skin.panels[view.panel];
-        if !panel.drag {
+        if !panel.drag || self.is_pinned(&panel.name) {
             return Ok(());
         }
         let caught = view.flying(now);
@@ -315,6 +315,9 @@ impl App {
         let which = self.desk.views[view].panel;
         let (name, stays) = (skin.panels[which].name.clone(), skin.panels[which].screens.is_some());
         if skin.edge(which).is_some() {
+            if begins {
+                self.haul(&name);
+            }
             self.pull_bar(view, start.0, x, y);
         } else {
             // It changes screens with the mouse.

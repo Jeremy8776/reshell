@@ -1,4 +1,5 @@
 //! Builds the [`Scene`] of one panel on one screen: tree, sizes, place, and the look of every node.
+use crate::grid;
 use crate::layout::{Layout, inner, turn};
 use crate::nodes::Nodes;
 use crate::place::{self, Anchor};
@@ -83,7 +84,16 @@ impl Stage<'_> {
         let mut layout = Layout { m: self.m, builder: &mut builder, cut: false };
         let frame = Frame { flow: root.flow, gap, columns, room, pad, want, limit };
         let mut kids = std::mem::take(&mut root.kids);
-        let mut open_size = frame.size(&mut layout, &mut kids);
+        let edge = self.session.edge(self.skin, panel);
+        let upright = edge.is_some_and(Edge::vertical);
+        let join = self.session.join(&def.name, area.id);
+        // Joined to a thicker bar it is as thick as that one, and its content stays in the middle.
+        let grown = |(w, h): (f32, f32)| match join.thick {
+            Some(t) if upright => (w.max(t), h),
+            Some(t) => (w, h.max(t)),
+            None => (w, h),
+        };
+        let mut open_size = grown(frame.size(&mut layout, &mut kids));
         frame.share(&mut layout, &mut kids, open_size);
 
         let place = root.open.place.clone().unwrap_or(Place::Spot(0.5, 0.5));
@@ -100,12 +110,19 @@ impl Stage<'_> {
         // All of it is moved by this much: a bar that makes way, or a panel that was dragged.
         let free = place == Place::Free;
         let (rx, ry) = Nodes(self).xy(&def.base, &root.scope);
-        let by = match self.session.edge(self.skin, panel) {
+        let by = match edge {
             Some(e) => {
-                let to = place::stand(e, at, open_size, area.size, self.session.stand(&def.name, area.id));
+                let mut s = self.session.stand(&def.name, area.id);
+                s.shift += join.push;
+                let to = place::stand(e, at, open_size, area.size, s);
                 (to.0 - at.0, to.1 - at.1)
             }
             None if free => match self.session.spots.get(&def.name) {
+                // One that is thrown lands wherever it lands.
+                Some(s) if self.session.on_grid && def.drag && def.throw.is_none() => {
+                    let one = |at, long, all| grid::snap(at, long, all, grid::STEP);
+                    (one(s.0, open_size.0, area.size.0), one(s.1, open_size.1, area.size.1))
+                }
                 Some(s) if self.session.dragged.as_ref() == Some(&root.key) => *s,
                 // The screen may have become smaller since, or its scale higher.
                 Some(s) => place::on_screen(*s, open_size, area.size),
@@ -119,7 +136,7 @@ impl Stage<'_> {
             let before = crate::near::zoom(&mut kids, root.flow, mouse);
             if !before.is_empty() {
                 layout.cut = true;
-                open_size = frame.size(&mut layout, &mut kids);
+                open_size = grown(frame.size(&mut layout, &mut kids));
                 frame.share(&mut layout, &mut kids, open_size);
                 at = spot(&place, open_size);
                 // What is under the mouse stays under it while its neighbours make room.
@@ -130,10 +147,10 @@ impl Stage<'_> {
             }
         }
 
-        let body_size = (
+        let body_size = grown((
             number(&root.now.width, limit.0).unwrap_or(open_size.0),
             number(&root.now.height, limit.1).unwrap_or(open_size.1),
-        );
+        ));
         let body_at = if root.now == root.open {
             at
         } else {
@@ -141,6 +158,7 @@ impl Stage<'_> {
         };
         let nodes = Nodes(self);
         let mut look = nodes.panel_look(&root, body_size);
+        join.face.iter().for_each(|f| f.onto(&mut look));
         if !free {
             (look.x, look.y) = (look.x + by.0, look.y + by.1);
         } else if self.session.spots.contains_key(&def.name) {
@@ -153,7 +171,7 @@ impl Stage<'_> {
             }
         }
         let mut strip = None;
-        if let Some(edge) = self.session.edge(self.skin, panel).filter(|_| def.slide_away && is_open) {
+        if let Some(edge) = edge.filter(|_| def.slide_away && is_open) {
             let bar = rect(body_at.0 + look.x, body_at.1 + look.y, body_size.0, body_size.1);
             let (way, left) = crate::hide::out(edge, bar, area.size);
             strip = Some(left);
@@ -169,7 +187,7 @@ impl Stage<'_> {
             part: None,
             app: None,
             rect: rect(body_at.0, body_at.1, body_size.0, body_size.1),
-            border_width: root.now.border_width.unwrap_or(1.0),
+            border_width: join.face.map_or(root.now.border_width.unwrap_or(1.0), |f| f.border_width),
             zoom: 1.0,
             sharp: 1.0,
             motion: motion(&root.now, default),
@@ -189,11 +207,17 @@ impl Stage<'_> {
             panel,
             screen: area.id,
             open: is_open,
-            shadow: root.now.shadow.as_ref().and_then(|s| s.get(&root.scope)).unwrap_or(0.5),
-            backdrop: root.now.backdrop.unwrap_or(Backdrop::Blur),
+            shadow: join
+                .face
+                .map(|f| f.shadow)
+                .or(root.now.shadow.as_ref().and_then(|s| s.get(&root.scope)))
+                .unwrap_or(0.5),
+            backdrop: join.face.map(|f| f.backdrop).or(root.now.backdrop).unwrap_or(Backdrop::Blur),
             clip: root.now.clip.unwrap_or(true),
             rest: if free { (look.x, look.y) } else { (rx + by.0, ry + by.1) },
             by,
+            ends: join.ends,
+            upright,
             strip,
             body,
         }

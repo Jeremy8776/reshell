@@ -33,6 +33,12 @@ The others make way. A bar beside the left or right edge stays at such an edge. 
 widgets. **Put it back** on the page of a skin undoes that. Only when an edge is full does a bar stand in a second row,
 further in, and its page says so.
 
+**Line things up.** Panels that you drag snap to a grid. Shift and right click on a panel, or on the settings page of the control
+panel, has **Snap to grid** and **Show the grid on every screen**. **Pin it here** keeps a panel where it is.
+
+**Join bars.** Drag one close to another. They reach out for each other, and when you let go they are one bar that moves as one. Hold Shift
+to keep them apart, or to pull one out again. **Separate it from the others** does that too.
+
 **When two skins want the same shortcut, the Windows key or Alt+Tab, the one that was switched on first gets it.** To change who is first, switch the
 first one off and on again. Or give one of them keys of its own: click "Keys of its own..." on its page in the control panel and press them.
 
