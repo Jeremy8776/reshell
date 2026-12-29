@@ -8,38 +8,55 @@
 //! - Nobody reads anything while no skin shows it and the page about it is closed.
 mod connected;
 mod kept;
+mod services;
 
 use crate::app::App;
 use crate::load;
 use crate::menu;
 use crate::sources::Sources;
 use crate::wanted::About;
+use connected::From;
 pub use connected::{Connected, Connection};
 use kept::Kept;
 use reshell_items::{Book, Day, Item, Kind, Span};
+use reshell_service::Service;
 use reshell_skin::{Answer, MOST_ENTRIES, Record, Val, today};
 use reshell_sources::{BooksNews, Place};
+pub use services::Services;
 use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
+use std::sync::Arc;
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::System::Time::SystemTimeToTzSpecificLocalTimeEx;
 
 /// How the ones that Reshell keeps are called.
 const OWN: &str = "Reshell";
 const UNREADABLE: &str = "its address can only be read by the account that connected it. Connect it again";
+const NO_KEY: &str = "there is no key for it on this computer. Sign in again";
+const NO_SERVICE: &str = "Reshell has no description of this service any more";
 
 /// What a connection has said last.
 #[derive(Default)]
 pub struct Heard {
     pub book: Option<Book>,
     pub failed: Option<String>,
+    /// Of an account: only a new sign-in helps.
+    pub ended: bool,
+}
+
+impl Heard {
+    /// Whether a part of it was not read, which another sign-in can mend.
+    fn lacks(&self) -> bool {
+        self.book.as_ref().is_some_and(|b| b.lacks.is_some())
+    }
 }
 
 #[derive(Default)]
 pub struct Items {
     kept: Kept,
     pub connected: Connected,
+    pub services: Services,
     heard: BTreeMap<u32, Heard>,
     /// The day of the lists that skins have now.
     day: Option<Day>,
@@ -125,7 +142,8 @@ pub fn now() -> Day {
 
 impl Items {
     pub fn read(folder: &Path) -> Items {
-        Items { kept: Kept::new(folder), connected: Connected::read(folder), ..Default::default() }
+        let (connected, services) = (Connected::read(folder), Services::read(folder));
+        Items { kept: Kept::new(folder), connected, services, ..Default::default() }
     }
 
     pub fn heard(&self, number: u32) -> Option<&Heard> {
@@ -134,15 +152,26 @@ impl Items {
 
     /// Everything that can be read.
     pub fn places(&self) -> Vec<(u32, Place)> {
-        self.connected.all.iter().filter_map(|c| Some((c.number, c.place()?))).collect()
+        self.connected.all.iter().filter_map(|c| Some((c.number, c.place(&self.services)?))).collect()
     }
 
     /// What is wrong with a connection, in a few words.
     pub fn wrong(&self, c: &Connection) -> Option<String> {
         match self.heard.get(&c.number).and_then(|h| h.failed.clone()) {
-            None if c.place().is_none() => Some(UNREADABLE.into()),
+            None if c.place(&self.services).is_none() => Some(match &c.from {
+                From::Account(a) if self.services.get(&a.service).is_none() => NO_SERVICE.into(),
+                From::Account(_) => NO_KEY.into(),
+                _ => UNREADABLE.into(),
+            }),
             e => e,
         }
+    }
+
+    /// Whether this is an account that can only be read after a new sign-in, and at which service.
+    pub fn sign_again(&self, c: &Connection) -> Option<&Arc<Service>> {
+        let From::Account(a) = &c.from else { return None };
+        let ended = self.heard.get(&c.number).is_some_and(|h| h.ended || h.lacks());
+        self.services.get(&a.service).filter(|_| ended || c.place(&self.services).is_none())
     }
 
     /// False: it belongs to one that is not there any more.
@@ -152,22 +181,38 @@ impl Items {
         }
         let h = self.heard.entry(n.id).or_default();
         match n.book {
-            Ok(b) => *h = Heard { book: Some(b), failed: None },
-            Err(e) => h.failed = Some(e),
+            Ok(b) => *h = Heard { book: Some(b), failed: None, ended: false },
+            Err(e) => (h.failed, h.ended) = (Some(e), n.ended),
         }
         true
     }
 
     #[cfg(test)]
     pub fn hears(&mut self, id: u32, book: Result<Book, String>) {
-        assert!(self.learn(BooksNews { id, book }));
+        assert!(self.learn(BooksNews { id, book, ended: false, renewed: None }));
     }
 
-    /// Never read this one again, and forget what was in it.
-    pub fn disconnect(&mut self, number: u32) -> Result<(), String> {
+    /// The service has given a new key in place of the old one.
+    fn renew(&mut self, n: &BooksNews) -> Result<(), String> {
+        let Some((signed, renew)) = &n.renewed else { return Ok(()) };
+        let one = self.connected.all.iter().find(|c| c.number == n.id);
+        let Some((service, _)) = one.and_then(|c| c.key(&self.services)) else { return Ok(()) };
+        self.connected.renew(n.id, *signed, &service, renew)
+    }
+
+    /// Never read this one again, and forget what was in it. When it was an account, the service has to hear of it: this is
+    /// which one, and the key to give back.
+    pub fn disconnect(&mut self, number: u32) -> Result<Option<(Arc<Service>, String)>, String> {
+        let one = self.connected.all.iter().find(|c| c.number == number);
+        let key = one.and_then(|c| c.key(&self.services));
         self.connected.remove(number)?;
         self.heard.remove(&number);
-        Ok(())
+        Ok(key)
+    }
+
+    /// After a new sign-in nothing of what the old one said counts.
+    pub fn forget(&mut self, number: u32) {
+        self.heard.remove(&number);
     }
 
     /// What there is in this span, in the order of time.
@@ -223,6 +268,9 @@ impl App {
     }
 
     pub fn book_news(&mut self, n: BooksNews) {
+        if let Err(e) = self.hub.sources.items.renew(&n) {
+            eprintln!("{e}");
+        }
         if self.hub.sources.items.learn(n) {
             self.items_changed();
         }
@@ -334,7 +382,7 @@ mod tests {
         );
         all.hears(1, from_calendar(&file));
         all.hears(2, Err("no answer".into()));
-        assert!(!all.learn(BooksNews { id: 7, book: Err("gone".into()) }));
+        assert!(!all.learn(BooksNews { id: 7, book: Err("gone".into()), ended: false, renewed: None }));
 
         let t = all.told(&span(&[Kind::Event, Kind::Task], "2027-01-03", 1));
         assert_eq!(titles(&t), ["Late", "Paint", "Launch", "Fair", "Someday"]);

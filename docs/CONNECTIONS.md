@@ -3,7 +3,28 @@
 Reshell can show events, tasks and notes from anywhere: a calendar on the web, a file on this computer, or a file that a program,
 a script or an assistant writes for you. You connect it once. Every skin that may see it shows it from then on, such as `tasks` and `calendar`.
 
-Open Reshell's control panel, then "Connections". Type a name if you want one, then paste an address or choose a file.
+Open Reshell's control panel, then "Connections". Type a name if you want one, then sign in, paste an address or choose a file.
+
+## Sign in with Google
+
+This shows every calendar that is ticked in Google Calendar, and what is still to do in Google Tasks. Nothing is changed there.
+
+Google wants to know which program asks. So make a project of your own there once. It takes about ten minutes and costs nothing. The words on Google's pages can differ a little.
+
+1. Open [Google's page for personal projects](https://console.cloud.google.com/auth/overview/personal) and make a new project there. **Choose "Personal"**: then only you can use it, there is no review
+   and no warning, and the sign-in does not end after 7 days. Google lets you choose this only once, when the project is new.
+2. Switch on two things in this project: the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and the [Google Tasks API](https://console.cloud.google.com/apis/library/tasks.googleapis.com).
+3. Under "Clients", create a client of the kind "Desktop app", and download its JSON file.
+4. In Reshell, click "Sign in with Google", then "Choose its file". Afterwards you can delete the file.
+5. Your browser opens. Sign in there and allow it. Reshell never sees your password.
+
+- Google lets you untick single things. Then Reshell shows the rest, and says what is missing. "Sign in again" asks once more.
+- Events are there from 180 days ago until 400 days ahead. Reshell reads them every 15 minutes while a skin shows them.
+- The key to your account is encrypted for your Windows account, goes to Google only, and is never shown.
+- **When you remove the connection, Reshell gives the key back.** Google then ends everything that it has given to this project. If you have connected the same Google account twice, sign in again with the other one.
+- You can take the access back at Google as well, in your [Google account](https://myaccount.google.com/connections).
+
+Another service that has a sign-in needs one small file: [describe a service](SERVICES.md).
 
 ## A calendar on the web
 
@@ -93,4 +114,5 @@ For something that is no event, task or note, such as the weather or a price, a 
 - A task that comes again and again in a calendar is there once.
 - A time zone that a calendar names and does not explain counts as the clock of this computer.
 - Links in events are left out, because anybody can send you an invitation.
-- Google Tasks, Microsoft To Do, and changing a calendar from Reshell need a sign-in with those companies. That is not built.
+- Microsoft has no sign-in yet. Its calendars work with their address, and its tasks do not.
+- What is connected cannot be changed from Reshell.

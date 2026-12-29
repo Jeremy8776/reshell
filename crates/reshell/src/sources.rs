@@ -11,6 +11,7 @@ use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
 use crate::wanted::{About, Shows, Wanted, about, wanted};
 use crate::web::{Answered, read_picture};
+use reshell_service::Grant;
 use reshell_skin::Origin;
 use reshell_sources::{
     Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
@@ -37,6 +38,10 @@ pub enum News {
     Page(Page, Answer<Found>),
     Search(Quest, Answer<Hits>),
     Book(BooksNews),
+    /// What came of the sign-in with this number.
+    Signed(u32, Answer<Grant>),
+    /// A service could not be told that a key does not count any more.
+    NotGivenBack(String),
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -354,6 +359,8 @@ impl App {
                 (About::Search(q), a.map(|a| self.files.found(a)))
             }
             News::Book(b) => return self.book_news(b),
+            News::Signed(n, g) => return self.signed(n, g),
+            News::NotGivenBack(why) => return self.not_given_back(why),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));

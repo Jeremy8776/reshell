@@ -672,11 +672,32 @@ Jeremy asked for it on 29/12/2026: a calendar that can be connected to Google an
 - **What Reshell keeps belongs to the person**, in `items.toml`, and not to a skin. The file is read again before each change, so another program can write there too.
 - **Only a click or Enter changes something**, with a permission of its own, `keep`. A script and a timer cannot, and an entry that a script made up is not taken for a real one.
   Removing needs no question, because the last one can be put back.
-- **What is connected is only read.** Changing it needs a sign-in, and that needs Reshell to be registered with each company. That is Jeremy's to decide.
+- **What is connected is only read.** Changing it would need more rights in an account than a widget should have.
 - **Read by our own code** (`crates/items`), without a new dependency and without Windows. The time zones come from the calendar file itself, so there is no table that gets old.
 - **A file made to do harm cannot hold anything up.** Size, entries, dates and the steps to work out what repeats are all limited, and what is cut off is said on the page.
 - Skins that show the same days share one list. It is worked out again only when something has changed, and at midnight.
 - Links in events are left out: an invitation can come from a stranger.
+
+### Signing in
+
+Jeremy asked for it on 29/12/2026, and chose Google as the first service. How to use it is in [Connect anything](CONNECTIONS.md#sign-in-with-google), and the form of a description in [Describe a service](SERVICES.md).
+
+- **A service is a file, not code.** The core knows OAuth 2.0 and lists in JSON. Addresses, scopes, pages and names of fields stand in a description, and the one for Google has nothing that another could not have.
+  A person can add one, so it works for a service that we have never heard of.
+- **The normal browser, with a way back to this computer.** Google refuses windows inside of a program, and it is better so: the person sees the real address, and is often signed in there already.
+- **Each sign-in has its own port, its own `state` and its own PKCE text** (S256). What does not have the right `state` gets a page that says nothing, and the wait goes on.
+- **Each person brings a client of their own.** Google wants clients kept out of public code. One for everybody would need Google's review, with a home page and a video, or stop at 100 people.
+  In Google's "Personal" mode none of that counts, and the sign-in does not end after 7 days as it does while an ordinary project is in testing.
+- **The key is tied to all hosts of its description**, not only to its name. A changed description cannot send it elsewhere. The price: when Google's file gets another host in a later version, everybody signs in again.
+- **Only the long key is on the disk.** The short one is in memory, and is asked for again after a start.
+- **A part that is shut takes nothing from the rest.** When the service says 403 or 404 to one part, the others are shown and the page says what is missing. Anything else, such as no connection, fails as a whole, so that
+  the last answer stays.
+- **Reshell reads everything again each time.** Google can send only what has changed, but then a second way has to be right as well. A person has few enough entries.
+- **Each question to the web has a connection of its own.** Windows uses an open connection again, even one of another session, and then does not say where it goes. Our check of the place then refused the second question to
+  one host. Found on 29/12/2026 in the live try of this. It was there before, for web sources that ask one host twice in a row.
+
+Tried on 29/12/2026 in a separate copy, with a made-up service that has Google's paths and shapes: signing in, pages, several calendars, saying no, a part that is shut, a sign-in that has ended, signing in again, a restart, and
+giving the key back. **Not tried with Google itself**, because that needs a project of a real person.
 
 ### Live pictures of windows
 

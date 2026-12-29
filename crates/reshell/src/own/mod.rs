@@ -24,6 +24,7 @@ mod pointing;
 mod save;
 mod shelf;
 mod shelves;
+mod sign_page;
 mod theme_facts;
 
 use crate::alt_tab;
@@ -46,6 +47,7 @@ pub use layout_page::Shown as LayoutPage;
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Val, Who};
 pub use shelves::Browse;
 use shelves::Page;
+pub use sign_page::Sign;
 use std::path::{Path, PathBuf};
 use windows::core::Result;
 
@@ -63,6 +65,7 @@ const SKIN: &str = concat!(
     include_str!("themes.toml"),
     include_str!("layouts.toml"),
     include_str!("connections.toml"),
+    include_str!("sign_in.toml"),
     include_str!("editor.toml"),
     include_str!("picker.toml")
 );
@@ -519,6 +522,7 @@ mod tests {
             &update::ORDERS,
             &layout_page::ORDERS,
             &connect_page::ORDERS,
+            &sign_page::ORDERS,
         ]
         .concat();
         known.sort();
@@ -528,7 +532,7 @@ mod tests {
         given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
-        given.extend(connect_page::values(&Default::default(), &Default::default()));
+        given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
         given.extend(["layout_name", "connect_name"].map(|n| (n.into(), Val::Text(String::new()))));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {

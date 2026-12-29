@@ -143,10 +143,12 @@ pub struct Book {
     /// How many made no sense, and why the first of them.
     pub left: usize,
     pub why: Option<String>,
+    /// A whole part of the source that could not be read, and why. The rest is here.
+    pub lacks: Option<String>,
 }
 
 impl Book {
-    pub(crate) fn leave_out(&mut self, why: String) {
+    pub fn leave_out(&mut self, why: String) {
         self.left += 1;
         self.why.get_or_insert(why);
     }

@@ -15,6 +15,7 @@ reshell-address.workspace = true
 reshell-files.workspace = true
 reshell-items.workspace = true
 reshell-script.workspace = true
+reshell-service.workspace = true
 reshell-skin.workspace = true
 reshell-sources.workspace = true
 reshell-taskbar.workspace = true

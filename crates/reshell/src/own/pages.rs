@@ -348,10 +348,28 @@ fn layouts_have_their_buttons() {
 fn connections_have_their_buttons() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("to_connections");
-    let new = ["connect_field", "connect_paste", "connect_file"];
+    let new = ["connect_field", "sign_service", "connect_paste", "connect_file"];
     let rows = ["connect_again", "connect_remove", "connect_again", "connect_remove", "connect_keep"];
     let all = SIDE.into_iter().chain(FRAME).chain(new).chain(rows).chain(["connect_sure"]);
     assert_eq!(p.stops(), all.collect::<Vec<_>>());
+}
+
+#[test]
+fn a_sign_in_has_its_buttons() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("to_connections");
+    let turn = |p: &mut Page, client: bool, waits: bool| {
+        for (n, on) in [("sign_client", client), ("sign_page", client), ("sign_waits", waits)] {
+            p.session.my.insert(n.into(), Val::Flag(on));
+        }
+        p.stops().into_iter().filter(|s| s.starts_with("sign_")).collect::<Vec<_>>()
+    };
+    let client = ["sign_service", "sign_register", "sign_file", "sign_paste", "sign_cancel"];
+    assert_eq!(turn(&mut p, true, false), client);
+    assert_eq!(turn(&mut p, false, true), ["sign_service", "sign_open", "sign_other", "sign_cancel"]);
+    let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
+    rows[0].insert("sign".into(), Val::Flag(true));
+    assert_eq!(turn(&mut p, false, false), ["sign_service", "sign_again"]);
 }
 
 #[test]
@@ -409,6 +427,14 @@ fn everything_can_be_reached_on_every_screen() {
             p.all_in_reach();
             p.click("to_connections");
             p.all_in_reach();
+            let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
+            rows[1].insert("sign".into(), Val::Flag(true));
+            for n in ["sign_client", "sign_waits"] {
+                p.session.my.insert(n.into(), Val::Flag(true));
+                p.session.my.insert("sign_page".into(), Val::Flag(true));
+                p.all_in_reach();
+                p.session.my.insert(n.into(), Val::Flag(false));
+            }
             p.click("to_settings");
             p.all_in_reach();
             GROUPS.iter().for_each(|g| p.click(g));

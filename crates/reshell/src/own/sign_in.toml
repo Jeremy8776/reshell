@@ -1,0 +1,213 @@
+
+# ---- Signing in at a service, on the page with the connections. See own/sign_page.rs. ----
+
+[part.sign_services]
+type = "list"
+of = "my.services"
+each = "sign_service"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.sign_service]
+text = "Sign in with {item.name}"
+label = "Sign in with {item.name}, in the browser"
+align = "left"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run sign_in"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.sign_wrong]
+type = "column"
+width = "fill"
+content = []
+when."my.service_wrong" = { content = ["sign_wrong_text"] }
+
+[part.sign_wrong_text]
+text = "{my.service_wrong}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "bad"
+
+# What is being done now.
+[part.sign_now]
+type = "column"
+width = "fill"
+content = []
+when."my.sign_client" = { content = ["sign_client"] }
+when."my.sign_waits" = { content = ["sign_waits"] }
+
+[part.sign_client]
+type = "column"
+width = "fill"
+gap = 8
+padding = [12, 12]
+radius = 12
+background = "side"
+border = "accent"
+content = ["sign_client_title", "sign_client_about", "sign_client_ways", "sign_client_more", "sign_client_kept"]
+
+[part.sign_client_title]
+text = "Before the first sign-in at {my.sign_name}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+wrap = true
+
+[part.sign_client_about]
+text = "{my.sign_about}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.sign_client_ways]
+type = "row"
+width = "fill"
+gap = 8
+content = ["sign_file", "flex"]
+when."my.sign_page" = { content = ["sign_register", "sign_file", "flex"] }
+
+[part.sign_client_more]
+type = "row"
+width = "fill"
+gap = 8
+content = ["sign_paste", "sign_cancel", "flex"]
+
+[part.sign_register]
+text = "Open its page"
+label = "Open the page of {my.sign_name} where you make it"
+padding = [8, 14]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run sign_register"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.sign_file]
+text = "Choose its file"
+label = "Choose the file of the client that you have made"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run sign_file"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.sign_paste]
+text = "{my.sign_paste}"
+label = "{my.sign_paste}, which you have copied"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run sign_paste"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.sign_cancel]
+text = "Cancel"
+label = "Do not sign in"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run sign_cancel"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.sign_client_kept]
+text = "Reshell keeps it encrypted and never shows it. It does not need the file again, so you can delete that afterwards."
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "quiet"
+
+[part.sign_waits]
+type = "column"
+width = "fill"
+gap = 8
+padding = [12, 12]
+radius = 12
+background = "side"
+border = "accent"
+content = ["sign_waits_title", "sign_waits_about", "sign_waits_ways"]
+
+[part.sign_waits_title]
+text = "Allow it in your browser"
+width = "fill"
+text_align = "left"
+text_weight = 600
+wrap = true
+
+[part.sign_waits_about]
+text = "The page of {my.sign_name} is open there. Reshell waits 5 minutes for you, and never sees your password."
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.sign_waits_ways]
+type = "row"
+width = "fill"
+gap = 8
+content = ["sign_open", "sign_other", "sign_cancel", "flex"]
+
+[part.sign_open]
+text = "Open it again"
+label = "Open the page of {my.sign_name} again"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run sign_open"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.sign_other]
+text = "Use another client"
+label = "Give Reshell another client for {my.sign_name}"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run sign_other"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.sign_again]
+text = "Sign in again"
+label = "Sign in again for {item.name}"
+padding = [7, 12]
+radius = 8
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run sign_again"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }

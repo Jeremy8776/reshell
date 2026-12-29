@@ -105,6 +105,7 @@ pub struct App {
     pub layouts: Layouts,
     pub layout_page: crate::own::LayoutPage,
     pub connect_page: crate::own::ConnectPage,
+    pub sign: crate::own::Sign,
     pub grid: Grid,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
     pub hauled: Vec<Bar>,
@@ -207,6 +208,7 @@ impl App {
             layouts: Layouts::read(&crate::home::folder()),
             layout_page: Default::default(),
             connect_page: Default::default(),
+            sign: Default::default(),
             grid: Grid::new(true, false),
             hauled: vec![],
             keeps_apart: false,

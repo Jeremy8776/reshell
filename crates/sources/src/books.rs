@@ -1,4 +1,4 @@
-//! Reads the calendars and other files with events, tasks and notes that the person has connected: from the web now and
+//! Reads the calendars, accounts and files with events, tasks and notes that the person has connected: from the web now and
 //! then, and from the disk whenever they change. What is in one says what it is: a calendar file, or JSON.
 //!
 //! Invariants:
@@ -7,15 +7,17 @@
 //!   printed, and is in no message.
 //! - What is in a file is in no message either, apart from which entry of a JSON file has a mistake.
 use crate::fetch::fetch_large;
-use crate::json::{Fact, list};
+use crate::json::list;
+use crate::signing::{Account, Keys, given, read};
 use crate::web::Kept;
 use crate::{Answer, Tell, Worker};
 use reshell_address::Url;
-use reshell_items::{Book, FIELDS, Given, MOST, from_calendar, from_fields, is_calendar};
+use reshell_items::{Book, FIELDS, MOST, from_calendar, from_fields, is_calendar};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Read;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -30,6 +32,7 @@ const LARGEST: usize = 8 << 20;
 pub enum Place {
     Web(Url),
     File(PathBuf),
+    Account(Arc<Account>),
 }
 
 impl fmt::Debug for Place {
@@ -37,15 +40,25 @@ impl fmt::Debug for Place {
         match self {
             Place::Web(u) => u.fmt(f),
             Place::File(_) => f.write_str("a file"),
+            Place::Account(a) => write!(f, "an account at {}", a.service.name),
         }
     }
 }
 
 /// What came of reading the one with this number.
-#[derive(Debug)]
 pub struct BooksNews {
     pub id: u32,
     pub book: Answer<Book>,
+    /// Of an account: only a new sign-in helps.
+    pub ended: bool,
+    /// The secret to keep from now on in place of the one before. It belongs to the sign-in with this number.
+    pub renewed: Option<(u32, String)>,
+}
+
+impl fmt::Debug for BooksNews {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "news of {}", self.id)
+    }
 }
 
 /// A file when it was read last. `None`: it could not be found.
@@ -66,6 +79,9 @@ struct Done {
     seen: Option<Seen>,
     /// `None`: there is nothing new.
     book: Option<Answer<Book>>,
+    ended: bool,
+    /// Of an account, when it was read.
+    keys: Option<Keys>,
 }
 
 pub struct Books(Worker<Order, BooksNews>);
@@ -97,10 +113,11 @@ struct One {
     place: Place,
     kept: Kept,
     seen: Option<Seen>,
+    keys: Keys,
 }
 
 fn every(p: &Place) -> Duration {
-    if matches!(p, Place::Web(_)) { WEB_EVERY } else { FILE_EVERY }
+    if matches!(p, Place::File(_)) { FILE_EVERY } else { WEB_EVERY }
 }
 
 fn follow(all: &mut BTreeMap<u32, One>, wanted: Vec<(u32, Place)>) {
@@ -109,7 +126,8 @@ fn follow(all: &mut BTreeMap<u32, One>, wanted: Vec<(u32, Place)>) {
         // One that leads somewhere else now is a new one.
         all.retain(|i, o| *i != id || o.place == place);
         let e = Some(every(&place));
-        all.entry(id).or_insert(One { place, kept: Kept::default(), seen: None }).kept.every = e;
+        let new = One { place, kept: Kept::default(), seen: None, keys: Keys::default() };
+        all.entry(id).or_insert(new).kept.every = e;
     }
 }
 
@@ -119,7 +137,7 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
         let now = Instant::now();
         for (id, o) in &mut all {
             if o.kept.due(now).is_some_and(|d| d <= now) {
-                o.kept.busy = begin(*id, o.place.clone(), o.seen, own.clone());
+                o.kept.busy = begin(*id, o, own.clone());
                 if !o.kept.busy {
                     o.kept.done(Err(None), now);
                 }
@@ -144,8 +162,14 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
                 let Some(o) = all.get_mut(&d.id).filter(|o| o.place == d.place) else { continue };
                 o.kept.done(d.how, Instant::now());
                 o.seen = d.seen.or(o.seen);
+                let mut renewed = None;
+                if let (Some(keys), Place::Account(a)) = (d.keys, &o.place) {
+                    let new = keys.renew.clone().filter(|n| Some(n) != o.keys.renew.as_ref());
+                    renewed = new.map(|n| (a.signed, n));
+                    o.keys = keys;
+                }
                 if let Some(book) = d.book {
-                    tell(BooksNews { id: d.id, book });
+                    tell(BooksNews { id: d.id, book, ended: d.ended, renewed });
                 }
             }
             None => {}
@@ -154,8 +178,10 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
 }
 
 /// On a thread of its own, because one that is slow must not hold up the others.
-fn begin(id: u32, place: Place, before: Option<Seen>, own: Sender<Order>) -> bool {
-    let read = move || {
+fn begin(id: u32, o: &One, own: Sender<Order>) -> bool {
+    let (place, before, had) = (o.place.clone(), o.seen, o.keys.clone());
+    let look = move || {
+        let (mut ended, mut keys) = (false, None);
         let (how, seen, book) = match &place {
             Place::Web(u) => match fetch_large(u, LARGEST) {
                 Ok(b) => (Ok(()), None, Some(parse(&b))),
@@ -167,10 +193,15 @@ fn begin(id: u32, place: Place, before: Option<Seen>, own: Sender<Order>) -> boo
                 // One that is wrong is looked at again as soon as somebody changes it.
                 (Ok(()), Some(now), book)
             }
+            Place::Account(a) => {
+                let out = read(a, had);
+                (ended, keys) = (out.ended, Some(out.keys));
+                (out.how, None, Some(out.book))
+            }
         };
-        let _ = own.send(Order::Done(Box::new(Done { id, place, how, seen, book })));
+        let _ = own.send(Order::Done(Box::new(Done { id, place, how, seen, book, ended, keys })));
     };
-    std::thread::Builder::new().name("book".into()).spawn(read).is_ok()
+    std::thread::Builder::new().name("book".into()).spawn(look).is_ok()
 }
 
 fn file(f: &std::path::Path) -> Answer<Book> {
@@ -202,12 +233,6 @@ fn parse(all: &[u8]) -> Answer<Book> {
     let found =
         list(text.as_bytes(), &rows, &row, MOST + 1).map_err(|e| e.replace("The answer", "The file"))?;
     let found = found.ok_or("There is no list called \"items\" in it")?;
-    let given = |f: Fact| match f {
-        Fact::Nothing => Given::Nothing,
-        Fact::Text(t) => Given::Text(t),
-        Fact::Flag(f) => Given::Flag(f),
-        Fact::Num(_) => Given::Other,
-    };
     Ok(from_fields(found.into_iter().map(|e| e.into_iter().map(|(_, f)| given(f)).collect())))
 }
 

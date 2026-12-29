@@ -66,6 +66,39 @@ pub fn list(
     Ok(found.map(|rows| entries(&rows, row, most)))
 }
 
+/// The entries of a list that can be long, and the name of its next page. `None`: there is no such list.
+pub(crate) type Page = (Option<Vec<Facts>>, Option<String>);
+
+pub(crate) fn page(
+    answer: &[u8],
+    rows: &[String],
+    row: &[(String, Path)],
+    next: Option<&[String]>,
+    most: usize,
+) -> Result<Page, String> {
+    let all = whole(answer)?;
+    let found = at(&all, rows).filter(|v| v.ValueType() == Ok(JsonValueType::Array));
+    let next = next.and_then(|n| text_at(&all, n)).filter(|t| !t.is_empty());
+    Ok((found.map(|rows| entries(&rows, row, most)), next))
+}
+
+/// A text of any length.
+pub(crate) fn text_at(from: &IJsonValue, path: &[String]) -> Option<String> {
+    let v = at(from, path)?;
+    if v.ValueType().ok()? != JsonValueType::String {
+        None
+    } else {
+        Some(v.GetString().ok()?.to_string_lossy())
+    }
+}
+
+pub(crate) fn number_at(from: &IJsonValue, path: &[String]) -> Option<f64> {
+    match fact(at(from, path)) {
+        Fact::Num(n) => Some(n),
+        _ => None,
+    }
+}
+
 pub(crate) fn whole(answer: &[u8]) -> Result<IJsonValue, String> {
     let bad = || "The answer is not JSON".to_string();
     let text = std::str::from_utf8(answer).map_err(|_| bad())?;

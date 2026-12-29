@@ -241,6 +241,7 @@ dependencies = [
  "reshell-files",
  "reshell-items",
  "reshell-script",
+ "reshell-service",
  "reshell-skin",
  "reshell-sources",
  "reshell-taskbar",
@@ -282,6 +283,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "reshell-service"
+version = "0.1.0"
+dependencies = [
+ "reshell-address",
+ "reshell-items",
+ "toml",
+]
+
+[[package]]
 name = "reshell-skin"
 version = "0.1.0"
 dependencies = [
@@ -298,6 +308,7 @@ version = "0.1.0"
 dependencies = [
  "reshell-address",
  "reshell-items",
+ "reshell-service",
  "windows",
  "windows-core",
  "windows-future",

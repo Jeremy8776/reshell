@@ -89,7 +89,7 @@ There are also `controls` with sound, screens, network and power in one panel, `
 
 ## Connect your calendars and lists
 
-Google, Outlook, iCloud, or a file that any program can write: connect it once in the control panel, and every skin that you allow shows it.
+Sign in with Google, paste the address of an Outlook or iCloud calendar, or choose a file that any program can write: connect it once in the control panel, and every skin that you allow shows it.
 Tasks and notes are shared between skins as well. [How to connect anything](docs/CONNECTIONS.md).
 
 ## Answer programs without opening them
@@ -170,11 +170,11 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
 | **What you have copied** | A skin sees it only after a yes to a question of its own. It is the history of Windows itself: Reshell saves nothing of it, and never switches it on. What a password manager keeps out of that history is never shown |
-| **Your calendars** | Their addresses are encrypted for your Windows account and never shown. A skin sees events, tasks and notes only after you allowed it, and never an address. Reshell reads what you connect and changes nothing there |
+| **Your calendars** | Their addresses, and the key that a sign-in gives, are encrypted for your Windows account and never shown. You sign in in your browser, so Reshell never sees your password. A skin sees events, tasks and notes only after you allowed it, and never an address. Reshell reads what you connect and changes nothing there |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
 | **Alt+Tab** | Off until you choose it. Its hook holds back Tab and Esc while Alt is down, and only when Reshell has just said that it will act on them. When Reshell quits, hangs or crashes, Windows' own is back |
-| **Your data** | There is no telemetry. Apart from the question about new versions below, Reshell goes online only to addresses you allow, for a skin that shows something from there, and to calendars that you connect yourself. Nothing that a skin sees on your computer can go along, only what you fill in for it. Until you allow one, no skin sends anything |
+| **Your data** | There is no telemetry. Apart from the question about new versions below, Reshell goes online only to addresses you allow, for a skin that shows something from there, and to calendars and accounts that you connect yourself. Nothing that a skin sees on your computer can go along, only what you fill in for it. Until you allow one, no skin sends anything |
 | **New versions** | Reshell asks you once whether it may look for them. After a yes it asks GitHub once a day which version is the newest. After a no it does so only when you click "Check now" in the settings, where you can change your answer. The question is the same from everybody: it does not even say which version you have. GitHub sees your internet address, as every website does. Nothing is downloaded by itself: a click opens the page of the release in your browser. Before your first yes or click nothing goes out at all |
 
 Reshell is not signed yet, so Windows or a virus scanner may warn about it.
@@ -200,7 +200,8 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 |---|---|
 | `crates/skin` | The format: checking, states, layout and movement. No Windows code |
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
-| `crates/sources` | Reads counters, what is playing, the names in folders, files by a part of their name, notifications, the clipboard history, JSON from the web and connected calendars, for the data sources of skins |
+| `crates/sources` | Reads counters, what is playing, the names in folders, files by a part of their name, notifications, the clipboard history, JSON from the web, connected calendars and accounts, for the data sources of skins |
+| `crates/service` | What a service with a sign-in is, from a small description in TOML. No Windows code |
 | `crates/items` | Events, tasks and notes: days, time zones, what repeats, and calendar files. No Windows code |
 | `crates/address` | Which web addresses a skin may name, and what may be behind them |
 | `crates/files` | Renames, moves and copies files, puts them into the Recycle Bin, and takes that back |

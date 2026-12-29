@@ -5,7 +5,7 @@
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
 //!
 //! Invariants:
-//! - Only `web` and `books` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
+//! - Only `web`, `books` and `signing` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], from [`Notices::dismiss`], and from what [`Clips`] does when it is told to.
 //! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
@@ -31,6 +31,7 @@ mod pdh;
 mod players;
 mod pressing;
 mod search;
+mod signing;
 mod stamp;
 mod toast_buttons;
 mod toast_press;
@@ -53,6 +54,7 @@ pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hol
 pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program, clock};
 pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};
+pub use signing::{Account, SigningIn, client_in, sign_in, withdraw};
 pub use stamp::Stamp;
 pub use toast_buttons::{Answers, MOST_BUTTONS, ToastButton, Way, answers};
 pub use toast_press::{activator, press};

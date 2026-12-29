@@ -1,5 +1,5 @@
 
-# ---- The connections: calendars and files with events, tasks and notes. See own/connect_page.rs. ----
+# ---- The connections: calendars, accounts and files with events, tasks and notes. See own/connect_page.rs. ----
 
 [part.connect_page]
 type = "column"
@@ -40,8 +40,8 @@ padding = [0, 10, 14, 0]
 gap = 10
 align = "top"
 scroll = true
-content = ["connect_new", "connect_said", "connect_none"]
-when."my.has_connections" = { content = ["connect_new", "connect_said", "connect_list"] }
+content = ["connect_new", "sign_now", "connect_said", "connect_none"]
+when."my.has_connections" = { content = ["connect_new", "sign_now", "connect_said", "connect_list"] }
 
 [part.connect_new]
 type = "column"
@@ -50,7 +50,7 @@ gap = 8
 padding = [12, 12]
 radius = 12
 background = "side"
-content = ["connect_field", "connect_ways", "connect_how"]
+content = ["connect_field", "sign_services", "sign_wrong", "connect_ways", "connect_how"]
 
 [part.connect_field]
 type = "field"
@@ -143,6 +143,7 @@ radius = 12
 background = "side"
 border = "none"
 content = ["connection_words", "connect_again", "connect_remove"]
+when."item.sign" = { content = ["connection_words", "sign_again", "connect_again", "connect_remove"] }
 when."item.sure" = { content = ["connection_words", "connect_keep", "connect_sure"] }
 
 [part.connection_words]
@@ -174,7 +175,7 @@ text_size = 11.5
 color = "quiet"
 wrap = true
 when."item.bad" = { color = "bad" }
-when."item.sure" = { text = "Remove it here? The calendar or file itself stays as it is.", color = "quiet" }
+when."item.sure" = { text = "Remove it here? What is in it stays as it is.", color = "quiet" }
 
 [part.connect_again]
 text = "Read again"

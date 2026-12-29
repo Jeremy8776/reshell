@@ -1,5 +1,6 @@
-//! The page with the connections in the control panel: which calendars and files with events, tasks and notes there are,
-//! how each of them does, and how to add one. What a connection is, is in `items/connected.rs`.
+//! The page with the connections in the control panel: which calendars, accounts and files with events, tasks and notes there are,
+//! how each of them does, and how to add one. What a connection is, is in `items/connected.rs`, and signing in is in
+//! `sign_page.rs`.
 //!
 //! Invariant: the address of a calendar comes from the clipboard and is never shown, not even in part. The page and its
 //! messages have the host.
@@ -7,6 +8,7 @@ use super::MAIN;
 use super::dialog::choose_file;
 use super::facts::text;
 use super::shelves::Page;
+use super::sign_page::{self, Sign};
 use crate::app::App;
 use crate::clipboard;
 use crate::items::{Connection, Items};
@@ -23,7 +25,7 @@ pub const ORDERS: [&str; 7] = [
     "connect_keep",
 ];
 const PAGE: &str = "connections";
-const FIELD: &str = "connect_name";
+pub(super) const FIELD: &str = "connect_name";
 
 /// What the page remembers for as long as the control panel is open.
 #[derive(Debug, Default)]
@@ -46,36 +48,39 @@ fn state(all: &Items, c: &Connection) -> (String, bool) {
         1 => "1 entry".into(),
         n => format!("{n} entries"),
     };
-    match &b.why {
-        None => (count, false),
-        Some(why) => (format!("{count}. Left out: {}. The first one, {why}", b.left), true),
-    }
+    let left = b.why.as_ref().map(|why| format!("Left out: {}. The first one, {why}", b.left));
+    let bad: Vec<String> = b.lacks.iter().cloned().chain(left).collect();
+    let all: Vec<String> = std::iter::once(count).chain(bad.iter().cloned()).collect();
+    (all.join(". "), !bad.is_empty())
 }
 
 /// Everything the page shows, except the name that is being typed.
-pub fn values(all: &Items, shown: &Shown) -> Record {
+pub fn values(all: &Items, shown: &Shown, sign: &Sign) -> Record {
     let row = |c: &Connection| {
         let (state, bad) = state(all, c);
         Record::from([
             ("id".into(), text(c.number.to_string())),
             ("name".into(), text(&c.name)),
-            ("from".into(), text(c.shown())),
+            ("from".into(), text(c.shown(&all.services))),
             ("state".into(), text(state)),
             ("bad".into(), Val::Flag(bad)),
+            ("sign".into(), Val::Flag(all.sign_again(c).is_some())),
             ("sure".into(), Val::Flag(shown.sure == Some(c.number))),
         ])
     };
     let rows: Vec<Record> = all.connected.all.iter().map(row).collect();
-    Record::from([
+    let mut out = sign_page::values(all, sign);
+    out.extend(Record::from([
         ("has_connections".into(), Val::Flag(!rows.is_empty())),
         ("connections".into(), Val::List(rows)),
         ("connect_note".into(), text(&shown.note)),
-    ])
+    ]));
+    out
 }
 
 impl App {
     pub(super) fn connect_values(&self) -> Record {
-        let mut out = values(&self.hub.sources.items, &self.connect_page);
+        let mut out = values(&self.hub.sources.items, &self.connect_page, &self.sign);
         let typed = self.panel.as_ref().and_then(|p| p.session.my.get(FIELD).cloned());
         out.insert(FIELD.into(), typed.unwrap_or(text("")));
         out
@@ -88,14 +93,17 @@ impl App {
 
     /// True when it was one of these.
     pub(super) fn obey_connect(&mut self, order: &str, who: &Who) -> bool {
-        if !ORDERS.contains(&order) {
+        if !ORDERS.contains(&order) && !sign_page::ORDERS.contains(&order) {
             return false;
         }
         debug_assert_eq!(who.panel, MAIN);
-        let number = self.entry_id(who).and_then(|id| id.parse::<u32>().ok());
+        let id = self.entry_id(who);
+        let number = id.as_ref().and_then(|id| id.parse::<u32>().ok());
         let told = std::mem::take(&mut self.connect_page);
         let done = match (order, number) {
+            (o, _) if sign_page::ORDERS.contains(&o) => self.obey_sign(o, id),
             ("connections", _) => {
+                self.hub.sources.items.services.look();
                 self.turn_to(Page::Fixed(PAGE));
                 Ok(())
             }
@@ -119,7 +127,9 @@ impl App {
                 self.connect_page.sure = Some(n);
                 Ok(())
             }
-            ("connect_sure", Some(n)) if told.sure == Some(n) => self.hub.sources.items.disconnect(n),
+            ("connect_sure", Some(n)) if told.sure == Some(n) => {
+                self.hub.sources.items.disconnect(n).map(|key| self.give_back(key))
+            }
             _ => Ok(()),
         };
         self.connect_page.note = done.err().unwrap_or_default();
@@ -132,12 +142,20 @@ impl App {
     fn connect(&mut self, how: impl FnOnce(&mut Items, &str) -> Result<(), String>) -> Result<(), String> {
         let typed = self.panel.as_ref().and_then(|p| p.session.my.get(FIELD)).map(Val::show);
         how(&mut self.hub.sources.items, &typed.unwrap_or_default())?;
-        // The field is empty again, and nobody is in it.
+        self.empty_name();
+        Ok(())
+    }
+
+    /// The field is empty again, and nobody is in it.
+    pub(super) fn empty_name(&mut self) {
         if let Some(p) = &mut self.panel {
             p.session.my.insert(FIELD.into(), text(""));
             p.session.focus = None;
         }
-        Ok(())
+    }
+
+    pub(super) fn say_on_page(&mut self, note: String) {
+        self.connect_page.note = note;
     }
 }
 
@@ -160,7 +178,11 @@ pub fn made() -> Record {
         2,
         Err("The server says that there is nothing at this address any more, and it will not be back".into()),
     );
-    values(&all, &Shown { sure: Some(3), note: "That is no address of a calendar: it is not one.".into() })
+    values(
+        &all,
+        &Shown { sure: Some(3), note: "That is no address of a calendar: it is not one.".into() },
+        &Sign::default(),
+    )
 }
 
 #[cfg(test)]

@@ -14,12 +14,14 @@ mod item;
 mod parts;
 mod plain;
 mod repeat;
+mod timed;
 mod zone;
 
 pub use book::{Book, Entry, Span};
 pub use day::Day;
-pub use item::{Item, Kind, LONGEST_TITLE, cut};
+pub use item::{Item, Kind, LONGEST_TEXT, LONGEST_TITLE, cut, mark};
 pub use plain::{FIELDS, Given, item as one_of, read as from_fields};
+pub use timed::{Time, moment, timed};
 
 /// From seconds since 1970 in UTC to the day and the minute on the clock of this computer.
 pub type ToLocal<'a> = &'a dyn Fn(i64) -> (Day, u16);
