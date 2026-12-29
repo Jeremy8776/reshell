@@ -9,7 +9,7 @@ about = "A pill at the top of the screen that grows for a song, a notification o
 # To do without notifications, take out the first line, [data.news], and what says "news" further down.
 [permissions]
 notifications = true
-control = ["media", "volume"]
+control = ["media", "volume", "notifications"]
 
 [data.song]
 from = "media"
@@ -24,6 +24,7 @@ lit = "#ffffff2b"
 ink = "#f6f7fa"
 quiet = "#f6f7fa99"
 accent = "#8fd3ff"
+dark = "#0b1720"                            # text on the accent
 glint = "#ffffff80"                         # the light on the upper edge
 shade = "#ffffff12"                         # and what is left of it below
 
@@ -49,10 +50,13 @@ label = "Island"
 script = "island.luau"                      # beside this file
 content = ["idle"]
 on.change = { of = "volume", do = "run loud" }
+on.hover = "run come"
+on.leave = "run go"
 when."data.song.playing" = { content = ["now"], padding = [6, 14, 6, 7] }
 when.hover = { content = ["today"], padding = [14, 22], radius = 26 }
 when."hover and data.song.title" = { content = ["player"], padding = 14, radius = 30 }
-when."data.news.fresh" = { content = ["news"], padding = 10, radius = 26 }
+when."(data.news.fresh or reading) and data.news.count > 0" = { content = ["news"], padding = [9, 12, 9, 9], radius = 24 }
+when."reading and data.news.count > 0" = { padding = [16, 18, 16, 16], radius = 30 }
 when.loud = { content = ["sound"], padding = [10, 18], radius = 20 }
 
 # Nothing going on: the time
@@ -222,7 +226,8 @@ type = "icon"
 symbol = "E893"
 size = 13
 
-# A notification came: the newest one, for about six seconds
+# A notification came: the newest one, for about six seconds. With the mouse on it, it opens up and stays: all of its text,
+# and what to do with it. The script switches "reading" for that.
 
 [part.news]
 type = "list"
@@ -233,41 +238,129 @@ direction = "column"
 
 [part.one]
 type = "row"
-width = 340
-padding = [4, 8, 4, 4]
+width = 350
 gap = 12
-radius = 16
-move = "arrive"
+move = "grow"
 label = "{item.app}: {item.title}"
-content = ["icon", "says"]
-on.click = "open item"                      # opens the program that sent it
+content = ["tile", "says"]
+on.hover = "run read"
+on.click = ["open item", "clear island.reading"]   # opens the program that sent it
+when."island.reading" = { width = 420, gap = 16 }
+when."not item.app" = { label = "{item.title}" }
 when.new = { opacity = 0, y = -14 }
-when.hover = { background = "raised" }
+
+[part.tile]
+type = "stack"
+width = 38
+height = 38
+radius = 12
+align = "top"
+background = "raised"
+border = ["glint", "shade"]
+move = "grow"
+content = ["icon"]
+when."island.reading" = { width = 48, height = 48, radius = 15 }
 
 [part.icon]
 type = "icon"
 of = "item"
-size = 30
+size = 24
+move = "grow"
+when."island.reading" = { scale = 1.25 }
 
 [part.says]
 type = "column"
-width = "fill"
-gap = 1
+width = 300                                 # a fixed one, so that a long text ends in dots
+gap = 2
 content = ["head", "more"]
+when."island.reading" = { width = 356, gap = 6, content = ["from", "head", "more", "answers"] }
 
-[part.head]
-text = "{item.title}"
+[part.from]                                 # who sent it, only when it is open
+text = "{item.app}"
 width = "fill"
+text_size = 11
 text_weight = 600
 text_align = "left"
 wrap = false
+color = "accent"
+when."not item.app" = { text = "Notification" }
+when.new = { opacity = 0, y = 6 }
+
+[part.head]
+type = "row"
+width = "fill"
+gap = 10
+content = ["subject", "when_it_came"]
+
+[part.subject]
+text = "{item.title}"
+width = "fill"
+text_size = 14
+text_weight = 650
+text_align = "left"
+wrap = true
+when."not island.reading" = { height = 19 } # one line
+when."island.reading" = { text_size = 16 }
+
+[part.when_it_came]
+text = "{item.time:HH:mm}"
+text_size = 11
+align = "top"
+color = "quiet"
 
 [part.more]
 text = "{item.text}"
 width = "fill"
 text_align = "left"
-wrap = false
+wrap = true
 color = "quiet"
+when."not island.reading" = { height = 18 }
+when."island.reading" = { color = "ink" }
+when."not item.text" = { text = "", height = 0 }
+
+[part.answers]
+type = "row"
+width = "fill"
+padding = [8, 0, 0, 0]
+gap = 8
+content = ["open_it", "dismiss_it"]
+when.new = { opacity = 0, y = 10 }
+
+[part.open_it]
+type = "stack"
+width = "fill"
+height = 34
+radius = 17
+background = "accent"
+move = "calm"
+label = "Open"
+content = ["open_word"]
+on.click = ["open item", "clear island.reading"]
+when.hover = { scale = 1.02 }
+when.pressed = { scale = 0.96 }
+
+[part.open_word]
+text = "Open"
+text_weight = 600
+color = "dark"
+
+[part.dismiss_it]
+type = "stack"
+width = "fill"
+height = 34
+radius = 17
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "Dismiss"
+content = ["dismiss_word"]
+on.click = ["dismiss item", "clear island.reading"]   # also takes it out of Windows' own notification centre
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.dismiss_word]
+text = "Dismiss"
+text_weight = 600
 
 # The volume changed: a slider, for a second and a half
 

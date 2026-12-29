@@ -369,6 +369,9 @@ impl View {
         } else {
             self.sheet.land(now)?;
         }
+        if self.sheet.grow_together(now)? {
+            next = sooner(next, now + FOLLOW_PICTURES);
+        }
         if !self.mirrors.none() {
             self.follow_windows(now, false);
             // Those that leave are not among what still has to arrive.

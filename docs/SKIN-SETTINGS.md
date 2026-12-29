@@ -201,7 +201,8 @@ first keeps its place**:
 - **An edge**: bars at one edge stand side by side, in the order they were switched on. That holds for panels at "top",
   "bottom", "left" and "right" that are open from the start. When there is no more room, a bar stands in a second row,
   further in. A person can drag bars to other places, and the others make way. `drag = false` keeps yours from being
-  dragged.
+  dragged. All bars at an edge have one middle, except those with `margin = 0`, which touch the edge. A person can join
+  bars. Then yours may get as thick as another one, in its colours, with straight ends where they meet.
 - **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys. One with keys of its own leaves the shortcut to the next.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 

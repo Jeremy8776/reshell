@@ -39,7 +39,7 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "folder_part", "bar_part", "icons_part", "startup_part", "version_part", "quit_part"]
+content = ["theme_part", "wall_part", "mode_part", "choice_part", "key_part", "tab_part", "folder_part", "grid_part", "bar_part", "icons_part", "startup_part", "version_part", "quit_part"]
 
 [part.choice_part]
 type = "column"
@@ -246,6 +246,84 @@ border = "none"
 move = "calm"
 on.click = "run folders"
 when."my.folders" = { text = "Give them back to Windows", label = "Open folders in Windows Explorer" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Where panels go when they are dragged. How to pin and to join them is said here too, because nothing on a panel shows it.
+
+[part.grid_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "grid_row"]
+
+[part.grid_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["grid_label", "grid_side"]
+
+[part.grid_label]
+text = "Dragging"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.grid_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["grid_text", "grid_more", "grid_buttons"]
+
+[part.grid_buttons]
+type = "row"
+gap = 8
+content = ["grid", "grid_lines"]
+
+[part.grid_text]
+text = "Panels stay exactly where you drop them."
+width = "fill"
+text_align = "left"
+wrap = true
+when."my.on_grid" = { text = "Panels that you drag snap to a grid, and to the ends and the middle of the screen." }
+
+[part.grid_more]
+text = "Drop a bar close to another one, and the two become one. Shift keeps it apart, or pulls it out again. Shift and right click on a panel to pin it."
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.grid]
+text = "Snap to a grid"
+label = "Snap panels to a grid"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run grid"
+when."my.on_grid" = { text = "Place them freely", label = "Place panels freely, without the grid" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.grid_lines]
+text = "Show the grid"
+label = "Show the grid on every screen"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run grid_lines"
+when."my.grid_lines" = { text = "Hide the grid", label = "Hide the grid on every screen" }
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

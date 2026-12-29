@@ -54,6 +54,21 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   not made for that. A bar that is shown on several screens stays on them.
   - A dragged bar gets exactly its place, and the others make way while it moves. Each stands as near as it can to where
     it wants to be (`line.rs`: a least squares fit that keeps the order, in which the dragged bars weigh most).
+  - **All bars of a line have one middle**, that of the one that reaches furthest in, because a thin bar and a thick one
+    with their own margins looked crooked beside each other. A bar with `margin = 0` still touches the edge.
+  - **Dragged panels snap to a grid** (`grid.rs` in `reshell-skin`) of 16 from both ends, 8 in from the edge. The ends and
+    the middle pull harder. The place where a panel was dropped is what is kept, and it snaps when it is drawn, so
+    switching the grid off brings back exactly that place. Close to another bar the hand decides, not the grid. A panel
+    with `throw` does not snap. Nor does an ordinary window (`window = true`), which cannot be pinned either: it is moved and
+    pulled like those of other programs.
+  - **The lines of the grid** can be shown on every screen: above programs, below the panels, and clicks go through. They
+    come from the same numbers, so what snapped touches a line.
+  - **Pinned** means that the mouse cannot drag it and no other bar pushes it. What it is joined to is pinned with it.
+  - **Bars that are dropped close to each other are joined** (`bonds.rs`): no gap, as thick as the thickest and in its
+    colours, unless its text could not be read on those. From 32 apart they reach out for each other, from 22 they are
+    joined when the hand lets go. They are dragged as one. Shift keeps a bar apart or pulls it out. Only bars at an edge
+    join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
+    script and permissions are its own.
   - Popups go with their bar. The room in place of the taskbar changes when the bar is let go, not on the way, so that
     windows do not jump about.
 - **Places made by hand are kept** in `places.toml` beside `settings.toml`, for bars and widgets: by skin file, panel and

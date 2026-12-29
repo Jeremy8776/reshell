@@ -5,6 +5,7 @@ use crate::answers::Answers;
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
+use crate::bonds::{Bar, Met};
 use crate::carry;
 use crate::clicks::Clicks;
 use crate::combo::Combo;
@@ -14,6 +15,7 @@ use crate::desktop::Desktop;
 use crate::events::Event;
 use crate::explorer::Folders;
 use crate::files::{Files, is_file};
+use crate::grid::Grid;
 use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
@@ -94,6 +96,11 @@ pub struct App {
     pub uses: u64,
     /// Where the person has dragged panels to.
     pub kept: Places,
+    pub grid: Grid,
+    /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
+    pub hauled: Vec<Bar>,
+    pub keeps_apart: bool,
+    pub meet: Option<Met>,
     /// What the person has filled in for the skins.
     pub answers: Answers,
     /// Panels on the desktop have to be put in order, one above the other.
@@ -182,6 +189,10 @@ impl App {
             risen: false,
             uses: 0,
             kept: Places::read(&crate::home::folder()),
+            grid: Grid::new(true, false),
+            hauled: vec![],
+            keeps_apart: false,
+            meet: None,
             answers: Answers::read(&crate::home::folder()),
             pile: false,
             desktop: Desktop::default(),
@@ -238,6 +249,7 @@ impl App {
         app.shortcut.of_skins = settings.skin_shortcuts;
         app.alt_tab.wanted = settings.alt_tab;
         app.folders.wanted = settings.replace_explorer;
+        app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::of(settings.theme);
         app.begin_wallpaper(settings.theme_wallpaper);

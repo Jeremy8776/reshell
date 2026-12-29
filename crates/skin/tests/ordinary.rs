@@ -34,6 +34,8 @@ fn it_is_in_the_middle_and_has_the_size_that_it_is_pulled_to() {
     d.session.sizes.insert("w".into(), (700.0, 300.0));
     assert_eq!(at(&d), (10.0, 20.0, 700.0, 300.0));
     assert_eq!(d.node("w@7/a").rect.w, wide + 100.0, "what is in it follows");
+    d.session.on_grid = true;
+    assert_eq!(at(&d), (10.0, 20.0, 700.0, 300.0), "the grid is not for windows");
     d.session.sizes.insert("w".into(), (1e5, 1e5));
     assert_eq!((at(&d).2, at(&d).3), area, "no larger than the screen");
 }

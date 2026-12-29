@@ -25,6 +25,10 @@ pub struct Settings {
     pub alt_tab: bool,
     /// Folders open in the window of a skin, in place of Explorer.
     pub replace_explorer: bool,
+    /// Panels stay exactly where they are dropped, and do not snap to the grid.
+    pub off_grid: bool,
+    /// The lines of the grid are on every screen.
+    pub grid_lines: bool,
     /// The file of the theme that lies over all skins.
     pub theme: Option<PathBuf>,
     /// It may change the wallpaper.
@@ -93,6 +97,8 @@ impl Settings {
             "windows_key" => self.windows_key = yes_or_no()?,
             "alt_tab" => self.alt_tab = yes_or_no()?,
             "replace_explorer" => self.replace_explorer = yes_or_no()?,
+            "snap_to_grid" => self.off_grid = !yes_or_no()?,
+            "show_grid" => self.grid_lines = yes_or_no()?,
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
             "skip_version" => {
@@ -185,6 +191,12 @@ impl Settings {
             text += "# Explorer. What that cannot show, and everything when Reshell does not run, still opens in Explorer.\n";
             text += "replace_explorer = true\n";
         }
+        if self.off_grid {
+            text += "\n# Panels that you drag stay exactly where you drop them. Without this line they snap to a grid.\nsnap_to_grid = false\n";
+        }
+        if self.grid_lines {
+            text += "\n# The lines of the grid are on every screen.\nshow_grid = true\n";
+        }
         if let Some(look) = self.look_for_updates {
             text += "\n# Ask GitHub once a day whether there is a newer Reshell. Without this line Reshell asks you first.\n";
             text += &format!("look_for_updates = {look}\n");
@@ -229,6 +241,8 @@ mod tests {
                 windows_key: hide_taskbar,
                 alt_tab: hide_taskbar,
                 replace_explorer: hide_taskbar,
+                off_grid: hide_taskbar,
+                grid_lines: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 theme_wallpaper: hide_taskbar,
                 look_for_updates: skins_said.then_some(hide_taskbar),
@@ -266,6 +280,8 @@ mod tests {
             ("windows_key = 'yes'", "true or false"),
             ("replace_explorer = 1", "true or false"),
             ("alt_tab = 1", "true or false"),
+            ("snap_to_grid = 8", "true or false"),
+            ("show_grid = 8", "true or false"),
             ("theme_wallpaper = 1", "true or false"),
             ("look_for_updates = 'daily'", "true or false"),
             ("skip_version = 'new'", "0.2.0"),
