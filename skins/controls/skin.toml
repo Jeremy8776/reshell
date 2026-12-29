@@ -6,6 +6,7 @@
 format = 2
 name = "Controls"
 about = "The settings of every day in one panel: sound, screens, network and power, with a way to Windows Settings for the rest."
+kind = "panel"
 
 # Reshell asks you once for all of this, the first time you use some of it.
 # Showing the values needs no permission.
@@ -49,8 +50,7 @@ content = ["button_icon"]
 on.click = "toggle controls"
 on.scroll_up = "volume +2"                  # the mouse wheel on it changes the volume
 on.scroll_down = "volume -2"
-when.hover = { background = "raised" }
-when."controls.open" = { background = "lit" }
+when.hover = { scale = 1.15 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 [part.button_icon]
@@ -298,7 +298,7 @@ padding = [12, 14, 14, 14]
 gap = 12
 radius = 16
 background = "raised"
-content = ["screens_head", "bright", "screen_list"]
+content = ["screens_head", "bright", "bright_for", "screen_list"]
 
 [part.screens_head]
 type = "row"
@@ -350,15 +350,50 @@ type = "icon"
 symbol = "E706"
 size = 15
 
+# Which screens the slider is for. A click on a screen picks it, and another click lets it go again.
+[part.bright_for]
+text = "Brightness of all screens. Click one to set it alone"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = true
+color = "quiet"
+when."brightness.screen" = { text = "Only {brightness.screen}. Click it again for all" }
+when."brightness.screen and not brightness >= 0" = { text = "{brightness.screen} does not let programs set its brightness" }
+
 [part.screen_list]
 type = "list"
 of = "screens"
 each = "screen"
 direction = "column"
 width = "fill"
-gap = 8
+gap = 4
 
 [part.screen]
+type = "row"
+width = "fill"
+padding = [7, 9]
+gap = 10
+radius = 10
+border = "none"
+move = "calm"
+label = "Screen {item.number}, {item.name}. Set only its brightness"
+content = ["screen_number", "screen_about", "screen_bright"]
+on.click = "pick item"
+when.hover = { background = "raised" }
+when."item.picked" = { background = "lit", border = "accent", label = "Screen {item.number}, {item.name}, picked. Set all together again" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "ink" }
+
+# From left to right, as they stand on the desk. Two screens of one kind have the same name.
+[part.screen_number]
+text = "{item.number}"
+width = 16
+text_weight = 600
+color = "quiet"
+when."item.picked" = { color = "accent" }
+
+[part.screen_about]
 type = "column"
 width = "fill"
 gap = 1
@@ -377,6 +412,12 @@ width = "fill"
 text_align = "left"
 text_size = 12
 wrap = false
+color = "quiet"
+
+[part.screen_bright]
+text = "{item.brightness}"
+width = 26
+text_align = "right"
 color = "quiet"
 
 # Power

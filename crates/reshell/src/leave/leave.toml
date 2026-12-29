@@ -1,0 +1,258 @@
+# The window that asks whether a skin may do something. It is part of the program, like the control panel, and no skin or
+# theme can change it. The program answers the "run" actions and fills in the values under my. See mod.rs and values.rs.
+format = 2
+name = "Permission"
+
+[colors]
+paper = "#17181dfa"
+side = "#ffffff0a"
+raised = "#ffffff12"
+lit = "#ffffff24"
+line = "#ffffff18"
+ink = "#f2f2f5"
+quiet = "#a9abb8"
+accent = "#8ab4f8"
+on_accent = "#10141c"
+warm = "#ffcf8a"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+
+[panel.main]
+place = "center"
+layer = "top"
+keys = true
+open = false
+script = "program.luau"
+label = "Reshell asks for your permission"
+width = 560
+padding = 0
+gap = 0
+direction = "column"
+radius = 16
+background = "paper"
+border = "line"
+text_color = "ink"
+content = ["head", "body", "foot"]
+
+[panel.main.when.closed]
+opacity = 0
+scale = 0.97
+move = "calm"
+
+[part.head]
+type = "row"
+width = "fill"
+gap = 12
+padding = [18, 14, 10, 22]
+content = ["words", "close"]
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 3
+content = ["title", "about"]
+
+[part.title]
+text = "{my.title}"
+text_size = 18
+text_weight = 600
+width = "fill"
+text_align = "left"
+
+[part.about]
+text = "Reshell asks this, not the skin. Without a yes, nothing of it happens. You can change every answer in the control panel."
+color = "quiet"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.close]
+type = "stack"
+width = 34
+height = 28
+align = "top"
+color = "quiet"
+radius = 8
+label = "Close, and allow nothing"
+border = "none"
+move = "calm"
+content = ["close_icon"]
+on.click = "close main"
+when.hover = { background = "lit", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.close_icon]
+type = "icon"
+symbol = "E8BB"
+size = 10
+
+[part.body]
+type = "column"
+width = "fill"
+padding = [4, 14, 14, 14]
+gap = 8
+scroll = true
+content = ["home"]
+when."my.has_online" = { content = ["online_head", "online"] }
+when."my.has_online and my.has_home" = { content = ["home", "online_head", "online"] }
+
+[part.home]
+type = "list"
+of = "my.home"
+each = "question"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.online_head]
+type = "column"
+width = "fill"
+gap = 2
+padding = [8, 10, 2, 10]
+content = ["online_title", "online_about"]
+
+[part.online_title]
+text = "Goes online"
+text_weight = 600
+color = "warm"
+width = "fill"
+text_align = "left"
+
+[part.online_about]
+text = "{my.online_about}"
+color = "quiet"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.online]
+type = "list"
+of = "my.online"
+each = "question"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.question]
+type = "column"
+width = "fill"
+gap = 8
+padding = [14, 14]
+radius = 12
+background = "side"
+border = "none"
+content = ["what_title", "what", "where", "answers"]
+when."item.note" = { content = ["what_title", "what", "note", "where", "answers"] }
+when."item.reach" = { content = ["what_title", "what", "reach", "where", "answers"] }
+when."item.note and item.reach" = { content = ["what_title", "what", "note", "reach", "where", "answers"] }
+
+[part.what_title]
+text = "{item.title}"
+text_weight = 600
+width = "fill"
+text_align = "left"
+
+[part.what]
+text = "{item.what}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.note]
+text = "{item.note}"
+color = "quiet"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.reach]
+text = "{item.reach}"
+color = "warm"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.where]
+text = "{item.folder}"
+color = "quiet"
+text_size = 11
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.answers]
+type = "row"
+width = "fill"
+align = "left"
+gap = 6
+content = ["no", "yes"]
+
+[part.no]
+text = "Do not allow"
+label = "{item.no}"
+padding = [7, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run leave_no"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.yes]
+text = "Allow"
+label = "{item.yes}"
+padding = [7, 13]
+radius = 9
+text_weight = 600
+background = "raised"
+color = "accent"
+border = "none"
+move = "calm"
+on.click = "run leave_yes"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.foot]
+type = "row"
+width = "fill"
+gap = 6
+content = []
+when."my.several" = { content = ["foot_line"] }
+
+[part.foot_line]
+type = "row"
+width = "fill"
+gap = 6
+padding = [4, 22, 16, 22]
+content = ["none"]
+when."my.has_all" = { content = ["none", "all"] }
+
+[part.none]
+text = "Allow none of these"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run leave_none"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.all]
+text = "{my.all}"
+padding = [8, 13]
+radius = 9
+text_weight = 600
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run leave_all"
+when.hover = { background = "#a9c8fb" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }

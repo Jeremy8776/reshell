@@ -39,7 +39,7 @@ pub struct Found {
     pub colors: Colors,
 }
 
-fn folder_of(file: &Path) -> String {
+pub fn folder_of(file: &Path) -> String {
     file.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into()).unwrap_or_default()
 }
 

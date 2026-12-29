@@ -20,12 +20,14 @@ impl App {
     /// Bring the panels up to date. Paints and moves nothing when nothing they show has changed.
     pub fn refresh(&mut self) -> Result<()> {
         self.obey_orders()?;
+        self.follow_our_window()?;
         if std::mem::take(&mut self.settle) {
             self.settle_skins()?;
         }
         if self.files.news {
             self.hear(None);
         }
+        self.tell_photos();
         self.end_haul();
         let on_grid = self.grid.snaps;
         self.desks_mut().filter(|d| !d.own).for_each(|d| d.session.on_grid = on_grid);
@@ -44,8 +46,10 @@ impl App {
         if self.follow_readings() {
             self.at_skins(App::refresh_desk)?;
         }
-        let listen = self.skins().any(|d| d.listens);
+        self.refresh_menu()?;
+        let listen = self.skins().chain(self.own_menu.window.as_deref()).any(|d| d.listens);
         self.clicks.listen(listen, &self.control);
+        let (news, risen) = (self.news_for_panel, self.risen);
         self.refresh_panel()?;
         self.refresh_offer()?;
         self.tell_theme()?;
@@ -57,6 +61,10 @@ impl App {
             Ok(())
         })?;
         self.follow_folders()?;
+        self.follow_values();
+        self.follow_twins()?;
+        let risen = risen || self.risen;
+        self.refresh_leave(news, risen)?;
         // With an answer there is more to read.
         if self.skins().any(|d| d.shown && d.changed) {
             self.at_skins(App::refresh_desk)?;
@@ -72,10 +80,12 @@ impl App {
                     break;
                 }
                 self.desk.measured &= round == 0;
+                self.follow_peeks();
                 self.build()?;
                 self.hover_again();
                 self.follow_triggers();
                 self.follow_keys();
+                self.follow_landing();
                 self.follow_text();
                 self.follow_controls();
                 self.follow_previews();
@@ -103,6 +113,8 @@ impl App {
         let now = Instant::now();
         self.desk.session.follow_hiding(self.desk.live.skin(), &places, now);
         let skin = self.desk.live.skin();
+        self.desk.session.tell_chosen(skin);
+        self.desk.session.tell_trees(skin);
         let key = |p: usize, id: isize| format!("{}@{id}", skin.panels[p].name);
         self.desk.views.retain(|v| {
             places.iter().any(|(p, id)| {
@@ -136,6 +148,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
         };
         let fonts = Fonts(&self.gfx);
         let mut done: BTreeMap<isize, Vec<Scene>> = BTreeMap::new();
@@ -173,7 +187,8 @@ impl App {
                     Some(i) => i,
                     None => {
                         let ordinary = self.desk.control_panel() || panel.window;
-                        let mut v = View::new(key, p, panel.layer, ordinary, screen, &c)?;
+                        let files = panel.explorer.is_some();
+                        let mut v = View::new(key, p, panel.layer, ordinary, files, screen, &c)?;
                         if panel.window {
                             v.window = true;
                             crate::sizing::mark(v.input().0);
@@ -185,7 +200,12 @@ impl App {
                     }
                 };
                 let edge = self.desk.session.edge(skin, p);
+                let from_window = !panel.open && self.desk.views.iter().any(|v| v.window && v.shown());
                 let view = &mut self.desk.views[i];
+                if !view.shown() {
+                    view.from_window = from_window;
+                    view.cover(self.covered.contains(&id));
+                }
                 view.panel = p;
                 if self.desk.repaint {
                     view.forget_strip();
@@ -209,6 +229,20 @@ impl App {
         }
         (self.desk.starting, self.desk.repaint) = (false, false);
         Ok(())
+    }
+
+    /// Panels that show themselves while the mouse rests on a window's button.
+    fn follow_peeks(&mut self) {
+        let views = &self.desk.views;
+        let window = |key: &str| {
+            let v = views.iter().find(|v| within(key, &v.key))?;
+            v.scene.as_ref()?.body.find(key)?.app
+        };
+        let there =
+            |id: u64| self.buttons.iter().any(|b| b.id == id) || self.bar.pins.iter().any(|p| p.id == id);
+        if self.desk.session.follow_peeks(self.desk.live.skin(), &window, &there, Instant::now()) {
+            self.effects_now();
+        }
     }
 
     /// What was under the mouse may be somewhere else now, or gone.
@@ -341,6 +375,8 @@ impl App {
             None if stopped.is_some() => {
                 stopped.map(|(panel, p)| Message::stopped(&self.desk.file_name, panel, p))
             }
+            // The first window says the rest.
+            _ if self.desk.twin.is_some() => None,
             None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
                 Some(Message::font_missing(&self.desk.file_name, font))
             }

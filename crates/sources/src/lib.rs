@@ -5,46 +5,70 @@
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
 //!
 //! Invariants:
-//! - Only `web` goes online, and only to hosts that it is given by name. See `fetch` and `wire`.
+//! - Only `web`, `books` and `signing` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], from [`Notices::dismiss`], and from what [`Clips`] does when it is told to.
-//! - No file in a folder is ever opened, and nothing outside the folder that was asked for is read. See `listing` and `search`.
+//! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
 //!   the names of files, for what notifications say and for what was copied.
 mod alarm;
+mod ask_wire;
+mod asks;
+mod binned;
+mod books;
 mod clips;
 mod counters;
 mod drives;
 mod entries;
+mod far;
 mod fetch;
 mod folders;
+mod groups;
 mod json;
+mod lanes;
 mod listing;
 mod media;
+mod new_files;
 mod notices;
 mod order;
 mod pdh;
+mod person;
 mod players;
+mod pressing;
 mod search;
+mod signing;
 mod stamp;
+mod toast_buttons;
+mod toast_press;
+mod toast_store;
 mod wait;
 mod way;
 mod web;
 mod wire;
 
+pub use ask_wire::{MOST_ANSWERS, Question};
+pub use asks::{AskNews, Asks, Reply, ask, door};
+pub use binned::{Binned, RECYCLE_BIN, came_from};
+pub use books::{Books, BooksNews, Place};
 pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};
 pub use counters::{Counter, Counters, Join, Reading};
 pub use drives::{COMPUTER, Disk};
 pub use fetch::Trouble;
 pub use folders::Folders;
+pub use groups::FILTERS;
 pub use json::{Cut, Fact, Facts, Found, Path};
-pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
+pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, local, path_of, plain};
 pub use media::{Button, Media, Player, Playing};
-pub use notices::{Notice, Noticed, Notices, Program};
-pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};
+pub use new_files::{NewKind, Start, new_kinds, new_name, start_of};
+pub use notices::{Notice, Noticed, Notices, Program, clock};
+pub use search::{Hit, Hits, MOST_BELOW, MOST_HITS, Quest, Rank, Searches};
+pub use signing::{Account, SigningIn, client_in, sign_in, withdraw};
 pub use stamp::Stamp;
-pub use way::{way_of, written};
+pub use toast_buttons::{Answers, MOST_BUTTONS, ToastButton, Way, answers};
+pub use toast_press::{activator, press};
+pub use toast_store::{Kept, ToastStore};
+pub use way::{is_bin, is_far, server_in, way_of, written};
 pub use web::{Page, Picture, Web, WebNews, ask_once};
 
 use std::sync::mpsc::{Receiver, Sender, channel};

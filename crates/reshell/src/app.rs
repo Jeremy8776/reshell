@@ -5,6 +5,7 @@ use crate::answers::Answers;
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
+use crate::bar_pins::BarPins;
 use crate::bonds::{Bar, Met};
 use crate::carry;
 use crate::clicks::Clicks;
@@ -19,6 +20,8 @@ use crate::grid::Grid;
 use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
+use crate::layouts::Layouts;
+use crate::leave::{LEAVE, Leave};
 use crate::load::{self, Cpu};
 use crate::menu;
 use crate::open_windows::Known;
@@ -26,12 +29,14 @@ use crate::own::editor::Editor;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
+use crate::remembered::Remembered;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::startup;
 use crate::takeover::{Reserve, Takeover};
 use crate::theme::Themes;
 use crate::theme_wall::ThemeWall;
+use crate::thumbs::Thumbs;
 use crate::tiling::{self, Tiling};
 use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
@@ -61,6 +66,8 @@ pub const SWING: usize = 9;
 pub const LANGUAGE: usize = 10;
 /// Ask once more which window is in front.
 const FRONT: usize = 11;
+/// Write down what skins remember.
+pub const KEEP: usize = 20;
 /// The same as `OWN_WAKE` for the skins: this and the number of the desk.
 pub const FIRST_WAKE: usize = 100;
 
@@ -72,6 +79,8 @@ pub struct App {
     pub desk: Desk,
     /// Those of all other skins that are on.
     pub rest: Vec<Desk>,
+    /// Further windows of a panel that skins have asked for.
+    pub twins: Vec<crate::twins::Order>,
     /// Another desk than that of the chosen skin is at hand.
     pub away: bool,
     /// The highest number that a desk has got.
@@ -80,6 +89,8 @@ pub struct App {
     pub settle: bool,
     /// The one of the control panel, while it is open.
     pub panel: Option<Box<Desk>>,
+    /// Which page of it is open, and which folders.
+    pub browse: crate::own::Browse,
     /// The skin editor in it.
     pub editor: Option<Editor>,
     /// The folders whose skins are in the list of the control panel, in the order in which they came.
@@ -96,6 +107,12 @@ pub struct App {
     pub uses: u64,
     /// Where the person has dragged panels to.
     pub kept: Places,
+    pub remembered: Remembered,
+    /// Which skins, where, and in which colours, under a name.
+    pub layouts: Layouts,
+    pub layout_page: crate::own::LayoutPage,
+    pub connect_page: crate::own::ConnectPage,
+    pub sign: crate::own::Sign,
     pub grid: Grid,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
     pub hauled: Vec<Bar>,
@@ -120,6 +137,8 @@ pub struct App {
     pub clicks: Clicks,
     /// A program was started and has not shown a window yet.
     pub handover: Option<Handover>,
+    /// The panel that waits for a folder that was named or typed.
+    pub goer: Option<crate::going::Asker>,
     pub screens: Vec<Screen>,
     /// The screens with a full-screen program.
     pub covered: Vec<isize>,
@@ -139,8 +158,11 @@ pub struct App {
     pub attention: Attention,
     pub icons: Icons,
     pub programs: Programs,
+    /// Those that are pinned to the bar.
+    pub bar: BarPins,
     pub tray_icons: TrayIcons,
     pub files: Files,
+    pub thumbs: Thumbs,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<Combo>,
@@ -155,10 +177,15 @@ pub struct App {
     pub themes: Themes,
     /// The wallpaper that one of them brings.
     pub wall: ThemeWall,
+    /// What the person is being asked.
+    pub leave: Leave,
+    pub own_menu: menu::Menu,
     /// What is known about newer versions of Reshell.
     pub updates: Updates,
     /// The windows of other programs that a skin arranges.
     pub tiling: Tiling,
+    /// Where the window in the hand would go at the edge of the screen.
+    pub snap: Option<tiling::Places>,
     /// Files that the person has just begun to carry away. The main loop does it, because it takes long.
     pub lifting: Option<carry::out::Load>,
     /// What dropping the files does that are carried over a panel.
@@ -177,10 +204,12 @@ impl App {
         let mut app = App {
             desk: Desk::new(PathBuf::new(), fallback.clone(), 0),
             rest: vec![],
+            twins: vec![],
             away: false,
             numbers: 0,
             settle: false,
             panel: None,
+            browse: Default::default(),
             editor: None,
             places: vec![],
             listed: None,
@@ -189,6 +218,11 @@ impl App {
             risen: false,
             uses: 0,
             kept: Places::read(&crate::home::folder()),
+            remembered: Remembered::read(&crate::home::folder()),
+            layouts: Layouts::read(&crate::home::folder()),
+            layout_page: Default::default(),
+            connect_page: Default::default(),
+            sign: Default::default(),
             grid: Grid::new(true, false),
             hauled: vec![],
             keeps_apart: false,
@@ -206,6 +240,7 @@ impl App {
             reserved: vec![],
             clicks: Clicks::default(),
             handover: None,
+            goer: None,
             screens: screens::list(),
             covered: vec![],
             effects,
@@ -221,8 +256,10 @@ impl App {
             attention: Attention::default(),
             icons: Icons::start().map_err(|_| windows::core::Error::from_thread())?,
             programs: Programs::default(),
+            bar: BarPins::default(),
             tray_icons: TrayIcons::default(),
             files: Files::default(),
+            thumbs: Thumbs::default(),
             shortcut: Shortcut::default(),
             chosen: None,
             windows_key: WindowsKey::default(),
@@ -232,8 +269,11 @@ impl App {
             pictures: HashMap::new(),
             themes: Themes::default(),
             wall: ThemeWall::default(),
+            leave: Leave::default(),
+            own_menu: menu::Menu::default(),
             updates: Updates::default(),
             tiling: Tiling::default(),
+            snap: None,
             lifting: None,
             known_cargo: None,
             quit: false,
@@ -309,14 +349,19 @@ impl App {
                 a.touch(&key, what);
                 Ok(())
             })?,
-            Event::Key { window, key, shift, ctrl } => self.at_window(window, |a| {
-                a.key(window, key, shift, ctrl);
+            Event::Key { window, key, held } => self.at_window(window, |a| {
+                a.key(window, key, held);
+                Ok(())
+            })?,
+            Event::Reorder { window, back } => self.at_window(window, |a| {
+                a.move_by_key(window, back);
                 Ok(())
             })?,
             Event::Typed { window, char } => self.at_window(window, |a| {
-                a.typed(char);
+                a.typed(window, char);
                 Ok(())
             })?,
+            Event::Copied(text) => _ = crate::clipboard::put(self.control.0, &text),
             Event::Blur(window) => self.at_window(window, |a| {
                 a.blur(window);
                 Ok(())
@@ -328,10 +373,13 @@ impl App {
                 a.cargo_left();
                 Ok(())
             })?,
-            Event::ClickAnywhere => self.at_skins(|a| {
-                a.click_anywhere();
-                Ok(())
-            })?,
+            Event::ClickAnywhere => {
+                self.at_skins(|a| {
+                    a.click_anywhere();
+                    Ok(())
+                })?;
+                self.leave_menu(App::click_anywhere)?;
+            }
             Event::Menu(window) => self.menu(window)?,
             Event::Icon => self.open_panel()?,
             Event::Frame(window, what) => self.framed(window, what)?,
@@ -346,21 +394,15 @@ impl App {
             Event::File { file, read } if self.themes.chosen.as_ref() == Some(&file) => {
                 self.theme_read(&read.skin)
             }
-            Event::File { file, read } => {
-                // There may be none any more: the last word about a skin that was switched off.
-                if let Some(s) = self.seat(|d| !d.own && d.file == file) {
-                    self.at(s, |a| {
-                        a.file(read);
-                        Ok(())
-                    })?;
-                }
-            }
+            Event::File { file, read } => self.skin_read(&file, read)?,
+            Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
             Event::Picture { of, image } if is_file(of) => self.file_icon(of, image),
             Event::Picture { of, image } => self.icon(of as isize, image),
+            Event::Thumbnail { of, image } => self.thumbnail(of, image),
             Event::Looked { number, got } => self.looked(number, got),
             Event::Changed(went) => self.changed_files(*went)?,
-            Event::Arrived(a) => self.arrived(*a),
+            Event::Arrived(a) => self.arrived(*a)?,
             Event::Folder(n) => self.folder_news(n)?,
             Event::Programs(found) => self.programs_found(found),
             Event::Tray(seen) => self.tray_seen(seen),
@@ -445,8 +487,10 @@ impl App {
                 self.check_taskbar()?;
             }
             OWN_WAKE => self.aside(App::wake)?,
+            KEEP => self.keep_values(),
             EDITED | SWING => self.editor_tick(id)?,
             UPDATE => self.update_due()?,
+            LEAVE => self.leave_gathered(),
             _ => match self.seat(|d| d.timer() == id) {
                 Some(s) => self.at(s, App::wake)?,
                 None => self.stop(id),

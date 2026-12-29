@@ -5,29 +5,40 @@
 //! - A place is the names of folders from the allowed one down, so there is no name for anything above it.
 //! - A panel shows the last answer until there is one for its new place, and actions go by the place of what is shown.
 //!   So a double click does the same as a click.
+use crate::branches::{Tree, files_of, tree_name};
+use crate::check::parts_of;
+use crate::chosen::chosen_name;
+use crate::effect::{Effect, FileUse};
 use crate::entry::FileMark;
-use crate::feed::{Answer, Fed, FileSort, Origin, SortBy};
+use crate::feed::{Answer, Fed, Origin, source_of};
+use crate::folder_view::{LEAST_SOUGHT, letters};
 use crate::go::{AllSteps, keep, steps_name, way_name};
-use crate::session::{Effect, FileUse, Session, Who};
-use crate::skin::{Skin, Source};
+use crate::looks::Awaited;
+use crate::session::{Session, Who};
+use crate::skin::{Kind, Skin, Source};
+use crate::tabs::{Tabs, tabs_name};
 use crate::value::Val;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 /// Folders inside each other. The crate `sources` has the same limit.
 pub(crate) const DEEPEST: usize = 40;
-/// Letters that a search needs. One alone would find half of all files.
-const LEAST_SOUGHT: usize = 2;
-/// Letters that it looks at.
-const LONGEST_SOUGHT: usize = 100;
+/// Files that open together. Explorer has the same limit.
+const MOST_OPENED: usize = 15;
 
 /// A panel that has gone into a folder.
 #[derive(Clone, Default)]
 pub(crate) struct Room {
     /// Where it wants to be, by the name of the source.
-    at: BTreeMap<String, Vec<String>>,
+    pub(crate) at: BTreeMap<String, Vec<String>>,
     /// Where it was before.
     pub(crate) steps: AllSteps,
+    /// By the name of the source. None: there has never been more than one.
+    pub(crate) tabs: BTreeMap<String, Tabs>,
+    /// What is unfolded, by the name of the source.
+    pub(crate) trees: BTreeMap<String, Tree>,
+    /// A tab is shown again, and its folder is not there yet.
+    pub(crate) awaited: Option<Awaited>,
     /// What it shows: the answers for all, but its own for these sources.
     pub(crate) fed: Fed,
 }
@@ -35,12 +46,29 @@ pub(crate) struct Room {
 impl Session {
     /// The answers that a panel shows.
     pub fn fed_of(&self, panel: &str) -> &Fed {
-        self.rooms.get(panel).map_or(&self.fed, |r| &r.fed)
+        self.room_of(panel).map_or(&self.fed, |r| &r.fed)
+    }
+
+    /// Where a panel is: in a place of its own, or in that of the panel which it was opened from.
+    fn room_of(&self, panel: &str) -> Option<&Room> {
+        self.rooms.get(panel).or_else(|| self.rooms.get(self.openers.get(panel)?))
+    }
+
+    /// This panel opens, from the part with this key. A menu without files in it goes by the folder of its window.
+    pub(crate) fn tell_opener(&mut self, skin: &Skin, panel: usize, from: &str) {
+        let name = &skin.panels[panel].name;
+        let from = self.goes_in(from);
+        let its = |i: usize| matches!(&skin.parts[i].kind, Kind::List { of: Source::Data(n), .. } if skin.feed(source_of(n)).is_some_and(|f| matches!(f.from, Origin::Folder { .. })));
+        if from != *name && !parts_of(skin, panel).into_iter().any(its) {
+            self.openers.insert(name.clone(), from);
+        } else {
+            self.openers.remove(name);
+        }
     }
 
     /// The way from the folder of a source to the one that this panel wants to show.
     pub fn place(&self, panel: &str, feed: &str) -> &[String] {
-        self.rooms.get(panel).and_then(|r| r.at.get(feed)).map_or(&[], |p| p)
+        self.room_of(panel).and_then(|r| r.at.get(feed)).map_or(&[], |p| p)
     }
 
     /// A source has said something about the folder at the end of `answer.place`. Whether a panel shows
@@ -56,6 +84,7 @@ impl Session {
             new = true;
         }
         for (panel, r) in &mut self.rooms {
+            new |= r.trees.get_mut(feed).is_some_and(|t| t.hear(answer));
             let at = r.at.get(feed).map_or(&[][..], |p| p);
             if at == answer.place && differs(&r.fed) {
                 if r.fed.get(feed).is_some_and(|old| old.place != answer.place) {
@@ -65,28 +94,34 @@ impl Session {
                 new = true;
             }
         }
-        left.iter().for_each(|p| self.begin_at_top(p));
+        for panel in left {
+            self.begin_at_top(&panel, feed);
+            let its = |a: &mut Awaited| a.feed == feed && a.at == answer.place;
+            if let Some(a) = self.rooms.get_mut(&panel).and_then(|r| r.awaited.take_if(its)) {
+                self.put_back(a.looks);
+            }
+        }
         new
     }
 
-    /// Another folder is shown from its beginning.
-    fn begin_at_top(&mut self, panel: &str) {
-        self.scrolls.retain(|k, _| !belongs(k, panel));
-        self.picks.retain(|k, _| !belongs(k, panel));
-        self.forget_chosen(panel);
-    }
-
     pub(crate) fn go(&mut self, panel: &str, feed: &str, to: Vec<String>) {
-        let all = &self.fed;
-        let new = || Room { fed: all.clone(), ..Default::default() };
-        let r = self.rooms.entry(panel.into()).or_insert_with(new);
         let top = to.is_empty();
-        r.at.insert(feed.into(), to);
+        let room = self.room(panel);
+        room.at.insert(feed.into(), to);
+        room.awaited.take_if(|a| a.feed == feed);
         // The top may be known, because others show it.
-        let known = all.get(feed).filter(|_| top).cloned();
+        let known = self.fed.get(feed).filter(|_| top).cloned();
         known.iter().for_each(|a| {
             self.hear(feed, a);
         });
+        self.tell_tabs(panel, feed);
+    }
+
+    /// Where this panel is. It begins with what all others show.
+    pub(crate) fn room(&mut self, panel: &str) -> &mut Room {
+        let all = &self.fed;
+        let new = || Room { fed: all.clone(), ..Default::default() };
+        self.rooms.entry(panel.into()).or_insert_with(new)
     }
 
     /// Out of the folder that is shown. Never above the first one.
@@ -98,9 +133,10 @@ impl Session {
         self.step(panel, feed, up.to_vec());
     }
 
-    /// The folder at this place cannot be shown. Panels in it go to the one around it.
+    /// The folder at this place cannot be shown. Panels in it go to the one around it, and trees fold it.
     pub fn leave(&mut self, feed: &str, place: &[String]) {
         let Some((_, up)) = place.split_last() else { return };
+        self.rooms.values_mut().filter_map(|r| r.trees.get_mut(feed)).for_each(|t| t.fold(place));
         let inside = |r: &Room| r.at.get(feed).is_some_and(|p| p == place);
         let all: Vec<String> = self.rooms.iter().filter(|r| inside(r.1)).map(|r| r.0.clone()).collect();
         for panel in &all {
@@ -114,13 +150,17 @@ impl Session {
         let mut all = vec![&mut self.fed];
         all.extend(self.rooms.values_mut().map(|r| &mut r.fed));
         for fed in all {
-            [feed.to_string(), way_name(feed), steps_name(feed)].iter().for_each(|n| _ = fed.remove(n));
+            let beside = [way_name, steps_name, tabs_name, chosen_name, tree_name].map(|n| n(feed));
+            let all = [vec![feed.to_string()], beside.to_vec()].concat();
+            all.iter().for_each(|n| _ = fed.remove(n));
         }
         self.about.retain(|_, a| a.feed != feed);
         self.chosen.clear();
         for r in self.rooms.values_mut() {
             r.at.remove(feed);
             r.steps.remove(feed);
+            r.tabs.remove(feed);
+            r.trees.remove(feed);
         }
     }
 
@@ -132,26 +172,14 @@ impl Session {
         };
         let Source::Data(feed) = of else { return None };
         let a = self.fed_of(panel_of(key)).get(feed)?;
-        Some((feed.clone(), &a.place, a.files.get(i)?))
+        Some((files_of(feed).into(), &a.place, a.files.get(i)?))
     }
 
     /// What a source has to look for now. `None`: it is no search, or too little is typed.
     pub fn sought(&self, from: &Origin) -> Option<String> {
         let Origin::Search { find, .. } = from else { return None };
-        let typed = self.my.get(find).map(Val::show)?;
-        let typed: String = typed.trim().chars().take(LONGEST_SOUGHT).collect();
+        let typed = letters(&self.my.get(find).map(Val::show)?);
         (typed.chars().count() >= LEAST_SOUGHT).then_some(typed)
-    }
-
-    /// The order that a folder is shown in now, and whether it is the other way round.
-    pub fn sorted(&self, from: &Origin) -> (FileSort, bool) {
-        match from {
-            Origin::Folder { sort: SortBy::Is(s), .. } => (*s, false),
-            Origin::Folder { sort: SortBy::Own(n), .. } => {
-                self.my.get(n).map_or_else(Default::default, |t| FileSort::parse(&t.show()))
-            }
-            _ => Default::default(),
-        }
     }
 
     /// The number of the file behind the part with this key, when a search has found it.
@@ -171,8 +199,8 @@ impl Session {
             return self.effects.push(Effect::UseFound(id, how));
         }
         let Some((feed, place, f, others)) = self.files_at(skin, &who.key) else { return };
-        let more = others.into_iter().map(|o| o.file).collect();
-        self.effects.push(Effect::Open { feed, place, file: f.file, more, how });
+        let more = others.into_iter().map(|o| (o.place(&place), o.file)).collect();
+        self.effects.push(Effect::Open { feed, place: f.place(&place), file: f.file, more, how });
     }
 
     /// The file behind the part with this key, and the others that are chosen with it: their source, and where that was.
@@ -188,7 +216,7 @@ impl Session {
         }
         let about = self.about.get(panel_of(key)).filter(|_| self.entry_at(skin, key).is_none());
         let mut all = about.map_or_else(|| self.chosen_with(skin, key), |a| a.others.clone());
-        all.retain(|o| o.file != f.file);
+        all.retain(|o| o.file != f.file || o.below != f.below);
         Some((feed, place.to_vec(), f.clone(), all))
     }
 
@@ -198,11 +226,16 @@ impl Session {
             return self.effects.push(Effect::UseFound(id, FileUse::Open));
         }
         let Some((feed, place, f)) = self.file(skin, &who.key) else { return };
-        if skin.feed(&feed).is_some_and(|f| f.from == Origin::Notices) {
+        if skin.feed(&feed).is_some_and(|f| matches!(f.from, Origin::Notices | Origin::Questions)) {
             let id = f.id;
             return self.effects.push(Effect::OpenSender(id));
         }
-        let (mut place, file, folder) = (place.to_vec(), f.file.clone(), f.folder);
+        let (mut place, file, folder) = (f.place(place), f.file.clone(), f.folder);
+        // All that are chosen, as in Explorer: with more than that it is hardly meant, and only this one opens.
+        let others = self.files_at(skin, &who.key).map_or(0, |f| f.3.len());
+        if (1..MOST_OPENED).contains(&others) {
+            return self.point_at_file(skin, who, FileUse::Open);
+        }
         if !(enter && folder) {
             self.effects.push(Effect::Open { feed, place, file, more: vec![], how: FileUse::Open });
         } else if place.len() < DEEPEST {
@@ -226,7 +259,9 @@ impl Session {
             }
             Some(_) => vec![],
             None => {
-                let f = self.file(skin, &who.key).filter(|f| notices(&f.0) || from(&f.0, Origin::Clips));
+                let f = self
+                    .file(skin, &who.key)
+                    .filter(|f| notices(&f.0) || skin.has_questions(&f.0) || from(&f.0, Origin::Clips));
                 f.map(|f| f.2.id).into_iter().collect()
             }
         };

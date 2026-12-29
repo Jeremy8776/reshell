@@ -3,9 +3,13 @@
 //!
 //! Invariant: what is read lies in the allowed folder. Windows says where an opened folder really is, and the
 //! names are read from that same opened folder. So neither `..` nor a link that somebody puts there leads out.
+use crate::binned::{self, Binned, PUT_BACK_FIRST};
 use crate::drives::{self, Disk};
 use crate::entries::{Raw, entries};
+use crate::far;
+use crate::groups::{Days, Filter, Groups};
 use crate::order;
+use crate::search::Rank;
 use crate::stamp::Stamp;
 use std::fs::{File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
@@ -19,21 +23,23 @@ use windows::Win32::UI::Shell::*;
 use windows::core::GUID;
 
 /// Entries that are kept of one folder.
-pub const MOST: usize = 2000;
+pub const MOST: usize = 20_000;
 /// Folders inside each other.
 pub(crate) const DEEPEST: usize = 40;
 
-const KNOWN: [(&str, GUID); 6] = [
+const KNOWN: [(&str, GUID); 7] = [
     ("Desktop", FOLDERID_Desktop),
     ("Documents", FOLDERID_Documents),
     ("Downloads", FOLDERID_Downloads),
     ("Pictures", FOLDERID_Pictures),
     ("Music", FOLDERID_Music),
     ("Videos", FOLDERID_Videos),
+    // Windows keeps a shortcut there to everything that was opened lately.
+    ("Recent", FOLDERID_Recent),
 ];
 
 /// What to read. Whoever wants the same gets the same answer.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Look {
     /// One of Windows' own folders by its English name, such as "Desktop", or a full path. Nothing outside it is read.
     /// "Computer" has all disks of this computer in it.
@@ -45,18 +51,66 @@ pub struct Look {
     pub turned: bool,
     /// Files with these endings only, in small letters. Empty: all of them. Folders always stay.
     pub only: Vec<String>,
+    /// Also those that Windows hides.
+    pub hidden: bool,
+    /// Only names with these letters. Empty: all of them.
+    pub find: String,
+    /// Those in all folders inside as well. Only while something is to be found.
+    pub deep: bool,
+    /// Only what fits these words of [`crate::FILTERS`]. Empty: everything.
+    pub filter: Vec<String>,
+    /// What belongs together by this stands together. `true`: the last group comes first.
+    pub group: Option<(Sort, bool)>,
+    /// One of many that are shown together, one in the other. It is not held open, because while it is nobody could give the folders
+    /// around it another name. News of it come a little later.
+    pub loose: bool,
+    /// Also what lies on other computers. Without it nothing is ever asked there.
+    pub far: bool,
+}
+
+/// The other computer, when the way leads to it and to none of the folders that it shares.
+fn server<'a>(root: &str, inside: &'a [String]) -> Option<&'a str> {
+    match inside {
+        [one] if root == drives::COMPUTER && far::is_server(one) => Some(one),
+        _ => None,
+    }
 }
 
 impl Look {
+    /// Only the names of the folders that another computer shares.
+    pub(crate) fn is_server(&self) -> bool {
+        server(&self.root, &self.inside).is_some()
+    }
+    pub(crate) fn is_bin(&self) -> bool {
+        drives::is_bin(&self.root, &self.inside)
+    }
+    /// Whether another computer has to be asked for it.
+    pub fn is_far(&self) -> bool {
+        self.root == drives::COMPUTER && self.inside.first().is_some_and(|f| far::is_far(f))
+    }
+    /// What answers late together, and holds up nothing else. Empty: the disks of this computer.
+    pub(crate) fn lane(&self) -> String {
+        match self.inside.first() {
+            Some(first) if self.is_far() => first.to_lowercase(),
+            _ if self.is_bin() => binned::RECYCLE_BIN.into(),
+            _ => String::new(),
+        }
+    }
     /// The list of disks itself, and no folder on one of them.
     pub(crate) fn is_computer(&self) -> bool {
         self.root == drives::COMPUTER && self.inside.is_empty()
     }
+    pub(crate) fn groups(&self, days: Days) -> Option<Groups> {
+        // Sorted by the same thing the other way round, the groups go that way as well.
+        let along = |by| self.turned && self.sort == by;
+        self.group.map(|(by, turned)| Groups { by, turned: turned != along(by), days })
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Sort {
     /// Folders first.
+    #[default]
     Name,
     /// The newest first.
     Changed,
@@ -66,17 +120,18 @@ pub enum Sort {
     Kind,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
     Folder,
+    #[default]
     File,
     /// A shortcut, or a folder or file that really is somewhere else.
     Link,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
-    /// As it is called on the disk.
+    /// As it is called on the disk. In the Recycle Bin, its whole path there.
     pub file: String,
     pub kind: Kind,
     /// In small letters, without the point. Empty for a folder.
@@ -87,17 +142,40 @@ pub struct Item {
     pub changed: String,
     /// What is in it is not on this computer.
     pub online: bool,
+    pub hidden: bool,
     /// A folder that may have an icon of its own.
     pub dressed: bool,
     /// Tells it from another one that gets its name later.
     pub stamp: Stamp,
     pub disk: Option<Disk>,
+    /// What it was before it came into the Recycle Bin. Then `changed` is when that was.
+    pub binned: Option<Binned>,
+    /// What the group is called that it stands in. Empty without groups.
+    pub group: &'static str,
+    /// The way from the folder that is shown to the one that it is in, when it was found further down.
+    pub below: Vec<String>,
 }
 
 impl Item {
+    /// The whole name, also of something in the Recycle Bin.
+    fn whole(&self) -> &str {
+        self.binned.as_ref().map_or(&self.file, |b| &b.name)
+    }
+    /// Without its ending, as Windows shows it to those who want none.
+    pub fn short(&self) -> &str {
+        let end = match self.kind {
+            Kind::Folder => None,
+            _ => self
+                .whole()
+                .len()
+                .checked_sub(self.ending.len() + 1)
+                .filter(|n| *n > 0 && !self.ending.is_empty()),
+        };
+        end.and_then(|n| self.whole().get(..n)).unwrap_or_else(|| self.name())
+    }
     /// As people know it: Windows never shows the ending of a shortcut.
     pub fn name(&self) -> &str {
-        self.disk.as_ref().map_or_else(|| name(&self.file, self.kind, &self.ending), |d| &d.name)
+        self.disk.as_ref().map_or_else(|| name(self.whole(), self.kind, &self.ending), |d| &d.name)
     }
 }
 
@@ -112,6 +190,10 @@ pub struct Listing {
     pub items: Vec<Item>,
     /// How many were left out.
     pub more: usize,
+    /// Somebody still looks for more in the folders inside.
+    pub busy: bool,
+    /// There may be more that nobody has looked for, because it would have taken too long.
+    pub cut: bool,
 }
 
 /// Whether this can be one name in a folder, and nothing that leads elsewhere. Windows itself takes a point or a space
@@ -122,9 +204,12 @@ pub fn plain(name: &str) -> bool {
 }
 
 fn known(name: &str) -> Option<PathBuf> {
-    let id = KNOWN.iter().find(|k| k.0 == name)?.1;
+    known_folder(&KNOWN.iter().find(|k| k.0 == name)?.1)
+}
+
+pub(crate) fn known_folder(id: &GUID) -> Option<PathBuf> {
     unsafe {
-        let p = SHGetKnownFolderPath(&id, KF_FLAG_DEFAULT, None).ok()?;
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let out = p.to_string().ok().map(PathBuf::from);
         CoTaskMemFree(Some(p.0 as _));
         out
@@ -177,13 +262,27 @@ fn first(from: &str, firm: bool) -> Result<(File, PathBuf), String> {
 
 /// The folder that is wanted, opened, and where it is.
 fn reach(from: &str, inside: &[String], firm: bool) -> Result<(File, PathBuf), String> {
-    let disk = drives::begin(from, inside);
-    let (from, inside) = disk.as_ref().map_or((from, inside), |(d, rest)| (d.as_str(), *rest));
-    let (first, home) = first(from, firm)?;
+    if drives::is_bin(from, inside) {
+        return Err(PUT_BACK_FIRST.into());
+    }
+    let ((first, home), inside) = match drives::begin(from, inside) {
+        Some((at, rest)) => {
+            let f = open(Path::new(&at), firm).map_err(|e| refused(&at, &e))?;
+            let home = really(&f).ok_or(GONE)?;
+            ((f, home), rest)
+        }
+        None => (first(from, firm)?, inside),
+    };
     if inside.is_empty() {
         return Ok((first, home));
     }
     below(&home, inside, firm)
+}
+
+/// Why a disk or the folder of another computer cannot be opened.
+fn refused(at: &str, e: &std::io::Error) -> String {
+    let far = far::is_far(at.strip_suffix('\\').unwrap_or(at));
+    if far { far::why(e) } else { GONE }.into()
 }
 
 /// The folder at the end of this way down from `home`, which is where the allowed one really is.
@@ -199,18 +298,36 @@ fn below(home: &Path, inside: &[String], firm: bool) -> Result<(File, PathBuf), 
     Ok((f, at))
 }
 
-/// Where the allowed folder really is, for looking into many folders inside it with [`names`].
-pub(crate) fn home(from: &str) -> Option<PathBuf> {
-    Some(first(from, false).ok()?.1)
+/// Where this folder really is, for looking into many folders inside it with [`names`].
+pub(crate) fn home_of(look: &Look) -> Option<PathBuf> {
+    Some(reach(&look.root, &look.inside, false).ok()?.1)
 }
 
-/// Every entry of the folder at the end of this way down from `home` that is not hidden.
-pub(crate) fn names(home: &Path, inside: &[String], take: &mut dyn FnMut(Raw)) -> Result<(), String> {
+/// Every entry of the folder at the end of this way down from `home`. `hidden`: also what Windows hides.
+pub(crate) fn names(
+    home: &Path,
+    inside: &[String],
+    hidden: bool,
+    take: &mut dyn FnMut(Raw),
+) -> Result<(), String> {
     let f = match inside.is_empty() {
         true => open(home, false).map_err(|_| GONE)?,
         false => below(home, inside, false)?.0,
     };
-    entries(&f, true, take).map_err(|_| GONE.into())
+    let mut seen = |r: Raw| {
+        if hidden || !r.hidden() {
+            take(r);
+        }
+    };
+    entries(&f, true, &mut seen).map_err(|_| GONE.into())
+}
+
+/// When something in the folder came, went or got another name. `None`: nobody knows.
+pub(crate) fn turned(look: &Look) -> Option<std::time::SystemTime> {
+    if look.is_bin() {
+        return binned::turned();
+    }
+    reach(&look.root, &look.inside, false).ok()?.0.metadata().ok()?.modified().ok()
 }
 
 /// What to watch for it: the folder itself, and the one above it.
@@ -224,11 +341,18 @@ pub(crate) fn places(look: &Look) -> (Option<PathBuf>, Option<PathBuf>) {
 
 /// The full path of something in a folder, for opening it. An error when the folder is no longer inside the allowed one.
 pub fn path_of(root: &str, inside: &[String], file: &str) -> Result<PathBuf, String> {
+    if drives::is_bin(root, inside) {
+        return binned::path(file);
+    }
     if root == drives::COMPUTER && inside.is_empty() {
         return drives::path(file).ok_or_else(|| GONE.into());
     }
     if !plain(file) {
         return Err("Windows cannot open a file with this name".into());
+    }
+    // Another computer is no folder that could be opened, but what it shares is.
+    if let Some(server) = server(root, inside) {
+        return Ok(format!(r"{server}\{file}").into());
     }
     Ok(for_shell(reach(root, inside, false)?.1.join(file)))
 }
@@ -254,37 +378,66 @@ pub fn hold(root: &str, inside: &[String]) -> Result<Held, String> {
     Ok(Held { path: for_shell(at), _open: open })
 }
 
-pub(crate) fn read(look: &Look) -> Result<Listing, String> {
-    if look.is_computer() {
-        return Ok(drives::read());
+/// Only those that fit the letters that somebody looks for.
+fn fitting<T>(all: Vec<T>, name: impl Fn(&T) -> &str, look: &Look, rank: Rank) -> Vec<T> {
+    if look.find.is_empty() {
+        return all;
     }
-    let (f, _) = reach(&look.root, &look.inside, false)?;
+    let mut fits = vec![false; all.len()];
+    let names: Vec<&str> = all.iter().map(name).collect();
+    rank(&names, &look.find).into_iter().for_each(|i| fits[i] = true);
+    all.into_iter().zip(fits).filter(|e| e.1).map(|e| e.0).collect()
+}
+
+pub(crate) fn read(look: &Look, rank: Rank) -> Result<Listing, String> {
+    if look.is_computer() {
+        let all = drives::read(look.far);
+        return Ok(Listing { items: fitting(all.items, Item::name, look, rank), ..all });
+    }
+    if look.is_far() && !look.far {
+        return Err("The folder is on another computer".into());
+    }
+    let hides = |r: &Raw| r.hidden() && !look.hidden;
     let wanted = |r: &Raw| r.kind == Kind::Folder || look.only.is_empty() || look.only.contains(&r.ending);
+    let days = Days::now();
+    let filter = Filter::new(&look.filter, &days);
     let mut all = vec![];
-    entries(&f, true, &mut |r| {
-        if wanted(&r) {
+    let mut take = |r: Raw| {
+        if !hides(&r) && wanted(&r) && filter.takes(&r) {
             all.push(r);
         }
-    })
-    .map_err(|e| format!("The folder cannot be read: {e}"))?;
+    };
+    if look.is_bin() {
+        binned::each(&mut take);
+    } else if look.is_server() {
+        far::shares(&look.inside[0], &mut take)?;
+    } else {
+        let (f, _) = reach(&look.root, &look.inside, false)?;
+        entries(&f, true, &mut take).map_err(|e| format!("The folder cannot be read: {e}"))?;
+    }
+    let mut all = fitting(all, Raw::name, look, rank);
     let more = all.len().saturating_sub(MOST);
-    order::first(&mut all, (look.sort, look.turned), MOST);
-    Ok(Listing { items: all.into_iter().map(item).collect(), more })
+    let groups = look.groups(days);
+    order::first(&mut all, (look.sort, look.turned), groups.as_ref(), MOST);
+    let one = |r: Raw| Item { group: groups.map_or("", |g| g.name(&r)), ..item(r) };
+    Ok(Listing { items: all.into_iter().map(one).collect(), more, ..Default::default() })
 }
 
 pub(crate) fn item(r: Raw) -> Item {
     let has = |a: FILE_FLAGS_AND_ATTRIBUTES| r.attributes & a.0 != 0;
     Item {
         size: (!has(FILE_ATTRIBUTE_DIRECTORY)).then_some(r.size),
-        changed: local(r.time).unwrap_or_default(),
+        changed: if r.time == 0 { None } else { local(r.time) }.unwrap_or_default(),
         online: r.online(),
+        hidden: r.hidden(),
         // How Windows marks a folder that somebody has given another look.
-        dressed: r.kind == Kind::Folder && has(FILE_ATTRIBUTE_READONLY),
+        dressed: r.kind == Kind::Folder && (has(FILE_ATTRIBUTE_READONLY) || has(FILE_ATTRIBUTE_SYSTEM)),
         file: r.file,
         kind: r.kind,
         ending: r.ending,
         stamp: r.stamp,
-        disk: None,
+        binned: r.binned.map(|b| *b),
+        ..Default::default()
     }
 }
 
@@ -314,6 +467,18 @@ mod tests {
     }
 
     #[test]
+    fn what_another_computer_shares_has_a_path() {
+        let nas = [r"\\nas".to_string()];
+        assert_eq!(path_of("Computer", &nas, "music"), Ok(r"\\nas\music".into()));
+        for bad in ["", "..", r"a\b", "a "] {
+            assert!(path_of("Computer", &nas, bad).is_err(), "{bad}");
+        }
+        assert!(
+            path_of(r"C:\", &nas, "music").is_err() && path_of("Computer", &[r"\\.".into()], "a").is_err()
+        );
+    }
+
+    #[test]
     fn a_folder_is_one_of_windows_or_a_full_path_here() {
         for good in ["Desktop", "Downloads", r"C:\", r"C:\a", r"C:\a b\c\"] {
             assert!(root(good).is_some(), "{good}");
@@ -340,18 +505,17 @@ mod tests {
             file: file.into(),
             kind,
             ending: ending.into(),
-            size: None,
-            changed: String::new(),
-            online: false,
-            dressed: false,
-            stamp: Stamp::default(),
-            disk: None,
+            ..Default::default()
         };
         assert_eq!(one("Game.lnk", "lnk", Kind::Link).name(), "Game");
         assert_eq!(one("Page.URL", "url", Kind::Link).name(), "Page");
         assert_eq!(one("a.txt", "txt", Kind::File).name(), "a.txt");
         assert_eq!(one("a.txt", "txt", Kind::Link).name(), "a.txt");
         assert_eq!(one("folder.lnk", "", Kind::Folder).name(), "folder.lnk");
+        let short = |file: &str, ending: &str, kind| one(file, ending, kind).short().to_string();
+        assert_eq!(short("a.b.TXT", "txt", Kind::File), "a.b");
+        assert_eq!([short("Game.lnk", "lnk", Kind::Link), short("a", "", Kind::File)], ["Game", "a"]);
+        assert_eq!([short(".git", "git", Kind::File), short("v1.2", "", Kind::Folder)], [".git", "v1.2"]);
     }
 
     #[test]

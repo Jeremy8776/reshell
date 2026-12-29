@@ -76,7 +76,7 @@ impl Running {
     /// Let the handler draw the file. Can take long, and has to be called on a thread that lives on with `go_on`.
     pub fn start(id: &GUID, p: &Path, size: (i32, i32)) -> Result<Running> {
         register();
-        let ex = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
+        let ex = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
         unsafe {
             let handler: IPreviewHandler = CoCreateInstance(id, None, CLSCTX_LOCAL_SERVER)?;
             hand_over(&handler, p)?;

@@ -2,11 +2,14 @@
 //! and what came of asking. Who asks Windows is the crate `sources`; here is only what the format says about it.
 //!
 //! In the code a source is a feed, because `Source` is where the entries of a list come from.
+use crate::chosen::{CHOSEN, chosen_name};
 use crate::entry::FileMark;
-use crate::go::{STEPS, steps_name, way_of};
+pub use crate::folder_view::*;
+use crate::go::{STEPS, steps_name};
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
+pub use reshell_items::Kind as ItemKind;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -16,10 +19,10 @@ pub const MOST_FEEDS: usize = 20;
 pub const MOST_ENTRIES: usize = 500;
 
 /// The same for a folder, where people have more.
-pub const MOST_FILES: usize = 2000;
+pub const MOST_FILES: usize = 20_000;
 
 /// The names that `data` has in scripts by itself, so no source can have one of them.
-pub const SCRIPT_DATA: [&str; 28] = [
+pub const SCRIPT_DATA: [&str; 29] = [
     "cpu",
     "memory",
     "memory_used",
@@ -33,6 +36,7 @@ pub const SCRIPT_DATA: [&str; 28] = [
     "power_plugged",
     "power_mode",
     "brightness",
+    "brightness_screen",
     "network",
     "network_kind",
     "wifi",
@@ -54,23 +58,62 @@ pub const SCRIPT_DATA: [&str; 28] = [
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
-const FOLDER_VALUES: [&str; 6] = ["here", "depth", "count", "more", STEPS[0], STEPS[1]];
-const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
+/// `busy`: it is still looking in the folders inside. `whole`: nothing that fits was left out. `deep`: these are from the folders
+/// inside as well. The panel knows the last ones.
+const FOLDER_VALUES: [&str; 12] = [
+    "here", "depth", "count", "more", "busy", "whole", "deep", STEPS[0], STEPS[1], STEPS[2], CHOSEN[0],
+    CHOSEN[1],
+];
+/// `short`: the name without its ending. `online`: what is in it is not on this computer.
+/// `folder`: the way to it from the folder that is shown, when it is further down. `group`: what it stands together with, and
+/// `group_count` how many those are.
+const FILE_FIELDS: [&str; 11] = [
+    "name",
+    "short",
+    "kind",
+    "ending",
+    "size",
+    "changed",
+    "hidden",
+    "online",
+    "folder",
+    "group",
+    "group_count",
+];
 /// What the folder "Computer" says as well: the whole path of the one that is shown.
 const COMPUTER_VALUES: [&str; 1] = ["path"];
 /// And of its disks: the bytes that are free, and how full it is, from 0 to 1.
 const DISK_FIELDS: [&str; 2] = ["free", "used"];
+/// And of what is in the Recycle Bin: the folder that it was in. Its `changed` is when it was deleted.
+const BIN_FIELD: &str = "from";
 const NOTICE_VALUES: [&str; 2] = ["count", "fresh"];
 const NOTICE_FIELDS: [&str; 4] = ["app", "title", "text", "time"];
+/// Buttons of one question.
+pub const MOST_BUTTONS: usize = 5;
+/// `buttons`: how many it has. The others are the words on them.
+const QUESTION_FIELDS: [&str; 10] =
+    ["app", "title", "text", "time", "buttons", "button_1", "button_2", "button_3", "button_4", "button_5"];
 /// `idle`: too little is typed. `whole`: nothing was left out.
 const SEARCH_VALUES: [&str; 4] = ["count", "busy", "whole", "idle"];
-const SEARCH_FIELDS: [&str; 6] = ["name", "kind", "ending", "size", "changed", "folder"];
+const SEARCH_FIELDS: [&str; 9] =
+    ["name", "short", "kind", "ending", "size", "changed", "hidden", "online", "folder"];
 const CLIP_VALUES: [&str; 1] = ["count"];
 const CLIP_FIELDS: [&str; 2] = ["text", "time"];
+/// `more`: how many are left out. `today`: the day it is, as entries have it. `removed`: there is one that can be put back.
+/// `version`: another number whenever something in the list is different.
+const ITEM_VALUES: [&str; 5] = ["count", "more", "today", "removed", "version"];
+const ITEM_FIELDS: [&str; 12] =
+    ["kind", "title", "text", "place", "day", "last", "time", "until", "done", "late", "source", "own"];
 /// The folders of Windows that go by their name.
-pub const FOLDERS: [&str; 6] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+pub const FOLDERS: [&str; 7] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", RECENT];
+/// Shortcuts to the files and folders that the person has opened lately, in any program.
+pub const RECENT: &str = "Recent";
 /// The folder that has all disks of this computer in it.
 pub const COMPUTER: &str = "Computer";
+/// The one with everything that is in the Recycle Bin.
+pub const RECYCLE_BIN: &str = "Recycle Bin";
+/// Under `[permissions]`, beside [`COMPUTER`]: also the folders of other computers.
+pub const NETWORK: &str = "Network";
 
 /// One `[data.name]`.
 #[derive(Clone, Debug, PartialEq)]
@@ -92,14 +135,16 @@ pub enum Origin {
     Media,
     /// The names in a folder.
     Folder {
-        /// One of [`FOLDERS`], a full path or [`COMPUTER`]. The person allows exactly this.
+        /// One of [`FOLDERS`], a full path, [`COMPUTER`] or [`RECYCLE_BIN`]. The person allows exactly this.
         folder: String,
-        sort: SortBy,
         /// Files with these endings only, in small letters. Empty: all.
         only: Vec<String>,
+        manner: Manner,
     },
     /// The notifications of Windows.
     Notices,
+    /// What waits for an answer: new notifications with buttons, and programs that ask.
+    Questions,
     /// Files with these letters in their name, in these folders and all folders inside them.
     Search {
         /// Each as in `Folder`.
@@ -107,45 +152,28 @@ pub enum Origin {
         /// The text of the skin, in `my.`, that has the letters.
         find: String,
     },
+    /// The kinds of files that Windows and the programs offer to make.
+    NewFiles,
     /// The texts in the clipboard history of Windows.
     Clips,
+    /// Events, tasks and notes: those of Reshell and those of everything that the person has connected.
+    Items(Items),
     /// JSON from one web address.
     Web(Box<Web>),
 }
 
-/// Who says the order of the files in a folder.
+/// Which of them a skin shows.
 #[derive(Clone, Debug, PartialEq)]
-pub enum SortBy {
-    Is(FileSort),
-    /// This text of the skin, in `my.`: one of the names in [`FileSort::ALL`], or with a `-` before it for the other way
-    /// round.
-    Own(String),
-}
-
-/// The order of the files in a folder.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FileSort {
-    #[default]
-    Name,
-    /// The newest first.
-    Changed,
-    /// The largest first.
-    Size,
-    Kind,
-}
-
-impl FileSort {
-    pub const ALL: [(&str, FileSort); 4] = [
-        ("name", FileSort::Name),
-        ("changed", FileSort::Changed),
-        ("size", FileSort::Size),
-        ("kind", FileSort::Kind),
-    ];
-    /// `true`: the other way round. What is no order is the one by name.
-    pub fn parse(text: &str) -> (FileSort, bool) {
-        let (name, turned) = text.strip_prefix('-').map_or((text, false), |n| (n, true));
-        FileSort::ALL.iter().find(|s| s.0 == name).map_or((FileSort::Name, false), |s| (s.1, turned))
-    }
+pub struct Items {
+    /// Never empty: without a word about them, all that the skin may see.
+    pub kinds: Vec<ItemKind>,
+    /// This text of the skin, in `my.`, has the day, such as "2027-01-03". `None`: today.
+    pub day: Option<String>,
+    /// So many days before and after it.
+    pub back: u16,
+    pub ahead: u16,
+    /// Also those on no day.
+    pub undated: bool,
 }
 
 /// How one number is made of many.
@@ -171,7 +199,8 @@ impl Origin {
             Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
             Origin::Notices => NOTICE_VALUES.to_vec(),
             Origin::Search { .. } => SEARCH_VALUES.to_vec(),
-            Origin::Clips => CLIP_VALUES.to_vec(),
+            Origin::Clips | Origin::Questions | Origin::NewFiles => CLIP_VALUES.to_vec(),
+            Origin::Items(_) => ITEM_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
             Origin::Counter { .. } => vec!["value"],
@@ -182,12 +211,18 @@ impl Origin {
         match self {
             Origin::Media => MEDIA_FIELDS.to_vec(),
             Origin::Folder { folder, .. } if folder == COMPUTER => {
-                FILE_FIELDS.into_iter().chain(DISK_FIELDS).collect()
+                FILE_FIELDS.into_iter().chain(DISK_FIELDS).chain([BIN_FIELD]).collect()
+            }
+            Origin::Folder { folder, .. } if folder == RECYCLE_BIN => {
+                FILE_FIELDS.into_iter().chain([BIN_FIELD]).collect()
             }
             Origin::Folder { .. } => FILE_FIELDS.to_vec(),
             Origin::Notices => NOTICE_FIELDS.to_vec(),
+            Origin::Questions => QUESTION_FIELDS.to_vec(),
             Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
             Origin::Clips => CLIP_FIELDS.to_vec(),
+            Origin::NewFiles => vec!["name", "ending"],
+            Origin::Items(_) => ITEM_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
             Origin::Counter { .. } => vec![],
@@ -208,6 +243,9 @@ impl Origin {
             | Origin::Folder { .. }
             | Origin::Search { .. }
             | Origin::Notices
+            | Origin::Questions
+            | Origin::Items(_)
+            | Origin::NewFiles
             | Origin::Clips => true,
             Origin::Web(w) => w.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
@@ -215,7 +253,7 @@ impl Origin {
     }
     /// Whether nothing of it may be read for a skin before the person has said yes.
     pub fn private(&self) -> bool {
-        !matches!(self, Origin::Media | Origin::Counter { .. })
+        !matches!(self, Origin::Media | Origin::NewFiles | Origin::Counter { .. })
     }
 }
 
@@ -235,8 +273,11 @@ pub struct Answer {
     pub place: Vec<String>,
     /// The same with a name for each step, to show it. See `crumbs`.
     pub way: Vec<Record>,
+    /// The letters that everything in `list` fits already. Then its order is the one that was asked for.
+    pub sought: String,
     /// And what each entry of `list` stands for.
     pub files: Vec<FileMark>,
+    pub memo: crate::memo::Memo,
 }
 
 /// The answers for one skin, by the names of its sources. One that is missing is still waited for.
@@ -260,7 +301,16 @@ pub fn said(fed: &Fed, source: &str, field: &str) -> Val {
     if STEPS.contains(&field) && own.is_none_or(|a| !a.values.contains_key(field)) {
         return fed.get(&steps_name(source)).map_or(Val::Flag(false), |a| a.get(field));
     }
+    if CHOSEN.contains(&field) && own.is_none_or(|a| !a.values.contains_key(field)) {
+        let none = if field == CHOSEN[0] { Val::Num(0.0) } else { Val::Nothing };
+        return fed.get(&chosen_name(source)).map_or(none, |a| a.get(field));
+    }
     own.map_or_else(|| Answer::default().get(field), |a| a.get(field))
+}
+
+/// The source that a list is about. It can show something else of it, such as the way to its folder.
+pub(crate) fn source_of(name: &str) -> &str {
+    name.split('/').next().unwrap_or(name)
 }
 
 /// A source that is on the screen.
@@ -286,7 +336,7 @@ impl Skin {
             .iter()
             .flat_map(|p| crate::check::parts_of(self, *p))
             .filter_map(|p| match &self.parts[p].kind {
-                Kind::List { of: Source::Data(n), .. } => Some(way_of(n).unwrap_or(n)),
+                Kind::List { of: Source::Data(n), .. } => Some(source_of(n)),
                 _ => None,
             })
             .collect();

@@ -67,6 +67,8 @@ pub struct Reader<'s> {
     src: &'s str,
     /// What kind of file it is, for messages.
     pub what: &'static str,
+    /// It comes inside Reshell, so the limits for what others make are not for it.
+    pub own: bool,
     pub colors: BTreeMap<String, Color>,
     problems: RefCell<Vec<(usize, String)>>,
     left_out: RefCell<Vec<(usize, String)>>,
@@ -79,6 +81,7 @@ impl<'s> Reader<'s> {
         Reader {
             src,
             what: "a skin",
+            own: false,
             colors: BTreeMap::new(),
             problems: RefCell::default(),
             left_out: RefCell::default(),

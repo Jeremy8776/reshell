@@ -2,7 +2,7 @@
 use crate::screens::Screen;
 use crate::view::attach;
 use crate::window::{self, Window};
-use reshell_skin::{Arrangement, Layer as Pile, Rect};
+use reshell_skin::{Color, Layer as Pile, Rect};
 use smooth_compose::{Gfx, Layer};
 use std::rc::Rc;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -21,12 +21,12 @@ pub struct Places {
 }
 
 impl Places {
-    /// Show these, with one of them lit up. What is there already is kept.
+    /// Show these in this colour and with corners of this radius, with one of them lit up. What is there already is kept.
     pub fn show(
         old: &mut Option<Places>,
         gfx: &Rc<Gfx>,
         screen: &Screen,
-        how: &Arrangement,
+        look: (Color, f32),
         all: Vec<Rect>,
         lit: Option<usize>,
     ) {
@@ -39,7 +39,7 @@ impl Places {
         }
         if let Some(p) = old {
             p.now = now;
-            let _ = p.paint(how);
+            let _ = p.paint(look);
         }
     }
 
@@ -50,14 +50,14 @@ impl Places {
         Ok(Places { window, layer, _target: target, now })
     }
 
-    fn paint(&self, how: &Arrangement) -> Result<()> {
+    fn paint(&self, (color, radius): (Color, f32)) -> Result<()> {
         let (s, all, lit) = &self.now;
         let (w, h) = s.area();
         self.layer.paint(w, h, s.scale, |p| {
             for (i, r) in all.iter().enumerate() {
                 let strong = usize::from(*lit == Some(i));
-                p.fill(*r, how.radius, how.color.alpha(how.color.a * INSIDE[strong]));
-                p.stroke(*r, how.radius, 1.5, how.color.alpha(how.color.a * EDGE[strong]));
+                p.fill(*r, radius, color.alpha(color.a * INSIDE[strong]));
+                p.stroke(*r, radius, 1.5, color.alpha(color.a * EDGE[strong]));
             }
         })?;
         let r = s.work;

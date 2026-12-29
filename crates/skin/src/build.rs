@@ -66,7 +66,9 @@ impl Stage<'_> {
         let mut builder = Builder::new(self.skin, self.session, self.world, panel, area.id);
         let mut root = builder.root();
         let is_open = self.session.is_open(self.skin, panel);
-        let margin = root.open.margin.unwrap_or(if def.window { 0.0 } else { 8.0 });
+        // As large as the screen lets it be, whatever its skin and the person said before.
+        let full = def.window && self.session.full.contains(&def.name);
+        let margin = root.open.margin.filter(|_| !full).unwrap_or(if def.window { 0.0 } else { 8.0 });
         let limit = ((area.size.0 - 2.0 * margin).max(1.0), (area.size.1 - 2.0 * margin).max(1.0));
         let gap = root.open.gap.unwrap_or(10.0);
         let columns = root.open.columns;
@@ -80,7 +82,8 @@ impl Stage<'_> {
             _ => None,
         };
         let said = (number(&root.open.width, limit.0), number(&root.open.height, limit.1));
-        let sized = self.session.sizes.get(&def.name).filter(|_| def.window);
+        let sized = if full { Some(&area.size) } else { self.session.sizes.get(&def.name) };
+        let sized = sized.filter(|_| def.window);
         let want = sized.map_or(said, |s| (Some(s.0.min(limit.0)), Some(s.1.min(limit.1))));
         let room = inner((want.0.unwrap_or(limit.0), want.1.unwrap_or(limit.1)), pad);
         let mut layout = Layout { m: self.m, builder: &mut builder, cut: false };
@@ -99,7 +102,7 @@ impl Stage<'_> {
         frame.share(&mut layout, &mut kids, open_size);
 
         let place = root.open.place.clone().unwrap_or(Place::Spot(0.5, 0.5));
-        let anchor = self.anchor(&place, others);
+        let anchor = self.anchor(&place, others, self.session.windows.get(&def.name).map(|a| &a.from[..]));
         let mouse = self.session.home.get(&def.name).map_or(self.session.mouse, |h| h.1);
         let spot = |place: &Place, size: (f32, f32)| {
             // A bar that was dragged is at the edge it was dragged to, whatever state it is in.
@@ -113,7 +116,7 @@ impl Stage<'_> {
         let free = place == Place::Free;
         // An ordinary window begins in the middle, unless its skin says where.
         let middle = def.window && free && root.open.x.is_none() && root.open.y.is_none();
-        let middle = middle && !self.session.spots.contains_key(&def.name);
+        let middle = middle && !full && !self.session.spots.contains_key(&def.name);
         let (rx, ry) = Nodes(self).xy(&def.base, &root.scope);
         let by = match edge {
             Some(e) => {
@@ -122,6 +125,7 @@ impl Stage<'_> {
                 let to = place::stand(e, at, open_size, area.size, s);
                 (to.0 - at.0, to.1 - at.1)
             }
+            None if full => (0.0, 0.0),
             None if free => match self.session.spots.get(&def.name) {
                 // One that is thrown lands wherever it lands. An ordinary window is as free as those of other programs, and
                 // on the grid its far edges would jump while a near one is pulled.
@@ -168,7 +172,7 @@ impl Stage<'_> {
         join.face.iter().for_each(|f| f.onto(&mut look));
         if !free || middle {
             (look.x, look.y) = (look.x + by.0, look.y + by.1);
-        } else if self.session.spots.contains_key(&def.name) {
+        } else if full || self.session.spots.contains_key(&def.name) {
             (look.x, look.y) = by;
         }
         if !is_open && !root.closed_look.1 {
@@ -189,10 +193,10 @@ impl Stage<'_> {
         }
         let out = nodes.kids(&kids, &root.glides, at, None);
         let default = if is_open { PANEL } else { LEAVE };
-        let body = Node {
+        let mut body = Node {
             key: root.key.clone(),
             part: None,
-            app: None,
+            app: self.session.windows.get(&def.name).map(|a| a.id),
             rect: rect(body_at.0, body_at.1, body_size.0, body_size.1),
             border_width: join.face.map_or(root.now.border_width.unwrap_or(1.0), |f| f.border_width),
             zoom: 1.0,
@@ -204,11 +208,16 @@ impl Stage<'_> {
             resting: false,
             through: false,
             touch: rect(body_at.0, body_at.1, body_size.0, body_size.1),
+            chosen: None,
             says: Some((Role::Text, self.label(&root).unwrap_or_else(|| def.name.clone()))),
             scroll: None,
+            rows: None,
+            steady: false,
+            thumbnail: false,
             kids: out,
             look,
         };
+        self.session.hold_up(&mut body);
         Scene {
             key: root.key,
             panel,
@@ -234,7 +243,8 @@ impl Stage<'_> {
         root.now.label.as_ref().map(|l| l.show(&root.scope)).filter(|l| !l.is_empty())
     }
 
-    fn anchor(&self, place: &Place, others: &[Scene]) -> Option<Anchor> {
+    /// `from` is the button that the panel was opened from. Of a part that is there many times it stands beside that one.
+    fn anchor(&self, place: &Place, others: &[Scene], from: Option<&str>) -> Option<Anchor> {
         let Place::Beside { panel, part } = place else { return None };
         let s = others.iter().find(|s| s.panel == *panel)?;
         let moved = |r: smooth_shapes::Rect| match self.skin.panels[*panel].base.place {
@@ -243,15 +253,20 @@ impl Stage<'_> {
         };
         let mut at = s.body.rect;
         if let Some(name) = part {
-            let mut found = None;
+            let (mut found, mut exact) = (None, false);
             s.body.walk(&mut |n| {
-                if found.is_none() && n.part.is_some_and(|p| self.skin.parts[p].name == *name) {
-                    found = Some(n.touch);
+                let this = from.is_some_and(|f| within(f, &n.key));
+                if (found.is_none() || this && !exact)
+                    && n.part.is_some_and(|p| self.skin.parts[p].name == *name)
+                {
+                    (found, exact) = (Some(n.touch), this);
                 }
             });
             at = found.unwrap_or(at);
         }
-        Some(Anchor { panel: moved(s.body.rect), at: moved(at), edge: self.session.edge(self.skin, *panel) })
+        // A window is large, and its menus belong to their buttons, so there they may lie over it.
+        let whole = if self.skin.panels[*panel].window { at } else { s.body.rect };
+        Some(Anchor { panel: moved(whole), at: moved(at), edge: self.session.edge(self.skin, *panel) })
     }
 }
 

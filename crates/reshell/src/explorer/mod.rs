@@ -7,6 +7,8 @@
 //!   opens folders as ever.
 //! - A window of Explorer closes only when ours is there with the same folder. In every other case it shows itself.
 mod ask;
+mod choice;
+pub mod entry;
 mod held;
 mod watch;
 mod window;
@@ -16,17 +18,20 @@ use crate::apps;
 use crate::desk::{Desk, Seat};
 use crate::menu;
 use held::Stage;
-use reshell_skin::{Skin, Switch};
+use reshell_skin::Skin;
 use watch::Watch;
 use windows::core::Result as Done;
 
+pub use choice::{STAYS, UNCHANGED};
+pub use watch::spare_next;
 pub use window::repair;
 
 /// What the watching threads have to say.
 #[derive(Debug)]
 pub enum News {
-    /// This window of Explorer has a folder in it that ours can show. The way there begins at the disk.
-    Found { window: isize, way: Vec<String> },
+    /// This window of Explorer has a folder in it that ours can show. The way there begins at the disk. `chosen`: the files
+    /// that a program wants the person to see in it.
+    Found { window: isize, way: Vec<String>, chosen: Vec<String> },
     /// One that was told to close is gone.
     Closed,
     /// The guard has ended. `soon`: it did not last, and another one would not either.
@@ -45,6 +50,10 @@ pub struct Folders {
     failed: bool,
     /// The window of Explorer that ours is just taking the place of.
     next: Option<isize>,
+    /// The person has clicked the entry of our window among the programs.
+    clicked: bool,
+    /// It has to come to the front as soon as it is there.
+    to_front: bool,
 }
 
 impl Folders {
@@ -75,6 +84,16 @@ impl App {
     pub fn answers_folders(&self) -> Option<Seat> {
         self.seat(|d| d.shown && !d.own && allowed_panel(d).is_some())
     }
+    /// The window of it that the person used last.
+    fn folder_window(&self) -> Option<Seat> {
+        let seat = self.answers_folders()?;
+        let name = allowed_panel(self.desk_at(seat)?)?;
+        Some(self.last_used(seat, &name))
+    }
+    /// That one, or the one that has no leave yet.
+    fn our_window(&self) -> Option<Seat> {
+        self.folder_window().or_else(|| self.could_answer_folders())
+    }
     /// The one that would, if it was allowed to see them.
     pub fn could_answer_folders(&self) -> Option<Seat> {
         self.seat(|d| d.shown && !d.own && panel(d.live.skin()).is_some())
@@ -83,6 +102,10 @@ impl App {
     /// After the panels are up to date. Costs nothing when nothing has changed.
     pub fn follow_folders(&mut self) -> Done<()> {
         self.watch_folders();
+        self.say_who_takes_folders();
+        if std::mem::take(&mut self.folders.to_front) {
+            self.folders_to_front()?;
+        }
         self.folders.next.take().map_or(Ok(()), |w| self.replace(w))
     }
 
@@ -125,7 +148,7 @@ impl App {
 
     pub fn folder_news(&mut self, n: News) -> Done<()> {
         match n {
-            News::Found { window, way } => self.open_folder(window, way)?,
+            News::Found { window, way, chosen } => self.open_folder(window, way, chosen)?,
             // Until now Windows may have kept the keyboard with that one.
             News::Closed => self.folders_to_front()?,
             News::GuardGone { soon } if self.folders.watch.is_some() => {
@@ -141,21 +164,22 @@ impl App {
         Ok(())
     }
 
-    /// Show this folder in our window. One that is open already goes there, and its way back leads to where it was.
-    fn open_folder(&mut self, window: isize, way: Vec<String>) -> Done<()> {
+    /// Show this folder in our window. One that is open already gets a tab for it.
+    fn open_folder(&mut self, window: isize, way: Vec<String>, chosen: Vec<String>) -> Done<()> {
         if !self.folders.holds(window) {
             // It took too long, and Explorer shows it.
             return Ok(());
         }
-        let Some(seat) = self.answers_folders() else { return Ok(()) };
+        let Some(seat) = self.folder_window() else { return Ok(()) };
+        // Nobody is asked for a leave because a window has opened. Explorer shows it, as ever.
+        if self.desk_at(seat).is_none_or(|d| d.may_go(&way).is_err()) {
+            if let Some(w) = &self.folders.watch {
+                w.held.give_back(window);
+            }
+            return Ok(());
+        }
         self.at(seat, |a| {
-            let skin = a.desk.live.skin();
-            let Some((p, feed)) = panel(skin) else { return Ok(()) };
-            let (name, feed) = (skin.panels[p].name.clone(), feed.to_string());
-            let was_open = a.desk.session.is_open(skin, p);
-            a.key_panel(p, Switch::On);
-            a.desk.session.arrive(&name, &feed, way, !was_open);
-            a.desk.changed = true;
+            a.show_folder(way, chosen);
             Ok(())
         })?;
         self.folders.next = Some(window);
@@ -176,7 +200,7 @@ impl App {
     }
 
     fn folders_to_front(&mut self) -> Done<()> {
-        let Some(seat) = self.answers_folders() else { return Ok(()) };
+        let Some(seat) = self.our_window() else { return Ok(()) };
         self.at(seat, |a| {
             let Some((p, _)) = panel(a.desk.live.skin()) else { return Ok(()) };
             if let Some(v) = a.desk.views.iter().find(|v| v.panel == p) {

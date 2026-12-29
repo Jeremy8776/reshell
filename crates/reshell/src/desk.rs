@@ -15,15 +15,20 @@ use crate::hand::Hold;
 use crate::notice::{Message, Notice};
 use crate::permit::Permits;
 use crate::scripts::Scripts;
+use crate::twins::Twin;
 use crate::typing::Typing;
 use crate::view::View;
 use crate::watch::Watch;
-use reshell_skin::{LiveSkin, Needs, Session, Skin};
+use reshell_skin::{LiveSkin, Needs, Record, Session, Skin};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use windows::core::Result;
 
+/// Where a panel is, and how large, in pixels of the skin.
+type SpotAndSize = ((f32, f32), (f32, f32));
+
 pub struct Desk {
-    /// The desk of the control panel, or of the window about new versions. The program answers in place of a script.
+    /// The desk of the control panel, or of another window of Reshell itself. The program answers in place of a script.
     pub own: bool,
     /// Tells desks apart. A skin gets the next number when it is switched on, so this is also their order. The control panel
     /// has none.
@@ -46,16 +51,23 @@ pub struct Desk {
     pub untold: bool,
     /// Its window for folders waits for one, because it takes the place of Explorer. Only when Reshell starts, and has the permission.
     pub quiet: bool,
+    /// It is only there for one more window of its skin.
+    pub twin: Option<Twin>,
+    /// What the skin wants to have remembered, as it was last looked at.
+    pub remembers: Record,
     pub views: Vec<View>,
     /// What is going on in the skin.
     pub session: Session,
     pub hold: Hold,
+    /// The places and sizes that windows had before they took up a part of the screen.
+    pub snapped: BTreeMap<String, SpotAndSize>,
     pub typing: Typing,
     pub clock: Clock,
     pub scripts: Scripts,
     pub permits: Permits,
     /// Of files, that the person can take back.
     pub changes: Changes,
+    pub landing: crate::landing::Landing,
     /// What the person has said about all that the skin asks for, as far as it is known here. `permits` has the last word.
     pub leave: Option<bool>,
     /// The same for showing what they have copied.
@@ -100,6 +112,7 @@ impl Desk {
             number,
             permits: Permits::new(&place),
             changes: Changes::default(),
+            landing: Default::default(),
             leave: None,
             clips: None,
             search: None,
@@ -117,9 +130,12 @@ impl Desk {
             notice: None,
             untold: false,
             quiet: false,
+            twin: None,
+            remembers: Record::new(),
             views: vec![],
             session: Session::default(),
             hold: Hold::default(),
+            snapped: BTreeMap::new(),
             typing: Typing::default(),
             clock: Clock::default(),
             changed: false,
@@ -188,16 +204,21 @@ pub enum Seat {
     Panel,
     /// The window about new versions of Reshell.
     Prompt,
+    /// The window that asks for the leave of the person.
+    Leave,
+    /// The menu of the program.
+    Menu,
 }
 
 impl App {
     /// All of them, wherever they are at the moment.
     pub fn desks(&self) -> impl Iterator<Item = &Desk> {
-        let ours = [&self.panel, &self.updates.prompt];
+        let ours = [&self.panel, &self.updates.prompt, &self.leave.window, &self.own_menu.window];
         std::iter::once(&self.desk).chain(&self.rest).chain(ours.into_iter().filter_map(|d| d.as_deref()))
     }
     pub fn desks_mut(&mut self) -> impl Iterator<Item = &mut Desk> {
-        let ours = [&mut self.panel, &mut self.updates.prompt];
+        let ours =
+            [&mut self.panel, &mut self.updates.prompt, &mut self.leave.window, &mut self.own_menu.window];
         std::iter::once(&mut self.desk)
             .chain(&mut self.rest)
             .chain(ours.into_iter().filter_map(|d| d.as_deref_mut()))
@@ -220,10 +241,12 @@ impl App {
             Seat::Rest(i) => self.rest.get(i),
             Seat::Panel => self.panel.as_deref(),
             Seat::Prompt => self.updates.prompt.as_deref(),
+            Seat::Leave => self.leave.window.as_deref(),
+            Seat::Menu => self.own_menu.window.as_deref(),
         }
     }
     pub fn seat(&self, is: impl Fn(&Desk) -> bool) -> Option<Seat> {
-        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt]);
+        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt, Seat::Leave, Seat::Menu]);
         all.into_iter().find(|s| self.desk_at(*s).is_some_and(&is))
     }
 
@@ -233,6 +256,8 @@ impl App {
             Seat::Rest(i) => self.rest.get_mut(i),
             Seat::Panel => self.panel.as_deref_mut(),
             Seat::Prompt => self.updates.prompt.as_deref_mut(),
+            Seat::Leave => self.leave.window.as_deref_mut(),
+            Seat::Menu => self.own_menu.window.as_deref_mut(),
         };
         if let Some(d) = other {
             std::mem::swap(&mut self.desk, d);

@@ -1,14 +1,27 @@
 //! The order of the entries of a folder. As in Explorer, a number in a name counts as a number: "Page 9" comes before
 //! "Page 10". It is worked out here and not by Windows, because sorting needs an order that never contradicts itself.
 use crate::entries::Raw;
+use crate::groups::Groups;
 use crate::listing::{Kind, Sort};
 use std::cmp::Ordering;
 use std::iter::Peekable;
 use std::str::Chars;
 
 /// Only the first `most`, in order. The others need not be sorted, which matters for 100,000 of them.
-pub fn first(all: &mut Vec<Raw>, sort: (Sort, bool), most: usize) {
-    let by = |a: &Raw, b: &Raw| compare(a, b, sort);
+pub(crate) fn first(all: &mut Vec<Raw>, sort: (Sort, bool), groups: Option<&Groups>, most: usize) {
+    first_of(all, |r| r, sort, groups, most);
+}
+
+/// The same for anything that has such an entry in it.
+pub(crate) fn first_of<T>(
+    all: &mut Vec<T>,
+    raw: impl Fn(&T) -> &Raw,
+    sort: (Sort, bool),
+    groups: Option<&Groups>,
+    most: usize,
+) {
+    let grouped = |a: &Raw, b: &Raw| groups.map_or(Ordering::Equal, |g| g.compare(a, b));
+    let by = |a: &T, b: &T| grouped(raw(a), raw(b)).then_with(|| compare(raw(a), raw(b), sort));
     if all.len() > most {
         all.select_nth_unstable_by(most, by);
         all.truncate(most);
@@ -83,7 +96,7 @@ mod tests {
             raw("a.zip", Kind::File, 9, 20),
             raw("old", Kind::Folder, 0, 1),
         ];
-        first(&mut all, sort, most);
+        first(&mut all, sort, None, most);
         all.into_iter().map(|r| r.file).collect()
     }
 
@@ -95,6 +108,21 @@ mod tests {
         assert_eq!(sorted(Sort::Kind, 9), ["old", "Zoo", "b9.txt", "b10.txt", "a.zip"]);
         assert_eq!(sorted(Sort::Name, 3), ["old", "Zoo", "a.zip"], "the first ones, not any three");
         assert!(sorted(Sort::Name, 0).is_empty());
+    }
+
+    #[test]
+    fn groups_stand_together() {
+        let grouped = |by, turned, sort| {
+            let mut all = vec![raw("b.txt", Kind::File, 5, 40), raw("Zoo", Kind::Folder, 0, 30)];
+            all.extend([raw("a.zip", Kind::File, 9, 20), raw("a.txt", Kind::File, 1, 10)]);
+            let g = Groups { by, turned, days: crate::groups::Days::now() };
+            first(&mut all, sort, Some(&g), 9);
+            all.into_iter().map(|r| r.file).collect::<Vec<_>>()
+        };
+        let name = (Sort::Name, false);
+        assert_eq!(grouped(Sort::Kind, false, name), ["Zoo", "a.txt", "b.txt", "a.zip"]);
+        assert_eq!(grouped(Sort::Kind, false, (Sort::Size, false)), ["Zoo", "b.txt", "a.txt", "a.zip"]);
+        assert_eq!(grouped(Sort::Kind, true, name), ["a.zip", "a.txt", "b.txt", "Zoo"]);
     }
 
     #[test]

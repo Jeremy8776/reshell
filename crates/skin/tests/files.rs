@@ -52,7 +52,7 @@ fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {
             ("size".into(), if folder { Val::Nothing } else { Val::Num(2048.0) }),
         ]);
         let icon = (!folder).then_some((99, 4));
-        (r, FileMark { id: id(n), file: name.into(), folder, stamp: [id(n), 0], icon })
+        (r, FileMark { id: id(n), file: name.into(), folder, stamp: [id(n), 0], icon, ..Default::default() })
     };
     let (list, files) = all.iter().map(one).unzip();
     let here = place.last().copied().unwrap_or("Desktop");
@@ -102,7 +102,11 @@ fn a_folder_is_read_as_it_is_written() {
     let only = vec!["png".to_string(), "txt".to_string()];
     assert_eq!(
         s.feeds[0].from,
-        Origin::Folder { folder: "Desktop".into(), sort: SortBy::Is(FileSort::Changed), only }
+        Origin::Folder {
+            folder: "Desktop".into(),
+            only,
+            manner: Manner { sort: SortBy::Is(FileSort::Changed), ..Default::default() }
+        }
     );
     let line = &s.asks.lines()[0];
     assert!(
@@ -342,7 +346,7 @@ fn several_can_be_chosen_with_ctrl_and_shift() {
         d.trigger(&key("a", n), Trigger::RightClick, Instant::now());
     };
     let open = |file: &str, more: &[&str], how| {
-        let more = more.iter().map(|m| m.to_string()).collect();
+        let more = more.iter().map(|m| (vec![], m.to_string())).collect();
         Effect::Open { feed: "desk".into(), place: vec![], file: file.into(), more, how }
     };
     right(&mut d, "b.txt");

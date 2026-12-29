@@ -12,7 +12,7 @@ mod glide;
 mod mover;
 mod shown;
 
-pub use shown::{EDGE, INSIDE};
+pub use shown::{EDGE, INSIDE, Places};
 
 use crate::app::App;
 use crate::apps::{self, Found};
@@ -98,7 +98,7 @@ impl App {
     /// The skin that arranges this screen: the first one that was switched on, has something for it and may do so.
     fn arranger(&self, number: usize, s: &Screen) -> Option<(usize, &Arrangement)> {
         self.seats().into_iter().filter_map(|s| self.desk_at(s)).find_map(|d| {
-            if !d.shown || d.leave != Some(true) {
+            if !d.shown || d.leave != Some(true) || d.twin.is_some() {
                 return None;
             }
             let its = d.live.skin().windows.iter().find(|a| a.screens.holds(number, s.primary));

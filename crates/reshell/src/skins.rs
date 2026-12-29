@@ -10,6 +10,7 @@ use crate::explorer;
 use crate::hand::Hold;
 use crate::load;
 use crate::menu;
+use crate::permit::Wish;
 use crate::watch;
 use reshell_skin::{Change, Files};
 use std::path::{Path, PathBuf};
@@ -97,6 +98,8 @@ impl App {
         let d = &mut self.desk;
         d.session.adopt(d.live.skin());
         d.session.start_over();
+        self.recall_values();
+        let d = &mut self.desk;
         d.say_undoable();
         (d.hold, d.clock) = (Hold::default(), Clock::default());
         // The same text in another font is new content, which the scenes cannot tell.
@@ -104,7 +107,11 @@ impl App {
         self.data.time = load::time();
         self.desk.feeding.clear();
         // It may ask for something else now.
-        let answer = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
+        let skin = self.desk.live.skin();
+        let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
+        let (answer, clips) = (said(Wish::Skin(skin.asks.clone())), said(Wish::Clips));
+        let search = said(Wish::Search(skin.search.clone()));
+        self.leave.stale = true;
         self.desk.answered(answer);
         // Without a yes it opens as ever, and asks.
         if std::mem::take(&mut self.desk.quiet)
@@ -112,12 +119,12 @@ impl App {
         {
             self.desk.session.stay_closed(&name);
         }
-        let clips = self.desk.permits.clip_answer().unwrap_or_default();
         self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
-        let search = self.desk.permits.search_answer(&self.desk.live.skin().search).unwrap_or_default();
         self.desk.answered_search(search.filter(|_| !self.desk.live.skin().search.is_empty()));
         self.hear(None);
-        self.recall_places();
+        if self.desk.twin.is_none() {
+            self.recall_places();
+        }
         self.start_scripts();
     }
 
@@ -156,7 +163,8 @@ impl App {
 
     /// The files of all skins that are on, in the order in which they were switched on.
     pub fn switched_on(&self) -> Vec<PathBuf> {
-        let all = self.seats().into_iter().filter_map(|s| self.desk_at(s)).filter(|d| d.on);
+        let all =
+            self.seats().into_iter().filter_map(|s| self.desk_at(s)).filter(|d| d.on && d.twin.is_none());
         all.map(|d| d.file.clone()).collect()
     }
 
@@ -169,6 +177,9 @@ impl App {
         if on && self.switched_on().len() >= MOST {
             return Err(too_many());
         }
+        self.end_twins(file);
+        // Without them it can be in another seat.
+        let seat = self.seat(|d| !d.own && d.file == file);
         println!("{} {}", if on { "Showing" } else { "Taking away" }, file.display());
         match seat {
             // The chosen one stays chosen.
@@ -221,6 +232,7 @@ impl App {
     /// Put this copy in the place of the chosen skin, which it looks like.
     pub fn put_in_place(&mut self, copy: PathBuf) -> Result<(), String> {
         self.end_editor();
+        self.end_twins(&self.desk.file.clone());
         self.kept.copy(&self.desk.file, &copy);
         // Its folder is there already. Without the answers it is still a good copy.
         if let Err(e) = self.answers.copy(&self.desk.file, &copy) {

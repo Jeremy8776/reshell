@@ -3,7 +3,8 @@
 use crate::app::App;
 use crate::apps;
 use crate::permit;
-use reshell_skin::{Action, Effect, Entry, Record, Scope, Trigger, Val, Who, World, answers, within};
+use crate::programs::is_program;
+use reshell_skin::{Action, Effect, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
@@ -73,42 +74,66 @@ impl App {
                 return;
             }
             for e in all {
-                match e {
-                    Effect::SwitchWindow(id) => apps::toggle(id as isize),
-                    Effect::ShowWindow(id) => apps::show(id as isize),
-                    Effect::Minimise(panel) => self.send_down(panel),
-                    Effect::Front(panel) => self.bring_up(panel),
-                    Effect::Launch(id) => self.launch(id),
-                    Effect::Press(id, button) => self.press_icon(id, button),
-                    Effect::Pin(id) => self.pin_program(id),
-                    Effect::Open { feed, place, file, more, how } => {
-                        self.use_file(&feed, place, file, more, how)
-                    }
-                    Effect::UseFound(id, how) => self.use_found(id, how),
-                    Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
-                    Effect::UndoChange => self.undo_change(),
-                    Effect::Go { panel, feed, to } => self.go_to(panel, feed, to),
-                    Effect::OpenSender(id) => self.open_sender(id),
-                    Effect::Dismiss(ids) => {
-                        self.dismiss(&ids);
-                        self.remove_clips(&ids);
-                    }
-                    Effect::PutBack(id) => self.put_back_clip(id),
-                    Effect::ClearClips => self.clear_clips(),
-                    Effect::WindowsStart => self.windows_start(),
-                    Effect::ShowDesktop => crate::desktop::toggle(),
-                    Effect::NextLanguage => self.next_language(),
-                    Effect::Visit(address) => self.visit(&address),
-                    Effect::Start(program) => self.start(&program),
-                    Effect::Control(order) => self.control(order),
-                    // The control panel has no script. The program itself answers.
-                    Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
-                    Effect::Run(_, who) if left == 0 => self.goes_round(&who),
-                    Effect::Run(function, who) => {
-                        left -= 1;
-                        self.call(&function, who);
-                    }
-                }
+                // Whoever has to ask the person first knows what to do after a yes.
+                self.leave.then.doing = Some(e.clone());
+                self.effect(e, &mut left);
+                self.leave.then.doing = None;
+            }
+        }
+    }
+
+    /// `left`: so many scripts may still be called.
+    pub fn effect(&mut self, e: Effect, left: &mut usize) {
+        match e {
+            // One that is pinned to the bar and has no window.
+            Effect::SwitchWindow(id) | Effect::ShowWindow(id) if is_program(id) => self.launch(id),
+            Effect::SwitchWindow(id) => apps::toggle(id as isize),
+            Effect::ShowWindow(id) => apps::show(id as isize),
+            Effect::ChooseMany(panel, what) => self.choose_many(&panel, what),
+            Effect::TypeIn(panel, part) => self.type_in_part(&panel, part),
+            Effect::StopTyping => self.stop_typing(),
+            Effect::Minimise(panel) => self.send_down(panel),
+            Effect::Maximise(panel) => self.fill_screen(panel, None),
+            Effect::Snap(panel, side) => self.snap_to(panel, side),
+            Effect::Front(panel) => self.bring_up(panel),
+            Effect::Launch(id) => self.launch(id),
+            Effect::Press(id, button) => self.press_icon(id, button),
+            Effect::Pin(id) => self.pin_program(id),
+            Effect::PinToBar(id) => self.pin_to_bar(id),
+            Effect::PickScreen(n) => self.pick_screen(n),
+            Effect::Open { feed, place, file, more, how } => self.use_file(&feed, place, file, more, how),
+            Effect::UseFound(id, how) => self.use_found(id, how),
+            Effect::Change { feed, place, what } => self.change_files(&feed, place, what),
+            Effect::UndoChange => self.undo_change(),
+            Effect::Go { panel, feed, to, into } => self.go_to(panel, feed, to, into),
+            Effect::InExplorer(feed, place) => self.in_explorer(&feed, &place),
+            Effect::Another { window, at } => self.another(window, at),
+            Effect::Answer(id, button) => self.answer(id, button),
+            Effect::OpenSender(id) => self.open_sender(id),
+            Effect::Dismiss(ids) => {
+                self.dismiss(&ids);
+                self.put_away(&ids);
+                self.remove_clips(&ids);
+            }
+            Effect::AddItem { kind, text, day } => self.add_item(kind, &text, day.as_deref()),
+            Effect::FinishItem(id) => self.finish_item(&id),
+            Effect::RemoveItem(id) => self.remove_item(&id),
+            Effect::UndoRemove => self.undo_remove(),
+            Effect::PutBack(id) => self.put_back_clip(id),
+            Effect::ClearClips => self.clear_clips(),
+            Effect::WindowsStart => self.windows_start(),
+            Effect::ShowDesktop => crate::desktop::toggle(),
+            Effect::NextLanguage => self.next_language(),
+            Effect::TakeFolders => self.take_folders(),
+            Effect::Visit(address) => self.visit(&address),
+            Effect::Start(program) => self.start(&program),
+            Effect::Control(order) => self.control(order),
+            // The control panel has no script. The program itself answers.
+            Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
+            Effect::Run(_, who) if *left == 0 => self.goes_round(&who),
+            Effect::Run(function, who) => {
+                *left -= 1;
+                self.call(&function, who);
             }
         }
     }
@@ -201,6 +226,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
         };
         let (mut timers, mut values, mut news) = (BTreeMap::new(), BTreeMap::new(), vec![]);
         for v in self.desk.views.iter().filter(|v| v.shown() && !v.covered()) {
@@ -217,8 +244,7 @@ impl App {
                         .insert(n.key.clone(), self.desk.clock.timers.get(&n.key).copied().unwrap_or(first));
                 }
                 if let Some((name, todo)) = &on.change {
-                    let app = n.app.and_then(|id| self.buttons.iter().find(|b| b.id == id));
-                    let item = app.map(|app| Entry::App { app, active: world.active == Some(app.id) });
+                    let item = n.app.and_then(|id| world.entry(id));
                     let session = &self.desk.session;
                     let fed = session.fed_of(&skin.panels[s.panel].name);
                     let is = name.get(&Scope {

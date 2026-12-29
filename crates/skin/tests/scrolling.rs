@@ -37,6 +37,17 @@ fn what_does_not_fit_is_scrolled_to() {
 }
 
 #[test]
+fn it_gets_no_higher_than_it_may() {
+    let mut d =
+        Desk::new(&LIST.replace("\nheight=100", "\nheight=400").replace("height='fill'", "most_height=150"));
+    d.apps = apps(10);
+    assert_eq!(d.node("b@7/apps").rect.h, 150.0);
+    assert_eq!(d.node("b@7/apps").scroll, Some((0.0, 168.0)));
+    d.apps = apps(2);
+    assert_eq!(d.node("b@7/apps").rect.h, 62.0, "as high as what is in it");
+}
+
+#[test]
 fn what_scrolls_leaves_room_for_a_list_below_it() {
     let below = "[my]\nall=['one','two']\n[part.below]\ntype='column'\ncontent='own'\n[part.own]\ntype='list'\n\
         of='my.all'\neach='word'\ndirection='column'\ngap=0\n[part.word]\ntext='{item.text}'\n";

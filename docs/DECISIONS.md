@@ -13,8 +13,9 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/taskbar`: hiding the taskbar and the icons on the desktop, giving them back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.
+  Windows and menus of Windows about files, such as the properties, are in a process of their own (`helper/`), because they load code of other programs. A bad one takes only that process with it.
 - `crates/reshell/icon`: our own icon, the coil: a shell in three half discs with something soft inside, after the hermit crab.
-  Jeremy chose it on 27/12/2026. `tools/make-icon.py` draws it, so change it there. `build.rs` puts it into `reshell.exe`.
+  Jeremy chose it on 27/12/2026. `files.ico` is a folder in the same colours, for the window with files. `tools/make-icon.py` draws both, so change them there. `build.rs` puts them into `reshell.exe`.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
 
 ## Skin format
@@ -27,7 +28,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
   A similar part with a place of its own does not count: without `clock`, `start` still has its `lock`. What needs the part
   to mean anything, such as `each` of a list or a place beside it, is still a mistake.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
-- Limits: 32 panels and 400 parts for each skin, one font for all of it.
+- Limits: 32 panels and 400 parts for each skin, one font for all of it. The control panel comes inside Reshell and may have more parts.
 
 ## Several skins at once
 
@@ -69,6 +70,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     joined when the hand lets go. They are dragged as one. Shift keeps a bar apart or pulls it out. Only bars at an edge
     join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
     script and permissions are its own.
+  - **Blurred glass has no shadow below it**, only around it (`draw/hollow.rs`). Windows now and then took the shadow into the blur
+    when a neighbour was painted anew, so whole bars of a joined one changed their shade under the mouse. Measured over a plain
+    window on 29/12/2026: up to 12 of 255 before, up to 4 after.
   - Popups go with their bar. The room in place of the taskbar changes when the bar is let go, not on the way, so that
     windows do not jump about.
 - **Places made by hand are kept** in `places.toml` beside `settings.toml`, for bars and widgets: by skin file, panel and
@@ -89,7 +93,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 
 ## Reshell's own files
 
-`settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt` and `pinned.txt`, all in one folder (`store.rs` writes them).
+`settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt`, `pinned.txt` and `pinned-bar.txt`, all in one folder (`store.rs` writes them).
 
 - **One mistake takes nothing else with it.** A wrong or unknown setting has its default, the others count. The person is told
   the line at the start. So a file of a newer Reshell also works in an older one. The same holds for each answer about a skin (one that
@@ -110,24 +114,30 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`panel.toml`, `page.toml`, `settings.toml`, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  (`panel.toml`, `home.toml`, `page.toml`, `layouts.toml`, `connections.toml`, `settings.toml` and one file for each of its groups, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
 - **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
   and the control panel has one as well. A broken skin cannot take the control panel with it.
-- **What belongs together stands together.** On the left the skins, each with its switch. On the right one page about the
+- **It opens with folders** (Jeremy, 29/12/2026). First a card for each folder of skins, a click opens it, and another click opens the page of a skin.
+  On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
+- **Folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last folder and carry a mark, so nobody takes one for something to use every day.
+  A copy is in "Your own", whatever it is for, and keeps the mark of a demo.
+- **What belongs together stands together.** On the right one page about the
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
+- **Reshell's own settings are a page of their own**, in groups that open and close, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
   desktop, starting with Windows, new versions and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
   most colourful colour it has a name for. The skins stand under the name of their place when there is more than one.
   The folder is named only when two skins of one place have the same name.
-- **The list has groups**: those that come with Reshell, the person's own, then each pack. A pack is a folder of skins, so adding one is copying a folder,
+- **A pack has a folder of its own**, after the person's own skins. A pack is a folder of skins, so adding one is copying a folder,
   and removing it is deleting that. A copy of a skin in a pack goes beside the pack, because it is the person's own.
 - **It is a window with a button on the taskbar.** So it can be found, minimised and closed like any other, and the skins that list windows have it too.
   Closing it there closes only the control panel. Reshell goes on.
+- **It can be resized, maximised, minimised and closed**, and remembers its size and place. All of that is what `window = true` gives any skin.
+  Below 720 by 420 its two sides get in the way of each other, so it goes no smaller. A test goes through all pages at that size.
 - What a skin says about itself (`about`) stands under its name. It is a setting of the format and may be left out.
 - A long path loses its middle, not its end. A screen reader gets all of it.
 - **Orders, not scripts.** A button of the control panel leaves an order such as `taskbar`, and `own/mod.rs` carries it out.
@@ -139,6 +149,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   the skins are read when the panel opens, which is how it knows about their mistakes.
 - A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
 - When it closes while a skin is chosen that is off, that choice is forgotten.
+- **The menu is a panel of Reshell's own** (`menu/`), on a desk of its own like the control panel, so it looks the same and works when
+  every skin is broken. A menu of Windows cannot be drawn in our colours without tricks that Windows does not promise. No skin
+  and no theme can change it. The layouts take the place of the rows, because a second panel beside it would need more room.
 - The menu names the skin whose panel was clicked, and can open its file or switch it off.
 
 ## New versions
@@ -169,6 +182,14 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Another program's version counts.** If the file is not what we wrote last, nothing is written over it. The page says
   that the last change was not saved, and the steps back are forgotten.
 - **Scripts, states and open panels go on** while the look changes. Saving the file by hand starts them again.
+- **Questions instead of one long list.** The left has six topics: colours, text, shape, size and place, movement, and
+  everything (`topics.rs`). One is open at a time, with the things that have such a setting in the file. The parts of a panel
+  are listed only while that panel is chosen. The right shows the settings of one thing for that topic, and those of a state,
+  such as "When hover", are folded away with their number.
+- **"Point at it"** is quicker than looking for a name: the part under the mouse has an outline, and the click that chooses
+  it does nothing else. On another skin it takes that one into the editor. The outline is a text that is shown and never
+  saved, like the hop of a spring. A thing that is chosen in the list has it for a moment too.
+- A closed panel opens while something in it is worked on, and closes afterwards. One that was open stays open.
 - "Change its look" switches the skin on when it is off. Nobody can change a look that cannot be seen.
 - Which settings a kind of part has, the editor asks the reader itself, so it never offers one that is refused. A test turns
   every one of them in every skin of this folder.
@@ -181,6 +202,15 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - "Make a copy" is there because the skins of this folder are under version control. A copy is called `bubble-mine`.
 - Contents, actions and texts are not in the editor. Those are easier to write than to click together.
 - For this, sliders and fields can also set a value of a list entry (`item.`), which every skin can use.
+
+## Layouts
+
+- A layout is a name for how it all stands: the skins that are on, where they were dragged to, and the theme. `layouts.rs` keeps them in `layouts.toml`, 24 at most.
+- What a skin looks like is not in it. That is in the files of the skin, and a second copy would go out of step with them.
+- Switching keeps how it was, so one press goes back, also after a restart. Going back can be undone the same way.
+- A skin of a layout that is gone or broken is left out, and the page says which one. The rest still comes.
+- A skin that is in both layouts is not started again unless it has to move, so its script keeps what it knows.
+- The control panel has a page for them, and the menu beside the clock a list, because switching should not need the panel.
 
 ## Scrolling and the keyboard
 
@@ -318,7 +348,8 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   not, so they are asked each time such a panel opens.
 - Sound, screens and radios each have a thread, because a screen took 0.1 seconds to answer here. Of the many places
   of a slider only the last one is sent.
-- One brightness for all screens: a panel on one screen that dims only that one would surprise people more.
+- One brightness for all screens, until the person picks one in a list of the screens (29/12/2026). A panel on one screen
+  that dims only that one without a word would surprise people more, so what was picked counts in all skins and has a name to show.
 - News about our own changes to the volume is left out. It would come late and pull the slider back.
 
 ## Launcher
@@ -378,6 +409,35 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
 - **Leaving the computer always asks**, each time and in Reshell's own window, also after the permission was given. A skin
   could call its button anything. Windows' own way of asking programs to close is kept, so unsaved work can stop it.
 - With `RESHELL_HOME` set, nothing is really locked, put to sleep or shut down. The question says so. This is for trying things out.
+
+## Buttons of windows on a bar
+
+- **Pinned to the bar is not pinned to Start.** Windows keeps the two apart as well. The bar has `pinned-bar.txt` (`bar_pins.rs`), with
+  what Windows calls each program, or its file when it is not in the Start menu. One that is gone stays in the file and is not shown.
+- **Which program a window belongs to** is worked out from hints (`owners.rs`): the name that the window gives, else that of its process,
+  else the file that runs. The file is compared with what the entries of the Start menu start. When several start the same file, the
+  one with the shortest name counts. The hints are read together with the icon, on that thread, and again while the icon settles.
+- **The button of a pinned program is that of its first window**, so it stays where it is when the program starts or ends.
+- **A number counts the new notifications of a program** (`unread.rs`), as chat programs do: those that came since it was last in front.
+  Windows keeps old ones until somebody dismisses them, so counting all gave numbers that never went away. Those from before Reshell
+  started count as old, and nothing about it is written down. Nothing is dismissed either: `notices` still lists all of them.
+- **Each counts once**, at the first window of the program. Windows does not tell other programs
+  what a program paints on its own taskbar button. The numbers go only to a skin that may see notifications.
+- **A look at a window** (`peek`, `peek.rs`) opens after 400 ms and closes 250 ms after the mouse has left, which is enough for the way
+  from the button to the panel. A press, or another panel at the same bar, keeps it shut until the mouse has left the button.
+- `dock` and `starter` have the look only, because it needs no permission. `stack` has all of it, so it asks once more.
+
+## Another order by hand
+
+- `drag = true` in a list of `tray`, `apps.pinned` or `programs.pinned` lets a person pull an entry to another place (`order.rs` in both
+  crates). The same word as for files, because it is the same thing to a hand. Lists of other things have no order to keep.
+- **One order for all skins and screens.** All panels follow while the hand moves. It is written down when the hand lets go, in
+  `tray-order.txt`, `pinned-bar.txt` or `pinned.txt`. When Windows takes the mouse away, all goes back.
+- **An icon beside the clock is known by the name of its program file and its number**, not by its window or folder. Those are new with each
+  start or each version. If the number is new as well, the place of the program counts. What has no place yet comes last.
+- **An entry gives way when the hand has passed its middle.** Else a small one and a wide one would change places again and again.
+- The windows of a pinned program move together. A window that is not pinned has no place that could be kept, so pulling it moves the bar.
+- Alt, Shift and an arrow do the same from the keyboard, as in the Start menu of Windows.
 
 ## Icons beside the clock
 
@@ -546,6 +606,24 @@ Measured on that day with the `notices` skin and its panel closed, 19 notificati
 - One look costs about 40 of these, because Windows hands over all of them with all they say each time. This is the most expensive source, so it is 3 seconds and not 2.
 - The usual times of a process count in steps of 15.6 thousandths. That was too coarse here and made 2 and 3 seconds look the same.
 
+### Questions
+
+Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: [answer programs](ASK.md).
+
+- **One list for two kinds.** Notifications with buttons and programs that ask directly come as the same source, so a skin needs to know nothing about either. No program is named in Reshell itself. What
+  belongs to Claude Code is a script in `tools/claude-code`.
+- **Windows tells nobody which buttons a notification has.** They are in its own store, a file of SQLite, which can be read and is not documented. When something in it does not fit, the notification has no buttons.
+- **A press reaches the program through the object that it has named to Windows** (`ToastActivatorCLSID`), as in Windows itself. Without such an object there is no button. Proved with notifications of our own.
+- **A program asks through `reshell --ask`** and not through a pipe of its own, so any language can do it and the pipe can change. Both ends check that the other belongs to the same person.
+- The question ends with whoever asks: `--ask` ends with the program that has started it. So nothing old stays when a hook runs out of time.
+- **Too long is refused and not cut.** A cut command looks harmless. The hook for Claude says how long it is and leaves out "Allow".
+- **The hook reads what Claude writes down** to see that a question was answered there, because its pages do not say whether a waiting hook is told. That form is not promised.
+- `most_height` came with this: a request of 60 lines made the island as high as the screen.
+- The list of programs is read as soon as a skin shows questions. Before, the icon was missing when no other skin had a list of programs.
+
+Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that
+comes too early, put away, the asker ended, the hook ended, and no skin that may show it. The hook also has tests with a stand-in: `python tools/claude-code/test_permission.py`.
+
 ### Clipboard history
 
 Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:
@@ -585,6 +663,46 @@ Jeremy chose it on 29/12/2026, after a look at [PixelPerch](https://github.com/R
   chooses a file ends typing in a field of the same panel, or the Space would go into the field.
 - The way to find a handler and to hand it the file is adapted from PixelPerch (MIT). Its licence lies beside the code and goes into the release.
 
+### Events, tasks and notes
+
+Jeremy asked for it on 29/12/2026: a calendar that can be connected to Google and others, and lists of tasks and notes that skins share. How to use it is in [Connect anything](CONNECTIONS.md).
+
+- **One general item, not one for each service.** An event, a task and a note have the same 13 fields, whatever they come from. So each skin works with each source, and
+  something new needs a file and no change in Reshell.
+- **A connection is a place and a name.** What it is, what is in it says: iCalendar or Reshell's JSON. Nobody has to choose a kind.
+- **The person connects, not the skin.** A skin names kinds, such as "event", and never a place. So one connection serves all skins, and none of them learns an address.
+- **An address of a calendar is a secret**, because whoever has it can read the calendar. It is sealed like a key in `answers.toml`, tied to its connection and its host. If somebody changes
+  the host in the file, Windows does not open it. No message, page or log has more than the host. A server that sends Reshell on to another host is not followed.
+- **What Reshell keeps belongs to the person**, in `items.toml`, and not to a skin. The file is read again before each change, so another program can write there too.
+- **Only a click or Enter changes something**, with a permission of its own, `keep`. A script and a timer cannot, and an entry that a script made up is not taken for a real one.
+  Removing needs no question, because the last one can be put back.
+- **What is connected is only read.** Changing it would need more rights in an account than a widget should have.
+- **Read by our own code** (`crates/items`), without a new dependency and without Windows. The time zones come from the calendar file itself, so there is no table that gets old.
+- **A file made to do harm cannot hold anything up.** Size, entries, dates and the steps to work out what repeats are all limited, and what is cut off is said on the page.
+- Skins that show the same days share one list. It is worked out again only when something has changed, and at midnight.
+- Links in events are left out: an invitation can come from a stranger.
+
+### Signing in
+
+Jeremy asked for it on 29/12/2026, and chose Google as the first service. How to use it is in [Connect anything](CONNECTIONS.md#sign-in-with-google), and the form of a description in [Describe a service](SERVICES.md).
+
+- **A service is a file, not code.** The core knows OAuth 2.0 and lists in JSON. Addresses, scopes, pages and names of fields stand in a description, and the one for Google has nothing that another could not have.
+  A person can add one, so it works for a service that we have never heard of.
+- **The normal browser, with a way back to this computer.** Google refuses windows inside of a program, and it is better so: the person sees the real address, and is often signed in there already.
+- **Each sign-in has its own port, its own `state` and its own PKCE text** (S256). What does not have the right `state` gets a page that says nothing, and the wait goes on.
+- **Each person brings a client of their own.** Google wants clients kept out of public code. One for everybody would need Google's review, with a home page and a video, or stop at 100 people.
+  In Google's "Personal" mode none of that counts, and the sign-in does not end after 7 days as it does while an ordinary project is in testing.
+- **The key is tied to all hosts of its description**, not only to its name. A changed description cannot send it elsewhere. The price: when Google's file gets another host in a later version, everybody signs in again.
+- **Only the long key is on the disk.** The short one is in memory, and is asked for again after a start.
+- **A part that is shut takes nothing from the rest.** When the service says 403 or 404 to one part, the others are shown and the page says what is missing. Anything else, such as no connection, fails as a whole, so that
+  the last answer stays.
+- **Reshell reads everything again each time.** Google can send only what has changed, but then a second way has to be right as well. A person has few enough entries.
+- **Each question to the web has a connection of its own.** Windows uses an open connection again, even one of another session, and then does not say where it goes. Our check of the place then refused the second question to
+  one host. Found on 29/12/2026 in the live try of this. It was there before, for web sources that ask one host twice in a row.
+
+Tried on 29/12/2026 in a separate copy, with a made-up service that has Google's paths and shapes: signing in, pages, several calendars, saying no, a part that is shut, a sign-in that has ended, signing in again, a restart, and
+giving the key back. **Not tried with Google itself**, because that needs a project of a real person.
+
 ### Live pictures of windows
 
 - `DwmRegisterThumbnail`, documented, in `mirror.rs`. The design and what was tried is in `WINDOWS.md`.
@@ -604,6 +722,31 @@ Jeremy chose it on 29/12/2026, after a look at [PixelPerch](https://github.com/R
   because a letter could answer the box.
 - **Looking for files has a question of its own too**, `[[search]]`, for just the folders that the skin names. To show the names in the Desktop folder is not to look through everything
   in Documents, so a yes for `folders` does not count here. Other folders are another question. It comes when the skin is on, after the one about copied texts.
+
+### The window that asks
+
+- **Reshell draws the question itself** (`crates/reshell/src/leave`), from a skin that is built into the program and on a desk of its own. No skin, script or theme can
+  draw it, change it, or answer it. A skin can still paint something that looks like it, but a click there does nothing: only this desk can give the orders.
+- **Nothing waits for the window.** What needs a yes that nobody has given does not happen. The click is remembered, and done once after a yes. Only the last click of each skin is.
+- When a skin asks without a click, as after the start, the window has **everything that the skins that are on may ask for**, so it is answered once. After a click it has only what that skin wants.
+- **"Allow all" covers what is on the screen and nothing else.** Each row holds the very list its text was made of. A skin that asks for more later has another list, so it asks again.
+- **What goes online stands apart**, with its hosts, what it sends of yours, and what else it sees. Titles of windows and what is playing need no permission, so they are named here. "Allow all"
+  leaves these out. `ALL_COVERS_ONLINE` in `leave/mod.rs` is the one place that says so, and the button and the text follow it.
+- **A yes counts only when the rows have stood still for half a second**, also after a panel of a skin came up. Otherwise a row that moves up after an answer, or a panel that opens just
+  then, could get a click that was meant for something else. A no counts at once.
+- Closing the window is a no to what was asked for. What only stood there because it might be asked later stays open.
+- The name that a skin gives itself is cut to 40 letters, on one line, without quotation marks and without letters that cannot be seen or turn the direction of writing round.
+
+### What a skin with web addresses can do
+
+Looked at on 29/12/2026, with a test for each refusal. Where the tests are: `crates/skin/tests/web.rs`, `crates/address/src/tests.rs`, `crates/sources/src/fetch_tests.rs` and `wire.rs`.
+
+- An address and a header hold only fixed text and what the person filled in. Every other kind of value is an error when the skin is read. A script can neither make nor change a source.
+- Only the hosts that were allowed, also when a server sends us on. A name on the internet that leads into the home network is refused before anything is sent.
+- A secret goes to one host. It is tied to the skin, the question and the host, so a skin that names another host has none.
+- **Two gaps were closed.** A "program" could be a web address, so a script could have chosen among 20 of them and told somebody something that way. And `\/name` or `/\name` got past the check for
+  other computers. Now a program has no `:` but behind the letter of a disk, and does not begin with two strokes of any kind.
+- What remains is written down in [data sources](SOURCES.md#why-nothing-gets-out): a server that is allowed can see when a panel is open.
 
 ## Programs that a skin starts
 
@@ -729,7 +872,7 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window whose class begins with `Reshell.Input` to use a panel
   without the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.
 - `cargo build -p reshell --features fake-mouse` leaves out the news that the mouse left, so messages alone can hover.
-  Build without it afterwards.
+  Build without it afterwards. When the part under the mouse goes away, Reshell looks where the real mouse is. So send another move right after one that changes what is shown.
 - A closed panel keeps an input window without a size for about a second. Do not count it as open.
 - Windows can say that a window came to the front up to 15 ms before `GetForegroundWindow` names it (seen on 27/12/2026). So Reshell asks once more after 0.1 seconds
   when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.
@@ -743,6 +886,9 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **No proxy.** When Windows is told to use one, web sources on the internet have `failed`. Behind a proxy Reshell could not see where a name leads.
 - An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
 - What was filled in stays in `answers.toml` when a skin is deleted.
+- A calendar is not kept on the disk either, so after a start its events come a moment later than the tasks of Reshell.
+- A task that comes again and again in a connected calendar is there once. Rules for hours, numbered weeks and days of the year count for the first day only.
+- `"undo remove"` knows one item, and only until Reshell quits.
 
 - The picture of a file in a preview is made by Windows, in our process where a program has asked for that. Explorer does the same.
 - A click into a preview handler left the keyboard with the panel, with those of PowerToys for texts and of Acrobat for PDF (tried on 29/12/2026). Another handler could still take it. A click on the panel would bring it back.

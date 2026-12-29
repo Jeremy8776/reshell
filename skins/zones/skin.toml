@@ -4,6 +4,7 @@
 format = 2
 name = "Zones"
 about = "Places for your windows. Hold Shift while you drag a window, and drop it into one of the zones that light up."
+kind = "window"
 
 [permissions]
 windows = true                              # Reshell asks you once before it moves any window

@@ -1,6 +1,7 @@
 
-# ---- The skin editor. This is the last of the files that make the control panel. ----
-# On the left everything in the skin that has a look, on the right its settings. See own/editor.rs.
+# ---- The skin editor. picker.toml goes on with choosing a colour. ----
+# On the left the topics, one of them open with the things that have something to say about it. On the right the settings
+# of one thing for this topic. See own/editor.rs.
 
 [part.things_page]
 type = "column"
@@ -9,7 +10,7 @@ height = "fill"
 padding = [12, 8, 10, 10]
 gap = 8
 background = "side"
-content = ["back", "things"]
+content = ["back", "point", "things"]
 
 [part.back]
 type = "row"
@@ -36,10 +37,43 @@ size = 12
 text = "{my.name}"
 wrap = false
 
+# The next click on the desktop chooses a part, which is quicker than looking for its name.
+[part.point]
+type = "row"
+width = "fill"
+gap = 10
+padding = [9, 10]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+label = "Point at it: the next click on the desktop chooses what you change"
+content = ["point_icon", "point_text"]
+on.click = "run point"
+when.hover = { background = "lit" }
+when."my.pointing" = { background = "accent", label = "Stop pointing" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.point_icon]
+type = "icon"
+symbol = "E8B0"
+size = 15
+when."my.pointing" = { color = "on_accent" }
+
+[part.point_text]
+text = "Point at it"
+align = "left"
+text_align = "left"
+width = "fill"
+wrap = false
+when."my.pointing" = { text = "Click a part of a skin", color = "on_accent" }
+when."my.under" = { text = "{my.under}" }
+
 [part.things]
 type = "list"
 of = "my.things"
-each = "thing"
+each = "topic_row"
 direction = "column"
 scroll = true
 width = "fill"
@@ -47,18 +81,83 @@ height = "fill"
 gap = 1
 align = "top"
 
-# A line for each: what counts for the whole skin, and the panels with their parts a step to the right.
+# A line is a topic, or a thing in the open topic above it.
+[part.topic_row]
+type = "row"
+width = "fill"
+content = ["thing"]
+when."item.heading" = { content = ["topic"] }
+
+[part.topic]
+type = "row"
+width = "fill"
+gap = 10
+padding = [8, 10, 8, 8]
+radius = 9
+border = "none"
+move = "calm"
+label = "Open {item.heading}: {item.says}"
+content = ["topic_sign", "topic_words", "topic_arrow"]
+on.click = "run topic"
+when.hover = { background = "raised" }
+when."item.open" = { label = "Close {item.heading}" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.topic_sign]
+type = "icon"
+symbol = "E790"
+size = 15
+width = 20
+color = "quiet"
+when."item.id == \"Text\"" = { symbol = "E8D2" }
+when."item.id == \"Shape\"" = { symbol = "E71A" }
+when."item.id == \"Size and place\"" = { symbol = "E7C2" }
+when."item.id == \"Movement\"" = { symbol = "E768" }
+when."item.id == \"Everything\"" = { symbol = "E8FD" }
+when."item.open" = { color = "accent" }
+
+[part.topic_words]
+type = "column"
+width = "fill"
+gap = 0
+content = ["topic_name", "topic_says"]
+
+[part.topic_name]
+text = "{item.heading}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+wrap = false
+
+[part.topic_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+
+[part.topic_arrow]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."item.open" = { rotate = 90 }
+
+# What counts for the whole skin, and the panels, are bold. The parts are a step to the right.
 [part.thing]
 type = "row"
 width = "fill"
-padding = [6, 14, 6, 22]
+padding = [6, 14, 6, 44]
 radius = 8
 border = "none"
 move = "calm"
 label = "{item.name}, {item.kind}"
 content = ["thing_name", "flex", "thing_kind"]
 on.click = "run thing"
-when."item.top" = { padding = [6, 14, 6, 10], text_weight = 600 }
+when."item.top" = { padding = [6, 14, 6, 38], text_weight = 600 }
 when.hover = { background = "raised" }
 when."item.active" = { background = "lit", label = "{item.name}, {item.kind}, chosen" }
 when.pressed = { scale = 0.98 }
@@ -87,21 +186,33 @@ content = ["editor_top", "knobs", "picker", "words", "theme_note", "editor_note"
 type = "row"
 width = "fill"
 gap = 6
-content = ["editor_name", "editor_kind", "flex", "show", "undo", "redo", "close"]
+content = ["editor_words", "show", "undo", "redo", "frame"]
+
+[part.editor_words]
+type = "column"
+width = "fill"
+gap = 0
+content = ["editor_name", "editor_kind"]
 
 [part.editor_name]
 text = "{my.thing}"
+width = "fill"
+text_align = "left"
 text_size = 18
 text_weight = 600
 wrap = false
 
 [part.editor_kind]
-text = "{my.kind}"
+text = "{my.topic}, {my.kind}"
+width = "fill"
+text_align = "left"
+text_size = 12
 color = "quiet"
 wrap = false
 
 [part.show]
 type = "row"
+align = "top"
 content = []
 when."my.panel" = { content = ["show_button"] }
 
@@ -122,6 +233,7 @@ when.focus = { border = "accent" }
 
 [part.undo]
 type = "row"
+align = "top"
 padding = 7
 radius = 8
 border = "none"
@@ -140,6 +252,7 @@ size = 14
 
 [part.redo]
 type = "row"
+align = "top"
 padding = 7
 radius = 8
 border = "none"
@@ -174,6 +287,29 @@ gap = 10
 padding = [2, 10, 2, 0]
 content = ["knob_label", "knob_hand", "knob_shown", "knob_end"]
 when."item.heading" = { content = ["heading", "flex", "heading_end"], padding = [12, 10, 4, 0] }
+when."item.state" = { content = ["state"], padding = [4, 10, 0, 0] }
+
+# The settings while the mouse is on it, and so on. Closed at first, because most people want what counts always.
+[part.state]
+type = "row"
+width = "fill"
+gap = 10
+padding = [8, 12]
+radius = 8
+background = "side"
+border = "none"
+move = "calm"
+label = "Open {item.heading}, {item.number} settings"
+content = ["heading", "flex", "state_number", "topic_arrow"]
+on.click = "run state"
+when.hover = { background = "raised" }
+when."item.open" = { label = "Close {item.heading}" }
+when.focus = { border = "accent" }
+
+[part.state_number]
+text = "{item.number}"
+text_size = 11.5
+color = "quiet"
 
 [part.heading]
 text = "{item.heading}"
@@ -295,196 +431,6 @@ type = "icon"
 symbol = "E711"
 size = 9
 
-# The colour picker, for the setting that was chosen.
-[part.picker]
-type = "column"
-width = "fill"
-gap = 8
-content = []
-when."my.picking" = { content = ["picker_top", "hue_row", "strength_row", "light_row", "solid_row", "names_row"], background = "raised", radius = 10, padding = [10, 12] }
-
-[part.picker_top]
-type = "row"
-width = "fill"
-gap = 8
-content = ["picker_now", "picker_title"]
-[part.picker_now]
-type = "shape"
-width = 28
-height = 16
-radius = 5
-background = "{my.now}"
-border = "line"
-[part.picker_title]
-text = "{my.chosen}"
-text_weight = 600
-wrap = false
-
-[part.hue_row]
-type = "row"
-width = "fill"
-gap = 10
-content = ["hue_label", "hue"]
-[part.hue_label]
-text = "Hue"
-width = 70
-text_align = "left"
-color = "quiet"
-[part.hue]
-type = "slider"
-value = "my.hue"
-height = 5
-background = "line"
-fill = "{my.pure}"
-label = "Hue"
-on.slide = "run mix"
-when.focus = { border = "accent" }
-
-[part.strength_row]
-type = "row"
-width = "fill"
-gap = 10
-content = ["strength_label", "strength"]
-[part.strength_label]
-text = "Strength"
-width = 70
-text_align = "left"
-color = "quiet"
-[part.strength]
-type = "slider"
-value = "my.strength"
-height = 5
-background = "line"
-fill = "accent"
-label = "Strength of the colour"
-on.slide = "run mix"
-when.focus = { border = "accent" }
-
-[part.light_row]
-type = "row"
-width = "fill"
-gap = 10
-content = ["light_label", "light"]
-[part.light_label]
-text = "Lightness"
-width = 70
-text_align = "left"
-color = "quiet"
-[part.light]
-type = "slider"
-value = "my.light"
-height = 5
-background = "line"
-fill = "accent"
-label = "Lightness"
-on.slide = "run mix"
-when.focus = { border = "accent" }
-
-[part.solid_row]
-type = "row"
-width = "fill"
-gap = 10
-content = ["solid_label", "solid"]
-[part.solid_label]
-text = "Opacity"
-width = 70
-text_align = "left"
-color = "quiet"
-[part.solid]
-type = "slider"
-value = "my.solid"
-height = 5
-background = "line"
-fill = "accent"
-label = "Opacity of the colour"
-on.slide = "run mix"
-when.focus = { border = "accent" }
-
-[part.names_row]
-type = "column"
-width = "fill"
-gap = 6
-content = []
-when."my.named" = { content = ["names_label", "names"] }
-
-[part.names_label]
-text = "Or a colour of the skin, so that it changes together with it:"
-align = "left"
-text_size = 11.5
-color = "quiet"
-
-[part.names]
-type = "list"
-of = "my.names"
-each = "named"
-direction = "grid"
-columns = 4
-align = "left"
-gap = 4
-
-[part.named]
-type = "row"
-align = "left"
-gap = 6
-padding = [4, 9, 4, 6]
-radius = 7
-border = "none"
-label = "{item.name}"
-content = ["named_color", "named_name"]
-on.click = "run name"
-when.hover = { background = "lit" }
-when."item.active" = { background = "lit", label = "{item.name}, chosen" }
-when.focus = { border = "accent" }
-
-[part.named_color]
-type = "shape"
-size = 14
-radius = 4
-background = "{item.color}"
-border = "line"
-
-[part.named_name]
-text = "{item.name}"
-text_size = 12
-wrap = false
-
-# The words that a setting can have.
-[part.words]
-type = "column"
-width = "fill"
-gap = 8
-content = []
-when."my.choosing" = { content = ["words_title", "words_list"], background = "raised", radius = 10, padding = [10, 12] }
-
-[part.words_title]
-text = "{my.chosen}"
-align = "left"
-text_weight = 600
-
-[part.words_list]
-type = "list"
-of = "my.words"
-each = "word"
-direction = "grid"
-columns = 3
-align = "left"
-gap = 4
-
-[part.word]
-text = "{item.name}"
-text_size = 12
-padding = [6, 9]
-radius = 7
-border = "none"
-move = "calm"
-wrap = false
-label = "{item.name}"
-on.click = "run word"
-when.hover = { background = "raised" }
-when."item.active" = { background = "lit", label = "{item.name}, chosen" }
-when.pressed = { scale = 0.97 }
-when.focus = { border = "accent" }
-
 [part.theme_note]
 type = "column"
 width = "fill"
@@ -510,3 +456,4 @@ width = "fill"
 text_align = "left"
 wrap = true
 color = "bad"
+

@@ -111,7 +111,9 @@ impl App {
     fn openers(&self) -> Vec<(Seat, Combo)> {
         let shared = self.answers().zip(self.chosen);
         let own = self.seats().into_iter().filter_map(|s| {
-            let d = self.desk_at(s).filter(|d| d.shown && !d.own && panel(d.live.skin()).is_some())?;
+            let d = self
+                .desk_at(s)
+                .filter(|d| d.shown && !d.own && d.twin.is_none() && panel(d.live.skin()).is_some())?;
             Some((s, self.shortcut.of(&d.file)?))
         });
         shared.into_iter().chain(own).collect()

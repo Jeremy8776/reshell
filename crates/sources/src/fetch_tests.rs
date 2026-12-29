@@ -31,7 +31,7 @@ fn the_question_says_nothing_about_the_person() {
     let want = [
         "Accept-Encoding: gzip".to_string(),
         "Authorization: Bearer hunter2".into(),
-        "Connection: Keep-Alive".into(),
+        "Connection: Close".into(),
         format!("Host: localhost:{}", s.port),
         "User-Agent: Reshell".into(),
     ];
@@ -118,7 +118,7 @@ fn a_public_name_that_leads_home_is_not_asked() {
     // A name can lead somewhere else a moment later. Then somebody may hear a knock, and nothing is said.
     let u = url(&format!("https://example.org:{}/secret", s.port));
     let until = Instant::now() + Duration::from_secs(5);
-    let e = wire::go(&u, &key(), MOST, until, Some("127.0.0.1")).map(|r| r.status).unwrap_err();
+    let e = wire::go(&u, &key(), None, MOST, until, Some("127.0.0.1")).map(|r| r.status).unwrap_err();
     assert!(e.contains("leads to a device at home"), "{e}");
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(s.asked().len(), 0);
@@ -220,4 +220,34 @@ fn odd_servers_do_no_harm() {
     // Nobody is there.
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     assert!(why(get(&format!("http://127.0.0.1:{port}/secret"), &[])).contains("does not answer"));
+}
+
+/// A server that keeps its connections open, as most do.
+#[test]
+fn one_question_after_the_other_to_a_server_that_keeps_connections_open() {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let u = Url::parse(&format!("http://localhost:{}/a", l.local_addr().unwrap().port())).unwrap();
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = count.clone();
+    std::thread::spawn(move || {
+        for mut c in l.incoming().map_while(Result::ok) {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::thread::spawn(move || {
+                let (mut got, mut b) = (vec![], [0; 4096]);
+                while let Ok(n @ 1..) = c.read(&mut b) {
+                    got.extend_from_slice(&b[..n]);
+                    if got.windows(4).any(|w| w == b"\r\n\r\n") {
+                        got.clear();
+                        let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi");
+                    }
+                }
+            });
+        }
+    });
+    let all: Vec<_> = (0..4).map(|_| fetch(&u, &[], std::slice::from_ref(&u.host))).collect();
+    let connections = count.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(all.iter().all(|a| a.as_deref() == Ok(b"hi")), "{all:?}, over {connections} connections");
+    // Where it goes is looked at when a connection is made, so each question makes its own.
+    assert_eq!(connections, 4);
 }

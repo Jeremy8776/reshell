@@ -39,7 +39,7 @@ wrap = true
 
 [part.asks_line]
 type = "row"
-align = "left"
+width = "fill"
 gap = 12
 content = ["asks_switch", "asks_answer"]
 
@@ -78,6 +78,9 @@ when.focus = { border = "ink" }
 
 [part.asks_answer]
 text = "{my.answer}"
+width = "fill"
+text_align = "left"
+wrap = true
 color = "quiet"
 
 # Changing files is a question of its own, for each folder, and so is showing what was copied.
@@ -103,7 +106,7 @@ wrap = true
 
 [part.change_line]
 type = "row"
-align = "left"
+width = "fill"
 gap = 12
 content = ["change_switch", "change_answer"]
 
@@ -143,4 +146,7 @@ when.focus = { border = "ink" }
 
 [part.change_answer]
 text = "{item.answer}"
+width = "fill"
+text_align = "left"
+wrap = true
 color = "quiet"

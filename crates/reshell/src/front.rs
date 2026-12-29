@@ -12,6 +12,7 @@ impl App {
                 a.outside(None, &[]);
                 Ok(())
             })?;
+            self.leave_menu(|a| a.outside(None, &[]))?;
         }
         self.gather();
         if self.reads.language {
@@ -24,11 +25,14 @@ impl App {
         let now = apps::focused();
         self.news.follow(now);
         if now != self.active {
+            // What came until now was in sight.
+            self.see_program();
             self.active = now;
             self.handover_focus();
             self.attention_given();
             now.into_iter().for_each(|w| self.window_used(w));
             self.look_again(|n| n.apps);
+            self.look_at_pins();
         }
     }
 }

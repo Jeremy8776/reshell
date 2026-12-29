@@ -5,6 +5,7 @@
 format = 2
 name = "Tiles"
 about = "Your windows on the main screen arrange themselves. Drag one onto another to change their places, or hold Shift to leave it out."
+kind = "window"
 
 [permissions]
 windows = true                              # Reshell asks you once before it moves any window

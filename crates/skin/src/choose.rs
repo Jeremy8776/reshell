@@ -5,24 +5,24 @@
 //! What is chosen is kept by the keys of the entries, so it stays with a file when the list is sorted anew.
 use crate::entry::FileMark;
 use crate::places::{belongs, panel_of};
-use crate::session::{entry_ids, part_of};
+use crate::session::part_of;
 use crate::skin::{Choosing, Kind, Source};
 use crate::{Session, Skin};
 
 /// More than this is a mistake of the hand, and would be a long wait for Windows.
-const MOST: usize = 500;
+pub(crate) const MOST: usize = crate::feed::MOST_FILES;
 
 /// An entry of a list in which several can be chosen.
-struct Spot<'a> {
+pub(crate) struct Spot<'a> {
     /// The key of the list, with the name of the part that it repeats.
     list: &'a str,
-    entry: &'a str,
+    pub entry: &'a str,
     feed: &'a str,
     /// A click without Ctrl and Shift chooses, too.
     click: bool,
 }
 
-fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
+pub(crate) fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
     let mut holder = "";
     let mut at = 0;
     for piece in key.split('/') {
@@ -52,8 +52,11 @@ impl Session {
             return false;
         };
         let entry = s.entry.to_string();
+        self.cursor = Some(entry.clone());
         if range {
-            let all = self.entries_of(&s);
+            // Only what is shown: nobody chooses a file that a search has left out.
+            let holder = s.list.rsplit_once('/').map_or("", |l| l.0);
+            let all: Vec<String> = self.shown_in(skin, holder).into_iter().map(|e| e.0).collect();
             let place = |k: &str| all.iter().position(|a| a == k);
             let Some(to) = place(&entry) else { return true };
             let from = self.last_chosen.as_deref().and_then(place).unwrap_or(to);
@@ -73,6 +76,15 @@ impl Session {
         true
     }
 
+    /// Whether this is an entry that can be chosen, and is.
+    pub(crate) fn chosen_entry(&self, skin: &Skin, key: &str) -> Option<bool> {
+        let last = &key[key.rfind('/')? + 1..];
+        last.contains(':')
+            .then(|| spot(skin, key))?
+            .filter(|s| s.entry == key)
+            .map(|_| self.chosen.contains(key))
+    }
+
     /// The entry that this part belongs to, if it takes a double click to use it.
     pub fn takes_two<'a>(&self, skin: &'a Skin, key: &'a str) -> Option<&'a str> {
         spot(skin, key).filter(|s| s.click).map(|s| s.entry)
@@ -88,6 +100,7 @@ impl Session {
     pub(crate) fn forget_chosen(&mut self, panel: &str) {
         self.chosen.retain(|k| !belongs(k, panel));
         self.last_chosen.take_if(|k| belongs(k, panel));
+        self.cursor.take_if(|k| belongs(k, panel));
     }
 
     /// All files that are chosen together with this one, in the order of the list. Empty: this one is not chosen.
@@ -100,7 +113,7 @@ impl Session {
 
     /// The keys of all entries of this list.
     fn entries_of(&self, s: &Spot) -> Vec<String> {
-        let list = self.fed_of(panel_of(s.list)).get(s.feed).map_or(&[][..], |a| &a.list);
-        entry_ids(list).into_iter().map(|id| format!("{}:{id}", s.list)).collect()
+        let all = self.fed_of(panel_of(s.list)).get(s.feed).map_or(&[][..], |a| a.ids());
+        all.iter().map(|id| format!("{}:{id}", s.list)).collect()
     }
 }

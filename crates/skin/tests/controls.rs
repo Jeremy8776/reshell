@@ -155,6 +155,37 @@ fn the_controls_show_sound_screens_and_power() {
 }
 
 #[test]
+fn a_click_picks_the_screen_for_the_brightness() {
+    let list = "[panel.a]\ncontent=['l','all']\n[part.l]\ntype='list'\nof='screens'\neach='s'\n\
+        [part.s]\ntype='row'\ncontent=['t']\non.click='pick item'\n[part.t]\ntext='{item.brightness}'\n\
+        [part.all]\ntext='{brightness.screen}'\non.click='pick all'\n";
+    let mut d = Desk::new(list);
+    assert!(d.skin.needs().brightness, "the list shows it");
+    let two = |mut r: Record| {
+        r.insert("id".into(), Val::Num(2.0));
+        r
+    };
+    d.data.screens = vec![screen("Left", false), two(screen("Right", true))];
+    assert!(d.trigger("a@7/l/s:2/t", Trigger::Click, Instant::now()));
+    assert_eq!(d.session.effects(), [Effect::PickScreen(Some(2))]);
+    assert!(d.trigger("a@7/all", Trigger::Click, Instant::now()));
+    assert_eq!(d.session.effects(), [Effect::PickScreen(None)]);
+    assert!(
+        wrong(&list.replace("on.click='pick item'", "on.hover='pick item'"))
+            .contains("only works in on.click")
+    );
+    assert!(wrong("[panel.a]\non.click='pick item'\n").contains("\"screens\""));
+    assert!(
+        !parse(
+            "[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='screens'\neach='s'\n[part.s]\ntext='x'\n"
+        )
+        .unwrap()
+        .needs()
+        .brightness
+    );
+}
+
+#[test]
 fn a_field_that_no_screen_has_is_a_mistake() {
     let list = "[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='screens'\neach='s'\n[part.s]\ntext='{item.FIELD}'\n";
     for f in SCREEN_FIELDS {

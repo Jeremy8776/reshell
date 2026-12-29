@@ -41,7 +41,17 @@ fn answer(all: &[(u64, &str)]) -> Rc<Answer> {
             ("text".into(), Val::Text(text.to_string())),
             ("time".into(), Val::Text("2026-12-28T12:30:05".into())),
         ]);
-        (r, FileMark { id: *id, file: String::new(), folder: false, stamp: [0; 2], icon: None })
+        (
+            r,
+            FileMark {
+                id: *id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: None,
+                ..Default::default()
+            },
+        )
     };
     let (list, files) = all.iter().map(one).unzip();
     let values = Record::from([("count".into(), Val::Num(all.len() as f64))]);

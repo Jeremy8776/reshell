@@ -34,6 +34,8 @@ pub struct Desk {
     pub programs: Vec<Program>,
     pub tray: Vec<TrayIcon>,
     pub active: Option<u64>,
+    pub pins: Vec<Pin>,
+    pub notices: std::collections::BTreeMap<u64, u32>,
     pub area: Area,
 }
 
@@ -48,7 +50,18 @@ impl Desk {
             time: LocalTime { hour: 9, ..Default::default() },
             ..Default::default()
         };
-        Desk { skin, session, data, apps: vec![], programs: vec![], tray: vec![], active: None, area: AREA }
+        Desk {
+            skin,
+            session,
+            data,
+            apps: vec![],
+            programs: vec![],
+            tray: vec![],
+            active: None,
+            pins: vec![],
+            notices: Default::default(),
+            area: AREA,
+        }
     }
     pub fn scenes(&self) -> Vec<Scene> {
         let world = World {
@@ -57,6 +70,8 @@ impl Desk {
             programs: &self.programs,
             tray: &self.tray,
             active: self.active,
+            pins: &self.pins,
+            notices: &self.notices,
         };
         let stage = Stage { skin: &self.skin, session: &self.session, world: &world, m: &Tens };
         let mut out = vec![];

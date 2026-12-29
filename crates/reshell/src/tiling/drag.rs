@@ -110,7 +110,9 @@ impl App {
         }
         match show {
             // A painting that fails is no reason to stop.
-            Some((p, all, lit)) => Places::show(&mut d.places, &self.gfx, &p.screen, &p.how, all, lit),
+            Some((p, all, lit)) => {
+                Places::show(&mut d.places, &self.gfx, &p.screen, (p.how.color, p.how.radius), all, lit)
+            }
             None => d.places = None,
         }
         self.tiling.drag = Some(d);

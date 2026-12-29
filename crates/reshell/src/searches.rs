@@ -3,7 +3,7 @@
 //! Where a file is stays here. The skin sees its name and the name of the folder that it is in.
 use crate::app::App;
 use crate::files::{Files, Seen, called, record};
-use crate::menu;
+use crate::permit::Wish;
 use reshell_skin::{Answer, FileUse, Origin, Record, Val};
 use reshell_sources::Hits;
 use std::time::Instant;
@@ -48,25 +48,9 @@ impl Files {
 impl App {
     /// Whether the person lets this skin look for files. The first time that is a question.
     pub fn may_search(&mut self) -> bool {
-        let skin = self.desk.live.skin();
+        let folders = self.desk.live.skin().search.clone();
         // The skin was checked for this, but it costs nothing to be sure.
-        if skin.search.is_empty() {
-            return false;
-        }
-        let answer = self.desk.permits.may_search(self.control.0, &skin.name, &skin.search);
-        self.news_for_panel = true;
-        match answer {
-            Ok(allowed) => {
-                self.desk.answered_search(Some(allowed));
-                allowed
-            }
-            // That is no answer of the person, so what they said before still counts.
-            Err(e) => {
-                self.desk.vain = true;
-                menu::tell(self.control.0, &e);
-                false
-            }
-        }
+        !folders.is_empty() && self.may(Wish::Search(folders), false)
     }
 
     /// Open, show or copy one that was clicked.
@@ -78,7 +62,7 @@ impl App {
         // Another skin may look in other folders.
         let its = |o: &Origin| matches!(o, Origin::Search { folders, .. } if folders.contains(&root));
         if !self.desk.live.skin().feeds.iter().any(|f| its(&f.from))
-            || how != FileUse::Copy && self.files.again(id, Instant::now())
+            || !how.quiet() && self.files.again(id, Instant::now())
             || !self.may_search()
         {
             return;
@@ -101,9 +85,11 @@ mod tests {
             size: Some(5),
             changed: "2026-12-28T12:30:05".into(),
             online: false,
+            hidden: false,
             dressed: false,
             stamp: Stamp::new(1, 2),
             disk: None,
+            ..Default::default()
         };
         Hit {
             root: r"D:\Private\Papers".into(),
@@ -116,7 +102,7 @@ mod tests {
     fn a_skin_sees_the_folder_and_not_the_way_to_it() {
         let f = Files::default();
         let hits = vec![hit(&[], "a.txt"), hit(&["Letters", "2026"], "a.txt")];
-        let (values, list, cards) = f.found(Hits { hits, busy: true, whole: false });
+        let (values, list, cards) = f.found(Hits { hits, busy: true, whole: false, more: 0 });
         assert_eq!([&values["count"], &values["busy"]], [&Val::Num(2.0), &Val::Flag(true)]);
         assert_eq!([list[0]["folder"].show(), list[1]["folder"].show()], ["Papers", "2026"]);
         let told = format!("{values:?}{list:?}");

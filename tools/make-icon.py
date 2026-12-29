@@ -1,10 +1,11 @@
 """Draws Reshell's icon, the coil: a shell in three half discs on one slanting line, with something soft inside.
+And the one of the file window: a folder in the same colours, and the same soft disc looks out of it.
 
-Writes reshell.ico and reshell.svg into crates/reshell/icon. Needs Pillow:
+Writes reshell and files, each as .ico and .svg, into crates/reshell/icon. Needs Pillow:
 
     python tools/make-icon.py [sheet.png]
 
-With a name behind it, it also paints a sheet with every size on a light and a dark ground, to look at.
+With a name behind it, it also paints a sheet of the folder with every size on a light and a dark ground, to look at.
 
 Up to 24 pixels the shell fills more of the tile and its soft part is larger, or that part would be lost beside
 the clock. The slanting line there also runs exactly through corners of pixels, so it stays sharp.
@@ -52,6 +53,52 @@ def paint(size):
         box = [v * unit for v in (x - r, y - r, x + r, y + r)]
         d.pieslice(box, *((135, 315) if above else (-45, 135)), fill=colour)
     return im.resize((size, size), Image.BOX)
+
+
+def folder(size):
+    """The shapes of the folder from back to front: ("box", four sides, corner, colour) or ("disc", x, y, radius, colour).
+
+    On small pictures every edge lies on a whole pixel, and what is between the two halves is larger."""
+    small = size <= 24
+    pixel = 256 / size
+
+    def on(v):
+        return round(v / pixel) * pixel if small else v
+
+    left, right, low = on(10), on(246), on(226)
+    top, tab, front = on(62), on(30), on(116 if small else 108)
+    corner = 22 if small else 26
+    yield "box", (left, tab, on(124), low), corner, BLUE
+    yield "box", (left, top, right, low), corner, BLUE
+    yield "disc", on(176), front, 46 if small else 50, CORAL
+    yield "box", (left, front, right, low), corner, TILE
+
+
+def paint_folder(size):
+    whole = size * FINE
+    im = Image.new("RGBA", (whole, whole))
+    d = ImageDraw.Draw(im)
+    unit = whole / 256
+    for kind, *rest in folder(size):
+        if kind == "box":
+            (a, b, c, e), r, colour = rest
+            d.rounded_rectangle((a * unit, b * unit, c * unit - 1, e * unit - 1), r * unit, colour)
+        else:
+            x, y, r, colour = rest
+            d.ellipse([v * unit for v in (x - r, y - r, x + r, y + r)], colour)
+    return im.resize((size, size), Image.BOX)
+
+
+def folder_svg():
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">']
+    for kind, *rest in folder(256):
+        if kind == "box":
+            (a, b, c, e), r, colour = rest
+            out.append(f'<rect x="{a}" y="{b}" width="{c - a}" height="{e - b}" rx="{r}" fill="{colour}"/>')
+        else:
+            x, y, r, colour = rest
+            out.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{colour}"/>')
+    return "\n".join(out + ["</svg>", ""])
 
 
 def ico(pictures):
@@ -104,5 +151,8 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     (OUT / "reshell.ico").write_bytes(ico(pictures))
     (OUT / "reshell.svg").write_text(svg(), encoding="utf-8", newline="\n")
+    pictures = [paint_folder(n) for n in SIZES]
+    (OUT / "files.ico").write_bytes(ico(pictures))
+    (OUT / "files.svg").write_text(folder_svg(), encoding="utf-8", newline="\n")
     if len(sys.argv) > 1:
         sheet(pictures).save(sys.argv[1])

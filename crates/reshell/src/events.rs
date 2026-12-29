@@ -2,6 +2,7 @@
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
 use crate::carry::{Cargo, Step as CargoStep};
 use crate::controls::{News, Seen};
+use crate::owners::Owner;
 use crate::programs::Installed;
 use crate::theme_wall::Heard;
 use reshell_files::Keys;
@@ -34,6 +35,7 @@ pub enum Mouse {
     Right {
         shift: bool,
     },
+    Middle,
     Wheel {
         up: bool,
         /// Clicks of the wheel. Touch pads send small parts of one.
@@ -48,6 +50,18 @@ pub enum Touch {
     Slide(f32),
     Write(String),
     Focus,
+    /// `true`: with what is chosen already, or no longer.
+    Choose(bool),
+}
+
+/// What is down together with a key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub shift: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+    /// The key itself is held down, and this is not the first time.
+    pub again: bool,
 }
 
 /// Windows are given by their handle as a number, because events also come from other threads.
@@ -85,12 +99,18 @@ pub enum Event {
         x: i32,
         y: i32,
     },
-    /// The keyboard, while someone types in a text field.
+    /// The keyboard, while one of our panels has it.
     Key {
         window: isize,
         key: u16,
-        shift: bool,
-        ctrl: bool,
+        held: Held,
+    },
+    /// This text goes on the clipboard, because the person has asked for it.
+    Copied(String),
+    /// Alt, Shift and an arrow, in a panel that has the keyboard.
+    Reorder {
+        window: isize,
+        back: bool,
     },
     /// Keys for the shortcut, while the control panel waits for some. Nobody else gets them.
     Pressed {
@@ -137,10 +157,20 @@ pub enum Event {
         file: PathBuf,
         read: Files,
     },
+    /// For an icon that shows what is in a file, or the icon in large. By the number of the picture.
+    Thumbnail {
+        of: u64,
+        image: Option<Image>,
+    },
     /// Of a window or a program.
     Picture {
         of: u64,
         image: Option<Image>,
+    },
+    /// What a window says about the program that it belongs to.
+    Owner {
+        window: isize,
+        owner: Owner,
     },
     /// Somebody looks into a file, and there is something to show. See `preview`.
     Looked {

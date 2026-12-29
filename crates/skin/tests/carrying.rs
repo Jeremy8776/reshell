@@ -53,7 +53,7 @@ text = "{item.name}"
 fn mark(n: &str) -> FileMark {
     let id = n.bytes().fold(7u64, |a, b| a * 31 + b as u64);
     let file = n.trim_end_matches('/').to_string();
-    FileMark { id, file, folder: n.ends_with('/'), stamp: [id, 1], icon: None }
+    FileMark { id, file, folder: n.ends_with('/'), stamp: [id, 1], icon: None, ..Default::default() }
 }
 /// A name with a / at the end is a folder.
 fn answer(place: &[&str], all: &[&str]) -> Rc<Answer> {
@@ -100,6 +100,25 @@ fn a_file_goes_with_all_that_are_chosen() {
     let mut d = Desk::new(&SKIN.replace("choose = true\ndrag = true\n", ""));
     d.session.hear("desk", &answer(&[], &["a.txt"]));
     assert!(!d.session.can_lift(&d.skin, &key("a.txt")));
+}
+
+#[test]
+fn all_that_are_chosen_open_together() {
+    let mut d = desk();
+    d.session.choose(&d.skin, &key("a.txt"), true, false);
+    d.session.choose(&d.skin, &key("b.txt"), true, false);
+    d.trigger(&key("a.txt"), Trigger::Click, Instant::now());
+    let opened = |e: Vec<Effect>| match &e[..] {
+        [Effect::Open { file, more, how: FileUse::Open, .. }] => (file.clone(), more.len()),
+        e => panic!("{e:?}"),
+    };
+    assert_eq!(opened(d.session.effects()), ("a.txt".into(), 1));
+    // More than fifteen are hardly meant.
+    let many: Vec<String> = (0..16).map(|i| format!("{i}.txt")).collect();
+    d.session.hear("desk", &answer(&[], &many.iter().map(String::as_str).collect::<Vec<_>>()));
+    many.iter().for_each(|n| _ = d.session.choose(&d.skin, &key(n), true, false));
+    d.trigger(&key("3.txt"), Trigger::Click, Instant::now());
+    assert_eq!(opened(d.session.effects()), ("3.txt".into(), 0));
 }
 
 #[test]
@@ -159,7 +178,10 @@ fn a_skin_has_to_ask_for_what_it_takes() {
             "[my]\nl = []\n[panel.a]\ncontent=['l']\n[part.l]\ntype='list'\nof='my.l'\neach='t'\n{word}=true\n[part.t]\ntext='x'\n"
         )
     };
-    wrong(&own("drag"), "drag only works in a list of a source with from = \"folder\"");
+    wrong(
+        &own("drag"),
+        "drag only works in a list of a source with from = \"folder\", and of \"tray\", \"apps.pinned\"",
+    );
     wrong(&own("drop"), "drop only works in a list of a source with from = \"folder\"");
 }
 

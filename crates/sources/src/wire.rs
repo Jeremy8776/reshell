@@ -1,9 +1,10 @@
-//! One question to one host over WinHTTP, and nothing more: no way on to another address, no cookies, no sign-in, no
+//! One question to one host over WinHTTP, and nothing more: no way on to another address, no cookies, no sign-in by Windows, no
 //! certificate of the person, no proxy. What to make of the answer is up to `fetch`.
 //!
 //! Invariants:
 //! - Where a host is gets looked at before anything goes there, and again when Windows connects. A host may only be where [`Host::connects`] says, whatever the name
 //!   server claims. When Windows does not say where it goes, nothing is taken from there.
+//! - Each question has a connection of its own, because the look above happens when one is made.
 //! - Nothing takes longer than `until`, however slowly the other side talks.
 //! - What Windows may still write to belongs to [`Ear`], and lives until Windows has let go of the request.
 //! - No message has the address, a header or a piece of the answer in it.
@@ -27,7 +28,7 @@ pub struct Reply {
     pub location: Option<String>,
     /// When to ask again, as it stands in the answer.
     pub retry: Option<String>,
-    /// Only with a status from 200 to 299.
+    /// Only with a status from 200 to 299, or when a form was sent: then it says what was wrong with it.
     pub body: Vec<u8>,
 }
 
@@ -51,6 +52,8 @@ struct Ear {
     closed: Arc<AtomicBool>,
     /// Never touched here. It is only kept for as long as Windows may write to it.
     _buffer: Arc<Buffer>,
+    /// The same: Windows reads it for as long as it likes.
+    _form: Arc<Vec<u8>>,
 }
 
 struct Buffer(std::cell::UnsafeCell<[u8; PIECE]>);
@@ -193,10 +196,11 @@ fn code(e: windows::core::Error) -> u32 {
     e.code().0 as u32 & 0xffff
 }
 
-/// Ask for this address. `most`: bytes of an answer. `resolve`: where its name leads, only for tests.
+/// Ask for this address, or send it a form. `most`: bytes of an answer. `resolve`: where its name leads, only for tests.
 pub fn ask(
     url: &Url,
     headers: &[(String, String)],
+    form: Option<&str>,
     most: usize,
     until: Instant,
     resolve: Option<&str>,
@@ -206,13 +210,14 @@ pub fn ask(
         return Err("Windows is set to go online through a proxy, which Reshell cannot do yet".into());
     }
     look_up(host, resolve.unwrap_or(host.name()), until)?;
-    go(url, headers, most, until, resolve)
+    go(url, headers, form, most, until, resolve)
 }
 
 /// The same without the first look.
 pub fn go(
     url: &Url,
     headers: &[(String, String)],
+    form: Option<&str>,
     most: usize,
     until: Instant,
     resolve: Option<&str>,
@@ -242,9 +247,21 @@ pub fn go(
     let path = HSTRING::from(url.path());
     let request = Handle::new(unsafe {
         let none = PCWSTR::null();
-        WinHttpOpenRequest(to.0, w!("GET"), &path, none, none, std::ptr::null(), flags)
+        WinHttpOpenRequest(
+            to.0,
+            if form.is_some() { w!("POST") } else { w!("GET") },
+            &path,
+            none,
+            none,
+            std::ptr::null(),
+            flags,
+        )
     })?;
-    let never = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_AUTHENTICATION;
+    // Windows would use an open connection again, also one of another session, and then it does not say where that goes.
+    let never = WINHTTP_DISABLE_COOKIES
+        | WINHTTP_DISABLE_REDIRECTS
+        | WINHTTP_DISABLE_AUTHENTICATION
+        | WINHTTP_DISABLE_KEEP_ALIVE;
     set(&request, WINHTTP_OPTION_DISABLE_FEATURE, &never.to_ne_bytes())?;
     set(&request, WINHTTP_OPTION_AUTOLOGON_POLICY, &WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH.to_ne_bytes())?;
     if url.https {
@@ -260,7 +277,8 @@ pub fn go(
         let name: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_ne_bytes).collect();
         set(&request, WINHTTP_OPTION_RESOLUTION_HOSTNAME, &name)?;
     }
-    for (name, value) in headers {
+    let kind = form.map(|_| ("Content-Type".into(), "application/x-www-form-urlencoded".into()));
+    for (name, value) in headers.iter().chain(&kind) {
         let line: Vec<u16> = format!("{name}: {value}\r\n").encode_utf16().collect();
         unsafe { WinHttpAddRequestHeaders(request.0, &line, WINHTTP_ADDREQ_FLAG_ADD) }.map_err(failed)?;
     }
@@ -268,12 +286,14 @@ pub fn go(
     let (tell, steps) = channel();
     let closed = Arc::new(AtomicBool::new(false));
     let buffer = Arc::new(Buffer(std::cell::UnsafeCell::new([0; PIECE])));
+    let sent = Arc::new(form.unwrap_or_default().as_bytes().to_vec());
     let ear = Ear {
         tell,
         host: host.clone(),
         seen: AtomicBool::new(false),
         closed: closed.clone(),
         _buffer: buffer.clone(),
+        _form: sent.clone(),
     };
     let ear = Box::into_raw(Box::new(ear));
     set(&request, WINHTTP_OPTION_CONTEXT_VALUE, &(ear as usize).to_ne_bytes()).inspect_err(|_| {
@@ -295,7 +315,7 @@ pub fn go(
         std::mem::forget(request);
         Request(h, closed)
     };
-    talk(&request, host, &steps, &buffer, most, until)
+    talk(&request, host, &steps, &buffer, form.map(|_| &sent[..]), most, until)
 }
 
 fn talk(
@@ -303,6 +323,7 @@ fn talk(
     host: &Host,
     steps: &Receiver<Step>,
     buffer: &Buffer,
+    form: Option<&[u8]>,
     most: usize,
     until: Instant,
 ) -> Result<Reply, String> {
@@ -320,7 +341,9 @@ fn talk(
         }
     };
     // SAFETY: the handle is open, because only a refusal closes it before the end, and that ends this function.
-    next(unsafe { WinHttpSendRequest(request.0, None, None, 0, 0, 0) })?;
+    // The form belongs to `ear` as well, so it is there for as long as the request.
+    let (sent, long) = form.map_or((None, 0), |f| (Some(f.as_ptr().cast()), f.len() as u32));
+    next(unsafe { WinHttpSendRequest(request.0, None, sent, long, long, 0) })?;
     next(unsafe { WinHttpReceiveResponse(request.0, std::ptr::null_mut()) })?;
     let status = header(request, WINHTTP_QUERY_STATUS_CODE).and_then(|s| s.parse().ok()).unwrap_or(0);
     let mut reply = Reply {
@@ -329,7 +352,7 @@ fn talk(
         retry: header(request, WINHTTP_QUERY_RETRY_AFTER),
         body: vec![],
     };
-    while (200..300).contains(&status) {
+    while (200..300).contains(&status) || form.is_some() {
         let into = buffer.0.get();
         // SAFETY: `ear` keeps the buffer until the request is closed, and nobody looks at it before the next step.
         let began = unsafe { WinHttpReadData(request.0, into.cast(), PIECE as u32, std::ptr::null_mut()) };

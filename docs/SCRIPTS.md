@@ -4,7 +4,7 @@ Most skins need none. A script is for sums, for remembering things, and for list
 
 A panel names its script: `script = "toss.luau"`. The file is beside `skin.toml` and written in
 [Luau](https://luau.org), a friendly kind of Lua. Save it and it starts again. To read along:
-[toss.luau](../skins/toss/toss.luau), [notes.luau](../skins/notes/notes.luau) and [player.luau](../skins/player/player.luau).
+[toss.luau](../skins/toss/toss.luau), [calendar.luau](../skins/calendar/calendar.luau) and [player.luau](../skins/player/player.luau).
 
 ```lua
 my.count = 0
@@ -33,7 +33,7 @@ With `on.click = "run add"` on a part, each click counts one more. `{my.count}` 
 | `math`, `string`, `table`, `bit32`, `utf8` | The usual libraries. |
 
 `data` has `cpu`, `memory`, `memory_used`, `memory_free`, `memory_total`, `year`, `month`, `day`, `weekday`, `hour`,
-`minute`, `second`, `volume`, `muted`, `sound_output`, `battery`, `battery_charging`, `power_plugged`, `power_mode`, `brightness`, `network`, `network_kind`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
+`minute`, `second`, `volume`, `muted`, `sound_output`, `battery`, `battery_charging`, `power_plugged`, `power_mode`, `brightness`, `brightness_screen`, `network`, `network_kind`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
 start of Reshell. A reading that is not there yet is `nil`, so write `(data.cpu or 0)`.
 
 ### Data sources
@@ -54,11 +54,12 @@ end
 - One that is a list has its entries by number: `data.cores[1].name`. `for i, core in data.cores do` goes over them, and `#data.cores` counts them.
   Each entry has an `id`, so a copy of it in a list of your own glides.
 - A cover is only `true`, or `nil` when there is none.
-- Of a folder you get `data.desk.here`, `data.desk.count`, `data.desk.more` and the files, up to 2,000: `data.desk[1].name`. It is the folder that the panel of the script shows.
+- Of a folder you get `data.desk.here`, `data.desk.count`, `data.desk.more` and the first 2,000 files: `data.desk[1].name`. It is the folder that the panel of the script shows.
   A script sees names and never paths. It cannot open or change a file or go into another folder: only a click does that.
   Copying all of them into a list of your own can be too much, because that has at most 500 entries.
 - Of a search for files you get `data.hits.count`, `data.hits.busy`, `data.hits.whole`, `data.hits.idle` and the files: `data.hits[1].name` and `data.hits[1].folder`. A script cannot open one.
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
+- Of [questions](SKIN-SETTINGS.md#questions-from--questions) you get `data.asks.count` and the entries: `data.asks[1].title`. A script cannot answer one.
 - Of what was copied you get `data.copied.count` and the entries: `data.copied[1].text`. A script cannot put one back or take one out.
 - Of a source from the web you get the names in `pick`, and the entries of `rows` by number: `data.weather.temp`, `data.weather[1].high`. What the person filled in
   (`ask`) a script does not get.

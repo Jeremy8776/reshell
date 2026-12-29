@@ -4,6 +4,7 @@
 format = 2
 name = "Quick settings"
 about = "Click the right end of the bar for volume, brightness, network and Bluetooth."
+kind = "panel"
 
 # What this skin may change. Reshell asks you once, the first time you use one of them.
 # Showing the values needs no permission.

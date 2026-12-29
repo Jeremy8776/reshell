@@ -30,7 +30,7 @@ pub enum Op {
 }
 
 /// States the program switches by itself.
-pub const BUILT_IN: [&str; 12] = [
+pub const BUILT_IN: [&str; 14] = [
     "hover",
     "pressed",
     "dragged",
@@ -42,7 +42,9 @@ pub const BUILT_IN: [&str; 12] = [
     "picked",
     "chosen",
     "undoable",
+    "maximised",
     "receiving",
+    "takes_folders",
 ];
 
 /// More would be a mistake, and very deep nesting could exhaust the stack.
@@ -285,7 +287,7 @@ mod tests {
     fn holds(s: &str) -> bool {
         let data = Data { cpu: Some(85), ..Default::default() };
         let my = Record::from([("name".into(), Val::Text("Bo".into())), ("n".into(), Val::Num(2.0))]);
-        let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
+        let world = World::of(&data);
         let scope = Scope { world: &world, my: &my, ask: &my, fed: &Fed::new(), item: None, more: 0 };
         let state = |of: Option<&str>, s: &str| matches!((of, s), (None, "hover") | (Some("today"), "open"));
         Cond::parse(s).unwrap_or_else(|e| panic!("{s}: {e}")).holds(&state, &scope)

@@ -4,6 +4,8 @@
 //! What is typed goes into the value of the field at once, so a list can follow a search word by letter.
 use crate::app::App;
 use crate::clipboard;
+use crate::events::Held;
+use crate::stepping::Letters;
 use crate::view::View;
 use reshell_skin::edit::{Edit, Key};
 use reshell_skin::{Art, Focus, Name, Record, Trigger, Val, within};
@@ -24,6 +26,7 @@ pub struct Typing {
     half: Option<u16>,
     /// The panels that take the keyboard and were open at the last look. `None`: nobody has looked yet.
     pub had: Option<Vec<String>>,
+    pub letters: Letters,
     /// The field got the keyboard together with its panel, not by hand.
     pub with_panel: bool,
 }
@@ -49,6 +52,12 @@ impl App {
         }
         self.desk.session.focus = Some(Focus { key: key.into(), edit });
         self.desk.changed = true;
+    }
+
+    /// `"type none"`: the keys are for the panel again, and for the files in it.
+    pub fn stop_typing(&mut self) {
+        self.leave(true);
+        self.desk.session.at = None;
     }
 
     /// Stop typing. `back` gives the keyboard to the window that had it before.
@@ -95,19 +104,21 @@ impl App {
         }
     }
 
-    pub fn typed(&mut self, char: u16) {
+    pub fn typed(&mut self, window: isize, char: u16) {
         let units = self.desk.typing.half.take().into_iter().chain([char]);
         match char::decode_utf16(units).last() {
+            Some(Ok(c)) if self.desk.session.focus.is_none() => _ = self.letter_for_name(window, c),
             Some(Ok(c)) if !c.is_control() => self.edit(|e| e.insert(c.encode_utf8(&mut [0; 4]))),
             Some(Err(_)) if (0xd800..0xdc00).contains(&char) => self.desk.typing.half = Some(char),
             _ => {}
         }
     }
 
-    pub fn key(&mut self, window: isize, key: u16, shift: bool, ctrl: bool) {
-        if self.steer(window, key, shift) {
+    pub fn key(&mut self, window: isize, key: u16, held: Held) {
+        if self.steer(window, key, held) || held.alt {
             return;
         }
+        let Held { shift, ctrl, .. } = held;
         let Some(focus) = &self.desk.session.focus else { return };
         let field = focus.key.clone();
         let step = |plain, word| if ctrl { word } else { plain };

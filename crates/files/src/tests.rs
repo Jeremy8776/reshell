@@ -11,7 +11,10 @@ use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO
 use windows::Win32::System::Ole::{DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
 use windows::core::{GUID, HSTRING, PCWSTR};
 
+mod below;
 mod carried;
+mod restored;
+mod zipped;
 
 /// Gone when the test is over, also when it failed.
 struct Folder(PathBuf);
@@ -35,7 +38,7 @@ impl Folder {
         self.named(name)
     }
     fn named(&self, name: &str) -> Named {
-        Named { file: name.into(), stamp: Stamp::of(&self.join(name)).unwrap() }
+        Named { file: name.into(), stamp: Stamp::of(&self.join(name)).unwrap(), ..Default::default() }
     }
     fn at(&self, inside: &[&str]) -> Place {
         Place {
@@ -59,7 +62,9 @@ impl Folder {
     /// What lies in the bin and comes from here: the notes of Windows and the things themselves.
     fn binned(&self) -> Vec<PathBuf> {
         let bin = PathBuf::from(format!(r"{}\$Recycle.Bin", &self.0.to_str().unwrap()[..2]));
-        let mine: Vec<u8> = self.0.to_str().unwrap().encode_utf16().flat_map(u16::to_le_bytes).collect();
+        // With what comes after its name, or it would find what belongs to another test whose folder begins with the same name.
+        let mine = format!(r"{}\", self.0.to_str().unwrap());
+        let mine: Vec<u8> = mine.encode_utf16().flat_map(u16::to_le_bytes).collect();
         let mut out = vec![];
         for e in bin.read_dir().into_iter().flatten().flatten() {
             for e in e.path().read_dir().into_iter().flatten().flatten() {
@@ -152,7 +157,11 @@ fn another_name_and_back() {
     let d = f.folder("one.two");
     fine(name(&d, "three"));
     f.file("three\\in.txt", "");
-    let what = Named { file: "in.txt".into(), stamp: Stamp::of(&f.join("three\\in.txt")).unwrap() };
+    let what = Named {
+        file: "in.txt".into(),
+        stamp: Stamp::of(&f.join("three\\in.txt")).unwrap(),
+        ..Default::default()
+    };
     fine(Order::Rename { at: f.at(&["three"]), what, to: "out.txt".into() });
     assert_eq!(f.names("three"), ["out.txt"]);
 }
@@ -264,6 +273,7 @@ fn a_new_folder() {
     let f = Folder::new("new");
     let one = fine(Order::NewFolder { at: f.at(&[]) });
     let two = fine(Order::NewFolder { at: f.at(&[]) });
+    assert_eq!(one.there().map(|n| n.file).collect::<Vec<_>>(), ["New folder"], "so that it can be chosen");
     assert_eq!((f.names("").len(), f.names("")[0].as_str()), (2, "New folder"));
     back(two);
     assert_eq!(f.names(""), ["New folder"]);
@@ -272,6 +282,25 @@ fn a_new_folder() {
     back(one);
     assert_eq!(f.names("").len(), 0);
     assert!(f.binned().iter().any(|p| p.join("mine.txt").exists()));
+}
+
+#[test]
+fn a_new_file_of_a_kind_that_windows_offers() {
+    let f = Folder::new("new file");
+    let new = |ending: &str| Order::NewFile { at: f.at(&[]), ending: ending.into() };
+    let one = fine(new("txt"));
+    let two = fine(new("txt"));
+    let name = one.there().next().unwrap().file;
+    assert_eq!((name.as_str(), f.names("").len()), (new_name("txt").as_str(), 2));
+    back(two);
+    back(one);
+    assert_eq!(f.names("").len(), 0);
+    // This one has something in it from the start, and is no empty file with that ending.
+    if let Some(Start::These(begins)) = start_of("zip") {
+        let zip = fine(new("zip")).there().next().unwrap().file;
+        assert_eq!(std::fs::read(f.join(&zip)).unwrap(), begins);
+    }
+    assert!(matches!(wrong(new("no such kind")), Problem::Other(_)));
 }
 
 #[test]
@@ -385,7 +414,8 @@ fn a_way_that_is_too_long() {
     let deep = PathBuf::from(format!(r"\\?\{}\{part}\{part}", f.0.display()));
     create_dir_all(&deep).unwrap();
     write(deep.join("a.txt"), "a").unwrap();
-    let what = Named { file: "a.txt".into(), stamp: Stamp::of(&deep.join("a.txt")).unwrap() };
+    let what =
+        Named { file: "a.txt".into(), stamp: Stamp::of(&deep.join("a.txt")).unwrap(), ..Default::default() };
     let at = || f.at(&[&part, &part]);
     let orders = [
         Order::Rename { at: at(), what: what.clone(), to: "b.txt".into() },
@@ -478,4 +508,29 @@ fn what_is_only_online() {
     brought(&[film()], DROPEFFECT_MOVE, f.at(&["sync", "in"]));
     assert_eq!(f.names("sync\\in"), ["film.mp4"]);
     assert!(cloud::online(&f.join("sync\\in\\film.mp4")));
+}
+
+#[test]
+fn a_shortcut_beside_the_file() {
+    let f = Folder::new("link");
+    let (a, d) = (f.file("a b.txt", "a"), f.folder("d"));
+    f.file("d - Shortcut.lnk", "mine");
+    let done = fine(Order::Link { at: f.at(&[]), what: vec![a.clone(), d] });
+    let two = fine(Order::Link { at: f.at(&[]), what: vec![a] });
+    let all = [
+        "a b.txt",
+        "a b.txt - Shortcut (2).lnk",
+        "a b.txt - Shortcut.lnk",
+        "d",
+        "d - Shortcut (2).lnk",
+        "d - Shortcut.lnk",
+    ];
+    assert_eq!(f.names(""), all);
+    assert_eq!(f.text("d - Shortcut.lnk"), "mine", "nothing is written over");
+    // Windows writes the path in the letters of this computer as well, which are one byte each here.
+    let (link, name) = (std::fs::read(f.join("a b.txt - Shortcut.lnk")).unwrap(), b"\\a b.txt\0");
+    assert!(link.windows(name.len()).any(|w| w == name), "it leads to the file");
+    back(two);
+    back(done);
+    assert_eq!(f.names(""), ["a b.txt", "d", "d - Shortcut.lnk"]);
 }

@@ -21,9 +21,10 @@ From a [release](https://github.com/Jeremy8776/reshell/releases): extract the wh
     cargo run -p reshell
 
 As long as nobody has switched a skin on or off, a start by hand opens the control panel by itself. Otherwise click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
-the skins are on the left, and **the switch beside each one puts it on the screen or takes it away**. Any of them can be on
+the skins are in folders, on the left and as cards. Click a folder to open it. **The switch beside a skin puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
-file, read its mistakes. **Settings**, at the bottom left, has what belongs to Reshell itself:
+file, read its mistakes. The folder "Demos" has skins that only show what is possible. The panel can be resized, maximised and minimised like any window.
+**Settings**, at the bottom left, has what belongs to Reshell itself:
 the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, new versions, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
@@ -46,6 +47,20 @@ first one off and on again. Or give one of them keys of its own: click "Keys of 
 pickers. The panels change at once, and it is saved by itself into the skin file. Comments in it stay. Press "Make a copy"
 first if you want to keep the example as it is.
 
+The left of the editor has six topics, such as colours and movement. Open one, then choose what to change. Quicker: click **Point at it**, then click the thing itself on the
+screen, also on another skin.
+
+**When a skin needs your permission,** a window of Reshell's own asks, for all skins that are on at once. "Allow all" is for those that stay on this computer. What goes online stands apart, with the
+address it goes to, and needs a yes of its own. You can change each answer on the page of the skin.
+
+**Keep how it all stands.** "Layouts" in the control panel saves under a name which skins are on, where they are, and the theme. Click a name to switch. The menu of Reshell's icon beside the clock has them
+too, and "back to how it was" undoes a switch.
+
+**Connect your calendars and lists.** "Connections" in the control panel takes the address of a calendar from Google, Outlook or iCloud, or a file. All skins that you allow show what is in it. Tasks and notes
+that you write in one skin are in the others too, and stay when Reshell restarts. How to get the address, and how any program can write such a file: [connect anything](docs/CONNECTIONS.md).
+
+**Another order.** Pull the icons beside the clock, and the pinned programs in the dock and in Start, to where you want them. With the keyboard: Alt, Shift and an arrow.
+
 **One set of colours for all skins:** click a theme beside "Colours" in the settings of the control panel. `Paper` is light, `Moss` is dark green.
 It lies over the skins that are on and leaves their files as they are, and "Those of each skin" takes it away again. To make your own, copy
 a folder in `themes`, change the colours in it and choose it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
@@ -55,21 +70,22 @@ Or open the skin file from there, change something and save. The skins to begin 
 
 | Skin | What to do with it |
 |---|---|
-| `dock` | Move the mouse along the buttons. Open and close a program |
+| `dock` | Move the mouse along the buttons. Rest it on one to see the window. Open and close a program |
 | `bubble` | Click the clock, and a panel bubbles out of the bar |
 | `toss` | Take the widget on the desktop and throw it |
-| `notes` | Write a note on the desktop and press Enter. Click a note to drop it |
+| `notes` | Allow it once, then write a note on the desktop and press Enter. Click a note to drop it. "Put it back" brings the last one back |
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `controls` | Click the sliders on the bar: sound, screens, network and power in one panel. A click on a title opens that page of Windows Settings |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. Type a sum such as `12*4` or `15% of 80`, and the answer stands below. A click on it puts it into the field. Type `;` and a few letters to find what you have copied: Enter puts it on the clipboard again, for Ctrl+V. Type `/` and a part of a name to find a file: Enter opens it, a right click shows it in Explorer. Each of the two asks you once |
-| `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
-| `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel |
+| `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. When a program asks you something, answer it there. Hold the mouse on it for the buttons of the song. Windows shows its own pop-ups as well |
+| `tasks` | Allow it once: what is on today and what there is to do. Write a task and press Enter, click one to tick it off |
+| `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel. Allow it once, and it has a dot below each day on which something is. Click a day to see what, and to write a task for it |
 | `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. After a click in it the arrow keys go from file to file, and Space shows what is in one. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
 | `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Desktop icons" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
-| `explorer` | Allow it once: a file window like any other, with a button on the taskbar. One click chooses, two open. Type a path at the top, or click a part of it. It can open in place of Windows Explorer, see below |
-| `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
+| `explorer` | Allow it once: a file window like any other, with a button on the taskbar. One click chooses, two open. Type a path at the top, or click a part of it. The keys of Windows Explorer work, such as F2, Delete, Ctrl+Z and Alt with an arrow. It can open in place of Windows Explorer, see below |
+| `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads. Rest the mouse on a button to see its window, and right-click it to pin the program. The red numbers count its new notifications, and go away when you open the program |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
 | `zones` | Allow it once. Drag a window, hold Shift, and let go over one of the places that light up |
@@ -132,7 +148,9 @@ or names of yours, so you can hand it on.
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
-- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history and the web are built. Your own programs are a design so far.
+- [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history, questions and the web are built. Your own programs are a design so far.
+- [Connect anything](docs/CONNECTIONS.md): calendars, files, and how a program or an assistant writes one.
+- [Answer programs](docs/ASK.md): how a program, a script or an assistant asks you something, and the hook for Claude Code.
 - [In place of Explorer](docs/EXPLORER.md): a file window of our own, and how it opens where Explorer would.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
@@ -164,6 +182,8 @@ And quick ones, with any setting:
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `island` skin** (new on 28/12/2026) with your own songs and notifications, and the mouse on it. By a script it was seen resting and with the volume, on a copy in which a timer stood in for a change.
+- **Questions on the `island`** (new on 29/12/2026) with your own programs and your real mouse: a notification with buttons, such as one of a chat program, and a request of Claude. By a script only made-up ones were tried, see [decisions](docs/DECISIONS.md#questions).
+  Not tried: whether Claude ends the hook when you answer there first, a request of an assistant that works for Claude, a click beside the buttons that opens Claude, and Claude in a terminal.
 - **Bent glass** (new on 28/12/2026): the edge of the `calendar` bends the wallpaper. Seen on the first screen only, with a wallpaper spread over all screens. Not tried: dragging it, the other ways to lay a wallpaper, a slide show.
 - **The `weather` skin** (new on 28/12/2026) with your own place, on your own wallpaper. By a script it was tried with the real Open-Meteo and two places picked for the test, see below.
   Not tried: after sleep and wake, a connection that comes back, behind a proxy, and a second skin that shares its answer.
@@ -222,6 +242,8 @@ first folder gets another name the skin says so, and it comes back with it. A do
 Then with the real mouse and real keys from a script, on a made-up folder too: the question of both skins is in front, Alt+Y answers it. A click goes into a folder
 and "Back" out of it. One click opens a file, two quick ones open it once, and its window is in front. The wheel scrolls to the last file and back. Pulling the panel by a file
 moves the panel and opens nothing. In the `stack` skin Tab, the arrows and Enter open a file, and the panel closes. Esc closes it as well, and the program from before has the keyboard.
+On 29/12/2026, by a script with orders in place of the mouse, the `stack` skin with real windows: the look at a window opens, goes along to the next button and makes way
+for the menu. "Pin to the bar" puts the program first. A pinned program that was closed starts with a click, and its button stays. Numbers of real notifications stand on the buttons.
 In the same way with `dock`, `bubble` and `notes` on together, all of them copies made for the test: "Switch ... off" in the menu of a panel takes away that skin alone, with the mouse
 and with its letter, down to the last one. Esc changes nothing, and the switches in the control panel bring them back. "Make a copy" puts the copy in the place of its
 original, also where that had been dragged to, and leaves the files of the original as they were. The skin editor on such a copy: sliders, one step back and forth, values typed as text,
@@ -306,6 +328,13 @@ A latitude that does not exist, such as 95, is accepted. The page then says that
 Once, the panels of the test copy were gone in the middle of a try. It did not happen again, and its cause is not known.
 The `controls` skin, by a script on 28/12/2026 on a separate copy, without the mouse: the panel opens and shows the real output for sound, the network, the volume, the brightness, the power mode, and
 all three screens with their names, sizes and rates, one of them upright. Not tried: its sliders, switches and links with the mouse, a change of the output or of the screens while it is open, and a computer with a battery.
+Connections, by a script on 29/12/2026 on a separate copy, with made-up data and a server on this computer: nothing is asked of the server before the yes for the skins. A calendar and a JSON file show in `tasks`, `notes` and
+`calendar` together with what Reshell keeps, also after a restart. Tasks and notes written in each of the three, one for another day, ticking off, removing and "Put it back". A click on something from elsewhere changes nothing. A file that
+changes is shown within 4 seconds, one entry with a mistake is named, and what somebody writes into `items.toml` by hand stays. "Read again", a server that has nothing there or sends on to another host, "Remove" with its question, and
+"Choose a file". This found two mistakes, which are mended: `tasks` said "Nothing for today" while it waited for its yes, and `calendar`, `tasks` and `notes` lay over each other at first.
+Not tried: "Paste its address" with the real clipboard, a real calendar of Google, Outlook or iCloud, midnight, and a screen reader.
+On the same day, in the same way: layouts from the menu of Reshell's icon, one of them with another theme, and "Back to how it was". Pulling a pinned program in `start`, and Alt, Shift and an arrow. In the look editor: opening
+a folded state, and changing a colour while a theme is on. The theme is off that skin until the editor closes. Not tried: brightness for one screen of several, because asking a screen can turn it black for a moment.
 The ZIP file of a release, by a script on 28/12/2026, extracted to another folder and started as with a double click, on a separate copy: the control panel opens. `reshell.exe` alone, as Explorer starts it
 out of the ZIP file, says in a message that all of it has to be extracted (it ended without a word at first, which is mended). `restore-taskbar.cmd` with the mark that Windows gives to downloaded files, with a
 harmless script in place of the real one: Windows refused it at first, which is mended. Not tried: the warning of SmartScreen, and a PC on which nothing of ours was built.
@@ -317,7 +346,7 @@ which programs were open on the other screens.
 
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
-- The notes of the `notes` skin are forgotten when Reshell restarts, and when the skin is switched off.
+- What you connect is only read. Google Tasks, Microsoft To Do and changing a calendar need a sign-in, which is not built.
 - There are no previews. Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
 - A panel with `layer = "top"` can cover Windows' own window that says that a file is in use. The `files` skin is below all windows, so it does not.
 - What Explorer or another program moved out of the `files` skin with the mouse, only that program can bring back.

@@ -16,6 +16,7 @@ use fault::problem;
 use mlua::{Function, Lua, LuaOptions, StdLib, Table, Value, VmState};
 use reach::Desk;
 use reshell_skin::{Action, Fed, Needs, Problem, Record, Skin, World};
+pub use sources::MOST_GIVEN;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -90,7 +91,7 @@ pub fn needs(source: &str) -> Needs {
         n.memory |= word == "memory" || word.starts_with("memory_");
         n.sound |= word == "volume" || word == "muted" || word == "sound_output";
         n.energy |= word.starts_with("battery") || word == "power_plugged" || word == "power_mode";
-        n.brightness |= word == "brightness";
+        n.brightness |= word == "brightness" || word == "brightness_screen";
         n.network |= word == "network" || word == "network_kind";
         n.language |= word == "language" || word == "language_name";
         n.radios |= word == "wifi" || word == "bluetooth";

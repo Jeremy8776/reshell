@@ -8,7 +8,9 @@ mod answers;
 mod app;
 mod apps;
 mod args;
+mod asking;
 mod attention;
+mod bar_pins;
 mod bars;
 mod blocks;
 mod bonds;
@@ -35,11 +37,16 @@ mod going;
 mod grid;
 mod hand;
 mod handover;
+mod helper;
 mod home;
 mod icons;
+mod items;
 mod kept;
 mod keys;
+mod landing;
 mod language;
+mod layouts;
+mod leave;
 mod line;
 mod load;
 mod menu;
@@ -47,36 +54,46 @@ mod mirror;
 mod notice;
 mod notifications;
 mod open_windows;
+mod order;
 mod own;
+mod owners;
 mod paint;
 mod permit;
 mod preview;
 mod programs;
 mod question;
+mod questions;
 mod readings;
+mod remembered;
 mod render;
 mod said;
 mod screen_facts;
 mod screens;
 mod scripts;
+mod sealed;
 mod searches;
 mod settings;
 mod shortcut;
 mod show;
 mod sizing;
 mod skins;
+mod snap;
 mod sources;
 mod startup;
+mod stepping;
 mod store;
 mod strip;
 mod takeover;
 mod theme;
 mod theme_wall;
+mod thumbs;
 mod tiling;
 mod tray;
 mod tray_icons;
+mod twins;
 mod typing;
 mod uia;
+mod unread;
 mod update;
 mod use_file;
 mod view;
@@ -120,8 +137,10 @@ fn main() -> ExitCode {
             println!("{}", args::HELP);
             Ok(())
         }
+        Ok(Todo::ForFiles(job)) => helper::run(job),
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::GuardWaits) => takeover::guard_waits(),
+        Ok(Todo::Ask) => asking::ask(),
         Ok(Todo::Restore) => takeover::restore()
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
@@ -356,6 +375,7 @@ fn turn(app: &mut app::App, events: &Receiver<events::Event>) -> windows::core::
         // First, because somebody is waiting for that window.
         app.folders.end();
         app.save_edits(true);
+        app.keep_values();
         app.put_windows_back();
         app.end_wallpaper();
         return Ok(false);

@@ -143,7 +143,7 @@ impl Piece {
 
     fn update(&mut self, old: Option<&Node>, n: &Node, at: At, wait: f32, c: &Ctx) -> Result<()> {
         // At the start only what the skin wants to come from somewhere does so.
-        let still = c.first && !(old.is_none() && n.from.is_some());
+        let still = (c.first || n.steady && old.is_none()) && !(old.is_none() && n.from.is_some());
         let motion = n.from.filter(|_| old.is_none()).map_or(n.motion, |f| f.1);
         let way = if still { Way::jump(c.now) } else { c.way(&motion, wait) };
         let jump = Way::jump(c.now);
@@ -156,7 +156,7 @@ impl Piece {
         if old.is_none() {
             // Where it comes from. Without a word about it things fade in, but not all at the start.
             let from = n.from.map_or(n.look, |f| f.0);
-            let unseen = n.resting || (n.from.is_none() && !c.first);
+            let unseen = n.resting || (n.from.is_none() && !c.first && !n.steady);
             self.look(&Look { opacity: if unseen { 0.0 } else { from.opacity }, ..from }, n, k, jump)?;
         }
         // A highlight that was away appears in place.
@@ -231,7 +231,7 @@ impl Piece {
 
     /// Set out to where it goes when it leaves. Gives the time when it is gone, or nothing when it is now.
     fn leave(&mut self, last: Option<&Node>, wait: f32, c: &Ctx) -> Result<Option<Instant>> {
-        let Some(n) = last.filter(|n| !n.resting) else { return Ok(None) };
+        let Some(n) = last.filter(|n| !n.resting && !n.steady) else { return Ok(None) };
         let fade = Motion { spring: Some(LEAVE), ..Default::default() };
         let (look, motion) = n.to.unwrap_or((Look { opacity: 0.0, ..n.look }, fade));
         self.look(&look, n, c.scale, c.way(&motion, wait))?;

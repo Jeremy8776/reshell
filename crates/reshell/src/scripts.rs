@@ -2,12 +2,10 @@
 //! A script with a fault is stopped until the next save. Its panel keeps what it shows, and all others go on.
 use crate::app::App;
 use crate::load;
-use crate::programs::{self, is_program, is_window};
+use crate::programs::{self, is_program};
 use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
-use reshell_skin::{
-    Action, App as Button, Data, Fed, Problem, Problems, Record, Session, Skin, Val, Who, World,
-};
+use reshell_skin::{Action, Data, Fed, Problem, Problems, Record, Session, Skin, Who, World};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -68,7 +66,7 @@ fn itself(skin: &Skin, panel: usize, screen: isize) -> Who {
 /// For `--check`: run each script once, with nothing on the screen.
 pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Problems> {
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
-    let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
+    let world = World::of(&data);
     run_once(skin, sources, &world, skin.answers(&|_| None), Fed::new()).err()
 }
 
@@ -117,6 +115,8 @@ impl App {
                 programs: &self.programs.list,
                 tray: &self.tray_icons.list,
                 active: self.active.map(|a| a as u64),
+                pins: &self.bar.pins,
+                notices: self.bar.notices(&self.desk),
             };
             let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
             let session = &self.desk.session;
@@ -137,12 +137,20 @@ impl App {
         let skin = self.desk.live.skin();
         let panel = skin.panels[who.panel].name.clone();
         let item = match who.app {
+            // Before the programs: one that is pinned to the bar is told about as its windows are.
+            Some(id) if self.desk.session.of_windows(skin, &who.key) => {
+                let world = World {
+                    apps: &self.buttons,
+                    active: self.active.map(|a| a as u64),
+                    pins: &self.bar.pins,
+                    notices: self.bar.notices(&self.desk),
+                    ..World::of(&self.data)
+                };
+                world.entry(id).map(|e| e.record())
+            }
             Some(id) if is_program(id) => self.programs.list.iter().find(|p| p.id == id).map(programs::entry),
             Some(id) if is_tray(id) => {
                 self.tray_icons.list.iter().find(|t| t.id == id).map(tray_icons::entry)
-            }
-            Some(id) if is_window(id) => {
-                self.buttons.iter().find(|b| b.id == id).map(|b| entry(b, self.active))
             }
             // An entry of its own, or a file.
             _ => self.desk.session.entry(skin, &who.key).cloned(),
@@ -167,6 +175,7 @@ impl App {
 
     /// Do something with the script of a panel, and then what it asks for. False: there was nothing to do.
     fn with(&mut self, panel: &str, f: impl FnOnce(&mut Script, &Given, Instant) -> Option<Done>) -> bool {
+        let notices = self.bar.notices(&self.desk);
         // A stopped script stays silent.
         let Some(m) = self.desk.scripts.running.get_mut(panel) else { return false };
         // The clock on the panels only moves when they show it, but a script may ask at any time.
@@ -177,6 +186,8 @@ impl App {
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
             active: self.active.map(|a| a as u64),
+            pins: &self.bar.pins,
+            notices,
         };
         let seconds = self.desk.scripts.began.elapsed().as_secs_f64();
         let session = &self.desk.session;
@@ -214,17 +225,6 @@ impl App {
             self.desk.changed = true;
         }
     }
-}
-
-/// What a script gets to know about an open window.
-fn entry(b: &Button, active: Option<isize>) -> Record {
-    Record::from([
-        ("id".into(), Val::Text(b.id.to_string())),
-        ("title".into(), Val::Text(b.title.clone())),
-        ("minimised".into(), Val::Flag(b.minimised)),
-        ("attention".into(), Val::Flag(b.attention)),
-        ("active".into(), Val::Flag(active == Some(b.id as isize))),
-    ])
 }
 
 #[cfg(test)]

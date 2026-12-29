@@ -1,21 +1,26 @@
 //! Triggers and what they do: `on.click = "toggle calendar"`, `on.timer = { every = 5, do = "run tick" }`.
+use crate::chord::Chord;
 use crate::control::{Dial, Level, Media, Order, PAGES, Power, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
+use crate::size::Side;
 use crate::skin::{Action, On, Press, Switch, Trigger};
 use crate::value::Name;
+use crate::walk::Pick;
 use toml::Spanned;
 use toml::de::DeValue;
 
-const ANYWHERE: [(&str, Trigger); 7] = [
+const ANYWHERE: [(&str, Trigger); 9] = [
     ("click", Trigger::Click),
     ("right_click", Trigger::RightClick),
+    ("middle_click", Trigger::MiddleClick),
     ("scroll_up", Trigger::ScrollUp),
     ("scroll_down", Trigger::ScrollDown),
     ("hover", Trigger::Hover),
     ("leave", Trigger::Leave),
     ("space", Trigger::Space),
+    ("made", Trigger::Made),
 ];
 const PANELS: [(&str, Trigger); 6] = [
     ("drag", Trigger::Drag),
@@ -25,10 +30,13 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 36] = [
+const ACTIONS: [&str; 60] = [
     "open",
     "close",
     "toggle",
+    "minimise",
+    "maximise",
+    "snap",
     "set",
     "clear",
     "flip",
@@ -44,24 +52,45 @@ const ACTIONS: [&str; 36] = [
     "settings",
     "empty",
     "pin",
+    "pick",
     "enter",
+    "unfold",
+    "fold",
     "reveal",
     "visit",
     "copy",
+    "copy_path",
+    "properties",
+    "windows_menu",
+    "link",
+    "compress",
+    "extract",
+    "choose",
+    "type",
     "rename",
     "recycle",
+    "restore",
+    "explorer",
     "cut",
     "paste",
     "new_folder",
+    "new_file",
     "undo",
     "up",
     "go",
+    "tab",
+    "another",
     "back",
     "forward",
     "windows",
     "power",
     "media",
     "dismiss",
+    "answer",
+    "add",
+    "finish",
+    "remove",
+    "take",
 ];
 const MOST: usize = 50;
 
@@ -81,6 +110,18 @@ pub fn read(s: &Section, sort: Option<Sort>, names: &Names, seen: &Seen) -> On {
         Some(Sort::Slider) => read(&[("slide", Trigger::Slide)]),
         Some(Sort::Field) => read(&[("enter", Trigger::Enter)]),
         _ => {}
+    }
+    if s.has("key") {
+        let t = s.sub("key");
+        for (name, span, v) in t.in_order() {
+            match Chord::parse(name) {
+                // Whoever presses a key means it as much as with a click.
+                Ok(c) => on.at.push((Trigger::Key(c), actions(&t, "click", v, names, seen))),
+                Err(e) => t.rd.report(span.start, e),
+            }
+        }
+    } else {
+        s.get("key");
     }
     let todo = |t: &Section| {
         let v = t.get("do");
@@ -167,13 +208,27 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
 /// The person decides about the very thing that is on the screen.
 fn by_sight(a: &Action) -> bool {
     use Action::*;
-    matches!(a, VisitItem | RenameItem | RecycleItem | CutItem | Paste(_) | NewFolder(_) | UndoChange)
+    matches!(
+        a,
+        VisitItem
+            | RenameItem
+            | RecycleItem
+            | RestoreItem
+            | CutItem
+            | LinkItem
+            | CompressItem
+            | ExtractItem
+            | Paste(_)
+            | NewFolder(_)
+            | NewFile(..)
+            | UndoChange
+    ) || matches!(a, AddItem(..) | FinishItem | RemoveItem | UndoRemove)
 }
 
 /// Files are only changed by a click or a key. `enter`: also with Enter in a field.
 fn by_the_person(key: &str, text: &str, enter: bool) -> Result<(), String> {
     match key {
-        "click" | "right_click" => Ok(()),
+        "click" | "right_click" | "middle_click" => Ok(()),
         "enter" if enter => Ok(()),
         _ if enter => Err(format!("\"{text}\" only works in on.click, on.right_click and on.enter")),
         _ => Err(format!("\"{text}\" only works in on.click and on.right_click")),
@@ -185,8 +240,8 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
     let with = with.trim();
     let need = |what: &str| if with.is_empty() { Err(format!("\"{text}\" needs {what}")) } else { Ok(()) };
     let switch = match what {
-        "open" | "set" => Switch::On,
-        "close" | "clear" => Switch::Off,
+        "open" | "set" | "unfold" => Switch::On,
+        "close" | "clear" | "fold" => Switch::Off,
         _ => Switch::Flip,
     };
     Ok(Some(match what {
@@ -204,6 +259,11 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if what == "copy" { Action::CopyItem } else { Action::RevealItem }
         }
+        "unfold" | "fold" | "toggle" if with == "item" && !names.panels.contains(&"item") => {
+            by_the_person(key, text, false)?;
+            Action::Unfold(switch)
+        }
+        "unfold" | "fold" => return Err(format!("{what} is written as \"{what} item\"")),
         "visit" if with == "item" => {
             if key != "click" {
                 return Err("\"visit item\" only works in on.click".into());
@@ -211,25 +271,85 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::VisitItem
         }
         "visit" => return Err("visit is written as \"visit item\"".into()),
-        "rename" | "recycle" | "cut" if with == "item" => {
+        "copy_path" | "properties" | "windows_menu" if with == "item" => {
+            by_the_person(key, text, false)?;
+            match what {
+                "copy_path" => Action::CopyPath,
+                "properties" => Action::Properties,
+                _ => Action::WindowsMenu,
+            }
+        }
+        "copy_path" | "properties" | "windows_menu" => {
+            return Err(format!("{what} is written as \"{what} item\""));
+        }
+        "choose" => {
+            by_the_person(key, text, false)?;
+            Action::Choose(match with {
+                "all" => Pick::All,
+                "none" => Pick::None,
+                "others" => Pick::Others,
+                _ => return Err("write \"choose all\", \"choose none\" or \"choose others\"".into()),
+            })
+        }
+        "type" => {
+            need("the name of a text field")?;
+            // The keyboard is never taken away from somebody who types elsewhere.
+            by_the_person(key, text, with == "none")?;
+            if with == "none" {
+                return Ok(Some(Action::StopTyping));
+            }
+            match names.part(s, (with, at)) {
+                Some(p) => Action::TypeIn(p),
+                None => return Ok(None),
+            }
+        }
+        "rename" | "recycle" | "restore" | "cut" | "link" | "compress" | "extract" if with == "item" => {
             by_the_person(key, text, what == "rename")?;
             match what {
                 "rename" => Action::RenameItem,
                 "recycle" => Action::RecycleItem,
+                "restore" => Action::RestoreItem,
+                "link" => Action::LinkItem,
+                "compress" => Action::CompressItem,
+                "extract" => Action::ExtractItem,
                 _ => Action::CutItem,
             }
         }
-        "rename" | "recycle" | "cut" => return Err(format!("{what} is written as \"{what} item\"")),
+        "rename" | "recycle" | "restore" | "cut" | "link" | "compress" | "extract" => {
+            return Err(format!("{what} is written as \"{what} item\""));
+        }
+        "explorer" => {
+            need("the name of a source with folder = \"Computer\"")?;
+            by_the_person(key, text, false)?;
+            Action::Explorer(with.into())
+        }
         "paste" | "new_folder" => {
             need("the name of a source with from = \"folder\"")?;
             by_the_person(key, text, false)?;
             if what == "paste" { Action::Paste(with.into()) } else { Action::NewFolder(with.into()) }
         }
+        "new_file" => {
+            by_the_person(key, text, false)?;
+            let how = "new_file is written as \"new_file files txt\" or \"new_file files item\"";
+            let (feed, ending) = with.split_once(' ').map(|w| (w.0, w.1.trim())).ok_or(how)?;
+            if ending.is_empty() || !ending.chars().all(char::is_alphanumeric) {
+                return Err(how.into());
+            }
+            Action::NewFile(feed.into(), (ending != "item").then(|| ending.to_lowercase()))
+        }
         "undo" if with == "change" => {
             by_the_person(key, text, false)?;
             Action::UndoChange
         }
-        "undo" => return Err("undo is written as \"undo change\"".into()),
+        "undo" if with == "remove" => {
+            by_the_person(key, text, false)?;
+            Action::UndoRemove
+        }
+        "undo" => return Err("undo is written as \"undo change\" or \"undo remove\"".into()),
+        "add" | "finish" | "remove" => {
+            by_the_person(key, text, what == "add")?;
+            crate::items::action(what, with)?
+        }
         "reveal" | "copy" => return Err(format!("{what} is written as \"{what} item\"")),
         "enter" => return Err("enter is written as \"enter item\"".into()),
         "up" | "back" | "forward" => {
@@ -244,6 +364,19 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             by_the_person(key, text, true)?;
             crate::go::read(with)?
         }
+        "tab" => {
+            by_the_person(key, text, true)?;
+            crate::tabs::read(with)?
+        }
+        "another" => {
+            need("the name of a panel with window = true")?;
+            by_the_person(key, text, true)?;
+            let (window, to) = with.split_once(' ').unwrap_or((with, ""));
+            match names.panel(s, (window, at)) {
+                Some(p) => crate::tabs::read_another(p, to.trim())?,
+                None => return Ok(None),
+            }
+        }
         "open" | "close" | "toggle" => {
             need("the name of a panel")?;
             match names.panel(s, (with, at)) {
@@ -251,10 +384,24 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 None => return Ok(None),
             }
         }
-        "minimise" => {
+        "minimise" | "maximise" => {
             need("the name of a panel with window = true")?;
             match names.panel(s, (with, at)) {
-                Some(p) => Action::Minimise(p),
+                Some(p) if what == "minimise" => Action::Minimise(p),
+                Some(p) => Action::Maximise(p),
+                None => return Ok(None),
+            }
+        }
+        "snap" => {
+            let how = "snap is written as \"snap left files\" or \"snap right files\", with the name of your window";
+            let (side, name) = with.split_once(' ').ok_or(how)?;
+            let side = match side {
+                "left" => Side::Left,
+                "right" => Side::Right,
+                _ => return Err(how.into()),
+            };
+            match names.panel(s, (name.trim(), at)) {
+                Some(p) => Action::Snap(p, side),
                 None => return Ok(None),
             }
         }
@@ -289,6 +436,12 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::PinItem
         }
         "pin" => return Err("pin is written as \"pin item\"".into()),
+        "pick" => match (with, key) {
+            ("item", "click") => Action::PickItem,
+            ("all", "click") => Action::PickAll,
+            ("item" | "all", _) => return Err(format!("\"{text}\" only works in on.click")),
+            _ => return Err("write \"pick item\" or \"pick all\"".into()),
+        },
         "dismiss" => {
             need("\"item\", or the name of a source with from = \"notifications\" or \"clipboard\"")?;
             if !matches!(key, "click" | "right_click") {
@@ -296,6 +449,7 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             }
             if with == "item" { Action::DismissItem } else { Action::DismissAll(with.into()) }
         }
+        "answer" => crate::questions::read(key, text, with)?,
         // Neither a timer nor anything else but the person does one of these two.
         "windows" => match (with, key) {
             ("start", "click") => Action::WindowsStart,
@@ -311,6 +465,11 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 return Err(format!("\"{text}\" only works in on.click"));
             }
             _ => return Err("write \"show desktop\", \"show item\" or \"next language\"".into()),
+        },
+        "take" => match (with, key) {
+            ("folders", "click") => Action::TakeFolders,
+            ("folders", _) => return Err("\"take folders\" only works in on.click".into()),
+            _ => return Err("take is written as \"take folders\"".into()),
         },
         "power" => {
             let all = Power::ALL.map(|p| p.0);

@@ -1,14 +1,15 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
 use super::folder_facts::{Opener, folder_text};
 use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
-use super::packs::Group;
 use super::shelf::{self, Found, Tile};
+use super::shelves::{self, Browse};
 use super::theme_facts::{theme_note, theme_text, themes, wall_text};
 use crate::combo::Combo;
+use crate::permit::Wish;
 use crate::startup;
 use crate::theme;
 use crate::theme_wall::Heard;
-use reshell_skin::{Asks, Edge, LeftOut, Problems, Record, Val, whose};
+use reshell_skin::{Asks, Edge, LeftOut, Problems, RECYCLE_BIN, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
@@ -17,8 +18,11 @@ const MOST: usize = 50;
 const PATH: usize = 56;
 
 /// Everything in it is read when something may have changed, not all the time.
+#[derive(Clone)]
 pub struct Facts<'a> {
     pub skins: &'a [Found],
+    /// Which page is open, and which folders.
+    pub at: &'a Browse,
     /// The files of those that are on.
     pub on: &'a [PathBuf],
     /// The skin that the page is about.
@@ -143,75 +147,6 @@ fn place(f: &Facts) -> String {
     out
 }
 
-/// What stands over a group. `called` is the name of its place, when there are several. A place without anything of
-/// ours and without packs needs no groups.
-fn heading(group: &Group, grouped: bool, called: Option<&str>) -> String {
-    let name = match group {
-        _ if !grouped => "Skins",
-        Group::Default => "Default",
-        Group::Yours => "Your own",
-        Group::Pack(name) => name,
-    };
-    called.map_or(name.into(), |c| format!("{name} in {c}"))
-}
-
-/// The skins under the names of their groups. Two that look the same get the names of their folders.
-fn shelf(skins: &[Found], on: &[PathBuf], chosen: &Path) -> Vec<Record> {
-    let mut places: Vec<&Path> = skins.iter().map(Found::place).collect();
-    places.dedup();
-    let names = shelf::names(&places);
-    let many = places.len() > 1;
-    let mut out = vec![];
-    for (place, called) in places.iter().zip(&names) {
-        let all = || skins.iter().filter(|s| s.place() == *place);
-        let grouped = all().any(|s| s.group != Group::Yours);
-        let mut before = None;
-        for s in all() {
-            if before != Some(&s.group) {
-                before = Some(&s.group);
-                let heading = heading(&s.group, grouped, many.then_some(called));
-                out.push(Record::from([
-                    ("id".into(), text(format!("~{called}~{heading}"))),
-                    ("heading".into(), text(heading)),
-                ]));
-            }
-            // A pack stands under its own name, so only within it two can look the same.
-            let pack = if let Group::Pack(name) = &s.group { &name[..] } else { "" };
-            let its = || {
-                all().filter(|o| o.group == s.group || pack.is_empty() && !matches!(o.group, Group::Pack(_)))
-            };
-            let named = if s.name.is_empty() { &s.folder } else { &s.name };
-            let twice = its().filter(|o| o.name == s.name).count() > 1 || s.name == "Unnamed";
-            let says = match s.mistakes {
-                0 if twice => s.folder.clone(),
-                0 => String::new(),
-                n => count(n),
-            };
-            let label = [&named[..], &says[..], pack, if many { called } else { "" }];
-            let label: Vec<&str> = label.into_iter().filter(|l| !l.is_empty()).collect();
-            let label = label.join(", ");
-            let is_on = on.contains(&s.file);
-            // Two with one name need more than that name.
-            let which = if twice { format!("{named} in {}", s.folder) } else { named.clone() };
-            let which = if pack.is_empty() { which } else { format!("{which} of {pack}") };
-            let switch = format!("Switch {which} {}", if is_on { "off" } else { "on" });
-            let mut row = Record::from([
-                ("id".into(), text(s.file.display().to_string())),
-                ("name".into(), text(named)),
-                ("says".into(), text(says)),
-                ("label".into(), text(label)),
-                ("broken".into(), Val::Flag(s.mistakes > 0)),
-                ("active".into(), Val::Flag(s.file == chosen)),
-                ("on".into(), Val::Flag(is_on)),
-                ("switch".into(), text(switch)),
-            ]);
-            row.extend(tile(s.tile));
-            out.push(row);
-        }
-    }
-    out
-}
-
 const LATER: &str = "It asks you when it first needs to.";
 
 /// The number of the row about the clipboard history among those about folders. No folder of a skin can be called that.
@@ -244,6 +179,17 @@ fn search(folders: &[String], answer: Option<bool>) -> Record {
 
 /// What it wants to do with the files in this folder.
 fn change((folder, answer): &(String, Option<bool>)) -> Record {
+    if folder == RECYCLE_BIN || folder.starts_with(r"\\") {
+        let what = Wish::Change(folder.clone());
+        let what = if folder == RECYCLE_BIN { what } else { Wish::Server(folder.clone()) };
+        return apart(
+            folder,
+            what.lines().join(" "),
+            *answer,
+            "It does so when you click that in it.",
+            "It does not.",
+        );
+    }
     let what = "change files in {}: rename and move them, put them into the Recycle Bin, copy into it and make folders";
     let what = what.replace("{}", &whose(folder));
     apart(folder, what, *answer, "It does so when you click that in it.", "It can only show them.")
@@ -291,7 +237,6 @@ pub fn values(f: &Facts) -> Record {
     let folder = shelf::folder_of(f.chosen);
     let sought = (!f.search.0.is_empty()).then(|| search(f.search.0, f.search.1));
     let mut out = Record::from([
-        ("skins".into(), Val::List(shelf(f.skins, f.on, f.chosen))),
         ("name".into(), text(if f.ever { f.name } else { &folder })),
         ("about".into(), text(if f.ever { f.about } else { "" })),
         ("path".into(), text(f.chosen.display().to_string())),
@@ -348,6 +293,7 @@ pub fn values(f: &Facts) -> Record {
         ("wall_text".into(), text(wall_text(f))),
         ("wallpaper".into(), Val::Flag(f.wall.0)),
     ]);
+    out.extend(shelves::values(f.skins, f.on, f.chosen, f.at));
     out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
     out
 }
@@ -366,13 +312,18 @@ pub mod tests {
         notifications: false,
         windows: false,
         web: vec![],
+        items: vec![],
+        keep: vec![],
     };
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
 
+    static AT: Browse = Browse { page: shelves::Page::Skin, open: std::collections::BTreeSet::new() };
+
     pub fn facts<'a>(skins: &'a [Found], problems: Option<&'a Problems>) -> Facts<'a> {
         Facts {
             skins,
+            at: &AT,
             on: &*ON,
             chosen: Path::new("skins/mine/skin.toml"),
             shown: true,
@@ -474,65 +425,5 @@ pub mod tests {
         let f = Facts { shown: false, ..facts(&[], Some(&p)) };
         assert_eq!(values(&f)["state"].show(), "1 mistake");
         assert!(of(f).1.contains("until its mistakes are gone"));
-    }
-
-    #[test]
-    fn skins_with_the_same_name_can_be_told_apart() {
-        let found = |file: &str, name: &str, mistakes| Found {
-            group: Group::Yours,
-            file: PathBuf::from(file),
-            folder: shelf::folder_of(Path::new(file)),
-            name: name.into(),
-            about: String::new(),
-            mistakes,
-            tile: None,
-        };
-        let mut all = vec![
-            found("a/skins/bar/skin.toml", "Bar", 0),
-            found("a/skins/quick/skin.toml", "Quick", 0),
-            found("a/skins/quick-mine/skin.toml", "Quick", 0),
-            found("a/skins/worse/skin.toml", "", 3),
-        ];
-        let used = PathBuf::from("a/skins/quick/skin.toml");
-        let shelf = |all: &[Found], used: &Path| shelf(all, &[all[1].file.clone()], used);
-        let labels = |all: &[Found]| -> Vec<String> {
-            let row = |r: &Record| r.get("heading").or(r.get("label")).unwrap().show();
-            shelf(all, &used).iter().map(row).collect()
-        };
-        assert_eq!(labels(&all), ["Skins", "Bar", "Quick, quick", "Quick, quick-mine", "worse, 3 mistakes"]);
-        // The same skin at another place: the heading tells, and to a screen reader the entry itself.
-        all.push(found("b/skins/quick/skin.toml", "Quick", 0));
-        let got = labels(&all);
-        assert_eq!((&got[0][..], &got[1][..]), ("Skins in a", "Bar, a"));
-        assert_eq!(got[5..], ["Skins in b", "Quick, b"]);
-        let rows = shelf(&all, &used);
-        let active: Vec<_> = rows.iter().filter(|r| r.get("active").is_some_and(Val::holds)).collect();
-        assert_eq!((active.len(), active[0]["says"].show()), (1, "quick".into()));
-        let switches: Vec<String> = rows.iter().filter_map(|r| Some(r.get("switch")?.show())).collect();
-        assert_eq!(
-            switches[..3],
-            ["Switch Bar on", "Switch Quick in quick off", "Switch Quick in quick-mine on"]
-        );
-
-        // With one that comes with Reshell and a pack, each group has its heading.
-        all.truncate(3);
-        all.swap(0, 1);
-        all[0].group = Group::Default;
-        for name in ["Clock", "Quick"] {
-            let file = format!("a/skins/neon/{}/skin.toml", name.to_lowercase());
-            all.push(Found { group: Group::Pack("Neon".into()), ..found(&file, name, 0) });
-        }
-        let wanted = [
-            "Default",
-            "Quick, quick",
-            "Your own",
-            "Bar",
-            "Quick, quick-mine",
-            "Neon",
-            "Clock, Neon",
-            "Quick, Neon",
-        ];
-        assert_eq!(labels(&all), wanted);
-        assert_eq!(shelf(&all, &used).last().unwrap()["switch"].show(), "Switch Quick of Neon on");
     }
 }

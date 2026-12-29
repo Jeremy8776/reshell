@@ -3,6 +3,7 @@
 //! Invariants:
 //! - Only the person changes an answer, here. No skin can reach any of this.
 //! - A secret comes from the clipboard and is never shown again, not even in part. The page only says that there is one.
+use super::dialog::choose_folder;
 use super::facts::{Facts, text};
 use crate::app::App;
 use crate::clipboard;
@@ -10,17 +11,12 @@ use crate::menu;
 use crate::watch::plain;
 use reshell_skin::{Ask, AskKind, Record, Val, Who};
 use std::path::Path;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
-use windows::Win32::UI::Shell::{
-    FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
-};
-use windows::core::{HSTRING, w};
 
 /// What its buttons do.
 pub const ORDERS: [&str; 4] = ["fill_next", "fill_folder", "fill_paste", "fill_remove"];
 
 /// One question of the skin, and what is known about it.
+#[derive(Clone)]
 pub struct Field<'a> {
     pub ask: &'a Ask,
     /// What counts now. Of a secret only that there is one.
@@ -152,22 +148,6 @@ impl App {
         }
         self.news_for_panel = true;
         true
-    }
-}
-
-/// Windows' own window for it. `None`: the person has changed their mind.
-fn choose_folder(owner: HWND, title: &str) -> Option<String> {
-    // SAFETY: plain calls of COM on the thread that has the windows.
-    unsafe {
-        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
-        d.SetOptions(d.GetOptions().ok()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
-        let _ = d.SetTitle(&HSTRING::from(title));
-        let _ = d.SetOkButtonLabel(w!("Choose this folder"));
-        d.Show(Some(owner)).ok()?;
-        let name = d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
-        let path = name.to_string().ok();
-        CoTaskMemFree(Some(name.0 as _));
-        path
     }
 }
 

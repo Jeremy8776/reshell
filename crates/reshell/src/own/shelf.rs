@@ -3,7 +3,7 @@
 use super::packs::{self, Group, root_of};
 use crate::args;
 use crate::watch::{self, plain};
-use reshell_skin::{Color, LiveSkin, PAPER, Paint, Skin};
+use reshell_skin::{Color, LiveSkin, PAPER, Paint, Skin, SkinKind};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -21,6 +21,8 @@ pub struct Found {
     /// What it calls itself. Empty when it cannot be read.
     pub name: String,
     pub about: String,
+    /// What it is for, if it says so.
+    pub kind: Option<SkinKind>,
     pub mistakes: usize,
     /// `None` when it cannot be read.
     pub tile: Option<Tile>,
@@ -112,10 +114,16 @@ fn look(file: PathBuf) -> Found {
         folder: folder_of(&file),
         name: skin.name.clone(),
         about: skin.about.clone(),
+        kind: skin.kind,
         mistakes,
         tile: (mistakes == 0).then(|| Tile::of(skin)),
         file,
     }
+}
+
+/// The last folder of a place that says something.
+pub fn folder_name(place: &Path) -> String {
+    names(&[place]).pop().unwrap_or_default()
 }
 
 /// What to call places, so that each name is another one and no longer than it has to be. A folder called

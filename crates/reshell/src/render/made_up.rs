@@ -1,6 +1,8 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
 //! person listens to, keeps, copies or is told never gets into one.
-use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, Record, SortBy, Val, crumbs};
+use reshell_items::Day;
+use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs};
+use reshell_sources::NewKind;
 
 /// The pictures from the web. This and the number of the letter that stands for one.
 pub const WEB: u64 = 1000;
@@ -43,7 +45,17 @@ fn notices() -> (Vec<Record>, Vec<FileMark>) {
     let one = |(id, (app, title, text, time)): (u64, (&str, &str, &str, &str))| {
         let all = [("app", app), ("title", title), ("text", text), ("time", time), ("id", &id.to_string())];
         let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
-        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     (NOTICES..).zip(SAID).map(one).unzip()
 }
@@ -62,7 +74,17 @@ fn clips() -> (Vec<Record>, Vec<FileMark>) {
     let one = |(id, (text, time)): (u64, (&str, &str))| {
         let all = [("text", text), ("time", time), ("id", &id.to_string())];
         let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
-        (r, FileMark { id, file: String::new(), folder: false, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     (CLIPS..).zip(COPIED).map(one).unzip()
 }
@@ -70,7 +92,9 @@ fn clips() -> (Vec<Record>, Vec<FileMark>) {
 /// Two that are not like each other.
 pub fn screens() -> Vec<Record> {
     let one = |(i, (name, w, h, scale, hertz)): (usize, (&str, f64, f64, f64, f64))| {
-        crate::screen_facts::record(i + 1, name.into(), (w, h), scale, hertz, i == 0)
+        let mut r = crate::screen_facts::record(i + 1, name.into(), (w, h), scale, hertz, i == 0);
+        r.insert("brightness".into(), Val::Num(80.0));
+        r
     };
     let all = [("Large screen", 2560.0, 1440.0, 100.0, 144.0), ("Small screen", 1920.0, 1080.0, 125.0, 60.0)];
     all.into_iter().enumerate().map(one).collect()
@@ -100,14 +124,67 @@ fn files(sort: FileSort, only: &[String]) -> (Vec<Record>, Vec<FileMark>) {
         let r = Record::from([
             ("id".into(), Val::Text(id.to_string())),
             ("name".into(), text(name)),
+            ("short".into(), text(if folder { name } else { name.rsplit_once('.').map_or(name, |n| n.0) })),
             ("kind".into(), text(kind)),
             ("ending".into(), text(ending(name))),
+            ("hidden".into(), Val::Flag(false)),
+            ("online".into(), Val::Flag(false)),
             ("size".into(), if folder { Val::Nothing } else { Val::Num(size) }),
             ("changed".into(), text(changed)),
         ]);
-        (r, FileMark { id, file: name.into(), folder, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: name.into(),
+                folder,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     all.into_iter().map(one).unzip()
+}
+
+/// The numbers of what waits for an answer.
+const ASKS: u64 = 700;
+/// Who asks, what, more about it, and what can be answered.
+const ASKED: [(&str, &str, &str, &[&str]); 3] = [
+    (
+        "Helper",
+        "Run a program?",
+        "fold --boats 12 maps/islands.pdf\n\nMakes twelve paper boats of the map",
+        &["Allow", "Deny"],
+    ),
+    ("Chat", "Ada", "Shall we meet at the lake?", &["Reply", "Mark as read"]),
+    ("Backup", "Overwrite the old copy?", "", &["Yes", "No"]),
+];
+
+/// What waits for an answer.
+fn questions() -> (Vec<Record>, Vec<FileMark>) {
+    let one = |(id, (app, title, more, buttons)): (u64, (&str, &str, &str, &[&str]))| {
+        let text = |t: &str| if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) };
+        let texts = [("app", app), ("title", title), ("text", more), ("time", "2026-06-18T10:09:00")];
+        let mut r: Record = texts.map(|(n, t)| (n.to_string(), text(t))).into();
+        r.insert("id".into(), Val::Text(id.to_string()));
+        r.insert("buttons".into(), Val::Num(buttons.len() as f64));
+        for i in 0..reshell_skin::MOST_BUTTONS {
+            r.insert(format!("button_{}", i + 1), text(buttons.get(i).unwrap_or(&"")));
+        }
+        (
+            r,
+            FileMark {
+                id,
+                file: String::new(),
+                folder: false,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
+    };
+    (ASKS..).zip(ASKED).map(one).unzip()
 }
 
 /// The same for the disks of a computer.
@@ -122,16 +199,74 @@ fn disks() -> (Vec<Record>, Vec<FileMark>) {
             ("free".into(), Val::Num(free)),
             ("used".into(), Val::Num(1.0 - free / all)),
         ]);
-        (r, FileMark { id, file: letter.into(), folder: true, stamp: [0; 2], icon: Some((id, 0)) })
+        (
+            r,
+            FileMark {
+                id,
+                file: letter.into(),
+                folder: true,
+                stamp: [0; 2],
+                icon: Some((id, 0)),
+                ..Default::default()
+            },
+        )
     };
     let all = [("C:", "Windows", 1.0e12, 3.1e11), ("D:", "Photos", 2.0e12, 1.5e12)];
     (FILES..).zip(all).map(one).unzip()
+}
+
+/// The day of the clock in a picture.
+const TODAY: &str = "2026-06-18";
+/// The kind, the title, the day, the time, until when, where from, and whether it is done.
+type Plan = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, bool);
+/// In the order of time, as the real ones are.
+const PLANS: [Plan; 10] = [
+    ("task", "Send the map to Ada", "2026-06-17", "", "", "Reshell", false),
+    ("task", "Paint the boat", TODAY, "", "", "Reshell", false),
+    ("task", "Water the garden", TODAY, "", "", "Reshell", true),
+    ("event", "Lunch by the lake", TODAY, "12:30", "13:30", "Home", false),
+    ("event", "The Paper Boats", TODAY, "20:00", "22:30", "Music", false),
+    ("event", "Boat race", "2026-06-21", "", "", "Home", false),
+    ("event", "Train to the sea", "2026-06-26", "08:15", "11:40", "Home", false),
+    ("note", "The lamp needs a small bulb", "", "", "", "Reshell", false),
+    ("note", "Ask Ada about the islands", "", "", "", "Reshell", false),
+    ("note", "The red umbrella is hers", "", "", "", "Reshell", false),
+];
+
+/// All that fit the kinds and the days, as if the text of the skin had today in it. One around a whole month has more.
+fn items(i: &reshell_skin::Items) -> (Record, Vec<Record>) {
+    let today = Day::parse(TODAY).unwrap_or(Day(0));
+    // A text that has the first day of a month in it is more than this can know, so everything that comes is there.
+    let from = today.plus(-i32::from(i.back) - if i.ahead > 27 { 17 } else { 0 });
+    let to = today.plus(i.ahead.into());
+    let one = |(n, (kind, title, day, time, until, source, done)): (usize, &Plan)| {
+        let text = |t: &str| if t.is_empty() { Val::Nothing } else { Val::Text(t.into()) };
+        let is = Day::parse(day);
+        let late = *kind == "task" && !done && is.is_some_and(|d| d < today);
+        let fits = is.map_or(i.undated, |d| d >= from && d <= to || late);
+        let wanted = i.kinds.iter().any(|k| k.name() == *kind);
+        let texts =
+            [("kind", *kind), ("title", *title), ("text", ""), ("place", ""), ("day", *day), ("last", *day)];
+        let more = [("time", *time), ("until", *until), ("source", *source)];
+        let mut r: Record = texts.iter().chain(&more).map(|(n, v)| (n.to_string(), text(v))).collect();
+        r.insert("id".into(), Val::Text(n.to_string()));
+        let flags = [("done", *done), ("late", late), ("own", *source == "Reshell")];
+        r.extend(flags.map(|(n, on)| (n.to_string(), Val::Flag(on))));
+        (fits && wanted).then_some(r)
+    };
+    let list: Vec<Record> = PLANS.iter().enumerate().filter_map(one).collect();
+    let mut values =
+        Record::from([("today".into(), Val::Text(TODAY.into())), ("removed".into(), Val::Flag(false))]);
+    let numbers = [("count", list.len() as f64), ("more", 0.0), ("version", 1.0)];
+    values.extend(numbers.map(|(n, v)| (n.to_string(), Val::Num(v))));
+    (values, list)
 }
 
 /// What stands in place of a picture.
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
         WEB.. => return char::from_u32((id - WEB) as u32),
+        ASKS.. => ASKED.get((id - ASKS) as usize).map(|a| a.0),
         CLIPS.. => COPIED.get((id - CLIPS) as usize).map(|c| c.0),
         NOTICES.. => SAID.get((id - NOTICES) as usize).map(|n| n.0),
         FILES.. => NAMES.get((id - FILES) as usize).map(|f| f.0),
@@ -172,11 +307,22 @@ pub fn answer(from: &Origin) -> Answer {
             values.insert("count".into(), Val::Num(list.len() as f64));
             values.insert("fresh".into(), Val::Flag(true));
         }
+        Origin::Questions => {
+            (list, marks) = questions();
+            values.insert("count".into(), Val::Num(list.len() as f64));
+        }
         Origin::Clips => {
             (list, marks) = clips();
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
-        Origin::Folder { folder, sort, only } => {
+        Origin::NewFiles => {
+            let all =
+                [("Bitmap image", "bmp"), ("Text Document", "txt"), ("Compressed (zipped) Folder", "zip")];
+            let kind = |(name, ending): (&str, &str)| NewKind { ending: ending.into(), name: name.into() };
+            (values, list, _) = crate::said::from_kinds(&all.map(kind));
+        }
+        Origin::Folder { folder, only, manner } => {
+            let sort = &manner.sort;
             // A file window is in a folder. The disks beside it are not.
             let inside = folder == COMPUTER && !matches!(sort, SortBy::Is(_));
             let place = ["C:", "Users", "You", "Documents"].map(String::from);
@@ -190,12 +336,27 @@ pub fn answer(from: &Origin) -> Answer {
             way = crumbs(first, place);
             values.insert("back".into(), Val::Flag(true));
             values.insert("forward".into(), Val::Flag(false));
+            values.insert("going".into(), Val::Flag(false));
             values.insert("depth".into(), Val::Num(place.len() as f64));
-            values.insert("more".into(), Val::Num(0.0));
+            values.extend(["more", "chosen"].map(|n| (n.to_string(), Val::Num(0.0))));
+            values.insert("chosen_size".into(), Val::Nothing);
+            let flags = [("busy", false), ("whole", true), ("deep", false)];
+            values.extend(flags.map(|(n, on)| (n.to_string(), Val::Flag(on))));
             let sort = if let SortBy::Is(s) = sort { *s } else { FileSort::Name };
             (list, marks) = if folder == COMPUTER && !inside { disks() } else { files(sort, only) };
             values.insert("count".into(), Val::Num(list.len() as f64));
+            let group = [
+                ("folder", Val::Nothing),
+                ("group", Val::Nothing),
+                ("group_count", Val::Num(list.len() as f64)),
+            ];
+            list.iter_mut().for_each(|r| r.extend(group.clone().map(|(n, v)| (n.to_string(), v))));
+            if folder == RECYCLE_BIN {
+                let from = Val::Text(r"C:\Users\You\Documents".into());
+                list.iter_mut().for_each(|r| _ = r.insert("from".into(), from.clone()));
+            }
         }
+        Origin::Items(i) => (values, list) = items(i),
         Origin::Search { .. } => {
             (list, marks) = files(FileSort::Changed, &[]);
             list.iter_mut().for_each(|r| _ = r.insert("folder".into(), Val::Text("Documents".into())));
@@ -234,7 +395,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop']\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

@@ -76,18 +76,20 @@ pub struct Show {
     /// Tells its news from those of others.
     pub number: u64,
     common: Arc<Common>,
+    /// The window that this belongs to, which is one among others. `None`: a panel above all of them.
+    over: Option<isize>,
 }
 
 impl Show {
     /// `size` is the room for it in physical pixels.
-    pub fn begin(way: Way, size: (i32, i32)) -> Show {
+    pub fn begin(way: Way, size: (i32, i32), over: Option<isize>) -> Show {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let (number, common) = (NEXT.fetch_add(1, SeqCst), Arc::new(Common::default()));
         let its = common.clone();
         // Without a thread there is only the icon.
         let _ =
             std::thread::Builder::new().name("preview".into()).spawn(move || look(number, &way, size, &its));
-        Show { number, common }
+        Show { number, common, over }
     }
 
     fn host(&self) -> Option<HWND> {
@@ -102,6 +104,17 @@ impl Show {
         self.host().is_some_and(|h| unsafe { GetAncestor(HWND(window as _), GA_ROOT) } == h)
     }
 
+    /// The window that it has to come right after to lie over ours, and what `SetWindowPos` has to know for that.
+    /// It is not owned by ours: then a handler that hangs would hold us up as well.
+    fn after(&self, h: HWND) -> (Option<HWND>, SET_WINDOW_POS_FLAGS) {
+        let Some(over) = self.over else { return (Some(HWND_TOPMOST), Default::default()) };
+        match unsafe { GetWindow(HWND(over as _), GW_HWNDPREV) } {
+            Ok(w) if w == h => (None, SWP_NOZORDER),
+            Ok(w) => (Some(w), Default::default()),
+            Err(_) => (Some(HWND_TOP), Default::default()),
+        }
+    }
+
     /// Show the handler here on the desktop, or not at all. Does not wait for its thread.
     pub fn place(&self, to: Option<RECT>) {
         let Some(h) = self.host() else { return };
@@ -110,7 +123,8 @@ impl Show {
             match to {
                 Some(r) => {
                     let (w, h_) = (r.right - r.left, r.bottom - r.top);
-                    SetWindowPos(h, Some(HWND_TOPMOST), r.left, r.top, w, h_, calm | SWP_SHOWWINDOW)
+                    let (after, how) = self.after(h);
+                    SetWindowPos(h, after, r.left, r.top, w, h_, calm | how | SWP_SHOWWINDOW)
                 }
                 None => {
                     let still = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
@@ -123,8 +137,9 @@ impl Show {
     /// Above the panel again, after that has come up.
     pub fn raise(&self) {
         let Some(h) = self.host() else { return };
-        let flags = SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | SWP_NOMOVE | SWP_NOSIZE;
-        let _ = unsafe { SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
+        let (after, how) = self.after(h);
+        let flags = SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | SWP_NOMOVE | SWP_NOSIZE | how;
+        let _ = unsafe { SetWindowPos(h, after, 0, 0, 0, 0, flags) };
     }
 }
 
@@ -186,8 +201,11 @@ fn look_into(number: u64, p: &Path, size: (i32, i32), c: &Common) {
     c.host.store(0, SeqCst);
 }
 
-/// The one that Explorer shows for it. `None`: Windows has none.
-fn picture(p: &Path, size: (i32, i32)) -> Option<Image> {
+/// The one that Explorer shows for it. `None`: Windows has none, or the file may not be looked into.
+pub fn picture(p: &Path, size: (i32, i32)) -> Option<Image> {
+    if may(p) == May::Nothing {
+        return None;
+    }
     let item: IShellItemImageFactory =
         unsafe { SHCreateItemFromParsingName(&HSTRING::from(p), None) }.ok()?;
     let size = SIZE { cx: size.0.clamp(1, LARGEST), cy: size.1.clamp(1, LARGEST) };

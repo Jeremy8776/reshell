@@ -15,7 +15,7 @@ He agreed to stages 4 and 5 on the same day. All five stages are built. What ski
 
 | There | Missing |
 |---|---|
-| A folder as a list, sorted and filtered, with icons, up to 2,000 entries, and several chosen at a time | |
+| A folder as a list, sorted and filtered, with icons, up to 20,000 entries, and several chosen at a time | |
 | Going into a folder and back out, never above the allowed one | |
 | Looking into a file with Space | |
 | Opening a file as Explorer does, showing it there and copying it, also from a menu | Entries of other programs in that menu |

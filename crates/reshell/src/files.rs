@@ -7,9 +7,10 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::Image;
 use crate::file_icons::{Whose, dressed};
+use crate::permit::Wish;
 use crate::use_file;
-use reshell_skin::{FileUse, Origin, Record, Val};
-use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, path_of, written};
+use reshell_skin::{FileUse, Origin, Record, Val, within};
+use reshell_sources::{COMPUTER, Item, Kind, Listing, Look, Stamp, is_bin, is_far, path_of, written};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeSet, HashSet};
 use std::hash::{BuildHasher, Hash, RandomState};
@@ -41,14 +42,16 @@ pub struct Files {
 pub struct Card {
     pub id: u64,
     pub file: String,
+    /// The way to it from the folder that is shown.
+    pub below: Vec<String>,
     pub folder: bool,
     /// Tells it from another one that gets its name later.
     pub stamp: Stamp,
     /// The number of its picture. Files of one kind share theirs.
     pub picture: u64,
     pub whose: Whose,
-    /// What Windows calls it, when it is a notification.
-    pub notice: Option<u32>,
+    /// What Windows calls it, and when it came, when it is a notification.
+    pub notice: Option<(u32, i64)>,
     /// And when it is a copied text.
     pub clip: Option<String>,
     /// Where it is, when a search has found it: the allowed folder, and the way down from there.
@@ -102,6 +105,7 @@ impl Files {
         Card {
             id,
             file: i.file.clone(),
+            below: vec![],
             folder,
             stamp: i.stamp,
             picture: self.number(&whose),
@@ -112,14 +116,45 @@ impl Files {
         }
     }
 
+    /// The same for something on another computer. Nothing is asked there for its picture, because that could take long and hold
+    /// up the others.
+    fn far_card(&self, root: &str, inside: &[String], i: &Item) -> Card {
+        let whose = if i.kind == Kind::Folder { Whose::Folder } else { Whose::Ending(i.ending.clone()) };
+        let plain = Item { online: true, ..i.clone() };
+        Card { picture: self.number(&whose), whose, ..self.card(root, inside, &plain) }
+    }
+
     pub fn seen(&self, l: &Look, got: Listing) -> Seen {
-        let cards: Vec<Card> = got.items.iter().map(|i| self.card(&l.root, &l.inside, i)).collect();
-        let list = got.items.iter().zip(&cards).map(|(i, c)| record(i, c)).collect();
+        let (far, bin) = (l.is_far(), is_bin(&l.root, &l.inside));
+        let one = |i: &Item| {
+            let inside = [&l.inside[..], &i.below].concat();
+            let its = if far || i.disk.is_some() && is_far(std::slice::from_ref(&i.file)) {
+                self.far_card(&l.root, &inside, i)
+            } else {
+                self.card(&l.root, &inside, i)
+            };
+            // Nobody can go into a folder that is in the Recycle Bin.
+            Card { below: i.below.clone(), folder: its.folder && !bin, ..its }
+        };
+        let cards: Vec<Card> = got.items.iter().map(one).collect();
+        let mut list: Vec<Record> = got.items.iter().zip(&cards).map(|(i, c)| record(i, c)).collect();
+        let mut from = 0;
+        for all in got.items.chunk_by(|a, b| a.group == b.group) {
+            for (r, i) in list[from..].iter_mut().zip(all) {
+                r.insert("folder".into(), text(&i.below.join("\\")));
+                r.insert("group".into(), text(i.group));
+                r.insert("group_count".into(), Val::Num(all.len() as f64));
+            }
+            from += all.len();
+        }
         let values = [
             ("here".into(), text(called(&l.root, &l.inside))),
             ("depth".into(), Val::Num(l.inside.len() as f64)),
             ("count".into(), Val::Num(got.items.len() as f64)),
             ("more".into(), Val::Num(got.more as f64)),
+            ("busy".into(), Val::Flag(got.busy)),
+            ("whole".into(), Val::Flag(!got.busy && !got.cut && got.more == 0)),
+            ("deep".into(), Val::Flag(l.deep)),
         ];
         let mut values = Record::from(values);
         if l.root == COMPUTER {
@@ -144,11 +179,17 @@ pub fn record(i: &Item, c: &Card) -> Record {
     let mut r = Record::from([
         ("id".into(), Val::Text(c.id.to_string())),
         ("name".into(), text(i.name())),
+        ("short".into(), text(i.short())),
         ("kind".into(), text(kind)),
         ("ending".into(), text(&i.ending)),
         ("size".into(), i.size.map_or(Val::Nothing, |n| Val::Num(n as f64))),
         ("changed".into(), text(&i.changed)),
+        ("hidden".into(), Val::Flag(i.hidden)),
+        ("online".into(), Val::Flag(i.online)),
     ]);
+    if let Some(b) = &i.binned {
+        r.insert("from".into(), text(&b.from));
+    }
     if let (Some(d), Some(all)) = (&i.disk, i.size.filter(|n| *n > 0)) {
         r.insert("free".into(), Val::Num(d.free as f64));
         r.insert("used".into(), Val::Num(1.0 - d.free.min(all) as f64 / all as f64));
@@ -185,6 +226,28 @@ impl Desk {
         }
         self.forget_secrets();
     }
+    /// The person has said this. Of changing files nothing is known here: `permits` is asked each time.
+    pub fn heard(&mut self, wish: &Wish, allowed: bool) {
+        match wish {
+            // It may ask for something else by now.
+            Wish::Skin(asks) if *asks == self.live.skin().asks => self.answered(Some(allowed)),
+            Wish::Search(folders) if *folders == self.live.skin().search => {
+                self.answered_search(Some(allowed))
+            }
+            Wish::Clips => self.answered_clips(Some(allowed)),
+            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) | Wish::Server(_) => {}
+        }
+    }
+    /// Whether it makes sense to ask about this before the skin does. Not while it waits for something to be filled in.
+    pub fn can_be_asked(&self, wish: &Wish) -> bool {
+        let chosen = |f: &String| !f.starts_with("{ask.");
+        match wish {
+            Wish::Skin(asks) => asks.folders.iter().all(chosen) && self.can_read(),
+            Wish::Search(folders) => folders.iter().all(chosen),
+            Wish::Change(f) => chosen(f),
+            Wish::Clips | Wish::Server(_) => true,
+        }
+    }
     /// Whether the skin may be told what this source says.
     pub fn may_see(&self, from: &Origin) -> bool {
         match from {
@@ -203,12 +266,16 @@ impl Desk {
     /// everything that it would read waits for something to be filled in: nobody knows yet whether it will ever be.
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
+        let shows = !asks.folders.is_empty() || !asks.items.is_empty();
+        let reads = shows || asks.notifications || !asks.web.is_empty();
+        self.leave.is_none() && !self.vain && (reads && self.can_read() || asks.windows)
+    }
+    /// Something that it would read is ready, or it reads nothing.
+    fn can_read(&self) -> bool {
         // What was copied and a search have questions of their own.
         let other = |f: &Origin| matches!(f, Origin::Clips | Origin::Search { .. });
         let its = || self.live.skin().feeds.iter().filter(|f| f.from.private() && !other(&f.from));
-        let reads = !asks.folders.is_empty() || asks.notifications || !asks.web.is_empty();
-        let reads = reads && (its().next().is_none() || its().any(|f| self.ready(f)));
-        self.leave.is_none() && !self.vain && (reads || asks.windows)
+        its().next().is_none() || its().any(|f| self.ready(f))
     }
     pub fn asks_for_clips(&self) -> bool {
         self.live.skin().clipboard && self.clips.is_none() && !self.vain
@@ -227,13 +294,14 @@ impl App {
         // To arrange windows it needs no panel of its own.
         let there = self.desk.visible() || self.desk.shown && self.desk.live.skin().asks.windows;
         if self.desk.asks_by_itself() && there {
-            self.allowed();
+            self.allowed_by(true);
         }
         if self.desk.asks_for_clips() && self.desk.visible() {
-            self.may_show_clips();
+            self.may(Wish::Clips, true);
         }
         if self.desk.asks_for_search() && self.desk.visible() {
-            self.may_search();
+            let folders = self.desk.live.skin().search.clone();
+            self.may(Wish::Search(folders), true);
         }
     }
 
@@ -243,7 +311,7 @@ impl App {
         feed: &str,
         place: Vec<String>,
         file: String,
-        more: Vec<String>,
+        more: Vec<(Vec<String>, String)>,
         how: FileUse,
     ) {
         let skin = self.desk.live.skin();
@@ -251,7 +319,7 @@ impl App {
         let root = folder.clone();
         // The skin was checked for this, but it costs nothing to be sure.
         if !skin.asks.folders.contains(&root)
-            || how != FileUse::Copy
+            || !how.quiet()
                 && self.files.again(self.files.number((&root[..], &place[..], &file)), Instant::now())
             || !self.allowed()
         {
@@ -267,23 +335,45 @@ impl App {
         root: String,
         place: Vec<String>,
         file: String,
-        more: Vec<String>,
+        more: Vec<(Vec<String>, String)>,
     ) {
-        if how != FileUse::Copy {
+        if is_bin(&root, &place) && !matches!(how, FileUse::Properties) {
+            self.handover = None;
+            return crate::menu::tell(self.control.0, "This is in the Recycle Bin. Put it back first.");
+        }
+        if !how.quiet() {
             self.expect_window();
         }
         if self.desk.permits.not_too_often() {
-            use_file::use_file(how, move || {
+            // Explorer stays the way out of the window that opens in its place.
+            if how == FileUse::Show && crate::explorer::panel(self.desk.live.skin()).is_some() {
+                crate::explorer::spare_next();
+            }
+            let at = self.clicked_at();
+            use_file::use_file(how, at, move || {
                 let first = path_of(&root, &place, &file)?;
                 // One of the others may have gone meanwhile.
                 Ok([first]
                     .into_iter()
-                    .chain(more.iter().filter_map(|f| path_of(&root, &place, f).ok()))
+                    .chain(more.iter().filter_map(|f| path_of(&root, &f.0, &f.1).ok()))
                     .collect())
             });
         } else {
             self.handover = None;
         }
+    }
+
+    /// Where on the desktop the person has clicked, or the part that the keyboard is at.
+    fn clicked_at(&self) -> (i32, i32) {
+        let s = &self.desk.session;
+        let Some(key) = s.at.as_ref().or(s.hover.as_ref()) else { return crate::hand::cursor() };
+        let its = self.desk.views.iter().find(|v| within(key, &v.key));
+        let Some((v, scene)) = its.and_then(|v| Some((v, v.scene.as_ref()?))) else {
+            return crate::hand::cursor();
+        };
+        // With the mouse it is where the mouse is, and with a key in the middle of the part.
+        let part = s.at.as_ref().and_then(|k| scene.body.find(k)).map(|n| (n.touch.cx(), n.touch.cy()));
+        v.screen.to_desktop(part.unwrap_or(s.mouse))
     }
 
     /// Ask for the icons of the files that are on the screen.
@@ -307,6 +397,12 @@ impl App {
         let Some(i) = image.filter(|_| self.files.asked.contains(&id)) else { return };
         self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
         self.files.news = true;
+        self.count_file_icons();
+    }
+
+    fn count_file_icons(&mut self) {
+        let there = self.files.asked.iter().filter(|id| self.pictures.contains_key(id));
+        self.thumbs.icons(there.copied().collect());
     }
 
     /// Let go of the pictures of files that are no longer known.
@@ -314,7 +410,9 @@ impl App {
         let mut known: HashSet<u64> = self.hub.sources.cards().map(|c| c.picture).collect();
         known.extend(self.desks().flat_map(|d| &d.session.sights));
         self.files.asked.retain(|id| known.contains(id));
-        self.pictures.retain(|id, _| !is_file(*id) || known.contains(id));
+        let thumbs = &self.thumbs;
+        self.pictures.retain(|id, _| !is_file(*id) || known.contains(id) || thumbs.holds(*id));
+        self.count_file_icons();
     }
 }
 
@@ -335,21 +433,32 @@ mod tests {
             size: (kind != Kind::Folder).then_some(5),
             changed: "2026-12-27T12:30:05".into(),
             online: false,
+            hidden: false,
             dressed: false,
             stamp: Stamp::new(1, 2),
             disk: None,
+            ..Default::default()
         }
     }
     fn look(inside: &[&str]) -> Look {
         let inside = inside.iter().map(|s| s.to_string()).collect();
-        Look { root: r"D:\My Photos".into(), inside, sort: Sort::Name, turned: false, only: vec![] }
+        Look {
+            root: r"D:\My Photos".into(),
+            inside,
+            sort: Sort::Name,
+            turned: false,
+            only: vec![],
+            hidden: false,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn a_skin_sees_names_and_no_paths() {
         let all = vec![item("in", Kind::Folder), item("a.txt", Kind::File), item("Game.lnk", Kind::Link)];
         let f = Files::default();
-        let (values, list, cards) = f.seen(&look(&["2026"]), Listing { items: all.clone(), more: 7 });
+        let (values, list, cards) =
+            f.seen(&look(&["2026"]), Listing { items: all.clone(), more: 7, ..Default::default() });
         assert_eq!((&values["here"], &values["more"]), (&Val::Text("2026".into()), &Val::Num(7.0)));
         assert_eq!(values["depth"], Val::Num(1.0));
         let name = |i: usize| list[i]["name"].show();
@@ -364,7 +473,8 @@ mod tests {
         };
         assert_eq!([here("Desktop"), here(r"D:\My Photos"), here(r"D:\")], ["Desktop", "My Photos", "D:"]);
         // Another start of Reshell gives other numbers.
-        let other = Files::default().seen(&look(&["2026"]), Listing { items: all, more: 7 }).2;
+        let other =
+            Files::default().seen(&look(&["2026"]), Listing { items: all, more: 7, ..Default::default() }).2;
         assert!(other.iter().zip(&cards).all(|(a, b)| a.id != b.id));
     }
 

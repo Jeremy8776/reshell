@@ -71,7 +71,7 @@ mod tests {
         let skin = parse(src).unwrap_or_else(|e| panic!("{e}"));
         let (data, mut session) = (Data::default(), Session::default());
         session.stands.insert(("a".into(), 1), Stand { shift: 90.0, inward });
-        let world = World { data: &data, apps: &[], programs: &[], tray: &[], active: None };
+        let world = World::of(&data);
         let area = Area { id: 1, size: (1000.0, 600.0) };
         let s = Stage { skin: &skin, session: &session, world: &world, m: &Tens }.build(0, area, &[]);
         depth(skin.edge(0).unwrap(), &skin.panels[0], &s, area.size)

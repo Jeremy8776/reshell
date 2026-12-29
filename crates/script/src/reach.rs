@@ -182,6 +182,7 @@ pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
     data.raw_set("power_plugged", c.energy.plugged)?;
     data.raw_set("power_mode", c.energy.mode)?;
     data.raw_set("brightness", c.brightness)?;
+    data.raw_set("brightness_screen", c.lit.as_deref())?;
     data.raw_set("network", c.network.as_ref().map(|n| n.name.as_str()))?;
     data.raw_set("network_kind", c.network.as_ref().map(|n| n.kind))?;
     data.raw_set("wifi", c.wifi)?;

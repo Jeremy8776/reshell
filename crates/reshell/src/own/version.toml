@@ -1,4 +1,4 @@
-# ---- New versions of Reshell. This file goes on where settings.toml ends. ----
+# ---- New versions of Reshell. The last group of the settings. ----
 # The rows are made like those there. What the buttons do is in update/mod.rs.
 
 [part.version_part]
@@ -101,3 +101,111 @@ when."my.update_daily" = { text = "Stop looking", label = "Stop looking for new 
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
+
+# Its group in the settings.
+
+[part.group_program]
+type = "column"
+width = "fill"
+gap = 0
+content = ["head_program"]
+when."group_program.unfolded" = { content = ["head_program", "version_part", "quit_part"] }
+
+[part.head_program]
+type = "row"
+width = "fill"
+gap = 12
+padding = [11, 12]
+radius = 10
+background = "side"
+border = "none"
+move = "calm"
+label = "Open Reshell. New versions, and quitting."
+content = ["sign_program", "words_program", "flex", "arrow_program"]
+on.click = "flip group_program.unfolded"
+when."group_program.unfolded" = { label = "Close Reshell" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.sign_program]
+type = "icon"
+symbol = "E946"
+size = 16
+width = 22
+color = "quiet"
+
+[part.words_program]
+type = "column"
+gap = 1
+content = ["name_program", "says_program"]
+
+[part.name_program]
+text = "Reshell"
+align = "left"
+text_weight = 600
+
+[part.says_program]
+text = "New versions, and quitting."
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.arrow_program]
+type = "icon"
+symbol = "E76C"
+size = 9
+color = "quiet"
+move = "calm"
+when."group_program.unfolded" = { rotate = 90 }
+
+# Last and apart, because it ends everything.
+
+[part.quit_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "quit_row"]
+
+[part.quit_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["quit_label", "quit_side"]
+
+[part.quit_label]
+text = "Quit"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.quit_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["quit_text", "quit"]
+
+[part.quit_text]
+text = "All panels go away. The same skins are on when Reshell starts again."
+width = "fill"
+text_align = "left"
+wrap = true
+when."my.hidden" = { text = "All panels go away, and what Reshell hides of Windows comes back. The same skins are on when Reshell starts again." }
+when."my.icons_hidden" = { text = "All panels go away, and what Reshell hides of Windows comes back. The same skins are on when Reshell starts again." }
+
+[part.quit]
+text = "Quit Reshell"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run quit"
+when.hover = { background = "#ff7a9040" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+

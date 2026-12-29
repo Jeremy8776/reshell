@@ -1,0 +1,213 @@
+# Tasks: what is on today, and what there is to do. Write a task and press Enter. Click one to tick it off.
+# Your events come from the calendars that you connect in Reshell's control panel. A task from a connected file is shown
+# too, but only Reshell's own can be changed here.
+# Shows: one list from several places, and tasks that Reshell keeps for all skins.
+
+format = 2
+name = "Tasks"
+about = "What is on today and what there is to do, from your tasks and connected calendars. Click a task to tick it off."
+kind = "widget"
+
+[permissions]
+items = ["event", "task"]
+keep = ["task"]
+
+[my]
+line = ""
+
+# Today, with every task that is late or has no day.
+[data.todo]
+from = "items"
+undated = true
+
+[colors]
+paper = "#1b2430a6"
+raised = "#ffffff14"
+lit = "#ffffff2b"
+ink = "#ffffff"
+quiet = "#ffffffa6"
+accent = "#7ee0b8"
+late = "#ff9f8c"
+glint = "#ffffff8c"                         # the light on the upper edge
+shade = "#ffffff14"                         # and what is left of it below
+
+[springs]
+calm = { speed = 24, damping = 1 }
+settle = { speed = 16, damping = 0.75 }
+
+[panel.tasks]
+place = "free"
+x = 470                                     # beside the calendar
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+width = 290
+padding = [16, 16]
+gap = 10
+radius = 26
+background = "paper"
+backdrop = "bent"
+border = ["glint", "shade"]
+text_color = "ink"
+label = "Tasks"
+content = ["head", "list", "write"]
+when."not data.todo.count" = { content = ["head", "none", "write"] }
+when."data.todo.waiting" = { content = ["head", "no_answer"] }
+
+[part.head]
+type = "row"
+width = "fill"
+content = ["title", "date"]
+when."data.todo.removed" = { content = ["title", "undo"] }
+
+[part.title]
+text = "Today"
+width = "fill"
+text_align = "left"
+text_size = 17
+text_weight = 700
+
+[part.date]
+text = "{time:ddd d MMM}"
+color = "quiet"
+
+[part.undo]                                 # only there after one was removed
+text = "Put it back"
+label = "Put the task back that was removed last"
+padding = [3, 10]
+radius = 9
+background = "raised"
+move = "calm"
+on.click = "undo remove"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.95 }
+
+[part.no_answer]
+text = "Waiting for your permission. You can change your answer in Reshell's control panel."
+width = "fill"
+wrap = true
+text_align = "left"
+color = "quiet"
+
+[part.none]
+text = "Nothing for today."
+width = "fill"
+text_align = "left"
+color = "quiet"
+
+[part.list]
+type = "list"
+of = "data.todo"
+each = "entry"
+direction = "column"
+width = "fill"
+most = 12
+more = "rest"                               # for those after them
+scroll = true                               # when the screen is too small for all
+gap = 4
+
+[part.rest]
+text = "and {more} more"
+width = "fill"
+padding = [2, 8]
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.entry]
+type = "row"
+width = "fill"
+gap = 10
+padding = [7, 8]
+radius = 10
+move = "settle"
+label = "{item.title}, from {item.source}"
+content = ["elsewhere", "words"]
+when."item.own" = { content = ["tick", "words", "bin"], label = "{item.title}. Click to tick it off" }
+when."item.done" = { opacity = 0.5 }
+when.hover = { background = "raised" }
+when.new = { opacity = 0, y = -12 }
+when.gone = { opacity = 0, x = 30 }
+on.click = "finish item"
+
+[part.elsewhere]                            # not Reshell's own. As wide as a tick, so all words begin at one line
+type = "stack"
+width = 14
+height = 14
+content = ["dot"]
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 8
+background = "accent"
+
+[part.tick]
+type = "shape"
+shape = "circle"
+size = 14
+background = "none"
+border = "quiet"
+move = "calm"
+when."item.done" = { background = "accent", border = "accent" }
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["what"]
+when."item.time" = { content = ["what", "at"] }
+when."item.late" = { content = ["what", "since"] }
+
+[part.what]
+text = "{item.title}"
+width = "fill"
+wrap = true
+text_align = "left"
+
+[part.at]
+text = "{item.time}, {item.source}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+when."item.until" = { text = "{item.time} to {item.until}, {item.source}" }
+
+[part.since]
+text = "Was for {item.day:ddd d MMM}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "late"
+
+[part.bin]
+type = "stack"
+width = 22
+height = 22
+radius = 7
+color = "quiet"
+opacity = 0.5
+move = "calm"
+label = "Remove {item.title}"
+content = ["bin_sign"]
+on.click = "remove item"
+when.hover = { background = "lit", opacity = 1 }
+when.pressed = { scale = 0.9 }
+
+[part.bin_sign]
+type = "icon"
+symbol = "E711"
+size = 9
+
+[part.write]
+type = "field"
+value = "my.line"
+placeholder = "Add a task, then Enter"
+label = "Add a task"
+width = "fill"
+padding = [8, 12]
+radius = 10
+background = "raised"
+border = "none"
+on.enter = ["add task my.line", "empty my.line"]
+when.focus = { border = "accent" }

@@ -162,6 +162,8 @@ props! {
     columns: f32,
     /// What does not fit is reached with the mouse wheel. `bar` shows how far.
     scroll: bool,
+    /// It gets no higher than this, padding included, and scrolls after that.
+    most_height: f32,
     bar: Paint,
     label: Template,
     // Text. Holders pass size, weight and colour on to what is in them.
