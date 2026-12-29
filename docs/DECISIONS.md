@@ -23,7 +23,8 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - Settings are read by hand from the parsed file, not with derived code. That way every mistake is
   reported at once with its line, and a typo gets a suggestion.
 - **A part can simply be deleted.** A name in a `content` that no part has is left out, and the rest of the skin counts. The control
-  panel says so. A message on the screen comes only when another part has nearly that name, because then it is a slip. What needs the part
+  panel says so. A message on the screen comes only when a part that nothing holds has nearly that name, because then it is a slip.
+  A similar part with a place of its own does not count: without `clock`, `start` still has its `lock`. What needs the part
   to mean anything, such as `each` of a list or a place beside it, is still a mistake.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
 - Limits: 32 panels and 400 parts for each skin, one font for all of it.
@@ -94,7 +95,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`panel.toml`, `page.toml`, `settings.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  (`panel.toml`, `page.toml`, `settings.toml`, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
 - **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
   and the control panel has one as well. A broken skin cannot take the control panel with it.
@@ -102,7 +103,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
 - **Reshell's own settings are a page of their own**, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
-  desktop, starting with Windows and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
+  desktop, starting with Windows, new versions and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
@@ -124,6 +125,23 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A click on the icon beside the clock opens it, a right click opens the menu. Starting Reshell again does it as well.
 - When it closes while a skin is chosen that is off, that choice is forgotten.
 - The menu names the skin whose panel was clicked, and can open its file or switch it off.
+
+## New versions
+
+`crates/reshell/src/update`. It tells the person and opens a page. It downloads and replaces nothing.
+
+- **Nothing goes out before a yes.** The question comes 20 seconds after the start, in a window of our own and not in a box of Windows, because such a box takes the
+  keyboard. It stays until it is answered, and comes again with the next start if it was not. "Check now" is a yes for that one time.
+- **One question to `api.github.com`**, `releases/latest`, over the same WinHTTP code as the web sources of skins, with the same limits. It is the same from
+  everybody and does not name the version that asks. The comparing is done here.
+- **Nothing of the answer is shown or opened but a version of three numbers.** The address of the page is made from it, so an odd answer cannot lead anywhere else.
+- `releases/latest` leaves out drafts and pre-releases. When there is no release it says 404, which counts as "nothing new" and not as a failure.
+- Once a day while it runs. After a failure an hour, or as long as GitHub says, a day at most. Nobody hears of a failure, unless they have just clicked "Check now".
+- **The window is on the "top" layer.** Tried on the "normal" one on 28/12/2026: a window that does not take the keyboard then comes up behind a maximised one, where nobody sees it.
+  A full-screen program hides it. It cannot be used with the keyboard, so the control panel has the same buttons.
+- It is a desk like the control panel, with a number of its own and no button on the taskbar.
+- "Not now" is not written down. "Skip this version" is `skip_version` in `settings.toml`, the answer to the question is `look_for_updates`.
+- An update by ZIP file replaces the skins that come with Reshell, so the window and the page both say what to do first.
 
 ## Skin editor
 
@@ -659,6 +677,9 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
   With the usual folder there is no mark. See `home.rs`.
 - Only one copy can hide the taskbar. Another one says so and leaves it alone. The Windows key is not shared either, so use it
   in one copy only. Two that read the icons beside the clock in the same second may each miss some.
+- A new `RESHELL_HOME` brings the question about new versions after 20 seconds. `look_for_updates = false` in its `settings.toml` keeps it away.
+- `RESHELL_RELEASES = "http://localhost:8099"` lets a server on this computer stand in for GitHub: it is asked for `/latest`, and `/tag/v0.2.0` is opened. It counts
+  only together with `RESHELL_HOME`.
 - A copy with its own `RESHELL_HOME` cannot start with Windows and leaves the entry of the real one alone.
 - Post `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` and `WM_LBUTTONUP` to the window whose class begins with `Reshell.Input` to use a panel
   without the real mouse, and `WM_CLOSE` to `Reshell.Control` to quit.

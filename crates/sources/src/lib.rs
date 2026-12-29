@@ -33,6 +33,7 @@ mod wire;
 
 pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};
 pub use counters::{Counter, Counters, Join, Reading};
+pub use fetch::Trouble;
 pub use folders::Folders;
 pub use json::{Cut, Fact, Facts, Found, Path};
 pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, path_of, plain};
@@ -40,7 +41,7 @@ pub use media::{Button, Media, Player, Playing};
 pub use notices::{Notice, Noticed, Notices, Program};
 pub use search::{Hit, Hits, MOST_HITS, Quest, Rank, Searches};
 pub use stamp::Stamp;
-pub use web::{Page, Picture, Web, WebNews};
+pub use web::{Page, Picture, Web, WebNews, ask_once};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 

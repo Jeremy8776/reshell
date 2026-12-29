@@ -27,7 +27,7 @@ open source programs for free. Three things to know first:
 | Built by GitHub's own machines, from the source in the repository | Done: `.github/workflows/release.yml` |
 | Product name and version written in the program file, the same in every build | Done, in `crates/reshell/build.rs` |
 | Warns before it changes the system, and can be removed | Hiding the taskbar asks first and is undone at the end. An installer, if there is one, needs a way to uninstall |
-| Says what data it sends | It sends none. The policy has to say so |
+| Says what data it sends | It sends none about the person. After a yes it asks GitHub once a day for the newest version, and not without one. The policy has to say so |
 
 The code from others is no obstacle: Smooth's three crates and all libraries we use have a licence such as MIT or Apache-2.0.
 
@@ -68,6 +68,6 @@ for a version cannot be taken back for it.
 ```
 
 - The page "Code signing policy", linked from the README and from each release. It names who may commit, review and approve,
-  says that Reshell sends no data, and thanks SignPath in the words that their conditions give.
+  says what goes out (the question for the newest version, and what a skin was allowed to ask), and thanks SignPath in the words that their conditions give.
 
 The skins, the scripts and `restore-taskbar.cmd` are text and stay unsigned.

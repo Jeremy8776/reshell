@@ -57,7 +57,7 @@ impl fmt::Display for Problems {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeftOut {
     pub what: Problem,
-    /// Another part has nearly this name, so it was hardly deleted on purpose.
+    /// A part that nothing holds has nearly this name, so it was hardly deleted on purpose.
     pub typo: bool,
 }
 
@@ -69,7 +69,7 @@ pub struct Reader<'s> {
     pub what: &'static str,
     pub colors: BTreeMap<String, Color>,
     problems: RefCell<Vec<(usize, String)>>,
-    left_out: RefCell<Vec<(usize, String, bool)>>,
+    left_out: RefCell<Vec<(usize, String)>>,
     /// Every setting that was looked for: (section, name).
     asked: RefCell<Vec<(String, String)>>,
 }
@@ -88,14 +88,20 @@ impl<'s> Reader<'s> {
     pub fn report(&self, at: usize, message: impl Into<String>) {
         self.problems.borrow_mut().push((at, message.into()));
     }
-    pub fn leave_out(&self, at: usize, message: String, typo: bool) {
-        self.left_out.borrow_mut().push((at, message, typo));
+    pub fn leave_out(&self, at: usize, name: &str) {
+        self.left_out.borrow_mut().push((at, name.into()));
     }
-    /// In the order of the file.
-    pub fn left_out(&self) -> Vec<LeftOut> {
+    /// In the order of the file. `loose` are the parts that nothing holds. Only one of those can be what was meant: beside
+    /// a "lock" that has its place, a "clock" was deleted.
+    pub fn left_out(&self, loose: &[&str]) -> Vec<LeftOut> {
         let mut all = self.left_out.borrow().clone();
         all.sort_by_key(|l| l.0);
-        all.into_iter().map(|(at, m, typo)| LeftOut { what: self.problem(at, m), typo }).collect()
+        let one = |(at, name): (usize, String)| {
+            let hint = did_you_mean(&name, loose.iter().copied());
+            let message = format!("there is no [part.{name}], so it is left out{hint}");
+            LeftOut { what: self.problem(at, message), typo: !hint.is_empty() }
+        };
+        all.into_iter().map(one).collect()
     }
     pub fn asked(self) -> Vec<(String, String)> {
         self.asked.into_inner()

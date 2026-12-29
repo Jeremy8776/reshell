@@ -81,7 +81,10 @@ pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), 
     }
     match rd.problems() {
         Some(p) => Err(p),
-        None => Ok((skin, rd.left_out())),
+        None => {
+            let left_out = rd.left_out(&check::loose(&skin));
+            Ok((skin, left_out))
+        }
     }
 }
 

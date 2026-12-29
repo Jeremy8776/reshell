@@ -46,16 +46,9 @@ impl Names<'_> {
     /// The parts in a `content`. A name that no part has is left out, and that is told without refusing the file.
     pub fn held(&self, s: &Section, all: &[(&str, usize)]) -> Rc<[usize]> {
         let known = |name: &str| self.parts.iter().position(|n| *n == name);
-        let missing = |name: &str, at: usize| {
-            // One that is in this list already is not what was meant: beside "row1" and "row2", "row3" was deleted.
-            let free = self.parts.iter().copied().filter(|n| all.iter().all(|a| a.0 != *n));
-            let hint = did_you_mean(name, free);
-            let message = format!("there is no [part.{name}], so it is left out{hint}");
-            s.rd.leave_out(at, message, !hint.is_empty());
-        };
         let find = |(name, at): &(&str, usize)| {
             known(name).or_else(|| {
-                missing(name, *at);
+                s.rd.leave_out(*at, name);
                 None
             })
         };

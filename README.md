@@ -28,7 +28,8 @@ The control panel opens. Switch a skin on, and it is on your screen. Up to 12 ca
 side. Later you find the control panel behind Reshell's icon beside the clock.
 
 To quit, use the control panel or right-click that icon. To update, quit and extract the new ZIP file to the same place. That replaces the
-skins that come with Reshell, but not your own copies.
+skins that come with Reshell, also one that you have changed, but not your own copies. Reshell can tell you when there is a new version. It asks you first
+whether it may look.
 
 <details>
 <summary><b>Build it yourself</b></summary>
@@ -161,7 +162,8 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
 | **Alt+Tab** | Off until you choose it. Its hook holds back Tab and Esc while Alt is down, and only when Reshell has just said that it will act on them. When Reshell quits, hangs or crashes, Windows' own is back |
-| **Your data** | There is no telemetry. Reshell goes online only to addresses you allow, for a skin that shows something from there. Nothing that a skin sees on your computer can go along, only what you fill in for it. Until you allow one, nothing goes out at all |
+| **Your data** | There is no telemetry. Apart from the question about new versions below, Reshell goes online only to addresses you allow, for a skin that shows something from there. Nothing that a skin sees on your computer can go along, only what you fill in for it. Until you allow one, no skin sends anything |
+| **New versions** | Reshell asks you once whether it may look for them. After a yes it asks GitHub once a day which version is the newest. After a no it does so only when you click "Check now" in the settings, where you can change your answer. The question is the same from everybody: it does not even say which version you have. GitHub sees your internet address, as every website does. Nothing is downloaded by itself: a click opens the page of the release in your browser. Before your first yes or click nothing goes out at all |
 
 Reshell is not signed yet, so Windows or a virus scanner may warn about it.
 

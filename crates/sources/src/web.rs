@@ -179,14 +179,24 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<WebNews>) {
     }
 }
 
+/// Ask for this page now and only once, on a thread of its own. When to ask again is up to the caller. False: Windows
+/// gave us no thread, and `tell` is not called.
+pub fn ask_once(page: Page, tell: impl FnOnce(Result<Found, Trouble>) + Send + 'static) -> bool {
+    let ask = move || tell(get(&page));
+    std::thread::Builder::new().name("web page".into()).spawn(ask).is_ok()
+}
+
+fn get(p: &Page) -> Result<Found, Trouble> {
+    Ok(p.cut.take(&fetch(&p.url, &p.headers, &p.allowed)?)?)
+}
+
 /// On a thread of its own, because one that is slow must not hold up the others.
 fn begin(what: What, own: Sender<Order>) -> bool {
     let ask = move || {
         let end = |t: Trouble| (Err(t.wait), t.why);
         let (how, news) = match &what {
             What::Page(p) => {
-                let got = fetch(&p.url, &p.headers, &p.allowed);
-                let (how, found) = match got.and_then(|b| Ok(p.cut.take(&b)?)).map_err(end) {
+                let (how, found) = match get(p).map_err(end) {
                     Ok(f) => (Ok(()), Ok(f)),
                     Err((how, why)) => (how, Err(why)),
                 };
@@ -255,6 +265,23 @@ mod tests {
         assert_eq!((found.values[0].1.clone(), p.url.path()), (crate::Fact::Num(1.0), "/one"));
         assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
         assert_eq!(s.asked().len(), 1);
+    }
+
+    #[test]
+    fn a_single_question_says_what_came_of_it() {
+        let s = Server::new(|q, _| match q.starts_with("GET /none") {
+            true => crate::fetch::server::says("404 Not Found", "Retry-After: 7\r\n"),
+            false => ok(r#"{"a":1}"#),
+        });
+        let once = |path| {
+            let (tx, rx) = channel();
+            assert!(ask_once(page(&s, path), move |a| drop(tx.send(a))));
+            rx.recv_timeout(Duration::from_secs(9)).unwrap()
+        };
+        assert_eq!(once("/one").unwrap().values[0].1, crate::Fact::Num(1.0));
+        let e = once("/none").unwrap_err();
+        assert_eq!((e.status, e.wait), (Some(404), Some(Duration::from_secs(7))));
+        assert_eq!(s.asked().len(), 2);
     }
 
     #[test]

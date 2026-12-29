@@ -42,6 +42,7 @@ const SKIN: &str = concat!(
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
+    include_str!("version.toml"),
     include_str!("themes.toml"),
     include_str!("editor.toml")
 );
@@ -209,6 +210,7 @@ impl App {
             startup: &self.startup,
         };
         let mut values = values(&facts);
+        values.extend(self.updates.values());
         let Some(p) = &mut self.panel else { return };
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
@@ -279,7 +281,7 @@ impl App {
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
         for (order, who) in std::mem::take(&mut self.orders) {
-            if self.obey_edit(&order, &who) {
+            if self.obey_update(&order) || self.obey_edit(&order, &who) {
                 continue;
             }
             self.follow_fills(true);
@@ -353,7 +355,7 @@ impl App {
                 return Ok(self.choose_theme(file));
             }
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
-            "light_page" => self.open(reshell_skin::COLORS),
+            "light_page" => self.open_own(reshell_skin::COLORS),
             "startup" => return Ok(startup::switch()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
@@ -397,6 +399,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::update;
 
     const ORDERS: [&str; 22] = [
         "pick",
@@ -428,11 +431,13 @@ mod tests {
         let skin = own_skin().unwrap();
         assert_eq!(skin.panels.len(), 1);
         let used: Vec<&str> = skin.runs(MAIN).into_iter().collect();
-        let mut known = [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..]].concat();
+        let mut known =
+            [&ORDERS[..], &edits::ORDERS[..], &ask_facts::ORDERS[..], &update::ORDERS[..]].concat();
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.
         let mut given = values(&facts::tests::facts(&[], None));
+        given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {

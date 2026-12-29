@@ -23,9 +23,10 @@ use std::path::PathBuf;
 use windows::core::Result;
 
 pub struct Desk {
-    /// The desk of the control panel. The program answers in place of a script.
+    /// The desk of the control panel, or of the window about new versions. The program answers in place of a script.
     pub own: bool,
-    /// Tells desks apart. A skin gets the next number when it is switched on, so this is also their order.
+    /// Tells desks apart. A skin gets the next number when it is switched on, so this is also their order. The control panel
+    /// has none.
     pub number: usize,
     pub file: PathBuf,
     /// How messages name the file.
@@ -167,7 +168,11 @@ impl Desk {
 
     /// The timer for everything in it that waits.
     pub fn timer(&self) -> usize {
-        if self.own { OWN_WAKE } else { FIRST_WAKE + self.number }
+        if self.control_panel() { OWN_WAKE } else { FIRST_WAKE + self.number }
+    }
+
+    pub fn control_panel(&self) -> bool {
+        self.own && self.number == 0
     }
 }
 
@@ -178,15 +183,21 @@ pub enum Seat {
     /// Another skin that is on.
     Rest(usize),
     Panel,
+    /// The window about new versions of Reshell.
+    Prompt,
 }
 
 impl App {
     /// All of them, wherever they are at the moment.
     pub fn desks(&self) -> impl Iterator<Item = &Desk> {
-        std::iter::once(&self.desk).chain(&self.rest).chain(self.panel.as_deref())
+        let ours = [&self.panel, &self.updates.prompt];
+        std::iter::once(&self.desk).chain(&self.rest).chain(ours.into_iter().filter_map(|d| d.as_deref()))
     }
     pub fn desks_mut(&mut self) -> impl Iterator<Item = &mut Desk> {
-        std::iter::once(&mut self.desk).chain(&mut self.rest).chain(self.panel.as_deref_mut())
+        let ours = [&mut self.panel, &mut self.updates.prompt];
+        std::iter::once(&mut self.desk)
+            .chain(&mut self.rest)
+            .chain(ours.into_iter().filter_map(|d| d.as_deref_mut()))
     }
     /// Those of skins.
     pub fn skins(&self) -> impl Iterator<Item = &Desk> {
@@ -205,10 +216,11 @@ impl App {
             Seat::Chosen => Some(&self.desk),
             Seat::Rest(i) => self.rest.get(i),
             Seat::Panel => self.panel.as_deref(),
+            Seat::Prompt => self.updates.prompt.as_deref(),
         }
     }
     pub fn seat(&self, is: impl Fn(&Desk) -> bool) -> Option<Seat> {
-        let all = self.seats().into_iter().chain([Seat::Panel]);
+        let all = self.seats().into_iter().chain([Seat::Panel, Seat::Prompt]);
         all.into_iter().find(|s| self.desk_at(*s).is_some_and(&is))
     }
 
@@ -217,6 +229,7 @@ impl App {
             Seat::Chosen => None,
             Seat::Rest(i) => self.rest.get_mut(i),
             Seat::Panel => self.panel.as_deref_mut(),
+            Seat::Prompt => self.updates.prompt.as_deref_mut(),
         };
         if let Some(d) = other {
             std::mem::swap(&mut self.desk, d);
