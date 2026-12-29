@@ -318,6 +318,10 @@ file, the last good colours stay and a message says so, until it is mended. The 
 at once, without the colours of the skin first. If the file has a mistake at the start, or is gone, each skin has its own colours, with a message. Three skins together, one of them switched on
 later, all have it. "Those of each skin" takes it away, and the file of the skin is not touched. Not tried live: saving a change in the skin editor while a theme is chosen, a theme
 chosen with the keyboard, and panels on the other screens.
+Themes of single skins, by a script on 29/12/2026 on a separate copy, on a desktop that nobody sees: `calendar` offers its own three and those for all. It keeps `Rose` when `Moss` is chosen for all, goes with the others again,
+and stays out of it with "Its own colours". In the editor a colour was changed and saved as a theme: a missing name and one that is taken are refused, the theme is chosen, and the file of the skin is the same as before, byte for byte.
+A layout brings the theme back. A new start has it at once. A change in its file is followed, with a mistake in it the last good colours stay, and with a mistake at the start the skin has its own colours and its page says so.
+"Make a copy" copies the themes. Not tried: the real mouse and keyboard, a screen reader, themes of a pack in the program (only by a test), and `launcher` and `start` other than in painted pictures.
 The `weather` skin and sources from the web, by a script on 28/12/2026, on copies made for the test, partly with the real mouse and keys. Not filled in, it shows what to do, asks nothing, and
 nothing goes out. `abc` as a latitude is refused with a message. The question names the address and that it sees the internet address. After a No nothing goes out, after
 "Allow" the numbers of Open-Meteo are there within half a second, the same as the service itself gives. (No answer came at all at first, because Windows cannot unpack what that server sends,

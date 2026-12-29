@@ -236,6 +236,7 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
         moved: true,
         opener,
         themes,
+        skin_themes: themes,
         fills,
         ..facts(skins, None)
     }
@@ -244,8 +245,8 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
-    let skin = ["screen_switch", "put_back", "look", "copy"];
-    let skin = SIDE.into_iter().chain(["page_up"]).chain(FRAME).chain(skin);
+    let skin = SIDE.into_iter().chain(["page_up"]).chain(FRAME).chain(["screen_switch", "put_back"]);
+    let skin = skin.chain(["skin_theme"; 4]).chain(["look", "copy"]);
     let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
     let skin = skin.chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
