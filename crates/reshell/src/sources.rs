@@ -9,7 +9,7 @@ use crate::paint;
 use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
-use crate::wanted::{About, Shows, Wanted, about, wanted};
+use crate::wanted::{About, Shows, Wanted, about, places_of, wanted};
 use crate::web::{Answered, read_picture};
 use reshell_service::Grant;
 use reshell_skin::Origin;
@@ -173,19 +173,16 @@ impl Desk {
                 if !self.may_see(&s.feed.from) {
                     return None;
                 }
-                for p in &open {
+                let asks = |p: &usize| {
                     let panel = &skin.panels[*p];
-                    let script = panel.script.as_ref().and_then(|f| self.live.scripts().get(f));
-                    let said = script.is_some_and(|t| reshell_script::mentions(t, &s.feed.name));
                     let place = self.session.place(&panel.name, &s.feed.name);
-                    let its = said || skin.feeds_of(&[*p], &nobody).iter().any(|o| o.feed == s.feed);
-                    if its && !places.iter().any(|o| o == place) {
-                        places.push(place.to_vec());
+                    if skin.feeds_of(&[*p], &nobody).iter().any(|o| o.feed == s.feed) {
+                        return Some((true, place));
                     }
-                }
-                if places.is_empty() {
-                    places.push(vec![]);
-                }
+                    let script = panel.script.as_ref().and_then(|f| self.live.scripts().get(f));
+                    script.filter(|t| reshell_script::mentions(t, &s.feed.name)).map(|_| (false, place))
+                };
+                places = places_of(open.iter().filter_map(asks));
             }
             let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);

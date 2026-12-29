@@ -146,6 +146,24 @@ pub struct Shows {
     pub view: FolderView,
 }
 
+/// Where the panels that ask for one source are in it, each place once. `true`: it is on the screen there. `false`: only the
+/// script of that panel knows its name. A menu often has the script of its window, and would have the first folder read with
+/// all that is in it, so that one counts only when nobody shows the source.
+pub fn places_of<'a>(asking: impl Iterator<Item = (bool, &'a [String])>) -> Vec<Vec<String>> {
+    let (mut shown, mut said) = (vec![], vec![]);
+    for (on_screen, place) in asking {
+        let all: &mut Vec<Vec<String>> = if on_screen { &mut shown } else { &mut said };
+        if !all.iter().any(|o| o == place) {
+            all.push(place.to_vec());
+        }
+    }
+    match (shown.is_empty(), said.is_empty()) {
+        (false, _) => shown,
+        (_, false) => said,
+        _ => vec![vec![]],
+    }
+}
+
 /// Everything that these skins show, each thing once and as often as the one that wants it most often.
 pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>) -> Wanted {
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
@@ -234,6 +252,16 @@ mod tests {
         let ways: Vec<_> = got.iter().map(|l| (&l.root[..], l.inside.clone())).collect();
         assert_eq!(ways, [("Desktop", vec![]), ("Desktop", inside)]);
         assert_eq!(explained(&skin.feeds[0]), "data.desk: the names in the folder Desktop, when they change");
+    }
+
+    #[test]
+    fn a_menu_with_the_script_of_its_window_has_nothing_of_its_own_read() {
+        let (top, inside): (&[String], &[String]) = (&[], &["in".to_string()]);
+        let of = |all: &[(bool, &[String])]| places_of(all.iter().copied());
+        assert_eq!(of(&[(false, top), (true, inside), (true, inside)]), [inside.to_vec()]);
+        assert_eq!(of(&[(true, inside), (true, top)]), [inside.to_vec(), vec![]]);
+        assert_eq!(of(&[(false, inside)]), [inside.to_vec()], "a script alone can still ask");
+        assert_eq!(of(&[]), [vec![]; 1] as [Vec<String>; 1]);
     }
 
     #[test]
