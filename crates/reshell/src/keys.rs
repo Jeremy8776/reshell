@@ -217,6 +217,7 @@ impl App {
             (VK_TAB, _) => self.go(i, shift),
             // A field that was gone to by hand is left first.
             (VK_ESCAPE, _) if typing && !self.desk.typing.with_panel => return false,
+            (VK_ESCAPE, _) if self.desk.own && self.point(false) => {}
             // An ordinary window stays, and so does what is there from the start: nothing would bring it back.
             (VK_ESCAPE, _) if self.stays(i) => {
                 (self.desk.session.at, self.desk.changed) = (None, true);

@@ -341,9 +341,19 @@ fn everything_can_be_reached_on_every_screen() {
             GROUPS.iter().for_each(|g| p.click(g));
             p.all_in_reach();
             let mut e = Editor::new(include_bytes!("editor.toml").to_vec(), area).unwrap();
-            p.session.my.extend(e.values(&p.skin));
             p.session.my.insert("editing".into(), Val::Flag(true));
             p.session.my.insert("panel".into(), Val::Flag(true));
+            e.pick(vec!["part".into(), "thing".into()]);
+            for topic in topics::TOPICS {
+                e.turn(topic);
+                p.session.my.extend(e.values(&p.skin));
+                p.all_in_reach();
+            }
+            // With the longest page open, and the picker below it.
+            let states: Vec<_> = e.knobs.iter().filter_map(|k| Some(k.state()?.join("|"))).collect();
+            e.states.extend(states);
+            e.choose(e.knobs[0].path.clone());
+            p.session.my.extend(e.values(&p.skin));
             p.all_in_reach();
         }
     }

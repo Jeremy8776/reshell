@@ -175,6 +175,14 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Another program's version counts.** If the file is not what we wrote last, nothing is written over it. The page says
   that the last change was not saved, and the steps back are forgotten.
 - **Scripts, states and open panels go on** while the look changes. Saving the file by hand starts them again.
+- **Questions instead of one long list.** The left has six topics: colours, text, shape, size and place, movement, and
+  everything (`topics.rs`). One is open at a time, with the things that have such a setting in the file. The parts of a panel
+  are listed only while that panel is chosen. The right shows the settings of one thing for that topic, and those of a state,
+  such as "When hover", are folded away with their number.
+- **"Point at it"** is quicker than looking for a name: the part under the mouse has an outline, and the click that chooses
+  it does nothing else. On another skin it takes that one into the editor. The outline is a text that is shown and never
+  saved, like the hop of a spring. A thing that is chosen in the list has it for a moment too.
+- A closed panel opens while something in it is worked on, and closes afterwards. One that was open stays open.
 - "Change its look" switches the skin on when it is off. Nobody can change a look that cannot be seen.
 - Which settings a kind of part has, the editor asks the reader itself, so it never offers one that is refused. A test turns
   every one of them in every skin of this folder.

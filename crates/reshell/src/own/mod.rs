@@ -8,6 +8,7 @@
 //! words calls a function in its own script.
 mod ask_facts;
 pub mod editor;
+mod editor_rows;
 mod edits;
 mod facts;
 mod folder_facts;
@@ -16,6 +17,7 @@ mod key_facts;
 mod packs;
 #[cfg(test)]
 mod pages;
+mod pointing;
 mod save;
 mod shelf;
 mod shelves;
@@ -53,7 +55,8 @@ const SKIN: &str = concat!(
     include_str!("settings_system.toml"),
     include_str!("version.toml"),
     include_str!("themes.toml"),
-    include_str!("editor.toml")
+    include_str!("editor.toml"),
+    include_str!("picker.toml")
 );
 /// The only panel in it.
 const MAIN: usize = 0;

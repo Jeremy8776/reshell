@@ -58,6 +58,7 @@ mod template;
 mod theme;
 mod tiles;
 mod time;
+pub mod topics;
 pub mod track;
 mod tree;
 mod value;

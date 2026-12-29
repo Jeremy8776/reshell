@@ -376,9 +376,9 @@ impl Skin {
     }
 
     /// The first panel that this part is in.
-    pub fn panel_with(&self, part: &str) -> Option<usize> {
-        let part = self.parts.iter().position(|p| p.name == part)?;
-        (0..self.panels.len()).find(|p| crate::check::parts_of(self, *p).contains(&part))
+    pub fn panels_with(&self, part: &str) -> Vec<usize> {
+        let Some(part) = self.parts.iter().position(|p| p.name == part) else { return vec![] };
+        (0..self.panels.len()).filter(|p| crate::check::parts_of(self, *p).contains(&part)).collect()
     }
 
     /// A colour as written in a skin file.

@@ -1,0 +1,192 @@
+# ---- The skin editor: choosing a colour, or one of a few words. It is below the settings. ----
+
+# The colour picker, for the setting that was chosen.
+[part.picker]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.picking" = { content = ["picker_top", "hue_row", "strength_row", "light_row", "solid_row", "names_row"], background = "raised", radius = 10, padding = [10, 12] }
+
+[part.picker_top]
+type = "row"
+width = "fill"
+gap = 8
+content = ["picker_now", "picker_title"]
+[part.picker_now]
+type = "shape"
+width = 28
+height = 16
+radius = 5
+background = "{my.now}"
+border = "line"
+[part.picker_title]
+text = "{my.chosen}"
+text_weight = 600
+wrap = false
+
+[part.hue_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["hue_label", "hue"]
+[part.hue_label]
+text = "Hue"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.hue]
+type = "slider"
+value = "my.hue"
+height = 5
+background = "line"
+fill = "{my.pure}"
+label = "Hue"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.strength_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["strength_label", "strength"]
+[part.strength_label]
+text = "Strength"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.strength]
+type = "slider"
+value = "my.strength"
+height = 5
+background = "line"
+fill = "accent"
+label = "Strength of the colour"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.light_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["light_label", "light"]
+[part.light_label]
+text = "Lightness"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.light]
+type = "slider"
+value = "my.light"
+height = 5
+background = "line"
+fill = "accent"
+label = "Lightness"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.solid_row]
+type = "row"
+width = "fill"
+gap = 10
+content = ["solid_label", "solid"]
+[part.solid_label]
+text = "Opacity"
+width = 70
+text_align = "left"
+color = "quiet"
+[part.solid]
+type = "slider"
+value = "my.solid"
+height = 5
+background = "line"
+fill = "accent"
+label = "Opacity of the colour"
+on.slide = "run mix"
+when.focus = { border = "accent" }
+
+[part.names_row]
+type = "column"
+width = "fill"
+gap = 6
+content = []
+when."my.named" = { content = ["names_label", "names"] }
+
+[part.names_label]
+text = "Or a colour of the skin, so that it changes together with it:"
+align = "left"
+text_size = 11.5
+color = "quiet"
+
+[part.names]
+type = "list"
+of = "my.names"
+each = "named"
+direction = "grid"
+columns = 4
+align = "left"
+gap = 4
+
+[part.named]
+type = "row"
+align = "left"
+gap = 6
+padding = [4, 9, 4, 6]
+radius = 7
+border = "none"
+label = "{item.name}"
+content = ["named_color", "named_name"]
+on.click = "run name"
+when.hover = { background = "lit" }
+when."item.active" = { background = "lit", label = "{item.name}, chosen" }
+when.focus = { border = "accent" }
+
+[part.named_color]
+type = "shape"
+size = 14
+radius = 4
+background = "{item.color}"
+border = "line"
+
+[part.named_name]
+text = "{item.name}"
+text_size = 12
+wrap = false
+
+# The words that a setting can have.
+[part.words]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.choosing" = { content = ["words_title", "words_list"], background = "raised", radius = 10, padding = [10, 12] }
+
+[part.words_title]
+text = "{my.chosen}"
+align = "left"
+text_weight = 600
+
+[part.words_list]
+type = "list"
+of = "my.words"
+each = "word"
+direction = "grid"
+columns = 3
+align = "left"
+gap = 4
+
+[part.word]
+text = "{item.name}"
+text_size = 12
+padding = [6, 9]
+radius = 7
+border = "none"
+move = "calm"
+wrap = false
+label = "{item.name}"
+on.click = "run word"
+when.hover = { background = "raised" }
+when."item.active" = { background = "lit", label = "{item.name}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+

@@ -85,6 +85,10 @@ impl App {
             (_, Mouse::Up | Mouse::Cancel) => return self.let_go(window, what == Mouse::Up, x, y),
             _ => return Ok(()),
         }
+        if self.points() {
+            self.point_with_mouse(window, what, x, y);
+            return Ok(());
+        }
         let Some(i) = self.desk.views.iter().position(|v| v.is_input(window)) else { return Ok(()) };
         let now = Instant::now();
         let hit = self.desk.views[i].hit(x, y, now).map(|n| n.key.clone());

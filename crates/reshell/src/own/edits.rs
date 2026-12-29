@@ -4,13 +4,14 @@
 //! - The file is written whole or not at all, and never over what another program has saved: see `save.rs`.
 //! - When another program saves the skin, its version counts, and the steps back are forgotten.
 use super::editor::{Editor, id_of};
-use super::{MAIN, save};
+use super::save;
 use crate::app::{App, EDITED, SWING};
 use crate::events::{Event, post};
 use crate::hand::Hold;
 use crate::{menu, watch};
 use reshell_skin::knobs::Means;
-use reshell_skin::{Action, Files, Record, Switch, Val, Who, movers, swing, write};
+use reshell_skin::topics::Topic;
+use reshell_skin::{Files, Switch, Val, Who, movers, swing, write};
 use windows::core::Result;
 
 /// Saved when nothing has changed for this long.
@@ -23,9 +24,9 @@ const HOP_MS: u32 = 260;
 type Done = std::result::Result<(), String>;
 
 /// What the editor answers to. The other orders are in `mod.rs`.
-pub const ORDERS: [&str; 14] = [
-    "look", "back", "thing", "slide", "choose", "word", "name", "mix", "unset", "undo", "redo", "try",
-    "show", "copy",
+pub const ORDERS: [&str; 17] = [
+    "look", "back", "topic", "thing", "state", "point", "slide", "choose", "word", "name", "mix", "unset",
+    "undo", "redo", "try", "show", "copy",
 ];
 
 impl App {
@@ -48,7 +49,7 @@ impl App {
         true
     }
 
-    fn start_editor(&mut self) {
+    pub fn start_editor(&mut self) {
         // Of a skin with a mistake the page shows the mistake.
         if self.desk.live.problems().is_some() || !self.desk.ever {
             return;
@@ -79,6 +80,7 @@ impl App {
             return;
         }
         self.end_swing();
+        self.close_held();
         self.save_edits(true);
         self.editor = None;
         self.lay_theme();
@@ -95,11 +97,18 @@ impl App {
             ("thing", ..) => {
                 if let Some(t) = e.things.iter().find(|t| id_of(&t.path) == id) {
                     e.pick(t.path.clone());
-                    // Another list begins at its top.
-                    if let Some(p) = &mut self.panel {
-                        p.session.scrolls.retain(|k, _| !k.ends_with("/knobs"));
-                    }
+                    self.thing_picked();
                 }
+            }
+            ("topic", ..) => {
+                if Topic::by_name(&id).is_some_and(|t| e.turn(t)) {
+                    self.thing_picked();
+                }
+            }
+            ("state", ..) => e.unfold(&entry.get("state").map(Val::show).unwrap_or_default()),
+            ("point", ..) => {
+                let on = !e.pointing;
+                self.point(on);
             }
             ("slide", Some(k), _) => {
                 let at = entry.get("at").and_then(Val::number).unwrap_or(0.0) as f32;
@@ -138,6 +147,8 @@ impl App {
                 self.try_spring(&path);
             }
             ("show", ..) => {
+                // From now on it is as the person wants it.
+                e.opened = None;
                 if let Some(p) = self.its_panel() {
                     self.switch_panel(p, Switch::Flip);
                 }
@@ -176,7 +187,7 @@ impl App {
     }
 
     /// Put this text on the screen, in place of the file. When it is no good, nothing happens.
-    fn show_text(&mut self, text: &str) -> Done {
+    pub fn show_text(&mut self, text: &str) -> Done {
         let Some(e) = &self.editor else { return Ok(()) };
         let done = self.desk.live.offer_text(e.marked_bytes(text), &reshell_script::check);
         done.map_err(|p| p.0.first().map(|p| p.message.clone()).unwrap_or_default())?;
@@ -311,24 +322,6 @@ impl App {
         }
     }
 
-    /// The panel that is chosen, or the first with the chosen part in it.
-    fn its_panel(&self) -> Option<usize> {
-        self.panel_of(&self.editor.as_ref()?.thing)
-    }
-    fn panel_of(&self, thing: &[String]) -> Option<usize> {
-        let [group, name, ..] = thing else { return None };
-        let skin = self.desk.live.skin();
-        if group == "panel" { skin.panel(name) } else { skin.panel_with(name) }
-    }
-
-    fn switch_panel(&mut self, panel: usize, to: Switch) {
-        let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).map(|s| s.id);
-        let Some(screen) = home else { return };
-        let key = format!("{}@{screen}", self.desk.live.skin().panels[panel].name);
-        let who = Who { panel, screen, key, app: None, event: Record::new() };
-        self.run(&[Action::Panel(to, panel)], &who);
-    }
-
     fn copy_skin(&mut self) -> bool {
         self.save_edits(true);
         let done = save::copy(&self.desk.file).and_then(|f| self.put_in_place(f));
@@ -368,6 +361,7 @@ impl App {
 
     /// Before the control panel is drawn: a text that was typed counts as soon as its field is left.
     pub fn follow_editor(&mut self) {
+        self.follow_pointing();
         let (Some(e), Some(p)) = (&self.editor, &self.panel) else { return };
         let focus = p.session.focus.as_ref().and_then(|f| p.session.entry(p.live.skin(), &f.key));
         let busy = focus.and_then(|r| r.get("id"));
@@ -408,12 +402,5 @@ impl App {
             _ => self.end_swing(),
         }
         Ok(())
-    }
-
-    /// The entry of a list in the control panel that was clicked.
-    pub fn entry(&self, who: &Who) -> Option<Record> {
-        let p = self.panel.as_ref()?;
-        debug_assert_eq!(who.panel, MAIN);
-        p.session.entry(p.live.skin(), &who.key).cloned()
     }
 }
