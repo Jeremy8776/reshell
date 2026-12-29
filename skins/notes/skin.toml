@@ -33,8 +33,8 @@ move_up = { speed = 14, damping = 0.7 }
 
 [panel.notes]
 place = "free"
-x = 80
-y = 120
+x = 780                                     # beside the calendar and the tasks
+y = 60
 drag = true
 layer = "desktop"
 width = 280

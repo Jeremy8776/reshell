@@ -37,8 +37,8 @@ settle = { speed = 16, damping = 0.75 }
 
 [panel.tasks]
 place = "free"
-x = 60
-y = 400
+x = 470                                     # beside the calendar
+y = 60
 layer = "desktop"                           # below all windows
 drag = true
 width = 290
@@ -51,8 +51,8 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Tasks"
 content = ["head", "list", "write"]
-when."data.todo.waiting" = { content = ["head", "no_answer"] }
 when."not data.todo.count" = { content = ["head", "none", "write"] }
+when."data.todo.waiting" = { content = ["head", "no_answer"] }
 
 [part.head]
 type = "row"

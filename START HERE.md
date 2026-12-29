@@ -325,6 +325,13 @@ A latitude that does not exist, such as 95, is accepted. The page then says that
 Once, the panels of the test copy were gone in the middle of a try. It did not happen again, and its cause is not known.
 The `controls` skin, by a script on 28/12/2026 on a separate copy, without the mouse: the panel opens and shows the real output for sound, the network, the volume, the brightness, the power mode, and
 all three screens with their names, sizes and rates, one of them upright. Not tried: its sliders, switches and links with the mouse, a change of the output or of the screens while it is open, and a computer with a battery.
+Connections, by a script on 29/12/2026 on a separate copy, with made-up data and a server on this computer: nothing is asked of the server before the yes for the skins. A calendar and a JSON file show in `tasks`, `notes` and
+`calendar` together with what Reshell keeps, also after a restart. Tasks and notes written in each of the three, one for another day, ticking off, removing and "Put it back". A click on something from elsewhere changes nothing. A file that
+changes is shown within 4 seconds, one entry with a mistake is named, and what somebody writes into `items.toml` by hand stays. "Read again", a server that has nothing there or sends on to another host, "Remove" with its question, and
+"Choose a file". This found two mistakes, which are mended: `tasks` said "Nothing for today" while it waited for its yes, and `calendar`, `tasks` and `notes` lay over each other at first.
+Not tried: "Paste its address" with the real clipboard, a real calendar of Google, Outlook or iCloud, midnight, and a screen reader.
+On the same day, in the same way: layouts from the menu of Reshell's icon, one of them with another theme, and "Back to how it was". Pulling a pinned program in `start`, and Alt, Shift and an arrow. In the look editor: opening
+a folded state, and changing a colour while a theme is on. The theme is off that skin until the editor closes. Not tried: brightness for one screen of several, because asking a screen can turn it black for a moment.
 The ZIP file of a release, by a script on 28/12/2026, extracted to another folder and started as with a double click, on a separate copy: the control panel opens. `reshell.exe` alone, as Explorer starts it
 out of the ZIP file, says in a message that all of it has to be extracted (it ended without a word at first, which is mended). `restore-taskbar.cmd` with the mark that Windows gives to downloaded files, with a
 harmless script in place of the real one: Windows refused it at first, which is mended. Not tried: the warning of SmartScreen, and a PC on which nothing of ours was built.
