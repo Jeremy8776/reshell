@@ -371,6 +371,41 @@ fn several_can_be_chosen_with_ctrl_and_shift() {
 }
 
 #[test]
+fn a_click_chooses_where_it_takes_two_to_open() {
+    let src = SKIN.replace("each = \"file\"\n", "each = \"file\"\nchoose = \"click\"\n").replace(
+        "on.click = \"enter item\"\n",
+        "on.click = \"enter item\"\nwhen.chosen = { opacity = 0.5 }\n",
+    );
+    let mut d = Desk::new(&src);
+    d.session.hear("desk", &answer(&[], &["in/", "a.txt", "b.txt", "c.txt"]));
+    let chosen = |d: &Desk| {
+        let all = ["in/", "a.txt", "b.txt", "c.txt"];
+        all.into_iter().filter(|n| d.node(&key("a", n)).look.opacity < 0.9).collect::<Vec<_>>()
+    };
+    let pick =
+        |d: &mut Desk, n: &str, ctrl, shift| d.session.choose(&d.skin, &(key("a", n) + "/icon"), ctrl, shift);
+    let deep = key("a", "a.txt") + "/icon";
+    assert_eq!(d.session.takes_two(&d.skin, &deep), Some(key("a", "a.txt").as_str()));
+    assert!(pick(&mut d, "a.txt", false, false) && pick(&mut d, "b.txt", false, false));
+    assert_eq!(chosen(&d), ["b.txt"], "that one alone");
+    assert!(pick(&mut d, "in/", false, true));
+    assert_eq!(chosen(&d), ["in/", "a.txt", "b.txt"], "Shift counts from the one that was clicked");
+    assert!(pick(&mut d, "c.txt", true, false));
+    assert_eq!(chosen(&d).len(), 4);
+    d.session.choose_for_menu(&d.skin, &key("a", "a.txt"));
+    assert_eq!(chosen(&d).len(), 4, "the menu of a chosen one is about all of them");
+    assert!(pick(&mut d, "a.txt", false, false));
+    d.session.choose_for_menu(&d.skin, &key("a", "c.txt"));
+    assert_eq!(chosen(&d), ["c.txt"], "and that of another one chooses it");
+    // Beside the entries a click lets go of all.
+    assert!(!d.session.choose(&d.skin, "a@7", false, false) && chosen(&d).is_empty());
+    wrong(
+        &src.replace("choose = \"click\"", "choose = \"twice\""),
+        "choose must be true, false or \"click\"",
+    );
+}
+
+#[test]
 fn a_panel_that_opens_begins_at_the_top() {
     let mut d = desk();
     let enter = |d: &mut Desk| {

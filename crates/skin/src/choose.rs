@@ -1,11 +1,12 @@
-//! Choosing several files in a list with `choose = true`, as in Explorer: Ctrl and a click adds one or takes it away, Shift and a
+//! Choosing several files in a list with `choose`, as in Explorer: Ctrl and a click adds one or takes it away, Shift and a
 //! click takes all from the last one to this one. A click without either means that file alone, and forgets the choice.
+//! With `choose = "click"` it chooses that file alone, and only the second click of a double click goes on to the skin.
 //!
 //! What is chosen is kept by the keys of the entries, so it stays with a file when the list is sorted anew.
 use crate::entry::FileMark;
 use crate::places::{belongs, panel_of};
 use crate::session::{entry_ids, part_of};
-use crate::skin::{Kind, Source};
+use crate::skin::{Choosing, Kind, Source};
 use crate::{Session, Skin};
 
 /// More than this is a mistake of the hand, and would be a long wait for Windows.
@@ -17,6 +18,8 @@ struct Spot<'a> {
     list: &'a str,
     entry: &'a str,
     feed: &'a str,
+    /// A click without Ctrl and Shift chooses, too.
+    click: bool,
 }
 
 fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
@@ -25,10 +28,12 @@ fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
     for piece in key.split('/') {
         let end = at + piece.len();
         let of = skin.parts.iter().find(|p| p.name == part_of(holder)).map(|p| &p.kind);
-        if let (Some(Kind::List { of: Source::Data(feed), choose: true, .. }), Some((name, _))) =
+        if let (Some(Kind::List { of: Source::Data(feed), choose, .. }), Some((name, _))) =
             (of, piece.split_once(':'))
+            && *choose != Choosing::No
         {
-            return Some(Spot { list: &key[..at + name.len()], entry: &key[..end], feed });
+            let click = *choose == Choosing::Click;
+            return Some(Spot { list: &key[..at + name.len()], entry: &key[..end], feed, click });
         }
         (holder, at) = (piece, end + 1);
     }
@@ -38,7 +43,7 @@ fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
 impl Session {
     /// The person clicked the part with this key. True: that was only to choose, and nothing else is to be done.
     pub fn choose(&mut self, skin: &Skin, key: &str, add: bool, range: bool) -> bool {
-        let Some(s) = spot(skin, key).filter(|_| add || range) else {
+        let Some(s) = spot(skin, key).filter(|s| add || range || s.click) else {
             // On a menu about the chosen files, they stay chosen.
             let panel = panel_of(key);
             if !skin.panel(panel).is_some_and(|p| skin.panels[p].about) {
@@ -55,6 +60,10 @@ impl Session {
             self.chosen.retain(|k| !k.starts_with(s.list));
             self.chosen.extend(all[from.min(to)..=from.max(to)].iter().take(MOST).cloned());
             self.last_chosen = Some(all[from].clone());
+        } else if !add {
+            self.chosen.retain(|k| !k.starts_with(s.list));
+            self.chosen.insert(entry.clone());
+            self.last_chosen = Some(entry);
         } else {
             if !self.chosen.remove(&entry) && self.chosen.len() < MOST {
                 self.chosen.insert(entry.clone());
@@ -62,6 +71,11 @@ impl Session {
             self.last_chosen = Some(entry);
         }
         true
+    }
+
+    /// The entry that this part belongs to, if it takes a double click to use it.
+    pub fn takes_two<'a>(&self, skin: &'a Skin, key: &'a str) -> Option<&'a str> {
+        spot(skin, key).filter(|s| s.click).map(|s| s.entry)
     }
 
     /// The person asks for the menu of the part with this key. When it is none of the chosen ones, it is about that one alone.

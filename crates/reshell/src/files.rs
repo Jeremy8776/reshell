@@ -32,6 +32,8 @@ pub struct Files {
     pub news: bool,
     /// The file that was opened last.
     opened: Option<(u64, Instant)>,
+    /// The entry of a list that was clicked last, where it takes two clicks to open it.
+    clicked: Option<(String, Instant)>,
 }
 
 /// What Reshell knows about a file, a notification or a copied text and the skin does not.
@@ -66,6 +68,17 @@ impl Files {
         let within = Duration::from_millis(unsafe { GetDoubleClickTime() }.into());
         let last = self.opened.replace((id, now));
         last.is_some_and(|(l, t)| l == id && now.duration_since(t) < within)
+    }
+
+    /// Whether this click on an entry is the second of a double click. A third one begins anew.
+    pub fn twice(&mut self, entry: &str, now: Instant) -> bool {
+        let within = Duration::from_millis(unsafe { GetDoubleClickTime() }.into());
+        let last = self.clicked.take();
+        let second = last.is_some_and(|(l, t)| l == entry && now.duration_since(t) < within);
+        if !second {
+            self.clicked = Some((entry.into(), now));
+        }
+        second
     }
 
     pub fn card(&self, root: &str, inside: &[String], i: &Item) -> Card {
@@ -426,5 +439,7 @@ mod tests {
         assert!(!f.again(1, now) && f.again(1, now));
         assert!(!f.again(2, now), "another file");
         assert!(!f.again(2, now + Duration::from_secs(6)), "later it is meant");
+        let clicks = ["a", "a", "a", "b", "b"].map(|e| f.twice(e, now));
+        assert_eq!(clicks, [false, true, false, false, true]);
     }
 }

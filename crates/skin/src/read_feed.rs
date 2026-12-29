@@ -5,7 +5,7 @@ use crate::go::way_of;
 use crate::read::{Seen, named};
 use crate::read_web;
 use crate::reader::{Reader, Section, did_you_mean};
-use crate::skin::{Action, Kind, Skin, Source};
+use crate::skin::{Action, Choosing, Kind, Skin, Source};
 use crate::value::Name;
 use toml::de::DeValue;
 
@@ -338,7 +338,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     }
     for (p, at) in skin.parts.iter().zip(&seen.parts) {
         reserved(rd, &p.name, *at);
-        if let Kind::List { of, choose: true, .. } = &p.kind
+        if let Kind::List { of, choose: Choosing::Keys | Choosing::Click, .. } = &p.kind
             && !matches!(of, Source::Data(n) if skin.feed(n).is_none_or(|f| matches!(f.from, Origin::Folder { .. })))
         {
             rd.report(*at, "choose only works in a list of a source with from = \"folder\"");

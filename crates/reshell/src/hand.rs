@@ -185,11 +185,14 @@ impl App {
         true
     }
 
-    /// With Ctrl or Shift it only chooses, in a list where several can be chosen.
+    /// With Ctrl or Shift it only chooses, in a list where several can be chosen. So does the first click where it takes two.
     fn click_by_mouse(&mut self, key: &str) {
         let held = |k: VIRTUAL_KEY| unsafe { GetKeyState(k.0 as i32) } < 0;
         self.desk.changed = true;
-        if !self.desk.session.choose(self.desk.live.skin(), key, held(VK_CONTROL), held(VK_SHIFT)) {
+        let (add, range, skin) = (held(VK_CONTROL), held(VK_SHIFT), self.desk.live.skin());
+        let entry = self.desk.session.takes_two(skin, key).filter(|_| !add && !range);
+        let second = entry.is_some_and(|e| self.files.twice(e, Instant::now()));
+        if !self.desk.session.choose(skin, key, add, range) || second {
             self.click(key);
         }
     }

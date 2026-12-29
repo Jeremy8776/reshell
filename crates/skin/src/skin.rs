@@ -85,6 +85,16 @@ pub struct Part {
     pub on: On,
 }
 
+/// Whether files of a list can be chosen. See `choose.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choosing {
+    No,
+    /// Several, with Ctrl and Shift. A click alone does what the skin says.
+    Keys,
+    /// A click alone chooses as well, and a double click does what the skin says.
+    Click,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
     Text,
@@ -100,8 +110,7 @@ pub enum Kind {
         find: Option<String>,
         /// How many of them.
         most: usize,
-        /// Several can be chosen with Ctrl and Shift. See `choose.rs`.
-        choose: bool,
+        choose: Choosing,
         /// Files can be carried out of it, and into it. See `carry.rs`.
         drag: bool,
         drop: bool,

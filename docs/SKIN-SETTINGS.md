@@ -227,7 +227,7 @@ One copy of a part for every entry.
 | `more` | The part that stands for the entries that do not fit. `{more}` is their number. |
 | `find` | A text of your own, such as "my.search". Only entries that fit it are shown, the best first. The arrows and Enter work from the field with this text. When the panel has only one field, they do so too if a script makes this text from what is typed, as in the `launcher` skin. |
 | `most` | Never more entries than this, 1 to 500. Default 200. |
-| `choose` | true lets you choose several files with Ctrl and Shift. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
+| `choose` | true lets you choose several files with Ctrl and Shift. `"click"` does the same, and a click alone chooses too: only a double click does what the skin says. Only for a source with `from = "folder"`. See [several files at once](#several-files-at-once). Default false. |
 | `drag` | true lets you pull files out of the list, to another panel or program. Only for a source with `from = "folder"`. See [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
@@ -869,6 +869,8 @@ Neither opens anything. Show what is chosen with `when.chosen` in the part that 
 
 - `"copy item"` and `"reveal item"` on a chosen file are about all of them, also from a menu. `"open item"` opens only the one that was clicked.
 - A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
+- `choose = "click"` is the way of Explorer: a click alone chooses that file and lets go of the others, and only a double click does what the skin says under `on.click`.
+  That goes for everything inside the entry, so a button in there waits for the double click, too. Enter and screen readers open at once.
 - At most 500 files at a time.
 
 #### Changing files

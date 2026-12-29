@@ -122,9 +122,23 @@ fn list(s: &Section, names: &Names) -> Option<Kind> {
         }
     });
     let most = s.number("most", 1.0..=500.0).unwrap_or(200.0) as usize;
-    let [choose, drag, drop] = ["choose", "drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
+    let choose = choosing(s);
+    let [drag, drop] = ["drag", "drop"].map(|n| s.flag(n).unwrap_or(false));
     let flow = s.choice("direction", &FLOWS[..3]);
     Some(Kind::List { of: of?, each: each?, more, none, find, most, choose, drag, drop, flow })
+}
+
+/// true, false or "click".
+fn choosing(s: &Section) -> Choosing {
+    match s.get("choose").map(|v| (v.get_ref(), v.span().start)) {
+        None | Some((DeValue::Boolean(false), _)) => Choosing::No,
+        Some((DeValue::Boolean(true), _)) => Choosing::Keys,
+        Some((DeValue::String(t), _)) if t == "click" => Choosing::Click,
+        Some((_, at)) => {
+            s.rd.report(at, "choose must be true, false or \"click\"");
+            Choosing::No
+        }
+    }
 }
 
 fn missing(s: &Section, key: &str, message: &str) {
