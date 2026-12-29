@@ -14,6 +14,7 @@ mod carry;
 mod clip;
 mod cloud;
 mod engine;
+mod link;
 #[cfg(test)]
 mod tests;
 mod undo;
@@ -57,6 +58,11 @@ pub enum Order {
         at: Place,
         what: Vec<Named>,
     },
+    /// A shortcut to each, beside it.
+    Link {
+        at: Place,
+        what: Vec<Named>,
+    },
     /// What is on the clipboard comes here.
     Paste {
         at: Place,
@@ -76,6 +82,13 @@ pub enum Order {
 /// What was changed, to take it back.
 #[derive(Debug, Default, PartialEq)]
 pub struct Done(Vec<Step>);
+
+impl Done {
+    /// The files and folders that have another name or place now, or are new, by the names that they have now.
+    pub fn there(&self) -> impl Iterator<Item = Named> {
+        self.0.iter().filter_map(Step::came)
+    }
+}
 
 /// What the person is asked before anything happens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,6 +194,7 @@ pub fn carry_out(order: Order, person: &Person) -> Outcome {
         Order::Rename { at, what, to } => rename(&at, &what, to.trim(), person, &mut steps),
         Order::Recycle { at, what } => recycle(&at, &what, person, &mut steps),
         Order::Cut { at, what } => cut(&at, &what),
+        Order::Link { at, what } => link::link(&at, &what, &mut steps),
         Order::Paste { at } => paste(&at, person, &mut steps),
         Order::Bring { at, files, moves } => bring_carried(&at, files, moves, person, &mut steps),
         Order::NewFolder { at } => new_folder(&at, person, &mut steps),

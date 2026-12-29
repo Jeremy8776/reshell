@@ -75,9 +75,9 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 | Rename, cut, copy, paste, new folder, Recycle Bin, undo, dragging, several chosen | Built | 1 |
 | Progress, conflicts and administrator rights when copying | Windows' own window for it comes up. A name that is taken gets another one, nothing is written over | 1 |
 | Folders that other programs open | Built, off by default | 2 |
-| Keyboard shortcuts (Ctrl+C, F2, Delete, Alt+Left, Ctrl+Shift+N ...) | Missing | 3 |
-| Maximise and restore | A skin can do it, the `explorer` skin has no button yet | 3 |
-| Properties, Copy as path, Create shortcut | Missing | 3 |
+| Keyboard shortcuts (Ctrl+C, F2, Delete, Alt+Left, Ctrl+Shift+N ...), arrows, letters that go to a name | Built. The skin says which key does what | 3 |
+| Maximise and restore | Built: a button, F11, or a double click at the top | 3 |
+| Properties, Copy as path, Create shortcut | Built. The properties are Windows' own window, in a process of its own | 3 |
 | Refresh (F5) | Not needed, a list follows its folder by itself | 3 |
 | Thumbnails | Missing | 4 |
 | Icons in four sizes, List, Details, Tiles, Content | Two of them | 4 |
@@ -104,7 +104,7 @@ Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its b
 
 1. **The window** (built): `window`, `"Computer"`, going to folders and back, choosing with a click, sorting, and the skin `explorer` with places, disks, an address bar, tiles and details.
 2. **In place of Explorer** (built): the switch in the control panel.
-3. **By hand and by key**: shortcuts, maximise, properties, the path, a shortcut to a file.
+3. **By hand and by key** (built): shortcuts, maximise, properties, the path, a shortcut to a file.
 4. **Looking**: thumbnails, views, hidden files, long lists.
 5. **Tabs and windows.**
 6. **Finding**: in all folders inside, filters, groups, panes.
@@ -123,5 +123,14 @@ By scripts on 29/12/2026, with a separate copy of Reshell and folders made for i
 - Ended by force while a window was see-through: visible again after 0.01 to 0.25 s, by the guard. Quitting then: 0.01 to 0.04 s. With the main thread stopped: after 1.7 s, and the folder did not open twice.
 - The guard ended by force: Reshell says so, and folders open in Explorer. Switched off in the control panel, or the permission refused: the same.
 
-Not tried: the keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
+By hand and by key, in the same way, with keys that only the copy got:
+
+- The arrows, Home, End, Page Down, letters, a name with a space in it, Shift and the arrows, Ctrl+A, the menu by key, Enter, Alt and the arrows, Backspace.
+- F2, Delete, Ctrl+Z, Ctrl+Shift+N. A new folder asks for its name beside it and stays chosen, and after Delete the arrows go on beside the place. In a text field Delete takes no file.
+- Alt+Enter: the properties of Windows come up, and their process ends with them. A shortcut to a file, and Undo. F11 and its button, and back to the same size. Tiles and details. Ctrl+W.
+- Over a game that filled the screen: the menu of the window did not show at first, which is mended.
+
+Not tried of that: Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the clipboard of this PC was in use, and a screen reader.
+
+Not tried of the rest: the keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
 Not seen by Reshell: a folder that opens as a tab in a window of Explorer that is there already.

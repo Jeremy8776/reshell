@@ -168,7 +168,7 @@ fn it_belongs_into_a_panel_about_a_file_on_top() {
     let low = refused("open = false", "open = false\nlayer = \"desktop\"");
     assert!(low.contains("a preview needs layer = \"top\" in [panel.look]"), "{low}");
     let deaf = refused("place = \"top\"\nkeys = true", "place = \"top\"");
-    assert!(deaf.contains("on.space needs keys = true in the panel"), "{deaf}");
+    assert!(deaf.contains("on.space and on.key need keys = true in the panel"), "{deaf}");
     let skin = parse(SKIN).unwrap();
     assert_eq!([previews(&skin, 0), previews(&skin, 1)], [false, true]);
 }

@@ -262,11 +262,15 @@ pub enum Trigger {
     Wall,
     /// The Space key.
     Space,
+    /// Keys that are pressed together, in a panel that has the keyboard.
+    Key(crate::chord::Chord),
     Slide,
     Enter,
     Open,
     Close,
     ClickOutside,
+    /// The person has just made this new folder here.
+    Made,
 }
 
 /// What happens when.
@@ -334,6 +338,18 @@ pub enum Action {
     RevealItem,
     /// Put it on the clipboard, as Explorer does. An entry of the clipboard history is put back there.
     CopyItem,
+    /// Put its path on the clipboard, as text.
+    CopyPath,
+    /// Windows' own window about it.
+    Properties,
+    /// Choose files in the list of this panel.
+    Choose(crate::walk::Pick),
+    /// The keyboard goes to this text field.
+    TypeIn(usize),
+    /// Nobody types any more. The keys are for the panel again.
+    StopTyping,
+    /// Make a shortcut to it, beside it. See `change.rs`.
+    LinkItem,
     /// Open the page of the list entry in the browser.
     VisitItem,
     /// Give the file of this panel the name that was typed in it. See `change.rs` for this one and the next five.

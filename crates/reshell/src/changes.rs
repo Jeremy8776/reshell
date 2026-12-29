@@ -9,6 +9,7 @@
 use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, post};
+use crate::landing::Plan;
 use crate::menu;
 use crate::permit::Wish;
 use crate::question;
@@ -53,6 +54,7 @@ pub struct Went {
     /// The folder that was allowed, as the skin names it.
     folder: String,
     outcome: Outcome,
+    plan: Option<Plan>,
 }
 
 impl Changes {
@@ -86,6 +88,7 @@ fn order(at: Place, what: FileChange) -> Order {
         FileChange::Rename { what, to } => Order::Rename { at, what: named(what), to },
         FileChange::Recycle(w) => Order::Recycle { at, what: all(w) },
         FileChange::Cut(w) => Order::Cut { at, what: all(w) },
+        FileChange::Link(w) => Order::Link { at, what: all(w) },
         FileChange::Paste => Order::Paste { at },
         FileChange::NewFolder => Order::NewFolder { at },
     }
@@ -123,10 +126,10 @@ impl Desk {
     }
 
     pub fn carry_out(&mut self, folder: String, order: Order) {
-        let desk = self.number;
+        let (desk, plan) = (self.number, self.plan(&order));
         let work = move || {
             let outcome = carry_out(order, &Person { ask: &ask, windows: true });
-            post(Event::Changed(Box::new(Went { desk, folder, outcome })));
+            post(Event::Changed(Box::new(Went { desk, folder, outcome, plan })));
         };
         let mut all = AT_WORK.lock().unwrap_or_else(|e| e.into_inner());
         all.retain(|t| !t.is_finished());
@@ -161,6 +164,9 @@ impl App {
         if self.desk.changes.again(Some(&what), Instant::now()) || !self.may_change(&folder) {
             return;
         }
+        if matches!(what, FileChange::Recycle(_)) {
+            self.remember_neighbour();
+        }
         let at = Place { root: folder.clone(), inside };
         self.desk.carry_out(folder, order(at, what));
     }
@@ -180,10 +186,11 @@ impl App {
 
     /// A change is over.
     pub fn changed_files(&mut self, went: Went) -> windows::core::Result<()> {
-        let Went { desk, folder, outcome } = went;
+        let Went { desk, folder, outcome, plan } = went;
         // The skin may have been switched off meanwhile.
         if let Some(s) = self.seat(|d| !d.own && d.number == desk) {
             self.at(s, |a| {
+                a.desk.landed(plan, outcome.done.as_ref());
                 a.desk.changes.over(folder, outcome.done);
                 a.desk.say_undoable();
                 Ok(())

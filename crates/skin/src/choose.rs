@@ -10,19 +10,19 @@ use crate::skin::{Choosing, Kind, Source};
 use crate::{Session, Skin};
 
 /// More than this is a mistake of the hand, and would be a long wait for Windows.
-const MOST: usize = 500;
+pub(crate) const MOST: usize = 2000;
 
 /// An entry of a list in which several can be chosen.
-struct Spot<'a> {
+pub(crate) struct Spot<'a> {
     /// The key of the list, with the name of the part that it repeats.
     list: &'a str,
-    entry: &'a str,
+    pub entry: &'a str,
     feed: &'a str,
     /// A click without Ctrl and Shift chooses, too.
     click: bool,
 }
 
-fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
+pub(crate) fn spot<'a>(skin: &'a Skin, key: &'a str) -> Option<Spot<'a>> {
     let mut holder = "";
     let mut at = 0;
     for piece in key.split('/') {
@@ -52,6 +52,7 @@ impl Session {
             return false;
         };
         let entry = s.entry.to_string();
+        self.cursor = Some(entry.clone());
         if range {
             let all = self.entries_of(&s);
             let place = |k: &str| all.iter().position(|a| a == k);
@@ -88,6 +89,7 @@ impl Session {
     pub(crate) fn forget_chosen(&mut self, panel: &str) {
         self.chosen.retain(|k| !belongs(k, panel));
         self.last_chosen.take_if(|k| belongs(k, panel));
+        self.cursor.take_if(|k| belongs(k, panel));
     }
 
     /// All files that are chosen together with this one, in the order of the list. Empty: this one is not chosen.

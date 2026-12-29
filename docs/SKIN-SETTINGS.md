@@ -681,6 +681,8 @@ opacity = 0.5
 | `slide` | Slider only: its value changes. |
 | `enter` | Field only: the Enter key. |
 | `space` | The Space key, in a panel with `keys = true`: at what the keyboard is at, or else at the entry that was [chosen](#several-files-at-once) last, or in the panel. Without it Space does what a click does, and so it does on a button inside the part that has it. |
+| `made` | The person has just made this new folder here. `on.made = "open naming"` asks for its name at once. |
+| `key` | Keys that are pressed together, such as `on.key."ctrl+c" = "copy item"`, in a panel with `keys = true`, at the same place as `space`, or in the panel. See [keys of your own](#keys-of-your-own). |
 
 An action is one of these. A list of them is done one after the other.
 
@@ -699,12 +701,17 @@ An action is one of these. A list of them is done one after the other.
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
+| `"copy_path item"` | Puts the path of the file or folder on the clipboard as text, in quotes, as "Copy as path" in Explorer does. Only in `on.click`, `on.right_click` and `on.key`, as the next three. |
+| `"properties item"` | Opens Windows' own window with its properties. |
+| `"choose all"`, `"choose none"`, `"choose others"` | Chooses files in a list with [choose](#several-files-at-once) in this panel. |
+| `"type find"` | The keyboard goes to the text field `[part.find]`. `"type none"` ends typing, so the keys are for the files again. |
 | `"add task my.line"`, `"add note my.line"` | Keeps what is in this text of your own as a new [task or note](#events-tasks-and-notes-from--items). With `on my.day` after it, it is for the day in that text. Only in `on.click`, `on.right_click` and `on.enter`, and not after a `wait`. The next three are for the two clicks only. |
 | `"finish item"` | Ticks off the task of this list entry, or takes the tick away again. |
 | `"remove item"` | Removes the task or note of this list entry. |
 | `"undo remove"` | Puts back the one that was removed last. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
-| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one and the five below [change files](#changing-files). |
+| `"link item"` | Makes a shortcut to the file or folder, beside it. |
+| `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the five below [change files](#changing-files). |
 | `"rename item"` | Gives the file of this panel the name that you typed. Also in `on.enter` of the field. |
 | `"recycle item"` | Puts the file or folder of this list entry into the Recycle Bin. |
 | `"paste desk"` | Brings the files on the clipboard into the folder that the [source](#files-from--folder) `desk` shows here. |
@@ -730,6 +737,42 @@ An action is one of these. A list of them is done one after the other.
 The first time a skin wants to start a program or change something on the computer, Reshell asks you once for
 everything in `permissions`. Another list means another question. In `programs` stands the name of a program, such as `notepad`, or the full path of its
 file. A web address, an address such as `ms-settings:`, or a program on another computer is refused. To change your answer, open Reshell's control panel: click its icon beside the clock.
+
+### Keys of your own
+
+```toml
+[permissions]
+folders = ["Desktop"]
+change = ["Desktop"]
+
+[data.desk]
+from = "folder"
+folder = "Desktop"
+
+[panel.files]
+window = true
+content = ["list"]
+on.key."ctrl+v" = "paste desk"
+on.key."ctrl+a" = "choose all"
+
+[part.list]
+type = "list"
+of = "data.desk"
+each = "file"
+choose = "click"
+
+[part.file]
+text = "{item.name}"
+on.click = "open item"
+on.key."delete" = "recycle item"
+```
+
+- They work only while the panel has the keyboard. For keys that open a panel from anywhere, see `shortcut`.
+- What a part says goes for what the keyboard is at in it, or else for the entry that was [chosen](#several-files-at-once) last. What the panel says always goes.
+- Write `ctrl`, `alt` and `shift` with a `+`, then a letter, a digit, `f1` to `f12`, `enter`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `left`, `right`, `up` or `down`.
+- A letter, a digit and what moves through a panel need `ctrl` or `alt`. Not both, because on many keyboards that types a sign. Alt and F4 always closes.
+- While somebody types in a field, Ctrl and A, C, V, X or Z, Delete, Backspace and the arrows belong to the field.
+- A key that is held down does it once. Everything that needs a click works here as well.
 
 ## The computer itself
 
@@ -1079,7 +1122,8 @@ Neither opens anything. Show what is chosen with `when.chosen` in the part that 
 - A click without Ctrl and Shift does what it always does, and nothing is chosen any more. The same goes for a right click on a file that is not chosen, and for going into another folder.
 - `choose = "click"` is the way of Explorer: a click alone chooses that file and lets go of the others, and only a double click does what the skin says under `on.click`.
   That goes for everything inside the entry, so a button in there waits for the double click, too. Enter and screen readers open at once.
-- At most 500 files at a time.
+  The arrows, Home, End, Page Up and Page Down go through the files as in Explorer, with Shift they choose all on the way, and letters go to a name that begins with them.
+- At most 2,000 files at a time.
 
 #### Changing files
 

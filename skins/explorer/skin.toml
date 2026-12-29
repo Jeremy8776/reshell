@@ -65,6 +65,23 @@ border = "line"
 text_color = "ink"
 label = "{data.files.here}"                 # what its button on the taskbar says
 content = ["strip", "bar", "body", "foot"]
+# The keys of Windows File Explorer. Those for a file are in [part.tile] and [part.line].
+on.key."alt+left" = "back files"
+on.key."backspace" = "back files"
+on.key."alt+right" = "forward files"
+on.key."alt+up" = "up files"
+on.key."ctrl+v" = "paste files"
+on.key."ctrl+z" = "undo change"
+on.key."ctrl+shift+n" = "new_folder files"
+on.key."ctrl+a" = "choose all"
+on.key."ctrl+f" = "type find"
+on.key."ctrl+e" = "type find"
+on.key."f3" = "type find"
+on.key."ctrl+l" = "type path"
+on.key."alt+d" = "type path"
+on.key."f4" = "type path"
+on.key."f11" = "maximise window"
+on.key."ctrl+w" = "close window"
 when.closed = { opacity = 0, scale = 0.96 }
 
 # The strip at the top: where we are, and the buttons of the window
@@ -74,7 +91,7 @@ type = "row"
 width = "fill"
 height = 32
 gap = 6
-content = ["way", "minimise", "shut"]
+content = ["way", "minimise", "maximise", "shut"]
 
 [part.way]                                  # a click goes back up to that folder
 type = "list"
@@ -121,6 +138,28 @@ when.focus = { border = "ink" }
 type = "icon"
 symbol = "E921"
 size = 11
+
+[part.maximise]
+type = "stack"
+width = 32
+height = 32
+radius = 16
+background = "raised"
+border = "none"
+move = "calm"
+label = "Fill the screen"
+content = ["maximise_sign"]
+on.click = "maximise window"
+when.maximised = { label = "Back to its size" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.maximise_sign]
+type = "icon"
+symbol = "E922"
+size = 11
+when.maximised = { symbol = "E923" }
 
 [part.shut]
 type = "stack"
@@ -228,7 +267,7 @@ background = "raised"
 border = "none"
 label = "Address"
 move = "calm"
-on.enter = "go files my.path"
+on.enter = ["go files my.path", "type none"]    # and the keys are for the files again
 on.change = { of = "data.files.path", do = "run arrived" }
 when.hover = { background = "lit" }
 when.focus = { border = "accent" }
@@ -576,7 +615,14 @@ label = "{item.name}"
 content = ["tile_icon", "tile_name"]
 on.click = "enter item"                     # goes into a folder, and opens anything else
 on.right_click = "open menu"
-on.space = "open preview"                      # for the file the keyboard is at, or the one you chose last
+on.space = "open preview"                   # this and the keys: for the file the keyboard is at, or the one you chose last
+on.key."ctrl+c" = "copy item"
+on.key."ctrl+x" = "cut item"
+on.key."delete" = "recycle item"
+on.key."f2" = "open naming"
+on.made = "open naming"                      # a new folder asks for its name
+on.key."alt+enter" = "properties item"
+on.key."ctrl+shift+c" = "copy_path item"
 when.new = { opacity = 0, scale = 0.8 }
 when.gone = { opacity = 0, scale = 0.8 }
 when.hover = { background = "raised" }
@@ -711,6 +757,13 @@ content = ["line_icon", "line_name", "line_changed", "line_kind", "line_size"]
 on.click = "enter item"
 on.right_click = "open menu"
 on.space = "open preview"
+on.key."ctrl+c" = "copy item"
+on.key."ctrl+x" = "cut item"
+on.key."delete" = "recycle item"
+on.key."f2" = "open naming"
+on.made = "open naming"                      # a new folder asks for its name
+on.key."alt+enter" = "properties item"
+on.key."ctrl+shift+c" = "copy_path item"
 when.new = { opacity = 0 }
 when.gone = { opacity = 0 }
 when.hover = { background = "raised" }
@@ -870,11 +923,11 @@ text_color = "ink"
 label = "Menu of {item.name}"
 keys = true                                 # arrows and Enter choose, Esc closes
 move = "calm"
-content = ["about", "open", "look_into", "show", "cut", "copy", "rename", "bin"]
+content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"]
 on.click_outside = "close menu"
-when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "bin"] }
-when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "show", "cut", "copy", "rename", "bin"] }
-when."item.kind == 'disk'" = { content = ["about", "into", "show"] }
+when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "bin", "properties"] }
+when."item.kind == 'folder' and item.chosen <= 1" = { content = ["about", "into", "show", "cut", "copy", "as_path", "link", "rename", "bin", "properties"] }
+when."item.kind == 'disk'" = { content = ["about", "into", "show", "as_path", "properties"] }
 when.closed = { opacity = 0, scale = 0.95 }
 
 [part.about]
@@ -981,6 +1034,42 @@ border = "none"
 text_align = "left"
 move = "calm"
 on.click = ["close menu", "recycle item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.as_path]
+text = "Copy as path"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "copy_path item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.link]
+text = "Create shortcut"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "link item"]
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.properties]
+text = "Properties"
+width = "fill"
+padding = [7, 10, 7, 10]
+radius = 9
+border = "none"
+text_align = "left"
+move = "calm"
+on.click = ["close menu", "properties item"]    # Windows' own window about it
 when.hover = { background = "lit" }
 when.focus = { background = "raised" }
 

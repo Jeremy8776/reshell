@@ -270,9 +270,24 @@ pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
             let what = "only works in a list of a source with from = \"folder\", \"search\", \"notifications\" or \"questions\"";
             rd.report(at, format!("\"open item\" {what}"));
         }
-        Action::RevealItem if !listed(&|n| folder(n) || search(n)) => {
+        Action::RevealItem | Action::CopyPath | Action::Properties
+            if !listed(&|n| folder(n) || search(n)) =>
+        {
             let what = "only works in a list of a source with from = \"folder\" or \"search\"";
-            rd.report(at, format!("\"reveal item\" {what}"));
+            let word = match a {
+                Action::RevealItem => "reveal",
+                Action::CopyPath => "copy_path",
+                _ => "properties",
+            };
+            rd.report(at, format!("\"{word} item\" {what}"));
+        }
+        Action::Choose(_)
+            if !skin
+                .parts
+                .iter()
+                .any(|p| matches!(&p.kind, Kind::List { choose, .. } if *choose != Choosing::No)) =>
+        {
+            rd.report(at, "\"choose …\" needs a list with choose = true or \"click\"");
         }
         Action::CopyItem if !listed(&|n| folder(n) || search(n) || clips(n)) => {
             let what = "only works in a list of a source with from = \"folder\", \"search\" or \"clipboard\"";

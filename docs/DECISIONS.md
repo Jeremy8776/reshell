@@ -13,6 +13,7 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/taskbar`: hiding the taskbar and the icons on the desktop, giving them back, and keeping room for the bar.
 - `crates/tray`: finds the icons beside the clock and passes clicks on to their programs.
 - `crates/reshell`: windows, drawing, system readings and input.
+  Windows and menus of Windows about files, such as the properties, are in a process of their own (`helper/`), because they load code of other programs. A bad one takes only that process with it.
 - `crates/reshell/icon`: our own icon, the coil: a shell in three half discs with something soft inside, after the hermit crab.
   Jeremy chose it on 27/12/2026. `tools/make-icon.py` draws it, so change it there. `build.rs` puts it into `reshell.exe`.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.

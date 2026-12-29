@@ -1,4 +1,6 @@
 //! Opens a file that was clicked as Explorer would, shows it there, or puts it on the clipboard. Whether a skin may is decided before.
+use crate::events::{Event, post};
+use crate::helper::{self, Job};
 use reshell_skin::FileUse;
 use std::path::PathBuf;
 use windows::Win32::System::Com::{
@@ -25,6 +27,8 @@ pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String
         match how {
             FileUse::Copy => _ = copy(&all),
             FileUse::Show => _ = show(&all),
+            FileUse::Path => post(Event::Copied(as_text(&paths))),
+            FileUse::Properties => _ = helper::start(Job::Properties, &paths),
             FileUse::Open => {
                 let folder = HSTRING::from(path.parent().unwrap_or(path));
                 let mut i = SHELLEXECUTEINFOW {
@@ -41,6 +45,11 @@ pub fn use_file(how: FileUse, find: impl FnOnce() -> Result<Vec<PathBuf>, String
         }
         all.iter().for_each(|i| ILFree(Some(*i)));
     });
+}
+
+/// As Explorer writes them, so that a path with a space in it works in a command.
+fn as_text(paths: &[PathBuf]) -> String {
+    paths.iter().map(|p| format!("\"{}\"", p.display())).collect::<Vec<_>>().join("\r\n")
 }
 
 /// In Explorer, all marked. They are in one folder.

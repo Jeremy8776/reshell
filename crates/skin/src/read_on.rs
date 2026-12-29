@@ -1,14 +1,16 @@
 //! Triggers and what they do: `on.click = "toggle calendar"`, `on.timer = { every = 5, do = "run tick" }`.
+use crate::chord::Chord;
 use crate::control::{Dial, Level, Media, Order, PAGES, Power, Toggle};
 use crate::read::Seen;
 use crate::read_props::{Names, Sort};
 use crate::reader::{Section, did_you_mean};
 use crate::skin::{Action, On, Press, Switch, Trigger};
 use crate::value::Name;
+use crate::walk::Pick;
 use toml::Spanned;
 use toml::de::DeValue;
 
-const ANYWHERE: [(&str, Trigger); 7] = [
+const ANYWHERE: [(&str, Trigger); 8] = [
     ("click", Trigger::Click),
     ("right_click", Trigger::RightClick),
     ("scroll_up", Trigger::ScrollUp),
@@ -16,6 +18,7 @@ const ANYWHERE: [(&str, Trigger); 7] = [
     ("hover", Trigger::Hover),
     ("leave", Trigger::Leave),
     ("space", Trigger::Space),
+    ("made", Trigger::Made),
 ];
 const PANELS: [(&str, Trigger); 6] = [
     ("drag", Trigger::Drag),
@@ -25,7 +28,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 41] = [
+const ACTIONS: [&str; 46] = [
     "open",
     "close",
     "toggle",
@@ -49,6 +52,11 @@ const ACTIONS: [&str; 41] = [
     "reveal",
     "visit",
     "copy",
+    "copy_path",
+    "properties",
+    "link",
+    "choose",
+    "type",
     "rename",
     "recycle",
     "cut",
@@ -86,6 +94,18 @@ pub fn read(s: &Section, sort: Option<Sort>, names: &Names, seen: &Seen) -> On {
         Some(Sort::Slider) => read(&[("slide", Trigger::Slide)]),
         Some(Sort::Field) => read(&[("enter", Trigger::Enter)]),
         _ => {}
+    }
+    if s.has("key") {
+        let t = s.sub("key");
+        for (name, span, v) in t.in_order() {
+            match Chord::parse(name) {
+                // Whoever presses a key means it as much as with a click.
+                Ok(c) => on.at.push((Trigger::Key(c), actions(&t, "click", v, names, seen))),
+                Err(e) => t.rd.report(span.start, e),
+            }
+        }
+    } else {
+        s.get("key");
     }
     let todo = |t: &Section| {
         let v = t.get("do");
@@ -172,8 +192,10 @@ fn actions(s: &Section, key: &str, v: &Spanned<DeValue>, names: &Names, seen: &S
 /// The person decides about the very thing that is on the screen.
 fn by_sight(a: &Action) -> bool {
     use Action::*;
-    matches!(a, VisitItem | RenameItem | RecycleItem | CutItem | Paste(_) | NewFolder(_) | UndoChange)
-        || matches!(a, AddItem(..) | FinishItem | RemoveItem | UndoRemove)
+    matches!(
+        a,
+        VisitItem | RenameItem | RecycleItem | CutItem | LinkItem | Paste(_) | NewFolder(_) | UndoChange
+    ) || matches!(a, AddItem(..) | FinishItem | RemoveItem | UndoRemove)
 }
 
 /// Files are only changed by a click or a key. `enter`: also with Enter in a field.
@@ -217,15 +239,42 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::VisitItem
         }
         "visit" => return Err("visit is written as \"visit item\"".into()),
-        "rename" | "recycle" | "cut" if with == "item" => {
+        "copy_path" | "properties" if with == "item" => {
+            by_the_person(key, text, false)?;
+            if what == "copy_path" { Action::CopyPath } else { Action::Properties }
+        }
+        "copy_path" | "properties" => return Err(format!("{what} is written as \"{what} item\"")),
+        "choose" => {
+            by_the_person(key, text, false)?;
+            Action::Choose(match with {
+                "all" => Pick::All,
+                "none" => Pick::None,
+                "others" => Pick::Others,
+                _ => return Err("write \"choose all\", \"choose none\" or \"choose others\"".into()),
+            })
+        }
+        "type" => {
+            need("the name of a text field")?;
+            // The keyboard is never taken away from somebody who types elsewhere.
+            by_the_person(key, text, with == "none")?;
+            if with == "none" {
+                return Ok(Some(Action::StopTyping));
+            }
+            match names.part(s, (with, at)) {
+                Some(p) => Action::TypeIn(p),
+                None => return Ok(None),
+            }
+        }
+        "rename" | "recycle" | "cut" | "link" if with == "item" => {
             by_the_person(key, text, what == "rename")?;
             match what {
                 "rename" => Action::RenameItem,
                 "recycle" => Action::RecycleItem,
+                "link" => Action::LinkItem,
                 _ => Action::CutItem,
             }
         }
-        "rename" | "recycle" | "cut" => return Err(format!("{what} is written as \"{what} item\"")),
+        "rename" | "recycle" | "cut" | "link" => return Err(format!("{what} is written as \"{what} item\"")),
         "paste" | "new_folder" => {
             need("the name of a source with from = \"folder\"")?;
             by_the_person(key, text, false)?;

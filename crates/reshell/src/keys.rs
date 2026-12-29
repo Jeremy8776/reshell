@@ -5,6 +5,7 @@
 //! Tab and the arrows go from one thing to the next, Enter and Space use it, Escape closes the panel. A skin can give
 //! Space another meaning, and in a panel with a preview the arrows go to the next file.
 use crate::app::App;
+use crate::events::Held;
 use crate::view::View;
 use reshell_skin::{
     Action, Kind, Layer, Name, Node, Record, Role, Scene, Switch, Trigger, Who, previews, space_at, within,
@@ -205,12 +206,18 @@ impl App {
     }
 
     /// A key in a panel that takes the keyboard. False: it is for the text field.
-    pub fn steer(&mut self, window: isize, key: u16, shift: bool) -> bool {
+    pub fn steer(&mut self, window: isize, key: u16, held: Held) -> bool {
         let Some(i) = self.desk.views.iter().position(|v| v.is_input(window)) else { return false };
         if !self.wants_keys(&self.desk.views[i]) {
             return false;
         }
-        let typing = self.desk.session.focus.is_some();
+        if self.keyed_in(i, key, held) {
+            return true;
+        }
+        if held.alt {
+            return false;
+        }
+        let (typing, shift) = (self.desk.session.focus.is_some(), held.shift);
         let at = self.desk.session.at.clone();
         let slider = at.as_ref().and_then(|k| Some((k.clone(), self.slider_at(k)?)));
         match (VIRTUAL_KEY(key), slider) {
@@ -231,11 +238,14 @@ impl App {
             (k @ (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP), None) if self.looks_into(i) => {
                 self.look_on(i, matches!(k, VK_LEFT | VK_UP));
             }
+            (VK_APPS, _) => self.menu_by_key(i),
+            (VK_F10, _) if shift => self.menu_by_key(i),
+            (_, None) if self.stride(i, key, held) => {}
             (VK_UP | VK_LEFT, None) => self.go(i, true),
             (VK_DOWN | VK_RIGHT, None) => self.go(i, false),
-            (VK_SPACE, None) if self.space(i) => {}
+            (VK_SPACE, None) if self.types_a_name() || self.space(i) => {}
             (VK_RETURN | VK_SPACE, None) => {
-                if let Some(k) = at {
+                if let Some(k) = at.or_else(|| self.chosen_entry(i)) {
                     self.click(&k);
                 }
             }
@@ -286,7 +296,8 @@ impl App {
     /// To the next thing that can be used, or the one before.
     fn go(&mut self, view: usize, back: bool) {
         let Some(s) = &self.desk.views[view].scene else { return };
-        let all = stops(s);
+        let passed = self.passed(view);
+        let all: Vec<&Node> = stops(s).into_iter().filter(|n| !passed(&n.key)).collect();
         let now = self.desk.session.focused().and_then(|k| all.iter().position(|n| n.key == k));
         let Some(n) = step(all.len(), now, back).map(|i| all[i]) else { return };
         let key = n.key.clone();

@@ -37,11 +37,13 @@ mod going;
 mod grid;
 mod hand;
 mod handover;
+mod helper;
 mod home;
 mod icons;
 mod items;
 mod kept;
 mod keys;
+mod landing;
 mod language;
 mod layouts;
 mod leave;
@@ -76,6 +78,7 @@ mod sizing;
 mod skins;
 mod sources;
 mod startup;
+mod stepping;
 mod store;
 mod strip;
 mod takeover;
@@ -130,6 +133,7 @@ fn main() -> ExitCode {
             println!("{}", args::HELP);
             Ok(())
         }
+        Ok(Todo::ForFiles(job)) => helper::run(job),
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::GuardWaits) => takeover::guard_waits(),
         Ok(Todo::Ask) => asking::ask(),

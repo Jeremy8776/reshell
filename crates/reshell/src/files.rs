@@ -279,7 +279,7 @@ impl App {
         let root = folder.clone();
         // The skin was checked for this, but it costs nothing to be sure.
         if !skin.asks.folders.contains(&root)
-            || how != FileUse::Copy
+            || !how.quiet()
                 && self.files.again(self.files.number((&root[..], &place[..], &file)), Instant::now())
             || !self.allowed()
         {
@@ -297,7 +297,7 @@ impl App {
         file: String,
         more: Vec<String>,
     ) {
-        if how != FileUse::Copy {
+        if !how.quiet() {
             self.expect_window();
         }
         if self.desk.permits.not_too_often() {

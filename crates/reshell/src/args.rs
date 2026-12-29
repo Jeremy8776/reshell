@@ -1,5 +1,5 @@
 //! What was asked for on the command line, and where skins are found.
-use crate::startup;
+use crate::{helper, startup};
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
@@ -43,6 +43,8 @@ pub enum Todo {
     Ask,
     /// Windows starts Reshell after signing in, because the person has switched that on. See `startup.rs`.
     SignIn,
+    /// Windows about files, in a process of their own. Only Reshell itself starts it. See `helper`.
+    ForFiles(helper::Job),
     /// Two that Reshell itself starts, never a person: the guard, and the step before it.
     Guard,
     GuardWaits,
@@ -63,6 +65,10 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--restore" => return Ok(Todo::Restore),
             "--ask" => return Ok(Todo::Ask),
             startup::OPTION => return Ok(Todo::SignIn),
+            helper::OPTION => {
+                let job = args.next().and_then(|j| helper::Job::parse(&j));
+                return job.map(Todo::ForFiles).ok_or("There is no such work for files".into());
+            }
             "--guard" => return Ok(Todo::Guard),
             "--guard-waits" => return Ok(Todo::GuardWaits),
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),

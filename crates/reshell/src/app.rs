@@ -332,8 +332,8 @@ impl App {
                 a.touch(&key, what);
                 Ok(())
             })?,
-            Event::Key { window, key, shift, ctrl } => self.at_window(window, |a| {
-                a.key(window, key, shift, ctrl);
+            Event::Key { window, key, held } => self.at_window(window, |a| {
+                a.key(window, key, held);
                 Ok(())
             })?,
             Event::Reorder { window, back } => self.at_window(window, |a| {
@@ -341,9 +341,10 @@ impl App {
                 Ok(())
             })?,
             Event::Typed { window, char } => self.at_window(window, |a| {
-                a.typed(char);
+                a.typed(window, char);
                 Ok(())
             })?,
+            Event::Copied(text) => _ = crate::clipboard::put(self.control.0, &text),
             Event::Blur(window) => self.at_window(window, |a| {
                 a.blur(window);
                 Ok(())

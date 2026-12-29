@@ -61,6 +61,8 @@ pub struct View {
     /// Not on its way out.
     open: bool,
     covered: bool,
+    /// It opened from an ordinary window, such as a menu of files. That may lie over a full-screen program, and so may this.
+    pub from_window: bool,
     /// Only its button on the taskbar is there.
     minimised: bool,
     /// When it came up the last time.
@@ -118,6 +120,7 @@ impl View {
             shown: false,
             open: false,
             covered: false,
+            from_window: false,
             minimised: false,
             since: c.now,
             sweep: None,
@@ -142,7 +145,7 @@ impl View {
         self.covered
     }
     pub fn cover(&mut self, covered: bool) {
-        let covered = covered && !self.window;
+        let covered = covered && !self.window && !self.from_window;
         if self.covered != covered {
             self.covered = covered;
             self.windows(self.shown && !covered);

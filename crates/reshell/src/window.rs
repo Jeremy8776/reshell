@@ -8,7 +8,7 @@
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
-use crate::events::{Event, Mouse, post};
+use crate::events::{Event, Held, Mouse, post};
 use crate::own::frame::Frame;
 use crate::{clicks, home, shortcut, sizing, uia};
 use reshell_skin::Layer;
@@ -432,6 +432,21 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_SYSKEYDOWN if held(VK_SHIFT) && matches!(VIRTUAL_KEY(wp.0 as u16), VK_RIGHT | VK_DOWN) => {
                 post(Event::Reorder { window, back: false })
             }
+            // Alt and a key that a skin may have a use for. All others are for Windows, such as Alt and F4 or Space.
+            WM_SYSKEYDOWN if held(VK_MENU) && for_a_skin(VIRTUAL_KEY(wp.0 as u16)) => {
+                let its = Held {
+                    shift: held(VK_SHIFT),
+                    alt: true,
+                    again: lp.0 & (1 << 30) != 0,
+                    ..Default::default()
+                };
+                post(Event::Key { window, key: wp.0 as u16, held: its })
+            }
+            WM_SYSKEYDOWN if wp.0 as u16 == VK_F10.0 && held(VK_SHIFT) => post(Event::Key {
+                window,
+                key: wp.0 as u16,
+                held: Held { shift: true, ..Default::default() },
+            }),
             // Windows would look for a menu that is not there, and beep.
             WM_SYSCHAR => {}
             WM_CHAR => post(Event::Typed { window, char: wp.0 as u16 }),
@@ -440,7 +455,8 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_KEYDOWN => {
                 // AltGr is both, and types a letter.
                 let ctrl = held(VK_CONTROL) && !held(VK_MENU);
-                post(Event::Key { window, key: wp.0 as u16, shift: held(VK_SHIFT), ctrl })
+                let its = Held { shift: held(VK_SHIFT), ctrl, alt: false, again: lp.0 & (1 << 30) != 0 };
+                post(Event::Key { window, key: wp.0 as u16, held: its })
             }
             WM_KILLFOCUS => post(Event::Blur(window)),
             WM_DPICHANGED => post(Event::Settings),
@@ -454,4 +470,10 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
     }
     LRESULT(0)
+}
+
+/// Whether a panel may get this key together with Alt.
+fn for_a_skin(key: VIRTUAL_KEY) -> bool {
+    matches!(key, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_RETURN | VK_HOME | VK_END)
+        || matches!(key.0, 0x30..=0x39 | 0x41..=0x5a)
 }

@@ -62,7 +62,7 @@ impl App {
         // Another skin may look in other folders.
         let its = |o: &Origin| matches!(o, Origin::Search { folders, .. } if folders.contains(&root));
         if !self.desk.live.skin().feeds.iter().any(|f| its(&f.from))
-            || how != FileUse::Copy && self.files.again(id, Instant::now())
+            || !how.quiet() && self.files.again(id, Instant::now())
             || !self.may_search()
         {
             return;

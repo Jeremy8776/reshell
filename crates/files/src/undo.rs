@@ -1,6 +1,6 @@
 //! Taking a change back. Each step says what is there now and where it was before.
 use crate::engine::{Engine, Todo};
-use crate::{Person, Problem, Tried, bin, into_bin, name_of, same_folder};
+use crate::{Named, Person, Problem, Tried, bin, into_bin, name_of, same_folder};
 use reshell_sources::Stamp;
 use std::path::{Path, PathBuf};
 
@@ -22,6 +22,11 @@ impl Step {
             | Step::Made { now, stamp }
             | Step::Recycled { now, stamp, .. } => (now, *stamp),
         }
+    }
+    /// The one that came of it in a folder.
+    pub fn came(&self) -> Option<Named> {
+        let (now, stamp) = self.now();
+        (!matches!(self, Step::Recycled { .. })).then(|| Named { file: name_of(now), stamp })
     }
     /// What Reshell put there is still there.
     fn stands(&self) -> bool {

@@ -81,6 +81,7 @@ impl App {
                 self.hover_again();
                 self.follow_triggers();
                 self.follow_keys();
+                self.follow_landing();
                 self.follow_text();
                 self.follow_controls();
                 self.follow_previews();
@@ -192,7 +193,12 @@ impl App {
                     }
                 };
                 let edge = self.desk.session.edge(skin, p);
+                let from_window = !panel.open && self.desk.views.iter().any(|v| v.window && v.shown());
                 let view = &mut self.desk.views[i];
+                if !view.shown() {
+                    view.from_window = from_window;
+                    view.cover(self.covered.contains(&id));
+                }
                 view.panel = p;
                 if self.desk.repaint {
                     view.forget_strip();

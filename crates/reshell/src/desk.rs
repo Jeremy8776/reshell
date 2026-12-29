@@ -56,6 +56,7 @@ pub struct Desk {
     pub permits: Permits,
     /// Of files, that the person can take back.
     pub changes: Changes,
+    pub landing: crate::landing::Landing,
     /// What the person has said about all that the skin asks for, as far as it is known here. `permits` has the last word.
     pub leave: Option<bool>,
     /// The same for showing what they have copied.
@@ -100,6 +101,7 @@ impl Desk {
             number,
             permits: Permits::new(&place),
             changes: Changes::default(),
+            landing: Default::default(),
             leave: None,
             clips: None,
             search: None,

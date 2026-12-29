@@ -13,6 +13,7 @@ use crate::props::Edge;
 use crate::scene::within;
 use crate::skin::{Action, Kind, Press, Skin, Source, Switch, Trigger};
 use crate::value::{Name, Record, Val};
+use crate::walk::Pick;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -36,11 +37,27 @@ pub enum FileUse {
     Show,
     /// To the clipboard.
     Copy,
+    /// Where it is, as text on the clipboard.
+    Path,
+    /// Windows' own window with its properties.
+    Properties,
+}
+
+impl FileUse {
+    /// No window comes of it, and doing it twice does no harm.
+    pub fn quiet(self) -> bool {
+        matches!(self, FileUse::Copy | FileUse::Path)
+    }
 }
 
 /// What an action needs from the rest of the program.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
+    /// Choose files in the list of this panel.
+    ChooseMany(String, Pick),
+    /// The keyboard goes to this text field of this panel.
+    TypeIn(String, usize),
+    StopTyping,
     /// Bring a window to the front, or minimise it if it is there already.
     SwitchWindow(u64),
     /// Bring it to the front, and leave it there.
@@ -150,6 +167,8 @@ pub struct Session {
     /// The keys of the files that are chosen, and of the one that Shift counts from.
     pub(crate) chosen: BTreeSet<String>,
     pub(crate) last_chosen: Option<String>,
+    /// The one that the arrows go on from. See `walk.rs`.
+    pub(crate) cursor: Option<String>,
     /// Files are carried over this, and would go there.
     pub receiving: Option<Landing>,
     /// The files in a preview whose picture is there, by their numbers.
@@ -439,6 +458,12 @@ impl Session {
                 Action::EnterItem => self.use_file(skin, &who, true),
                 Action::RevealItem => self.point_at_file(skin, &who, FileUse::Show),
                 Action::CopyItem => self.point_at_file(skin, &who, FileUse::Copy),
+                Action::CopyPath => self.point_at_file(skin, &who, FileUse::Path),
+                Action::Properties => self.point_at_file(skin, &who, FileUse::Properties),
+                Action::Choose(what) => self.effects.push(Effect::ChooseMany(self.goes_in(&who.key), what)),
+                Action::TypeIn(p) => self.effects.push(Effect::TypeIn(panel_of(&who.key).into(), p)),
+                Action::StopTyping => self.effects.push(Effect::StopTyping),
+                Action::LinkItem => self.change_files(skin, &who, FileChange::Link),
                 Action::VisitItem => self.visit(skin, &who.key),
                 Action::RenameItem => self.rename(skin, &who),
                 Action::RecycleItem => self.change_files(skin, &who, FileChange::Recycle),

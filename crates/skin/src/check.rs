@@ -415,6 +415,10 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 let word = if matches!(a, Action::Minimise(_)) { "minimise" } else { "maximise" };
                 rd.report(*at, format!("\"{word} {name}\" needs window = true in [panel.{name}]"));
             }
+            Action::TypeIn(p) if !matches!(skin.parts[*p].kind, Kind::Field(_)) => {
+                let name = &skin.parts[*p].name;
+                rd.report(*at, format!("\"type {name}\" needs type = \"field\" in [part.{name}]"));
+            }
             Action::PickItem if !screens => {
                 rd.report(*at, "\"pick item\" only works in a list of \"screens\"");
             }
@@ -428,12 +432,16 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::EnterItem
             | Action::RevealItem
             | Action::CopyItem
+            | Action::CopyPath
+            | Action::Properties
+            | Action::Choose(_)
             | Action::VisitItem
             | Action::Up(_) => read_feed::entry_action(rd, skin, *at, a),
             Action::Go(..) | Action::Back(_) | Action::Forward(_) => crate::go::check(rd, skin, *at, a),
             Action::RenameItem
             | Action::RecycleItem
             | Action::CutItem
+            | Action::LinkItem
             | Action::Paste(_)
             | Action::NewFolder(_)
             | Action::UndoChange => crate::change::check(rd, skin, *at, a),

@@ -4,12 +4,13 @@
 //! - What is in the file never comes here. A skin says where it is to be seen, and the program shows it there.
 //! - It is only in panels on top of all windows, because the program lays a window of its own over the part.
 use crate::check::parts_of;
+use crate::chord::Chord;
 use crate::places::panel_of;
 use crate::read::Seen;
 use crate::reader::Reader;
 use crate::scene::{Scene, answers};
 use crate::session::{Session, entry_ids};
-use crate::skin::{Kind, Layer, Skin, Trigger};
+use crate::skin::{Kind, Layer, On, Skin, Trigger};
 use crate::value::Val;
 
 /// Whether files are looked into in this panel.
@@ -28,14 +29,15 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, seen: &Seen) {
         }
     }
     let hears = |p: &usize| skin.panels[*p].keys;
-    let deaf = "on.space needs keys = true in the panel, or it never gets a key";
+    let deaf = "on.space and on.key need keys = true in the panel, or it never gets a key";
+    let listens =
+        |on: &On| on.get(Trigger::Space).is_some() || on.at.iter().any(|a| matches!(a.0, Trigger::Key(_)));
     for (p, at) in seen.panels.iter().enumerate() {
-        if skin.panels[p].on.get(Trigger::Space).is_some() && !hears(&p) {
+        if listens(&skin.panels[p].on) && !hears(&p) {
             rd.report(*at, deaf);
         }
     }
-    for (i, at) in seen.parts.iter().enumerate().filter(|p| skin.parts[p.0].on.get(Trigger::Space).is_some())
-    {
+    for (i, at) in seen.parts.iter().enumerate().filter(|p| listens(&skin.parts[p.0].on)) {
         let mut around = (0..skin.panels.len()).filter(|p| parts_of(skin, *p).contains(&i)).peekable();
         if around.peek().is_some() && !around.any(|p| hears(&p)) {
             rd.report(*at, deaf);
@@ -50,6 +52,11 @@ pub fn space_at(skin: &Skin, scene: &Scene, key: &str) -> Option<String> {
     let space = of(Trigger::Space)?;
     // Both are around the same part, so the longer key is the nearer one.
     of(Trigger::Click).is_none_or(|c| c.len() <= space.len()).then_some(space)
+}
+
+/// What these keys do at the part with this key, or in what is around it: the key of that, for `App::fire`.
+pub fn key_at(skin: &Skin, scene: &Scene, key: &str, chord: Chord) -> Option<String> {
+    answers(skin, scene, key, Trigger::Key(chord)).map(|a| a.0)
 }
 
 impl Session {
@@ -109,7 +116,7 @@ impl Session {
         };
         self.chosen.remove(&was);
         self.chosen.insert(is.clone());
-        self.last_chosen = Some(is.clone());
+        (self.last_chosen, self.cursor) = (Some(is.clone()), Some(is.clone()));
         Some(is)
     }
 }

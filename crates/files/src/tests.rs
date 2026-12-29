@@ -264,6 +264,7 @@ fn a_new_folder() {
     let f = Folder::new("new");
     let one = fine(Order::NewFolder { at: f.at(&[]) });
     let two = fine(Order::NewFolder { at: f.at(&[]) });
+    assert_eq!(one.there().map(|n| n.file).collect::<Vec<_>>(), ["New folder"], "so that it can be chosen");
     assert_eq!((f.names("").len(), f.names("")[0].as_str()), (2, "New folder"));
     back(two);
     assert_eq!(f.names(""), ["New folder"]);
@@ -478,4 +479,29 @@ fn what_is_only_online() {
     brought(&[film()], DROPEFFECT_MOVE, f.at(&["sync", "in"]));
     assert_eq!(f.names("sync\\in"), ["film.mp4"]);
     assert!(cloud::online(&f.join("sync\\in\\film.mp4")));
+}
+
+#[test]
+fn a_shortcut_beside_the_file() {
+    let f = Folder::new("link");
+    let (a, d) = (f.file("a b.txt", "a"), f.folder("d"));
+    f.file("d - Shortcut.lnk", "mine");
+    let done = fine(Order::Link { at: f.at(&[]), what: vec![a.clone(), d] });
+    let two = fine(Order::Link { at: f.at(&[]), what: vec![a] });
+    let all = [
+        "a b.txt",
+        "a b.txt - Shortcut (2).lnk",
+        "a b.txt - Shortcut.lnk",
+        "d",
+        "d - Shortcut (2).lnk",
+        "d - Shortcut.lnk",
+    ];
+    assert_eq!(f.names(""), all);
+    assert_eq!(f.text("d - Shortcut.lnk"), "mine", "nothing is written over");
+    // Windows writes the path in the letters of this computer as well, which are one byte each here.
+    let (link, name) = (std::fs::read(f.join("a b.txt - Shortcut.lnk")).unwrap(), b"\\a b.txt\0");
+    assert!(link.windows(name.len()).any(|w| w == name), "it leads to the file");
+    back(two);
+    back(done);
+    assert_eq!(f.names(""), ["a b.txt", "d", "d - Shortcut.lnk"]);
 }

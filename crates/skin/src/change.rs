@@ -24,6 +24,8 @@ pub enum FileChange {
     },
     Recycle(Vec<FileMark>),
     Cut(Vec<FileMark>),
+    /// A shortcut to each, beside it.
+    Link(Vec<FileMark>),
     Paste,
     NewFolder,
 }
@@ -58,7 +60,7 @@ impl Session {
         self.change(skin, feed, place, FileChange::Rename { what, to });
     }
 
-    /// `"recycle item"` and `"cut item"`: the file that was clicked, and those that are chosen with it.
+    /// `"recycle item"`, `"cut item"` and `"link item"`: the file that was clicked, and those that are chosen with it.
     pub(crate) fn change_files(&mut self, skin: &Skin, who: &Who, how: fn(Vec<FileMark>) -> FileChange) {
         let Some((feed, place, first, others)) = self.files_at(skin, &who.key) else { return };
         let all = std::iter::once(first).chain(others).collect();
@@ -99,6 +101,7 @@ pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         Action::RenameItem => "rename item".to_string(),
         Action::RecycleItem => "recycle item".into(),
         Action::CutItem => "cut item".into(),
+        Action::LinkItem => "link item".into(),
         Action::Paste(n) => format!("paste {n}"),
         Action::NewFolder(n) => format!("new_folder {n}"),
         Action::UndoChange => "undo change".into(),

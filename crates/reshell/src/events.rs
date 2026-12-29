@@ -51,6 +51,16 @@ pub enum Touch {
     Focus,
 }
 
+/// What is down together with a key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub shift: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+    /// The key itself is held down, and this is not the first time.
+    pub again: bool,
+}
+
 /// Windows are given by their handle as a number, because events also come from other threads.
 #[derive(Debug)]
 pub enum Event {
@@ -86,13 +96,14 @@ pub enum Event {
         x: i32,
         y: i32,
     },
-    /// The keyboard, while someone types in a text field.
+    /// The keyboard, while one of our panels has it.
     Key {
         window: isize,
         key: u16,
-        shift: bool,
-        ctrl: bool,
+        held: Held,
     },
+    /// This text goes on the clipboard, because the person has asked for it.
+    Copied(String),
     /// Alt, Shift and an arrow, in a panel that has the keyboard.
     Reorder {
         window: isize,
