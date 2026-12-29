@@ -44,8 +44,9 @@ struct Place;
 
 impl Place {
     fn take() -> Option<Place> {
-        let more = |n| (n < MOST).then_some(n + 1);
-        RUNNING.fetch_update(SeqCst, SeqCst, more).ok().map(|_| Place)
+        // One too many goes again at once. Who is refused meanwhile asks again.
+        let (before, place) = (RUNNING.fetch_add(1, SeqCst), Place);
+        (before < MOST).then_some(place)
     }
 }
 
