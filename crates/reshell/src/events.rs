@@ -153,6 +153,8 @@ pub enum Event {
     Changed(Box<crate::changes::Went>),
     /// A folder that was named or typed has been looked for.
     Arrived(Box<crate::going::Arrived>),
+    /// About windows of Explorer that ours takes the place of.
+    Folder(crate::explorer::News),
     /// What is installed.
     Programs(Vec<Installed>),
     /// The icons beside the clock.

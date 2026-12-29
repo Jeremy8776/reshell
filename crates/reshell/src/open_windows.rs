@@ -21,7 +21,8 @@ pub struct Known {
 
 impl App {
     pub fn look_at_windows(&mut self) {
-        let found = apps::list(&self.screens);
+        let mut found = apps::list(&self.screens);
+        found.retain(|w| !self.folders.holds(w.id));
         // While the desktop is lifted, a full-screen program lies below it.
         let covered = if self.desktop.lifted() { vec![] } else { apps::covered(&found) };
         for d in self.desks_mut() {

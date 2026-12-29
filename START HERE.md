@@ -62,6 +62,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. After a click in it the arrow keys go from file to file, and Space shows what is in one. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
 | `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Desktop icons" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
+| `explorer` | Allow it once: a file window like any other, with a button on the taskbar. One click chooses, two open. Type a path at the top, or click a part of it. It can open in place of Windows Explorer, see below |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
 | `overview` | Click "Windows" on the bar: live pictures of all open windows, the one used last first. Click one to use it. It can open with the shortcut from the settings, or with Alt+Tab, see below |
@@ -94,6 +95,9 @@ The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose
 and press Tab: live pictures of your windows come up, each Tab goes on by one, and letting Alt go brings that window to the front. A quick tap goes to the window from
 before. Esc stops. When Reshell quits, crashes or hangs, Windows' own Alt+Tab is back by itself.
 
+**Folders can open in the `explorer` skin.** Switch the skin on and allow it. Then click "Open them in Reshell" beside "Folders" in the settings of the control panel. From then on a folder, and
+Windows and E, open there. The Recycle Bin, the Control Panel, a phone and "Show in Explorer" stay with Windows Explorer. Nothing in Windows is changed: when Reshell quits or crashes, Explorer opens folders again.
+
 **The Windows key can open the `start` skin.** Switch the skin on, then click "Use it for Reshell" beside "Windows key" in the
 settings of the control panel. The key pressed alone then opens the panel. Windows and E, Windows and the arrows and all others
 stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows Start" at the bottom of the panel. When Reshell
@@ -118,6 +122,7 @@ or names of yours, so you can hand it on.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history and the web are built. Your own programs are a design so far.
+- [In place of Explorer](docs/EXPLORER.md): a file window of our own, and how it opens where Explorer would.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.
 - [Hiding the taskbar and giving it back](docs/TASKBAR-RECOVERY.md): design, tests and known limits.

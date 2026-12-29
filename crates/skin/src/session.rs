@@ -111,7 +111,7 @@ const MOST_WAITING: usize = 500;
 
 #[derive(Default)]
 pub struct Session {
-    open: BTreeMap<String, bool>,
+    pub(crate) open: BTreeMap<String, bool>,
     /// The screen on which a panel was opened, and the place of the mouse then.
     pub home: BTreeMap<String, (isize, (f32, f32))>,
     states: BTreeSet<(String, String)>,

@@ -194,6 +194,14 @@ impl View {
         }
     }
 
+    /// Above the windows of all other programs, also while one of them is in front.
+    pub fn over_all(&self) {
+        if self.shown && !self.covered {
+            window::lift_over_all(&self.show);
+            window::lift_over_all(&self.input);
+        }
+    }
+
     /// Down to the taskbar. Windows tells us when that is done, see `minimised`.
     pub fn go_down(&self) {
         window::minimise(&self.input);

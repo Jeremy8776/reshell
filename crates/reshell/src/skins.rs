@@ -6,6 +6,7 @@
 use crate::act::Clock;
 use crate::app::App;
 use crate::desk::{Desk, Seat};
+use crate::explorer;
 use crate::hand::Hold;
 use crate::load;
 use crate::menu;
@@ -105,6 +106,12 @@ impl App {
         // It may ask for something else now.
         let answer = self.desk.permits.answer(&self.desk.live.skin().asks).unwrap_or_default();
         self.desk.answered(answer);
+        // Without a yes it opens as ever, and asks.
+        if std::mem::take(&mut self.desk.quiet)
+            && let Some(name) = explorer::allowed_panel(&self.desk)
+        {
+            self.desk.session.stay_closed(&name);
+        }
         let clips = self.desk.permits.clip_answer().unwrap_or_default();
         self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
         let search = self.desk.permits.search_answer(&self.desk.live.skin().search).unwrap_or_default();

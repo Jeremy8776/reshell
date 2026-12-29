@@ -43,6 +43,8 @@ pub struct Desk {
     pub notice: Option<(Message, Notice)>,
     /// The message may have to be another one.
     pub untold: bool,
+    /// Its window for folders waits for one, because it takes the place of Explorer. Only when Reshell starts, and has the permission.
+    pub quiet: bool,
     pub views: Vec<View>,
     /// What is going on in the skin.
     pub session: Session,
@@ -113,6 +115,7 @@ impl Desk {
             watch: None,
             notice: None,
             untold: false,
+            quiet: false,
             views: vec![],
             session: Session::default(),
             hold: Hold::default(),
