@@ -55,6 +55,10 @@ pub struct Panel {
     /// A bar that is only there while somebody needs it.
     pub slide_away: bool,
     pub drag: bool,
+    /// An ordinary window: on the taskbar, in Alt+Tab, and with a size that the person changes. See `size.rs`.
+    pub window: bool,
+    /// It opens in place of Explorer, if the person wants that, and this source shows the folder.
+    pub explorer: Option<String>,
     /// It is about the entry of a list that opened it. See `about.rs`.
     pub about: bool,
     /// Takes the keyboard when the person opens it.
@@ -291,6 +295,8 @@ pub enum Press {
 pub enum Action {
     /// Open, close or toggle a panel.
     Panel(Switch, usize),
+    /// Down to the taskbar, for a panel with `window = true`.
+    Minimise(usize),
     /// Set, clear or flip a state, of the thing itself or of something with a name.
     State(Switch, Option<String>, String),
     /// Bring the window of the list entry to the front, or minimise it when it is there.

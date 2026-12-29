@@ -118,6 +118,7 @@ impl Files {
         let values = [
             ("here".into(), text(called(&l.root, &l.inside))),
             ("depth".into(), Val::Num(l.inside.len() as f64)),
+            ("count".into(), Val::Num(got.items.len() as f64)),
             ("more".into(), Val::Num(got.more as f64)),
         ];
         let mut values = Record::from(values);

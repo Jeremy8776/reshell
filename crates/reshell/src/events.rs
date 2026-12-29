@@ -59,8 +59,8 @@ pub enum Event {
     Renamed(isize),
     /// This window asks for attention: Windows would flash its button.
     Attention(isize),
-    /// The window of the control panel was used from the taskbar.
-    Frame(crate::own::frame::Frame),
+    /// An ordinary window of ours, such as the control panel, was used from the taskbar.
+    Frame(isize, crate::own::frame::Frame),
     /// This window of another program came to the front.
     Focus(isize),
     /// The person takes hold of this window with the mouse or the keyboard, to move it or to change its size.

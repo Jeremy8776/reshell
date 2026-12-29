@@ -128,7 +128,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `padding` | Space inside. One number, two (above and below, left and right) or four (clockwise from the top). | 12 |
 | `gap` | Space between the parts. | 10 |
 | `direction` | "row", "column", "grid" or "stack". | "row" at the top or bottom edge, else "column" |
-| `columns` | How many columns a grid has. | as square as it gets |
+| `columns` | How many columns a grid has, or "fit" for as many as there is room for. | as square as it gets |
 | `layer` | "desktop" below all windows, "normal" among them, "top" above them. | "top" |
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
@@ -140,6 +140,8 @@ solid), `"none"`, or a name from `[colors]`.
 | `windows_key` | true lets the Windows key, pressed alone, open and close this panel. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `alt_tab` | true lets Alt+Tab open this panel in place of Windows' own. It needs a list with `of = "apps.recent"`. One panel at most. The person has to switch it on in the settings of the control panel, and it is off until then. | false |
 | `reserve` | true keeps room at the edge, so maximised windows end where it begins, whether the Windows taskbar is hidden or not. | false |
+| `window` | true makes it [an ordinary window](#an-ordinary-window): with a button on the taskbar, in Alt+Tab, and with a size that you change at its edges. | false |
+| `explorer` | The name of a source with `folder = "Computer"`, such as "files". This window then opens in place of Explorer and shows the folder there, if you have [switched that on](#in-place-of-explorer). One panel at most, and only with `window = true`. | |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
 | `backdrop` | "blur" blurs what is behind it, "none" does not. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
@@ -148,6 +150,33 @@ solid), `"none"`, or a name from `[colors]`.
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
 
 A panel has a dark see-through `background` and a `radius` of 14 unless you say otherwise.
+
+### An ordinary window
+
+```toml
+[panel.files]
+window = true
+label = "My files"
+width = 900
+height = 600
+content = ["down", "shut"]
+
+[part.down]
+text = "Minimise"
+on.click = "minimise files"
+
+[part.shut]
+text = "Close"
+on.click = "close files"
+```
+
+- It has a button on the taskbar and is in Alt+Tab, under the name in `label`. Other windows lie over it and it over them, whichever was used last.
+- You move it by any place in it that does nothing else, and pull its edges and corners to change its size. Reshell keeps both. `width` and `height` are what it has at first.
+  "Put it back" on the page of the skin in the control panel forgets them.
+- It starts out with `place = "free"` in the middle of the screen, `layer = "normal"`, `drag = true`, `keys = true` and `margin = 0`. `x` and `y` give it another place at first.
+- Give the parts inside `width = "fill"` or `height = "fill"`, or they do not follow when its size changes.
+- Esc does not close it. `"open files"` also brings it back from the taskbar.
+- There is no title bar and no button to close it, unless the skin has them, as above. Windows' own maximising and snapping do not work.
 
 ### Beside other skins
 
@@ -493,6 +522,7 @@ An action is one of these. A list of them is done one after the other.
 | Action | Does |
 |---|---|
 | `"open today"`, `"close today"`, `"toggle today"` | Opens or closes a panel. |
+| `"minimise files"` | Sends [an ordinary window](#an-ordinary-window) down to the taskbar. |
 | `"set loud"`, `"clear loud"`, `"flip loud"` | Switches a state on this part or panel. `"set clock.loud"` on another. |
 | `"switch item"` | Brings the window of this list entry to the front, or minimises it. |
 | `"show item"` | Brings the window of this list entry to the front, and never minimises it. Only in `on.click`. |
@@ -748,6 +778,7 @@ text = "{item.name}"
   that opens begins at the folder that you allowed, and `"up desk"` never goes above it.
 - `{data.desk.depth}` is how many folders below that one it is, so 0 for the first. It is good for a button that goes back:
   `opacity = 0` and `when."data.desk.depth > 0" = { opacity = 1 }`.
+- `{data.desk.count}` is how many entries there are.
 - `"open item"` does what a double click in Explorer does, with all of Windows' own warnings. A folder that really is somewhere else opens in Explorer.
 - At most 2,000 entries are kept, the first ones by `sort`. `{data.desk.more}` is how many were left out. A list shows as many as its `most` says.
 - **Files that are only online stay there** until somebody opens one, as OneDrive has them. They have the icon of their kind. There are no previews of pictures.

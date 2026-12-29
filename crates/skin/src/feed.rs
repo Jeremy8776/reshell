@@ -54,7 +54,7 @@ pub const SCRIPT_DATA: [&str; 28] = [
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
 const MEDIA_FIELDS: [&str; 8] = ["title", "artist", "album", "app", "playing", "position", "length", "cover"];
 
-const FOLDER_VALUES: [&str; 5] = ["here", "depth", "more", STEPS[0], STEPS[1]];
+const FOLDER_VALUES: [&str; 6] = ["here", "depth", "count", "more", STEPS[0], STEPS[1]];
 const FILE_FIELDS: [&str; 5] = ["name", "kind", "ending", "size", "changed"];
 /// What the folder "Computer" says as well: the whole path of the one that is shown.
 const COMPUTER_VALUES: [&str; 1] = ["path"];

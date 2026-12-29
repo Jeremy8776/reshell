@@ -188,6 +188,10 @@ impl App {
             (VK_TAB, _) => self.go(i, shift),
             // A field that was gone to by hand is left first.
             (VK_ESCAPE, _) if typing && !self.desk.typing.with_panel => return false,
+            // An ordinary window stays.
+            (VK_ESCAPE, _) if self.desk.views[i].window => {
+                (self.desk.session.at, self.desk.changed) = (None, true);
+            }
             (VK_ESCAPE, _) => self.close_view(i),
             _ if typing => return false,
             (VK_LEFT | VK_DOWN | VK_RIGHT | VK_UP, Some((key_of, v))) => {
@@ -282,7 +286,7 @@ impl App {
         true
     }
 
-    fn close_view(&mut self, view: usize) {
+    pub fn close_view(&mut self, view: usize) {
         let v = &self.desk.views[view];
         let (panel, screen, key) = (v.panel, v.screen.id, v.key.clone());
         let who = Who { panel, screen, key, app: None, event: Record::new() };

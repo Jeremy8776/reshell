@@ -47,6 +47,9 @@ pub enum Effect {
     Start(String),
     /// An installed program.
     Launch(u64),
+    /// This panel is an ordinary window: down to the taskbar, or in front of the others.
+    Minimise(usize),
+    Front(usize),
     /// Pass a click on to an icon beside the clock.
     Press(u64, Press),
     /// Pin this one, or take it off again.
@@ -143,6 +146,10 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
+    /// The size that the person gave to panels with `window = true`, by name.
+    pub sizes: BTreeMap<String, (f32, f32)>,
+    /// Those of them of which only the button on the taskbar is there.
+    pub minimised: BTreeSet<String>,
     /// Where bars were dragged to, by the name of the panel.
     pub moved: BTreeMap<String, Moved>,
     /// Where bars stand because of others, by panel and screen, for those that have to make way.
@@ -335,9 +342,12 @@ impl Session {
                     }
                 }
                 Action::Panel(s, p) => {
-                    let was = self.is_open(skin, p);
-                    let now_open = s.apply(was);
                     let panel = &skin.panels[p];
+                    let was = self.is_open(skin, p);
+                    let now_open = s.apply(was && !self.minimised.contains(&panel.name));
+                    if was && now_open && panel.window {
+                        self.effects.push(Effect::Front(p));
+                    }
                     let other = now_open && self.tell_about(skin, p, &who.key);
                     if was == now_open {
                         if other {
@@ -358,6 +368,7 @@ impl Session {
                     let its = Who { panel: p, key, app: None, event: Record::new(), ..who.clone() };
                     line.extend(panel.on.get(t).unwrap_or(&[]).iter().map(|a| (its.clone(), a.clone())));
                 }
+                Action::Minimise(p) => self.effects.push(Effect::Minimise(p)),
                 Action::State(s, of, state) => {
                     let owner = self.owner(skin, &who, of.as_deref());
                     let had = self.states.contains(&(owner.clone(), state.clone()));

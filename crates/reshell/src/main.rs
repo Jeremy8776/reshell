@@ -57,6 +57,7 @@ mod searches;
 mod settings;
 mod shortcut;
 mod show;
+mod sizing;
 mod skins;
 mod sources;
 mod startup;

@@ -250,6 +250,13 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
                 None => return Ok(None),
             }
         }
+        "minimise" => {
+            need("the name of a panel with window = true")?;
+            match names.panel(s, (with, at)) {
+                Some(p) => Action::Minimise(p),
+                None => return Ok(None),
+            }
+        }
         "set" | "clear" | "flip" => {
             need("the name of a state")?;
             if let Some(t) = Toggle::of(with) {
