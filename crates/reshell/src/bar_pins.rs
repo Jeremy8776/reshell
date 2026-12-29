@@ -8,6 +8,7 @@
 //! - The numbers go only to a skin that the person allows to see notifications.
 use crate::app::App;
 use crate::desk::Desk;
+use crate::explorer::entry::{FILES, WINDOWS};
 use crate::file_icons::Whose;
 use crate::home;
 use crate::menu;
@@ -32,6 +33,8 @@ pub struct BarPins {
     notices: BTreeMap<u64, u32>,
     pub owners: HashMap<isize, Owner>,
     pub unread: Unread,
+    /// Folders open in our window, so it is one of the windows of a pinned Explorer.
+    pub stands_in: bool,
 }
 
 impl Default for BarPins {
@@ -52,7 +55,15 @@ impl BarPins {
     fn read(place: PathBuf) -> BarPins {
         let ids = lines(&place.join(NAME), MOST);
         let unread = Unread::new(clock());
-        BarPins { place, ids, pins: vec![], notices: BTreeMap::new(), owners: HashMap::new(), unread }
+        BarPins {
+            place,
+            ids,
+            pins: vec![],
+            notices: BTreeMap::new(),
+            owners: HashMap::new(),
+            unread,
+            stands_in: false,
+        }
     }
 
     /// Pin this one after the others, or take it off again.
@@ -111,7 +122,10 @@ impl BarPins {
         let one = |id: &String| {
             let p = all.iter().find(|p| p.id == *id).cloned();
             let p = p.or_else(|| owners::is_file(id).then(|| loose(id)))?;
-            let mine = |w: &&Its| w.id.is_some_and(|i| i.eq_ignore_ascii_case(id));
+            // Unless our window has a button of its own.
+            let both = self.stands_in && id == WINDOWS && self.ids.iter().all(|i| i != FILES);
+            let mine =
+                |w: &&Its| w.id.is_some_and(|i| i.eq_ignore_ascii_case(id)) || both && w.owner.is(FILES);
             let windows = its.iter().filter(mine).map(|w| w.window).collect();
             Some(Pin { id: p.number(), icon: icon(p.number()), name: p.name, windows })
         };
@@ -252,6 +266,23 @@ mod tests {
         b.pin("Maps").unwrap();
         assert_eq!(BarPins::read(b.place.clone()).ids, ["Gone", tool, "Post.Mail!App"]);
         std::fs::remove_dir_all(&b.place).unwrap();
+    }
+
+    #[test]
+    fn our_window_belongs_to_explorer_while_folders_open_in_it() {
+        let mut b = BarPins::read(place("bar-ours"));
+        let p = |id: &str| Installed { name: id.into(), id: id.into(), file: String::new() };
+        let all = [p(WINDOWS), p(FILES)];
+        b.owners = HashMap::from([(1, owner(Some(FILES), "r")), (2, owner(Some(WINDOWS), "e"))]);
+        b.ids = vec![WINDOWS.into()];
+        let its = |b: &BarPins| {
+            b.sum(&[1, 2], &all, &[], &|_| None).0.iter().map(|p| p.windows.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(its(&b), [vec![2]]);
+        b.stands_in = true;
+        assert_eq!(its(&b), [vec![1, 2]]);
+        b.ids.push(FILES.into());
+        assert_eq!(its(&b), [vec![2], vec![1]]);
     }
 
     #[test]

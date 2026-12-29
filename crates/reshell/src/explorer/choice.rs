@@ -37,8 +37,8 @@ fn words(skin: &str) -> String {
 impl App {
     /// The person has clicked the button of the skin at hand.
     pub fn take_folders(&mut self) {
-        // While the skin at hand is not where it belongs, its seat cannot be found, so its number tells who it is.
-        let me = self.desk.number;
+        // Another window of the same skin is not another one.
+        let me = self.desk.file.clone();
         let mine = self.desk.session.takes_folders;
         if !mine {
             if allowed_panel(&self.desk).is_none() {
@@ -47,7 +47,7 @@ impl App {
                 return;
             }
             let other = self.seats().into_iter().filter_map(|s| self.desk_at(s));
-            let other = other.filter(|d| d.number != me && d.shown && allowed_panel(d).is_some()).next();
+            let other = other.filter(|d| d.file != me && d.shown && allowed_panel(d).is_some()).next();
             if let (true, Some(o)) = (self.folders.wanted, other) {
                 let name = permit::name(&o.live.skin().name);
                 let text = format!(
@@ -70,11 +70,12 @@ impl App {
     /// The buttons of the skins show how it is.
     pub(super) fn say_who_takes_folders(&mut self) {
         let who = self.folders.watch.as_ref().and_then(|_| self.answers_folders());
-        let who = who.and_then(|s| self.desk_at(s)).map(|d| d.number);
+        let who = who.and_then(|s| self.desk_at(s)).map(|d| d.file.clone());
         for d in self.desks_mut().filter(|d| !d.own) {
-            let is = Some(d.number) == who;
+            let is = who.as_ref() == Some(&d.file);
             d.changed |= std::mem::replace(&mut d.session.takes_folders, is) != is;
         }
+        self.list_our_window(who.is_some());
     }
 }
 

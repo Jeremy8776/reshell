@@ -20,6 +20,7 @@ impl App {
     /// Bring the panels up to date. Paints and moves nothing when nothing they show has changed.
     pub fn refresh(&mut self) -> Result<()> {
         self.obey_orders()?;
+        self.follow_our_window()?;
         if std::mem::take(&mut self.settle) {
             self.settle_skins()?;
         }
@@ -186,7 +187,8 @@ impl App {
                     Some(i) => i,
                     None => {
                         let ordinary = self.desk.control_panel() || panel.window;
-                        let mut v = View::new(key, p, panel.layer, ordinary, screen, &c)?;
+                        let files = panel.explorer.is_some();
+                        let mut v = View::new(key, p, panel.layer, ordinary, files, screen, &c)?;
                         if panel.window {
                             v.window = true;
                             crate::sizing::mark(v.input().0);

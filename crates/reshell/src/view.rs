@@ -81,17 +81,18 @@ pub fn attach(gfx: &Gfx, w: &Window, root: &Visual, top: bool) -> Result<Desktop
 }
 
 impl View {
-    /// `framed`: it has a button on the taskbar.
+    /// `framed`: it has a button on the taskbar. `files`: and is the window for folders.
     pub fn new(
         key: String,
         panel: usize,
         layer: Layer,
         framed: bool,
+        files: bool,
         screen: Screen,
         c: &Ctx,
     ) -> Result<View> {
         let show = window::glass_window(layer)?;
-        let input = if framed { window::frame_window(layer)? } else { window::input_window(layer)? };
+        let input = if framed { window::frame_window(layer, files)? } else { window::input_window(layer)? };
         let sheet = Sheet::new(c)?;
         let origin = c.gfx.compositor.CreateContainerVisual()?;
         origin.Children()?.InsertAtTop(&sheet.root)?;

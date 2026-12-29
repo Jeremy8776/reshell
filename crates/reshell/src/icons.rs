@@ -1,6 +1,7 @@
 //! Reads the icons of windows, programs and files on a thread of its own, because a program that hangs answers late or never.
 use crate::apps::hwnd;
 use crate::events::{Event, Image, post};
+use crate::explorer::entry::{self, FILES};
 use crate::file_icons::{self, Whose};
 use crate::owners;
 use std::sync::mpsc::{Sender, channel};
@@ -16,7 +17,7 @@ use windows::core::*;
 
 /// Large enough for 24 at 200% scaling and 32 at 150%. Not one more: from 49 on, Windows loads each icon with 256 pixels
 /// and never lets go of it, which is 61 MB instead of 9 for 274 programs (measured, see `docs/DECISIONS.md`).
-const PIXELS: i32 = 48;
+pub const PIXELS: i32 = 48;
 
 enum Of {
     Window(isize),
@@ -73,6 +74,9 @@ fn packaged(h: HWND) -> Option<Image> {
     unsafe {
         let store: IPropertyStore = SHGetPropertyStoreForWindow(h).ok()?;
         let id = store.GetValue(&PKEY_AppUserModel_ID).ok()?.to_string();
+        if id == FILES {
+            return entry::image();
+        }
         // Only names of packaged apps have this mark.
         if !id.contains('!') {
             return None;
@@ -83,6 +87,9 @@ fn packaged(h: HWND) -> Option<Image> {
 
 /// The picture of something in the list of all programs, or of the file of one that is not.
 pub fn installed(id: &str) -> Option<Image> {
+    if id == FILES {
+        return entry::image();
+    }
     let name = HSTRING::from(id);
     let item = unsafe {
         match owners::is_file(id) {

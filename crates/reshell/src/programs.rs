@@ -5,6 +5,7 @@
 //! anything that is not on this list.
 use crate::app::App;
 use crate::events::{Event, Image, post};
+use crate::explorer::entry::{FILES, WINDOWS};
 use crate::home;
 use crate::menu;
 use crate::owners;
@@ -68,13 +69,30 @@ pub struct Programs {
     pub pinned: Vec<String>,
     /// Those whose icon has been asked for.
     asked: BTreeSet<u64>,
+    ours: Option<Ours>,
+}
+
+/// The window for folders of a skin, which stands among the programs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ours {
+    pub name: String,
+    /// Folders open in it, so it also stands in for Windows Explorer.
+    pub on: bool,
 }
 
 impl Default for Programs {
     fn default() -> Programs {
         let place = home::folder();
         let pinned = pinned(&place);
-        Programs { place, reading: false, all: vec![], list: vec![], pinned, asked: BTreeSet::new() }
+        Programs {
+            place,
+            reading: false,
+            all: vec![],
+            list: vec![],
+            pinned,
+            asked: BTreeSet::new(),
+            ours: None,
+        }
     }
 }
 
@@ -92,8 +110,35 @@ impl Programs {
 
     fn take(&mut self, found: Vec<Installed>) {
         self.reading = false;
+        self.sort(found);
+    }
+
+    /// With our own window among them.
+    fn sort(&mut self, mut found: Vec<Installed>) {
+        found.retain(|p| p.id != FILES);
+        let ours = self.ours.as_ref();
+        found.extend(ours.map(|o| Installed { name: o.name.clone(), id: FILES.into(), file: String::new() }));
         self.all = in_order(found, &recent(&self.place));
         self.make_list();
+    }
+
+    /// There is a window for folders now, or none any more, or folders open somewhere else. False: nothing is different.
+    pub fn set_ours(&mut self, ours: Option<Ours>) -> bool {
+        if self.ours == ours {
+            return false;
+        }
+        self.ours = ours;
+        // Without the others there is no list yet.
+        if !self.all.is_empty() {
+            let all = std::mem::take(&mut self.all);
+            self.sort(all);
+        }
+        true
+    }
+
+    /// What the icon of this one is made of, and what a click on it opens.
+    pub fn pictured<'a>(&self, id: &'a str) -> &'a str {
+        if id == WINDOWS && self.ours.as_ref().is_some_and(|o| o.on) { FILES } else { id }
     }
 
     /// What the skins get to see. What they know already about the icons stays.
@@ -101,9 +146,13 @@ impl Programs {
         let (recent, pinned) = (recent(&self.place), &self.pinned);
         let icons: Vec<(u64, Option<u32>)> = self.list.iter().map(|p| (p.id, p.icon)).collect();
         let icon = |id: u64| icons.iter().find(|i| i.0 == id).and_then(|i| i.1);
+        // One entry is enough while Explorer's own opens the same window. One that the person has pinned stays.
+        let twice = self.all.iter().any(|p| p.id == WINDOWS && self.pictured(WINDOWS) == FILES);
+        let shown = |p: &&Installed| p.id != FILES || !twice || pinned.contains(&p.id);
         self.list = self
             .all
             .iter()
+            .filter(shown)
             .map(|p| Program {
                 id: p.number(),
                 name: p.name.clone(),
@@ -201,6 +250,12 @@ fn pin(place: &Path, id: &str) -> Result<(), String> {
 impl App {
     pub fn programs_found(&mut self, found: Vec<Installed>) {
         self.programs.take(found);
+        // Ours is there at once, and not after those of all other programs.
+        if let Some(p) = self.programs.all.iter().find(|p| p.id == FILES)
+            && self.programs.asked.insert(p.number())
+        {
+            self.icons.program(p.number(), FILES);
+        }
         self.look_again(|n| n.programs);
         self.look_at_pins();
     }
@@ -210,6 +265,9 @@ impl App {
         let Some(p) = self.program(id) else { return };
         if self.desk.live.skin().asks.launch && self.allowed() {
             remember(&self.programs.place, &p.id);
+            if self.is_our_window(&p) {
+                return self.open_our_window();
+            }
             let its_file = owners::is_file(&p.id);
             self.open(&if its_file { p.id } else { format!("shell:AppsFolder\\{}", p.id) });
         }
@@ -238,17 +296,18 @@ impl App {
             if let Some(p) = self.program(id)
                 && self.programs.asked.insert(id)
             {
-                self.icons.program(id, &p.id);
+                self.icons.program(id, self.programs.pictured(&p.id));
             }
         }
     }
 
     pub fn program_icon(&mut self, id: u64, image: Option<Image>) {
         let Some(i) = image else { return };
+        let version = self.pictures.get(&id).map_or(0, |p| p.0 + 1);
         if let Some(p) = self.programs.list.iter_mut().find(|p| p.id == id) {
-            p.icon = Some(0);
+            p.icon = Some(version);
         }
-        self.pictures.insert(id, (0, Bitmap::new(i.w, i.h, i.bgra)));
+        self.pictures.insert(id, (version, Bitmap::new(i.w, i.h, i.bgra)));
         self.look_again(|n| n.programs);
         self.look_at_pins();
     }
@@ -280,6 +339,28 @@ mod tests {
         let names: Vec<&str> = got.iter().map(|p| &p.name[..]).collect();
         assert_eq!(names, ["zoom", "Paint", "Access", "calc"]);
         assert!(got.iter().all(|p| is_program(p.number())));
+    }
+
+    #[test]
+    fn our_window_stands_among_them_and_in_for_explorer() {
+        let mut p = Programs { all: all(&["Paint"]), place: "no such folder".into(), ..Default::default() };
+        p.pinned.clear();
+        p.all.push(Installed { name: "File Explorer".into(), id: WINDOWS.into(), file: String::new() });
+        let names = |p: &Programs| p.list.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+        let ours = |on| Some(Ours { name: "Mine (Reshell)".into(), on });
+        assert!(p.set_ours(ours(false)) && !p.set_ours(ours(false)));
+        assert_eq!(names(&p), ["File Explorer", "Mine (Reshell)", "Paint"]);
+        assert_eq!((p.pictured(WINDOWS), p.pictured(FILES)), (WINDOWS, FILES));
+        assert!(p.set_ours(ours(true)));
+        assert_eq!(names(&p), ["File Explorer", "Paint"]);
+        assert_eq!(p.pictured(WINDOWS), FILES);
+        // What is pinned does not go away by itself.
+        p.pinned = vec![FILES.into()];
+        p.make_list();
+        assert_eq!(names(&p), ["File Explorer", "Mine (Reshell)", "Paint"]);
+        assert!(p.set_ours(None));
+        assert_eq!(names(&p), ["File Explorer", "Paint"]);
+        assert_eq!(p.pictured(WINDOWS), WINDOWS);
     }
 
     #[test]

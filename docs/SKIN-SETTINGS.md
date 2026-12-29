@@ -203,6 +203,7 @@ The skin also needs your permission to see the names of all files and folders.
 - What stays with Explorer: the Control Panel, a phone, a ZIP file, the list of computers under "Network", and any computer that you have not allowed yet.
 - "Show in Explorer" of another program opens the folder here, with the file chosen. `"reveal item"` in this window itself still goes to Explorer.
 - With the switch on, the window does not open by itself when Reshell starts, also with `open = true`.
+- The window has an icon of its own that looks like a folder, and stands in lists of `programs` as "Explorer (Reshell)", with the name of the skin. While folders open in it, "File Explorer" there has that icon and opens it.
 - With several such skins, the one that was switched on first opens the folders.
 - Nothing in Windows is changed. When Reshell quits or crashes, folders open in Explorer again.
 

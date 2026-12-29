@@ -9,6 +9,7 @@
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
 use crate::events::{Event, Held, Mouse, post};
+use crate::explorer::entry;
 use crate::own::frame::Frame;
 use crate::{clicks, home, shortcut, sizing, uia};
 use reshell_skin::Layer;
@@ -178,8 +179,8 @@ pub fn input_window(layer: Layer) -> Result<Window> {
     create(INPUT, above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
 }
 
-/// The same with a button on the taskbar.
-pub fn frame_window(layer: Layer) -> Result<Window> {
+/// The same with a button on the taskbar. `files`: it is the window for folders, which has an icon of its own.
+pub fn frame_window(layer: Layer, files: bool) -> Result<Window> {
     let w = create(FRAME, above(layer) | WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP)?;
     unsafe {
         // Without these the button does not minimise it, and has no "Close window".
@@ -187,6 +188,9 @@ pub fn frame_window(layer: Layer) -> Result<Window> {
         // What is to be seen is in another window, so a preview would be empty. Windows shows the icon instead.
         let on = BOOL(1);
         let _ = DwmSetWindowAttribute(w.0, DWMWA_FORCE_ICONIC_REPRESENTATION, &raw const on as _, 4);
+    }
+    if files {
+        entry::mark(w.0);
     }
     Ok(w)
 }
@@ -359,6 +363,10 @@ extern "system" fn glass(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 extern "system" fn frame(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let tell = |what| post(Event::Frame(h.0 as isize, what));
     match m {
+        WM_DESTROY => {
+            entry::unmark(h);
+            return input(h, m, wp, lp);
+        }
         WM_CLOSE => tell(Frame::Close),
         WM_SYSCOMMAND if wp.0 as u32 & 0xfff0 == SC_CLOSE => tell(Frame::Close),
         WM_SETCURSOR if sizing::cursor(h) => return LRESULT(1),

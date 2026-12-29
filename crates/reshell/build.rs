@@ -1,10 +1,13 @@
 //! Puts the icon and the name and version of the product into reshell.exe, where Windows looks for them, and says where
 //! Windows may look for its DLLs. `reshell.manifest` goes into every program of ours.
 const ICON: &str = "icon/reshell.ico";
+/// Of the window for folders. It has the number 2, for `explorer/entry.rs`.
+const FILES: &str = "icon/files.ico";
 
 fn main() -> std::io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed={ICON}");
+    println!("cargo:rerun-if-changed={FILES}");
     // Only from System32 (0x800), or a false `dwmapi.dll` beside the program, for example in Downloads, would run inside it.
     // This is for the DLLs that the program is linked to. `main` does the same for those that are loaded later.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
@@ -25,6 +28,7 @@ fn main() -> std::io::Result<()> {
     // Windows shows the description as the name of the program, for example in the Task Manager.
     winresource::WindowsResource::new()
         .set_icon(ICON)
+        .set_icon_with_id(FILES, "2")
         .set("ProductName", "Reshell")
         .set("FileDescription", "Reshell")
         .set("OriginalFilename", "reshell.exe")

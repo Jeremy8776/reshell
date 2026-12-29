@@ -8,6 +8,7 @@
 //! - A window of Explorer closes only when ours is there with the same folder. In every other case it shows itself.
 mod ask;
 mod choice;
+pub mod entry;
 mod held;
 mod watch;
 mod window;
@@ -17,7 +18,7 @@ use crate::apps;
 use crate::desk::{Desk, Seat};
 use crate::menu;
 use held::Stage;
-use reshell_skin::{Skin, Switch, Whither};
+use reshell_skin::Skin;
 use watch::Watch;
 use windows::core::Result as Done;
 
@@ -49,6 +50,10 @@ pub struct Folders {
     failed: bool,
     /// The window of Explorer that ours is just taking the place of.
     next: Option<isize>,
+    /// The person has clicked the entry of our window among the programs.
+    clicked: bool,
+    /// It has to come to the front as soon as it is there.
+    to_front: bool,
 }
 
 impl Folders {
@@ -85,6 +90,10 @@ impl App {
         let name = allowed_panel(self.desk_at(seat)?)?;
         Some(self.last_used(seat, &name))
     }
+    /// That one, or the one that has no leave yet.
+    fn our_window(&self) -> Option<Seat> {
+        self.folder_window().or_else(|| self.could_answer_folders())
+    }
     /// The one that would, if it was allowed to see them.
     pub fn could_answer_folders(&self) -> Option<Seat> {
         self.seat(|d| d.shown && !d.own && panel(d.live.skin()).is_some())
@@ -94,6 +103,9 @@ impl App {
     pub fn follow_folders(&mut self) -> Done<()> {
         self.watch_folders();
         self.say_who_takes_folders();
+        if std::mem::take(&mut self.folders.to_front) {
+            self.folders_to_front()?;
+        }
         self.folders.next.take().map_or(Ok(()), |w| self.replace(w))
     }
 
@@ -167,15 +179,7 @@ impl App {
             return Ok(());
         }
         self.at(seat, |a| {
-            let skin = a.desk.live.skin();
-            let Some((p, feed)) = panel(skin) else { return Ok(()) };
-            let (name, feed) = (skin.panels[p].name.clone(), feed.to_string());
-            let was_open = a.desk.session.is_open(skin, p);
-            a.key_panel(p, Switch::On);
-            let into = if was_open { Whither::Tab } else { Whither::Fresh };
-            a.desk.session.arrive(&name, &feed, way, into);
-            a.desk.expect_files(chosen);
-            a.desk.changed = true;
+            a.show_folder(way, chosen);
             Ok(())
         })?;
         self.folders.next = Some(window);
@@ -196,7 +200,7 @@ impl App {
     }
 
     fn folders_to_front(&mut self) -> Done<()> {
-        let Some(seat) = self.folder_window() else { return Ok(()) };
+        let Some(seat) = self.our_window() else { return Ok(()) };
         self.at(seat, |a| {
             let Some((p, _)) = panel(a.desk.live.skin()) else { return Ok(()) };
             if let Some(v) = a.desk.views.iter().find(|v| v.panel == p) {

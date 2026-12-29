@@ -36,6 +36,14 @@ It is in `crates/reshell/src/explorer/`: `watch.rs` hears of the windows on a th
 in a window of its own, says what still opens in Windows Explorer, and "No" is what Enter does. After a yes the button says "Back to Windows Explorer", and that is one click without a question.
 Only one skin can have it. With another one the button says which skin has it. It is in `choice.rs`.
 
+**Among the programs.** Our window has a name for Windows (`Reshell.Files`) and an icon of its own, a folder in the colours of Reshell. It shows on the taskbar, in Alt+Tab, in the start menu and on the bar.
+
+- While folders open in it, "File Explorer" in the start menu and on the bar has our icon and opens our window at once, without a window of Explorer in between. A pinned File Explorer counts our window as its own.
+- Otherwise File Explorer stays what it is, and our window has an entry of its own, "Explorer (Reshell)", with the name of the skin.
+- The start menu of Windows itself does not know our window, because that would need an entry in Windows. File Explorer there opens ours by the way described above.
+
+It is in `entry.rs`. The name is only on the window, and goes with it.
+
 **What was found out about Explorer** (build 26300):
 
 - It keeps one hidden window ready and uses it for Home. So a window that is only made, and not shown, is left alone.
@@ -170,6 +178,13 @@ Not tried of "Looking": Ctrl+C, Ctrl+X, Ctrl+V and "Copy as path", because the c
 
 Not tried of the rest: the keys Windows and E themselves, a double click on a folder on the desktop with the real mouse, a phone, a disk that sleeps, a restart of Explorer, a screen with another scale, and a program that fills the screen.
 Not seen by Reshell: a folder that opens as a tab in a window of Explorer that is there already.
+
+The button and the programs, in the same way, on 29/12/2026:
+
+- The question, "No", closing it, "Yes", and back with one click. Only "Yes" changed anything.
+- Off: a folder opened elsewhere came up in Explorer. On: in ours after 1.1 s, and no window of Explorer was left. Off again: in Explorer.
+- "Open in Windows Explorer" for a folder and for the Recycle Bin, while the button was on. The next folder was ours again.
+- "File Explorer" in the start menu of Reshell: our window after 0.17 s, at "Computer". Our icon stood in the start menu and on the bar, with the mark of an open window. With the button off, both entries were there, each with its own icon.
 
 With others, in the same way:
 
