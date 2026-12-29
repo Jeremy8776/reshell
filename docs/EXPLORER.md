@@ -63,11 +63,56 @@ The keyboard goes to our window only if Explorer's would have had it.
 **The permission is a larger one than before.** `folders = ["Computer"]` lets a skin see the names of all files and folders and where they are. It never sees what is in a file, also when it shows a preview. Reshell says exactly that when it asks.
 Changing files everywhere is a second question, as ever. All rules of [changing files](SKIN-SETTINGS.md#changing-files) stay: only by a click or a key, nothing is deleted for good, "Undo" takes it back.
 
+## Beside Windows Explorer
+
+Compared on 29/12/2026 with Explorer of Windows 11 build 26300, by reading its buttons and menus from a made-up folder, and by reading our code. "Built" is only written here when it was also tried.
+
+| What Windows Explorer has | Ours | Stage |
+|---|---|---|
+| Back, forward, up, address bar, typed path | Built | 1 |
+| Tiles and a table with name, date, type, size, sorted by a click | Built | 1 |
+| Space shows a file (PowerToys, not Explorer itself) | Built | 1 |
+| Rename, cut, copy, paste, new folder, Recycle Bin, undo, dragging, several chosen | Built | 1 |
+| Progress, conflicts and administrator rights when copying | Windows' own window for it comes up. A name that is taken gets another one, nothing is written over | 1 |
+| Folders that other programs open | Built, off by default | 2 |
+| Keyboard shortcuts (Ctrl+C, F2, Delete, Alt+Left, Ctrl+Shift+N ...) | Missing | 3 |
+| Maximise and restore | A skin can do it, the `explorer` skin has no button yet | 3 |
+| Properties, Copy as path, Create shortcut | Missing | 3 |
+| Refresh (F5) | Not needed, a list follows its folder by itself | 3 |
+| Thumbnails | Missing | 4 |
+| Icons in four sizes, List, Details, Tiles, Content | Two of them | 4 |
+| Hidden files, file endings | Hidden ones are never shown, endings always | 4 |
+| Lists over 500 entries on the screen, over 2,000 read | Missing | 4 |
+| Tabs, and more than one window | Missing | 5 |
+| Search in all folders inside | Missing, only in this folder | 6 |
+| Filters on a column, grouping | Missing | 6 |
+| Details pane, preview pane | Only the preview on Space | 6 |
+| Navigation tree | Missing, places and disks are there | 7 |
+| Quick access: own pins, recent files | Missing | 7 |
+| New text document and other new files | Missing | 7 |
+| Menu entries of other programs (7-Zip, Git, Print, Share, earlier versions) | Missing. As "More..." in a process of its own | 8 |
+| ZIP files: extract, compress | Missing | 8 |
+| "Show in Explorer" with the file marked | Stays with Explorer | 8 |
+| Snap at the screen edges | Missing | 8 |
+| Folders on other computers | Stay with Explorer | 9 |
+| Recycle Bin: look into it, put back | Stays with Explorer | 9 |
+| Recycle Bin: empty it. Deleting for good (Shift+Delete) | Stays with Explorer, until Jeremy decides otherwise | |
+| Phones and cameras | Stay with Explorer | 9 |
+| Control Panel, Network, Linux, libraries | Stay with Explorer: they are no folders on a disk | |
+
 ## Stages
 
 1. **The window** (built): `window`, `"Computer"`, going to folders and back, choosing with a click, sorting, and the skin `explorer` with places, disks, an address bar, tiles and details.
 2. **In place of Explorer** (built): the switch in the control panel.
-3. Later: tabs and more than one window, pictures of what is in files in the list, a tree, looking for files in all folders inside, folders on other computers, a maximised or snapped window, and marking a file that a program shows, so that "Show in Explorer" can open here as well.
+3. **By hand and by key**: shortcuts, maximise, properties, the path, a shortcut to a file.
+4. **Looking**: thumbnails, views, hidden files, long lists.
+5. **Tabs and windows.**
+6. **Finding**: in all folders inside, filters, groups, panes.
+7. **Places**: a tree, pins, recent files, new files.
+8. **With others**: "More...", ZIP files, a marked file, snapping.
+9. **Elsewhere**: other computers, the Recycle Bin, phones.
+
+Each row says "Built" only when its stage has tests and was tried.
 
 ## Tried
 
