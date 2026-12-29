@@ -2,16 +2,19 @@
 //! slider. Screen readers do the same things from here.
 use crate::act::event;
 use crate::app::App;
-use crate::events::{Event, Mouse, Touch, post};
+use crate::events::{Event, Held, Mouse, Touch, post};
 use crate::order::Mover;
 use crate::screens::{Effects, Screen};
+use crate::sides::Widen;
 use crate::sizing::Pull;
 use crate::view::View;
 use reshell_skin::flight::{self, Flight};
 use reshell_skin::{Dial, Record, Trigger, answers, within};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::POINT;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_SHIFT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LEFT, VK_RIGHT, VK_SHIFT,
+};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::Result;
 
@@ -39,6 +42,8 @@ pub enum Hold {
     Panel(Box<Carry>),
     /// An edge of an ordinary window.
     Size(Box<Pull>),
+    /// The edge of a side in a panel.
+    Side(Box<Widen>),
 }
 
 pub struct Carry {
@@ -72,7 +77,8 @@ impl Hold {
     }
     /// A window follows the hand at its edge without a delay.
     pub fn effects(&self, key: &str, all: Effects) -> Effects {
-        let sized = matches!(self, Hold::Size(p) if p.key == key);
+        let sized = matches!(self, Hold::Size(p) if p.key == key)
+            || matches!(self, Hold::Side(w) if within(&w.key, key));
         Effects { animation: all.animation && !sized, ..all }
     }
     /// Whether it keeps this window, because the mouse button went down there.
@@ -143,11 +149,17 @@ impl App {
                 }
             }
             Mouse::Middle => _ = hit.is_some_and(|k| self.fire(&k, Trigger::MiddleClick, Record::new())),
+            // What the skin has for the same keys, so that nobody has to write it twice. Most skins have nothing.
+            Mouse::Side { back } => {
+                let key = if back { VK_LEFT } else { VK_RIGHT };
+                self.keyed_in(i, key.0, Held { alt: true, ..Default::default() });
+            }
             Mouse::Wheel { up, by } => {
                 let t = if up { Trigger::ScrollUp } else { Trigger::ScrollDown };
                 if let Some(key) = hit
                     && !self.scroll(i, &key, t, if up { -by } else { by })
                     && !self.fire(&key, t, Record::new())
+                    && self.seam(&key).is_none()
                     && let Some(now) = self.slider_at(&key)
                 {
                     self.slide(&key, now + if up { STEP } else { -STEP });
@@ -233,6 +245,7 @@ impl App {
         if to == self.desk.session.hover {
             return;
         }
+        crate::sizing::at_side(to.as_ref().is_some_and(|k| self.seam(k).is_some()));
         let old = std::mem::replace(&mut self.desk.session.hover, to.clone());
         self.desk.changed = true;
         let (old, new) = (around(old), around(to));
@@ -259,6 +272,9 @@ impl App {
             return Ok(());
         }
         self.desk.session.pressed = Some(key.clone());
+        if self.take_side(i, &key, x) {
+            return Ok(());
+        }
         if let Some(name) = self.slider(&key) {
             if Dial::of(&name).is_some() && !self.has_leave() {
                 // The next pull is the first that counts.
@@ -313,6 +329,9 @@ impl App {
 
     /// The mouse moves with the button down.
     fn pull(&mut self, x: i32, y: i32) -> Result<()> {
+        if self.pull_side(x) {
+            return Ok(());
+        }
         if let Hold::Slider(key) = &self.desk.hold {
             let key = key.clone();
             if let Some(v) = self.desk.views.iter().find(|v| within(&key, &v.key))
@@ -440,6 +459,10 @@ impl App {
             Hold::Panel(c) => (Some(c), false),
             Hold::Size(p) => {
                 self.keep_place(&p.key);
+                return Ok(());
+            }
+            Hold::Side(w) => {
+                self.leave_side(&w);
                 return Ok(());
             }
             _ => return Ok(()),

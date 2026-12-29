@@ -2,6 +2,7 @@
 //! holder shares out what there is (`arrange`).
 use crate::long::Rows;
 use crate::props::{AS_FIT, Align, Num, Size};
+use crate::pull;
 use crate::scene::Measure;
 use crate::skin::{Flow, Kind, Shape};
 use crate::tree::{Builder, Inst};
@@ -33,7 +34,7 @@ pub fn inner((w, h): Pair, p: [f32; 4]) -> Pair {
     ((w - p[1] - p[3]).max(0.0), (h - p[0] - p[2]).max(0.0))
 }
 
-fn fixed(s: &Option<Size>, n: &Inst) -> Option<f32> {
+pub(crate) fn fixed(s: &Option<Size>, n: &Inst) -> Option<f32> {
     match s {
         Some(Size::Is(v)) => Num::get(v, &n.scope),
         _ => None,
@@ -41,7 +42,7 @@ fn fixed(s: &Option<Size>, n: &Inst) -> Option<f32> {
 }
 
 /// Whether it takes what is left, in width and in height.
-fn fills(n: &Inst) -> (bool, bool) {
+pub(crate) fn fills(n: &Inst) -> (bool, bool) {
     let by_hand = matches!(n.part.kind, Kind::Slider(_) | Kind::Field(_) | Kind::Space);
     let one = |s: &Option<Size>, default: bool| s.as_ref().map_or(default, |s| *s == Size::Fill);
     (one(&n.props.width, by_hand), one(&n.props.height, false))
@@ -163,6 +164,8 @@ impl<'a> Layout<'_, 'a> {
                 (all(across, cell.0), all(down, cell.1))
             }
             Flow::Row | Flow::Column => {
+                let sides = flow == Flow::Row && pull::fit(self.builder.session, kids, gap, room.0);
+                let rest = |k: &Inst| sides && pull::takes_rest(k);
                 let whole = turn(flow, room);
                 let (mut long, mut thick, mut shown) = (0f32, 0f32, 0);
                 for pass in 0..=2 {
@@ -174,13 +177,18 @@ impl<'a> Layout<'_, 'a> {
                         thick = kids.iter().filter(|k| !gives_way(k)).map(high).fold(thick, f32::max);
                     }
                     for i in 0..kids.len() {
-                        if kids[i].absent || patience(&kids[i]) != pass {
+                        let its = if rest(&kids[i]) { 2 } else { patience(&kids[i]) };
+                        if kids[i].absent || its != pass {
                             continue;
                         }
                         // What comes later is not measured yet, but its gaps are known.
                         let gaps = gap * kids.iter().filter(|k| there(k)).count().saturating_sub(1) as f32;
                         let left = if giving { (whole.0 - long - gaps).max(0.0) } else { whole.0 };
-                        let s = self.outer(&mut kids[i], turn(flow, (left, whole.1)), flow);
+                        let mut s = self.outer(&mut kids[i], turn(flow, (left, whole.1)), flow);
+                        if rest(&kids[i]) && s.0 > left {
+                            s.0 = left;
+                            kids[i].size.0 = left / kids[i].zoom;
+                        }
                         let s = turn(flow, s);
                         // A list without entries leaves no hole.
                         if matches!(kids[i].part.kind, Kind::List { .. }) && kids[i].kids.is_empty() {

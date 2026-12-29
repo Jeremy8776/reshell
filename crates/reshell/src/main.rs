@@ -75,6 +75,7 @@ mod searches;
 mod settings;
 mod shortcut;
 mod show;
+mod sides;
 mod sizing;
 mod skins;
 mod snap;

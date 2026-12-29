@@ -13,21 +13,8 @@ content = ["page_up_row", "page_head", "page_body"]
 [part.page_up_row]
 type = "row"
 width = "fill"
-content = ["page_up", "flex", "frame"]
+content = ["trail", "frame"]
 
-[part.page_up]
-text = "{my.holder}"
-label = "Back to the folder {my.holder}"
-text_size = 12
-padding = [3, 8]
-radius = 7
-border = "none"
-color = "quiet"
-move = "calm"
-x = -8
-on.click = "run up"
-when.hover = { background = "raised", color = "ink" }
-when.focus = { border = "accent" }
 
 [part.page_head]
 type = "row"

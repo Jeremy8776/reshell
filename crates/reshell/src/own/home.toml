@@ -155,28 +155,51 @@ when."my.folder_cards" = { content = ["folder_head", "home_folders"] }
 [part.folder_head]
 type = "row"
 width = "fill"
-content = ["folder_title", "flex", "frame"]
+content = ["folder_title", "frame"]
 
 [part.folder_title]
 type = "column"
+width = "fill"
 gap = 2
-content = ["folder_up", "folder_name", "folder_about"]
+content = ["trail", "folder_name", "folder_about"]
 
-# The way back up. On the page of a skin the same leads to its folder.
-[part.folder_up]
-text = "{my.folder_above}"
-label = "Back to {my.folder_above}"
+# The pages above this one. Each leads there. The page of a skin has the same.
+[part.trail]
+type = "list"
+of = "my.trail"
+each = "crumb_row"
+direction = "row"
+width = "fill"
+height = 22
 align = "left"
+x = -8
+
+[part.crumb_row]
+type = "row"
+shrink = true
+content = ["crumb", "crumb_mark"]
+
+[part.crumb]
+text = "{item.name}"
+label = "Up to {item.name}"
+shrink = true
+wrap = false
 text_size = 12
 padding = [3, 8]
 radius = 7
 border = "none"
 color = "quiet"
 move = "calm"
-x = -8
-on.click = "run above"
+on.click = "run crumb"
 when.hover = { background = "raised", color = "ink" }
 when.focus = { border = "accent" }
+
+[part.crumb_mark]
+type = "icon"
+symbol = "E76C"
+size = 7
+color = "quiet"
+opacity = 0.7
 
 [part.folder_name]
 text = "{my.folder_name}"

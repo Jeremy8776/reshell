@@ -4,10 +4,12 @@ use crate::app::App;
 use crate::view::View;
 use reshell_skin::size::{Grip, LEAST, grip, pulled};
 use reshell_skin::{Rect, Session, Trigger, answers, within};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::Instant;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::PCWSTR;
 
 /// Its edges can be pulled. The window itself knows it, because its procedure has to.
 pub fn mark(h: HWND) {
@@ -27,23 +29,37 @@ fn edge_at(h: HWND, x: i32, y: i32) -> Option<Grip> {
     grip(((x - r.left) as f32, (y - r.top) as f32), size, scale)
 }
 
-/// Show the arrows of an edge under the mouse. False: it is at none.
-pub fn cursor(h: HWND) -> bool {
-    let mut p = POINT::default();
-    let _ = unsafe { GetCursorPos(&mut p) };
-    let Some(g) = edge_at(h, p.x, p.y) else { return false };
-    let which = match g {
-        (0, _) => IDC_SIZENS,
-        (_, 0) => IDC_SIZEWE,
-        (a, b) if a == b => IDC_SIZENWSE,
-        _ => IDC_SIZENESW,
-    };
+/// The mouse is at the edge of a side in one of our panels. The window procedure cannot know that by itself.
+static AT_SIDE: AtomicBool = AtomicBool::new(false);
+
+pub fn at_side(is: bool) {
+    // The arrow comes back with the next move of the mouse.
+    if AT_SIDE.swap(is, Relaxed) != is && is {
+        arrows(IDC_SIZEWE);
+    }
+}
+
+fn arrows(which: PCWSTR) -> bool {
     unsafe {
         LoadCursorW(None, which).is_ok_and(|c| {
             SetCursor(Some(c));
             true
         })
     }
+}
+
+/// Show the arrows of an edge under the mouse. False: it is at none.
+pub fn cursor(h: HWND) -> bool {
+    let mut p = POINT::default();
+    let _ = unsafe { GetCursorPos(&mut p) };
+    let Some(g) = edge_at(h, p.x, p.y) else { return AT_SIDE.load(Relaxed) && arrows(IDC_SIZEWE) };
+    let which = match g {
+        (0, _) => IDC_SIZENS,
+        (_, 0) => IDC_SIZEWE,
+        (a, b) if a == b => IDC_SIZENWSE,
+        _ => IDC_SIZENESW,
+    };
+    arrows(which)
 }
 
 /// The control panel has two sides, and below this they get in the way of each other.

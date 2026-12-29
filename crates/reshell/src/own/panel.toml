@@ -39,6 +39,10 @@ background = "paper"
 border = "line"
 text_color = "ink"
 content = ["middle"]
+on.key."alt+left" = "run go_back"
+on.key."alt+right" = "run go_on"
+on.key."alt+up" = "run up"
+on.key."backspace" = "run go_back"
 
 [panel.main.when.maximised]
 radius = 0
@@ -140,14 +144,65 @@ size = 10
 # On the left: the folders with the skins, and what belongs to Reshell itself. A click on a skin only chooses the page. What
 # is on the screens is up to the switch beside it, and any number of them can be on.
 
+# Its right edge can be pulled. It gets narrower by itself when the window has less room.
 [part.side]
 type = "column"
 width = 272
+pull = true
+least_width = 210
+label = "the list of skins"
 height = "fill"
 padding = [12, 8, 10, 10]
 gap = 4
 background = "side"
-content = ["to_home", "skins", "add_skins", "rule", "to_layouts", "to_connections", "to_settings"]
+content = ["side_top", "skins", "add_skins", "rule", "to_layouts", "to_connections", "to_settings"]
+
+[part.side_top]
+type = "row"
+width = "fill"
+gap = 2
+content = ["to_home", "go_back", "go_on"]
+
+# As in a browser. Alt with the arrows and the buttons at the side of a mouse do the same.
+[part.go_back]
+type = "stack"
+width = 30
+height = 30
+radius = 8
+label = "Back"
+border = "none"
+move = "calm"
+content = ["go_back_icon"]
+on.click = "run go_back"
+when.hover = { background = "raised" }
+when."not my.can_go_back" = { opacity = 0.3, background = "none", label = "Back: there is no page before this one" }
+when.pressed = { scale = 0.94 }
+when.focus = { border = "accent" }
+
+[part.go_back_icon]
+type = "icon"
+symbol = "E72B"
+size = 12
+
+[part.go_on]
+type = "stack"
+width = 30
+height = 30
+radius = 8
+label = "Forward"
+border = "none"
+move = "calm"
+content = ["go_on_icon"]
+on.click = "run go_on"
+when.hover = { background = "raised" }
+when."not my.can_go_on" = { opacity = 0.3, background = "none", label = "Forward: there is no page after this one" }
+when.pressed = { scale = 0.94 }
+when.focus = { border = "accent" }
+
+[part.go_on_icon]
+type = "icon"
+symbol = "E72A"
+size = 12
 
 [part.to_home]
 type = "row"

@@ -417,6 +417,11 @@ extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             WM_CAPTURECHANGED => say(Mouse::Cancel),
             WM_RBUTTONUP => say(Mouse::Right { shift: wp.0 & MK_SHIFT.0 as usize != 0 }),
             WM_MBUTTONUP => say(Mouse::Middle),
+            WM_XBUTTONUP => {
+                say(Mouse::Side { back: (wp.0 >> 16) as u16 == XBUTTON1 });
+                // Unlike the others this one wants to hear that somebody took it.
+                return LRESULT(1);
+            }
             WM_MOUSEWHEEL => {
                 let by = (wp.0 >> 16) as i16 as f32 / WHEEL_DELTA as f32;
                 say(Mouse::Wheel { up: by > 0.0, by: by.abs() });

@@ -99,6 +99,8 @@ pub struct Session {
     pub spots: BTreeMap<String, (f32, f32)>,
     /// The size that the person gave to panels with `window = true`, by name.
     pub sizes: BTreeMap<String, (f32, f32)>,
+    /// The width that the person wants for parts with `pull = true`, by panel and part: see `pull.rs`.
+    pub widths: BTreeMap<String, f32>,
     /// Those of them of which only the button on the taskbar is there.
     pub minimised: BTreeSet<String>,
     /// Those that fill their screen. What they had before stays in `spots` and `sizes`.

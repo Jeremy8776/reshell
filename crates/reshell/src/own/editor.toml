@@ -6,6 +6,9 @@
 [part.things_page]
 type = "column"
 width = 248
+pull = true
+least_width = 180
+label = "the parts of this skin"
 height = "fill"
 padding = [12, 8, 10, 10]
 gap = 8

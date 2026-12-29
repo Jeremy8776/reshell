@@ -73,7 +73,7 @@ impl Page {
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
                     "home" | "settings" | "layouts" | "connections" => self.go(order),
-                    "above" => self.go("home"),
+                    "crumb" => self.go("home"),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
                     _ => {}
@@ -130,15 +130,18 @@ const GROUPS: [&str; 5] = ["head_look", "head_keys", "head_drag", "head_system",
 /// The three buttons of a window.
 const FRAME: [&str; 3] = ["down", "full", "close"];
 /// The left, without any skins.
-const SIDE: [&str; 5] = ["to_home", "add_skins", "to_layouts", "to_connections", "to_settings"];
+const SIDE: [&str; 7] =
+    ["to_home", "go_back", "go_on", "add_skins", "to_layouts", "to_connections", "to_settings"];
 /// The left and the top of the page of a skin.
-const HEAD: [&str; 9] = [
+const HEAD: [&str; 11] = [
     "to_home",
+    "go_back",
+    "go_on",
     "add_skins",
     "to_layouts",
     "to_connections",
     "to_settings",
-    "page_up",
+    "crumb",
     "down",
     "full",
     "close",
@@ -246,7 +249,7 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
 #[test]
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
-    let skin = SIDE.into_iter().chain(["page_up"]).chain(FRAME).chain(["screen_switch", "put_back"]);
+    let skin = SIDE.into_iter().chain(["crumb"]).chain(FRAME).chain(["screen_switch", "put_back"]);
     let skin = skin.chain(["skin_theme"; 4]).chain(["look", "copy"]);
     let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
@@ -288,6 +291,8 @@ fn folders_lead_to_skins_and_back() {
     let mut p = Page::new(&Facts { at: &at, ..full(&all) }, LARGE);
     let side = [
         "to_home",
+        "go_back",
+        "go_on",
         "shelf",
         "skin",
         "switch",
@@ -299,22 +304,24 @@ fn folders_lead_to_skins_and_back() {
         "to_settings",
     ];
     let and = |more: &[&'static str]| side.into_iter().chain(more.iter().copied()).collect::<Vec<_>>();
-    assert_eq!(p.stops(), and(&["folder_up", "down", "full", "close", "line", "switch", "line", "switch"]));
-    p.click("folder_up");
+    assert_eq!(p.stops(), and(&["crumb", "down", "full", "close", "line", "switch", "line", "switch"]));
+    p.click("crumb");
     assert_eq!(p.stops(), and(&["down", "full", "close", "folder_card"]));
     p.click("folder_card");
     p.click("line");
-    assert_eq!(p.stops()[side.len()..][..5], ["page_up", "down", "full", "close", "screen_switch"]);
+    assert_eq!(p.stops()[side.len()..][..5], ["crumb", "down", "full", "close", "screen_switch"]);
     p.click("to_settings");
     p.click("switch");
     assert_eq!(p.stops().last().unwrap(), "head_program", "switching leads nowhere");
     p.click("skin");
-    assert_eq!(p.stops()[side.len()], "page_up");
+    assert_eq!(p.stops()[side.len()], "crumb");
     // Closed, the folder keeps its skins to itself.
     let at = super::Browse::default();
     let p = Page::new(&Facts { at: &at, ..full(&all) }, LARGE);
     let closed = [
         "to_home",
+        "go_back",
+        "go_on",
         "shelf",
         "add_skins",
         "to_layouts",
@@ -337,7 +344,9 @@ fn all_that_comes_with_reshell_fits_under_its_roof() {
         (s.group, s.kind) = (super::packs::Group::Default, Some(kind));
     }
     let holder = super::shelves::holder(&all, &all[0].file).unwrap();
-    let super::Page::Folder(roof) = super::shelves::above(&all, &holder) else { panic!() };
+    let page = super::Page::Folder(holder.clone());
+    let above = super::trail::trail(&all, &page, &all[0].file).pop();
+    let Some((super::Page::Folder(roof), _)) = above else { panic!() };
     for area in [LARGE, SMALL, LEAST] {
         let mut at = super::Browse::default();
         at.reveal(holder.clone());
@@ -347,7 +356,7 @@ fn all_that_comes_with_reshell_fits_under_its_roof() {
         let stops = p.stops();
         let cards = stops.iter().filter(|s| *s == "folder_card").count();
         assert_eq!((cards, stops.iter().filter(|s| *s == "shelf").count()), (5, 7));
-        assert!(stops.iter().any(|s| s == "folder_up") && stops.iter().all(|s| s != "line"));
+        assert!(stops.iter().any(|s| s == "crumb") && stops.iter().all(|s| s != "line"));
         at.page = super::Page::Folder(holder.clone());
         Page::new(&Facts { at: &at, ..full(&all) }, area).all_in_reach();
     }

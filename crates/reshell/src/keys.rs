@@ -29,7 +29,7 @@ pub fn stops(s: &Scene) -> Vec<&Node> {
     let mut out = vec![];
     s.body.walk(&mut |n| {
         let usable = n.says.as_ref().is_some_and(|s| s.0 != Role::Text);
-        if n.part.is_some() && usable && n.look.opacity > 0.0 {
+        if n.usable() && usable && n.look.opacity > 0.0 {
             out.push(n);
         }
     });

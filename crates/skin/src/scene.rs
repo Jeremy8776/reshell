@@ -3,6 +3,7 @@
 //! cannot disagree. All of it says where things belong; getting there is up to [`Motion`].
 use crate::join::Joint;
 use crate::props::{Align, Backdrop};
+use crate::pull::is_seam;
 use crate::skin::Trigger;
 use smooth_motion::Spring;
 use smooth_shapes::{Rect, color::Color};
@@ -187,6 +188,10 @@ impl Node {
         }
         self.kids.iter().filter(|k| within(key, &k.key)).find_map(|k| k.find(key))
     }
+    /// Whether it is a thing of its own for the mouse and the keyboard: a part, or the edge of a side that can be pulled.
+    pub fn usable(&self) -> bool {
+        self.part.is_some() || is_seam(&self.key)
+    }
     /// The deepest node under a point, or none.
     fn under(&self, x: f32, y: f32) -> Option<&Node> {
         if self.look.opacity <= 0.0 || self.through {
@@ -196,7 +201,7 @@ impl Node {
             return None;
         }
         let kid = self.kids.iter().rev().find_map(|k| k.under(x, y));
-        kid.or_else(|| Some(self).filter(|n| n.part.is_some() && n.touched(x, y)))
+        kid.or_else(|| Some(self).filter(|n| n.usable() && n.touched(x, y)))
     }
     /// On itself, or on the knob that belongs to it.
     fn touched(&self, x: f32, y: f32) -> bool {
