@@ -258,8 +258,8 @@ const TABLE: [[u32; 256]; 8] = {
 impl Sum {
     fn add(&mut self, all: &[u8]) {
         // Eight at a time, which is several times as fast.
-        let mut eights = all.chunks_exact(8);
-        for c in &mut eights {
+        let (eights, rest) = all.as_chunks::<8>();
+        for c in eights {
             let n = self.0 ^ u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
             let of = |row: usize, b: u32| TABLE[row][(b & 0xFF) as usize];
             self.0 = of(7, n)
@@ -271,7 +271,7 @@ impl Sum {
                 ^ of(1, c[6].into())
                 ^ of(0, c[7].into());
         }
-        for b in eights.remainder() {
+        for b in rest {
             self.0 = (self.0 >> 8) ^ TABLE[0][((self.0 ^ u32::from(*b)) & 0xFF) as usize];
         }
     }

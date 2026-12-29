@@ -144,7 +144,7 @@ fn when(m: &Metadata) -> (u16, u16) {
         return (1 << 5 | 1, 0);
     }
     let date = (here.wYear - 1980) << 9 | here.wMonth << 5 | here.wDay;
-    (date, here.wHour << 11 | here.wMinute << 5 | here.wSecond / 2)
+    (date, here.wHour << 11 | here.wMinute << 5 | (here.wSecond / 2))
 }
 
 pub(crate) fn extract(at: &Place, what: &[Named], person: &Person, steps: &mut Vec<Step>) -> Tried {

@@ -46,8 +46,8 @@ impl App {
                 self.allowed();
                 return;
             }
-            let other = self.seats().into_iter().filter_map(|s| self.desk_at(s));
-            let other = other.filter(|d| d.file != me && d.shown && allowed_panel(d).is_some()).next();
+            let mut others = self.seats().into_iter().filter_map(|s| self.desk_at(s));
+            let other = others.find(|d| d.file != me && d.shown && allowed_panel(d).is_some());
             if let (true, Some(o)) = (self.folders.wanted, other) {
                 let name = permit::name(&o.live.skin().name);
                 let text = format!(

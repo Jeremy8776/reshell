@@ -5,7 +5,7 @@ use windows::Win32::UI::Shell::{IProgressDialog, PROGDLG_AUTOTIME, PROGDLG_NOMIN
 use windows::core::{GUID, HSTRING};
 
 /// `CLSID_ProgressDialog`, which the crate `windows` leaves out.
-const DIALOG: GUID = GUID::from_u128(0xF8383852_FCD3_11d1_A6B9_006097DF5BD4);
+const DIALOG: GUID = GUID::from_u128(0xF8383852_FCD3_11D1_A6B9_006097DF5BD4);
 
 /// What is over sooner needs none.
 const SOON: Duration = Duration::from_millis(800);

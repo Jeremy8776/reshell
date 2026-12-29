@@ -61,7 +61,7 @@ impl<'a> Long<'a> {
         let grouped = |i: usize| list.get(i).filter(|r| r.get("group").is_some_and(Val::holds));
         let size = |r: &Record| if let Some(Val::Num(n)) = r.get("group_count") { *n as usize } else { 0 };
         let next = |i: &usize| Some(i + grouped(*i).map(size).filter(|n| *n > 0)?).filter(|i| *i < count);
-        let first = Some(0).filter(|_| count > 0 && grouped(0).is_some());
+        let first = (count > 0 && grouped(0).is_some()).then_some(0);
         std::iter::successors(first, next).collect()
     }
     fn place(&self, id: &str) -> Option<usize> {

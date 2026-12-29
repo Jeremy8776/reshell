@@ -38,7 +38,7 @@ fn what_goes_in_comes_out_again() {
     assert_eq!(f.text(&format!("{sub}\\film.mp4")), "not packed twice");
     let time = |p: PathBuf| metadata(p).unwrap().modified().unwrap();
     let apart = time(f.join("ünï 文 (1).txt")).duration_since(time(f.join(&format!("{to}\\ünï 文 (1).txt"))));
-    assert!(apart.map_or_else(|e| e.duration(), |d| d).as_secs() <= 2, "DOS counts in twos");
+    assert!(apart.unwrap_or_else(|e| e.duration()).as_secs() <= 2, "DOS counts in twos");
 
     // Again: neither one is written over.
     let (two, name) = squeeze(&f, vec![seen(&f, "ünï 文 (1).txt")]);

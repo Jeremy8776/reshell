@@ -24,6 +24,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use windows::core::Result;
 
+/// Where a panel is, and how large, in pixels of the skin.
+type SpotAndSize = ((f32, f32), (f32, f32));
+
 pub struct Desk {
     /// The desk of the control panel, or of another window of Reshell itself. The program answers in place of a script.
     pub own: bool,
@@ -57,7 +60,7 @@ pub struct Desk {
     pub session: Session,
     pub hold: Hold,
     /// The places and sizes that windows had before they took up a part of the screen.
-    pub snapped: BTreeMap<String, ((f32, f32), (f32, f32))>,
+    pub snapped: BTreeMap<String, SpotAndSize>,
     pub typing: Typing,
     pub clock: Clock,
     pub scripts: Scripts,
