@@ -18,6 +18,8 @@ name = "Neon"
 author = "Ann"
 ```
 
+The skins that come with Reshell are a pack too. The control panel calls it "Default". They lie in `skins` itself, such as `skins/dock`, and have no `pack.toml`.
+
 "Add skins" in the control panel opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
 
 To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
@@ -104,7 +106,7 @@ text_size = 30
 | `format` | Version of this format. Always 2. | 2 |
 | `name` | Name of the skin. | "Unnamed" |
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
-| `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins that come with Reshell into folders by it, and marks demos wherever they are. | none |
+| `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins of the pack "Default" into folders by it, and marks demos wherever they are. | none |
 | `font` | Name of an installed font. Empty for the Windows font. | "" |
 | `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 

@@ -1,9 +1,9 @@
 //! The skins in folders, as the control panel shows them: on the left folders that open and close below each other, and
 //! on the right first a card for each folder, then one for each skin in it.
 //!
-//! The skins that come with Reshell are all in one folder, the roof, and in it in folders by what they are for (`kind` in
-//! a skin). Those that only show what a skin can do have the last of these to themselves, and are marked wherever they
-//! are. Beside the roof stand the person's own skins and the packs.
+//! The skins that come with Reshell are the pack "Default". They are all in one folder, the roof, and in it in folders by
+//! what they are for (`kind` in a skin). Those that only show what a skin can do have the last of these to themselves, and
+//! are marked wherever they are. Beside the roof stand the person's own skins and the other packs.
 use super::facts::{count, text, tile};
 use super::packs::Group;
 use super::shelf::{self, Found};
@@ -102,8 +102,10 @@ pub(super) struct Folder<'a> {
 }
 
 const DEMOS: u8 = 5;
-const ROOF: &str = "Comes with Reshell";
-const ROOF_ABOUT: &str = "All the skins that Reshell brings along, by what they are for.";
+// The pack that Reshell brings. It is one by name only: its skins stay where they are, because what the person has switched
+// on, allowed and picked is kept by their paths.
+const ROOF: &str = "Default";
+const ROOF_ABOUT: &str = "The pack that comes with Reshell, by what its skins are for.";
 
 /// In which folder a skin is: the place of that in the list, its name, and what it says.
 fn folder_of(s: &Found) -> (u8, String, &'static str) {
@@ -312,9 +314,9 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
     let inside = lines.iter().map(|s| row(s, skins, on, chosen)).collect();
     let demo = skins.iter().any(|s| s.file == chosen && s.kind == Some(SkinKind::Demo));
     let home = match on.len() {
-        0 => "None of them is on. Open a folder and switch one on.".to_string(),
-        1 => "1 of them is on. Any number of them can be on together, up to 12.".into(),
-        n => format!("{n} of them are on. Open a folder to see what is in it."),
+        0 => "No skin is on. Open a folder and switch one on.".to_string(),
+        1 => "1 skin is on. Any number of them can be on together, up to 12.".into(),
+        n => format!("{n} skins are on. Open a folder to see what is in it."),
     };
     let mut out = Record::from([
         ("page".into(), text(page)),
@@ -378,6 +380,7 @@ mod tests {
         assert_eq!(inner, [false, true, true, true, false, false]);
         assert_eq!(heads(&v, "folders"), [ROOF, "Your own", "Neon"], "one card for all that Reshell brings");
         assert_eq!(v["home_name"].show(), "Skins");
+        assert!(v["home_text"].show().starts_with("1 skin is on."));
         assert_eq!(list(&v, "folders")[0]["says"].show(), "3 skins, 1 on");
         assert!(list(&v, "skins")[3]["demo"].holds() && !list(&v, "skins")[0]["demo"].holds());
         // One is opened on the left, and shown on the right.
@@ -408,7 +411,7 @@ mod tests {
         let v = show(&all, &at);
         assert_eq!(
             (heads(&v, "folders"), v["home_name"].show()),
-            (vec![BARS.into(), "Demos".into()], ROOF.into())
+            (vec![BARS.into(), "Demos".into()], "Default".into())
         );
         let roof = list(&v, "skins")[0]["id"].show();
         let bars = holder(&all, &all[0].file).unwrap();
@@ -439,8 +442,7 @@ mod tests {
         // At a second place there is a second one. Below it only a screen reader needs the name of the place.
         all.push(found("b/skins/dock/skin.toml", "dock", Group::Default, Some(SkinKind::Bar)));
         let v = show(&all, &Browse::default());
-        let places =
-            ["Comes with Reshell in a", BARS, "Demos", "Your own in a", "Comes with Reshell in b", BARS];
+        let places = ["Default in a", BARS, "Demos", "Your own in a", "Default in b", BARS];
         assert_eq!(heads(&v, "skins"), places);
         assert_eq!(list(&v, "skins")[5]["label"].show(), "Bars and docks in b, 1 skin");
     }

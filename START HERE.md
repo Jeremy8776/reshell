@@ -21,7 +21,7 @@ From a [release](https://github.com/Jeremy8776/reshell/releases): extract the wh
     cargo run -p reshell
 
 As long as nobody has switched a skin on or off, a start by hand opens the control panel by itself. Otherwise click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
-the skins are in folders, on the left and as cards. Click a folder to open it. **The switch beside a skin puts it on the screen or takes it away**. Any of them can be on
+the skins are in folders, on the left and as cards. Those that come with Reshell are the pack "Default". Click a folder to open it. **The switch beside a skin puts it on the screen or takes it away**. Any of them can be on
 together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
 file, read its mistakes. The folder "Demos" has skins that only show what is possible. The panel can be resized, maximised and minimised like any window.
 **Settings**, at the bottom left, has what belongs to Reshell itself:
