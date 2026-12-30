@@ -137,7 +137,7 @@ impl App {
     /// Open the control panel, or bring it to the front.
     pub fn open_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
-            let skin = match dress::skin(&self.themes.colors()) {
+            let skin = match dress::skin(&self.panel_colors()) {
                 Ok(s) => s,
                 Err(e) => {
                     menu::tell(self.control.0, &e);

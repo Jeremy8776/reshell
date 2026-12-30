@@ -71,7 +71,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
     script and permissions are its own.
   - **Joined bars lie on one sheet of glass** (`merged.rs`), since 30/12/2026. The longest paints it, below the windows of the others,
-    which show only their parts. Before, Windows blurred what is behind each bar alone and the light in the edge began anew with each,
+    which show only their parts. Before, Windows blurred what is behind each bar alone,
     so a joined bar of Frosted Glass looked like pieces beside each other. While two still grow together each has its own sheet, and so
     has a bar whose text could not be read on that of the others.
   - **Blurred glass has no shadow below it**, only around it (`draw/hollow.rs`). Windows now and then took the shadow into the blur
@@ -912,7 +912,8 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **The skin in the editor is without the theme.** The editor writes the colours of the file. Under a theme one would pull a
   slider and see nothing happen.
 - **The tiles in the list of skins show the skin's own colours**, because they are there to tell skins apart. Under a theme all would look the same.
-- **The control panel goes with the theme for all skins** (Jeremy, 30/12/2026). It takes the paper, the ink and the strong colours, and makes the rest from those. It is where one gets rid of a theme again,
+- **The control panel goes with what most of the skins that are on have** (Jeremy, 30/12/2026: "control panel should adopt the themes"): the theme of a pack, the colours that its skins have by themselves, or the theme for all, which wins a tie.
+  At first it knew only the theme for all, so with ten skins of one pack in Black Ice it stayed in Obsidian. It takes the paper, the ink and the strong colours, and makes the rest from those. It is where one gets rid of a theme again,
   so it has to be readable when a theme is not: a colour that is too faint gets as much of the ink as it needs, and with a paper and an ink that are too close, or missing, the control panel keeps its own colours.
   The menu, the questions of Reshell and its messages keep theirs.
 - **A theme is colours only** (Jeremy, 29/12/2026): ready-made or saved, for widgets and shells, and a skin can bring its own. A set of skins is a pack.

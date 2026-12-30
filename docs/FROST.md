@@ -41,8 +41,7 @@ From behind to the front:
 3. **Evened light.** Behind a dark tint, white becomes 70% grey. Behind a pale one, black becomes 30% grey. The colours stay.
 4. **A grain**, one pixel of the screen fine. It is as often darker as lighter, so it does not change the light on the whole.
 5. **The tint**: the `background` of the panel. It can be thin now, about 60% opaque.
-6. **Light in the edge**, 10 pixels deep: strong at the upper left, weak across the middle, and stronger again at the lower right, where it
-   leaves the glass. At its brightest it is 35% white.
+6. **One fine line**: the `border` of the panel, one pixel, brighter at the top. Reshell adds nothing to it.
 
 The parts lie on that. In the pack the cards are wells, darker than the glass around them, and white text is on all of it.
 
@@ -61,24 +60,16 @@ The parts lie on that. In the pack the cards are wells, darker than the glass ar
   values above 1 on from one effect to the next. So there is a step now that cuts them off (`kept` in `draw/frost.rs`).
 - **Not seen:** Windows' own blur with all this on it. It is not in any picture that a program can take of a hidden desktop.
 
-## How bright the edge is
+## Why the edge is only a line
 
-Up to version 2.1 of the pack the edge was too bright. Two lights lie on each other there: Reshell's own, and the `border` of the skin, one
-pixel wide. Each was measured with the other switched off, on the calendar over a dark picture. 0 is black, 255 is white:
-
-| The outermost pixel at the top | Before | Now |
-|---|---|---|
-| The glass without any light in its edge | 51 | 51 |
-| With both | 221 | 164 |
-
-Before, the border alone made it 194, and Reshell's light alone 143. So the border was the brighter of the two, and got the larger cut: `glint` has
-half of its opacity now, Reshell's light 35% in place of 50%, and `shade`, the quiet line of the wells, three quarters. The six themes were cut
-by the same shares. A skin that wants a brighter edge gives its panel a brighter `border`, because Reshell's light is the same for all.
+Up to 30/12/2026 Reshell laid a light of its own into the edge, 10 pixels deep, strong at the upper left and at the lower right. It was made
+less bright once, from 50% white to 35%. Then Jeremy asked for finer edges and "no refraction". Nothing was ever bent there, but a wide soft
+band along the edge looks like the bevel of thick glass, where light is bent. So the band is gone, and the edge is the `border` of the skin: in the
+pack `glint` at the top and `shade` at the bottom. A skin that wants a brighter edge gives its panel a brighter `border`.
 
 ## Known limits
 
 - With "Transparency effects" off in Windows, the panel is solid, as with "blur".
-- While two bars grow together, the light in the edge is away.
-- Joined bars share one sheet, so the blur and the light go over all of them (`merged.rs`). That the blur does was not measured, for the same
-  reason as above: Windows' own blur is in no picture of a hidden desktop. The light was: it no longer jumps where two bars meet.
+- Joined bars share one sheet, so the blur goes over all of them (`merged.rs`). That was not measured, for the same reason as above:
+  Windows' own blur is in no picture of a hidden desktop.
 - Reshell 0.2.1 and older do not know `"frost"`, and say so.

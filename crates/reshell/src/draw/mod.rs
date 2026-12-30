@@ -6,7 +6,7 @@
 //! - `hollow`: the shadow of blurred glass, which is only around it.
 //! - `neck`: how bars that are joined, or about to be, grow together.
 //! - `bent`: glass at whose edge the wallpaper is bent.
-//! - `frost`: frosted glass: stronger colours, a grain, and light in the edge.
+//! - `frost`: frosted glass: stronger colours, evened light, and a grain.
 //! - `windows`: where the live pictures of windows belong.
 //! - `art`: text, symbols, icons, pictures, rings and figures.
 mod art;

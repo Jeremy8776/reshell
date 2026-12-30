@@ -170,7 +170,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `explorer` | The name of a source with `folder = "Computer"`, such as "files". This window then opens in place of Explorer and shows the folder there, if you have [switched that on](#in-place-of-explorer). One panel at most, and only with `window = true`. | |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
-| `backdrop` | "blur" blurs what is behind it, "none" does not. "frost" is [frosted glass](FROST.md): the colours behind it stay strong, with a grain and light in the edge. Give it a thin `background`, about 60% opaque: Reshell evens the light behind it, so text can still be read. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
+| `backdrop` | "blur" blurs what is behind it, "none" does not. "frost" is [frosted glass](FROST.md): the colours behind it stay strong, with a grain. Give it a thin `background`, about 60% opaque: Reshell evens the light behind it, so text can still be read. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
 | `clip` | false lets parts stick out of the panel. | true |
 | `text_color` | Colour of the text in it. | "#f4f4f6" |
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
@@ -2133,7 +2133,7 @@ accent = "#ffa45c"
   you say so in the control panel, under Themes, with "Themes change the wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
 - It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
-- The control panel has the colours of the theme for all skins too, as far as text can be read in them. A theme without `paper` or `ink` leaves it as it is.
+- The control panel has the colours that most of the skins that are on have, from the theme for all or from that of a pack, as far as text can be read in them. A theme without `paper` or `ink` leaves it as it is.
 - A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`. A theme of the skin
   goes in the same way.
 

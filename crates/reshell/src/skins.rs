@@ -155,6 +155,8 @@ impl App {
             }
             Ok(())
         })?;
+        // Most of them may have another theme now.
+        self.dress_panel();
         for done in [self.follow_shortcut(), self.follow_windows_key(), self.follow_alt_tab()] {
             if let Err(e) = done {
                 menu::tell(self.control.0, &e);

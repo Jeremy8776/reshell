@@ -24,8 +24,7 @@ pub struct Sheet {
     backdrop: SpriteVisual,
     /// In place of it, for bent glass.
     bent: ContainerVisual,
-    /// The light in the edge of frosted glass, and the picture of its grain, which lies in the backdrop.
-    shine: ShapeVisual,
+    /// The picture of the grain of frosted glass, which lies in the backdrop.
     dust: Option<Layer>,
     /// Holds the parts, and cuts them off at the edge of the panel if the skin wants that.
     inside: ContainerVisual,
@@ -82,9 +81,6 @@ impl Sheet {
             (comp.CreateContainerVisual()?, rounded(&nums, c, true)?, rounded(&nums, c, true)?);
         let brushes = (sprite(&face, 0)?.FillBrush()?, sprite(&rim, 1)?.StrokeBrush()?);
         let neck = Neck::new(c, &brushes.0, &brushes.1)?;
-        let shine = comp.CreateShapeVisual()?;
-        nums.tie(&shine, h!("Offset"), "Vector3(p.x, p.y, 0)")?;
-        nums.tie(&shine, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
         // Background below the parts, line above them.
         face.Shapes()?.RemoveAt(1)?;
         rim.Shapes()?.RemoveAt(0)?;
@@ -93,7 +89,6 @@ impl Sheet {
         all.InsertAtTop(&backdrop)?;
         all.InsertAtTop(&bent)?;
         all.InsertAtTop(&face)?;
-        all.InsertAtTop(&shine)?;
         all.InsertAtTop(neck.face())?;
         all.InsertAtTop(&inside)?;
         all.InsertAtTop(&rim)?;
@@ -105,7 +100,6 @@ impl Sheet {
             shadow,
             backdrop,
             bent,
-            shine,
             dust: None,
             inside,
             face,
@@ -216,10 +210,6 @@ impl Sheet {
         }
         self.backdrop.Children()?.RemoveAll()?;
         self.dust = None;
-        self.shine.Shapes()?.Clear()?;
-        if frosted {
-            frost::shine(&self.shine, d.upright, c, &self.nums)?;
-        }
         match (d.backdrop, d.clear) {
             (Backdrop::Frost, true) => {
                 self.backdrop.SetBrush(&frost::behind(comp, s.body.look.top)?)?;
@@ -257,7 +247,6 @@ impl Sheet {
         self.neck.face().SetIsVisible(on)?;
         self.face.SetIsVisible(!on)?;
         self.rim.SetIsVisible(!on)?;
-        self.shine.SetIsVisible(!on)?;
         if on { self.neck.cover(&self.backdrop) } else { uncover(&self.backdrop, &self.behind, &self.nums) }
     }
     /// Two bars grow together. True: they are still about to.

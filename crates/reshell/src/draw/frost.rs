@@ -2,13 +2,9 @@
 //!
 //! Windows gives what is behind a window blurred already. All else follows the panel by formulas, so it costs nothing at rest.
 use super::Ctx;
-use super::drive::Numbers;
-use super::neck;
-use super::piece::border;
-use crate::frost::{ACROSS, GRAIN, VIVID, grain, lines};
+use crate::frost::{GRAIN, VIVID, grain};
 use reshell_skin::frost::Light;
 use smooth_compose::effect::Effect;
-use smooth_compose::glass::ui_color;
 use smooth_compose::{Bitmap, Layer};
 use smooth_shapes::color::Color;
 use windows::Foundation::{IPropertyValue, PropertyValue};
@@ -47,32 +43,6 @@ pub fn dust(c: &Ctx) -> Result<(SpriteVisual, Layer)> {
     all.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
     all.SetBrush(&brush)?;
     Ok((all, layer))
-}
-
-/// The light in the edge of a panel, as shapes of this visual.
-pub fn shine(on: &ShapeVisual, upright: bool, c: &Ctx, nums: &Numbers) -> Result<()> {
-    let comp = &c.gfx.compositor;
-    let shapes = on.Shapes()?;
-    shapes.Clear()?;
-    for (i, (wide, opaque)) in lines().enumerate() {
-        let geo = comp.CreateRoundedRectangleGeometry()?;
-        let line = comp.CreateSpriteShapeWithGeometry(&geo)?;
-        let light = comp.CreateLinearGradientBrush()?;
-        light.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
-        light.SetEndPoint(Vector2 { X: 1.0, Y: 1.0 })?;
-        for (at, much) in [0.0, 0.5, 1.0].into_iter().zip(ACROSS) {
-            let tone = ui_color(Color::WHITE.alpha(opaque * much));
-            light.ColorStops()?.Append(&comp.CreateColorGradientStopWithOffsetAndColor(at, tone)?)?;
-        }
-        line.SetStrokeBrush(&light)?;
-        shapes.Append(&line)?;
-        let wide = wide * c.scale;
-        border(on, i as u32, wide, nums)?;
-        // The place is in the geometry, which can go on over an end where another bar is joined.
-        line.SetOffset(Vector2::default())?;
-        neck::go_on(&geo, "Vector2(0, 0)", upright, wide, nums)?;
-    }
-    Ok(())
 }
 
 /// Never below 0 or above 1. A strong colour goes beyond both, and the compositor does not cut it off from one effect to the next. The

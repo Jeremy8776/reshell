@@ -68,7 +68,7 @@ that you write in one skin are in the others too, and stay when Reshell restarts
 the colours, give them a name and click "For this skin", or "For all skins" to have it on the page "Themes" too. The skin keeps the colours that it had before, and the new ones are one click away.
 
 **One set of colours for all skins:** open "Themes" in the control panel and click a card. Ten come with Reshell: `Paper`, `Ivory`, `Frost` and `Petal` are light, `Obsidian`, `Graphite`, `Harbour`, `Fig`, `Ember` and `Moss` are dark.
-It lies over the control panel and all skins that are on, also over those with a theme of their own, and leaves their files as they are. "Go back" brings back how it was, and "Each skin's own" takes every theme away.
+It lies over all skins that are on, also over those with a theme of their own, and leaves their files as they are. The control panel takes the colours that most of them have. "Go back" brings back how it was, and "Each skin's own" takes every theme away.
 To make your own, save the colours of a skin, see above, or click "Open the folder", copy a theme there and change the colours in it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
 Each brings a wallpaper too. It gets on the desktop only when you switch on "Themes change the wallpaper", below the cards, and yours comes back when you switch that off, choose another theme, or quit Reshell.
 

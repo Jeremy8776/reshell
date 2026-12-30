@@ -1,7 +1,7 @@
 //! What frosted glass is made of: numbers and pixels, shared by the screen (`draw/frost.rs`) and by `--render` (`flat`).
 //!
-//! From behind to the front: the blurred picture with stronger colours and evened light, a grain, the panel's own background as the
-//! tint, and light in the edge. Why it is done this way, and where the numbers come from, is in docs/FROST.md.
+//! From behind to the front: the blurred picture with stronger colours and evened light, a grain, and the panel's own background as the
+//! tint. The edge is the `border` of the skin and nothing else. Why it is done this way, and where the numbers come from, is in docs/FROST.md.
 //!
 //! Invariant: the light is evened last, right below the tint. So whatever is behind, the ground of a text stays within what
 //! `reshell_skin::faint` counts with. The grain is neither light nor dark on the whole.
@@ -12,20 +12,6 @@ use reshell_skin::frost::Light;
 pub const VIVID: f32 = 3.61;
 /// How far Windows blurs what is behind a window, as a deviation in pixels. Only for a picture; on the screen Windows does it.
 pub const SOFT: f32 = 30.0;
-
-/// How deep the light goes into the edge, in pixels of the skin.
-const DEEP: u8 = 10;
-/// How bright the edge is where the light comes from.
-const LIGHT: f32 = 0.35;
-/// The same light at the upper left, across the middle, and where it leaves again at the lower right.
-pub const ACROSS: [f32; 3] = [1.0, 0.3, 0.7];
-
-/// The light in the edge as lines on top of each other, all from the outer side inwards: how wide, in pixels of the skin, and how
-/// opaque where the light comes from. Each adds what is missing, so there is no seam between two of them.
-pub fn lines() -> impl Iterator<Item = (f32, f32)> {
-    let at = |deep: u8| LIGHT * (1.0 - f32::from(deep) / f32::from(DEEP)).powi(2);
-    (0..DEEP).rev().map(move |i| (f32::from(i + 1), (at(i) - at(i + 1)) / (1.0 - at(i + 1))))
-}
 
 /// The side of the grain, which is laid side by side.
 pub const GRAIN: u32 = 256;
@@ -101,17 +87,6 @@ pub fn even(px: &mut [u8], light: Light) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_light_fades_inwards() {
-        let all: Vec<_> = lines().collect();
-        assert_eq!((all.len(), all[0].0, all[9].0), (10, 10.0, 1.0));
-        // What the lines at this depth give together.
-        let at = |deep: f32| all.iter().filter(|l| l.0 > deep).fold(0.0, |a, l| a + l.1 * (1.0 - a));
-        assert!((at(0.5) - LIGHT).abs() < 1e-5);
-        assert!((0..9).all(|i| at(i as f32 + 0.5) > at(i as f32 + 1.5)));
-        assert!(at(9.5) < 0.01);
-    }
 
     #[test]
     fn the_grain_is_neither_light_nor_dark() {

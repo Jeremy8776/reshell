@@ -7,7 +7,7 @@
 //! - Of each file the last version that worked stays, and what is wrong with it is told.
 //! - Only the theme for all may bring a wallpaper. Skins cannot quarrel about it.
 //! - The skin in the editor shows its own colours, because those are what the editor changes.
-//! - The control panel goes with the theme for all as well, but only as far as it can be read in it: `own/dress.rs`.
+//! - The control panel goes with what most skins that are on have, but only as far as it can be read in it: `own/dress.rs`.
 use crate::app::App;
 use crate::args;
 use crate::notice::{Message, Notice};
@@ -153,7 +153,7 @@ impl Followed {
         self.problems != before
     }
 
-    fn colors(&self) -> Colors {
+    pub fn colors(&self) -> Colors {
         self.good.as_ref().map(|t| t.colors.clone()).unwrap_or_default()
     }
 
@@ -221,7 +221,7 @@ impl Themes {
     }
 
     /// The theme that this skin has, if any.
-    fn of(&self, skin: &Path) -> Option<&Followed> {
+    pub fn of(&self, skin: &Path) -> Option<&Followed> {
         match self.counts(skin) {
             None => self.all.as_ref(),
             Some(Pick::Own) => None,

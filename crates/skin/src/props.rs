@@ -95,7 +95,7 @@ pub enum Place {
 pub enum Backdrop {
     /// What is behind the panel, blurred.
     Blur,
-    /// The same as frosted glass: the colours behind it stay strong, with a grain, and light in the edge.
+    /// The same as frosted glass: the colours behind it stay strong, with a grain.
     Frost,
     /// The wallpaper, bent at the edge of the panel. Only on the desktop, where nothing else is behind it.
     Bent,

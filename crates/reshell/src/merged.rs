@@ -2,7 +2,7 @@
 //!
 //! - One of them can be larger for a moment, such as while the mouse is on it. The others make way for that long.
 //! - They lie on one sheet of glass. The longest of them paints it, and the others show nothing but their parts. If each had glass of its
-//!   own, Windows would blur what is behind each of them alone, and the light in the edge would begin anew with every bar. So one could
+//!   own, Windows would blur what is behind each of them alone. So one could
 //!   see where they meet.
 //!
 //! Invariant: the window of the one that paints lies below those of the others, or it would cover their parts. Two that still grow

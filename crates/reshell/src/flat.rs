@@ -234,9 +234,6 @@ impl Flat<'_> {
                 self.to.SetTransform(&here);
             }
             self.fill(at, radius, [l.top, l.bottom])?;
-            if s.backdrop == Backdrop::Frost {
-                self.shine(at, radius)?;
-            }
             if s.clip {
                 let shape = self.gfx.factory.cast::<ID2D1Factory>()?;
                 let shape = shape.CreateRoundedRectangleGeometry(&round(at, radius))?;
@@ -359,21 +356,6 @@ impl Flat<'_> {
             unsafe {
                 self.to.DrawRoundedRectangle(&shape, &gradient(&self.to, tones, r.y, r.bottom())?, wide, None)
             };
-        }
-        Ok(())
-    }
-
-    /// The light in the edge of frosted glass, as `draw::frost` has it.
-    unsafe fn shine(&self, r: Rect, radius: f32) -> Result<()> {
-        for (wide, opaque) in frost::lines() {
-            let wide = wide * self.scale;
-            let shape = round(
-                r.inset(wide / 2.0, wide / 2.0),
-                (radius.min(r.w.min(r.h) / 2.0) - wide / 2.0).max(0.0),
-            );
-            let tones = frost::ACROSS.map(|much| Color::WHITE.alpha(opaque * much));
-            let ends = [Vector2 { X: r.x, Y: r.y }, Vector2 { X: r.right(), Y: r.bottom() }];
-            unsafe { self.to.DrawRoundedRectangle(&shape, &shaded(&self.to, &tones, ends)?, wide, None) };
         }
         Ok(())
     }
