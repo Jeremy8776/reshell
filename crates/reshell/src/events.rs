@@ -151,6 +151,8 @@ pub enum Event {
     Menu(Option<isize>),
     /// Our icon in the notification area was clicked.
     Icon,
+    /// This package was opened, for example with a double-click.
+    Package(PathBuf),
     Timer(usize),
     /// Screens, scaling, the usable area or Windows' own look may have changed.
     Settings,

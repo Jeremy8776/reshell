@@ -4,6 +4,7 @@ A skin travels as a **package**: one file whose name ends in `.reskin`. You make
 any website, and they open it in theirs. There is no shop, no account and nobody in between.
 
 - [Install a package](#install-a-package)
+- [Open packages with a double-click](#open-packages-with-a-double-click)
 - [Update a skin](#update-a-skin)
 - [Make a package](#make-a-package)
 - [Submit it](#submit-it)
@@ -32,6 +33,18 @@ To be rid of it: switch its skins off, then delete its folder. "Open the skins f
 
 The name, the pictures and the words about a skin are from whoever made it, and nobody has checked them. What it will ask for is different: Reshell
 works that out from the skin itself. When in doubt, answer "Do not allow". The skin then runs without it.
+
+## Open packages with a double-click
+
+In "Settings" of the control panel, switch on **"Open skins with a double-click"**. It is off at first, because it changes something in Windows.
+
+- A double-click on a `.reskin` file then shows the package in "Add skins", as above. Nothing is installed before you click "Install".
+- If Reshell is not running, it starts, with the skins that were on the last time.
+- It is only for your own account on this computer. Switch it off and everything is as before, also if another program had these files.
+- If you choose another program for `.reskin` files in Windows, Windows goes by that. Only there can you change it again.
+- If you move the folder of Reshell, start it once by hand and it puts this right.
+
+In a terminal, `.\reshell.exe Neon_1.0.reskin` does the same, without the switch.
 
 ## Update a skin
 
@@ -170,5 +183,4 @@ A package made with another ZIP program works as well, if it keeps to all of thi
 
 - **Your changes do not move into a new version.** They are kept, and you put them in again by hand.
 - **Nobody looks for new versions of a skin.** You get the new package yourself.
-- **A double-click on a `.reskin` file does nothing yet.** Open it from "Add skins".
 - **Nobody signs a package.** The name of its author is what they typed.

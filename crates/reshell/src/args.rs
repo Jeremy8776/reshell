@@ -1,6 +1,6 @@
 //! What was asked for on the command line, and where skins are found.
 use crate::theme::places_of;
-use crate::{helper, startup};
+use crate::{helper, package, startup};
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
@@ -9,6 +9,7 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell [skins]           show these skins and no others, such as: reshell dock notes
                             without a name, all that were on the last time
   reshell --panel [skins]   the same with the control panel open, also when Reshell is running already
+  reshell file.reskin       look at a package in the control panel, where you can install it
   reshell --check [skin]    look for mistakes in a skin without showing it
   reshell --check file.reskin
                             look for mistakes in a package, and say what is in it and what it will ask for
@@ -37,6 +38,8 @@ pub enum Todo {
         /// With the control panel open.
         panel: bool,
     },
+    /// Look at this package in the control panel.
+    Open(PathBuf),
     Check(String),
     Pack {
         skin: String,
@@ -113,6 +116,12 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
         };
         let to = to.filter(|_| !check && !panel).ok_or("--render wants a skin, and the name of a picture")?;
         return Ok(Todo::Render { skin: skins.swap_remove(0), to, open, theme });
+    }
+    if let [one] = &skins[..]
+        && !check
+        && package::is_package(Path::new(one))
+    {
+        return Ok(Todo::Open(one.into()));
     }
     if !check {
         return Ok(Todo::Show { skins, panel });
@@ -209,6 +218,8 @@ mod tests {
         let pack = |to: Option<&str>| Ok(Todo::Pack { skin: "neon".into(), to: to.map(PathBuf::from) });
         assert_eq!((p("--pack neon"), p("neon --pack a.reskin")), (pack(None), pack(Some("a.reskin"))));
         assert!(p("--pack").is_err() && p("--pack a b c").is_err() && p("--pack a --check").is_err());
+        assert_eq!(p(r"C:\a\Neon_1.0.RESKIN"), Ok(Todo::Open(r"C:\a\Neon_1.0.RESKIN".into())));
+        assert_eq!(p("--check a.reskin"), Ok(Todo::Check("a.reskin".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
         assert_eq!(p("--ask"), Ok(Todo::Ask));

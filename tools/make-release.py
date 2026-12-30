@@ -48,8 +48,8 @@ UPDATE
   Reshell can tell you when there is a new version. It asks you first whether it may look.
 
 REMOVE
-  Switch off "Start with Windows" in the settings, quit Reshell, and delete this folder. Its settings are in
-  %LOCALAPPDATA%\\Reshell, which you can delete as well.
+  Switch off "Start with Windows" and "Open skins with a double-click" in the settings, quit Reshell, and delete this
+  folder. Its settings are in %LOCALAPPDATA%\\Reshell, which you can delete as well.
 
 Guide and source: https://github.com/Jeremy8776/reshell
 Licence: MIT or Apache-2.0, at your choice. Those of the libraries are in LICENSES-OF-LIBRARIES.txt.

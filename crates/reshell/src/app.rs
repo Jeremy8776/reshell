@@ -16,6 +16,7 @@ use crate::desk::Desk;
 use crate::desktop::Desktop;
 use crate::events::Event;
 use crate::explorer::Folders;
+use crate::file_type;
 use crate::files::{Files, is_file};
 use crate::grid::Grid;
 use crate::hand::Hold;
@@ -182,6 +183,8 @@ pub struct App {
     pub folders: Folders,
     /// Whether Reshell starts with Windows, as the control panel shows it.
     pub startup: startup::State,
+    /// The same for whether a double-click on a package opens it.
+    pub file_type: file_type::State,
     pub pictures: Pictures,
     /// The colours that lie over all skins.
     pub themes: Themes,
@@ -281,6 +284,7 @@ impl App {
             alt_tab: AltTab::default(),
             folders: Folders::default(),
             startup: startup::State::Off,
+            file_type: file_type::State::Off,
             pictures: HashMap::new(),
             themes: Themes::default(),
             wall: ThemeWall::default(),
@@ -345,7 +349,8 @@ impl App {
             Event::Focus(window) => {
                 self.other_in_front()?;
                 // The person may come back from Windows Settings.
-                self.news_for_panel |= self.panel.is_some() && self.startup != startup::state();
+                self.news_for_panel |= self.panel.is_some()
+                    && (self.startup != startup::state() || self.file_type != file_type::state());
                 // Windows says so up to 15 ms before it gives that window as the answer. So ask once more.
                 if apps::in_front() != Some(window) {
                     self.timer(FRONT, 100);
@@ -400,6 +405,10 @@ impl App {
             Event::Icon => {
                 self.come_back();
                 self.open_panel()?;
+            }
+            Event::Package(file) => {
+                self.come_back();
+                self.open_package(&file)?;
             }
             Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,

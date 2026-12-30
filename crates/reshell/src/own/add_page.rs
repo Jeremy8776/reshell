@@ -175,10 +175,7 @@ impl App {
                 Ok(())
             }
             "package_open" => match choose_package(self.panel_window()) {
-                Some(file) => {
-                    self.add_page.package = None;
-                    package::open(Path::new(&file)).and_then(|p| self.look_at(p))
-                }
+                Some(file) => self.look_into(Path::new(&file)),
                 None => Ok(()),
             },
             "package_install" => self.install_package(),
@@ -192,6 +189,22 @@ impl App {
         self.page_begins_at_its_top();
         self.news_for_panel = true;
         true
+    }
+
+    /// A package that was opened outside of the control panel, for example with a double-click. It takes the place of one that is on
+    /// the page.
+    pub fn open_package(&mut self, file: &Path) -> windows::core::Result<()> {
+        // What is typed or changed at the moment is kept, as with any click that leaves the page.
+        self.follow_fills(true);
+        self.end_editor();
+        self.add_page.note = self.look_into(file).err().unwrap_or_default();
+        self.turn_to(Page::Fixed(PAGE));
+        self.open_panel()
+    }
+
+    fn look_into(&mut self, file: &Path) -> Result<(), String> {
+        self.add_page.package = None;
+        package::open(file).and_then(|p| self.look_at(p))
     }
 
     /// Show it, also when an older version cannot be looked at. It can be installed beside that.

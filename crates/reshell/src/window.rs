@@ -44,7 +44,7 @@ fn class(kind: &str) -> HSTRING {
 pub const TRAY_NEWS: u32 = WM_APP + 2;
 
 /// Another Reshell was started and found this one running.
-const PANEL_WANTED: u32 = WM_APP + 3;
+pub const PANEL_WANTED: u32 = WM_APP + 3;
 
 /// The number Windows gave the message with news about other windows.
 static SHELL_HOOK: AtomicU32 = AtomicU32::new(0);
@@ -108,15 +108,14 @@ pub fn running() -> bool {
     unsafe { FindWindowW(&class(CONTROL), None) }.is_ok()
 }
 
-/// Ask a Reshell that is running already to open its control panel. False: there is none.
-pub fn ask_running() -> bool {
+/// The Reshell that is running already. It may come to the front from now on, because the person has just used us.
+pub fn wake() -> Option<HWND> {
     unsafe {
-        let Ok(w) = FindWindowW(&class(CONTROL), None) else { return false };
+        let w = FindWindowW(&class(CONTROL), None).ok()?;
         let mut process = 0;
         GetWindowThreadProcessId(w, Some(&mut process));
-        // It may come to the front, because the person has just used us.
         let _ = AllowSetForegroundWindow(process);
-        PostMessageW(Some(w), PANEL_WANTED, WPARAM(0), LPARAM(0)).is_ok()
+        Some(w)
     }
 }
 
@@ -267,6 +266,7 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
         TRAY_NEWS if lp.0 as u32 == WM_LBUTTONUP => post(Event::Icon),
         PANEL_WANTED => post(Event::Icon),
+        WM_COPYDATA => return LRESULT(unsafe { crate::passed_on::take(lp) }),
         TRAY_NEWS if lp.0 as u32 == WM_RBUTTONUP => post(Event::Menu(None)),
         // Raw mouse input, only while a panel wants to know about clicks beside it.
         WM_INPUT => {
