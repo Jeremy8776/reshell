@@ -90,6 +90,7 @@ Every row is settled since 29/12/2026: built and tried, or with Windows Explorer
 | Tiles and a table with name, date, type, size, sorted by a click | Built | 1 |
 | Space shows a file (PowerToys, not Explorer itself) | Built | 1 |
 | Rename, cut, copy, paste, new folder, Recycle Bin, undo, dragging, several chosen | Built | 1 |
+| A box drawn around files chooses them, with Ctrl and Shift, and scrolls at the ends | Built on 30/12/2026. Only the strip at the top moves the window | 3 |
 | Progress, conflicts and administrator rights when copying | Windows' own window for it comes up. A name that is taken gets another one, nothing is written over | 1 |
 | Folders that other programs open | Built, off by default: "Make this my file explorer" at the bottom of the window | 2 |
 | Keyboard shortcuts (Ctrl+C, F2, Delete, Alt+Left, Ctrl+Shift+N ...), arrows, letters that go to a name | Built. The skin says which key does what | 3 |

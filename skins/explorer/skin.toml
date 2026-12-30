@@ -86,6 +86,7 @@ glide = { speed = 16, damping = 0.85 }
 
 [panel.window]
 window = true                               # a button on the taskbar, Alt+Tab, and a size that you change at the edges
+handle = "strip"                            # only this moves the window. Pulling beside the files draws a box that chooses them
 explorer = "files"                          # it can open in place of Windows File Explorer, and shows the folder in this source
 open = true                                 # false: only with the shortcut, or in place of Windows File Explorer
 shortcut = true
@@ -233,7 +234,7 @@ type = "icon"
 symbol = "E710"
 size = 12
 
-[part.strip_room]                           # take the window here to move it
+[part.strip_room]                           # room to take the window and move it
 type = "space"
 size = "flex"
 

@@ -5,6 +5,7 @@ use crate::answers::Answers;
 use crate::apps::{self, Gathering, News};
 use crate::args;
 use crate::attention::Attention;
+use crate::band;
 use crate::bar_pins::BarPins;
 use crate::bonds::{Bar, Met};
 use crate::carry;
@@ -17,6 +18,7 @@ use crate::events::Event;
 use crate::explorer::Folders;
 use crate::files::{Files, is_file};
 use crate::grid::Grid;
+use crate::hand::Hold;
 use crate::handover::Handover;
 use crate::icons::Icons;
 use crate::kept::Places;
@@ -465,6 +467,10 @@ impl App {
             LANGUAGE => self.look_at_language(),
             tiling::DRAG => self.follow_drag(),
             tiling::SETTLE => self.settle_windows(),
+            band::BAND => match self.seat(|d| matches!(d.hold, Hold::Band(_))) {
+                Some(s) => self.at(s, App::scroll_band)?,
+                None => self.stop(id),
+            },
             alt_tab::WAIT => self.open_round()?,
             APPS => {
                 self.stop(APPS);

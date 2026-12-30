@@ -172,6 +172,13 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
         if p.drag && !p.window && !free && skin.edge(i).is_none() {
             rd.report(*at, "drag needs place = \"free\" or an edge, such as \"bottom\"");
         }
+        if let Some(n) = &p.handle {
+            if !p.drag {
+                rd.report(*at, "handle needs drag = true");
+            } else if !holds(skin, i, n) {
+                rd.report(*at, format!("handle must be a part in the panel, and there is no \"{n}\" in it"));
+            }
+        }
         if p.window && !free {
             rd.report(*at, "window = true needs place = \"free\", or no place at all");
         }
