@@ -36,6 +36,8 @@ pub struct Editor {
     /// The question that is open on the left, and whether the person has closed even that one.
     pub topic: Topic,
     pub folded: bool,
+    /// Below the colours of the whole skin, those of its panels and parts are listed.
+    pub fine: bool,
     /// What has something to say about it. The thing that is shown belongs to them in any case.
     pub fitting: Vec<Path>,
     /// The states whose settings are open, such as "When hover".
@@ -47,6 +49,8 @@ pub struct Editor {
     pub pointed: Option<(PathBuf, Path)>,
     /// The panel that is open only because it is worked on, by its name.
     pub opened: Option<String>,
+    /// The panel that was worked on last. It is the preview for what counts for the whole skin.
+    pub last: Option<String>,
     /// The setting with an open choice of colours or words.
     pub chosen: Option<Path>,
     /// The line of a choice that was just opened, by its key. It has to stay in sight.
@@ -97,12 +101,14 @@ impl Editor {
             knobs: vec![],
             topic: Topic::default(),
             folded: false,
+            fine: false,
             fitting: vec![],
             states: BTreeSet::new(),
             pointing: false,
             under: None,
             pointed: None,
             opened: None,
+            last: None,
             chosen: None,
             reveal: None,
             reach: BTreeMap::new(),
@@ -160,7 +166,13 @@ impl Editor {
         })
     }
 
+    /// The colours that the whole skin shares, if it has names for them.
+    pub fn is_theme(path: &[String]) -> bool {
+        path == ["colors"]
+    }
+
     pub fn pick(&mut self, thing: Path) {
+        self.fine |= !Self::is_theme(&thing);
         (self.thing, self.chosen, self.pull, self.note) = (thing, None, None, None);
         self.reach.clear();
         self.states.clear();
@@ -168,17 +180,19 @@ impl Editor {
     }
 
     /// Open a topic, or close it. The thing stays when it has something to say about it, and otherwise the first that
-    /// has takes its place. True: another thing is shown now.
+    /// has takes its place. Colours always begin with those of the whole skin. True: another thing is shown now.
     pub fn turn(&mut self, topic: Topic) -> bool {
-        if topic == self.topic && !self.folded {
-            self.folded = true;
+        if topic == self.topic {
+            self.folded = !self.folded;
             return false;
         }
-        (self.topic, self.folded, self.chosen) = (topic, false, None);
+        (self.topic, self.folded, self.chosen, self.fine) = (topic, false, None, false);
         self.look();
-        match self.fitting.first() {
-            Some(first) if !self.fitting.contains(&self.thing) => {
-                self.pick(first.clone());
+        let theme = self.fitting.iter().find(|p| topic == Topic::Colors && Self::is_theme(p));
+        let stays = self.fitting.contains(&self.thing).then_some(&self.thing);
+        match theme.or(stays).or(self.fitting.first()) {
+            Some(to) if *to != self.thing => {
+                self.pick(to.clone());
                 true
             }
             _ => false,

@@ -5,10 +5,11 @@
 //!   part that would be chosen has an outline. A click on another skin takes that one into the editor.
 //! - A panel that is closed opens while something in it is worked on, and closes afterwards. One that the person has
 //!   opened stays open.
+//! - What counts for the whole skin, such as its colours, is seen on one of its panels: see `preview`.
 use super::MAIN;
 use crate::app::{App, SWING};
 use crate::events::Mouse;
-use reshell_skin::{Action, Record, Switch, Who, write};
+use reshell_skin::{Action, Place, Record, Skin, Switch, Who, write};
 use std::time::Instant;
 
 /// How long the outline stays on a thing that was chosen in the list.
@@ -28,6 +29,22 @@ fn marked(text: &str, thing: &[String]) -> Vec<String> {
     let outline = with("border_width", &with("border", text, MARK), "2");
     let all = [outline, with("color", text, MARK), with("background", text, MARK)];
     all.into_iter().filter(|t| !t.is_empty()).collect()
+}
+
+/// The panel on which one sees best what counts for the whole skin: the one that was worked on last, or else the first
+/// that is no bar. A bar is on the screen anyway, so it is only taken when there is nothing else. Menus at the mouse and
+/// what is about an entry of a list would be empty.
+fn preview(skin: &Skin, last: Option<&str>) -> Option<usize> {
+    let bar = |p: usize| skin.edge(p).is_some();
+    if let Some(p) = last.and_then(|n| skin.panel(n)).filter(|p| !bar(*p)) {
+        return Some(p);
+    }
+    let shows = |p: &usize| {
+        let its = &skin.panels[*p];
+        !its.about && !its.peek && !matches!(its.base.place, Some(Place::Mouse))
+    };
+    // One that is always there is what the skin is about, and the others only belong to it.
+    (0..skin.panels.len()).filter(shows).min_by_key(|p| (bar(*p), !skin.panels[*p].open))
 }
 
 impl App {
@@ -136,6 +153,9 @@ impl App {
         if self.editor.as_ref().is_some_and(|e| e.opened.is_some() && e.opened != name) {
             self.close_held();
         }
+        if name.is_some() {
+            self.editor.iter_mut().for_each(|e| e.last = name.clone());
+        }
         if let (Some(p), false) = (want, open) {
             self.switch_panel(p, Switch::On);
             self.editor.iter_mut().for_each(|e| e.opened = name.clone());
@@ -150,9 +170,13 @@ impl App {
         }
     }
 
-    /// The panel that is chosen, or one with the chosen part in it.
+    /// The panel that is chosen, or one with the chosen part in it. For the whole skin its preview.
     pub fn its_panel(&self) -> Option<usize> {
-        self.panel_of(&self.editor.as_ref()?.thing)
+        let e = self.editor.as_ref()?;
+        match &e.thing[..] {
+            [_] => preview(self.desk.live.skin(), e.last.as_deref()),
+            thing => self.panel_of(thing),
+        }
     }
     pub fn panel_of(&self, thing: &[String]) -> Option<usize> {
         let [group, name, ..] = thing else { return None };
@@ -197,5 +221,34 @@ mod tests {
         }
         assert!(marked(FILE, &["colors".into()]).is_empty());
         assert!(marked(FILE, &[]).is_empty());
+    }
+
+    #[test]
+    fn the_whole_skin_is_seen_on_its_best_panel() {
+        let skins = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins");
+        let of = |name: &str, last: Option<&str>| {
+            let text = std::fs::read_to_string(skins.join(name).join("skin.toml")).unwrap();
+            let skin = reshell_skin::parse(&text).unwrap();
+            preview(&skin, last).map(|p| skin.panels[p].name.clone())
+        };
+        for (skin, panel) in [
+            ("start", "start"),
+            ("launcher", "launcher"),
+            ("controls", "controls"),
+            ("bubble", "today"),
+            // Its window is there already, and its menus are not what it is about.
+            ("explorer", "window"),
+            ("files", "files"),
+            // There is nothing but a bar.
+            ("starter", "bar"),
+            ("dock", "dock"),
+        ] {
+            assert_eq!(of(skin, None).as_deref(), Some(panel), "{skin}");
+        }
+        // What was worked on last stays, unless that was a bar or is gone.
+        assert_eq!(of("explorer", Some("views")).as_deref(), Some("views"));
+        assert_eq!(of("start", Some("bar")).as_deref(), Some("start"));
+        assert_eq!(of("start", Some("gone")).as_deref(), Some("start"));
+        assert_eq!(preview(&Skin::default(), None), None);
     }
 }

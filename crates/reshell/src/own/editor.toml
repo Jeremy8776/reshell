@@ -90,6 +90,7 @@ type = "row"
 width = "fill"
 content = ["thing"]
 when."item.heading" = { content = ["topic"] }
+when."item.tune" = { content = ["tune"] }
 
 [part.topic]
 type = "row"
@@ -149,6 +150,34 @@ color = "quiet"
 move = "calm"
 when."item.open" = { rotate = 90 }
 
+# The colours of single panels and parts, below those of the whole skin. Closed at first.
+[part.tune]
+type = "row"
+width = "fill"
+padding = [6, 14, 6, 38]
+radius = 8
+border = "none"
+move = "calm"
+label = "Open {item.tune}: one panel or part at a time"
+content = ["tune_name", "flex", "tune_says", "topic_arrow"]
+gap = 8
+on.click = "run fine"
+when.hover = { background = "raised" }
+when."item.open" = { label = "Close {item.tune}" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.tune_name]
+text = "{item.tune}"
+text_weight = 600
+wrap = false
+
+[part.tune_says]
+text = "part by part"
+text_size = 11.5
+color = "quiet"
+wrap = false
+
 # What counts for the whole skin, and the panels, are bold. The parts are a step to the right.
 [part.thing]
 type = "row"
@@ -161,6 +190,8 @@ label = "{item.name}, {item.kind}"
 content = ["thing_name", "flex", "thing_kind"]
 on.click = "run thing"
 when."item.top" = { padding = [6, 14, 6, 38], text_weight = 600 }
+when."item.fine" = { padding = [6, 14, 6, 60] }
+when."item.fine and item.top" = { padding = [6, 14, 6, 52] }
 when.hover = { background = "raised" }
 when."item.active" = { background = "lit", label = "{item.name}, {item.kind}, chosen" }
 when.pressed = { scale = 0.98 }

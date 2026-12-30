@@ -24,11 +24,12 @@ const HOP_MS: u32 = 260;
 type Done = std::result::Result<(), String>;
 
 /// What the editor answers to. The other orders are in `mod.rs`.
-pub const ORDERS: [&str; 19] = [
+pub const ORDERS: [&str; 20] = [
     "look",
     "back",
     "topic",
     "thing",
+    "fine",
     "state",
     "point",
     "slide",
@@ -52,6 +53,7 @@ impl App {
         let done = match order {
             "look" => {
                 self.start_editor();
+                self.thing_picked();
                 Ok(())
             }
             "copy" => return self.copy_skin(),
@@ -125,6 +127,7 @@ impl App {
                     self.thing_picked();
                 }
             }
+            ("fine", ..) => e.fine = !e.fine,
             ("state", ..) => e.unfold(&entry.get("state").map(Val::show).unwrap_or_default()),
             ("point", ..) => {
                 let on = !e.pointing;
@@ -284,8 +287,10 @@ impl App {
                 Files { skin: Ok(e.marked_bytes(text)), ..read }
             }
             Ok(b) => {
-                let (thing, note) = (
+                let (thing, opened, last, note) = (
                     e.thing.clone(),
+                    e.opened.take(),
+                    e.last.take(),
                     e.dirty().then_some(
                         "Another program has changed the skin file, so your last change was not saved"
                             .to_string(),
@@ -295,7 +300,7 @@ impl App {
                     if e.things.iter().any(|t| t.path == thing) {
                         e.pick(thing);
                     }
-                    e.note = note;
+                    (e.opened, e.last, e.note) = (opened, last, note);
                     e
                 });
                 self.show_editor();
