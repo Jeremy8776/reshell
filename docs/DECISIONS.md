@@ -203,9 +203,24 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   it does nothing else. On another skin it takes that one into the editor. The outline is a text that is shown and never
   saved, like the hop of a spring. A thing that is chosen in the list has it for a moment too.
 - A closed panel opens while something in it is worked on, and closes afterwards. One that was open stays open.
-- **The editor and that panel never cover each other** (Jeremy, 30/12/2026: "this blocks"). A launcher opens in the middle of the screen, right on top of the editor.
-  The editor makes way, and gets narrower only when it has to. Where there is no room for that, as at 1920 by 1080, the panel goes aside too, for as long as it is open.
-  It happens once for each time a panel opens, so the person can drag the editor anywhere afterwards. When the editor closes, it is as large as before and where it was (`own/room.rs`).
+- **That panel comes out at the side of the editor and belongs to it** (Jeremy, 30/12/2026: "should be like a side panel that
+  comes out to the side of the app either inside if maximised or to the side if the default size"). It is at the right, level
+  with the editor's top, and at the left when only that has room. It stays at its side until there is no room there. It goes
+  along when the editor is dragged, pulled at an edge or sent to the taskbar, and to another screen (`own/room.rs`,
+  `own/dock.rs`).
+- The editor keeps its size and place when there is room. Otherwise it goes sideways as little as it can, and gets narrower
+  only when that is not enough. The panel is never above or below it. When the panel or the editor closes, the editor is as
+  large as before and where it was, unless the person has put it somewhere else meanwhile.
+- **An editor that fills the screen stays that way.** The settings get narrower and the panel stands beside them, below the
+  buttons of the window, which stay in their corner.
+- While the editor is in the hand, the panel only goes along, even over the edge of the screen. Whether there is room is looked
+  at when the hand lets go, or the two would jump about.
+- What is always there, such as a bar, stays in its place. So does every panel while the topic "Size and place" is open: at the
+  side of the editor nobody would see what a change of its place does. Then the editor makes way, once, and an editor that
+  fills the screen gets smaller for as long as that topic is open.
+- A panel that is too wide to stand beside an editor of 600 on this screen, such as a large `overview` on a small one, stays in
+  its place, and so does the editor. A smaller picture of it would show sizes that are not true.
+- The panel cannot be dragged while it stands there. It would be somewhere else afterwards, and nobody would know why.
 - "Change its look" switches the skin on when it is off. Nobody can change a look that cannot be seen.
 - Which settings a kind of part has, the editor asks the reader itself, so it never offers one that is refused. A test turns
   every one of them in every skin of this folder.

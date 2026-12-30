@@ -10,6 +10,7 @@ mod ask_facts;
 mod connect_page;
 mod contrast;
 mod dialog;
+mod dock;
 mod dress;
 pub mod editor;
 mod editor_rows;
@@ -78,6 +79,8 @@ const SKIN: &str = concat!(
     include_str!("picker.toml"),
     include_str!("contrast.toml")
 );
+/// The editor may have to fill the screen again first, then get narrower inside, and then the panel has its place.
+const ROOM_ROUNDS: usize = 4;
 /// The only panel in it.
 const MAIN: usize = 0;
 #[cfg(test)]
@@ -269,6 +272,8 @@ impl App {
         values.extend(self.connect_values());
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
+        // See `room.rs`.
+        p.session.my.entry("room".into()).or_insert(Val::Num(0.0));
         // What is being typed stays as it is.
         keep_typed(p, &mut values, "fills");
         p.session.my.extend(values);
@@ -287,7 +292,6 @@ impl App {
             self.show_facts();
             self.show_editor();
         }
-        self.make_room();
         let risen = std::mem::take(&mut self.risen);
         self.aside(|a| {
             a.refresh_desk()?;
@@ -296,6 +300,13 @@ impl App {
             }
             Ok(())
         })?;
+        for _ in 0..ROOM_ROUNDS {
+            self.make_room()?;
+            if !self.panel.as_ref().is_some_and(|p| p.changed) {
+                break;
+            }
+            self.aside(App::refresh_desk)?;
+        }
         self.risen = false;
         self.reveal_choice()?;
         self.reveal_used()?;
@@ -610,6 +621,7 @@ mod tests {
         given.extend(
             ["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))),
         );
+        given.insert("room".into(), Val::Num(0.0));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {

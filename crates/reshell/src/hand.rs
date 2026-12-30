@@ -265,7 +265,9 @@ impl App {
         self.desk.changed = true;
         let v = &self.desk.views[i];
         let full = self.desk.session.full.contains(&self.desk.live.skin().panels[v.panel].name);
-        if let Some(pull) = Pull::begin(v, self.desk.own, full, x, y) {
+        // One that stands beside the skin editor stays there.
+        let aside = self.desk.session.aside.contains_key(&self.desk.live.skin().panels[v.panel].name);
+        if let Some(pull) = Pull::begin(v, self.desk.own, full, x, y).filter(|_| !aside) {
             // From now on it has a size of its own again.
             self.desk.snapped.remove(&self.desk.live.skin().panels[v.panel].name);
             self.desk.hold = Hold::Size(Box::new(pull));
@@ -297,7 +299,7 @@ impl App {
         }
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
         let panel = &skin.panels[view.panel];
-        if !panel.drag || self.is_pinned(&panel.name) {
+        if !panel.drag || aside || self.is_pinned(&panel.name) {
             return Ok(());
         }
         let caught = view.flying(now);

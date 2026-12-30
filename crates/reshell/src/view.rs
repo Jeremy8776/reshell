@@ -65,6 +65,10 @@ pub struct View {
     pub from_window: bool,
     /// Only its button on the taskbar is there.
     minimised: bool,
+    /// It has come up since the skin editor looked the last time. See `own/room.rs`.
+    pub fresh: bool,
+    /// Its place was not known yet when it came up, and nobody has seen it there. It opens once more, from its new place.
+    pub anew: bool,
     /// When it came up the last time.
     pub since: Instant,
     /// When the next part that leaves is gone.
@@ -123,6 +127,8 @@ impl View {
             covered: false,
             from_window: false,
             minimised: false,
+            fresh: false,
+            anew: false,
             since: c.now,
             sweep: None,
             tree,
@@ -186,6 +192,9 @@ impl View {
             self.windows(self.shown && !self.covered);
         }
         !on
+    }
+    pub fn is_minimised(&self) -> bool {
+        self.minimised
     }
     /// The one that is on the taskbar, if this is an ordinary window.
     pub fn as_window(&self) -> Option<isize> {

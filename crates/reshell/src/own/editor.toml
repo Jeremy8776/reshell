@@ -183,7 +183,34 @@ width = "fill"
 height = "fill"
 padding = [16, 14, 14, 24]
 gap = 8
-content = ["editor_top", "knobs", "picker", "words", "contrast", "save_theme", "theme_note", "editor_note"]
+content = ["editor_top", "editor_split"]
+
+# When the window fills the screen, the panel that is worked on stands inside it, at the right. The program says how much
+# room that takes, and the settings get narrower for it. See own/room.rs.
+[part.editor_split]
+type = "row"
+width = "fill"
+height = "fill"
+gap = 0
+align = "top"
+content = ["editor_body", "dock_room"]
+when."my.room > 0" = { gap = 10 }
+
+[part.dock_room]
+type = "stack"
+width = "{my.room}"
+height = "fill"
+radius = 12
+border = "none"
+content = []
+when."my.room > 0" = { background = "side" }
+
+[part.editor_body]
+type = "column"
+width = "fill"
+height = "fill"
+gap = 8
+content = ["knobs", "picker", "words", "contrast", "save_theme", "theme_note", "editor_note"]
 
 [part.editor_top]
 type = "row"
