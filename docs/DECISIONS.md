@@ -354,7 +354,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **The numbers are in one place**, and `--render` counts with the same ones as the compositor.
 - **Values are cut off at 0 and 1 before the light is evened.** The compositor does not do that from one effect to the next. Without it a strong red was
   brighter than `faint` counts with.
-- The effects are Direct2D's saturation, linear transfer, gamma transfer and border. The last three are not in `smooth_compose`, and what is in `vendor`
+- **No grain** (Jeremy, 30/12/2026): the blur is the frosting. See [why](FROST.md#why-there-is-no-grain).
+- The effects are Direct2D's saturation, linear transfer and gamma transfer. The last two are not in `smooth_compose`, and what is in `vendor`
   stays as it came, so `draw/frost.rs` describes them itself.
 
 ## Hiding the taskbar

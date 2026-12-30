@@ -35,7 +35,6 @@ pub struct Flat<'a> {
     /// Behind a panel that is not frosted, and behind one that is.
     behind: ID2D1Brush,
     frosted: Vec<(Light, ID2D1Brush)>,
-    grain: ID2D1Brush,
     scale: f32,
 }
 
@@ -113,8 +112,7 @@ pub fn paint(
                 behind = filled(&to, &px, size)?;
             }
         }
-        let grain = filled(&to, &frost::grain(), (frost::GRAIN, frost::GRAIN))?;
-        let flat = Flat { to, gfx, images, letter, behind, frosted, grain, scale };
+        let flat = Flat { to, gfx, images, letter, behind, frosted, scale };
         flat.to.BeginDraw();
         places.iter().try_for_each(|(how, all)| flat.arranged(how, all, size))?;
         let done = scenes.iter().try_for_each(|s| flat.panel(s));
@@ -187,14 +185,9 @@ fn bitmap(to: &ID2D1RenderTarget, px: &[u8], (w, h): (u32, u32)) -> Result<ID2D1
     let how = D2D1_BITMAP_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0 };
     unsafe { to.CreateBitmap(D2D_SIZE_U { width: w, height: h }, Some(px.as_ptr() as _), w * 4, &how) }
 }
-/// A brush of it that begins at the corner of the screen, side by side if it is smaller.
+/// A brush of it that begins at the corner of the screen, which it fills.
 fn filled(to: &ID2D1RenderTarget, px: &[u8], size: (u32, u32)) -> Result<ID2D1Brush> {
-    let how = D2D1_BITMAP_BRUSH_PROPERTIES {
-        extendModeX: D2D1_EXTEND_MODE_WRAP,
-        extendModeY: D2D1_EXTEND_MODE_WRAP,
-        interpolationMode: D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
-    };
-    unsafe { to.CreateBitmapBrush(&bitmap(to, px, size)?, Some(&how), None)?.cast() }
+    unsafe { to.CreateBitmapBrush(&bitmap(to, px, size)?, None, None)?.cast() }
 }
 
 impl Flat<'_> {
@@ -225,10 +218,7 @@ impl Flat<'_> {
                 self.to.SetTransform(&Matrix3x2::identity());
                 let light = Light::behind(l.top);
                 match self.frosted.iter().find(|f| s.backdrop == Backdrop::Frost && f.0 == light) {
-                    Some((_, b)) => {
-                        self.to.FillGeometry(&there, b, None);
-                        self.to.FillGeometry(&there, &self.grain, None);
-                    }
+                    Some((_, b)) => self.to.FillGeometry(&there, b, None),
                     None => self.to.FillGeometry(&there, &self.behind, None),
                 }
                 self.to.SetTransform(&here);

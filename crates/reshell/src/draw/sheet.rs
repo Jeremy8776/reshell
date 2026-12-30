@@ -10,7 +10,7 @@ use reshell_skin::flight::Flight;
 use reshell_skin::frost::is_dark;
 use reshell_skin::{Backdrop, Look, Scene};
 use smooth_compose::effect::Effect;
-use smooth_compose::{Backdrop as Behind, GlassStyle, Layer};
+use smooth_compose::{Backdrop as Behind, GlassStyle};
 use std::time::Instant;
 use windows::Graphics::Effects::IGraphicsEffectSource;
 use windows::UI::Composition::*;
@@ -24,8 +24,6 @@ pub struct Sheet {
     backdrop: SpriteVisual,
     /// In place of it, for bent glass.
     bent: ContainerVisual,
-    /// The picture of the grain of frosted glass, which lies in the backdrop.
-    dust: Option<Layer>,
     /// Holds the parts, and cuts them off at the edge of the panel if the skin wants that.
     inside: ContainerVisual,
     face: ShapeVisual,
@@ -100,7 +98,6 @@ impl Sheet {
             shadow,
             backdrop,
             bent,
-            dust: None,
             inside,
             face,
             rim,
@@ -208,15 +205,8 @@ impl Sheet {
         if let Some((wall, off)) = wall {
             bent::fill(&self.bent, wall, off, &self.nums, c.gfx, c.scale)?;
         }
-        self.backdrop.Children()?.RemoveAll()?;
-        self.dust = None;
         match (d.backdrop, d.clear) {
-            (Backdrop::Frost, true) => {
-                self.backdrop.SetBrush(&frost::behind(comp, s.body.look.top)?)?;
-                let (dust, layer) = frost::dust(c)?;
-                self.backdrop.Children()?.InsertAtTop(&dust)?;
-                self.dust = Some(layer);
-            }
+            (Backdrop::Frost, true) => self.backdrop.SetBrush(&frost::behind(comp, s.body.look.top)?)?,
             (Backdrop::Blur, true) => {
                 let behind = comp.CreateHostBackdropBrush()?;
                 // Blur washes colours out. Put some life back.
