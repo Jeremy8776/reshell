@@ -19,8 +19,8 @@ raised = "#ffffff0f"
 lit = "#ffffff20"
 line = "#ffffff1c"
 ink = "#eff2f7"
-quiet = "#eff2f79c"
-accent = "#8fb8ff"
+quiet = "#eff2f7b0"
+accent = "#9cc1ff"
 
 [springs]
 pop = { speed = 18, damping = 0.74 }

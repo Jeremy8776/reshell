@@ -33,7 +33,7 @@ paper = "#16151bee"
 raised = "#ffffff12"
 lit = "#ffffff20"
 ink = "#f4f1f8"
-quiet = "#f4f1f899"
+quiet = "#f4f1f8b0"
 accent = "#c3a6ff"
 
 [springs]

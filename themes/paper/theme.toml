@@ -14,6 +14,6 @@ lit = "#20242c26"        # the same with the mouse on it
 line = "#20242c22"
 accent = "#2f6fd0"
 glow = "#a8560c"         # a dot that says something is there
-call = "#cf3f2a"         # something wants you
+call = "#c43522"         # something wants you
 tip = "#fffffffa"        # a small text beside an icon
 behind = "#ffffffa8"     # behind names that stand on the wallpaper

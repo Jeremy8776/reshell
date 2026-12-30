@@ -24,12 +24,12 @@ folder = 'C:\Users\Public\Desktop'
 sort = "kind"
 
 [colors]
-paper = "#181b22d9"
-behind = "#00000066"                        # behind the names, so they can be read on any wallpaper
+paper = "#181b22e6"
+behind = "#00000094"                        # behind the names, so they can be read on any wallpaper
 raised = "#ffffff1c"
 lit = "#ffffff30"
 ink = "#f4f6fa"
-quiet = "#f4f6fab0"
+quiet = "#f4f6fac0"
 line = "#ffffff1c"
 
 [springs]
@@ -74,7 +74,7 @@ move = "calm"
 label = "Back"
 content = ["arrow"]
 on.click = "up mine"                        # never above the folder that you allowed
-when.hover = { background = "lit" }
+when.hover = { background = "paper" }        # not "lit", because the wallpaper is right behind it
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
 

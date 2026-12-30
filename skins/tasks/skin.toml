@@ -21,13 +21,13 @@ from = "items"
 undated = true
 
 [colors]
-paper = "#1b2430a6"
+paper = "#1b2430d9"
 raised = "#ffffff14"
 lit = "#ffffff2b"
 ink = "#ffffff"
-quiet = "#ffffffa6"
+quiet = "#ffffffb0"
 accent = "#7ee0b8"
-late = "#ff9f8c"
+late = "#ffbdb6"
 glint = "#ffffff8c"                         # the light on the upper edge
 shade = "#ffffff14"                         # and what is left of it below
 

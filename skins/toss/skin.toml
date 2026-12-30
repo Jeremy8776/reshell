@@ -40,7 +40,7 @@ move = "jelly"
 
 [panel.ball.when.dizzy]                     # a state of our own; the script switches it on and off
 rotate = 12
-background = "#ef476f"
+background = "#f25c80"
 move = "jelly"
 
 [part.name]

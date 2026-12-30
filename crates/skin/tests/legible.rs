@@ -130,19 +130,33 @@ fn the_filled_part_of_a_meter_is_held_against_the_rest_of_it() {
     assert!(with("ink").is_empty());
 }
 
+/// The skins of this project, each in its own colours and in those of every theme that it brings.
 #[test]
-fn every_skin_is_looked_through_quickly() {
+fn every_skin_can_be_read_and_is_looked_through_quickly() {
     let place = concat!(env!("CARGO_MANIFEST_DIR"), "/../../skins");
-    let mut seen = 0;
+    let (mut seen, mut bad) = (0, vec![]);
     for e in std::fs::read_dir(place).unwrap() {
-        let Ok(text) = std::fs::read_to_string(e.unwrap().path().join("skin.toml")) else { continue };
-        let skin = parse(&text).unwrap();
-        let from = std::time::Instant::now();
-        let all = faint(&skin);
-        // It is asked again with every step of a slider. This leaves much room for a slow machine.
-        assert!(from.elapsed().as_millis() < 500, "{}: {:?}", skin.name, from.elapsed());
-        assert!(all.iter().all(|f| f.contrast >= 1.0 && f.contrast < f.least), "{}", skin.name);
-        seen += 1;
+        let folder = e.unwrap().path();
+        // A copy that somebody works on here is their own matter.
+        if folder.to_string_lossy().ends_with("-mine") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(folder.join("skin.toml")) else { continue };
+        let mut looks = vec![("its own colours".to_string(), Colors::new())];
+        for t in std::fs::read_dir(folder.join("themes")).into_iter().flatten().flatten() {
+            let theme = Theme::parse(&std::fs::read_to_string(t.path().join("theme.toml")).unwrap()).unwrap();
+            looks.push((theme.name, theme.colors));
+        }
+        for (look, colors) in looks {
+            let skin = parse_under(&text, &colors).unwrap();
+            let from = std::time::Instant::now();
+            let all = faint(&skin);
+            // It is asked again with every step of a slider. This leaves much room for a slow machine.
+            assert!(from.elapsed().as_millis() < 500, "{}: {:?}", skin.name, from.elapsed());
+            bad.extend(all.into_iter().map(|f| format!("{} in {look}: {f:?}", skin.name)));
+            seen += 1;
+        }
     }
-    assert!(seen > 20, "only {seen}");
+    assert!(bad.is_empty(), "hard to read:\n{}", bad.join("\n"));
+    assert!(seen > 30, "only {seen}");
 }
