@@ -20,14 +20,14 @@ open source programs for free. Three things to know first:
 |---|---|
 | A public repository, with everything needed to build it | Done: https://github.com/Jeremy8776/reshell |
 | An open source licence approved by the OSI, for all parts, and no second commercial licence | Done: MIT or Apache-2.0 |
-| Already released, in the form that will be signed | Prepared: version 0.1.0, unsigned. It counts once it is published |
+| Already released, in the form that will be signed | Prepared: version 0.2.0, unsigned. It counts once it is published |
 | A page that says what the program does | Done: the README |
-| A page called "Code signing policy" | Missing. See below |
+| A page called "Code signing policy" | Done: [the policy](CODE-SIGNING-POLICY.md), linked from the README and the release. Its second paragraph changes once they have said yes |
 | Sign-in with a second factor, on GitHub and SignPath | You |
 | Built by GitHub's own machines, from the source in the repository | Done: `.github/workflows/release.yml` |
 | Product name and version written in the program file, the same in every build | Done, in `crates/reshell/build.rs` |
 | Warns before it changes the system, and can be removed | Hiding the taskbar asks first and is undone at the end. An installer, if there is one, needs a way to uninstall |
-| Says what data it sends | It sends none about the person. After a yes it asks GitHub once a day for the newest version, and not without one. The policy has to say so |
+| Says what data it sends | It sends none about the person. After a yes it asks GitHub once a day for the newest version, and not without one. The policy says so |
 
 The code from others is no obstacle: Smooth's three crates and all libraries we use have a licence such as MIT or Apache-2.0.
 
@@ -67,7 +67,6 @@ for a version cannot be taken back for it.
     output-artifact-directory: signed
 ```
 
-- The page "Code signing policy", linked from the README and from each release. It names who may commit, review and approve,
-  says what goes out (the question for the newest version, and what a skin was allowed to ask), and thanks SignPath in the words that their conditions give.
+- The page [Code signing policy](CODE-SIGNING-POLICY.md) is there. After their yes, let it say that releases are signed, with their thanks as a fact and not as a plan.
 
 The skins, the scripts and `restore-taskbar.cmd` are text and stay unsigned.

@@ -181,7 +181,7 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **Your data** | There is no telemetry. Apart from the question about new versions below, Reshell goes online only to addresses you allow, for a skin that shows something from there, and to calendars and accounts that you connect yourself. Nothing that a skin sees on your computer can go along, only what you fill in for it. Until you allow one, no skin sends anything |
 | **New versions** | Reshell asks you once whether it may look for them. After a yes it asks GitHub once a day which version is the newest. After a no it does so only when you click "Check now" in the settings, where you can change your answer. The question is the same from everybody: it does not even say which version you have. GitHub sees your internet address, as every website does. Nothing is downloaded by itself: a click opens the page of the release in your browser. Before your first yes or click nothing goes out at all |
 
-Reshell is not signed yet, so Windows or a virus scanner may warn about it.
+Reshell is not signed yet, so Windows or a virus scanner may warn about it. See the [code signing policy](docs/CODE-SIGNING-POLICY.md).
 
 ## More
 

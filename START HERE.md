@@ -366,8 +366,8 @@ which programs were open on the other screens.
 
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
-- What you connect is only read. Google Tasks, Microsoft To Do and changing a calendar need a sign-in, which is not built.
-- There are no previews. Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
+- What you connect is only read, so a calendar or a list elsewhere cannot be changed from here. Of the services with a sign-in only Google comes with Reshell, others need [a description](docs/SERVICES.md).
+- Nothing is ever deleted for good: what cannot go into the Recycle Bin, as on a USB stick, stays where it is.
 - A panel with `layer = "top"` can cover Windows' own window that says that a file is in use. The `files` skin is below all windows, so it does not.
 - What Explorer or another program moved out of the `files` skin with the mouse, only that program can bring back.
 - While files are dragged, a list does not scroll by itself, and holding them over a folder does not open it.
