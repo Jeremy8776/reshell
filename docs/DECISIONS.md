@@ -752,8 +752,11 @@ Jeremy asked for it on 29/12/2026, and chose Google as the first service. How to
   In Google's "Personal" mode none of that counts, and the sign-in does not end after 7 days as it does while an ordinary project is in testing.
 - **The key is tied to all hosts of its description**, not only to its name. A changed description cannot send it elsewhere. The price: when Google's file gets another host in a later version, everybody signs in again.
 - **Only the long key is on the disk.** The short one is in memory, and is asked for again after a start.
-- **A part that is shut takes nothing from the rest.** When the service says 403 or 404 to one part, the others are shown and the page says what is missing. Anything else, such as no connection, fails as a whole, so that
+- **A part that is shut takes nothing from the rest.** When the service says 403 or 404 to one part, the others are shown and the page says what is missing. Anything else, such as no connection or that it was asked too often, fails as a whole, so that
   the last answer stays.
+- **The reason comes from the service, not from a guess** (30/12/2026). Google says 403 for three different things: an API that is switched off, a permission that is missing, and too many questions. Where its reason stands and
+  what it means is in its description, and so are the hosts to which its link may lead. The answer of a server is read in this case only, up to 64 KB and 5 seconds, and what is shown of it is short and has no address in it.
+  The form of Google's answer for an API that is switched off is from answers that others have published, because its own guide does not have that one.
 - **Reshell reads everything again each time.** Google can send only what has changed, but then a second way has to be right as well. A person has few enough entries.
 - **Each question to the web has a connection of its own.** Windows uses an open connection again, even one of another session, and then does not say where it goes. Our check of the place then refused the second question to
   one host. Found on 29/12/2026 in the live try of this. It was there before, for web sources that ask one host twice in a row.

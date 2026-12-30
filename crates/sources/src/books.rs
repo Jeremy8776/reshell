@@ -49,8 +49,10 @@ impl fmt::Debug for Place {
 pub struct BooksNews {
     pub id: u32,
     pub book: Answer<Book>,
-    /// Of an account: only a new sign-in helps.
-    pub ended: bool,
+    /// Of an account: a new sign-in can help.
+    pub sign_again: bool,
+    /// Of an account: pages of its service where something can be put right.
+    pub links: Vec<Url>,
     /// The secret to keep from now on in place of the one before. It belongs to the sign-in with this number.
     pub renewed: Option<(u32, String)>,
 }
@@ -79,7 +81,8 @@ struct Done {
     seen: Option<Seen>,
     /// `None`: there is nothing new.
     book: Option<Answer<Book>>,
-    ended: bool,
+    sign_again: bool,
+    links: Vec<Url>,
     /// Of an account, when it was read.
     keys: Option<Keys>,
 }
@@ -179,7 +182,7 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
                     if known {
                         continue;
                     }
-                    tell(BooksNews { id: d.id, book, ended: d.ended, renewed });
+                    tell(BooksNews { id: d.id, book, sign_again: d.sign_again, links: d.links, renewed });
                 }
             }
             None => {}
@@ -191,7 +194,7 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
 fn begin(id: u32, o: &One, own: Sender<Order>) -> bool {
     let (place, before, had) = (o.place.clone(), o.seen, o.keys.clone());
     let look = move || {
-        let (mut ended, mut keys) = (false, None);
+        let (mut sign_again, mut links, mut keys) = (false, vec![], None);
         let (how, seen, book) = match &place {
             Place::Web(u) => match fetch_large(u, LARGEST) {
                 Ok(b) => (Ok(()), None, Some(parse(&b))),
@@ -209,11 +212,11 @@ fn begin(id: u32, o: &One, own: Sender<Order>) -> bool {
             }
             Place::Account(a) => {
                 let out = read(a, had);
-                (ended, keys) = (out.ended, Some(out.keys));
+                (sign_again, links, keys) = (out.sign_again, out.links, Some(out.keys));
                 (out.how, None, Some(out.book))
             }
         };
-        let _ = own.send(Order::Done(Box::new(Done { id, place, how, seen, book, ended, keys })));
+        let _ = own.send(Order::Done(Box::new(Done { id, place, how, seen, book, sign_again, links, keys })));
     };
     std::thread::Builder::new().name("book".into()).spawn(look).is_ok()
 }

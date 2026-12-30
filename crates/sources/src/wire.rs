@@ -14,13 +14,23 @@ use std::net::{IpAddr, ToSocketAddrs};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::Networking::WinHttp::*;
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 /// Read at a time.
 const PIECE: usize = 16 * 1024;
+/// For what a server says when it says no. That it does is known by then, so nobody waits long for it.
+const LONGEST_NO: Duration = Duration::from_secs(5);
+
+/// Bytes of an answer.
+#[derive(Clone, Copy)]
+pub struct Most {
+    pub good: usize,
+    /// Of one with a status from 400 to 499. 0: nobody wants to know what is in it.
+    pub no: usize,
+}
 
 pub struct Reply {
     pub status: u32,
@@ -28,7 +38,8 @@ pub struct Reply {
     pub location: Option<String>,
     /// When to ask again, as it stands in the answer.
     pub retry: Option<String>,
-    /// Only with a status from 200 to 299, or when a form was sent: then it says what was wrong with it.
+    /// Only with a status from 200 to 299, when a form was sent, or when somebody wants to know why it says no. Of that last kind
+    /// nothing is here when it was too long, too slow or broken.
     pub body: Vec<u8>,
 }
 
@@ -201,7 +212,7 @@ pub fn ask(
     url: &Url,
     headers: &[(String, String)],
     form: Option<&str>,
-    most: usize,
+    most: Most,
     until: Instant,
     resolve: Option<&str>,
 ) -> Result<Reply, String> {
@@ -218,7 +229,7 @@ pub fn go(
     url: &Url,
     headers: &[(String, String)],
     form: Option<&str>,
-    most: usize,
+    most: Most,
     until: Instant,
     resolve: Option<&str>,
 ) -> Result<Reply, String> {
@@ -324,22 +335,10 @@ fn talk(
     steps: &Receiver<Step>,
     buffer: &Buffer,
     form: Option<&[u8]>,
-    most: usize,
+    most: Most,
     until: Instant,
 ) -> Result<Reply, String> {
-    let next = |began: windows::core::Result<()>| {
-        // When it was refused at once, that is why it did not begin.
-        let step = match began {
-            Ok(()) => steps.recv_timeout(until.saturating_duration_since(Instant::now())).ok(),
-            Err(e) => Some(steps.try_recv().ok().unwrap_or(Step::Failed(code(e)))),
-        };
-        match step {
-            None => Err(slow(host)),
-            Some(Step::Failed(c)) => Err(words(host, c)),
-            Some(Step::Refused) => Err(refused(host)),
-            Some(s) => Ok(s),
-        }
-    };
+    let next = |began| next(host, steps, until, began);
     // SAFETY: the handle is open, because only a refusal closes it before the end, and that ends this function.
     // The form belongs to `ear` as well, so it is there for as long as the request.
     let (sent, long) = form.map_or((None, 0), |f| (Some(f.as_ptr().cast()), f.len() as u32));
@@ -352,24 +351,62 @@ fn talk(
         retry: header(request, WINHTTP_QUERY_RETRY_AFTER),
         body: vec![],
     };
-    while (200..300).contains(&status) || form.is_some() {
+    if (200..300).contains(&status) || form.is_some() {
+        reply.body = body(request, host, steps, buffer, most.good, until)?;
+    } else if (400..500).contains(&status) && most.no > 0 {
+        let until = until.min(Instant::now() + LONGEST_NO);
+        reply.body = body(request, host, steps, buffer, most.no, until).unwrap_or_default();
+    }
+    Ok(reply)
+}
+
+/// What comes after something that has begun.
+fn next(
+    host: &Host,
+    steps: &Receiver<Step>,
+    until: Instant,
+    began: windows::core::Result<()>,
+) -> Result<Step, String> {
+    // When it was refused at once, that is why it did not begin.
+    let step = match began {
+        Ok(()) => steps.recv_timeout(until.saturating_duration_since(Instant::now())).ok(),
+        Err(e) => Some(steps.try_recv().ok().unwrap_or(Step::Failed(code(e)))),
+    };
+    match step {
+        None => Err(slow(host)),
+        Some(Step::Failed(c)) => Err(words(host, c)),
+        Some(Step::Refused) => Err(refused(host)),
+        Some(s) => Ok(s),
+    }
+}
+
+/// After a failure the request must not be used any more.
+fn body(
+    request: &Request,
+    host: &Host,
+    steps: &Receiver<Step>,
+    buffer: &Buffer,
+    most: usize,
+    until: Instant,
+) -> Result<Vec<u8>, String> {
+    let mut all = vec![];
+    loop {
         let into = buffer.0.get();
         // SAFETY: `ear` keeps the buffer until the request is closed, and nobody looks at it before the next step.
         let began = unsafe { WinHttpReadData(request.0, into.cast(), PIECE as u32, std::ptr::null_mut()) };
-        let Step::Read(n) = next(began)? else { return Err(words(host, 0)) };
+        let Step::Read(n) = next(host, steps, until, began)? else { return Err(words(host, 0)) };
         if n == 0 {
-            break;
+            return Ok(all);
         }
-        if reply.body.len() + n > most {
+        if all.len() + n > most {
             return Err(format!("The answer of {host} is larger than {} MB", most >> 20));
         }
         // SAFETY: Windows has finished writing.
-        reply.body.extend_from_slice(unsafe { &(&*into)[..n.min(PIECE)] });
+        all.extend_from_slice(unsafe { &(&*into)[..n.min(PIECE)] });
         if Instant::now() > until {
             return Err(slow(host));
         }
     }
-    Ok(reply)
 }
 
 fn header(request: &Request, which: u32) -> Option<String> {

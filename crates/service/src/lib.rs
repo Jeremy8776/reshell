@@ -8,10 +8,12 @@
 //! - A host is never put together from an answer: `{list}` and the like can only stand after it.
 //! - Nothing here goes online, reads a clock or prints a secret. Whoever calls does that.
 mod read;
+mod refused;
 mod rows;
 mod sign;
 
 pub use read::{Lists, MOST_DAYS, Read, Service, SignIn, Take};
+pub use refused::{Known, Means, Refused, plain};
 pub use rows::{Row, entry};
 pub use sign::{Client, Grant, Refusal, Returned, exchange, permission, renewal, returned, withdrawal};
 

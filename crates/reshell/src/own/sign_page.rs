@@ -218,7 +218,7 @@ impl App {
     }
 
     /// A copy that is tried out by a script must not open pages in the browser of the person, so it writes them down.
-    fn browse_to(&mut self, page: &str) {
+    pub(super) fn browse_to(&mut self, page: &str) {
         if cfg!(feature = "fake-mouse")
             && let Some(file) = std::env::var_os("RESHELL_BROWSER")
         {

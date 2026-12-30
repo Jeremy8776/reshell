@@ -409,6 +409,10 @@ fn connections_have_their_buttons() {
     let rows = ["connect_again", "connect_remove", "connect_again", "connect_remove", "connect_keep"];
     let all = SIDE.into_iter().chain(FRAME).chain(new).chain(rows).chain(["connect_sure"]);
     assert_eq!(p.stops(), all.collect::<Vec<_>>());
+    // Where it can be put right, but not while it is asked about.
+    let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
+    rows.iter_mut().for_each(|r| _ = r.insert("mend".into(), Val::Text("help.example.org".into())));
+    assert_eq!(p.stops().iter().filter(|s| *s == "connect_mend").count(), 2);
 }
 
 #[test]
@@ -505,6 +509,7 @@ fn everything_can_be_reached_on_every_screen() {
             p.all_in_reach();
             let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
             rows[1].insert("sign".into(), Val::Flag(true));
+            rows[1].insert("mend".into(), Val::Text("console.developers.google.com".into()));
             for n in ["sign_client", "sign_waits"] {
                 p.session.my.insert(n.into(), Val::Flag(true));
                 p.session.my.insert("sign_page".into(), Val::Flag(true));

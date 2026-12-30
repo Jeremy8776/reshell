@@ -29,7 +29,8 @@ fn the_guide_has_every_name_and_its_example_works() {
     let names = one.lines().filter_map(|l| l.split_once(" = ")).map(|(n, _)| n.trim());
     let missing: Vec<_> = names.filter(|n| !guide.contains(&format!("`{n}`"))).collect();
     assert!(missing.is_empty(), "not explained in docs/SERVICES.md: {missing:?}");
-    let source = include_str!("read.rs");
+    let source = [include_str!("read.rs"), include_str!("refused.rs")];
+    let source = source.map(|s| s.split("#[cfg(test)]").next().unwrap()).concat();
     let known = source.split(|c| "(\n".contains(c)).filter_map(|p| p.strip_prefix('"')?.split_once('"'));
     let known = known
         .map(|k| k.0)
@@ -116,6 +117,21 @@ fn a_mistake_is_named() {
         ("title = \"name\"", "", "title in [read.take] is missing"),
         ("start = \"at\"", "", "an event needs day or start"),
         ("what = \"Trips\"", "what = \"Trips\"\ndays = [1]", "days in [[read]] is two numbers"),
+        ("[[read]]", "[refused]\nresaon = [\"a\"]\n[[read]]", "resaon in [refused] is no name"),
+        ("[[read]]", "[refused]\nlink = [\"a\"]\n[[read]]", "hosts in [refused] is missing"),
+        ("[[read]]", "[refused]\nhosts = [\"https://a.org/\"]\n[[read]]", "is not a web host"),
+        ("[[read]]", "[refused]\nhosts = [\"localhost:80\"]\n[[read]]", "only have hosts on the internet"),
+        ("[[read]]", "[refused]\nknown = 1\n[[read]]", "known in [refused] has to be written in [["),
+        (
+            "[[read]]",
+            "[[refused.known]]\nreasons = [\"a\"]\nmeans = \"off\"\nwhy = \"b\"\n[[read]]",
+            "reason in [refused] is missing",
+        ),
+        (
+            "[[read]]",
+            "[[refused.known]]\nreasons = [\"a\"]\nmeans = \"gone\"\nwhy = \"b\"\n[[read]]",
+            "means in [[refused.known]] is \"off\"",
+        ),
         ("what = \"Trips\"", "what = \"Trips\"\nnext = \"n\"", "next in [[read]] and page belong"),
     ] {
         let e = with(from, to);

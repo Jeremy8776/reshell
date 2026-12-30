@@ -118,7 +118,9 @@ fn a_public_name_that_leads_home_is_not_asked() {
     // A name can lead somewhere else a moment later. Then somebody may hear a knock, and nothing is said.
     let u = url(&format!("https://example.org:{}/secret", s.port));
     let until = Instant::now() + Duration::from_secs(5);
-    let e = wire::go(&u, &key(), None, MOST, until, Some("127.0.0.1")).map(|r| r.status).unwrap_err();
+    let e = wire::go(&u, &key(), None, Most { good: MOST, no: 0 }, until, Some("127.0.0.1"))
+        .map(|r| r.status)
+        .unwrap_err();
     assert!(e.contains("leads to a device at home"), "{e}");
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(s.asked().len(), 0);
