@@ -16,14 +16,18 @@ A file `pack.toml` in the folder of the pack may say more, and nothing else can 
 ```toml
 name = "Neon"
 author = "Ann"
+version = "1.0"
+licence = "MIT"
 ```
+
+A skin that is alone in its folder can have one too. To pass a skin or a pack on as one file, see [packages](SHARING.md).
 
 The skins that come with Reshell are a pack too. The control panel calls it "Default". They lie in `skins` itself, such as `skins/dock`, and have no `pack.toml`.
 
 **A picture for the control panel:** put `preview.png` beside `skin.toml`, 640 by 400 for the best fit. The card and the page of the skin show it whole, and a skin without one shows its colours.
 A copy of a skin takes the picture along, so take a new one when it looks different. `python tools/make-previews.py starter` paints one of a skin in `skins`, with made-up windows and files and nothing of yours.
 
-"Add skins" in the control panel opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
+"Add skins" in the control panel installs a [package](SHARING.md#install-a-package), and opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
 
 To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
 What each one shows:

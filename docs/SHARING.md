@@ -1,0 +1,153 @@
+# Pass on a skin, and install one
+
+A skin travels as a **package**: one file whose name ends in `.reskin`. You make it in the control panel, send it to anybody or put it on
+any website, and they open it in theirs. There is no shop, no account and nobody in between.
+
+- [Install a package](#install-a-package)
+- [Make a package](#make-a-package)
+- [Submit it](#submit-it)
+- [Check a package](#check-a-package)
+- [What may be in it](#what-may-be-in-it)
+- [What is not there yet](#what-is-not-there-yet)
+
+## Install a package
+
+1. Download the `.reskin` file.
+2. Open the control panel, click "Add skins" at the bottom left, then "Choose a package...".
+3. Look at what it is. You see its name, author, version and licence, a picture of each skin, and what each one will ask for. Nothing is installed yet.
+4. Click "Install", or "Not now".
+
+The new skins are in the list on the left, **switched off**. Switch one on to use it. If it wants to start a program, see your files or go online,
+Reshell asks you then, as it does for every skin.
+
+To be rid of it: switch its skins off, then delete its folder. "Open the skins folder" on the same page shows where it is.
+
+**What keeps you safe**
+
+- The whole package is looked at before anything is written. If one thing in it is wrong, nothing is installed, and you are told what it was.
+- It gets a new folder each time. A skin that you have, or have changed, is never written over. The second `neon` is called `neon-2`.
+- An answer that you gave to another skin does not count for it, even if that one had the same name and you deleted it.
+- There can be no programs in it, only what [a skin is made of](#what-may-be-in-it).
+
+The name, the pictures and the words about a skin are from whoever made it, and nobody has checked them. What it will ask for is different: Reshell
+works that out from the skin itself. When in doubt, answer "Do not allow". The skin then runs without it.
+
+## Make a package
+
+1. Open the page of your skin in the control panel. At the bottom, open "For makers of skins" and click "Make a package...".
+2. If the skin is in a pack, choose "Only this skin" or "The whole pack".
+3. Fill in the four fields:
+
+| Field | What to write |
+|---|---|
+| Name | What people will call it |
+| Made by | Your name, or the one you go by |
+| Version | `1.0` for the first. Give each new one a higher number |
+| Licence | What others may do with it. `MIT`: use it and change it, as long as they name you. `CC BY 4.0`: much the same, made for art |
+
+4. Click "Save the package..." and choose where. The file is called something like `Neon_1.0.reskin`.
+
+What you typed is kept in the `pack.toml` of the folder, so next time you only change the version. A skin without a `preview.png` gets a picture painted, with made-up
+windows and nothing of yours. Files that no skin needs, such as a drawing in `.psd`, stay out, and you are told which.
+
+**Before you pass it on**
+
+- What you filled in on the page of the skin, such as your town or a key, is not in the package. What you wrote into the skin file itself is. Look for names, addresses and
+  the paths of your own folders.
+- Use only pictures and code that you may pass on. Name their makers in a `credits.txt` beside the skin.
+- If you changed a skin that somebody else made, keep their name and follow their licence.
+
+**In a terminal** it is one line. The folder needs a `pack.toml` first:
+
+```toml
+name = "Neon"
+author = "Ann"
+version = "1.0"
+licence = "MIT"
+```
+
+```powershell
+.\reshell.exe --pack neon
+```
+
+`neon` is a folder in `skins`: one skin, or a pack with several. A second name says where the file goes: `--pack neon D:\out\Neon.reskin`.
+
+## Submit it
+
+There is no gallery of our own. Rainmeter works the same way: its makers pass on one file, and people find it in forums and on art sites. So put yours where people are:
+a forum about desktops, Reddit, Discord, DeviantArt, or a release in a repository of your own on GitHub.
+
+1. Make the package, as above.
+2. Check it: `.\reshell.exe --check Neon_1.0.reskin`. It has to end without a mistake. The list that it prints is what people will be asked.
+3. Install it yourself with "Add skins". That is what everybody else will see.
+4. Post the `.reskin` file with a picture and these lines:
+
+```text
+Neon 1.0, a skin for Reshell
+What it does: a clock and a dock in neon colours.
+It will ask to: start the programs that you click.
+Licence: MIT
+Install: control panel, "Add skins", "Choose a package...".
+```
+
+For a new version, raise the number, make the package again and post it in the same place.
+
+## Check a package
+
+```powershell
+.\reshell.exe --check Neon_1.0.reskin
+```
+
+It does the same checks as "Add skins" and installs nothing. In a terminal you see who made it, each skin, and what each will ask for. If something is wrong, it says
+what, and the exit code is 1. So somebody who collects skins on a website or in a repository can check each one that comes in by itself, with this one line.
+
+This finds packages that are broken or that try to get out of their folder. It cannot say whether a skin is good, or whether its author may pass it on. That still needs a person.
+
+## What may be in it
+
+A package is a ZIP file. It has one skin:
+
+```text
+Neon_1.0.reskin
+  pack.toml            name, author, version, licence
+  skin.toml            the skin
+  preview.png          its picture, 640 by 400 for the best fit
+  sample.json          made-up answers of the web, for that picture
+  dock.luau            scripts
+  glow.png             pictures: .png, .jpg, .jpeg
+  readme.txt           also licence, license and credits, as .txt, .md or without an ending
+  themes/ice/theme.toml, and pictures beside it
+```
+
+Or a pack, with a folder for each skin and themes for all of them:
+
+```text
+Neon_1.0.reskin
+  pack.toml
+  readme.txt
+  clock/skin.toml ...
+  dock/skin.toml ...
+  themes/ice/theme.toml ...
+```
+
+Anything else makes Reshell refuse the package. There are limits too:
+
+| | At most |
+|---|---|
+| Files, with folders | 600 |
+| All of it, unpacked | 64 MB |
+| One picture | 16 MB |
+| One other file | 256 KB |
+| Skins | 50 |
+| One name | 80 letters |
+
+`pack.toml` has the four lines from above. Reshell adds two when it makes the package: `format`, the number of this format, and `reshell`, the version it was made with. An older Reshell
+says that it is too old, and does not guess.
+
+A package made with another ZIP program works as well, if it keeps to all of this and is neither encrypted nor split.
+
+## What is not there yet
+
+- **A new version is installed beside the old one**, not over it, because you may have changed the old one. Switch the old one off and delete it. What you allowed and filled in has to be given again.
+- **A double-click on a `.reskin` file does nothing yet.** Open it from "Add skins".
+- **Nobody signs a package.** The name of its author is what they typed.

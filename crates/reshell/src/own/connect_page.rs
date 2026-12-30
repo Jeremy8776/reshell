@@ -124,8 +124,7 @@ impl App {
                 None => Err("There is no address to paste. Copy it first.".into()),
             },
             ("connect_file", _) => {
-                let owner = self.panel.as_ref().and_then(|p| p.views.first()).map(|v| v.input().0);
-                match choose_file(owner.unwrap_or(self.control.0), "A file with events, tasks or notes") {
+                match choose_file(self.panel_window(), "A file with events, tasks or notes") {
                     Some(file) => self.connect(|i, name| i.connected.add_file(name, Path::new(&file))),
                     None => Ok(()),
                 }

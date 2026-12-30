@@ -10,6 +10,11 @@ Reshell shows panels on the screen. A skin file decides what they are.
                             without a name, all that were on the last time
   reshell --panel [skins]   the same with the control panel open, also when Reshell is running already
   reshell --check [skin]    look for mistakes in a skin without showing it
+  reshell --check file.reskin
+                            look for mistakes in a package, and say what is in it and what it will ask for
+  reshell --pack skin [file.reskin]
+                            make a package out of a skin, or out of a folder with several, to pass it on. Its pack.toml says
+                            the name, author, version and licence. See docs/SHARING.md
   reshell --render skin [file.png] [--open] [--theme name]
                             paint a picture of a skin without showing it, with made-up windows and programs.
                             --open: also the panels that a click opens. --theme: in the colours of this theme
@@ -33,6 +38,11 @@ pub enum Todo {
         panel: bool,
     },
     Check(String),
+    Pack {
+        skin: String,
+        /// None: called after what it is, in the current folder.
+        to: Option<PathBuf>,
+    },
     Render {
         skin: String,
         to: PathBuf,
@@ -55,11 +65,13 @@ pub enum Todo {
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
     let mut theme = None;
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
+    let mut pack = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--check" => check = true,
             "--panel" => panel = true,
             "--render" => render = true,
+            "--pack" => pack = true,
             "--open" => open = true,
             "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
@@ -84,6 +96,14 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--theme belongs to --render. The control panel chooses the theme of the skins that are on"
                 .into(),
         );
+    }
+    if pack {
+        return match &skins[..] {
+            [skin, to @ ..] if to.len() < 2 && !(check || panel || render) => {
+                Ok(Todo::Pack { skin: skin.clone(), to: to.first().map(PathBuf::from) })
+            }
+            _ => Err("--pack wants a skin, and the name of a package if you like".into()),
+        };
     }
     if render {
         let to = match &skins[..] {
@@ -124,6 +144,22 @@ pub fn find(skin: &str) -> Result<PathBuf, String> {
         .find(|p| p.is_file())
         .and_then(|p| std::path::absolute(p).ok())
         .ok_or_else(|| format!("There is no skin \"{skin}\": no folder skins/{skin} with a skin.toml"))
+}
+
+/// The folder of a skin or of a pack that is meant by a name or a path, looked for like a skin.
+pub fn find_folder(name: &str) -> Result<PathBuf, String> {
+    if let Ok(skin) = find(name) {
+        return Ok(skin.parent().map(Path::to_path_buf).unwrap_or(skin));
+    }
+    let holds = |p: &PathBuf| {
+        let mut all = std::fs::read_dir(p).into_iter().flatten().flatten();
+        all.any(|e| e.path().join("skin.toml").is_file())
+    };
+    std::iter::once(PathBuf::from(name))
+        .chain(places().into_iter().map(|p| p.join(name)))
+        .find(holds)
+        .and_then(|p| std::path::absolute(p).ok())
+        .ok_or_else(|| format!("There is no skin \"{name}\", and no folder of that name with skins in it"))
 }
 
 /// The theme.toml meant by a name or a path: one that this skin or its pack brings, or else one in the folders called
@@ -170,6 +206,9 @@ mod tests {
         };
         assert_eq!(p("--render dock --theme paper"), Ok(paper));
         assert!(p("--render dock --theme").is_err() && p("dock --theme paper").is_err());
+        let pack = |to: Option<&str>| Ok(Todo::Pack { skin: "neon".into(), to: to.map(PathBuf::from) });
+        assert_eq!((p("--pack neon"), p("neon --pack a.reskin")), (pack(None), pack(Some("a.reskin"))));
+        assert!(p("--pack").is_err() && p("--pack a b c").is_err() && p("--pack a --check").is_err());
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
         assert_eq!(p("--ask"), Ok(Todo::Ask));
@@ -181,6 +220,8 @@ mod tests {
     fn the_starter_skin_is_found() {
         assert!(find("starter").unwrap().ends_with("skins/starter/skin.toml"));
         assert!(find("no such skin").is_err());
+        assert!(find_folder("starter").unwrap().ends_with("skins/starter"));
+        assert!(find_folder("no such skin").is_err());
         let skin = find("calendar").unwrap();
         assert!(find_theme("paper", &skin).unwrap().ends_with("themes/paper/theme.toml"));
         assert!(find_theme("smoked", &skin).unwrap().ends_with("calendar/themes/smoked/theme.toml"));

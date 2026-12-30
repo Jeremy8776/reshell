@@ -105,7 +105,7 @@ pub use legible::{Faint, LEAST_LARGE, LEAST_TEXT, faint};
 pub use live::{Change, Files, LiveSkin, MAX_BYTES, Read};
 pub use long::Rows;
 pub use order::{InHand, can_move, number_of};
-pub use pack::Pack;
+pub use pack::{PACK_FORMAT, Pack};
 pub use photos::{Photo, Photos};
 pub use pins::{NO_NOTICES, Pin};
 pub use place::{Aside, Moved, Stand};

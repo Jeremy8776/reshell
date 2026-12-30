@@ -34,6 +34,8 @@ impl Page {
         session.my.extend(layouts());
         session.my.extend(super::theme_page::values(&Default::default()));
         session.my.extend(super::connect_page::made());
+        session.my.extend(super::add_page::made());
+        session.my.extend(super::share_page::made());
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -73,7 +75,9 @@ impl Page {
             // These orders of the program do nothing but show another page.
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
-                    "home" | "settings" | "themes" | "layouts" | "connections" => self.go(order),
+                    "home" | "settings" | "themes" | "layouts" | "connections" | "add" | "share" => {
+                        self.go(order)
+                    }
                     "crumb" => self.go("home"),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
@@ -256,7 +260,7 @@ fn each_page_has_what_belongs_to_it() {
     assert_eq!(p.stops(), skin);
     // What only a maker of skins needs is folded away.
     p.click("more_head");
-    assert_eq!(p.stops()[skin.len()..], ["edit", "folder"]);
+    assert_eq!(p.stops()[skin.len()..], ["edit", "folder", "share"]);
     // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 4]).chain(["setting_button"]);
@@ -413,6 +417,46 @@ fn connections_have_their_buttons() {
     let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
     rows.iter_mut().for_each(|r| _ = r.insert("mend".into(), Val::Text("help.example.org".into())));
     assert_eq!(p.stops().iter().filter(|s| *s == "connect_mend").count(), 2);
+}
+
+#[test]
+fn a_package_is_looked_at_before_its_button() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("add_skins");
+    let all = |more: &[&'static str]| {
+        SIDE.into_iter()
+            .chain(FRAME)
+            .chain(["package_open", "skins_folder"])
+            .chain(more.iter().copied())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(p.stops(), all(&["package_install", "package_drop"]));
+    for area in [LARGE, SMALL, LEAST] {
+        p.area = area;
+        p.all_in_reach();
+    }
+    p.session.my.insert("package".into(), Val::Flag(false));
+    assert_eq!(p.stops(), all(&[]));
+}
+
+#[test]
+fn a_skin_is_passed_on_from_its_page() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("more_head");
+    p.click("share");
+    let fields = ["share_field_name", "share_field_author", "share_field_version", "share_field_licence"];
+    let all = |first: &[&'static str], last: &[&'static str]| {
+        let all = SIDE.into_iter().chain(FRAME).chain(first.iter().copied()).chain(fields);
+        all.chain(["share_save"]).chain(last.iter().copied()).collect::<Vec<_>>()
+    };
+    assert_eq!(p.stops(), all(&["share_one", "share_all"], &["share_show"]));
+    for area in [LARGE, SMALL, LEAST] {
+        p.area = area;
+        p.all_in_reach();
+    }
+    p.session.my.insert("share_in_pack".into(), Val::Flag(false));
+    p.session.my.insert("share_made".into(), Val::Text(String::new()));
+    assert_eq!(p.stops(), all(&[], &[]));
 }
 
 #[test]

@@ -75,6 +75,20 @@ pub fn paint(
     }
 }
 
+/// This part of it, and so many pixels wide.
+pub fn cut(picture: &IWICBitmap, part: Rect, wide: f32) -> Result<IWICBitmap> {
+    unsafe {
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let clip = wic.CreateBitmapClipper()?;
+        let [x, y, w, h] = [part.x, part.y, part.w, part.h].map(|n| n as i32);
+        clip.Initialize(picture, &WICRect { X: x, Y: y, Width: w, Height: h })?;
+        let small = wic.CreateBitmapScaler()?;
+        let high = (part.h * wide / part.w).round().max(1.0);
+        small.Initialize(&clip, wide as u32, high as u32, WICBitmapInterpolationModeFant)?;
+        wic.CreateBitmapFromSource(&small, WICBitmapCacheOnLoad)
+    }
+}
+
 /// Write it as a .png file.
 pub fn save(picture: &IWICBitmap, file: &std::path::Path) -> Result<()> {
     unsafe {

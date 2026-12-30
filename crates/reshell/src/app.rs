@@ -118,6 +118,8 @@ pub struct App {
     pub layout_page: crate::own::LayoutPage,
     pub theme_page: crate::own::ThemePage,
     pub connect_page: crate::own::ConnectPage,
+    pub add_page: crate::own::AddPage,
+    pub share_page: crate::own::SharePage,
     pub sign: crate::own::Sign,
     pub grid: Grid,
     /// The first page of the control panel is not to say what to do next.
@@ -232,6 +234,8 @@ impl App {
             layout_page: Default::default(),
             theme_page: Default::default(),
             connect_page: Default::default(),
+            add_page: Default::default(),
+            share_page: Default::default(),
             sign: Default::default(),
             grid: Grid::new(true, false),
             no_steps: false,

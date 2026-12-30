@@ -59,6 +59,7 @@ mod open_windows;
 mod order;
 mod own;
 mod owners;
+mod package;
 mod paint;
 mod permit;
 mod preview;
@@ -108,7 +109,7 @@ mod window;
 mod winkey;
 
 use args::Todo;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
@@ -146,6 +147,8 @@ fn main() -> ExitCode {
         Ok(Todo::Ask) => asking::ask(),
         Ok(Todo::Restore) => takeover::restore()
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
+        Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
+        Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
         Ok(Todo::Render { skin, to, open, theme }) => args::find(&skin).and_then(|file| {
             let theme =
@@ -205,6 +208,37 @@ fn check(file: PathBuf) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+fn check_package(file: &Path) -> Result<(), String> {
+    let p = package::open(file)?;
+    p.try_out()?;
+    println!("{}\nNo mistakes. {}", file.display(), p.told());
+    Ok(())
+}
+
+fn pack(from: &Path, to: Option<PathBuf>) -> Result<(), String> {
+    let about = package::said_by(from)?;
+    if let Some(lack) = about.lacks() {
+        let file = from.join(package::PACK);
+        return Err(format!(
+            "{lack} Say it in {}, such as:\n\nname = \"My skin\"\nauthor = \"Your name\"\nversion = \"1.0\"\nlicence = \"MIT\"",
+            file.display()
+        ));
+    }
+    let to = to.unwrap_or_else(|| package::file_name(&about).into());
+    if !package::is_package(&to) {
+        return Err(format!(
+            "A package is called something.{}, and {} is not",
+            package::ENDING,
+            to.display()
+        ));
+    }
+    let _queue = ready().map_err(|e| e.to_string())?;
+    let made = package::make(from, &about, &to)?;
+    made.left_out.iter().for_each(|f| println!("Left out, because no skin needs it: {f}"));
+    println!("{}\n{}", made.package.told(), std::path::absolute(&to).unwrap_or(to).display());
+    Ok(())
 }
 
 /// The skins that were named, or those that were on the last time, or the starter. None of them when all were

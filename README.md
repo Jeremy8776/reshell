@@ -156,6 +156,9 @@ color = "#17181d"
 
 Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
 
+**Pass it on.** "Make a package..." turns a skin into one file. Whoever gets it opens "Add skins", sees its picture and what it will ask for, and installs it with a click.
+[How to make, submit and install one](docs/SHARING.md).
+
 ## Safety
 
 > [!TIP]
@@ -167,6 +170,7 @@ Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script ca
 | **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
 | **The icons on the desktop** | Reshell can hide them, which is off until you switch it on. It is the same as "Show desktop icons" in Windows' own menu of the desktop, so that always brings them back. Reshell does it by itself when it quits, crashes or is ended |
 | **Skins** | A skin cannot hide the taskbar or the icons on the desktop, or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
+| **Skins of other people** | A package is looked at as a whole before anything is installed, and can hold no programs. It is installed switched off, with nothing allowed, and never over a skin that you have. [More](docs/SHARING.md#install-a-package) |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one. It goes to another computer only after a yes for just that one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
 | **What you have copied** | A skin sees it only after a yes to a question of its own. It is the history of Windows itself: Reshell saves nothing of it, and never switches it on. What a password manager keeps out of that history is never shown |
@@ -186,6 +190,7 @@ Reshell is not signed yet, so Windows or a virus scanner may warn about it.
 | [Everyday use](START%20HERE.md) | All that the control panel, the skins and the command line can do, and what has been tested |
 | [Words](docs/TERMS.md) | What we call a widget, a shell, a skin and a theme |
 | [Skin settings](docs/SKIN-SETTINGS.md) | Every setting, with defaults and limits |
+| [Pass on a skin](docs/SHARING.md) | Making, submitting and installing a package |
 | [Scripts](docs/SCRIPTS.md) | What a script can do and what it cannot |
 | [Hiding the taskbar](docs/TASKBAR-RECOVERY.md) | The design, every way to get it back, and the tests |
 | [Decisions](docs/DECISIONS.md) | Technical choices, measurements and limits |

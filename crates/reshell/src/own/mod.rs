@@ -6,6 +6,7 @@
 //! It has a desk of its own, which knows nothing of the skins and works when all of them are broken. Its
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
+mod add_page;
 mod ask_facts;
 mod connect_page;
 mod contrast;
@@ -27,6 +28,7 @@ mod pointing;
 pub mod room;
 mod save;
 mod setting_facts;
+mod share_page;
 mod shelf;
 mod shelves;
 mod sign_page;
@@ -48,16 +50,19 @@ use crate::shortcut;
 use crate::startup;
 use crate::theme::{self, Pick};
 use crate::winkey;
+pub use add_page::Shown as AddPage;
 pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
 use key_facts::OWN;
 pub use layout_page::Shown as LayoutPage;
 use reshell_skin::{Action, Num, Panel, Record, Role, Size, Switch, Val, Who};
+pub use share_page::Shown as SharePage;
 pub use shelves::Browse;
 use shelves::Page;
 pub use sign_page::Sign;
 use std::path::{Path, PathBuf};
 pub use theme_page::Shown as ThemePage;
+use windows::Win32::Foundation::HWND;
 use windows::core::Result;
 
 const SKIN: &str = concat!(
@@ -74,6 +79,8 @@ const SKIN: &str = concat!(
     include_str!("skin_themes.toml"),
     include_str!("layouts.toml"),
     include_str!("connections.toml"),
+    include_str!("add_page.toml"),
+    include_str!("share_page.toml"),
     include_str!("sign_in.toml"),
     include_str!("editor.toml"),
     include_str!("picker.toml"),
@@ -270,6 +277,8 @@ impl App {
         values.extend(self.layout_values());
         values.extend(theme_page::values(&self.theme_page));
         values.extend(self.connect_values());
+        values.extend(self.add_values());
+        values.extend(self.share_values());
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
         // See `room.rs`.
@@ -315,6 +324,7 @@ impl App {
             self.end_editor();
             self.listen(false);
             (self.panel, self.listed, self.browse) = (None, None, Browse::default());
+            (self.add_page, self.share_page) = Default::default();
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
         }
@@ -373,6 +383,8 @@ impl App {
             if self.obey_layout(&order, &who)
                 || self.obey_theme(&order, &who)
                 || self.obey_connect(&order, &who)
+                || self.obey_add(&order, &who)
+                || self.obey_share(&order, &who)
             {
                 continue;
             }
@@ -413,11 +425,20 @@ impl App {
         self.page_is_new();
     }
 
-    fn page_is_new(&mut self) {
-        // It begins at its top.
+    /// The list on the left stays where it is.
+    fn page_begins_at_its_top(&mut self) {
         if let Some(p) = &mut self.panel {
             p.session.scrolls.retain(|k, _| k.ends_with("/skins"));
         }
+    }
+
+    /// The window that a question of Windows belongs to.
+    fn panel_window(&self) -> HWND {
+        self.panel.as_ref().and_then(|p| p.views.first()).map_or(self.control.0, |v| v.input().0)
+    }
+
+    fn page_is_new(&mut self) {
+        self.page_begins_at_its_top();
         if self.browse.page == Page::Skin {
             // Its folder is open on the left, so that one sees where it is.
             if let Some(holder) = self.holder() {
@@ -605,6 +626,8 @@ mod tests {
             &theme_page::ORDERS,
             &connect_page::ORDERS,
             &sign_page::ORDERS,
+            &add_page::ORDERS,
+            &share_page::ORDERS,
         ]
         .concat();
         // These are only on rows of the settings, which `setting_facts` looks after.
@@ -618,6 +641,9 @@ mod tests {
         given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
         given.extend(theme_page::values(&Default::default()));
         given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
+        given.extend(add_page::values(&Default::default()));
+        given.extend(share_page::values(&Default::default()));
+        given.extend(share_page::FIELDS.map(|n| (n.into(), Val::Text(String::new()))));
         given.extend(
             ["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))),
         );

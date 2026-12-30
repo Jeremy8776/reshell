@@ -1,0 +1,252 @@
+# ---- Adding skins: a package is looked at first, and installed only then. See own/add_page.rs. ----
+
+[part.add_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["add_head", "add_body"]
+
+[part.add_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["add_title", "flex", "frame"]
+
+[part.add_title]
+type = "column"
+gap = 2
+content = ["add_heading", "add_about"]
+
+[part.add_heading]
+text = "Add skins"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.add_about]
+text = "Skins that other people have made."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.add_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 10
+align = "top"
+scroll = true
+content = ["add_new", "add_said"]
+when."my.package" = { content = ["add_new", "add_said", "package_card"] }
+
+[part.add_new]
+type = "column"
+width = "fill"
+gap = 8
+padding = [12, 12]
+radius = 12
+background = "side"
+content = ["add_ways", "add_how"]
+
+[part.add_ways]
+type = "row"
+width = "fill"
+gap = 8
+content = ["package_open", "skins_folder", "flex"]
+
+[part.package_open]
+text = "Choose a package..."
+label = "Choose a package with skins, to look at it first"
+padding = [8, 14]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run package_open"
+when."my.package" = { background = "raised", color = "ink" }
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.skins_folder]
+text = "Open the skins folder"
+label = "Open the folder that the skins are in"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run skins_folder"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.add_how]
+text = "A package is one file whose name ends in .reskin. You see what is in it before anything is installed. The folder of a skin that is not packed can go straight into the skins folder."
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "quiet"
+
+[part.add_said]
+type = "column"
+width = "fill"
+content = []
+when."my.add_note" = { content = ["add_note"] }
+
+[part.add_note]
+text = "{my.add_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"
+
+# What is in it, and only below all of that the button.
+
+[part.package_card]
+type = "column"
+width = "fill"
+gap = 12
+padding = [14, 14]
+radius = 12
+background = "side"
+border = "line"
+content = ["package_words", "package_skins", "package_care", "package_buttons"]
+
+[part.package_words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["package_name", "package_by", "package_says"]
+
+[part.package_name]
+text = "{my.package_name}"
+width = "fill"
+text_align = "left"
+text_size = 17
+text_weight = 600
+wrap = true
+
+[part.package_by]
+text = "{my.package_by}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.package_says]
+text = "{my.package_says}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.package_skins]
+type = "list"
+of = "my.package_skins"
+each = "package_skin"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.package_skin]
+type = "row"
+width = "fill"
+gap = 14
+padding = [10, 12, 10, 10]
+radius = 10
+background = "raised"
+content = ["package_skin_words"]
+when."item.picture" = { content = ["package_picture", "package_skin_words"] }
+
+[part.package_picture]
+type = "image"
+of = "item.picture"
+width = 200
+height = 125
+radius = 8
+align = "top"
+
+[part.package_skin_words]
+type = "column"
+width = "fill"
+gap = 4
+align = "top"
+content = ["package_skin_name", "package_skin_about", "package_wants"]
+when."item.online" = { content = ["package_skin_name", "package_skin_about", "package_wants", "package_online"] }
+
+[part.package_skin_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+wrap = true
+
+[part.package_skin_about]
+text = "{item.about}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.package_wants]
+text = "{item.wants}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = true
+
+[part.package_online]
+text = "{item.online}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = true
+color = "bad"
+
+[part.package_care]
+text = "The name, the pictures and the words about it are from whoever made it, and nobody has checked them. What it will ask for is worked out by Reshell. After installing, it is switched off and may do nothing yet."
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "quiet"
+
+[part.package_buttons]
+type = "row"
+width = "fill"
+gap = 8
+content = ["package_install", "package_drop", "flex"]
+
+[part.package_install]
+text = "Install"
+label = "Install {my.package_name}"
+padding = [8, 18]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run package_install"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.package_drop]
+text = "Not now"
+label = "Do not install {my.package_name}"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run package_drop"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

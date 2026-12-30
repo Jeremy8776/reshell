@@ -401,7 +401,7 @@ type = "column"
 width = "fill"
 gap = 0
 content = ["rule", "more_head"]
-when."more_part.unfolded" = { content = ["rule", "more_head", "file_row"] }
+when."more_part.unfolded" = { content = ["rule", "more_head", "file_row", "share_row"] }
 
 [part.more_head]
 type = "row"
@@ -412,7 +412,7 @@ border = "none"
 radius = 8
 move = "calm"
 color = "quiet"
-label = "Open For makers of skins: the file"
+label = "Open For makers of skins: the file, and passing it on"
 content = ["more_name", "more_arrow", "flex"]
 on.click = "flip more_part.unfolded"
 when."more_part.unfolded" = { label = "Close For makers of skins" }
@@ -507,3 +507,43 @@ when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
 
+[part.share_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["share_label", "share_side"]
+
+[part.share_label]
+text = "Share"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.share_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["share_text", "share"]
+
+[part.share_text]
+text = "Make one file of it that other people can install."
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.share]
+text = "Make a package..."
+label = "Make a package of it, to pass it on"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run share"
+align = "left"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

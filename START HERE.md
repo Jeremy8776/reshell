@@ -100,6 +100,9 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. The Windows key can open it, see below |
 
+- A skin from somebody else: "Add skins" in the control panel, then "Choose a package...". You see what is in it before anything is installed
+- Pass on your own as one file: "Make a package..." on its page, under "For makers of skins", or `cargo run -p reshell -- --pack mine`.
+  Both are in [pass on a skin](docs/SHARING.md)
 - Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
 - Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:
   `cargo run -p reshell -- dock notes`
@@ -152,6 +155,7 @@ or names of yours, so you can hand it on.
 ## Read
 
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
+- [Pass on a skin](docs/SHARING.md): making, submitting and installing a package, and what may be in one.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history, questions and the web are built. Your own programs are a design so far.
