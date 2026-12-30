@@ -125,20 +125,23 @@ impl Sheet {
         let way = if c.first { Way::jump(c.now) } else { c.way(&b.motion, 0.0) };
         // The compositor cuts off what is outside, so this has to hold all of the panel's window.
         self.inside.SetSize(Vector2 { X: size.0, Y: size.1 })?;
-        let r = b.rect;
+        // Joined bars have one sheet of glass. When another one of them begins to paint it, it is there at once.
+        let glass = if old.is_some_and(|o| o.glass.passes(&s.glass)) { Way::jump(c.now) } else { way };
+        let r = s.sheet();
         let px = |v: f32| (v * k).round();
         for (n, v) in [(N::X, px(r.x)), (N::Y, px(r.y)), (N::W, px(r.w)), (N::H, px(r.h))] {
-            self.nums.set(n, v, way)?;
+            self.nums.set(n, v, glass)?;
         }
-        self.look(&b.look, k, way, c)?;
+        self.look(&b.look, k, (way, glass), c)?;
         self.dress(s, c)?;
-        if self.neck.follow(s, &mut self.nums, way, c)? {
+        if self.neck.follow(s, &mut self.nums, (way, glass), c)? {
             self.show_neck()?;
         }
         self.kids.update(old.map_or(&[], |o| &o.body.kids), &b.kids, (0.0, 0.0), 0.0, b.motion.stagger, c)
     }
 
-    fn look(&mut self, l: &Look, k: f32, way: Way, c: &Ctx) -> Result<()> {
+    /// `glass`: how the glass gets there.
+    fn look(&mut self, l: &Look, k: f32, (way, glass): (Way, Way), c: &Ctx) -> Result<()> {
         let calm = way.calm();
         let place = if c.held { Way::jump(c.now) } else { way };
         if c.held {
@@ -150,9 +153,9 @@ impl Sheet {
         self.nums.set(N::Turn, l.rotate, way)?;
         self.nums.set(N::Opacity, l.opacity, calm)?;
         // A panel that swings in size has corners that swing along.
-        self.nums.set(N::Radius, l.radius * k, way)?;
+        self.nums.set(N::Radius, l.radius * k, glass)?;
         let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Border, l.border), (C::Under, l.under)];
-        colours.into_iter().try_for_each(|(n, to)| self.nums.color(n, to, calm))
+        colours.into_iter().try_for_each(|(n, to)| self.nums.color(n, to, glass.calm()))
     }
 
     fn dress(&mut self, s: &Scene, c: &Ctx) -> Result<()> {
@@ -163,7 +166,8 @@ impl Sheet {
         let frosted = backdrop == Backdrop::Frost;
         let blurs = (backdrop == Backdrop::Blur || frosted) && c.effects.transparency;
         // As `CORNER` has it once the panel is at rest.
-        let round = s.body.look.radius.min(s.body.rect.w.min(s.body.rect.h) / 2.0) * c.scale;
+        let sheet = s.sheet();
+        let round = s.body.look.radius.min(sheet.w.min(sheet.h) / 2.0) * c.scale;
         let d = Dress {
             shadow: s.shadow,
             hole: (blurs && s.shadow > 0.0).then_some(round),
@@ -262,6 +266,11 @@ impl Sheet {
             self.show_neck()?;
         }
         Ok(self.neck.moving(now))
+    }
+
+    /// The ends at which it still grows together with the next one.
+    pub fn closing(&self, now: Instant) -> [bool; 2] {
+        self.neck.closing(now)
     }
 
     /// Whether its parts are cut off at its edge.

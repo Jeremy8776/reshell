@@ -54,6 +54,7 @@ mod leave;
 mod line;
 mod load;
 mod menu;
+mod merged;
 mod mirror;
 mod notice;
 mod notifications;

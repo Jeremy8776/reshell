@@ -70,6 +70,10 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     joined when the hand lets go. They are dragged as one. Shift keeps a bar apart or pulls it out. Only bars at an edge
     join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
     script and permissions are its own.
+  - **Joined bars lie on one sheet of glass** (`merged.rs`), since 30/12/2026. The longest paints it, below the windows of the others,
+    which show only their parts. Before, Windows blurred what is behind each bar alone and the light in the edge began anew with each,
+    so a joined bar of Frosted Glass looked like pieces beside each other. While two still grow together each has its own sheet, and so
+    has a bar whose text could not be read on that of the others.
   - **Blurred glass has no shadow below it**, only around it (`draw/hollow.rs`). Windows now and then took the shadow into the blur
     when a neighbour was painted anew, so whole bars of a joined one changed their shade under the mouse. Measured over a plain
     window on 29/12/2026: up to 12 of 255 before, up to 4 after.

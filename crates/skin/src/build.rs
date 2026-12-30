@@ -1,5 +1,6 @@
 //! Builds the [`Scene`] of one panel on one screen: tree, sizes, place, and the look of every node.
 use crate::grid;
+use crate::join::Glass;
 use crate::layout::{Layout, inner, turn};
 use crate::nodes::Nodes;
 use crate::place::{self, Anchor};
@@ -171,7 +172,7 @@ impl Stage<'_> {
         };
         let nodes = Nodes(self);
         let mut look = nodes.panel_look(&root, body_size);
-        join.face.iter().for_each(|f| f.onto(&mut look));
+        join.onto(&mut look);
         if !free || middle {
             (look.x, look.y) = (look.x + by.0, look.y + by.1);
         } else if full || aside.is_some() || self.session.spots.contains_key(&def.name) {
@@ -219,6 +220,8 @@ impl Stage<'_> {
             kids: out,
             look,
         };
+        // It lies on the glass of a neighbour.
+        let bare = join.glass == Glass::Elsewhere;
         self.session.hold_up(&mut body);
         body.kids.extend(self.session.band_in(self.skin, &body));
         Scene {
@@ -230,12 +233,19 @@ impl Stage<'_> {
                 .face
                 .map(|f| f.shadow)
                 .or(root.now.shadow.as_ref().and_then(|s| s.get(&root.scope)))
-                .unwrap_or(0.5),
-            backdrop: join.face.map(|f| f.backdrop).or(root.now.backdrop).unwrap_or(Backdrop::Blur),
+                .unwrap_or(0.5)
+                * if bare { 0.0 } else { 1.0 },
+            backdrop: join
+                .face
+                .map(|f| f.backdrop)
+                .or(root.now.backdrop)
+                .filter(|_| !bare)
+                .unwrap_or(if bare { Backdrop::None } else { Backdrop::Blur }),
             clip: root.now.clip.unwrap_or(true),
             rest: if free { (look.x, look.y) } else { (rx + by.0, ry + by.1) },
             by,
-            ends: join.ends,
+            ends: join.outline(),
+            glass: join.glass,
             upright,
             strip,
             body,

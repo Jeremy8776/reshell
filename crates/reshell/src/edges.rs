@@ -39,10 +39,10 @@ impl App {
                 let its: Vec<_> = a.desk.rows.iter().zip(its).collect();
                 let key = |r: &Row| (r.panel.clone(), r.screen);
                 let old = &a.desk.session;
-                // `follow_swell` gives them a push of their own.
+                // `follow_merged` gives them a push of their own, and one sheet of glass.
                 let joined = |(r, s): &(&Row, crate::blocks::Spot)| {
-                    let push = old.join(&r.panel, r.screen).push;
-                    (key(r), Fused { push: if s.join.thick.is_some() { push } else { 0.0 }, ..s.join })
+                    let Fused { push, glass, .. } = old.join(&r.panel, r.screen);
+                    (key(r), if s.join.thick.is_some() { Fused { push, glass, ..s.join } } else { s.join })
                 };
                 let joins = its.iter().map(joined).filter(|j| j.1 != Fused::default()).collect();
                 let stands = its.iter().filter(|(_, s)| s.stand != Stand::default());

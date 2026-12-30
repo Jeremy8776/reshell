@@ -64,3 +64,34 @@ fn bars_can_be_dragged_unless_the_skin_says_no() {
     assert!(drags("place='center'\ndrag=true").unwrap_err().to_string().contains("an edge"));
     assert!(drags("place='top'\nthrow=true").unwrap_err().to_string().contains("free"));
 }
+
+#[test]
+fn joined_bars_lie_on_the_glass_of_one() {
+    let mut d = Desk::new(SKIN);
+    let own = d.scene("bar");
+    assert_eq!((own.sheet(), own.glass), (own.body.rect, Glass::Own));
+    let face = Some(Face::of(&own));
+    let ends = [Joint::Joined, Joint::Near { gap: 9.0, thick: 40.0 }];
+    let join = |glass| Fused { ends, thick: Some(40.0), face, glass, push: 0.0 };
+    let key = ("bar".to_string(), 7);
+
+    // It paints for the others: its parts stay where they are, and the ends are those of all.
+    let outer = [Joint::Free, Joint::Free];
+    d.session.joins.insert(key.clone(), join(Glass::Whole { over: [60.0, 30.0], with: [1, 1], ends: outer }));
+    let whole = d.scene("bar");
+    assert_eq!((whole.body.rect, &whole.body.kids), (own.body.rect, &own.body.kids));
+    assert_eq!((whole.sheet(), whole.ends), (rect(340.0, 550.0, 290.0, 40.0), outer));
+
+    // Another one paints: nothing is left but its parts, and the mouse still finds them.
+    d.session.joins.insert(key, join(Glass::Elsewhere));
+    let bare = d.scene("bar");
+    let l = bare.body.look;
+    assert_eq!([l.top.a, l.bottom.a, l.border.a, l.under.a, bare.shadow], [0.0; 5]);
+    assert_eq!((bare.backdrop, bare.ends), (Backdrop::None, [Joint::Joined, Joint::Free]));
+    assert_eq!((&bare.body.kids, bare.shape()), (&own.body.kids, own.shape()));
+
+    // Another one begins to paint, or one more lies on it. That it swells is no such thing.
+    let with = |n, by| Glass::Whole { over: [by, 0.0], with: [n, 0], ends };
+    assert!(Glass::Own.passes(&Glass::Elsewhere) && with(1, 5.0).passes(&with(2, 5.0)));
+    assert!(!with(1, 5.0).passes(&with(1, 9.0)) && !Glass::Elsewhere.passes(&Glass::Elsewhere));
+}

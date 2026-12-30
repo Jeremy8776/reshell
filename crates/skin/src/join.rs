@@ -4,6 +4,7 @@
 use crate::props::Backdrop;
 use crate::scene::{Look, Scene};
 use smooth_shapes::color::Color;
+use smooth_shapes::{Rect, rect};
 
 /// From this gap on two bars begin to reach out for each other, in pixels of the skin.
 pub const REACH: f32 = 32.0;
@@ -62,6 +63,65 @@ impl Face {
     }
 }
 
+impl Fused {
+    pub(crate) fn onto(&self, l: &mut Look) {
+        self.face.iter().for_each(|f| f.onto(l));
+        if self.glass == Glass::Elsewhere {
+            [&mut l.top, &mut l.bottom, &mut l.border, &mut l.under].into_iter().for_each(|c| c.a = 0.0);
+        }
+    }
+    /// The ends of what the bar paints. One that lies on the sheet of another reaches out for nobody.
+    pub(crate) fn outline(&self) -> [Joint; 2] {
+        match self.glass {
+            Glass::Own => self.ends,
+            Glass::Whole { ends, .. } => ends,
+            Glass::Elsewhere => self.ends.map(|e| if e == Joint::Joined { e } else { Joint::Free }),
+        }
+    }
+}
+
+/// Who paints the glass below a bar: its ground, its border, its shadow, and what shines through from behind. Joined bars lie on one
+/// sheet, or each would blur its own piece of what is behind, and light would fall on each of them anew.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Glass {
+    /// The bar itself, for nobody else.
+    #[default]
+    Own,
+    /// The bar, for its neighbours as well.
+    Whole {
+        /// How far the sheet goes over the left or upper end of the bar, and over the other one.
+        over: [f32; 2],
+        /// How many bars lie on it before this one and after it.
+        with: [usize; 2],
+        /// The ends of the sheet.
+        ends: [Joint; 2],
+    },
+    /// One of its neighbours. Its own parts are all that it shows.
+    Elsewhere,
+}
+
+impl Glass {
+    /// Whether the sheet passes from one to the other at once. It lies on the same place before and after, so nobody sees that.
+    pub fn passes(&self, to: &Glass) -> bool {
+        match (self, to) {
+            (Glass::Whole { with: a, .. }, Glass::Whole { with: b, .. }) => a != b,
+            _ => self != to,
+        }
+    }
+}
+
+impl Scene {
+    /// The sheet of glass that this panel paints.
+    pub fn sheet(&self) -> Rect {
+        let r = self.body.rect;
+        match self.glass {
+            Glass::Whole { over: [a, b], .. } if self.upright => rect(r.x, r.y - a, r.w, r.h + a + b),
+            Glass::Whole { over: [a, b], .. } => rect(r.x - a, r.y, r.w + a + b, r.h),
+            _ => r,
+        }
+    }
+}
+
 /// What is different about a bar because of its neighbours.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Fused {
@@ -70,6 +130,7 @@ pub struct Fused {
     /// It is as thick as the thickest it is joined to.
     pub thick: Option<f32>,
     pub face: Option<Face>,
+    pub glass: Glass,
     /// It makes way along the edge, because one that it is joined to is larger for a moment.
     pub push: f32,
 }

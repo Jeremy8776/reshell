@@ -79,4 +79,6 @@ by the same shares. A skin that wants a brighter edge gives its panel a brighter
 
 - With "Transparency effects" off in Windows, the panel is solid, as with "blur".
 - While two bars grow together, the light in the edge is away.
+- Joined bars share one sheet, so the blur and the light go over all of them (`merged.rs`). That the blur does was not measured, for the same
+  reason as above: Windows' own blur is in no picture of a hidden desktop. The light was: it no longer jumps where two bars meet.
 - Reshell 0.2.1 and older do not know `"frost"`, and say so.

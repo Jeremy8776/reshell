@@ -207,7 +207,7 @@ impl Flat<'_> {
         if l.opacity <= 0.0 {
             return Ok(());
         }
-        let r = b.rect;
+        let r = s.sheet();
         let at = rect(self.px(r.x), self.px(r.y), self.px(r.w), self.px(r.h));
         let radius = l.radius * self.scale;
         // The parts of a panel have places on the screen, so only its own movement counts here.

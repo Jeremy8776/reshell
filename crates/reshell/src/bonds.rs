@@ -2,12 +2,12 @@
 //!
 //! Joining: carry a bar close to another one, and the two reach out for each other. Let go, and they are one. From
 //! then on they are dragged together. With Shift a bar stays apart, and Shift pulls one out again. Where all of them
-//! stand is worked out in `blocks.rs`, how it looks in `draw/neck.rs`. It is kept with the places, see `kept.rs`.
+//! stand is worked out in `blocks.rs`, how it looks in `draw/neck.rs` and `merged.rs`. It is kept with the places, see `kept.rs`.
 use crate::app::App;
-use crate::blocks::{Meet, Row};
+use crate::blocks::Meet;
 use crate::kept::{At, Kept, Places};
 use crate::watch::plain;
-use reshell_skin::{Edge, Fused};
+use reshell_skin::Edge;
 use std::path::Path;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_SHIFT};
 
@@ -46,7 +46,7 @@ impl Tie {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bar {
     skin: String,
-    panel: String,
+    pub panel: String,
 }
 
 impl Bar {
@@ -57,9 +57,6 @@ impl Bar {
         self.panel == panel && self.skin == plain(skin)
     }
 }
-
-/// Screen and group, place in it, the bar, and how far it goes over its place before and after it.
-type Swollen = ((isize, u32), u32, Bar, [f32; 2]);
 
 /// Two bars that touch, while one of them is in the hand.
 #[derive(Clone, Debug, PartialEq)]
@@ -258,53 +255,6 @@ impl App {
         let Some(at) = v.scene.as_ref().map(|s| s.rest) else { return };
         self.kept.keep(&self.desk.file, panel, v.screen.name, At::Free(at.0, at.1));
     }
-
-    /// One of several joined bars can be larger for a moment, such as while the mouse is on it. The others make way
-    /// for that long. True: some of them have to be drawn again.
-    pub fn follow_swell(&mut self) -> bool {
-        if self.skins().all(|d| d.session.joins.is_empty()) {
-            return false;
-        }
-        let mut all: Vec<Swollen> = vec![];
-        for d in self.skins().filter(|d| d.shown) {
-            for r in &d.rows {
-                let Some((group, order)) = r.bond else { continue };
-                let over = swell(d, r).unwrap_or_default();
-                all.push(((r.screen, group), order, Bar::new(&d.file, &r.panel), over));
-            }
-        }
-        let mut news = false;
-        for (group, order, b, _) in &all {
-            let push = |(g, o, _, over): &Swollen| match o.cmp(order) {
-                _ if g != group => 0.0,
-                std::cmp::Ordering::Less => over[1],
-                std::cmp::Ordering::Equal => 0.0,
-                std::cmp::Ordering::Greater => -over[0],
-            };
-            let push: f32 = all.iter().map(push).sum();
-            for d in self.desks_mut().filter(|d| !d.own && b.is(&d.file, &b.panel)) {
-                let Some(j) = d.session.joins.get_mut(&(b.panel.clone(), group.0)) else { continue };
-                if j.push != push {
-                    *j = Fused { push, ..*j };
-                    (d.changed, news) = (true, true);
-                }
-            }
-        }
-        news
-    }
-}
-
-/// How far a bar goes over its place at rest, before it and after it, on whole pixels of the screen.
-fn swell(d: &crate::desk::Desk, r: &Row) -> Option<[f32; 2]> {
-    let its = |v: &&crate::view::View| {
-        v.screen.id == r.screen && d.live.skin().panels.get(v.panel).is_some_and(|p| p.name == r.panel)
-    };
-    let s = d.views.iter().find(its)?.scene.as_ref().filter(|s| s.open)?;
-    let body = s.body.rect.offset(s.by.0, s.by.1);
-    let (from, to) = if s.upright { (body.y, body.bottom()) } else { (body.x, body.right()) };
-    let by = d.session.stand(&r.panel, r.screen).shift + d.session.join(&r.panel, r.screen).push;
-    let whole = |v: f32| (v * r.scale).round() / r.scale;
-    Some([whole(r.span.0 + by - from), whole(to - r.span.1 - by)])
 }
 
 #[cfg(test)]
