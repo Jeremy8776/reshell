@@ -254,7 +254,7 @@ move = "grow"
 label = "{item.app}: {item.title}"
 content = ["tile", "says"]
 on.hover = "run read"
-on.click = ["open item", "clear island.reading"]   # opens the program that sent it
+on.click = ["open item", "clear island.reading"]   # goes to the program that sent it
 when."island.reading" = { width = 420, gap = 16 }
 when."not item.app" = { label = "{item.title}" }
 when.new = { opacity = 0, y = -14 }

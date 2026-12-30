@@ -735,7 +735,7 @@ An action is one of these. A list of them is done one after the other.
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
 | `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. Only in `on.click` and `on.right_click`. |
-| `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or the program that sent this notification. Only in `on.click`. |
+| `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or goes to the window of the program that sent this [notification](#notifications-from--notifications). Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
 | `"copy_path item"` | Puts the path of the file or folder on the clipboard as text, in quotes, as "Copy as path" in Explorer does. Only in `on.click`, `on.right_click` and `on.key`, as the next four. |
@@ -1732,8 +1732,9 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
 - **Reshell asks you first**, once for the skin, and says that private messages and login codes are among them. Until you have said yes, the
   source stays `waiting`.
 - What they say is never saved, never in a message or `crash.txt`, and never in a picture of a skin. Reshell forgets it when no panel shows it.
-- `"open item"` opens the program and not the message in it, because Windows has no way to do that from outside. The notification stays. For both write
-  `on.click = ["open item", "dismiss item"]`. When Windows does not know the program, nothing opens.
+- `"open item"` brings the window of the program to the front, also when it is minimised, behind others or on another desktop of Windows, and tells the program which
+  notification it was, as a click in Windows does. Many programs then show the very message: a browser goes to the page that sent it. A program without a window is
+  started, without the message. The notification stays. For both write `on.click = ["open item", "dismiss item"]`. When Windows does not know the program, nothing opens.
 - Dismissing takes it out of Windows' own notification centre too, and it cannot be brought back. `"dismiss news"` takes only those that the
   panel has been told of, not one that came a moment later.
 - Windows can switch this off for all programs. Then the source has `failed`. `"settings notification_access"` opens the right page of Windows Settings.
@@ -1796,7 +1797,7 @@ on.click = "answer 2"
 
 - **Show all of the text.** Nobody should allow what they cannot read. A long one can [scroll](#holders-row-column-grid-stack).
 - Show every button that there is, as the [island](../skins/island/skin.toml) does with `item.buttons`.
-- `"open item"` opens the program that asks. `"dismiss item"` puts the question away: a program that asked directly hears that nobody has answered, and a notification is dismissed.
+- `"open item"` goes to the program that asks. `"dismiss item"` puts the question away: a program that asked directly hears that nobody has answered, and a notification is dismissed.
 - A press in the first 0.6 seconds of a question does not count, so that nobody answers what has only just come under the mouse.
 - Reshell asks you once for the skin, as for notifications.
 

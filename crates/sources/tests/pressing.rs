@@ -97,7 +97,7 @@ impl Own {
     fn post(&self, number: u32) {
         let x = XmlDocument::new().unwrap();
         let all = format!(
-            "<toast><visual><binding template='ToastGeneric'><text>{MARK} é {number}</text></binding></visual>\
+            "<toast launch='letter={number}'><visual><binding template='ToastGeneric'><text>{MARK} é {number}</text></binding></visual>\
              <actions><input id='words' type='text' defaultInput='so'/>\
              <action content='Yes {number}' arguments='yes={number}&amp;x=é'/><action content='No' arguments='no'/></actions>\
              <audio silent='true'/></toast>"
@@ -116,6 +116,19 @@ impl Drop for Own {
         }
         let _ = std::fs::remove_file(heard());
     }
+}
+
+/// What the program hears after a press.
+fn told(which: &str) -> String {
+    let begin = Instant::now();
+    while !heard().exists() && begin.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    println!("{which}: pressed in {} ms", begin.elapsed().as_millis());
+    std::thread::sleep(Duration::from_millis(50));
+    let told = std::fs::read_to_string(heard()).expect("the program was told");
+    std::fs::remove_file(heard()).unwrap();
+    told
 }
 
 fn main() {
@@ -150,16 +163,11 @@ fn main() {
         assert_eq!(store.find(o.id, o.came).expect("the same number and the same time").program, NAME);
         assert!(store.find(o.id, o.came + 1).is_none());
         // Nobody runs yet the first time.
-        let begin = Instant::now();
+        press_notice(o.id, o.came);
+        assert_eq!(told(which), format!("{NAME}\nletter={which}\nwords=so"));
+        assert!(store.find(o.id, o.came).is_some(), "a click on the notification itself leaves it there");
         n.press(o.id, o.came, 0);
-        while !heard().exists() && begin.elapsed() < Duration::from_secs(5) {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        println!("{which}: its own buttons, and pressed in {} ms", begin.elapsed().as_millis());
-        std::thread::sleep(Duration::from_millis(50));
-        let told = std::fs::read_to_string(heard()).expect("the program was told");
-        assert_eq!(told, format!("{NAME}\nyes={which}&x=é\nwords=so"));
-        std::fs::remove_file(heard()).unwrap();
+        assert_eq!(told(which), format!("{NAME}\nyes={which}&x=é\nwords=so"));
         // An answered one goes away by itself.
         ours = wait(ours.len() - 1);
         assert!(store.find(o.id, o.came).is_none(), "gone from the store as well");

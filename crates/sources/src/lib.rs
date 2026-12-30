@@ -7,7 +7,7 @@
 //! Invariants:
 //! - Only `web`, `books` and `signing` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
-//!   player in [`Media::press`], from [`Notices::dismiss`], and from what [`Clips`] does when it is told to.
+//!   player in [`Media::press`], from [`Notices::dismiss`] and [`press_notice`], and from what [`Clips`] does when it is told to.
 //! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
@@ -62,6 +62,7 @@ pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hol
 pub use media::{Button, Media, Player, Playing};
 pub use new_files::{NewKind, Start, new_kinds, new_name, start_of};
 pub use notices::{Notice, Noticed, Notices, Program, clock};
+pub use pressing::press_notice;
 pub use search::{Hit, Hits, MOST_BELOW, MOST_HITS, Quest, Rank, Searches};
 pub use signing::{Account, SigningIn, client_in, sign_in, withdraw};
 pub use stamp::Stamp;

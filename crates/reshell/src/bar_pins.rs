@@ -7,6 +7,7 @@
 //! - Only those count that came since the program was last in front (`unread.rs`).
 //! - The numbers go only to a skin that the person allows to see notifications.
 use crate::app::App;
+use crate::apps;
 use crate::desk::Desk;
 use crate::explorer::entry::{FILES, WINDOWS};
 use crate::file_icons::Whose;
@@ -51,6 +52,18 @@ struct Its<'a> {
     id: Option<&'a str>,
 }
 
+impl<'a> Its<'a> {
+    fn new(window: isize, owner: &'a Owner, all: &'a [Installed]) -> Its<'a> {
+        let id = owner.program(all).map(|p| p.id.as_str()).or(owner.file.as_deref());
+        Its { window: window as u64, owner, id }
+    }
+
+    /// Whether it belongs to the program that Windows calls this.
+    fn of(&self, program: &str) -> bool {
+        self.owner.is(program) || self.id.is_some_and(|i| i.eq_ignore_ascii_case(program))
+    }
+}
+
 impl BarPins {
     fn read(place: PathBuf) -> BarPins {
         let ids = lines(&place.join(NAME), MOST);
@@ -93,12 +106,12 @@ impl BarPins {
     }
 
     fn windows<'a>(&'a self, windows: &[isize], all: &'a [Installed]) -> Vec<Its<'a>> {
-        let one = |w: &isize| {
-            let owner = self.owners.get(w)?;
-            let id = owner.program(all).map(|p| p.id.as_str()).or(owner.file.as_deref());
-            Some(Its { window: *w as u64, owner, id })
-        };
-        windows.iter().filter_map(one).collect()
+        windows.iter().filter_map(|w| Some(Its::new(*w, self.owners.get(w)?, all))).collect()
+    }
+
+    /// The first of these windows that belongs to this program.
+    fn first_of(&self, program: &str, windows: &[isize], all: &[Installed]) -> Option<isize> {
+        self.windows(windows, all).iter().find(|w| w.of(program)).map(|w| w.window as isize)
     }
 
     /// The program of this window is in front, or was until now. Windows can have two names for it.
@@ -133,7 +146,7 @@ impl BarPins {
         let mut count = BTreeMap::new();
         for n in notices.iter().filter(|n| !n.is_empty()) {
             // The first in the order of the bar, where the pinned ones come first.
-            let is = |w: &&Its| w.owner.is(n) || w.id.is_some_and(|i| i.eq_ignore_ascii_case(n));
+            let is = |w: &&Its| w.of(n);
             let of_pin = |p: &&Pin| all.iter().any(|a| a.number() == p.id && a.id.eq_ignore_ascii_case(n));
             let pinned = pins.iter().find(of_pin).map(|p| p.windows.first().copied().unwrap_or(p.id));
             if let Some(at) = pinned.or_else(|| its.iter().find(is).map(|w| w.window)) {
@@ -195,6 +208,19 @@ impl App {
             self.bar.owners.insert(window, owner);
             self.look_at_pins();
         }
+    }
+
+    /// The window of this program that was used last, also one that is minimised. When it has none here, one on another desktop
+    /// of Windows.
+    pub fn window_of(&self, program: &str) -> Option<isize> {
+        let mut known: Vec<(u64, isize)> = self.windows.iter().map(|w| (w.used, w.window.id)).collect();
+        known.sort_by_key(|w| std::cmp::Reverse(w.0));
+        let known: Vec<isize> = known.into_iter().map(|w| w.1).collect();
+        let all = &self.programs.all;
+        self.bar.first_of(program, &known, all).or_else(|| {
+            let its = |w: &isize| Its::new(*w, &owners::read(*w), all).of(program);
+            apps::elsewhere().into_iter().filter(|w| !self.folders.holds(*w)).find(its)
+        })
     }
 
     /// An installed program or one that is pinned to the bar, by its number.
@@ -266,6 +292,22 @@ mod tests {
         b.pin("Maps").unwrap();
         assert_eq!(BarPins::read(b.place.clone()).ids, ["Gone", tool, "Post.Mail!App"]);
         std::fs::remove_dir_all(&b.place).unwrap();
+    }
+
+    #[test]
+    fn a_notification_finds_the_window_of_its_program() {
+        let mut b = BarPins::read(place("bar-first"));
+        b.owners = HashMap::from([
+            (1, owner(None, r"C:\other.exe")),
+            (2, owner(None, r"c:\MAPS.exe")),
+            (3, owner(Some("maps"), r"C:\maps.exe")),
+            (4, owner(Some("Post.Mail!App"), r"C:\mail.exe")),
+        ]);
+        // The first in the order that it gets, by its name or by its file.
+        assert_eq!(b.first_of("Maps", &[1, 2, 3, 4], &all()), Some(2));
+        assert_eq!(b.first_of("Maps", &[4, 3, 2], &all()), Some(3));
+        assert_eq!(b.first_of("post.mail!app", &[1, 2, 3, 4], &[]), Some(4), "without the list of programs");
+        assert_eq!(b.first_of("Gone", &[1, 2, 3, 4, 5], &all()), None);
     }
 
     #[test]

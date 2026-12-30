@@ -1,12 +1,13 @@
-//! The notifications that skins show: a number for each, the icon of its program, opening that program, and dismissing them.
+//! The notifications that skins show: a number for each, the icon of its program, going to that program, and dismissing them.
 //!
 //! What they say goes to a skin only with the leave of the person. It is never written to the disk, nor into a message or a
 //! picture of a skin. What Windows calls a notification and its program stays here.
 use crate::app::App;
+use crate::apps;
 use crate::file_icons::Whose;
 use crate::files::{Card, Files, Seen};
 use reshell_skin::{Control, MOST_ENTRIES, Record, Val};
-use reshell_sources::{Notice, Noticed};
+use reshell_sources::{Notice, Noticed, press_notice};
 use std::time::Instant;
 
 fn text(t: &str) -> Val {
@@ -55,11 +56,13 @@ impl Files {
 }
 
 impl App {
-    /// Open the program that sent a notification or asks something, if the person allows the skin to see them. Windows has no way to open
-    /// the very message for another program.
+    /// Go to the program that sent a notification or asks something, if the person allows the skin to see them. Its window comes to the
+    /// front, also when it is minimised or on another desktop, and the program hears which notification it was, so that it can
+    /// show the very message. Without a window it is started.
     pub fn open_sender(&mut self, id: u64) {
         let s = &self.hub.sources;
         let card = s.cards().find(|c| c.id == id && (c.notice.is_some() || s.questions.has(id)));
+        let notice = card.and_then(|c| c.notice).or_else(|| s.questions.notice(id));
         let Some(Whose::Program(program)) = card.map(|c| c.whose.clone()) else { return };
         if program.is_empty()
             || !self.desk.live.skin().asks.notifications
@@ -68,7 +71,17 @@ impl App {
         {
             return;
         }
-        self.open(&format!("shell:AppsFolder\\{program}"));
+        // Starting one that runs already would only give many of them another window, such as a browser.
+        let Some(window) = self.window_of(&program) else {
+            return self.open(&format!("shell:AppsFolder\\{program}"));
+        };
+        // A panel that closes now would take the keyboard away from it again.
+        self.desk.typing.before = None;
+        apps::show(window);
+        // After that, because a program with several windows may choose another one of them.
+        if let Some((n, came)) = notice {
+            press_notice(n, came);
+        }
     }
 
     /// Dismiss these, if the person allows the skin to. Only a click gets here.
