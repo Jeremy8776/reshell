@@ -1,0 +1,66 @@
+# The finished widget of docs/FIRST-WIDGET.md. A test keeps the two alike.
+
+format = 2
+name = "My widget"
+kind = "widget"
+remember = ["glasses"]
+
+[my]
+glasses = 0
+
+[colors]
+paper = "#1d2140"
+ink = "#f3efe6"
+warm = "#ffd166"
+
+[panel.card]
+place = "free"
+x = 60
+y = 60
+layer = "desktop"
+drag = true
+width = 220
+padding = 22
+gap = 10
+radius = 28
+background = "paper"
+text_color = "ink"
+script = "water.luau"
+content = ["clock", "date", "load", "water"]
+
+[part.clock]
+text = "{time:HH:mm}"
+text_size = 52
+text_weight = 700
+
+[part.date]
+text = "{time:dddd d MMMM}"
+color = "warm"
+
+[part.load]
+type = "row"
+gap = 8
+content = ["ring", "percent"]
+
+[part.ring]
+type = "meter"
+value = "cpu"
+shape = "ring"
+fill = "warm"
+background = "#ffffff22"
+
+[part.percent]
+text = "{cpu}% busy"
+
+[part.percent.when."cpu > 80"]
+color = "#ff7a90"
+
+[part.water]
+text = "{my.glasses} glasses of water"
+padding = [8, 14]
+radius = 14
+background = "#ffffff18"
+on.click = "run drink"
+on.right_click = "run again"
+when.hover = { background = "#ffffff30" }
+when.pressed = { scale = 0.94 }

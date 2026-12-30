@@ -167,6 +167,28 @@ def looks() -> None:
     save(whole, "looks.png")
 
 
+def steps() -> None:
+    """The widget of docs/FIRST-WIDGET.md after each step: the first two are whole files in the guide, the third is the
+    finished one without its button."""
+    guide = (HERE.parent / "FIRST-WIDGET.md").read_text(encoding="utf8")
+    done = (HERE / "widget" / "skin.toml").read_text(encoding="utf8")
+    files = [part.split("```")[0] for part in guide.split("```toml\n")[1:3]]
+    files += [done.replace(', "water"]', "]"), done]
+    whole = Image.new("RGB", (1600, 400))
+    with tempfile.TemporaryDirectory() as folder:
+        for number, text in enumerate(files):
+            skin = Path(folder) / f"step{number}"
+            skin.mkdir()
+            (skin / "skin.toml").write_text(text.replace("x = 60", "x = 400"), encoding="utf8")
+            (skin / "water.luau").write_bytes((HERE / "widget" / "water.luau").read_bytes())
+            image = render(skin)
+            left, top, right, _ = used(image)
+            x = max((left + right) // 2 - 140, 0)
+            piece = image.crop((x, max(top - 20, 0), x + 280, max(top - 20, 0) + 280))
+            whole.paste(piece.resize((400, 400), Image.LANCZOS), (number * 400, 0))
+    save(whole, "widget.png")
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         SKINS = Path(sys.argv[1]).resolve()
@@ -175,3 +197,4 @@ if __name__ == "__main__":
     gallery()
     looks()
     save(around(render(HERE / "hello"), 800, 330), "hello.png")
+    steps()

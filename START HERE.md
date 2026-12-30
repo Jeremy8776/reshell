@@ -157,6 +157,7 @@ or names of yours, so you can hand it on.
 ## Read
 
 - [Skin settings](docs/SKIN-SETTINGS.md): every setting, with defaults and limits.
+- [Your first widget](docs/FIRST-WIDGET.md): from an empty file to a widget of your own, step by step
 - [Pass on a skin](docs/SHARING.md): making, submitting and installing a package, and what may be in one.
 - [Scripts](docs/SCRIPTS.md): what a script can do and what it cannot.
 - [Panels](docs/PANELS.md): the design of the format.

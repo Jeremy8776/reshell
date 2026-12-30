@@ -1,5 +1,7 @@
 # Skin settings
 
+**New to this? Begin with [your first widget](FIRST-WIDGET.md).** This page is for looking things up.
+
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
 It is a widget on the desktop, or a shell for a part of Windows such as the taskbar. See [the words we use](TERMS.md).
 

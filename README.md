@@ -5,11 +5,13 @@
 Your bar, dock, Start panel, launcher and widgets, made of text files that you can change. Save a file, and the screen changes at
 once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
 
-**Use the 24 skins that come with it, or build your own and share it.** A skin is a folder with a text file, so you need no
-compiler and no programming. Reshell packs it into one file that anybody can look at first and then install.
+**One system for all of it.** A bar from here, a dock from there and a widget from somewhere else are each a program of their own. In
+Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 24 that come with it, or
+[build your own](#build-your-own) and [share it](#submit-your-skin).
 
 <p align="center">
   <a href="#start"><b>Start</b></a> &nbsp;·&nbsp;
+  <a href="#one-system-many-skins"><b>Why one system</b></a> &nbsp;·&nbsp;
   <a href="#the-skins"><b>See the skins</b></a> &nbsp;·&nbsp;
   <a href="#build-your-own"><b>Build your own</b></a> &nbsp;·&nbsp;
   <a href="#submit-your-skin"><b>Submit your skin</b></a> &nbsp;·&nbsp;
@@ -26,6 +28,25 @@ compiler and no programming. Reshell packs it into one file that anybody can loo
 > **Early version.** It has been used on one Windows 11 computer with three screens. It is not signed yet, so Windows may warn about it.
 > Hiding the taskbar is off until you switch it on. See [what is tested](START%20HERE.md#not-tested-yet) and
 > [known limits](START%20HERE.md#known-limits).
+
+## One system, many skins
+
+People build wonderful bars, docks and widgets for Windows, and many begin again from nothing: the same windows, the same settings
+page, the same work with screens and updates. Reshell does that part once. What is left is your idea.
+
+| | Every idea its own program | A skin in Reshell |
+|---|---|---|
+| **To make one** | A project with code, an installer and releases | A folder with a text file. Save it, and it is on the screen |
+| **To have several** | Several programs, each with its own settings, look and updates | Up to 12 skins together in one program. Bars make room for one another |
+| **To make them match** | Set the colours in each one | One click on a theme |
+| **To trust one** | It can do whatever a program can do | It holds no programs, and Reshell asks you before it sees your files, starts a program or goes online |
+| **To share one** | People have to find it, install it and trust it | One `.reskin` file. They see its picture and what it will ask for first |
+
+If you make a skin, this is there already: movement on springs, several screens, live values from windows, sound, music, files, calendars and the
+web, a page with sliders and colour pickers, a question for each permission, messages that name the line of a mistake, and updates that keep what people changed.
+
+Have you built a bar or a widget of your own? [Bring the idea over](docs/FIRST-WIDGET.md). If something that it needs is missing here,
+[tell us](https://github.com/Jeremy8776/reshell/issues).
 
 ## Start
 
@@ -106,9 +127,15 @@ Everything on this page is a skin, and you can open, copy and change each one. B
 |---|---|
 | **Change the colours of everything** | Click a theme on the page "Themes" of the control panel. Ten come with it, light and dark, and your own is [one small file](docs/SKIN-SETTINGS.md#themes) |
 | **Change one skin** | "Make a copy" on its page, then "Change its look": sliders and colour pickers, no typing |
-| **Build a new one** | Copy `starter`, or begin with the file below. Switch it on, and each time you save, the screen changes |
+| **Build one from nothing** | Follow [your first widget](docs/FIRST-WIDGET.md): from an empty file to a widget of your own in four small steps |
 
-These are four versions of the same skin, `quick`:
+<p align="center">
+  <a href="docs/FIRST-WIDGET.md"><img src="docs/art/widget.png" alt="A widget after each of four steps: a small clock, a large clock with the date, the same with a ring for the load, and the same with a button that counts glasses of water." width="100%"></a>
+</p>
+
+<p align="center"><sub>The four steps of <a href="docs/FIRST-WIDGET.md">your first widget</a>.</sub></p>
+
+One file can look like anything. These are four versions of the same skin, `quick`:
 
 <p align="center">
   <img src="docs/art/looks.png" alt="The same quick settings four times: dark with yellow, cream with red, green with square corners, and purple with round corners." width="100%">
@@ -163,7 +190,7 @@ color = "#17181d"
 - **Scripts are optional.** Small ones in Luau can calculate and react. Most of the skins above have none.
 - **An assistant can help.** Give it [skin settings](docs/SKIN-SETTINGS.md) and a skin that you like. `.\reshell.exe --check hello` tells it what is wrong.
 
-Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
+New to this? Begin with [your first widget](docs/FIRST-WIDGET.md). Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
 
 ## Submit your skin
 
@@ -221,6 +248,7 @@ Reshell is not signed yet, so Windows or a virus scanner may warn about it. See 
 | Page | What is in it |
 |---|---|
 | [Everyday use](START%20HERE.md) | All that the control panel, the skins and the command line can do, and what has been tested |
+| [Your first widget](docs/FIRST-WIDGET.md) | From an empty file to a widget of your own, step by step |
 | [Words](docs/TERMS.md) | What we call a widget, a shell, a skin and a theme |
 | [Skin settings](docs/SKIN-SETTINGS.md) | Every setting, with defaults and limits |
 | [Pass on a skin](docs/SHARING.md) | Making, submitting and installing a package |
