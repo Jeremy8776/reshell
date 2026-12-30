@@ -16,7 +16,7 @@ pub const SOFT: f32 = 30.0;
 /// How deep the light goes into the edge, in pixels of the skin.
 const DEEP: u8 = 10;
 /// How bright the edge is where the light comes from.
-const LIGHT: f32 = 0.5;
+const LIGHT: f32 = 0.35;
 /// The same light at the upper left, across the middle, and where it leaves again at the lower right.
 pub const ACROSS: [f32; 3] = [1.0, 0.3, 0.7];
 
