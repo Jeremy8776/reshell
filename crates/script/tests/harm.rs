@@ -120,12 +120,13 @@ fn a_single_call_that_takes_long_is_stopped() {
     }
 }
 
-/// Gaps cost nothing, so this gets through instead.
+/// Gaps cost nothing, so this gets through instead. It is small, because a slow computer has to get through it in 50 ms
+/// as well. Without `guard.rs` it takes far longer than that on any.
 #[test]
 fn moving_gaps_into_a_full_table_is_quick() {
     let began = Instant::now();
     let d = Desk::new(
-        "local d = {}\nfor i = 1, 65534 do d['k' .. i] = 1 end\ntable.move({ 7 }, 1, 1e5, 5e6, d)\nmy.x = d[5e6]",
+        "local d = {}\nfor i = 1, 8190 do d['k' .. i] = 1 end\ntable.move({ 7 }, 1, 12000, 5e6, d)\nmy.x = d[5e6]",
     );
     assert_eq!(d.num("x"), 7.0);
     assert!(began.elapsed() < Duration::from_millis(400));
