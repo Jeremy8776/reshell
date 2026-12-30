@@ -203,6 +203,12 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A place that was dragged by hand is forgotten when the place is changed in the editor. Otherwise nothing would be seen.
 - "Make a copy" is there because the skins of this folder are under version control. A copy is called `bubble-mine`.
 - Contents, actions and texts are not in the editor. Those are easier to write than to click together.
+- **Contrast is counted while colours change**, as WCAG 2 does at level AA: 4.5 to 1 for text, 3 to 1 for large text, symbols and the
+  filled part of a meter. The picker says it about the colour in it, and the topic "Colours" lists the worst of the whole skin. It only
+  tells and never refuses a colour. `legible.rs` finds it from the skin alone, so it also knows states that are not on the screen now.
+- It pairs a text only with a ground that it can really have: a chosen entry has its dark text and its light ground at the same time. What
+  is behind a panel is tried in black and in white. Left out are colours that come from a value, text on a picture or on another part of a
+  stack, outlines, hints in empty fields, and parts that another state makes less faint, because those count as switched off.
 - For this, sliders and fields can also set a value of a list entry (`item.`), which every skin can use.
 
 ## Layouts

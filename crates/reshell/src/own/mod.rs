@@ -8,6 +8,7 @@
 //! words calls a function in its own script.
 mod ask_facts;
 mod connect_page;
+mod contrast;
 mod dialog;
 pub mod editor;
 mod editor_rows;
@@ -70,7 +71,8 @@ const SKIN: &str = concat!(
     include_str!("connections.toml"),
     include_str!("sign_in.toml"),
     include_str!("editor.toml"),
-    include_str!("picker.toml")
+    include_str!("picker.toml"),
+    include_str!("contrast.toml")
 );
 /// The only panel in it.
 const MAIN: usize = 0;

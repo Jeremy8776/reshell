@@ -64,6 +64,9 @@ two. Your comments, the order and the layout of the file stay as they are.
 - A name in grey is a setting that is not in the file. It shows what counts without it.
 - The cross behind a setting takes it out of the file again.
 - The text box takes everything that this page allows, also what the slider does not reach.
+- While you choose a colour, a line in the picker says whether something with it gets hard to read, such as "2.9 to 1, needs 4.5". Below the
+  colours of the skin is a list of the worst ones, and a click goes there. Text needs 4.5 to 1. Large text, symbols and the filled part of a
+  meter need 3 to 1. "On a light wallpaper" means that the panel lets the wallpaper through: make its ground more solid.
 - What a skin contains, what it does when clicked, and its texts are changed in the file.
 
 ## How a skin is made
