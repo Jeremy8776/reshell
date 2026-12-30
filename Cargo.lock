@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "reshell"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "reshell-address",
  "reshell-files",
@@ -274,11 +274,11 @@ dependencies = [
 
 [[package]]
 name = "reshell-address"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "reshell-files"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide",
  "reshell-sources",
@@ -288,11 +288,11 @@ dependencies = [
 
 [[package]]
 name = "reshell-items"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "reshell-script"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mlua",
  "reshell-skin",
@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "reshell-service"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "reshell-address",
  "reshell-items",
@@ -309,7 +309,7 @@ dependencies = [
 
 [[package]]
 name = "reshell-skin"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "reshell-address",
  "reshell-items",
@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "reshell-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "reshell-address",
  "reshell-items",
@@ -332,14 +332,14 @@ dependencies = [
 
 [[package]]
 name = "reshell-taskbar"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "windows",
 ]
 
 [[package]]
 name = "reshell-tray"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "reshell-taskbar",
  "windows",
@@ -347,7 +347,7 @@ dependencies = [
 
 [[package]]
 name = "reshell-winkey"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "windows",
 ]
