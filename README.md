@@ -106,9 +106,15 @@ Everything on this page is a skin, and you can open, copy and change each one. B
 |---|---|
 | **Change the colours of everything** | Click a theme on the page "Themes" of the control panel. Ten come with it, light and dark, and your own is [one small file](docs/SKIN-SETTINGS.md#themes) |
 | **Change one skin** | "Make a copy" on its page, then "Change its look": sliders and colour pickers, no typing |
-| **Build a new one** | Copy `starter`, or begin with the file below. Switch it on, and each time you save, the screen changes |
+| **Build one from nothing** | Follow [your first widget](docs/FIRST-WIDGET.md): from an empty file to a widget of your own in four small steps |
 
-These are four versions of the same skin, `quick`:
+<p align="center">
+  <a href="docs/FIRST-WIDGET.md"><img src="docs/art/widget.png" alt="A widget after each of four steps: a small clock, a large clock with the date, the same with a ring for the load, and the same with a button that counts glasses of water." width="100%"></a>
+</p>
+
+<p align="center"><sub>The four steps of <a href="docs/FIRST-WIDGET.md">your first widget</a>.</sub></p>
+
+One file can look like anything. These are four versions of the same skin, `quick`:
 
 <p align="center">
   <img src="docs/art/looks.png" alt="The same quick settings four times: dark with yellow, cream with red, green with square corners, and purple with round corners." width="100%">
@@ -163,7 +169,7 @@ color = "#17181d"
 - **Scripts are optional.** Small ones in Luau can calculate and react. Most of the skins above have none.
 - **An assistant can help.** Give it [skin settings](docs/SKIN-SETTINGS.md) and a skin that you like. `.\reshell.exe --check hello` tells it what is wrong.
 
-Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
+New to this? Begin with [your first widget](docs/FIRST-WIDGET.md). Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
 
 ## Submit your skin
 
@@ -221,6 +227,7 @@ Reshell is not signed yet, so Windows or a virus scanner may warn about it. See 
 | Page | What is in it |
 |---|---|
 | [Everyday use](START%20HERE.md) | All that the control panel, the skins and the command line can do, and what has been tested |
+| [Your first widget](docs/FIRST-WIDGET.md) | From an empty file to a widget of your own, step by step |
 | [Words](docs/TERMS.md) | What we call a widget, a shell, a skin and a theme |
 | [Skin settings](docs/SKIN-SETTINGS.md) | Every setting, with defaults and limits |
 | [Pass on a skin](docs/SHARING.md) | Making, submitting and installing a package |
