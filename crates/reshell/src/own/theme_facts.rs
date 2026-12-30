@@ -5,18 +5,9 @@ use crate::theme::Found;
 use crate::theme_wall::Heard;
 use reshell_skin::{Record, Val};
 
-/// One button for each, with its file: first none, so that each skin has its own colours.
-pub fn themes(f: &Facts) -> Vec<Record> {
-    let own = "Those of each skin";
-    let mut out = vec![button("", own, own.into(), f.theme.is_none(), None)];
-    out.extend(f.themes.iter().map(|t| found(t, f.theme == Some(&t.file))));
-    out
-}
-
-/// A button for a choice of colours. One without colours to show has only its name.
+/// A button for a choice of colours of one skin.
 pub fn button(id: &str, name: &str, label: String, active: bool, colours: Option<Tile>) -> Record {
     let mut r = Record::from([
-        ("own".into(), Val::Flag(id.is_empty())),
         ("id".into(), text(id)),
         ("name".into(), text(name)),
         ("label".into(), text(label)),
@@ -48,8 +39,10 @@ pub fn theme_text(f: &Facts) -> String {
         (Some(name), None) => {
             let but = match f.picked {
                 0 => String::new(),
-                1 => " One has a theme of its own and keeps it.".into(),
-                n => format!(" {n} have themes of their own and keep them."),
+                1 => format!(" One has a choice of its own. Click {name} again to lay it over that one too."),
+                n => {
+                    format!(" {n} have a choice of their own. Click {name} again to lay it over those too.")
+                }
             };
             format!("{name} lies over the skins that are on. Their files stay as they are.{but}")
         }
@@ -59,6 +52,13 @@ pub fn theme_text(f: &Facts) -> String {
             "Each skin has its own colours. A theme lays one set over all of them, but there is no folder with themes \
              beside the skins."
                 .into()
+        }
+        (None, None) if f.themed > 0 => {
+            let some = match f.themed {
+                1 => "One skin has a theme of its own".into(),
+                n => format!("{n} skins have themes of their own"),
+            };
+            format!("{some}. One that you choose here lies over all skins that are on.")
         }
         (None, None) => "Each skin has its own colours. A theme lays one set over all skins that are on.".into(),
     }
@@ -115,18 +115,18 @@ mod tests {
         assert!(theme_text(&f).contains("no folder"));
         f.themes = &all;
         assert!(theme_text(&f).starts_with("Each skin has its own colours") && theme_note(&f).is_empty());
-        let rows = themes(&f);
-        assert_eq!(rows.iter().map(|r| of(r, "active")).collect::<Vec<_>>(), ["yes", "no", "no"]);
-        assert_eq!(of(&rows[2], "label"), "Paper, 2 mistakes");
-        assert_eq!((of(&rows[1], "blank"), of(&rows[2], "blank")), ("no".into(), "yes".into()));
+        let rows = all.each_ref().map(|t| super::found(t, false));
+        assert_eq!(of(&rows[1], "label"), "Paper, 2 mistakes");
+        assert_eq!((of(&rows[0], "blank"), of(&rows[1], "blank")), ("no".into(), "yes".into()));
+        f.themed = 1;
+        assert!(theme_text(&f).starts_with("One skin has a theme of its own."));
 
         f.theme = Some(Path::new("themes/Moss/theme.toml"));
         f.theme_name = Some("Moss".into());
         f.skin_theme_name = Some("Moss".into());
-        assert_eq!(themes(&f).iter().position(|r| of(r, "active") == "yes"), Some(1));
         assert!(theme_text(&f).starts_with("Moss lies over") && theme_note(&f).contains("Moss is off"));
         f.picked = 2;
-        assert!(theme_text(&f).ends_with("2 have themes of their own and keep them."));
+        assert!(theme_text(&f).ends_with("Click Moss again to lay it over those too."));
         let wrong = Theme::parse("[colors]\nink = '#1'").unwrap_err();
         f.theme_problems = Some(&wrong);
         assert!(theme_text(&f).contains("last good version of Moss stays: line 2"));

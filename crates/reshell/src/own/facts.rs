@@ -4,7 +4,8 @@ use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button
 use super::shelf::{self, Found, Tile};
 use super::shelves::{self, Browse};
 use super::skin_themes::{skin_theme_text, skin_themes};
-use super::theme_facts::{theme_note, theme_text, themes, wall_text};
+use super::theme_facts::{theme_note, theme_text, wall_text};
+use super::theme_page::cards;
 use crate::combo::Combo;
 use crate::permit::Wish;
 use crate::startup;
@@ -93,6 +94,8 @@ pub struct Facts<'a> {
     pub theme_problems: Option<&'a Problems>,
     /// How many of the skins that are on have a pick of their own.
     pub picked: usize,
+    /// And how many of these have picked a theme.
+    pub themed: usize,
     /// The themes that fit the chosen skin, what was picked for it, and the name of the one that it has.
     pub skin_themes: &'a [theme::Found],
     pub pick: Option<&'a Pick>,
@@ -294,7 +297,7 @@ pub fn values(f: &Facts) -> Record {
         ("where".into(), text(place(f))),
         ("moved".into(), Val::Flag(f.shown && f.moved)),
         ("shortcuts".into(), Val::List(choices(f))),
-        ("themes".into(), Val::List(themes(f))),
+        ("themes".into(), Val::List(cards(f))),
         ("skin_themes".into(), Val::List(skin_themes(f))),
         ("has_themes".into(), Val::Flag(f.ever && !f.skin_themes.is_empty())),
         ("skin_theme_text".into(), text(skin_theme_text(f))),
@@ -377,6 +380,7 @@ pub mod tests {
             theme_name: None,
             theme_problems: None,
             picked: 0,
+            themed: 0,
             skin_themes: &[],
             pick: None,
             skin_theme_name: None,

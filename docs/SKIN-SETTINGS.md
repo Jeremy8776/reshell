@@ -2076,8 +2076,8 @@ several places covers all of them, and they have to make one box. A point is an 
 
 A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are two ways to use one:
 
-- **For all skins that are on.** Choose it in the control panel, under Settings, "Colours".
-- **For one skin.** Choose it on the page of that skin, under "Theme". It counts for more than the one for all. A skin can [bring themes of its own](#themes-of-a-skin).
+- **For all skins that are on.** Click it on the page "Themes" of the control panel. It also goes over those that have a choice of their own, and "Go back" brings that back.
+- **For one skin.** Choose it on the page of that skin, under "Theme". From then on it counts for more than the one for all, until you click one on the page "Themes" again. A skin can [bring themes of its own](#themes-of-a-skin).
 
 Ten for all skins come with Reshell, each with a wallpaper of its own:
 
@@ -2132,8 +2132,8 @@ skins/neon/themes/dusk/theme.toml      for every skin of the pack
 - The file is the same as above. It can use every name in the `[colors]` of the skin, not only the usual ones.
 - The skin without a theme has the colours of its own file, so those need no theme.
 - A `wallpaper` in it counts only for a theme that is chosen for all skins.
-- **To make one without a text editor:** "Change its look", change the colours, give them a name and click "Save as theme". The new theme is in the folder of the
-  skin and chosen for it. The skin itself gets back the colours that it had when you opened the editor. Colours that are written out in a part stay changed.
+- **To make one without a text editor:** "Change its look", change the colours, give them a name and click "For this skin" or "For all skins". The new theme is in the folder of the
+  skin, or among those for all skins, and chosen for this one. The skin itself gets back the colours that it had when you opened the editor. Colours that are written out in a part stay changed.
 - "Make a copy" copies the themes too. To delete a theme, delete its folder.
 - `calendar`, `launcher` and `start` bring three each, to look at and to copy.
 

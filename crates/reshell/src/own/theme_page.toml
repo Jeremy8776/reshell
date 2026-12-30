@@ -1,0 +1,218 @@
+
+# ---- All themes, each as a card in its own colours. One click lays it over every skin that is on. See own/theme_page.rs. ----
+
+[part.themes_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["themes_head", "themes_said", "themes_grid", "themes_foot"]
+
+[part.themes_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["themes_title", "frame"]
+
+[part.themes_title]
+type = "column"
+width = "fill"
+gap = 2
+content = ["themes_name", "themes_about"]
+
+[part.themes_name]
+text = "Themes"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.themes_about]
+text = "{my.theme_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.themes_said]
+type = "column"
+width = "fill"
+content = []
+when."my.theme_said" = { content = ["themes_note"] }
+
+[part.themes_note]
+text = "{my.theme_said}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"
+
+[part.themes_grid]
+type = "list"
+of = "my.themes"
+each = "theme_card"
+direction = "grid"
+columns = "fit"
+scroll = true
+width = "fill"
+height = "fill"
+padding = [0, 10, 2, 0]
+gap = 12
+align = "top"
+
+# Like the cards of the folders, which share the room in the same way.
+[part.theme_card]
+type = "column"
+align = "fill"
+gap = 3
+padding = [10, 10, 12, 10]
+radius = 14
+background = "side"
+border = "line"
+move = "calm"
+label = "{item.label}"
+content = ["theme_picture", "theme_card_name", "theme_card_says", "card_least"]
+on.click = "run theme"
+when."item.own or item.broken" = { content = ["theme_no_picture", "theme_card_name", "theme_card_says", "card_least"] }
+when.hover = { background = "raised" }
+when."item.active" = { border = "accent", label = "{item.label}, chosen" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "ink" }
+
+# A small panel: a line of text, one that matters less, and two buttons.
+[part.theme_picture]
+type = "column"
+width = "fill"
+height = 84
+radius = 10
+padding = [13, 14]
+gap = 8
+background = "{item.paper}"
+border = "line"
+content = ["theme_ink", "theme_quiet", "theme_buttons"]
+
+[part.theme_ink]
+type = "shape"
+width = 62
+height = 6
+radius = 3
+align = "left"
+background = "{item.ink}"
+
+[part.theme_quiet]
+type = "shape"
+width = 92
+height = 5
+radius = 2.5
+align = "left"
+background = "{item.quiet}"
+
+[part.theme_buttons]
+type = "row"
+align = "left"
+gap = 6
+padding = [6, 0, 0, 0]
+content = ["theme_accent", "theme_raised"]
+
+[part.theme_accent]
+type = "shape"
+width = 38
+height = 18
+radius = 6
+background = "{item.accent}"
+
+[part.theme_raised]
+type = "shape"
+width = 38
+height = 18
+radius = 6
+background = "{item.raised}"
+
+[part.theme_no_picture]
+type = "stack"
+width = "fill"
+height = 84
+radius = 10
+background = "raised"
+content = ["theme_no_icon"]
+
+[part.theme_no_icon]
+type = "icon"
+symbol = "E790"
+size = 22
+color = "quiet"
+when."item.broken" = { symbol = "E7BA", color = "bad" }
+
+[part.theme_card_name]
+text = "{item.name}"
+align = "left"
+text_align = "left"
+text_weight = 600
+wrap = false
+padding = [7, 0, 0, 2]
+
+[part.theme_card_says]
+text = "{item.says}"
+align = "left"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+padding = [0, 0, 0, 2]
+when."item.active" = { color = "accent" }
+when."item.broken" = { color = "bad" }
+
+# The way back, from the first click on, and the folder.
+
+[part.themes_foot]
+type = "row"
+width = "fill"
+gap = 8
+padding = [0, 10, 14, 0]
+content = ["flex", "themes_folder"]
+when."my.theme_before" = { content = ["theme_back", "themes_folder"] }
+
+[part.theme_back]
+type = "row"
+width = "fill"
+gap = 10
+padding = [9, 12]
+radius = 10
+border = "none"
+move = "calm"
+label = "Go back to how it was before: {my.theme_before}"
+content = ["theme_back_sign", "theme_back_text", "theme_back_says"]
+on.click = "run theme_back"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.theme_back_sign]
+type = "icon"
+symbol = "E7A7"
+size = 14
+color = "quiet"
+
+[part.theme_back_text]
+text = "Go back"
+
+[part.theme_back_says]
+text = "{my.theme_before}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+
+[part.themes_folder]
+text = "Open the folder"
+label = "Open the folder with the themes, to add or delete some"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run themes_folder"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

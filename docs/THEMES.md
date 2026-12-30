@@ -11,7 +11,7 @@ Written on 28/12/2026. The first four stages are built. Only the third changes s
 ## Themes
 
 A theme is a set of colours, ready-made or saved, and a skin can bring themes of its own, see [the words we use](TERMS.md).
-There is one for all skins, and each skin can have another in place of it. Both are built. For writing one see the [guide](SKIN-SETTINGS.md#themes).
+There is one for all skins, and each skin can have another in place of it. Both are built. Since 30/12/2026 all of them are on a page of their own in the control panel, as cards in their colours, and one click lays a theme over every skin that is on. For writing one see the [guide](SKIN-SETTINGS.md#themes).
 
 A theme is one small file that lies over the skins that are on. It names colours, and a wallpaper if it brings one. A font is for later:
 

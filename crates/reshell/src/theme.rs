@@ -269,6 +269,14 @@ pub fn list_of(skin: &Path) -> Vec<Found> {
     places_of(skin).into_iter().flat_map(one).take(MOST).collect()
 }
 
+/// The folder for a new theme for all skins: beside the skins that are near the program, or else beside the first of
+/// these folders with skins. [`list`] looks into both. It need not be there yet.
+pub fn folder_for_all(skins: &[PathBuf]) -> Result<PathBuf, String> {
+    let all = args::places().into_iter().take(1).chain(skins.iter().cloned());
+    let mut beside = all.filter_map(|p| Some(p.parent()?.join("themes")));
+    beside.next().ok_or("There is no folder with skins, and themes belong beside it.".into())
+}
+
 /// All in the folders called `themes` beside these folders with skins, and beside the chosen one.
 pub fn list(skins: &[PathBuf], chosen: Option<&Path>) -> Vec<Found> {
     let near = args::places().into_iter().take(1);
@@ -518,6 +526,10 @@ mod tests {
         let [paper, ink, accent] = of(None)[1].three();
         assert_eq!((paper, ink), (Color::WHITE, Color::WHITE));
         assert_eq!(accent, Color { r: 1.0, g: 0.0, b: 0.0, a: 1.0 });
+        // A new one goes where the list finds it.
+        let new = folder_for_all(&place).unwrap();
+        assert!(new.ends_with("themes"));
+        assert!(args::places().first().is_none_or(|p| p.parent() == new.parent()));
         // One that is gone is still in the list, because it is chosen.
         let gone = top.join("a/themes/gone").join(FILE);
         assert_eq!(of(Some(&gone)).iter().filter(|f| f.mistakes == 1).count(), 2);
