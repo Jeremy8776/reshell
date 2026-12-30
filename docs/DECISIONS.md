@@ -390,6 +390,8 @@ window on screen. Then each got scripts made to do harm, with 50 ms and, for Lua
 As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of the trial are tests in
 `crates/script/tests/harm.rs`.
 
+- Luau does not look at the clock inside most of its library functions, and a few could be made to run for minutes. So
+  `crates/script/src/guard.rs` stands in front of `string`, `table` and `utf8`. The trial had missed this.
 - Data goes in as a copy and a list of orders comes out. A script never holds anything of the program.
 - A script that breaks a limit or makes a mistake is stopped until the next save, and nothing of that call counts.
 

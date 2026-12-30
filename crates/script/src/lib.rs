@@ -7,6 +7,7 @@
 //! Any fault ends a script. The caller drops its [`Machine`] and shows the [`Problem`]; a machine that has
 //! failed must not be used again, because its script may have stopped halfway.
 mod fault;
+mod guard;
 mod reach;
 mod sources;
 mod values;
@@ -133,6 +134,7 @@ impl<T: Clone> Machine<T> {
         let desk = Rc::new(RefCell::new(Desk::new(skin)));
         let feeds =
             skin.feeds.iter().map(|f| f.name.clone()).filter(|n| mentions(source, n)).collect::<Vec<_>>();
+        guard::prepare(&lua)?;
         reach::prepare(&lua, &desk, skin, &feeds)?;
         // From here on the script's own names lie in a layer above, and nothing below can be changed.
         lua.sandbox(true)?;

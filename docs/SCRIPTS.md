@@ -85,6 +85,7 @@ Give every entry an `id`, and it glides when the order changes. Keep anything el
 
 - There are no files, programs, network, or other parts of Windows within its reach.
 - Each call may take 50 ms, and each panel's script may use 16 MB of memory.
+- A long set in a pattern, such as `[abc]`, does not go with a huge text: the letters of the text times those of the set may be 16 million.
 - At most 100 functions may wait with `after`, and a list may have 500 entries.
 
 A script that makes a mistake or goes over a limit is stopped. Its panel keeps what it last showed, a message names

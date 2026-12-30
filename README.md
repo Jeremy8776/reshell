@@ -5,6 +5,17 @@
 Your bar, dock, Start panel, launcher and widgets, made of text files that you can change. Save a file, and the screen changes at
 once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
 
+**Use the 24 skins that come with it, or build your own and share it.** A skin is a folder with a text file, so you need no
+compiler and no programming. Reshell packs it into one file that anybody can look at first and then install.
+
+<p align="center">
+  <a href="#start"><b>Start</b></a> &nbsp;·&nbsp;
+  <a href="#the-skins"><b>See the skins</b></a> &nbsp;·&nbsp;
+  <a href="#build-your-own"><b>Build your own</b></a> &nbsp;·&nbsp;
+  <a href="#submit-your-skin"><b>Submit your skin</b></a> &nbsp;·&nbsp;
+  <a href="#safety"><b>Safety</b></a>
+</p>
+
 <p align="center">
   <img src="docs/art/film.gif" alt="Windows drop into a dock, and its buttons swell under the mouse. A click on a clock lets a panel bubble out of the bar. A yellow widget is thrown and comes back from the edge of the screen. A note drops out of a list." width="100%">
 </p>
@@ -76,7 +87,7 @@ cargo run -p reshell -- --panel
   <tr>
     <td><img src="docs/art/skin-toss.png" alt=""><br><b>toss</b><br>A widget to throw across the desktop</td>
     <td><img src="docs/art/skin-tray.png" alt=""><br><b>tray</b><br>The icons of programs beside the clock</td>
-    <td><img src="docs/art/skin-starter.png" alt=""><br><b>starter</b><br>Windows, load and clock. A good one to begin with</td>
+    <td><img src="docs/art/skin-starter.png" alt=""><br><b>starter</b><br>Windows, load and clock. A good one to copy for your own</td>
   </tr>
 </table>
 
@@ -87,28 +98,24 @@ There are also `controls` with sound, screens, network and power in one panel, `
 `explorer`, a file window that can open in place of Windows Explorer,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
 
-## Connect your calendars and lists
+## Build your own
 
-Sign in with Google, paste the address of an Outlook or iCloud calendar, or choose a file that any program can write: connect it once in the control panel, and every skin that you allow shows it.
-Tasks and notes are shared between skins as well. [How to connect anything](docs/CONNECTIONS.md).
+Everything on this page is a skin, and you can open, copy and change each one. Begin as small as you like:
 
-## Answer programs without opening them
+| You want to | Do this |
+|---|---|
+| **Change the colours of everything** | Click a theme on the page "Themes" of the control panel. Ten come with it, light and dark, and your own is [one small file](docs/SKIN-SETTINGS.md#themes) |
+| **Change one skin** | "Make a copy" on its page, then "Change its look": sliders and colour pickers, no typing |
+| **Build a new one** | Copy `starter`, or begin with the file below. Switch it on, and each time you save, the screen changes |
 
-A program or an assistant asks, and you press its button on the island. Any program can ask, and there is a hook for Claude Code.
-[How it works](docs/ASK.md).
-
-## Make it yours
-
-One click gives all skins the same colours: a theme, from the page "Themes" of the control panel. Ten come with it, light and dark, and your own is
-[one small file](docs/SKIN-SETTINGS.md#themes). A skin can bring themes too, and you can save its colours as a new one.
-
-The control panel has sliders and colour pickers for every skin. Or open the file. These are four versions of the same one, `quick`:
+These are four versions of the same skin, `quick`:
 
 <p align="center">
   <img src="docs/art/looks.png" alt="The same quick settings four times: dark with yellow, cream with red, green with square corners, and purple with round corners." width="100%">
 </p>
 
-A skin is a folder with a `skin.toml`. This is a whole one, with a bar and a panel that a click opens:
+A skin is a folder in `skins` with a `skin.toml`. This is a whole one, with a bar and a panel that a click opens. Save it as
+`skins/hello/skin.toml`, and switch "Hello" on in the control panel:
 
 <!-- The same text as docs/art/hello/skin.toml, which the picture is made from. -->
 ```toml
@@ -152,12 +159,38 @@ color = "#17181d"
 
 - **A mistake breaks nothing.** The last good version stays on the screen, and a message names the line and what you may have meant.
 - **Everything moves on springs**, and you can interrupt any movement.
+- **It can show nearly anything**: your windows, what is playing, files, calendars, the load of the computer, or [JSON from the web](docs/SKIN-SETTINGS.md#web-from--web).
 - **Scripts are optional.** Small ones in Luau can calculate and react. Most of the skins above have none.
+- **An assistant can help.** Give it [skin settings](docs/SKIN-SETTINGS.md) and a skin that you like. `.\reshell.exe --check hello` tells it what is wrong.
 
 Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
 
-**Pass it on.** "Make a package..." turns a skin into one file. Whoever gets it opens "Add skins", sees its picture and what it will ask for, and installs it with a click.
-[How to make, submit and install one](docs/SHARING.md).
+## Submit your skin
+
+Made something? Pass it on. One skin or a whole pack, with its themes, becomes one `.reskin` file:
+
+1. **Pack it.** On the page of your skin, open "For makers of skins" and click "Make a package...". Fill in its name, yours, a version and a licence.
+2. **Check it.** `.\reshell.exe --check Hello_1.0.reskin` finds mistakes, and lists what people will be asked to allow.
+3. **Post it.** Put the file where people are, with a picture: a forum about desktops, Reddit, Discord, DeviantArt, or a release in your own
+   repository on GitHub. There is [a text to copy](docs/SHARING.md#submit-it).
+
+There is no shop, no account and nobody who has to approve it. There is no gallery of ours either: your skin stays yours, under the licence you choose.
+
+**Got one from somebody else?** Click "Add skins", then "Choose a package...". You see its picture and what it will ask for before anything is
+installed. It starts switched off, and it cannot hold programs. A new version can take the place of the old one.
+
+All of it is in [pass on a skin](docs/SHARING.md). Is something missing that your skin needs, or did something go wrong?
+[Open an issue](https://github.com/Jeremy8776/reshell/issues).
+
+## Connect your calendars and lists
+
+Sign in with Google, paste the address of an Outlook or iCloud calendar, or choose a file that any program can write: connect it once in the control panel, and every skin that you allow shows it.
+Tasks and notes are shared between skins as well. [How to connect anything](docs/CONNECTIONS.md).
+
+## Answer programs without opening them
+
+A program or an assistant asks, and you press its button on the island. Any program can ask, and there is a hook for Claude Code.
+[How it works](docs/ASK.md).
 
 ## Safety
 
