@@ -75,6 +75,62 @@ fn slow_work_inside_a_library_function_is_stopped() {
     }
 }
 
+/// Luau itself does not look at the clock in any of these. Without `guard.rs` most of them take many seconds.
+#[test]
+fn a_single_call_that_takes_long_is_stopped() {
+    // As good as everywhere in the text, but never quite.
+    let nearly =
+        "local s = string.rep('a', 5e6)\nlocal p = string.rep('a', 1e6) .. 'b' .. string.rep('a', 1e6)\n";
+    let set = "local s = string.rep('a', 1e6)\nlocal p = '[' .. string.rep('b', 1e5) .. 'a]*$'\n";
+    let slow = "local big = table.create(3e5, 1)\nlocal mt = { __eq = table.find, __lt = table.find }\n\
+        setmetatable(big, mt)\nlocal t = table.create(2e4, big)\n";
+    for (start, call) in [
+        (nearly, "string.find(s, p, 1, true)"),
+        (nearly, "string.find(s, p)"),
+        (nearly, "s:find(p, 1, true)"),
+        (nearly, "s:find(p)"),
+        (nearly, "string.split(s, p)"),
+        (nearly, "s:split(p)"),
+        (nearly, "string.gsub(s, p, '')"),
+        (set, "string.find(s, p)"),
+        (set, "s:match(p)"),
+        (set, "s:gsub(p, '')"),
+        (set, "for x in s:gmatch(p) do end"),
+        (slow, "table.sort(t)"),
+        (slow, "table.sort(t, table.find)"),
+        (slow, "table.find(t, setmetatable(table.clone(t), mt))"),
+        (
+            "local a = string.rep('a', 3e6)\nlocal b = a .. 'b'\nlocal t = {}\nfor i = 1, 5e4 do t[i] = i % 2 == 0 and a or b end\n",
+            "table.sort(t)",
+        ),
+        (
+            "local a = string.rep('a', 2e6)\nlocal t = {}\nfor i = 1, 3e4 do t[i] = i < 4 and a .. i or t[i - 3] end\n",
+            "table.sort(t)",
+        ),
+        (
+            "local e = setmetatable(table.create(5e5, ''), { __tostring = table.concat })\n",
+            "string.format(string.rep('%*', 5e3), table.unpack(table.create(5e3, e)))",
+        ),
+    ] {
+        let p = stopped(&format!("{start}{call}"));
+        assert!(p.message.contains("50 ms") || p.message.contains("too long"), "{call}: {p}");
+        assert_eq!(p.line, start.lines().count() + 1, "{call}: {p}");
+        // Catching it does not help.
+        stopped(&format!("{start}while true do pcall(function() {call} end) end"));
+    }
+}
+
+/// Gaps cost nothing, so this gets through instead.
+#[test]
+fn moving_gaps_into_a_full_table_is_quick() {
+    let began = Instant::now();
+    let d = Desk::new(
+        "local d = {}\nfor i = 1, 65534 do d['k' .. i] = 1 end\ntable.move({ 7 }, 1, 1e5, 5e6, d)\nmy.x = d[5e6]",
+    );
+    assert_eq!(d.num("x"), 7.0);
+    assert!(began.elapsed() < Duration::from_millis(400));
+}
+
 #[test]
 fn nothing_of_the_computer_is_in_reach() {
     for name in [
