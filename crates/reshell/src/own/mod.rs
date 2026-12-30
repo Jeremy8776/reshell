@@ -23,6 +23,7 @@ pub mod packs;
 #[cfg(test)]
 mod pages;
 mod pointing;
+pub mod room;
 mod save;
 mod setting_facts;
 mod shelf;
@@ -286,6 +287,7 @@ impl App {
             self.show_facts();
             self.show_editor();
         }
+        self.make_room();
         let risen = std::mem::take(&mut self.risen);
         self.aside(|a| {
             a.refresh_desk()?;

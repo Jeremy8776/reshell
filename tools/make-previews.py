@@ -39,7 +39,12 @@ def around(image: Image.Image) -> Image.Image:
     w, h = min(round(SIZE[0] * scale), image.width), min(round(SIZE[1] * scale), image.height)
     x = min(max((left + right - w) // 2, 0), image.width - w)
     y = min(max((top + bottom - h) // 2, 0), image.height - h)
-    return image.crop((x, y, x + w, y + h)).resize(SIZE, Image.LANCZOS)
+    part = image.crop((x, y, x + w, y + h))
+    # One that takes the whole screen has another shape than the picture: more of the desktop above and below it.
+    high = round(SIZE[0] * h / w)
+    out = empty.crop((x, y, x + w, y + h)).resize(SIZE)
+    out.paste(part.resize((SIZE[0], high), Image.LANCZOS), (0, (SIZE[1] - high) // 2))
+    return out
 
 
 def one(skin: Path) -> str:

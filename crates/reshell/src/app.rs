@@ -26,6 +26,7 @@ use crate::load::{self, Cpu};
 use crate::menu;
 use crate::open_windows::Known;
 use crate::own::editor::Editor;
+use crate::own::room::Room;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
@@ -93,6 +94,8 @@ pub struct App {
     pub browse: crate::own::Browse,
     /// The skin editor in it.
     pub editor: Option<Editor>,
+    /// What was moved so that the editor and the panel that is worked on can both be seen.
+    pub room: Room,
     /// The folders whose skins are in the list of the control panel, in the order in which they came.
     pub places: Vec<PathBuf>,
     /// The skin whose line in the list of the control panel has been brought into sight.
@@ -214,6 +217,7 @@ impl App {
             panel: None,
             browse: Default::default(),
             editor: None,
+            room: Room::default(),
             places: vec![],
             listed: None,
             orders: vec![],

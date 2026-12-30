@@ -123,6 +123,10 @@ impl App {
                     && v.window == skin.panels[*p].window
             }) && self.screens.contains(&v.screen)
         });
+        // One that went aside for the skin editor is in its place again when it opens the next time.
+        let views = &self.desk.views;
+        let seen = |name: &String| views.iter().any(|v| v.shown() && skin.panels[v.panel].name == *name);
+        self.desk.session.aside.retain(|n, _| seen(n));
         let shown = |views: &[View], key: &str| views.iter().any(|v| v.key == key && v.shown());
 
         // A panel beside another one needs to know where that is, also when it cannot be seen.

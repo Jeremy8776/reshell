@@ -125,6 +125,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   - The page of a skin begins with its picture. What it still waits for comes before its looks, and its file is folded away under "For makers of skins".
   - It opens at 1240 by 820. A size that somebody has chosen stays.
 - **The pictures are files, `preview.png` beside the skin**, and not painted live: 24 running skins would cost time and memory, and ask for what they may see. `tools/make-previews.py` paints them with made-up data, so nothing of a person is in them.
+  A skin that arranges windows gets made-up ones in its picture (`flat/arranged.rs`): empty boxes said nothing to somebody new (Jeremy, 30/12/2026). Zones have one in the hand with the key to hold, a layout has one in every place.
   Only the control panel can show a picture by the name of its file. A skin that tries is refused, because it could reach every file that way.
 - **It opens with folders** (Jeremy, 29/12/2026). First a card for each pack or folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
@@ -202,6 +203,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   it does nothing else. On another skin it takes that one into the editor. The outline is a text that is shown and never
   saved, like the hop of a spring. A thing that is chosen in the list has it for a moment too.
 - A closed panel opens while something in it is worked on, and closes afterwards. One that was open stays open.
+- **The editor and that panel never cover each other** (Jeremy, 30/12/2026: "this blocks"). A launcher opens in the middle of the screen, right on top of the editor.
+  The editor makes way, and gets narrower only when it has to. Where there is no room for that, as at 1920 by 1080, the panel goes aside too, for as long as it is open.
+  It happens once for each time a panel opens, so the person can drag the editor anywhere afterwards. When the editor closes, it is as large as before and where it was (`own/room.rs`).
 - "Change its look" switches the skin on when it is off. Nobody can change a look that cannot be seen.
 - Which settings a kind of part has, the editor asks the reader itself, so it never offers one that is refused. A test turns
   every one of them in every skin of this folder.
