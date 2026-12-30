@@ -9,7 +9,7 @@ What comes with Reshell is a start. The goal is a strong foundation on which oth
 | **Widget** | Something that is pinned to the desktop | Calendar, music player, weather |
 | **Shell** | Something that gives a part of Windows, or a program, another look | Start menu, taskbar, File Explorer, Chrome |
 | **Skin** | A widget or a shell in a look of its own. It comes alone or in a **pack**, and can bring themes of its own | `weather`, or a liquid glass pack in which a clock and a dock match |
-| **Theme** | A set of colours for widgets and shells, ready-made or saved by the person. It can belong to one skin | `Paper` and `Moss` for all skins. A liquid glass skin with a clear, a smoked and a rose theme |
+| **Theme** | A set of colours for widgets and shells, ready-made or saved by the person. It can belong to one skin | `Ivory` and `Obsidian` for all skins. A liquid glass skin with a clear, a smoked and a rose theme |
 
 So a skin is the look and how it behaves, and a theme is only which colours it has. One skin can have many themes.
 A whole look, such as a kawaii one from the Start menu to the icons, is a pack of skins with themes of its own.
@@ -20,6 +20,8 @@ A **panel** is none of these. It is what skins are built from: one shape on the 
 Write "Windows shell" for that one.
 
 ## The skins that come with Reshell
+
+All 24 are one pack, called **Default**. They are the base skins (Jeremy, 30/12/2026).
 
 Sorted by what each one stands in for. `kind` in a skin says something close to it: a bar, a panel, a widget, a window or a demo.
 
@@ -35,7 +37,7 @@ The words are ahead of the program. This is how it is on 29/12/2026:
 | | Today | Missing |
 |---|---|---|
 | **Skin** | A folder with a `skin.toml`, which says `format = 2` and what `kind` it is | Which part of Windows it stands in for. The control panel could then offer one Start menu in place of another |
-| **Pack** | A folder of skins. `pack.toml` has a name and an author | A format number and a version |
+| **Pack** | A folder of skins. `pack.toml` has a name and an author. Our own is "Default" | A format number and a version |
 | **Theme** | Colours by name, for all skins or for one. A skin or a pack can bring its own, and the editor saves new ones, see [themes](SKIN-SETTINGS.md#themes) | A format number, and changing a saved theme in the editor |
 | **Sharing** | Copy a folder to the right place | One file to pass on, and one step to add it |
 | **Chrome and other programs** | Only File Explorer, by a window of our own that opens in its place | A way in. We put no code into other programs, see the [brief](../BRIEF.md#what-windows-does-not-allow), so each program needs a route that it offers itself. None has been looked into |

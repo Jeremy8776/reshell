@@ -1,0 +1,16 @@
+# Graphite: plain dark grey with a clear blue, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Graphite"
+wallpaper = "graphite.jpg"
+
+[colors]
+paper = "#1e1f22f2"
+ink = "#eceef1"
+quiet = "#eceef1b8"
+raised = "#eceef114"
+lit = "#eceef120"
+line = "#eceef122"
+accent = "#a0c6ff"
+glow = "#93d8ab"
+call = "#ff8b80"
+tip = "#2b2d31fa"
+behind = "#101113a8"

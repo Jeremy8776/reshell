@@ -6,7 +6,7 @@ type = "column"
 width = "fill"
 gap = 8
 content = []
-when."my.picking" = { content = ["picker_top", "hue_row", "strength_row", "light_row", "solid_row", "names_row"], background = "raised", radius = 10, padding = [10, 12] }
+when."my.picking" = { content = ["picker_top", "contrast_line", "hue_row", "strength_row", "light_row", "solid_row", "names_row"], background = "raised", radius = 10, padding = [10, 12] }
 
 [part.picker_top]
 type = "row"

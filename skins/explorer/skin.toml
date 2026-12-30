@@ -74,7 +74,7 @@ paper = "#181b22f2"
 raised = "#ffffff12"
 lit = "#ffffff22"
 ink = "#f4f6fa"
-quiet = "#f4f6fa99"
+quiet = "#f4f6fa9e"
 line = "#ffffff1c"
 accent = "#8ab4f8"
 
@@ -445,8 +445,8 @@ move = "calm"
 label = "Show only some"
 content = ["sifting_sign"]
 on.click = ["run open_sift", "toggle sift"]
-when."my.filter != ''" = { background = "accent", color = "#181b22" }
 when.hover = { background = "lit" }
+when."my.filter != ''" = { background = "accent", color = "paper" }     # below the mouse too
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
 

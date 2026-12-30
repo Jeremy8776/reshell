@@ -2,11 +2,13 @@
 name = "Rose"
 
 [colors]
-paper = "#3a1428bd"
+paper = "#3a1428e0"
 raised = "#ffffff14"
 lit = "#ffffff2b"
 ink = "#fff2f6"
-quiet = "#fff2f6b0"
+quiet = "#fff2f6c0"
 today = "#ff6f91"
+on_today = "#3a1428"
+call = "#ffc2d2"
 glint = "#ffd3e08c"
 shade = "#ffd3e014"

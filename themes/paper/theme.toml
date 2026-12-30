@@ -1,19 +1,19 @@
 # Paper: light colours for all skins that are on. Copy this folder to make a theme of your own.
 #
 # A theme changes only the colours that a skin has under these names in its own [colors], and leaves its file as it is.
-# Choose it in the control panel, under Settings. Save this file while it is chosen, and the skins follow.
+# Choose it in the control panel, under Themes. Save this file while it is chosen, and the skins follow.
 name = "Paper"
 wallpaper = "paper.jpg"   # a picture beside this file. It gets on the desktop only if you say so in the control panel
 
 [colors]
 paper = "#f6f4eff0"      # the ground of a panel
 ink = "#20242c"          # text and symbols
-quiet = "#20242ca8"      # text that matters less
+quiet = "#20242cb8"      # text that matters less
 raised = "#20242c12"     # something on the ground, such as a button
-lit = "#20242c26"        # the same with the mouse on it
+lit = "#20242c1e"        # the same with the mouse on it
 line = "#20242c22"
-accent = "#2f6fd0"
-glow = "#a8560c"         # a dot that says something is there
-call = "#cf3f2a"         # something wants you
+accent = "#1b4c98"
+glow = "#9a4e0a"         # a dot that says something is there
+call = "#a32a18"         # something wants you
 tip = "#fffffffa"        # a small text beside an icon
 behind = "#ffffffa8"     # behind names that stand on the wallpaper

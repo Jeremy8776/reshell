@@ -10,7 +10,7 @@ kind = "bar"
 [colors]
 paper = "#1d2126e0"
 ink = "#f2f4f5"
-quiet = "#f2f4f5a0"
+quiet = "#f2f4f5b0"
 line = "#ffffff24"
 raised = "#ffffff1a"
 accent = "#8fd3b6"

@@ -17,8 +17,8 @@ raised = "#ffffff12"
 lit = "#ffffff22"
 ink = "#f2f5fa"
 quiet = "#f2f5fa99"
-on = "#ffc46b"
-on_ink = "#2a1c05"
+line = "#ffffff24"
+glow = "#ffc46b"                            # text on it has the colour "paper"
 
 [springs]
 pop = { speed = 17, damping = 0.68 }
@@ -132,7 +132,7 @@ content = ["wifi_icon", "wifi_text", "flex"]
 on.click = "flip wifi"
 on.right_click = "settings wifi"
 when.hover = { background = "lit" }
-when.wifi = { background = "on", color = "on_ink", label = "Wi-Fi, on" }
+when.wifi = { background = "glow", color = "paper", label = "Wi-Fi, on" }
 when."not wifi >= 0" = { opacity = 0.45, label = "No Wi-Fi in this computer" }
 when.pressed = { scale = 0.96 }
 when.focus = { border = "ink" }
@@ -160,7 +160,7 @@ content = ["bluetooth_icon", "bluetooth_text", "flex"]
 on.click = "flip bluetooth"
 on.right_click = "settings bluetooth"
 when.hover = { background = "lit" }
-when.bluetooth = { background = "on", color = "on_ink", label = "Bluetooth, on" }
+when.bluetooth = { background = "glow", color = "paper", label = "Bluetooth, on" }
 when."not bluetooth >= 0" = { opacity = 0.45, label = "No Bluetooth in this computer" }
 when.pressed = { scale = 0.96 }
 when.focus = { border = "ink" }
@@ -198,14 +198,15 @@ label = "Mute"
 content = ["sound_icon"]
 on.click = "flip muted"
 when.hover = { background = "lit" }
-when.muted = { background = "on", color = "on_ink", label = "Muted. Click for sound" }
+when.muted = { background = "glow", color = "paper", label = "Muted. Click for sound" }
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
 
 [part.volume]
 type = "slider"
 value = "volume"
-fill = "on"
+fill = "glow"
+background = "line"
 height = 10
 knob = 20
 when.muted = { opacity = 0.45 }
@@ -238,7 +239,8 @@ size = 17
 [part.brightness]
 type = "slider"
 value = "brightness"
-fill = "on"
+fill = "glow"
+background = "line"
 height = 10
 knob = 20
 when.focus = { border = "ink" }

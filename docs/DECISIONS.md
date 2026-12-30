@@ -120,8 +120,10 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   and the control panel has one as well. A broken skin cannot take the control panel with it.
 - **It opens with folders** (Jeremy, 29/12/2026). First a card for each folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
-- **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder, "Comes with Reshell", with folders in it. The person's own skins and packs stand beside it.
+- **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder with folders in it. The person's own skins and packs stand beside it.
   On the left the roof is open at first. While nothing stands beside it, the first page shows what is in it at once, because a page with a single card would only be one more click.
+- **That roof is the pack "Default"** (Jeremy, 30/12/2026): all 24 skins that come with Reshell are one pack, the base that others build on. It is a pack by its name only.
+  The skins stay in `skins/dock` and so on, without a `pack.toml`, because what is switched on, allowed and picked is kept by those paths, also in layouts. An update by ZIP file would leave the old folders behind too.
 - **Those folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last one and carry a mark, so nobody takes one for something to use every day.
   A copy is in "Your own", whatever it is for, and keeps the mark of a demo.
 - **What belongs together stands together.** On the right one page about the
@@ -203,6 +205,15 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A place that was dragged by hand is forgotten when the place is changed in the editor. Otherwise nothing would be seen.
 - "Make a copy" is there because the skins of this folder are under version control. A copy is called `bubble-mine`.
 - Contents, actions and texts are not in the editor. Those are easier to write than to click together.
+- **Contrast is counted while colours change**, as WCAG 2 does at level AA: 4.5 to 1 for text, 3 to 1 for large text, symbols and the
+  filled part of a meter. The picker says it about the colour in it, and the topic "Colours" lists the worst of the whole skin. It only
+  tells and never refuses a colour. `legible.rs` finds it from the skin alone, so it also knows states that are not on the screen now.
+- The skins of this project pass it in their own colours, in the themes that they bring, and in the ten for all skins, and a test keeps it so.
+  For that `calendar` and `tasks` let less of the wallpaper through, as much as `weather`. A colour that no theme knows clashes with one
+  sooner or later, so the skins use the usual names wherever text is involved, and text on `accent`, `glow` or `call` has the colour `paper`.
+- It pairs a text only with a ground that it can really have: a chosen entry has its dark text and its light ground at the same time. What
+  is behind a panel is tried in black and in white. Left out are colours that come from a value, text on a picture or on another part of a
+  stack, outlines, hints in empty fields, and parts that another state makes less faint, because those count as switched off.
 - For this, sliders and fields can also set a value of a list entry (`item.`), which every skin can use.
 
 ## Layouts
@@ -828,11 +839,18 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **A theme is colours only** (Jeremy, 29/12/2026): ready-made or saved, for widgets and shells, and a skin can bring its own. A set of skins is a pack.
 - **A pick for one skin counts for more than the theme for all**, and takes its place whole. Colours of two themes on one skin would fit neither. "Its own colours" is a pick too, so that one skin can stay out of it.
 - **Picks are kept by the file of the skin**, also while it is off, in `settings.toml` and in each layout. A skin that is not in a layout keeps its pick when that one is chosen.
-- **"Save as theme" moves the colours out of the skin.** The editor writes into the file of the skin while one works. If they stayed there too, the first colours would be lost, and "Its own colours" would look like the new theme.
+- **A click on the page "Themes" means all skins that are on** (Jeremy, 30/12/2026), also those with a pick of their own. With picks that stay, one click would leave some widgets as they were, and
+  the person would have to go through their pages. "Go back" on the same page brings the theme and those picks back. It is kept until Reshell quits. Skins that are off keep their picks.
+- **Themes for all skins are in one folder**, beside the skins that are near the program, or else beside the first folder with skins that is in use. The page opens that folder. There is no button to
+  delete one, because one that is in use, or that comes with Reshell, would need questions of its own.
+- **Saving as a theme moves the colours out of the skin.** The editor writes into the file of the skin while one works. If they stayed there too, the first colours would be lost, and "Its own colours" would look like the new theme.
 - **The theme is read before the skins** when Reshell starts, so no skin shows up in other colours first.
 - **`--render` paints a skin in its own colours**, whatever theme is chosen, so the same skin still gives the same picture. `--theme` says otherwise.
 - **An unknown setting is a mistake**, as in a skin. So a font and other things can come later without an older version
   passing over them in silence.
+- **Ten themes come with Reshell** (Jeremy, 30/12/2026): four light and six dark ones, some neutral and some coloured. The themes of
+  chat programs and editors showed which moods people like. The names and the colours are our own. `glow` fills whole buttons in `quick`, so
+  it has to suit the ground as well as `accent` does, and in `Obsidian` it is white.
 - **The wallpaper needs a yes of its own**, and is the only thing that a theme changes in Windows. It is a setting of the program, so neither a skin nor a theme can give that yes.
   What was there is written down before anything is changed, and what could not be given back is not replaced. See [the wallpaper](THEMES.md#the-wallpaper).
 - **It is not given back when the session ends**, unlike the taskbar: a wallpaper is in nobody's way, and it would change twice with every signing in.

@@ -1,0 +1,73 @@
+
+# ---- The skin editor: what is hard to read. See own/contrast.rs. ----
+
+# In the picker, about the colour in it. It is there all the time, so that the sliders stay where they are.
+[part.contrast_line]
+text = "{my.contrast_line}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = false
+color = "quiet"
+when."my.contrast_bad" = { color = "bad" }
+
+# Below the colours, about the whole skin.
+[part.contrast]
+type = "column"
+width = "fill"
+content = []
+when."my.contrast" = { content = ["contrast_box"] }
+
+[part.contrast_box]
+type = "column"
+width = "fill"
+gap = 2
+padding = [8, 10]
+radius = 10
+background = "side"
+content = ["contrast_title"]
+when."my.contrast_bad" = { content = ["contrast_title", "contrast_rows"] }
+
+[part.contrast_title]
+text = "{my.contrast_title}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = false
+color = "quiet"
+when."my.contrast_bad" = { color = "bad" }
+
+[part.contrast_rows]
+type = "list"
+of = "my.contrast_rows"
+each = "contrast_row"
+direction = "column"
+width = "fill"
+gap = 0
+
+[part.contrast_row]
+type = "row"
+width = "fill"
+gap = 10
+padding = [4, 6]
+radius = 7
+border = "none"
+move = "calm"
+label = "Go to {item.name}, which is hard to read: {item.says}"
+content = ["contrast_name", "contrast_says"]
+on.click = "run thing"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.contrast_name]
+text = "{item.name}"
+wrap = false
+
+[part.contrast_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = false
+color = "quiet"

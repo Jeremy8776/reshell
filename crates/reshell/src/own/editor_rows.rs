@@ -10,7 +10,7 @@ fn text(s: impl Into<String>) -> Val {
 }
 
 /// A name of the file for people: `clock_time` is "clock time".
-fn plain(name: &str) -> String {
+pub fn plain(name: &str) -> String {
     name.replace('_', " ")
 }
 
@@ -76,6 +76,7 @@ impl Editor {
             ("named".into(), Val::Flag(named.as_ref().is_some_and(|n| !n.is_empty()))),
             ("names".into(), Val::List(named.unwrap_or_default())),
         ]);
+        out.extend(self.contrast(skin, is(Means::Color).then_some(color)));
         out
     }
 

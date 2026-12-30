@@ -1,0 +1,16 @@
+# Ivory: warm cream and brown for all skins that are on. What the names are for is said in the theme Paper.
+name = "Ivory"
+wallpaper = "ivory.jpg"
+
+[colors]
+paper = "#fbf0d8f2"
+ink = "#33241a"
+quiet = "#33241ac4"
+raised = "#33241a12"
+lit = "#33241a1e"
+line = "#33241a26"
+accent = "#70420f"
+glow = "#983a14"
+call = "#a3271c"
+tip = "#fff9ebfa"
+behind = "#fff6e0b0"

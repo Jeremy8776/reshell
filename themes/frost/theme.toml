@@ -1,0 +1,16 @@
+# Frost: light, cold blue for all skins that are on. What the names are for is said in the theme Paper.
+name = "Frost"
+wallpaper = "frost.jpg"
+
+[colors]
+paper = "#e4eef8f2"
+ink = "#13283c"
+quiet = "#13283cc4"
+raised = "#13283c12"
+lit = "#13283c1e"
+line = "#13283c24"
+accent = "#09526e"
+glow = "#3f45a0"
+call = "#a92440"
+tip = "#f7fbfffa"
+behind = "#f0f7ffb0"

@@ -28,7 +28,6 @@ lit = "#ffffff2b"
 ink = "#f6f7fa"
 quiet = "#f6f7fa99"
 accent = "#8fd3ff"
-dark = "#0b1720"                            # text on the accent
 glint = "#ffffff80"                         # the light on the upper edge
 shade = "#ffffff12"                         # and what is left of it below
 
@@ -353,7 +352,7 @@ when.pressed = { scale = 0.96 }
 [part.open_word]
 text = "Open"
 text_weight = 600
-color = "dark"
+color = "paper"
 
 [part.dismiss_it]
 type = "stack"
@@ -452,7 +451,7 @@ when."data.asks.count < 2" = { content = [], width = 0, padding = 0, opacity = 0
 text = "{data.asks.count}"
 text_size = 11
 text_weight = 700
-color = "dark"
+color = "paper"
 
 [part.asks]
 type = "list"
@@ -602,7 +601,7 @@ when.pressed = { scale = 0.96 }
 text = "{item.button_1}"
 text_weight = 600
 wrap = true
-color = "dark"
+color = "paper"
 
 [part.second_answer]
 type = "stack"

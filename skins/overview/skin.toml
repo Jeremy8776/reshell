@@ -14,7 +14,7 @@ paper = "#14181eee"
 raised = "#ffffff12"
 lit = "#ffffff20"
 ink = "#f2f5f7"
-quiet = "#f2f5f799"
+quiet = "#f2f5f79c"
 line = "#ffffff1c"
 accent = "#7fd1c0"
 

@@ -1,0 +1,16 @@
+# Fig: dark violet for all skins that are on. What the names are for is said in the theme Paper.
+name = "Fig"
+wallpaper = "fig.jpg"
+
+[colors]
+paper = "#22172ff2"
+ink = "#f3ebfa"
+quiet = "#f3ebfab8"
+raised = "#f3ebfa14"
+lit = "#f3ebfa20"
+line = "#f3ebfa22"
+accent = "#d9b4ff"
+glow = "#f4be72"
+call = "#ff8a9c"
+tip = "#322343fa"
+behind = "#120b1aa8"

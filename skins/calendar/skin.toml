@@ -24,12 +24,14 @@ from = "items"
 day = "my.day"
 
 [colors]
-paper = "#1b2430a6"
+paper = "#1b2430d9"
 raised = "#ffffff14"
 lit = "#ffffff2b"
 ink = "#ffffff"
-quiet = "#ffffffa6"
-today = "#ff5f57"
+quiet = "#ffffffb0"
+today = "#d8352d"                           # the ground of this day
+on_today = "#ffffff"                        # and the text on it
+call = "#ffbdb6"                            # text that wants something, light enough for any wallpaper
 glint = "#ffffff8c"                         # the light on the upper edge
 shade = "#ffffff14"                         # and what is left of it below
 
@@ -90,7 +92,7 @@ width = "fill"
 text_align = "left"
 text_size = 14
 text_weight = 700
-color = "today"
+color = "call"
 
 [part.number]
 text = "{day}"
@@ -229,7 +231,7 @@ text = "{item.text}"
 text_size = 12
 text_weight = 500
 when."item.other" = { opacity = 0.35 }
-when."item.today" = { text_weight = 700 }
+when."item.today" = { text_weight = 700, color = "on_today" }
 
 [part.dot]
 type = "shape"
@@ -237,7 +239,7 @@ shape = "circle"
 size = 4
 y = 9
 background = "quiet"
-when."item.today" = { background = "ink" }
+when."item.today" = { background = "on_today" }
 
 # What is on the day that was clicked
 
@@ -275,7 +277,7 @@ text_size = 11
 background = "raised"
 move = "turn"
 on.click = "undo remove"
-when.hover = { background = "today" }
+when.hover = { background = "today", color = "on_today" }
 
 [part.entries]
 type = "list"
@@ -320,7 +322,7 @@ width = "fill"
 text_align = "left"
 text_size = 12
 wrap = false
-when."item.late" = { color = "today" }
+when."item.late" = { color = "call" }
 
 [part.write]
 type = "field"

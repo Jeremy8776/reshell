@@ -18,6 +18,8 @@ name = "Neon"
 author = "Ann"
 ```
 
+The skins that come with Reshell are a pack too. The control panel calls it "Default". They lie in `skins` itself, such as `skins/dock`, and have no `pack.toml`.
+
 "Add skins" in the control panel opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
 
 To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
@@ -64,6 +66,9 @@ two. Your comments, the order and the layout of the file stay as they are.
 - A name in grey is a setting that is not in the file. It shows what counts without it.
 - The cross behind a setting takes it out of the file again.
 - The text box takes everything that this page allows, also what the slider does not reach.
+- While you choose a colour, a line in the picker says whether something with it gets hard to read, such as "2.9 to 1, needs 4.5". Below the
+  colours of the skin is a list of the worst ones, and a click goes there. Text needs 4.5 to 1. Large text, symbols and the filled part of a
+  meter need 3 to 1. "On a light wallpaper" means that the panel lets the wallpaper through: make its ground more solid.
 - What a skin contains, what it does when clicked, and its texts are changed in the file.
 
 ## How a skin is made
@@ -101,7 +106,7 @@ text_size = 30
 | `format` | Version of this format. Always 2. | 2 |
 | `name` | Name of the skin. | "Unnamed" |
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
-| `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins that come with Reshell into folders by it, and marks demos wherever they are. | none |
+| `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins of the pack "Default" into folders by it, and marks demos wherever they are. | none |
 | `font` | Name of an installed font. Empty for the Windows font. | "" |
 | `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 
@@ -2071,10 +2076,19 @@ several places covers all of them, and they have to make one box. A point is an 
 
 A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are two ways to use one:
 
-- **For all skins that are on.** Choose it in the control panel, under Settings, "Colours".
-- **For one skin.** Choose it on the page of that skin, under "Theme". It counts for more than the one for all. A skin can [bring themes of its own](#themes-of-a-skin).
+- **For all skins that are on.** Click it on the page "Themes" of the control panel. It also goes over those that have a choice of their own, and "Go back" brings that back.
+- **For one skin.** Choose it on the page of that skin, under "Theme". From then on it counts for more than the one for all, until you click one on the page "Themes" again. A skin can [bring themes of its own](#themes-of-a-skin).
 
-Two for all skins come with Reshell: [paper](../themes/paper/theme.toml), a light one, and [moss](../themes/moss/theme.toml), a dark green one.
+Ten for all skins come with Reshell, each with a wallpaper of its own:
+
+| Light | | Dark | |
+|---|---|---|---|
+| [paper](../themes/paper/theme.toml) | off-white with blue | [obsidian](../themes/obsidian/theme.toml) | hard black with white |
+| [ivory](../themes/ivory/theme.toml) | warm cream with brown | [graphite](../themes/graphite/theme.toml) | dark grey with light blue |
+| [frost](../themes/frost/theme.toml) | pale blue with deep teal | [harbour](../themes/harbour/theme.toml) | deep blue with cyan |
+| [petal](../themes/petal/theme.toml) | light pink with berry red | [fig](../themes/fig/theme.toml) | dark violet with lilac |
+| | | [ember](../themes/ember/theme.toml) | dark brown with orange |
+| | | [moss](../themes/moss/theme.toml) | dark green with lime |
 
 A theme is a folder in `themes`, beside `skins`, with a file called `theme.toml`. This is a whole one:
 
@@ -2118,8 +2132,8 @@ skins/neon/themes/dusk/theme.toml      for every skin of the pack
 - The file is the same as above. It can use every name in the `[colors]` of the skin, not only the usual ones.
 - The skin without a theme has the colours of its own file, so those need no theme.
 - A `wallpaper` in it counts only for a theme that is chosen for all skins.
-- **To make one without a text editor:** "Change its look", change the colours, give them a name and click "Save as theme". The new theme is in the folder of the
-  skin and chosen for it. The skin itself gets back the colours that it had when you opened the editor. Colours that are written out in a part stay changed.
+- **To make one without a text editor:** "Change its look", change the colours, give them a name and click "For this skin" or "For all skins". The new theme is in the folder of the
+  skin, or among those for all skins, and chosen for this one. The skin itself gets back the colours that it had when you opened the editor. Colours that are written out in a part stay changed.
 - "Make a copy" copies the themes too. To delete a theme, delete its folder.
 - `calendar`, `launcher` and `start` bring three each, to look at and to copy.
 
@@ -2137,6 +2151,8 @@ These names are the usual ones. Use them in your skin, and it fits every theme:
 | `glow`, `call` | A dot that says that something is there, and one that wants you |
 | `tip` | The ground of a small text beside something |
 | `behind` | The ground of names that stand on the wallpaper |
+
+Text on `accent`, `glow` or `call` is easy to read in every theme when it has the colour `paper`.
 
 ## What a skin cannot do
 

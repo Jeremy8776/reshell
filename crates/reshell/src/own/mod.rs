@@ -8,6 +8,7 @@
 //! words calls a function in its own script.
 mod ask_facts;
 mod connect_page;
+mod contrast;
 mod dialog;
 pub mod editor;
 mod editor_rows;
@@ -27,6 +28,7 @@ mod shelves;
 mod sign_page;
 mod skin_themes;
 mod theme_facts;
+mod theme_page;
 mod trail;
 
 use crate::alt_tab;
@@ -40,7 +42,7 @@ use crate::permit::Wish;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
-use crate::theme;
+use crate::theme::{self, Pick};
 use crate::winkey;
 pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
@@ -51,6 +53,7 @@ pub use shelves::Browse;
 use shelves::Page;
 pub use sign_page::Sign;
 use std::path::{Path, PathBuf};
+pub use theme_page::Shown as ThemePage;
 use windows::core::Result;
 
 const SKIN: &str = concat!(
@@ -65,12 +68,14 @@ const SKIN: &str = concat!(
     include_str!("settings_system.toml"),
     include_str!("version.toml"),
     include_str!("themes.toml"),
+    include_str!("theme_page.toml"),
     include_str!("skin_themes.toml"),
     include_str!("layouts.toml"),
     include_str!("connections.toml"),
     include_str!("sign_in.toml"),
     include_str!("editor.toml"),
-    include_str!("picker.toml")
+    include_str!("picker.toml"),
+    include_str!("contrast.toml")
 );
 /// The only panel in it.
 const MAIN: usize = 0;
@@ -242,6 +247,7 @@ impl App {
             theme_name: self.themes.name(),
             theme_problems: self.themes.all.as_ref().and_then(|t| t.problems.as_ref()),
             picked: on.iter().filter(|s| self.themes.pick(s).is_some()).count(),
+            themed: on.iter().filter(|s| matches!(self.themes.pick(s), Some(Pick::File(_)))).count(),
             skin_themes: &skin_themes,
             pick,
             skin_theme_name: self.themes.name_of(&self.desk.file),
@@ -255,6 +261,7 @@ impl App {
         let mut values = values(&facts);
         values.extend(self.updates.values());
         values.extend(self.layout_values());
+        values.extend(theme_page::values(&self.theme_page));
         values.extend(self.connect_values());
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
@@ -340,7 +347,10 @@ impl App {
             }
             // Whatever comes next finds the file as it is on the screen.
             self.save_edits(true);
-            if self.obey_layout(&order, &who) || self.obey_connect(&order, &who) {
+            if self.obey_layout(&order, &who)
+                || self.obey_theme(&order, &who)
+                || self.obey_connect(&order, &who)
+            {
                 continue;
             }
             let done = self.obey_order(&order, &who)?;
@@ -487,10 +497,6 @@ impl App {
             "folders" => return Ok(self.choose_folders(!self.folders.wanted)),
             "grid" => return Ok(self.choose_grid(!self.grid.snaps)),
             "grid_lines" => return Ok(self.show_grid(!self.grid.shown)),
-            "theme" => {
-                let file = self.entry_id(who).filter(|f| !f.is_empty()).map(PathBuf::from);
-                return Ok(self.choose_theme(file));
-            }
             "skin_theme" => return Ok(self.pick_clicked(who)),
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
             "light_page" => self.open_own(reshell_skin::COLORS),
@@ -526,7 +532,7 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 34] = [
+    const ORDERS: [&str; 33] = [
         "home",
         "settings",
         "up",
@@ -546,7 +552,6 @@ mod tests {
         "folders",
         "grid",
         "grid_lines",
-        "theme",
         "skin_theme",
         "wallpaper",
         "light_page",
@@ -574,6 +579,7 @@ mod tests {
             &ask_facts::ORDERS,
             &update::ORDERS,
             &layout_page::ORDERS,
+            &theme_page::ORDERS,
             &connect_page::ORDERS,
             &sign_page::ORDERS,
         ]
@@ -585,6 +591,7 @@ mod tests {
         given.extend(update::Updates::default().values());
         given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
         given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
+        given.extend(theme_page::values(&Default::default()));
         given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
         given.extend(
             ["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))),
@@ -618,6 +625,8 @@ mod tests {
             "run theme",
             "run skin_theme",
             "run theme_save",
+            "run theme_save_all",
+            "run theme_back",
             "run wallpaper",
             "run windows_key",
             "run folders",

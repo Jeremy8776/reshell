@@ -22,7 +22,7 @@ kinds = ["note"]
 paper = "#fff8e7f5"
 raised = "#ffffff"
 ink = "#33302a"
-quiet = "#33302a99"
+quiet = "#33302ab8"
 warm = "#ff9f6b"
 line = "#33302a1f"
 
@@ -70,7 +70,8 @@ radius = 10
 background = "line"
 on.click = "undo remove"
 [part.undo.when.hover]
-background = "warm"
+background = "raised"
+border = "warm"
 [part.undo.when.pressed]
 scale = 0.9
 

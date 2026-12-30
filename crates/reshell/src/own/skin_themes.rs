@@ -3,6 +3,7 @@
 //!
 //! Saving moves the new colours out of the skin and into the theme: the skin gets back those that it had when the
 //! editor was opened, and the theme is picked for it. So nothing looks different, and the first colours are not lost.
+//! It goes into the folder of the skin, or among those for all skins, where the page with the themes has it too.
 use super::editor::color_text;
 use super::facts::{Facts, text};
 use super::theme_facts::{button, found, three};
@@ -82,24 +83,41 @@ fn folder_for(name: &str) -> String {
 }
 
 /// The file of a theme with these colours.
-fn text_of(name: &str, colors: &Colors) -> String {
+fn text_of(name: &str, colors: &Colors, whose: &str) -> String {
     let plain =
         |n: &str| n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') && !n.is_empty();
     let key = |n: &str| if plain(n) { n.to_string() } else { quoted(n) };
     let lines: String =
         colors.iter().map(|(n, c)| format!("{} = \"{}\"\n", key(n), color_text(*c))).collect();
-    format!("# Colours for the skin in whose folder this is.\nname = {}\n\n[colors]\n{lines}", quoted(name))
+    format!("# Colours for {whose}.\nname = {}\n\n[colors]\n{lines}", quoted(name))
 }
 
 /// Write a new theme into the folder of this skin. Nothing is ever written over.
 fn save(skin: &Path, typed: &str, colors: &Colors) -> Result<PathBuf, String> {
+    let place = skin.parent().ok_or("The skin has no folder")?.join("themes");
+    save_in(&place, &theme::list_of(skin), typed, colors, "the skin in whose folder this is")
+}
+
+/// The same for all skins, into this folder.
+fn save_for_all(place: &Path, typed: &str, colors: &Colors) -> Result<PathBuf, String> {
+    let there: Vec<Found> = theme::files_in(place).into_iter().map(theme::look).collect();
+    save_in(place, &there, typed, colors, "all skins that are on")
+}
+
+/// `there`: the themes beside which it will stand. None of them may have its name.
+fn save_in(
+    place: &Path,
+    there: &[Found],
+    typed: &str,
+    colors: &Colors,
+    whose: &str,
+) -> Result<PathBuf, String> {
     let name = name_of(typed)?;
     if colors.is_empty() {
         return Err(
             "This skin has no colours with names, so there is nothing that a theme could change.".into()
         );
     }
-    let there = theme::list_of(skin);
     if there.len() >= MOST {
         return Err(format!(
             "There are {MOST} themes, and that is the most. Delete the folder of one first."
@@ -108,11 +126,10 @@ fn save(skin: &Path, typed: &str, colors: &Colors) -> Result<PathBuf, String> {
     if there.iter().any(|t| t.name.to_lowercase() == name.to_lowercase()) {
         return Err(format!("There is a theme called {name} already. Give this one another name."));
     }
-    let text = text_of(&name, colors);
+    let text = text_of(&name, colors, whose);
     Theme::parse(&text).map_err(|p| p.to_string())?;
     let fail = |e: std::io::Error| format!("The theme cannot be saved: {e}");
-    let place = skin.parent().ok_or("The skin has no folder")?.join("themes");
-    std::fs::create_dir_all(&place).map_err(fail)?;
+    std::fs::create_dir_all(place).map_err(fail)?;
     let folder = place.join(folder_for(&name));
     std::fs::create_dir(&folder).map_err(|e| match e.kind() {
         std::io::ErrorKind::AlreadyExists => {
@@ -140,14 +157,20 @@ impl App {
         self.pick_theme(&self.desk.file.clone(), pick)
     }
 
-    /// Save the colours that the skin in the editor has now as a theme, and leave the editor.
-    pub(super) fn save_theme(&mut self) -> Result<(), String> {
+    /// Save the colours that the skin in the editor has now as a theme, and leave the editor. `all`: every skin can have
+    /// it, not only this one.
+    pub(super) fn save_theme(&mut self, all: bool) -> Result<(), String> {
         let typed = self.panel.as_ref().and_then(|p| p.session.my.get("theme_name")).map(Val::show);
         self.end_swing();
         let Some(e) = &self.editor else { return Ok(()) };
         let first = write::take_group(&e.text, &e.first, "colors")?;
         let skin = self.desk.file.clone();
-        let file = save(&skin, &typed.unwrap_or_default(), &self.desk.live.skin().colors)?;
+        let (typed, colors) = (typed.unwrap_or_default(), &self.desk.live.skin().colors);
+        let file = if all {
+            save_for_all(&theme::folder_for_all(&self.places)?, &typed, colors)?
+        } else {
+            save(&skin, &typed, colors)?
+        };
         self.themes.set_pick(&skin, Some(Pick::File(file)));
         // The theme has them now. Should the skin not take back its first ones, it keeps the new ones, which look the same.
         if self.show_text(&first).is_ok() {
@@ -191,6 +214,13 @@ mod tests {
         assert!(save(&file, "Rose, glass", &colors).unwrap_err().contains("already"));
         assert!(save(&file, " ", &colors).is_err() && save(&file, "None", &Colors::new()).is_err());
         assert_eq!((std::fs::read(&new).unwrap(), theme::list_of(&file).len()), (first, 1));
+        // Among those for all it may have the name of one of a skin, but not that of one that is there.
+        let place = top.join("themes");
+        let shared = save_for_all(&place, "Rose Glass!", &colors).unwrap();
+        assert!(shared.ends_with("themes/rose-glass/theme.toml") && shared.starts_with(&place));
+        assert_eq!(theme::look(shared.clone()).colors, colors);
+        assert!(std::fs::read_to_string(&shared).unwrap().starts_with("# Colours for all skins"));
+        assert!(save_for_all(&place, "ROSE glass!", &colors).unwrap_err().contains("already"));
         std::fs::remove_dir_all(top).unwrap();
     }
 

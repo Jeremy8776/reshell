@@ -3,7 +3,7 @@
 //! text on the screen and saves it.
 use reshell_skin::knobs::{self, Knob, Means, Thing, number};
 use reshell_skin::topics::Topic;
-use reshell_skin::{Color, write};
+use reshell_skin::{Color, Faint, write};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -58,6 +58,8 @@ pub struct Editor {
     pub mix: [f32; 4],
     mixed: String,
     pub note: Option<String>,
+    /// What is hard to read, and the text for which that was found out. See `contrast.rs`.
+    pub faint: Option<(String, Vec<Faint>)>,
     /// The size of the screen, for the sliders of a free panel.
     pub area: (f32, f32),
 }
@@ -107,6 +109,7 @@ impl Editor {
             mix: [0.0; 4],
             mixed: String::new(),
             note: None,
+            faint: None,
             area,
         };
         e.look();
