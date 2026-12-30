@@ -1,5 +1,5 @@
 //! Reads a description, and says in a sentence what is wrong with one.
-use crate::Path;
+use crate::{Path, Refused};
 use reshell_address::{Url, escaped};
 use reshell_items::{Day, Kind};
 use toml::de::{DeTable, DeValue};
@@ -19,6 +19,7 @@ pub struct Service {
     pub register: Option<Url>,
     pub sign_in: SignIn,
     pub reads: Vec<Read>,
+    pub refused: Refused,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +49,7 @@ pub struct Read {
     pub kind: Kind,
     /// The person can say no to some of these. Without all of them it is not read.
     pub needs: Vec<String>,
-    /// What to look at when the service does not let us in.
+    /// What to look at when the service does not let us in, and its answer has no reason that we can read.
     pub hint: Option<String>,
     /// Days before and after today, for `{from}` and `{to}`.
     pub days: (i32, i32),
@@ -92,21 +93,21 @@ pub struct Take {
 type Table<'a> = DeTable<'a>;
 
 /// A table, and which of its names have been asked for.
-struct Look<'a> {
+pub(crate) struct Look<'a> {
     t: &'a Table<'a>,
     at: &'static str,
     known: std::cell::RefCell<Vec<&'static str>>,
 }
 
 impl<'a> Look<'a> {
-    fn new(t: &'a Table<'a>, at: &'static str) -> Look<'a> {
+    pub(crate) fn new(t: &'a Table<'a>, at: &'static str) -> Look<'a> {
         Look { t, at, known: Default::default() }
     }
     fn get(&self, n: &'static str) -> Option<&'a DeValue<'a>> {
         self.known.borrow_mut().push(n);
         self.t.get(n).map(|v| v.get_ref())
     }
-    fn wrong<T>(&self, n: &str, why: &str) -> Result<T, String> {
+    pub(crate) fn wrong<T>(&self, n: &str, why: &str) -> Result<T, String> {
         Err(format!("{n}{} {why}", self.at))
     }
     fn maybe(&self, n: &'static str) -> Result<Option<String>, String> {
@@ -118,7 +119,7 @@ impl<'a> Look<'a> {
             },
         }
     }
-    fn text(&self, n: &'static str) -> Result<String, String> {
+    pub(crate) fn text(&self, n: &'static str) -> Result<String, String> {
         self.maybe(n)?.map_or_else(|| self.wrong(n, "is missing"), Ok)
     }
     fn flag(&self, n: &'static str) -> Result<bool, String> {
@@ -127,7 +128,7 @@ impl<'a> Look<'a> {
             Some(v) => v.as_bool().map_or_else(|| self.wrong(n, "is true or false"), Ok),
         }
     }
-    fn texts(&self, n: &'static str) -> Result<Vec<String>, String> {
+    pub(crate) fn texts(&self, n: &'static str) -> Result<Vec<String>, String> {
         let Some(v) = self.get(n) else { return Ok(vec![]) };
         let all = v.as_array().map(|a| a.iter().map(|v| v.get_ref().as_str().map(String::from)).collect());
         all.flatten().map_or_else(|| self.wrong(n, "is a list of texts, such as [\"read\"]"), Ok)
@@ -137,6 +138,12 @@ impl<'a> Look<'a> {
             None => Ok(None),
             Some(v) => v.as_table().map_or_else(|| self.wrong(n, "has to be a table"), |t| Ok(Some(t))),
         }
+    }
+    /// Those that are written as `[[name]]`.
+    pub(crate) fn tables(&self, n: &'static str) -> Result<Vec<&'a Table<'a>>, String> {
+        let Some(v) = self.get(n) else { return Ok(vec![]) };
+        let all = v.as_array().map(|a| a.iter().map(|v| v.get_ref().as_table()).collect::<Option<Vec<_>>>());
+        all.flatten().map_or_else(|| self.wrong(n, "has to be written in [[two brackets]]"), Ok)
     }
     fn path(&self, n: &'static str) -> Result<Option<Path>, String> {
         Ok(self.maybe(n)?.map(|p| p.split('.').map(String::from).collect()))
@@ -174,7 +181,7 @@ impl<'a> Look<'a> {
         }
     }
     /// A name that means nothing is most likely a mistake.
-    fn end(&self) -> Result<(), String> {
+    pub(crate) fn end(&self) -> Result<(), String> {
         let known = self.known.borrow();
         match self.t.keys().map(|k| k.get_ref()).find(|k| !known.iter().any(|n| *n == &k[..])) {
             None => Ok(()),
@@ -209,13 +216,15 @@ impl Service {
             }
             _ => return Err("[[read]] is missing, so there is nothing to show".into()),
         };
+        let refused = top.table("refused")?.map(|t| Refused::read(&Look::new(t, " in [refused]")));
+        let refused = refused.transpose()?.unwrap_or_default();
         let about = top.maybe("about")?.unwrap_or_default();
         let register = top.maybe_url("register")?;
         top.end()?;
-        Ok(Service { id: id.into(), name, about, register, sign_in, reads })
+        Ok(Service { id: id.into(), name, about, register, sign_in, reads, refused })
     }
 
-    /// Everything that may get a key to the account, each once. The page in the browser gets none.
+    /// Everything that may get a key to the account, each once. The pages in the browser get none.
     pub fn hosts(&self) -> Vec<String> {
         let sign = [Some(&self.sign_in.token), self.sign_in.withdraw.as_ref()];
         let from = self.reads.iter().flat_map(|r| [Some(&r.from), r.lists.as_ref().map(|l| &l.from)]);

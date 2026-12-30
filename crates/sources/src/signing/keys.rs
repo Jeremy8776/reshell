@@ -1,7 +1,8 @@
 //! Gets keys to an account, renews them and gives them back.
 use crate::fetch::{Trouble, send};
 use crate::json::{Path, at, number_at, text_at, whole};
-use reshell_service::{Client, Grant, Refusal, Service, withdrawal};
+use reshell_address::Url;
+use reshell_service::{Client, Grant, Means, Refusal, Service, withdrawal};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -18,15 +19,20 @@ pub struct Keys {
     pub renew: Option<String>,
 }
 
-/// Why there is no key, and whether only a new sign-in helps.
+/// Why there is no key or no answer.
 pub struct NoKey {
     pub trouble: Trouble,
-    pub ended: bool,
+    /// A new sign-in can help.
+    pub sign_again: bool,
+    /// What the service means by it, when that is known.
+    pub means: Option<Means>,
+    /// The page of the service where it can be put right.
+    pub link: Option<Box<Url>>,
 }
 
 impl From<Trouble> for NoKey {
     fn from(trouble: Trouble) -> NoKey {
-        NoKey { trouble, ended: false }
+        NoKey { trouble, sign_again: false, means: None, link: None }
     }
 }
 
@@ -41,10 +47,8 @@ pub fn ask(s: &Service, form: &str) -> Result<Grant, NoKey> {
     let all = whole(&answer).map_err(|_| odd())?;
     if !(200..300).contains(&status) {
         let r = Refusal::of(s, &text_at(&all, &name("error")).unwrap_or_default());
-        return Err(NoKey {
-            trouble: Trouble { why: r.why, wait: None, status: Some(status) },
-            ended: r.ended,
-        });
+        let trouble = Trouble { why: r.why, wait: None, status: Some(status) };
+        return Err(NoKey { sign_again: r.ended, ..trouble.into() });
     }
     // It goes into a header, so nothing in it may begin a new line.
     let access = text_at(&all, &name("access_token"));

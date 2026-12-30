@@ -18,7 +18,8 @@ use crate::wanted::About;
 use connected::From;
 pub use connected::{Connected, Connection};
 use kept::Kept;
-use reshell_items::{Book, Day, Item, Kind, Span};
+use reshell_address::Url;
+use reshell_items::{Book, Day, Item, Kind, Span, sentences};
 use reshell_service::Service;
 use reshell_skin::{Answer, MOST_ENTRIES, Record, Val, today};
 use reshell_sources::{BooksNews, Place};
@@ -41,15 +42,10 @@ const NO_SERVICE: &str = "Reshell has no description of this service any more";
 pub struct Heard {
     pub book: Option<Book>,
     pub failed: Option<String>,
-    /// Of an account: only a new sign-in helps.
-    pub ended: bool,
-}
-
-impl Heard {
-    /// Whether a part of it was not read, which another sign-in can mend.
-    fn lacks(&self) -> bool {
-        self.book.as_ref().is_some_and(|b| b.lacks.is_some())
-    }
+    /// Of an account: a new sign-in can help.
+    pub sign_again: bool,
+    /// Of an account: pages of its service where something can be put right.
+    pub links: Vec<Url>,
 }
 
 #[derive(Default)]
@@ -170,26 +166,27 @@ impl Items {
     /// Whether this is an account that can only be read after a new sign-in, and at which service.
     pub fn sign_again(&self, c: &Connection) -> Option<&Arc<Service>> {
         let From::Account(a) = &c.from else { return None };
-        let ended = self.heard.get(&c.number).is_some_and(|h| h.ended || h.lacks());
-        self.services.get(&a.service).filter(|_| ended || c.place(&self.services).is_none())
+        let helps = self.heard.get(&c.number).is_some_and(|h| h.sign_again);
+        self.services.get(&a.service).filter(|_| helps || c.place(&self.services).is_none())
     }
 
     /// False: it belongs to one that is not there any more.
-    fn learn(&mut self, n: BooksNews) -> bool {
+    pub fn learn(&mut self, n: BooksNews) -> bool {
         if self.connected.name(n.id).is_none() {
             return false;
         }
         let h = self.heard.entry(n.id).or_default();
         match n.book {
-            Ok(b) => *h = Heard { book: Some(b), failed: None, ended: false },
-            Err(e) => (h.failed, h.ended) = (Some(e), n.ended),
+            Ok(b) => (h.book, h.failed) = (Some(b), None),
+            Err(e) => h.failed = Some(e),
         }
+        (h.sign_again, h.links) = (n.sign_again, n.links);
         true
     }
 
     #[cfg(test)]
     pub fn hears(&mut self, id: u32, book: Result<Book, String>) {
-        assert!(self.learn(BooksNews { id, book, ended: false, renewed: None }));
+        assert!(self.learn(BooksNews { id, book, sign_again: false, links: vec![], renewed: None }));
     }
 
     /// The service has given a new key in place of the old one.
@@ -238,7 +235,7 @@ impl Items {
         Told {
             values: values(&list, all.len(), span.today, removed),
             list,
-            failed: (!failed.is_empty()).then(|| failed.join(". ")),
+            failed: (!failed.is_empty()).then(|| sentences(&failed)),
         }
     }
 }
@@ -382,7 +379,8 @@ mod tests {
         );
         all.hears(1, from_calendar(&file));
         all.hears(2, Err("no answer".into()));
-        assert!(!all.learn(BooksNews { id: 7, book: Err("gone".into()), ended: false, renewed: None }));
+        let gone = Err("gone".into());
+        assert!(!all.learn(BooksNews { id: 7, book: gone, sign_again: false, links: vec![], renewed: None }));
 
         let t = all.told(&span(&[Kind::Event, Kind::Task], "2027-01-03", 1));
         assert_eq!(titles(&t), ["Late", "Paint", "Launch", "Fair", "Someday"]);

@@ -19,7 +19,7 @@ mod zone;
 
 pub use book::{Book, Entry, Span};
 pub use day::Day;
-pub use item::{Item, Kind, LONGEST_TEXT, LONGEST_TITLE, cut, mark};
+pub use item::{Item, Kind, LONGEST_TEXT, LONGEST_TITLE, cut, ended, mark, sentences};
 pub use plain::{FIELDS, Given, item as one_of, read as from_fields};
 pub use timed::{Time, moment, timed};
 

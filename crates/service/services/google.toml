@@ -12,6 +12,29 @@ back = "http://127.0.0.1"
 secret = true
 client_file = "installed"
 
+# What Google says when it does not let Reshell in. Its guide to errors: https://developers.google.com/workspace/calendar/api/guides/errors
+# "details" has entries of several kinds in no fixed order: one with the reason, one with links.
+[refused]
+reason = ["error.details.0.reason", "error.details.1.reason", "error.details.2.reason", "error.errors.0.reason"]
+says = ["error.message"]
+link = ["error.details.0.links.0.url", "error.details.1.links.0.url", "error.details.2.links.0.url", "error.errors.0.extendedHelp"]
+hosts = ["console.developers.google.com", "console.cloud.google.com"]
+
+[[refused.known]]
+reasons = ["SERVICE_DISABLED", "accessNotConfigured"]
+means = "off"
+why = "Its API is switched off in your Google project. Switch it on there, wait a few minutes, then read again"
+
+[[refused.known]]
+reasons = ["ACCESS_TOKEN_SCOPE_INSUFFICIENT", "insufficientPermissions"]
+means = "permission"
+why = "Google says that you have not allowed this. Sign in again and tick it"
+
+[[refused.known]]
+reasons = ["RATE_LIMIT_EXCEEDED", "rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded"]
+means = "often"
+why = "Google was asked too often. Reshell tries again later by itself"
+
 # Every calendar that is ticked in Google Calendar.
 [[read]]
 what = "Google Calendar"
@@ -20,7 +43,6 @@ needs = [
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   "https://www.googleapis.com/auth/calendar.events.readonly",
 ]
-hint = "Is the Google Calendar API switched on in your project?"
 days = [180, 400]
 from = "https://www.googleapis.com/calendar/v3/calendars/{list}/events?singleEvents=true&maxResults=1000&timeMin={from}&timeMax={to}&fields=nextPageToken,items(id,summary,description,location,start(date,dateTime),end(date,dateTime))"
 rows = "items"
@@ -48,7 +70,6 @@ end = "end.dateTime"
 what = "Google Tasks"
 kind = "task"
 needs = ["https://www.googleapis.com/auth/tasks.readonly"]
-hint = "Is the Google Tasks API switched on in your project?"
 from = "https://tasks.googleapis.com/tasks/v1/lists/{list}/tasks?maxResults=100&showCompleted=false&showAssigned=true&fields=nextPageToken,items(id,title,notes,due)"
 rows = "items"
 next = "nextPageToken"

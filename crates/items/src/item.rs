@@ -56,3 +56,29 @@ pub fn mark(parts: &[&str]) -> String {
     }
     format!("{h:016x}")
 }
+
+/// Sentences one after the other. Each but the last ends with a mark: its own, or a point.
+pub fn sentences(all: &[String]) -> String {
+    let all: Vec<&str> = all.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+    let (last, first) = all.split_last().unwrap_or((&"", &[]));
+    first.iter().map(|s| ended(s) + " ").collect::<String>() + last
+}
+
+/// A sentence with a mark at its end, and never with two.
+pub fn ended(s: &str) -> String {
+    let s = s.trim_end();
+    if s.ends_with(['.', '?', '!', '…']) { s.into() } else { format!("{s}.") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sentences_have_one_mark_each() {
+        let all = |s: &[&str]| sentences(&s.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(all(&["One", "Is it two?", " ", "Three."]), "One. Is it two? Three.");
+        assert_eq!((all(&[]), all(&["One"])), (String::new(), "One".into()));
+        assert_eq!([ended("Is it?"), ended("It is"), ended("Yes. ")], ["Is it?", "It is.", "Yes."]);
+    }
+}

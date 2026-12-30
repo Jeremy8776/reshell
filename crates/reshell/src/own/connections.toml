@@ -151,6 +151,8 @@ type = "column"
 width = "fill"
 gap = 1
 content = ["connection_name", "connection_from", "connection_state"]
+when."item.mend" = { content = ["connection_name", "connection_from", "connection_state", "connect_way"] }
+when."item.sure" = { content = ["connection_name", "connection_from", "connection_state"] }
 
 [part.connection_name]
 text = "{item.name}"
@@ -176,6 +178,26 @@ color = "quiet"
 wrap = true
 when."item.bad" = { color = "bad" }
 when."item.sure" = { text = "Remove it here? What is in it stays as it is.", color = "quiet" }
+
+# In the browser, at the service.
+[part.connect_way]
+type = "row"
+width = "fill"
+padding = [6, 0, 0, 0]
+content = ["connect_mend", "flex"]
+
+[part.connect_mend]
+text = "Put it right"
+label = "Open {item.mend} to put {item.name} right"
+padding = [6, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run connect_mend"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
 
 [part.connect_again]
 text = "Read again"

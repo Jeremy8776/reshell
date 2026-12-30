@@ -12,14 +12,16 @@ use super::sign_page::{self, Sign};
 use crate::app::App;
 use crate::clipboard;
 use crate::items::{Connection, Items};
+use reshell_items::{ended, sentences};
 use reshell_skin::{Record, Val, Who};
 use std::path::Path;
 
-pub const ORDERS: [&str; 7] = [
+pub const ORDERS: [&str; 8] = [
     "connections",
     "connect_paste",
     "connect_file",
     "connect_again",
+    "connect_mend",
     "connect_remove",
     "connect_sure",
     "connect_keep",
@@ -39,7 +41,7 @@ pub struct Shown {
 /// How it does, in one line, and whether that is bad.
 fn state(all: &Items, c: &Connection) -> (String, bool) {
     if let Some(e) = all.wrong(c) {
-        return (format!("It does not work: {}.", e.trim_end_matches('.')), true);
+        return (format!("It does not work: {}", ended(&e)), true);
     }
     let Some(b) = all.heard(c.number).and_then(|h| h.book.as_ref()) else {
         return ("It is being read.".into(), false);
@@ -51,7 +53,16 @@ fn state(all: &Items, c: &Connection) -> (String, bool) {
     let left = b.why.as_ref().map(|why| format!("Left out: {}. The first one, {why}", b.left));
     let bad: Vec<String> = b.lacks.iter().cloned().chain(left).collect();
     let all: Vec<String> = std::iter::once(count).chain(bad.iter().cloned()).collect();
-    (all.join(". "), !bad.is_empty())
+    (sentences(&all), !bad.is_empty())
+}
+
+/// Where the pages are on which it can be put right. Nothing: there are none. The host is all that is shown of them.
+fn mend(all: &Items, c: &Connection) -> String {
+    let links = all.heard(c.number).map_or(&[][..], |h| &h.links);
+    let mut hosts: Vec<String> = links.iter().map(|l| l.host.to_string()).collect();
+    hosts.sort();
+    hosts.dedup();
+    hosts.join(" and ")
 }
 
 /// Everything the page shows, except the name that is being typed.
@@ -65,6 +76,7 @@ pub fn values(all: &Items, shown: &Shown, sign: &Sign) -> Record {
             ("state".into(), text(state)),
             ("bad".into(), Val::Flag(bad)),
             ("sign".into(), Val::Flag(all.sign_again(c).is_some())),
+            ("mend".into(), text(mend(all, c))),
             ("sure".into(), Val::Flag(shown.sure == Some(c.number))),
         ])
     };
@@ -120,6 +132,12 @@ impl App {
             }
             ("connect_again", Some(n)) => {
                 self.hub.sources.read_again(n);
+                Ok(())
+            }
+            // One page for each thing that is not right.
+            ("connect_mend", Some(n)) => {
+                let links = self.hub.sources.items.heard(n).map(|h| h.links.clone());
+                links.into_iter().flatten().for_each(|l| self.browse_to(&l.whole()));
                 Ok(())
             }
             // The first click only asks.
@@ -188,6 +206,7 @@ pub fn made() -> Record {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use reshell_sources::BooksNews;
 
     #[test]
     fn each_connection_says_how_it_does() {
@@ -199,5 +218,28 @@ mod tests {
         assert_eq!([&rows[0]["bad"], &rows[1]["bad"]], [&Val::Flag(false), &Val::Flag(true)]);
         assert!(rows[2]["sure"].holds() && !rows[0]["sure"].holds());
         assert_eq!(get(0, "from"), "D:/boats.ics");
+    }
+
+    #[test]
+    fn what_can_be_put_right_has_a_button_with_its_host() {
+        let folder = std::env::temp_dir().join(format!("reshell-connect-mend-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let mut all = Items::read(&folder);
+        all.connected.add_file("Boats", Path::new("D:/boats.ics")).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        let links = ["https://a.example.org/on?p=1", "https://a.example.org/on?p=2"];
+        let links = links.map(|l| reshell_address::Url::parse(l).unwrap()).to_vec();
+        let book = Err("Trips: Is it on? Jobs: It is off. Do it there!".into());
+        all.learn(BooksNews { id: 1, book, sign_again: false, links, renewed: None });
+        let get = |all: &Items, n: &str| {
+            let v = values(all, &Shown::default(), &Sign::default());
+            let Val::List(rows) = &v["connections"] else { panic!() };
+            rows[0][n].show()
+        };
+        assert_eq!(get(&all, "mend"), "a.example.org");
+        assert_eq!(get(&all, "state"), "It does not work: Trips: Is it on? Jobs: It is off. Do it there!");
+        // It is gone as soon as it works.
+        all.hears(1, reshell_items::from_calendar("BEGIN:VCALENDAR\nEND:VCALENDAR"));
+        assert_eq!((get(&all, "mend"), get(&all, "state")), (String::new(), "0 entries".into()));
     }
 }

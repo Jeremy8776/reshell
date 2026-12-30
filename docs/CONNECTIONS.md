@@ -19,6 +19,7 @@ Google wants to know which program asks. So make a project of your own there onc
 5. Your browser opens. Sign in there and allow it. Reshell never sees your password.
 
 - Google lets you untick single things. Then Reshell shows the rest, and says what is missing. "Sign in again" asks once more.
+- When Google says no, the page says why. If one of the two things above is not switched on, "Put it right" opens Google's page for it. Switch it on, wait a few minutes, then click "Read again".
 - Events are there from 180 days ago until 400 days ahead. Reshell reads them every 15 minutes while a skin shows them.
 - The key to your account is encrypted for your Windows account, goes to Google only, and is never shown.
 - **When you remove the connection, Reshell gives the key back.** Google then ends everything that it has given to this project. If you have connected the same Google account twice, sign in again with the other one.

@@ -25,6 +25,22 @@ client_file = "installed"
 scopes = ["offline"]
 extra = { prompt = "consent" }
 
+[refused]
+reason = ["error.code"]
+says = ["error.message"]
+link = ["error.help"]
+hosts = ["boats.example.org"]
+
+[[refused.known]]
+reasons = ["no_api"]
+means = "off"
+why = "The club has not switched this on for you. Do it under Settings, Programs"
+
+[[refused.known]]
+reasons = ["busy"]
+means = "often"
+why = "The club was asked too often. Reshell tries again later by itself"
+
 [[read]]
 what = "Trips"
 kind = "event"
@@ -95,7 +111,7 @@ done_is = "finished"
 | `what` | What it is called in messages | yes |
 | `kind` | "event", "task" or "note" | yes |
 | `needs` | The scopes without which it cannot be read. The person can say no to some of them, and then the rest still works | |
-| `hint` | What to look at when the service does not let Reshell in | |
+| `hint` | What to look at when the service does not let Reshell in and gives no reason that Reshell can read, see [below](#refused-why-it-does-not-let-reshell-in) | |
 | `from` | Its address. `{from}` and `{to}` become times such as `2027-01-03T00:00:00Z`, and `{list}` one of the lists below. They can only stand after the host | yes |
 | `days` | Days before and after today, for `{from}` and `{to}`. Without it 180 and 400 | |
 | `rows` | Where the list is in the answer, such as "items". Without it the answer is the list | |
@@ -115,6 +131,35 @@ that is true.
 | `last`, `before` | The last day, or the day after the last one, as most calendars say it | |
 | `done` | true for a task that is done, or a text | |
 | `done_is` | The text in `done` that means that it is done | |
+
+## `[refused]`, why it does not let Reshell in
+
+All of it is optional. A service that says no with the number 401, 403 or 429 mostly says why in its answer. This tells Reshell where to look and what it means, so the page
+"Connections" says that in place of a guess. Points lead further in as above, and a number is a place in a list: "error.details.0.reason".
+
+| Name | What it is | Needed |
+|---|---|---|
+| `reason` | Where the short word for the reason can stand. All of these places are looked at | with `known` |
+| `says` | Where a sentence for people can stand. It is shown when no reason is known. The first place with one counts | |
+| `link` | Where the address of a page can stand on which it can be put right. The first one that is allowed counts | |
+| `hosts` | The hosts to which such a link may lead, such as `boats.example.org` | with `link` |
+
+`[[refused.known]]`, one for all reasons that mean the same:
+
+| Name | What it is | Needed |
+|---|---|---|
+| `reasons` | The words, exactly as the service writes them. The first `known` with one of them counts | yes |
+| `means` | What it is, see below | yes |
+| `why` | What to tell the person, in your own words | yes |
+
+| `means` | When | What Reshell does |
+|---|---|---|
+| `off` | Something has to be switched on at the service | Shows the rest, and has a button for the link |
+| `permission` | The person or the service has not allowed it | Shows the rest, and offers another sign-in, and the link if there is one |
+| `often` | It was asked too often | Keeps the last answer, and tries again later by itself. 429 always means this |
+
+What the service says is shown as plain text of up to 200 letters. Addresses, long words and long numbers in it are left out, and all of it when a key or your client is in it. A link needs `https://`. It
+is opened in your browser only when you click its button, and its host gets no key from Reshell.
 
 ## What Reshell sees to
 

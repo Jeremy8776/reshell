@@ -19,6 +19,23 @@ withdraw = "AT/withdraw"
 back = "http://127.0.0.1"
 secret = true
 client_file = "installed"
+[refused]
+reason = ["no.0.why", "no.1.why"]
+says = ["said"]
+link = ["no.0.go", "no.1.go"]
+hosts = ["help.example.org"]
+[[refused.known]]
+reasons = ["OFF"]
+means = "off"
+why = "It is switched off"
+[[refused.known]]
+reasons = ["NOT_YOURS"]
+means = "permission"
+why = "You have not allowed it"
+[[refused.known]]
+reasons = ["TOO_OFTEN"]
+means = "often"
+why = "Boats was asked too often"
 [[read]]
 what = "Trips"
 kind = "event"
@@ -62,6 +79,8 @@ struct Knows {
     /// What the person ticks.
     scopes: &'static str,
     jobs: &'static str,
+    /// With what it says no to them, when there are none.
+    no: (&'static str, String),
 }
 
 struct Made {
@@ -119,7 +138,12 @@ fn answer(k: &mut Knows, q: &str) -> Vec<u8> {
         }
         "/of/a%20b" => ok(r#"{"more":"2","items":[{"id":"1","t":"Out","at":"2027-01-03T10:00:00Z"}]}"#),
         "/of/c" => ok("{}"),
-        "/jobs" if k.jobs.is_empty() => says("403 No", ""),
+        "/jobs" if k.jobs.is_empty() => {
+            let (status, b) = &k.no;
+            // More is promised than comes.
+            let long = b.len() + if b.ends_with("BREAKS OFF") { 9 } else { 0 };
+            format!("HTTP/1.1 {status}\r\nContent-Length: {long}\r\n\r\n{b}").into_bytes()
+        }
         "/jobs" => ok(k.jobs),
         _ => says("404 Not Found", ""),
     }
@@ -242,9 +266,10 @@ fn an_account_is_read_with_all_its_lists_and_pages() {
 fn a_part_that_is_shut_takes_nothing_from_the_rest() {
     let m = made();
     let mut a = signed(&m);
-    m.knows.lock().unwrap().jobs = "";
+    refuses(&m, "403 No", "");
     let o = read(&a, Keys::default());
     assert_eq!(titles(&o), ["Out", "Back"]);
+    assert!(o.sign_again && o.links.is_empty());
     let lacks = o.book.unwrap().lacks.unwrap();
     assert!(lacks.starts_with("Jobs: ") && lacks.ends_with("does not let us in (403). Is it switched on?"));
     a.scopes = Some(vec!["jobs".into()]);
@@ -256,7 +281,102 @@ fn a_part_that_is_shut_takes_nothing_from_the_rest() {
     // The service has taken the access back.
     m.knows.lock().unwrap().renew = "other".into();
     let o = read(&a, Keys::default());
-    assert!(o.ended && o.book.unwrap_err().contains("has ended. Sign in again"));
+    assert!(o.sign_again && o.book.unwrap_err().contains("has ended. Sign in again"));
+}
+
+/// From now on it says no to the jobs, like this.
+fn refuses(m: &Made, status: &'static str, body: &str) {
+    let mut k = m.knows.lock().unwrap();
+    (k.jobs, k.no) = ("", (status, body.into()));
+}
+
+/// What is missing, of an account in which the rest is there.
+fn missing(o: &Outcome) -> &str {
+    assert_eq!(titles(o), ["Out", "Back"]);
+    o.book.as_ref().unwrap().lacks.as_deref().unwrap()
+}
+
+#[test]
+fn what_is_switched_off_says_so_and_where_to_switch_it_on() {
+    let m = made();
+    let mut a = signed(&m);
+    let off = r#"{"no":[{"go":"https://help.example.org/on?p=1"},{"why":"OFF"}],"said":"made-up"}"#;
+    refuses(&m, "403 No", off);
+    let o = read(&a, Keys::default());
+    assert_eq!(missing(&o), "Jobs: It is switched off");
+    assert_eq!(o.links.iter().map(|l| l.whole()).collect::<Vec<_>>(), ["https://help.example.org/on?p=1"]);
+    assert!(!o.sign_again, "that would not help");
+    // The same when there is nothing else in the account.
+    a.scopes = Some(vec!["jobs".into()]);
+    let o = read(&a, o.keys);
+    assert_eq!(o.book.unwrap_err(), "Trips was not ticked at the sign-in. Jobs: It is switched off");
+    assert_eq!((o.links.len(), o.sign_again), (1, true));
+    // A link to anywhere else is none.
+    refuses(&m, "403 No", &off.replace("help.example.org", "evil.example.org"));
+    a.scopes = None;
+    let o = read(&a, o.keys);
+    assert_eq!((missing(&o), o.links.len()), ("Jobs: It is switched off", 0));
+}
+
+#[test]
+fn what_is_not_allowed_says_so_and_offers_a_sign_in() {
+    let m = made();
+    let a = signed(&m);
+    refuses(&m, "403 No", r#"{"no":[{"why":"NOT_YOURS"}]}"#);
+    let o = read(&a, Keys::default());
+    assert_eq!((missing(&o), o.sign_again), ("Jobs: You have not allowed it", true));
+    // Also when it says it to each new key.
+    refuses(&m, "401 No", r#"{"no":[{"why":"NOT_YOURS"}]}"#);
+    let o = read(&a, o.keys);
+    assert_eq!((o.book.unwrap_err(), o.sign_again), ("You have not allowed it".into(), true));
+}
+
+#[test]
+fn asked_too_often_is_no_part_that_is_shut() {
+    let m = made();
+    let a = signed(&m);
+    let link = r#"{"no":[{"why":"TOO_OFTEN","go":"https://help.example.org/"}]}"#;
+    for (status, body, why) in [
+        ("403 No\r\nRetry-After: 60", link, "Boats was asked too often"),
+        ("429 No\r\nRetry-After: 60", link, "Boats was asked too often"),
+        ("429 No\r\nRetry-After: 60", "", "localhost"),
+    ] {
+        refuses(&m, status, body);
+        let o = read(&a, Keys::default());
+        // It fails as a whole, so that the last answer stays.
+        let said = o.book.unwrap_err();
+        assert!(said.starts_with(why) && said.contains("asked too often"), "{said}");
+        assert_eq!(o.how, Err(Some(Duration::from_secs(60))));
+        assert!(o.links.is_empty() && !o.sign_again, "it comes again by itself");
+    }
+}
+
+#[test]
+fn a_reason_that_nobody_knows_is_told_as_the_service_says_it() {
+    let m = made();
+    let a = signed(&m);
+    let says = |body: &str| {
+        refuses(&m, "403 No", body);
+        let o = read(&a, Keys::default());
+        let why = missing(&o).to_string();
+        assert!(why.starts_with("Jobs: localhost:") && !why.contains("?."), "{why}");
+        why.split_once("(403). ").unwrap().1.to_string()
+    };
+    assert_eq!(
+        says(r#"{"no":[{"why":"NEW"}],"said":"The harbour is\nclosed."}"#),
+        "It says: The harbour is closed."
+    );
+    // Nothing of a key, a client or somebody's address, whatever the service repeats.
+    assert_eq!(says(r#"{"said":"No renew-1 here"}"#), "Is it switched on?");
+    assert_eq!(says(r#"{"said":"The client hush is old"}"#), "Is it switched on?");
+    assert_eq!(says(r#"{"said":"Not for me2@example.org"}"#), "Is it switched on?");
+    // What makes no sense, or is far too long, is not read.
+    for odd in ["<html>", "[", r#"{"said":7}"#, &format!("{{\"said\":\"{}\"}}", "a ".repeat(40_000))] {
+        assert_eq!(says(odd), "Is it switched on?");
+    }
+    // One that breaks off still says no.
+    refuses(&m, "403 No", "{\"said\":\"BREAKS OFF");
+    assert!(missing(&read(&a, Keys::default())).ends_with("(403). Is it switched on?"));
 }
 
 #[test]
@@ -269,7 +389,7 @@ fn a_new_secret_is_told_and_does_not_begin_it_all_again() {
     let mut b = Books::new(move |n: BooksNews| _ = tx.send(n));
     b.watch(vec![(4, Place::Account(Arc::new(signed_again(&a))))]);
     let n = rx.recv_timeout(SOON).unwrap();
-    assert_eq!((n.id, n.ended, n.renewed), (4, false, Some((1, "renew-2".into()))));
+    assert_eq!((n.id, n.sign_again, n.renewed), (4, false, Some((1, "renew-2".into()))));
     // Kept, and handed over again with the next order.
     let kept = Account { renew: "renew-2".into(), ..signed_again(&a) };
     b.watch(vec![(4, Place::Account(Arc::new(kept)))]);

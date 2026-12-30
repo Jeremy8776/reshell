@@ -2,16 +2,17 @@
 //!
 //! Invariants:
 //! - One part that the service does not let us read takes nothing from the others, and the book says which it is. Anything
-//!   else that goes wrong, such as no connection, fails as a whole, so that the last answer stays.
+//!   else that goes wrong, such as no connection or that it was asked too often, fails as a whole, so that the last answer stays.
 //! - Whatever a service answers, this ends: so many pages, so many entries, so much time.
 use super::back::allowed;
 use super::keys::{Keys, NoKey, ask};
+use super::refused::understood;
 use crate::Answer;
-use crate::fetch::{Trouble, fetch_signed};
+use crate::fetch::{Refusal, Trouble, fetch_signed};
 use crate::json::{Fact, Facts, Path, page};
 use reshell_address::Url;
-use reshell_items::{Book, Day, Given, MOST};
-use reshell_service::{Client, Read, Service, entry, renewal};
+use reshell_items::{Book, Day, Given, MOST, sentences};
+use reshell_service::{Client, Means, Read, Service, entry, renewal};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -20,6 +21,8 @@ const LONGEST: Duration = Duration::from_secs(120);
 const LARGEST: usize = 8 << 20;
 const MOST_PAGES: usize = 50;
 const MOST_LISTS: usize = 100;
+/// Pages to open, for all parts together.
+const MOST_LINKS: usize = 3;
 
 /// An account that the person has signed in to.
 pub struct Account {
@@ -43,8 +46,10 @@ impl Eq for Account {}
 pub struct Outcome {
     pub book: Answer<Book>,
     pub how: Result<(), Option<Duration>>,
-    /// Only a new sign-in helps.
-    pub ended: bool,
+    /// A new sign-in can help.
+    pub sign_again: bool,
+    /// Pages of the service where something can be put right, each once.
+    pub links: Vec<Url>,
     pub keys: Keys,
 }
 
@@ -52,26 +57,41 @@ struct Reader<'a> {
     a: &'a Account,
     keys: Keys,
     until: Instant,
+    sign_again: bool,
+    links: Vec<Url>,
 }
 
 pub fn read(a: &Account, keys: Keys) -> Outcome {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let mut r = Reader { a, keys, until: Instant::now() + LONGEST };
+    let mut r = Reader { a, keys, until: Instant::now() + LONGEST, sign_again: false, links: vec![] };
     let book = r.all(Day((now / 86_400) as i32));
-    let (book, how, ended) = match book {
-        Ok(b) => (Ok(b), Ok(()), false),
-        Err(n) => (Err(n.trouble.why), Err(n.trouble.wait), n.ended),
+    let (book, how) = match book {
+        Ok(b) => (Ok(b), Ok(())),
+        Err(n) => {
+            r.learn(&n);
+            (Err(n.trouble.why), Err(n.trouble.wait))
+        }
     };
-    Outcome { book, how, ended, keys: r.keys }
+    Outcome { book, how, sign_again: r.sign_again, links: r.links, keys: r.keys }
 }
 
-/// Whether the service does not let us see just this. Google says it like this too when it is asked too often.
-/// shortcut: then a part is missing until the next time, upgrade when somebody comes near that limit.
-fn shut(t: &Trouble) -> bool {
-    matches!(t.status, Some(403 | 404 | 410))
+/// Whether the service does not let us see just this. Some say it like this too when they are asked too often.
+fn shut(n: &NoKey) -> bool {
+    matches!(n.trouble.status, Some(403 | 404 | 410)) && n.means != Some(Means::Often)
 }
 
 impl Reader<'_> {
+    /// What the person can do about it.
+    fn learn(&mut self, n: &NoKey) {
+        self.sign_again |= n.sign_again;
+        if let Some(l) = &n.link
+            && self.links.len() < MOST_LINKS
+            && !self.links.contains(l)
+        {
+            self.links.push(Url::clone(l));
+        }
+    }
+
     fn key(&mut self) -> Result<String, NoKey> {
         if let Some((key, until)) = &self.keys.access
             && *until > Instant::now()
@@ -85,16 +105,23 @@ impl Reader<'_> {
         Ok(key)
     }
 
-    fn get(&mut self, url: &Url) -> Result<Vec<u8>, NoKey> {
+    fn get(&mut self, read: &Read, url: &Url) -> Result<Vec<u8>, NoKey> {
         let key = self.key()?;
         let got = fetch_signed(url, &key, LARGEST, self.until);
-        if !matches!(&got, Err(t) if t.status == Some(401)) {
-            return Ok(got?);
+        if !matches!(&got, Err(r) if r.trouble.status == Some(401)) {
+            return got.map_err(|r| self.refused(read, r, &key));
         }
         // The key has ended before its time. A new one is tried once.
         self.keys.access = None;
         let key = self.key()?;
-        Ok(fetch_signed(url, &key, LARGEST, self.until)?)
+        fetch_signed(url, &key, LARGEST, self.until).map_err(|r| self.refused(read, r, &key))
+    }
+
+    fn refused(&self, read: &Read, r: Refusal, key: &str) -> NoKey {
+        let c = &self.a.client;
+        let new = self.keys.renew.as_deref().unwrap_or_default();
+        let secret = [key, &self.a.renew, new, &c.id, c.secret.as_deref().unwrap_or_default()];
+        understood(&self.a.service, read, r, &secret)
     }
 
     /// All pages of a list. `most`: entries.
@@ -109,7 +136,7 @@ impl Reader<'_> {
         let trouble = |why: String| NoKey::from(Trouble::from(why));
         let (mut out, mut next) = (vec![], None::<String>);
         for _ in 0..MOST_PAGES {
-            let answer = self.get(&address(next.as_deref()).map_err(trouble)?)?;
+            let answer = self.get(read, &address(next.as_deref()).map_err(trouble)?)?;
             let to = read.next.as_ref().map(|n| &n.0[..]);
             // An empty list is often left out.
             let (found, more) = page(&answer, rows, row, to, most - out.len()).map_err(trouble)?;
@@ -140,12 +167,13 @@ impl Reader<'_> {
         for read in &service.reads {
             if !allowed(&read.needs, self.a.scopes.as_deref()) {
                 lacks.push(format!("{} was not ticked at the sign-in", read.what));
+                self.sign_again = true;
                 continue;
             }
-            let hint = read.hint.as_ref().map(|h| format!(". {h}")).unwrap_or_default();
             let lists = match self.lists(read, today) {
-                Err(n) if shut(&n.trouble) => {
-                    lacks.push(format!("{}: {}{hint}", read.what, n.trouble.why));
+                Err(n) if shut(&n) => {
+                    self.learn(&n);
+                    lacks.push(format!("{}: {}", read.what, n.trouble.why));
                     continue;
                 }
                 l => l?,
@@ -157,8 +185,9 @@ impl Reader<'_> {
                 let most = MOST - book.entries.len();
                 let address = |p: Option<&str>| read.address(list, today, p);
                 match self.rows(read, &read.rows, &row, most, &address) {
-                    Err(n) if shut(&n.trouble) => {
-                        lacks.push(format!("{}: {}{hint}", read.what, n.trouble.why));
+                    Err(n) if shut(&n) => {
+                        self.learn(&n);
+                        lacks.push(format!("{}: {}", read.what, n.trouble.why));
                     }
                     found => {
                         read_any = true;
@@ -178,9 +207,9 @@ impl Reader<'_> {
         }
         lacks.dedup();
         if !read_any && !lacks.is_empty() {
-            return Err(Trouble::from(lacks.join(". ")).into());
+            return Err(Trouble::from(sentences(&lacks)).into());
         }
-        book.lacks = (!lacks.is_empty()).then(|| lacks.join(". "));
+        book.lacks = (!lacks.is_empty()).then(|| sentences(&lacks));
         Ok(book)
     }
 }
