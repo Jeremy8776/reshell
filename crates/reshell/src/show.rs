@@ -123,9 +123,12 @@ impl App {
                     && v.window == skin.panels[*p].window
             }) && self.screens.contains(&v.screen)
         });
-        // One that went aside for the skin editor is in its place again when it opens the next time.
-        let views = &self.desk.views;
-        let seen = |name: &String| views.iter().any(|v| v.shown() && skin.panels[v.panel].name == *name);
+        // One that stood beside the skin editor is in its own place again when it opens the next time.
+        let (views, s) = (&self.desk.views, &self.desk.session);
+        let open: Vec<bool> = (0..skin.panels.len()).map(|p| s.is_open(skin, p)).collect();
+        let seen = |name: &String| {
+            skin.panel(name).is_some_and(|p| open[p] || views.iter().any(|v| v.shown() && v.panel == p))
+        };
         self.desk.session.aside.retain(|n, _| seen(n));
         let shown = |views: &[View], key: &str| views.iter().any(|v| v.key == key && v.shown());
 
@@ -184,7 +187,9 @@ impl App {
                     wall: wall.as_deref().map(|w| (w, off)),
                     first: false,
                     repaint: self.desk.repaint,
-                    held: self.desk.hold.carries(&key) || self.hauls(&skin.panels[p].name),
+                    held: self.desk.hold.carries(&key)
+                        || self.hauls(&skin.panels[p].name)
+                        || self.desk.session.aside.get(&skin.panels[p].name).is_some_and(|a| a.held),
                 };
                 let panel = &skin.panels[p];
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
@@ -214,11 +219,15 @@ impl App {
                 if self.desk.repaint {
                     view.forget_strip();
                 }
-                if !view.shown() {
+                let opens = !view.shown();
+                if opens {
+                    view.fresh = true;
                     self.risen = true;
                     self.uses += 1;
                     self.desk.used = self.uses;
                     self.pile |= panel.layer == Layer::Desktop;
+                }
+                if std::mem::take(&mut view.anew) || opens {
                     c.first = true;
                     if !self.desk.starting {
                         // It opens: from what it looks like closed.

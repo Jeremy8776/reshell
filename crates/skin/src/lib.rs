@@ -105,7 +105,7 @@ pub use order::{InHand, can_move, number_of};
 pub use pack::Pack;
 pub use photos::{Photo, Photos};
 pub use pins::{NO_NOTICES, Pin};
-pub use place::{Moved, Stand};
+pub use place::{Aside, Moved, Stand};
 pub use preview::{key_at, looks_on, previews, space_at};
 pub use props::*;
 pub use pull::{Seam, seam};

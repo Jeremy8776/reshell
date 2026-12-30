@@ -1,17 +1,24 @@
-//! The skin editor and the panel that is worked on side by side. Many panels, such as a launcher, open in the middle of the
-//! screen, right on top of the editor (Jeremy, 30/12/2026: "this blocks").
+//! The skin editor and the panel that is worked on side by side.
 //!
-//! - The editor makes way, because where the panel is belongs to what one looks at. It gets narrower only when it has to.
-//! - On a small screen that is not enough. Then a panel that is only open for a while goes aside as well.
-//! - Once for each time a panel opens. Where the person drags the editor afterwards is their business.
-//! - When the editor closes, all is where it was. Nothing of this is kept on the disk.
+//! - The panel comes out at the side of the editor and belongs to it: it goes along when the editor is dragged, pulled at an
+//!   edge or sent to the taskbar. When the editor fills the screen, the panel stands inside it, at the right.
+//!   `dock.rs` says where that is.
+//! - What is always there, such as a bar, stays in its place, because that is a real place on the screen. So does any panel
+//!   while the topic "Size and place" is open, or nobody would see what a change of its place does. Then the editor makes
+//!   way, once for each time that begins: where the person drags it afterwards is their business.
+//! - A panel that is too wide to stand beside the editor on this screen stays in its place, and so does the editor.
+//! - When the editor closes, or the panel, all is where it was. Nothing of this is kept on the disk.
 use super::MAIN;
+use super::dock::{self, Side};
 use crate::app::App;
+use crate::desk::Desk;
 use crate::sizing::OWN_LEAST;
 use crate::view::View;
-use reshell_skin::{Rect, rect};
+use reshell_skin::topics::Topic;
+use reshell_skin::{Aside, Rect, Val, rect};
+use windows::core::Result;
 
-/// Between the two, and to the edge of the screen when both had to move.
+/// Between the two when each has a place of its own, and to the edge of the screen when both had to move.
 const GAP: f32 = 12.0;
 
 type Spot = Option<(f32, f32)>;
@@ -19,10 +26,21 @@ type Spot = Option<(f32, f32)>;
 /// What was done to the control panel for this.
 #[derive(Default)]
 pub struct Room {
-    /// The panel that has its room, by its name.
-    panel: Option<String>,
-    /// Place, size and whether it filled the screen, from before. And where it was put.
-    before: Option<((Spot, Spot, bool), Rect)>,
+    /// The panel that has its room, by its name, and whether it stands beside the editor.
+    panel: Option<(String, bool)>,
+    /// It has just come up, so it can still open where it belongs.
+    fresh: bool,
+    side: Option<Side>,
+    before: Option<Before>,
+}
+
+/// The control panel as the person has it, and where it was put instead.
+struct Before {
+    spot: Spot,
+    size: Spot,
+    full: bool,
+    base: Rect,
+    to: Rect,
 }
 
 fn meet(a: Rect, b: Rect) -> bool {
@@ -31,7 +49,7 @@ fn meet(a: Rect, b: Rect) -> bool {
 
 /// Where the editor goes so that it does not touch the panel, and how far the panel moves for that. `may_move`: it can.
 /// `None`: there is nothing to do, or no way.
-fn beside(editor: Rect, panel: Rect, area: (f32, f32), may_move: bool) -> Option<(Rect, (f32, f32))> {
+fn make_way(editor: Rect, panel: Rect, area: (f32, f32), may_move: bool) -> Option<(Rect, (f32, f32))> {
     if !meet(editor, panel) {
         return None;
     }
@@ -73,77 +91,249 @@ fn place(v: &View) -> Option<Rect> {
     Some(s.body.rect.offset(s.body.look.x, s.body.look.y))
 }
 
-impl App {
-    /// The panel that is worked on has just opened, or another one is worked on: both can be seen.
-    pub fn make_room(&mut self) {
-        if self.editor.is_none() {
-            return;
+/// The room for the panel inside the editor. The program has said how wide it is, and the skin where.
+fn well(v: &View) -> Option<Rect> {
+    let body = &v.scene.as_ref()?.body;
+    let mut found = None;
+    body.walk(&mut |n| {
+        if n.key.ends_with("/dock_room") {
+            found = Some(n.touch.offset(body.look.x, body.look.y));
         }
-        let skin = self.desk.live.skin();
-        let Some(p) = self.its_panel().filter(|p| self.desk.session.is_open(skin, *p)) else {
-            self.room.panel = None;
-            return;
-        };
-        let def = &skin.panels[p];
-        if self.room.panel.as_ref() == Some(&def.name) {
-            return;
+    });
+    found
+}
+
+fn main_name(own: &Desk) -> String {
+    own.live.skin().panels[MAIN].name.clone()
+}
+
+impl Room {
+    /// Where the editor would be without any of this. If the person has moved it since, that counts from now on.
+    fn base(&mut self, own: &Desk, now: Rect) -> Rect {
+        let main = main_name(own);
+        let (spot, size) = (own.session.spots.get(&main).copied(), own.session.sizes.get(&main).copied());
+        let Some(b) = &mut self.before else { return now };
+        if size != Some((b.to.w, b.to.h)) {
+            self.before = None;
+            return now;
         }
-        let Some(own) = self.panel.as_deref_mut() else { return };
-        let Some((editor, screen)) = own.views.first().and_then(|v| Some((place(v)?, v.screen))) else {
-            return;
-        };
-        let mut its = self.desk.views.iter().filter(|v| v.panel == p).peekable();
-        if its.peek().is_none() {
-            return;
+        if spot != Some((b.to.x, b.to.y)) {
+            // It was only dragged, so it still wants its old size.
+            b.spot = spot;
+            b.base = rect(now.x, now.y, b.base.w, b.base.h);
+            b.to = now;
         }
-        let name = def.name.clone();
-        let on_same = its.find(|v| v.screen.id == screen.id).and_then(place);
-        // One that is always there stays where it is.
-        let may_move = !def.open && self.desk.session.edge(skin, p).is_none();
-        self.room.panel = Some(name.clone());
-        let Some((to, by)) = on_same.and_then(|r| beside(editor, r, screen.area(), may_move)) else { return };
-        if by != (0.0, 0.0) {
-            self.desk.session.aside.insert(name, by);
-            self.desk.changed = true;
-        }
-        let main = own.live.skin().panels[MAIN].name.clone();
-        let s = &mut own.session;
-        let now = (s.spots.get(&main).copied(), s.sizes.get(&main).copied(), s.full.remove(&main));
-        let before = self.room.before.take().map_or(now, |b| b.0);
-        self.room.before = Some((before, to));
-        s.spots.insert(main.clone(), (to.x, to.y));
-        s.sizes.insert(main, (to.w, to.h));
-        own.changed = true;
+        b.base
     }
 
-    /// The editor is closed: the control panel goes back, unless the person has put it somewhere else meanwhile.
-    pub fn give_back_room(&mut self) {
-        // One that closes now stays aside until it is gone. See `App::build`.
-        let (skin, s) = (self.desk.live.skin(), &mut self.desk.session);
-        let open: Vec<&String> =
-            (0..skin.panels.len()).filter(|p| s.is_open(skin, *p)).map(|p| &skin.panels[p].name).collect();
-        let many = s.aside.len();
-        s.aside.retain(|n, _| !open.contains(&n));
-        self.desk.changed |= many != s.aside.len();
+    /// Put the editor there.
+    fn put(&mut self, own: &mut Desk, base: Rect, to: Rect) {
+        let main = main_name(own);
+        let s = &mut own.session;
+        let (spot, size) = (s.spots.get(&main).copied(), s.sizes.get(&main).copied());
+        let full = s.full.remove(&main);
+        match &mut self.before {
+            Some(b) => (b.base, b.to) = (base, to),
+            None => self.before = Some(Before { spot, size, full, base, to }),
+        }
+        let moved = s.spots.insert(main.clone(), (to.x, to.y)) != Some((to.x, to.y));
+        let sized = s.sizes.insert(main, (to.w, to.h)) != Some((to.w, to.h));
+        own.changed |= full || moved || sized;
+    }
 
-        let Some(((spot, size, full), to)) = std::mem::take(&mut self.room).before else { return };
-        let Some(own) = self.panel.as_deref_mut() else { return };
-        let main = own.live.skin().panels[MAIN].name.clone();
+    /// Put it back, unless the person has put it somewhere else meanwhile.
+    fn put_back(&mut self, own: &mut Desk) {
+        let Some(b) = self.before.take() else { return };
+        let main = main_name(own);
         let s = &mut own.session;
         let is = (s.spots.get(&main).copied(), s.sizes.get(&main).copied());
-        if is != (Some((to.x, to.y)), Some((to.w, to.h))) || s.full.contains(&main) {
+        if is != (Some((b.to.x, b.to.y)), Some((b.to.w, b.to.h))) {
             return;
         }
-        for (all, was) in [(&mut s.spots, spot), (&mut s.sizes, size)] {
+        for (all, was) in [(&mut s.spots, b.spot), (&mut s.sizes, b.size)] {
             match was {
                 Some(v) => _ = all.insert(main.clone(), v),
                 None => _ = all.remove(&main),
             }
         }
-        if full {
+        if b.full {
             s.full.insert(main);
         }
         own.changed = true;
+    }
+}
+
+/// Say how much room the panel takes inside the editor.
+fn say_well(own: &mut Desk, wide: f32) {
+    let wide = Val::Num(wide as f64);
+    own.changed |= own.session.my.insert("room".into(), wide.clone()) != Some(wide);
+}
+
+impl App {
+    /// The panel that is worked on is beside the editor, or the editor has made way for it. Called after each new picture of
+    /// the control panel, which needs another one if this has changed it.
+    pub fn make_room(&mut self) -> Result<()> {
+        let worked_on = self.its_panel().filter(|p| self.desk.session.is_open(self.desk.live.skin(), *p));
+        let of_it = self.desk.views.iter().any(|v| v.fresh && Some(v.panel) == worked_on);
+        self.desks_mut().flat_map(|d| &mut d.views).for_each(|v| v.fresh = false);
+        if self.editor.is_none() {
+            return Ok(());
+        }
+        let Some(p) = worked_on else {
+            self.leave_room(None);
+            return Ok(());
+        };
+        self.room.fresh |= of_it;
+        let skin = self.desk.live.skin();
+        let (name, always) = (skin.panels[p].name.clone(), skin.panels[p].open);
+        let stays = always || self.desk.session.edge(skin, p).is_some();
+        let docks = !stays && self.editor.as_ref().is_some_and(|e| e.topic != Topic::Place);
+        if docks { self.dock_panel(p, name) } else { self.stand_aside(p, name, stays) }
+    }
+
+    /// Every open panel but this one goes to its own place. One that closes slides back in first, see `App::build`.
+    fn send_home(&mut self, but: Option<&str>) {
+        let (skin, s) = (self.desk.live.skin(), &mut self.desk.session);
+        let open: Vec<&String> =
+            (0..skin.panels.len()).filter(|p| s.is_open(skin, *p)).map(|p| &skin.panels[p].name).collect();
+        let many = s.aside.len();
+        s.aside.retain(|n, _| !open.contains(&n) || but == Some(&n[..]));
+        self.desk.changed |= many != s.aside.len();
+    }
+
+    /// There is no panel that needs room any more.
+    fn leave_room(&mut self, but: Option<&str>) {
+        self.send_home(but);
+        (self.room.panel, self.room.side, self.room.fresh) = (None, None, false);
+        if let Some(own) = self.panel.as_deref_mut() {
+            say_well(own, 0.0);
+            self.room.put_back(own);
+        }
+    }
+
+    /// The panel is in its own place, and the editor goes out of its way.
+    fn stand_aside(&mut self, p: usize, name: String, stays: bool) -> Result<()> {
+        let how = Some((name.clone(), false));
+        if self.room.panel == how {
+            return Ok(());
+        }
+        self.leave_room(None);
+        self.room.panel = how;
+        // Where that is, is only known in a new picture. The same goes for the editor.
+        self.refresh_desk()?;
+        self.aside(App::refresh_desk)?;
+        let Some(own) = self.panel.as_deref_mut() else { return Ok(()) };
+        // What is always there is no reason to make an editor smaller that fills the screen.
+        if stays && own.session.full.contains(&main_name(own)) {
+            return Ok(());
+        }
+        let Some((editor, screen)) = own.views.first().and_then(|v| Some((place(v)?, v.screen))) else {
+            return Ok(());
+        };
+        let its = self.desk.views.iter().find(|v| v.panel == p && v.screen.id == screen.id).and_then(place);
+        let Some((to, by)) = its.and_then(|r| make_way(editor, r, screen.area(), !stays)) else {
+            return Ok(());
+        };
+        if by != (0.0, 0.0) {
+            self.desk.session.aside.insert(name, Aside { screen: screen.id, by, ..Default::default() });
+            self.desk.changed = true;
+        }
+        self.room.put(own, editor, to);
+        Ok(())
+    }
+
+    /// The panel stands at the side of the editor, or inside it.
+    fn dock_panel(&mut self, p: usize, name: String) -> Result<()> {
+        let how = Some((name.clone(), true));
+        if self.room.panel != how {
+            self.send_home(Some(&name));
+            (self.room.panel, self.room.side) = (how, None);
+            // It may have filled the screen before it made way.
+            if self.room.before.as_ref().is_some_and(|b| b.full)
+                && let Some(own) = self.panel.as_deref_mut()
+            {
+                self.room.put_back(own);
+                self.aside(App::refresh_desk)?;
+            }
+        }
+        let Some(own) = self.panel.as_deref_mut() else { return Ok(()) };
+        let Some(v) = own.views.first() else { return Ok(()) };
+        let (Some(editor), screen, down) = (place(v), v.screen, v.is_minimised()) else { return Ok(()) };
+        let held = own.hold.carries(&v.key);
+        let full = own.session.full.contains(&main_name(own));
+        let (area, covered) = (screen.area(), self.covered.contains(&screen.id));
+
+        // First it has to be on the same screen.
+        let aside = &mut self.desk.session.aside;
+        if aside.get(&name).is_none_or(|a| a.screen != screen.id) {
+            let was = aside.get(&name).copied().unwrap_or_default();
+            aside.insert(name.clone(), Aside { screen: screen.id, ..was });
+            let there = |v: &View| v.panel == p && v.screen.id == screen.id;
+            if !self.desk.views.iter().any(there) {
+                self.desk.changed = true;
+                self.refresh_desk()?;
+                self.room.fresh = true;
+            }
+        }
+        let Some(was) = self.desk.session.aside.get(&name).copied() else { return Ok(()) };
+        let Some(view) = self.desk.views.iter_mut().find(|v| v.panel == p && v.screen.id == screen.id) else {
+            return Ok(());
+        };
+        view.cover(down || covered);
+        // Its own place, without what a state or a try of a spring does to it.
+        let Some(real) =
+            view.scene.as_ref().filter(|s| s.open).map(|s| s.body.rect.offset(s.rest.0, s.rest.1))
+        else {
+            return Ok(());
+        };
+        let (real, size) = ((real.x - was.by.0, real.y - was.by.1), (real.w, real.h));
+
+        let Some(own) = self.panel.as_deref_mut() else { return Ok(()) };
+        let room = &mut self.room;
+        let to = if full {
+            let wide = dock::well(size, area);
+            say_well(own, wide.unwrap_or(0.0));
+            if own.changed {
+                // It is there in the next picture.
+                return Ok(());
+            }
+            room.side = None;
+            let at = wide.and_then(|_| well(own.views.first()?));
+            at.map(|w| (dock::inside(w, size, area), dock::SLIDE))
+        } else {
+            say_well(own, 0.0);
+            if held {
+                // It only goes along. Whether there is room is looked at when the hand lets go.
+                let side = room.side.unwrap_or_default();
+                Some((dock::beside(editor, side, size, area), side.tuck()))
+            } else {
+                let base = room.base(own, editor);
+                let found = dock::dock(base, size, area, room.side);
+                match found {
+                    Some((to, _)) if to != base => room.put(own, base, to),
+                    _ => room.put_back(own),
+                }
+                room.side = found.map(|f| f.1);
+                found.map(|(to, side)| (dock::beside(to, side, size, area), side.tuck()))
+            }
+        };
+        // Too wide for this screen: it is in its own place.
+        let (by, tuck) = to.map_or(((0.0, 0.0), 0.0), |(at, tuck)| ((at.0 - real.0, at.1 - real.1), tuck));
+        let new = Aside { screen: screen.id, by, tuck, held };
+        view.anew = std::mem::take(&mut room.fresh);
+        if new != was || view.anew {
+            self.desk.session.aside.insert(name, new);
+            self.desk.changed = true;
+        }
+        Ok(())
+    }
+
+    /// The editor is closed: everything goes back.
+    pub fn give_back_room(&mut self) {
+        self.leave_room(None);
+        let covered = &self.covered;
+        self.desk.views.iter_mut().for_each(|v| v.cover(covered.contains(&v.screen.id)));
+        self.room = Room::default();
     }
 }
 
@@ -163,7 +353,7 @@ mod tests {
             let launcher = middle(560.0, 460.0, area);
             for x in [0.0, 100.0, area.0 - 1240.0] {
                 let editor = rect(x, 0.0, 1240.0, 820.0f32.min(area.1));
-                let (to, by) = beside(editor, launcher, area, true).unwrap();
+                let (to, by) = make_way(editor, launcher, area, true).unwrap();
                 let there = launcher.offset(by.0, by.1);
                 assert!(!meet(to, there), "{area:?} {x}: {to:?} {there:?}");
                 assert!(to.w >= OWN_LEAST.0 && to.h >= OWN_LEAST.1, "{to:?}");
@@ -181,15 +371,15 @@ mod tests {
         let area = (2560.0, 1400.0);
         let editor = middle(1240.0, 820.0, area);
         // A dock at the bottom that it does not reach, and one that it does: it only goes up.
-        assert_eq!(beside(editor, rect(1000.0, 1300.0, 560.0, 80.0), area, true), None);
+        assert_eq!(make_way(editor, rect(1000.0, 1300.0, 560.0, 80.0), area, true), None);
         let low = editor.offset(0.0, 250.0);
-        let (to, by) = beside(low, rect(1000.0, 1300.0, 560.0, 80.0), area, true).unwrap();
+        let (to, by) = make_way(low, rect(1000.0, 1300.0, 560.0, 80.0), area, true).unwrap();
         assert_eq!((to, by), (rect(low.x, 1300.0 - GAP - 820.0, 1240.0, 820.0), (0.0, 0.0)));
         // Where the editor has room by itself, the panel stays.
-        assert_eq!(beside(editor, middle(560.0, 460.0, area), area, true).unwrap().1, (0.0, 0.0));
+        assert_eq!(make_way(editor, middle(560.0, 460.0, area), area, true).unwrap().1, (0.0, 0.0));
         // There is no room for both, or the panel has to stay.
-        assert_eq!(beside(editor, middle(2400.0, 1300.0, area), area, true), None);
+        assert_eq!(make_way(editor, middle(2400.0, 1300.0, area), area, true), None);
         let small = (1920.0, 1040.0);
-        assert_eq!(beside(middle(1240.0, 820.0, small), middle(560.0, 460.0, small), small, false), None);
+        assert_eq!(make_way(middle(1240.0, 820.0, small), middle(560.0, 460.0, small), small, false), None);
     }
 }

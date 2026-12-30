@@ -82,6 +82,20 @@ pub struct Moved {
     pub turn: u32,
 }
 
+/// A panel that the program has somewhere else for a while, because it belongs to something of its own there, such as the
+/// skin editor. Its skin knows nothing of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Aside {
+    /// It is there on this screen, and on no other.
+    pub screen: isize,
+    /// How far it is from its own place.
+    pub by: (f32, f32),
+    /// While it is closed, it is this much further along. So it slides out when it opens, and back in when it closes.
+    pub tuck: f32,
+    /// What it belongs to is in the hand, so it follows without a spring.
+    pub held: bool,
+}
+
 /// How a bar has to make way for others at its edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stand {

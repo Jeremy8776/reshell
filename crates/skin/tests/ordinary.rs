@@ -138,7 +138,7 @@ fn a_panel_that_goes_aside_takes_its_mouse_and_its_menu_along() {
     let before = ["mid", "at", "menu"].map(|n| seen(&d, n));
     assert_eq!((before[1].x, before[1].y), (30.0, 40.0));
     for n in ["mid", "at"] {
-        d.session.aside.insert(n.into(), (70.0, -5.0));
+        d.session.aside.insert(n.into(), Aside { screen: d.area.id, by: (70.0, -5.0), ..Default::default() });
     }
     for (n, was) in ["mid", "at", "menu"].iter().zip(before) {
         assert_eq!(seen(&d, n), was.offset(70.0, -5.0), "{n}");

@@ -7,7 +7,7 @@ use crate::change::FileChange;
 use crate::effect::{Effect, FileUse};
 use crate::feed::Fed;
 use crate::join::Fused;
-use crate::place::{Moved, Stand};
+use crate::place::{Aside, Moved, Stand};
 use crate::places::{Room, belongs, panel_of};
 use crate::props::Edge;
 use crate::scene::within;
@@ -97,8 +97,8 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
-    /// How far a panel is from its place for a while, because the program needs the room. Its skin knows nothing of it.
-    pub aside: BTreeMap<String, (f32, f32)>,
+    /// Panels that the program has somewhere else for a while, by name.
+    pub aside: BTreeMap<String, Aside>,
     /// The size that the person gave to panels with `window = true`, by name.
     pub sizes: BTreeMap<String, (f32, f32)>,
     /// The width that the person wants for parts with `pull = true`, by panel and part: see `pull.rs`.

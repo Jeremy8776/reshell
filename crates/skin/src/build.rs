@@ -142,7 +142,7 @@ impl Stage<'_> {
             None => (0.0, 0.0),
         };
         let aside = self.session.aside.get(&def.name);
-        let by = aside.map_or(by, |a| (by.0 + a.0, by.1 + a.1));
+        let by = aside.map_or(by, |a| (by.0 + a.by.0 + if is_open { 0.0 } else { a.tuck }, by.1 + a.by.1));
         if self.session.hover.as_ref().is_some_and(|h| within(h, &root.key)) {
             let real = (self.session.mouse.0 - by.0, self.session.mouse.1 - by.1);
             let mouse = (real.0 - at.0, real.1 - at.1);
