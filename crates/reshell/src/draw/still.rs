@@ -5,7 +5,7 @@
 use super::Sheet;
 use super::drive::{C, N, Numbers};
 use super::piece::{Kids, Piece};
-use reshell_skin::{Color, Look, Node, Scene, rect};
+use reshell_skin::{Color, Glass, Look, Node, Scene, rect};
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -41,6 +41,8 @@ impl Sheet {
     pub fn still(&self, s: &Scene, known: &Known, m: Moment) -> Scene {
         let mut out = s.clone();
         let at = |n| self.nums.at(n, m.1) / m.0;
+        // The numbers are those of all of its glass.
+        out.glass = Glass::Own;
         out.body.rect = rect(at(N::X), at(N::Y), at(N::W).max(0.0), at(N::H).max(0.0));
         out.body.look = look(&self.nums, m);
         out.body.kids = self.kids.still(known, m);

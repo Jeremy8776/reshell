@@ -1,0 +1,18 @@
+# Sea Glass: green glass that the sea has ground smooth. A theme for every skin of Frosted Glass.
+name = "Sea Glass"
+
+[colors]
+paper = "#cdeadfa8"
+sheen = "#ffffff33"
+clear = "#ffffff00"
+raised = "#ffffff40"
+lit = "#ffffff85"
+glint = "#ffffff76"
+shade = "#ffffff43"
+line = "#0a2b222e"
+ink = "#08231c"
+quiet = "#204236"
+accent = "#004d3d"
+glow = "#00664f"
+call = "#6c0f18"
+tip = "#f1faf6f7"

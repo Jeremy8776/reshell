@@ -295,3 +295,32 @@ fn each_group_has_a_part_above_it() {
     d.session.my.insert("find".into(), Val::Text("week 1".into()));
     assert_eq!(seen(&d), [at("Last week 1", 0.0)]);
 }
+
+#[test]
+fn a_list_of_the_skin_has_groups_too() {
+    let source = "[my]\nall=[]\n\
+        [panel.b]\nplace='top'\nwidth=210\nheight=300\npadding=0\ncontent='files'\n\
+        [part.files]\ntype='list'\nof='my.all'\neach='card'\nheads='head'\ngap=10\nwidth='fill'\nheight='fill'\n\
+        direction='grid'\ncolumns='fit'\nscroll=true\n\
+        [part.card]\ntext='{item.id}'\nheight=30\nwidth=90\n\
+        [part.head]\ntext='{item.group}'\nheight=20\nwidth='fill'\n";
+    let mut d = Desk::new(source);
+    let one = |(id, group): (&str, &str)| {
+        Record::from([("id", id), ("group", group)].map(|(n, v)| (n.into(), Val::Text(v.into()))))
+    };
+    let all = [("a", "One"), ("b", "One"), ("c", "One"), ("d", "Two")].map(one);
+    d.session.my.insert("all".into(), Val::List(all.into()));
+    let kids = d.node("b@7/files").kids;
+    let at = |key: &str| kids.iter().find(|k| k.key.ends_with(key)).map(|k| (k.rect.x, k.rect.y)).unwrap();
+    // Two beside each other, and each group begins in a row of its own, below its name.
+    assert_eq!((at("card:a"), at("card:b"), at("card:c")), ((5.0, 30.0), (115.0, 30.0), (5.0, 70.0)));
+    assert_eq!((at("head#One"), at("head#Two"), at("card:d")), ((0.0, 0.0), (0.0, 110.0), (5.0, 140.0)));
+    assert_eq!(d.session.entry(&d.skin, "b@7/files/card:d").unwrap()["group"].show(), "Two");
+    // With `align` they share the room that is left, and what they say about their width is the least.
+    d.skin = parse(&source.replace("width=90", "width=90\nalign='fill'").replace("width=210", "width=240"))
+        .unwrap();
+    let wide = |d: &Desk| d.node("b@7/files").kids.iter().map(|k| k.rect.w).collect::<Vec<_>>();
+    assert_eq!(wide(&d)[..4], [115.0; 4]);
+    let p = parse(&source.replace("heads='head'", "heads='head'\nfind='my.x'")).expect_err("find").0;
+    assert!(p.iter().any(|p| p.message.contains("together with find")), "{p:?}");
+}

@@ -42,6 +42,8 @@ struct Looked {
     wants: Vec<String>,
     /// The picture of each of its skins.
     pictures: Vec<Option<PathBuf>>,
+    /// The icon of the pack.
+    icon: Option<PathBuf>,
     /// It is ours, and goes with this.
     folder: PathBuf,
 }
@@ -60,12 +62,14 @@ impl Looked {
         let folder = std::env::temp_dir().join(format!("reshell-package-{}-{one}", std::process::id()));
         let _ = std::fs::create_dir_all(&folder);
         // Without its picture it can still be looked at.
-        let put = |(i, s)| {
-            let file = folder.join(format!("{i}.png"));
-            std::fs::write(&file, package.picture(s)?).is_ok().then_some(file)
+        let put = |name: String, bytes: Option<&[u8]>| {
+            let file = folder.join(name);
+            std::fs::write(&file, bytes?).is_ok().then_some(file)
         };
-        let pictures = package.skins.iter().enumerate().map(put).collect();
-        let mut out = Looked { package, old: None, wants: vec![], pictures, folder };
+        let all = package.skins.iter().enumerate();
+        let pictures = all.map(|(i, s)| put(format!("{i}.png"), package.picture(s))).collect();
+        let icon = put("icon.png".into(), package.icon());
+        let mut out = Looked { package, old: None, wants: vec![], pictures, icon, folder };
         out.compare(old);
         out
     }
@@ -127,13 +131,14 @@ pub fn values(shown: &Shown) -> Record {
     let looked = shown.package.as_ref();
     let pack = looked.map(|l| l.package.pack.clone()).unwrap_or_default();
     let several = looked.is_some_and(|l| l.package.several);
+    let path = |file: Option<&PathBuf>| text(file.map(|p| p.display().to_string()).unwrap_or_default());
     let row = |((s, picture), wants): ((&Inside, &Option<PathBuf>), &String)| {
         Record::from([
             ("name".into(), text(s.name())),
             ("about".into(), text(s.about())),
             ("wants".into(), text(wants)),
             ("online".into(), text(s.online().map(|o| format!("It goes online. {o}")).unwrap_or_default())),
-            ("picture".into(), text(picture.as_ref().map(|p| p.display().to_string()).unwrap_or_default())),
+            ("picture".into(), path(picture.as_ref())),
         ])
     };
     let rows =
@@ -143,6 +148,7 @@ pub fn values(shown: &Shown) -> Record {
     let says = |t: &str| if t.is_empty() { String::new() } else { name(t) };
     out.extend(Record::from([
         ("package_name".into(), text(says(&pack.name))),
+        ("package_icon".into(), path(looked.and_then(|l| l.icon.as_ref()))),
         ("package_by".into(), text(format!("by {}", says(&pack.author)))),
         (
             "package_says".into(),
@@ -242,6 +248,11 @@ impl App {
         }
         let new = package::update(package, old, &home::folder())?;
         println!("Updated {} with {}", old.folder().display(), package.told());
+        // A picture is known by the name of its file, and there can be another one in it now.
+        if let Some(p) = &mut self.panel {
+            p.images.forget();
+            p.repaint = true;
+        }
         let its = format!("{}\\", plain(old.folder()));
         let gone = |f: &Path| plain(f).starts_with(&its) && !f.is_file();
         for skin in self.switched_on().iter().filter(|f| gone(f)) {
@@ -303,6 +314,7 @@ pub fn made() -> Record {
     out.extend(Record::from([
         ("package".into(), Val::Flag(true)),
         ("package_name".into(), text("The longest name of a package that there is")),
+        ("package_icon".into(), text("a.png")),
         ("package_by".into(), text("by somebody with a name that is long as well")),
         (
             "package_says".into(),

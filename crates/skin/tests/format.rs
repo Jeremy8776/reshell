@@ -147,6 +147,7 @@ fn colours_must_exist() {
 
 #[test]
 fn bent_glass_belongs_on_the_desktop() {
+    assert!(parse("[panel.a]\nbackdrop='frost'\n").is_ok());
     assert!(parse("[panel.a]\nbackdrop='bent'\nlayer='desktop'\n").is_ok());
     let (line, m) = only("[panel.a]\nlayer='top'\nbackdrop='bent'\n");
     assert!(line == 3 && m.contains("layer = \"desktop\""), "{m}");

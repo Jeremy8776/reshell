@@ -239,6 +239,25 @@ pub fn lift(w: &Window, layer: Layer) {
     let _ = unsafe { SetWindowPos(w.0, Some(after), 0, 0, 0, 0, flags) };
 }
 
+/// So many windows we look at to find ours. The order can change while we do.
+const MOST_WINDOWS: usize = 10_000;
+
+/// Right below the lowest of `others`, unless it is below all of them already.
+pub fn below(w: HWND, others: &[HWND]) {
+    let from = |way| {
+        let next = move |h: &HWND| unsafe { GetWindow(*h, way) }.ok();
+        std::iter::successors(next(&w), next).take(MOST_WINDOWS).filter(|h| others.contains(h))
+    };
+    // Nearly always they are right above it.
+    if from(GW_HWNDPREV).take(others.len()).count() == others.len() {
+        return;
+    }
+    if let Some(lowest) = from(GW_HWNDNEXT).last() {
+        let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE;
+        let _ = unsafe { SetWindowPos(w, Some(lowest), 0, 0, 0, 0, flags) };
+    }
+}
+
 /// Above all windows but those that are always on top. Windows does not let us do that directly while another program is
 /// in front, but a window that was always on top lands there.
 pub fn lift_over_all(w: &Window) {

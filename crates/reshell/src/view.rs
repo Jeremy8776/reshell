@@ -71,6 +71,10 @@ pub struct View {
     pub anew: bool,
     /// When it came up the last time.
     pub since: Instant,
+    /// It has just grown together with another bar. See `merged.rs`.
+    pub grown: bool,
+    /// The ends at which it still does.
+    pub closing: [bool; 2],
     /// When the next part that leaves is gone.
     sweep: Option<Instant>,
     tree: Tree,
@@ -130,6 +134,8 @@ impl View {
             fresh: false,
             anew: false,
             since: c.now,
+            grown: false,
+            closing: [false; 2],
             sweep: None,
             tree,
         })
@@ -395,6 +401,11 @@ impl View {
         window::show(&self.show, false);
     }
 
+    /// The window that shows it.
+    pub fn picture(&self) -> &Window {
+        &self.show
+    }
+
     /// The part under a point of the desktop, or the panel itself. A panel that flies is where it is now.
     pub fn hit(&self, x: i32, y: i32, now: Instant) -> Option<&Node> {
         let s = self.scene.as_ref().filter(|s| s.open || s.seen())?;
@@ -442,9 +453,11 @@ impl View {
         } else {
             self.sheet.land(now)?;
         }
+        let closing = self.sheet.closing(now);
         if self.sheet.grow_together(now)? {
             next = sooner(next, now + FOLLOW_PICTURES);
         }
+        self.grown |= std::mem::replace(&mut self.closing, closing) != closing;
         if !self.mirrors.none() || !self.sights.none() {
             let again = self.follow_windows(now, false);
             // Those that leave are not among what still has to arrive.

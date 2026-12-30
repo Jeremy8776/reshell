@@ -31,12 +31,20 @@ pub fn fitting(skin: &Path, all: &[Found], colors: &Colors, pick: Option<&Pick>)
     out
 }
 
-/// One button for each. The first goes with the theme for all skins, as long as there is one.
+/// One button for each. The first goes with the pack if that has a choice, or else with the theme for all skins, as long as there
+/// is one.
 pub fn skin_themes(f: &Facts) -> Vec<Record> {
     let its = f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile);
     let own = "Its own colours";
     let mut out = vec![];
-    if let Some(all) = &f.theme_name {
+    if let Some(pack) = f.pack_pick {
+        let theme =
+            f.skin_themes.iter().find(|t| matches!(pack, Pick::File(p) if plain(p) == plain(&t.file)));
+        let name = theme.map_or("its own colours", |t| &t.name);
+        let colours = if *pack == Pick::Own { its } else { theme.and_then(three) };
+        out.push(button("all", "Like its pack", format!("Like its pack, {name}"), f.pick.is_none(), colours));
+        out.push(button("none", own, own.into(), f.pick == Some(&Pick::Own), its));
+    } else if let Some(all) = &f.theme_name {
         let colours = f.themes.iter().find(|t| f.theme == Some(&t.file)).and_then(three);
         out.push(button(
             "all",
@@ -61,8 +69,17 @@ pub fn skin_theme_text(f: &Facts) -> String {
             format!("It has the theme {name}. Only its colours are different.")
         }
         (Some(Pick::File(_)), None, _) => "Its theme cannot be used, so it has its own colours.".into(),
+        (Some(Pick::Own), ..) if f.pack_pick.is_some() => {
+            "It has its own colours, whatever its pack has.".into()
+        }
         (Some(Pick::Own), _, Some(all)) => {
             format!("It has its own colours. {all} lies over the other skins.")
+        }
+        (None, Some(name), _) if matches!(f.pack_pick, Some(Pick::File(_))) => {
+            format!("It goes with its pack, which has the theme {name}. A click gives it another.")
+        }
+        (None, ..) if f.pack_pick.is_some() => {
+            "It goes with its pack, where each skin has its own colours. A click gives it others.".into()
         }
         (None, _, Some(all)) => {
             format!("It goes with {all}, the theme for all skins. A click gives it another.")
@@ -154,7 +171,7 @@ impl App {
             Some(id) if id == "all" => None,
             Some(id) => Some(Pick::parse(&id)),
         };
-        self.pick_theme(&self.desk.file.clone(), pick)
+        self.pick_themes(&[(self.desk.file.clone(), pick)])
     }
 
     /// Save the colours that the skin in the editor has now as a theme, and leave the editor. `all`: every skin can have
@@ -284,5 +301,15 @@ mod tests {
         assert!(skin_theme_text(&f).contains("the theme Rose"));
         f.skin_theme_name = None;
         assert!(skin_theme_text(&f).contains("cannot be used"));
+        // Its pack comes between it and all skins.
+        (f.pick, f.pack_pick, f.skin_theme_name) = (None, Some(&rose), Some("Rose".into()));
+        assert_eq!(active(&f), (4, "Like its pack".into()));
+        assert!(skin_theme_text(&f).contains("its pack, which has the theme Rose"));
+        (f.pack_pick, f.skin_theme_name) = (Some(&Pick::Own), None);
+        assert_eq!(active(&f), (4, "Like its pack".into()));
+        assert!(skin_theme_text(&f).contains("where each skin has its own colours"));
+        f.pick = Some(&Pick::Own);
+        assert_eq!(active(&f), (4, "Its own colours".into()));
+        assert!(skin_theme_text(&f).contains("whatever its pack has"));
     }
 }

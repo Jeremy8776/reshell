@@ -36,6 +36,7 @@ mod skin_themes;
 #[cfg(test)]
 mod tests;
 mod theme_facts;
+mod theme_groups;
 mod theme_page;
 mod trail;
 
@@ -51,7 +52,7 @@ use crate::permit::Wish;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
-use crate::theme::{self, Pick};
+use crate::theme;
 use crate::winkey;
 pub use add_page::Shown as AddPage;
 pub use connect_page::Shown as ConnectPage;
@@ -136,7 +137,7 @@ impl App {
     /// Open the control panel, or bring it to the front.
     pub fn open_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
-            let skin = match dress::skin(&self.themes.colors()) {
+            let skin = match dress::skin(&self.panel_colors()) {
                 Ok(s) => s,
                 Err(e) => {
                     menu::tell(self.control.0, &e);
@@ -219,6 +220,8 @@ impl App {
         let may = |f: &String| (f.clone(), said(Wish::Change(f.clone())));
         let changes: Vec<_> = skin.change.iter().map(may).chain(self.desk.permits.servers()).collect();
         let themes = theme::list(&self.places, self.themes.chosen().map(PathBuf::as_path));
+        let groups = theme_groups::Groups::of(&skins, &on, &self.themes);
+        let (picked, themed) = theme_groups::elsewhere(&on, &self.themes);
         let pick = self.themes.pick(&self.desk.file);
         let skin_themes = skin_themes::fitting(&self.desk.file, &themes, &skin.colors, pick);
         let facts = Facts {
@@ -261,10 +264,12 @@ impl App {
             theme: self.themes.chosen().map(PathBuf::as_path),
             theme_name: self.themes.name(),
             theme_problems: self.themes.all.as_ref().and_then(|t| t.problems.as_ref()),
-            picked: on.iter().filter(|s| self.themes.pick(s).is_some()).count(),
-            themed: on.iter().filter(|s| matches!(self.themes.pick(s), Some(Pick::File(_)))).count(),
+            groups: &groups,
+            picked,
+            themed,
             skin_themes: &skin_themes,
             pick,
+            pack_pick: packs::pack_of(&self.desk.file).and_then(|p| self.themes.pick(p)),
             skin_theme_name: self.themes.name_of(&self.desk.file),
             wall: (self.wall.on, self.themes.wallpaper().is_some(), self.wall.heard.as_ref()),
             shortcut: self.chosen,

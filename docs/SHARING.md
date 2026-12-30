@@ -39,6 +39,7 @@ works that out from the skin itself. When in doubt, answer "Do not allow". The s
 In "Settings" of the control panel, switch on **"Open skins with a double-click"**. It is off at first, because it changes something in Windows.
 
 - A double-click on a `.reskin` file then shows the package in "Add skins", as above. Nothing is installed before you click "Install".
+- The files also get an icon of their own in Windows: ours, with a green plus. In a file window of Reshell they always have it.
 - If Reshell is not running, it starts, with the skins that were on the last time.
 - It is only for your own account on this computer. Switch it off and everything is as before, also if another program had these files.
 - If you choose another program for `.reskin` files in Windows, Windows goes by that. Only there can you change it again.
@@ -81,7 +82,7 @@ A skin that you made yourself, or copied into the folder by hand, is never offer
 4. Click "Save the package..." and choose where. The file is called something like `Neon_1.0.reskin`.
 
 What you typed is kept in the `pack.toml` of the folder, so next time you only change the version. A skin without a `preview.png` gets a picture painted, with made-up
-windows and nothing of yours. Files that no skin needs, such as a drawing in `.psd`, stay out, and you are told which.
+windows and nothing of yours. A pack takes its [icon](SKIN-SETTINGS.md) along, if there is an `icon.png` beside its `pack.toml`. Files that no skin needs, such as a drawing in `.psd`, stay out, and you are told which.
 
 **Before you pass it on**
 
@@ -157,6 +158,7 @@ Or a pack, with a folder for each skin and themes for all of them:
 ```text
 Neon_1.0.reskin
   pack.toml
+  icon.png             the icon of the pack, square, 256 by 256 for the best fit
   readme.txt
   clock/skin.toml ...
   dock/skin.toml ...
@@ -176,6 +178,8 @@ Anything else makes Reshell refuse the package. There are limits too:
 
 `pack.toml` has the four lines from above. Reshell adds two when it makes the package: `format`, the number of this format, and `reshell`, the version it was made with. An older Reshell
 says that it is too old, and does not guess.
+
+Reshell 0.2.1 and older do not know the icon of a pack. They refuse a package that has one, and name `icon.png` as something that no skin needs.
 
 A package made with another ZIP program works as well, if it keeps to all of this and is neither encrypted nor split.
 

@@ -34,7 +34,9 @@ impl App {
         self.desks_mut().filter(|d| !d.own).for_each(|d| d.session.on_grid = on_grid);
         self.follow_edges()?;
         self.at_skins(App::refresh_desk)?;
-        if self.follow_swell() {
+        if self.follow_merged() {
+            // Before they are painted: glass above the parts of another bar would hide them.
+            self.sort_merged();
             self.at_skins(App::refresh_desk)?;
         }
         if self.follow_round()? {
@@ -71,6 +73,8 @@ impl App {
             self.at_skins(App::refresh_desk)?;
             self.follow_readings();
         }
+        // Whatever has come to the top by now.
+        self.sort_merged();
         Ok(())
     }
 

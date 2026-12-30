@@ -36,6 +36,7 @@ mod file_type;
 mod files;
 mod flat;
 mod front;
+mod frost;
 mod going;
 mod grid;
 mod hand;
@@ -53,6 +54,7 @@ mod leave;
 mod line;
 mod load;
 mod menu;
+mod merged;
 mod mirror;
 mod notice;
 mod notifications;
@@ -153,11 +155,11 @@ fn main() -> ExitCode {
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
         Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
-        Ok(Todo::Render { skin, to, open, theme }) => args::find(&skin).and_then(|file| {
+        Ok(Todo::Render { skin, to, open, theme, wallpaper }) => args::find(&skin).and_then(|file| {
             let theme =
                 theme.map(|t| args::find_theme(&t, &file).and_then(|f| theme::colors_of(&f))).transpose()?;
             let _queue = ready().map_err(|e| e.to_string())?;
-            for text in render::render(&file, &to, open, &theme.unwrap_or_default())? {
+            for text in render::render(&file, &to, open, &theme.unwrap_or_default(), wallpaper.as_deref())? {
                 println!("Does not fit: {text}");
             }
             println!("{}", std::path::absolute(&to).unwrap_or(to).display());

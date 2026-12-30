@@ -1,7 +1,7 @@
 //! The picture a skin makes of the current state: a tree of nodes with a place, a look, content, a name
 //! and what can be done with it. Drawing, clicking and screen readers all use this one record, so they
 //! cannot disagree. All of it says where things belong; getting there is up to [`Motion`].
-use crate::join::Joint;
+use crate::join::{Glass, Joint};
 use crate::props::{Align, Backdrop};
 use crate::pull::is_seam;
 use crate::skin::Trigger;
@@ -171,6 +171,7 @@ pub struct Scene {
     pub by: (f32, f32),
     /// The ends of a bar: left and right, or, when it is `upright`, above and below.
     pub ends: [Joint; 2],
+    pub glass: Glass,
     pub upright: bool,
 }
 

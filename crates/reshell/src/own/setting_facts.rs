@@ -232,6 +232,7 @@ mod tests {
             mistakes: 0,
             tile: None,
             picture: None,
+            icon: None,
         };
         let theme = crate::theme::Found {
             file: "themes/moss/theme.toml".into(),

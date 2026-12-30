@@ -1,0 +1,18 @@
+# Smoke: dark grey glass with a little warmth, nearly without colour. A theme for every skin of Frosted Glass.
+name = "Smoke"
+
+[colors]
+paper = "#222023a3"
+sheen = "#ffffff0a"
+clear = "#ffffff00"
+raised = "#0a090b3d"
+lit = "#ffffff17"
+glint = "#fff6ec53"
+shade = "#fff6ec17"
+line = "#ffffff2b"
+ink = "#fbf9f6"
+quiet = "#f1eeea"
+accent = "#ffebd1"
+glow = "#ffc988"
+call = "#ffd6cc"
+tip = "#232224fa"

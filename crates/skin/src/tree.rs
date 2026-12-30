@@ -353,14 +353,8 @@ impl<'a> Builder<'a> {
                 if let Some(h) = heads.filter(|_| long.order.is_none()) {
                     (long.heads, long.groups) = (Some(h), Long::groups(long.list, long.count));
                 }
-                if self.skin.long(&list.kind, props, flow, &long) {
-                    let name = &self.skin.parts[*each].name;
-                    let first = long.entry(0).map(|(id, e)| (format!("{name}:{id}"), e));
-                    let first = first.map(|(key, e)| self.part(*each, key, flow, l, Some(e), None, 0));
-                    if let Some(first) = first.filter(|f| fits(f, flow, props.columns)) {
-                        let head = self.head(&long, 0, l);
-                        return (std::iter::once(first).chain(head).collect(), Some(long));
-                    }
+                if let Some(sample) = self.sample(list, props, flow, &long) {
+                    return (sample, Some(long));
                 }
                 long.count = long.count.min(MOST_MADE);
                 let all = (0..long.count).filter_map(|i| long.entry(i));
@@ -368,6 +362,24 @@ impl<'a> Builder<'a> {
             }
             Source::My(_) => {
                 let all = session.records(&self.skin.panels[self.panel].name, of);
+                if let Some(h) = *heads {
+                    let count = all.len().min(*most);
+                    let long = Long {
+                        list: all,
+                        files: &[],
+                        ids: crate::session::entry_ids(all).into(),
+                        order: None,
+                        count,
+                        each: *each,
+                        letters: l,
+                        picked: None,
+                        heads: Some(h),
+                        groups: Long::groups(all, count),
+                    };
+                    if let Some(sample) = self.sample(list, props, flow, &long) {
+                        return (sample, Some(long));
+                    }
+                }
                 crate::session::entry_ids(all).into_iter().zip(all.iter().map(Entry::Own)).collect()
             }
         };
@@ -390,6 +402,18 @@ impl<'a> Builder<'a> {
             out.push(self.part(*each, format!("{name}:{id}"), flow, l, Some(item), turn, 0));
         }
         (out, None)
+    }
+
+    /// The first entry of a list that is laid out as a long one, and the part above its first group. None: it is no such list.
+    fn sample(&mut self, list: &Part, props: &Props, flow: Flow, long: &Long<'a>) -> Option<Vec<Inst<'a>>> {
+        if !self.skin.long(&list.kind, props, flow, long) {
+            return None;
+        }
+        let (id, e) = long.entry(0)?;
+        let key = format!("{}:{id}", self.skin.parts[long.each].name);
+        let first = self.part(long.each, key, flow, long.letters, Some(e), None, 0);
+        let fit = fits(&first, flow, props.columns);
+        fit.then(|| std::iter::once(first).chain(self.head(long, 0, long.letters)).collect())
     }
 
     /// What is there instead of entries.

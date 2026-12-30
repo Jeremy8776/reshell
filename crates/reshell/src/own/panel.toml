@@ -274,6 +274,7 @@ content = ["shelf_arrow", "shelf_heading", "flex", "shelf_on"]
 on.click = "run fold"
 when.hover = { background = "raised" }
 when."item.open" = { label = "Close the folder {item.label}" }
+when."item.icon" = { content = ["shelf_arrow", "shelf_icon", "shelf_heading", "flex", "shelf_on"] }
 when."item.active" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
@@ -286,6 +287,12 @@ width = 14
 color = "quiet"
 move = "calm"
 when."item.open" = { rotate = 90 }
+
+# Only a pack has one, if its maker made one.
+[part.shelf_icon]
+type = "image"
+of = "item.icon"
+size = 20
 
 [part.shelf_heading]
 text = "{item.heading}"

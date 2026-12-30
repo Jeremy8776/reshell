@@ -6,7 +6,7 @@ use super::shelf::{self, Found, Tile};
 use super::shelves::{self, Browse};
 use super::skin_themes::{skin_theme_text, skin_themes};
 use super::theme_facts::{theme_note, theme_text};
-use super::theme_page::cards;
+use super::theme_groups::{Groups, cards};
 use crate::combo::Combo;
 use crate::file_type;
 use crate::permit::Wish;
@@ -94,13 +94,17 @@ pub struct Facts<'a> {
     pub theme: Option<&'a Path>,
     pub theme_name: Option<String>,
     pub theme_problems: Option<&'a Problems>,
-    /// How many of the skins that are on have a pick of their own.
+    /// The packs that are on and bring themes, and the skins with a choice of their own.
+    pub groups: &'a Groups,
+    /// How many of the skins that are on go by a pick of their own or of their pack.
     pub picked: usize,
     /// And how many of these have picked a theme.
     pub themed: usize,
     /// The themes that fit the chosen skin, what was picked for it, and the name of the one that it has.
     pub skin_themes: &'a [theme::Found],
     pub pick: Option<&'a Pick>,
+    /// What was picked for the pack that it is in.
+    pub pack_pick: Option<&'a Pick>,
     pub skin_theme_name: Option<String>,
     /// Whether a theme may change the wallpaper, whether this one has any, and how that went.
     pub wall: (bool, bool, Option<&'a Heard>),
@@ -332,6 +336,8 @@ pub mod tests {
         keep: vec![],
     };
 
+    static NONE: Groups = Groups { packs: vec![], single: vec![] };
+
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
 
     static AT: std::sync::LazyLock<Browse> =
@@ -382,10 +388,12 @@ pub mod tests {
             theme: None,
             theme_name: None,
             theme_problems: None,
+            groups: &NONE,
             picked: 0,
             themed: 0,
             skin_themes: &[],
             pick: None,
+            pack_pick: None,
             skin_theme_name: None,
             wall: (false, false, None),
             startup: &startup::State::Off,

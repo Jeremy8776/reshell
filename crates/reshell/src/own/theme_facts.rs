@@ -37,14 +37,15 @@ pub fn theme_text(f: &Facts) -> String {
     let first = f.theme_problems.and_then(|p| p.0.first());
     match (&f.theme_name, first) {
         (Some(name), None) => {
-            let but = match f.picked {
-                0 => String::new(),
-                1 => format!(" One has a choice of its own. Click {name} again to lay it over that one too."),
-                n => {
-                    format!(" {n} have a choice of their own. Click {name} again to lay it over those too.")
+            let again = |n: &str| format!("Click {name} again to lay it over {n} too.");
+            match f.picked {
+                0 => format!("{name} lies over the skins that are on. Their files stay as they are."),
+                n if n >= f.on.len() => {
+                    format!("{name} is the theme for all skins, but those that are on have another choice.")
                 }
-            };
-            format!("{name} lies over the skins that are on. Their files stay as they are.{but}")
+                1 => format!("{name} lies over the skins that are on, but for one with another choice. {}", again("that one")),
+                n => format!("{name} lies over the skins that are on, but for {n} with another choice. {}", again("those")),
+            }
         }
         (Some(name), Some(p)) => format!("There is a mistake in the theme, so the last good version of {name} stays: {p}"),
         (None, Some(p)) => format!("The chosen theme cannot be used, so each skin has its own colours: {p}"),
@@ -99,7 +100,7 @@ mod tests {
     use super::super::facts::tests::facts;
     use super::*;
     use reshell_skin::Theme;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn a_theme_is_told_with_its_mistakes() {
@@ -125,8 +126,13 @@ mod tests {
         f.theme_name = Some("Moss".into());
         f.skin_theme_name = Some("Moss".into());
         assert!(theme_text(&f).starts_with("Moss lies over") && theme_note(&f).contains("Moss is off"));
-        f.picked = 2;
-        assert!(theme_text(&f).ends_with("Click Moss again to lay it over those too."));
+        let on = ["a", "b", "c"].map(PathBuf::from);
+        (f.picked, f.on) = (2, &on);
+        assert!(
+            theme_text(&f).ends_with("for 2 with another choice. Click Moss again to lay it over those too.")
+        );
+        f.picked = 3;
+        assert!(theme_text(&f).ends_with("but those that are on have another choice."));
         let wrong = Theme::parse("[colors]\nink = '#1'").unwrap_err();
         f.theme_problems = Some(&wrong);
         assert!(theme_text(&f).contains("last good version of Moss stays: line 2"));

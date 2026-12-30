@@ -1,0 +1,417 @@
+# Frosted dock: your windows and the programs that you pin on a slab of frosted glass, with your newest downloads at its end.
+# Made from the example `stack`. No script.
+# How it moves: it swells. What is near the mouse grows and its neighbours make room, and the downloads are dealt like cards.
+
+format = 2
+name = "Frosted Dock"
+about = "Your windows and pinned programs on a slab of frosted glass, with your newest downloads at its end. Rest the mouse on a button to see its window, and right-click it to pin the program."
+kind = "bar"
+
+# Reshell asks you once, as soon as the skin is there.
+[permissions]
+folders = ["Downloads"]
+launch = true                               # to start the programs that you pin
+notifications = true                        # for the numbers on the buttons
+
+# Nothing is read while the stack is closed.
+[data.new]
+from = "folder"
+folder = "Downloads"
+sort = "changed"                            # the newest first
+
+[colors]
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffff5a"                         # the upper edge, where the light catches
+shade = "#ffffff1b"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+glow = "#a9dcff"
+call = "#ffdcd6"
+tip = "#141b24f5"                           # the ground of small texts, nearly solid
+
+[springs]
+swell = { speed = 32, damping = 0.75 }      # the buttons follow the mouse and give a little
+deal = { speed = 19, damping = 0.78 }       # the cards of the downloads, and what fans out
+calm = { speed = 26, damping = 1 }
+
+# The dock
+
+[panel.dock]
+place = "bottom"
+height = 52
+margin = 10
+padding = [0, 14]
+gap = 8
+radius = 20
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+reserve = true
+clip = false                                # what has swollen may stick out above it
+move = "swell"
+content = ["apps", "line", "stack"]
+
+[part.apps]
+type = "list"
+of = "apps.pinned"                          # those that you pinned, and then all other windows
+each = "app"
+gap = 4
+drag = true                                 # pull a pinned program to put it somewhere else
+
+[part.app]
+type = "stack"
+width = 42
+height = 42
+radius = 12
+border = "none"
+near = { reach = 120, zoom = 1.42 }         # how far away it feels the mouse, and how large it gets
+move = "swell"
+label = "{item.title}"
+content = ["app_icon", "dot", "badge"]
+on.click = ["switch item", "set hop", "wait 130", "clear hop"]    # starts a pinned program that is not open
+on.right_click = "open menu"
+when.hover = { y = -5 }                      # no tile: that is only for a button in the hand
+when.hop = { y = -15 }                       # our own state: a hop for each click
+when.pressed = { scale = 0.9 }
+when.dragged = { background = "lit", scale = 1.08 }
+when.new = { y = 34, scale = 0.5, opacity = 0 }      # up out of the dock, and down into it again
+when.gone = { y = 34, scale = 0.5, opacity = 0, move = "calm" }
+
+[part.app_icon]
+type = "icon"
+of = "item"
+size = 28
+when."item.minimised" = { opacity = 0.45 }
+
+[part.dot]                                  # under the window in front
+type = "shape"
+width = 0
+height = 0
+radius = 2
+move = "swell"
+align = "bottom"
+y = -1
+background = "glow"
+when."item.open" = { width = 3, height = 3, background = "quiet" }
+when."item.active" = { width = 14, height = 3, background = "glow" }
+when."item.attention" = { width = 22, height = 4, background = "call" }     # it wants something, until you look at it
+
+[part.badge]                                # how many notifications its program has
+text = "{item.notices}"
+align = "top right"
+width = 16
+height = 16
+opacity = 0
+scale = 0.4
+radius = 8
+background = "tip"
+border = "call"
+color = "call"
+text_size = 10
+text_weight = 700
+move = "swell"
+when."item.notices > 0" = { opacity = 1, scale = 1 }
+when."item.notices > 9" = { width = 20 }
+when."item.notices > 99" = { width = 26, text = "99+" }
+
+[part.line]
+type = "shape"
+width = 1
+height = 28
+background = "line"
+
+[part.stack]
+type = "stack"
+width = 42
+height = 42
+radius = 12
+border = "none"
+near = { reach = 120, zoom = 1.42 }
+move = "swell"
+label = "Newest downloads"
+content = ["sheet_back", "sheet_middle", "sheet_front"]
+on.click = "toggle new"
+when.hover = { y = -5 }                      # as the buttons beside it
+when.pressed = { scale = 0.92 }
+
+# Three sheets of paper that fan out while the stack is open
+
+[part.sheet_back]
+type = "shape"
+width = 18
+height = 23
+radius = 4
+background = "raised"
+border = "quiet"
+rotate = -8
+move = "deal"
+when."new.open" = { rotate = -24, x = -6 }
+
+[part.sheet_middle]
+type = "shape"
+width = 18
+height = 23
+radius = 4
+background = "lit"
+border = "quiet"
+rotate = 6
+move = "deal"
+when."new.open" = { rotate = 0, y = -3 }
+
+[part.sheet_front]
+type = "shape"
+width = 18
+height = 23
+radius = 4
+background = "tip"
+border = "glow"
+move = "deal"
+when."new.open" = { rotate = 24, x = 6 }
+
+# A look at the window while the mouse rests on its button
+
+[panel.look]
+peek = true                                 # opens by itself, and closes when the mouse has left
+of = "item"                                 # it is about that window, so item works in here too
+place = "beside dock.app"
+label = "{item.title}"
+margin = 20                                 # above the button that has swollen
+padding = 8
+gap = 8
+radius = 20
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+content = ["look_title", "look_picture"]
+on.click = ["show item", "close look"]
+when."not item.open" = { content = ["look_name"] }     # pinned, and not started yet
+move = "swell"
+when.closed = { opacity = 0, y = 22, scale = 0.86, move = "calm" }    # out of its button
+
+[part.look_title]
+text = "{item.title}"
+width = 240
+height = 18                                 # one line, and dots when it is too long
+padding = [0, 4]
+text_size = 12
+text_align = "left"
+wrap = true
+
+[part.look_picture]                         # Windows paints it. Reshell and this skin never have it
+type = "window"
+width = 240
+height = 136
+
+[part.look_name]
+text = "{item.title}"
+text_size = 12
+
+# The menu of a button
+
+[panel.menu]
+of = "item"
+open = false
+place = "beside dock.app"
+keys = true                                 # arrows and Enter choose, Esc closes
+label = "Menu of {item.title}"
+margin = 20
+width = 200
+padding = 6
+gap = 2
+radius = 18
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+content = ["menu_title", "menu_open", "menu_pin"]
+on.click_outside = "close menu"
+move = "swell"
+when.closed = { opacity = 0, y = 22, scale = 0.86, move = "calm" }
+
+[part.menu_title]
+text = "{item.title}"
+width = "fill"
+height = 28
+padding = [5, 10]
+text_size = 12
+text_align = "left"
+color = "quiet"
+wrap = true
+
+[part.menu_open]
+text = "Show it"
+width = "fill"
+padding = [7, 10]
+radius = 12
+border = "none"
+text_align = "left"
+on.click = ["show item", "close menu"]
+when."not item.open" = { text = "Open it" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+[part.menu_pin]
+text = "Pin to the bar"
+width = "fill"
+padding = [7, 10]
+radius = 12
+border = "none"
+text_align = "left"
+on.click = ["pin item", "close menu"]
+when."item.pinned" = { text = "Unpin from the bar" }
+when.hover = { background = "lit" }
+when.focus = { background = "raised" }
+
+# The stack
+
+[panel.new]
+place = "beside dock.stack"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+label = "Newest downloads"
+margin = 20
+width = 330
+direction = "stack"
+padding = 0
+radius = 24
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+move = "deal"
+content = ["film", "sheet"]
+on.click_outside = "close new"
+
+[panel.new.when.closed]
+width = 200                                 # a small pile above its button, which grows as the cards are dealt
+height = 60
+y = 24
+opacity = 0
+move = "calm"
+
+# Light that falls on it from above. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.sheet]
+type = "column"
+width = "fill"
+padding = 10
+gap = 4
+content = ["files", "head"]
+
+[part.files]
+type = "list"
+of = "data.new"
+each = "file"
+none = "nothing"
+most = 10
+direction = "column"
+gap = 2
+stagger = 24                                # one card after the other
+width = "fill"
+when."new.closed" = { stagger = 0 }
+when."data.new.failed" = { opacity = 0.4 }    # the names from before
+
+[part.file]
+type = "row"
+width = "fill"
+height = 44
+padding = [0, 10]
+gap = 10
+radius = 14
+border = "none"
+move = "deal"
+label = "{item.name}"
+content = ["icon", "about"]
+on.click = "enter item"                     # goes into a folder, and opens anything else
+on.right_click = "reveal item"              # shows it in Explorer
+when.new = { opacity = 0, y = 12 }
+when."new.closed" = { opacity = 0, y = 60, rotate = 5, move = "calm" }    # still in the pile
+when.gone = { opacity = 0 }
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 26
+
+[part.about]
+type = "column"
+width = "fill"
+gap = 1
+content = ["name", "facts"]
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+height = 18                                 # one line, and dots when it is too long
+text_align = "left"
+wrap = true
+
+[part.facts]
+text = "{item.changed:d MMM HH:mm}, {item.size:size}"
+width = "fill"
+text_size = 11
+text_align = "left"
+wrap = false
+color = "quiet"
+when."not item.size" = { text = "{item.changed:d MMM HH:mm}" }
+
+[part.nothing]
+text = "Nothing in here"
+width = "fill"
+height = 44
+color = "quiet"
+when."data.new.waiting" = { text = "Waiting for your permission" }
+
+[part.head]
+type = "row"
+width = "fill"
+padding = [4, 4, 0, 4]
+gap = 8
+content = ["back", "here"]
+
+[part.back]                                 # only there when there is a way back
+type = "stack"
+width = 0
+height = 28
+opacity = 0
+radius = 14
+border = "none"
+move = "calm"
+label = "Back"
+content = ["arrow"]
+on.click = "up new"
+when."data.new.depth > 0" = { width = 28, opacity = 1 }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "quiet" }
+
+[part.arrow]
+type = "icon"
+symbol = "E72B"
+size = 12
+
+[part.here]
+text = "{data.new.here}"
+width = "fill"
+text_size = 12
+text_align = "left"
+wrap = false
+color = "quiet"
+when."data.new.waiting" = { text = "Downloads" }
+when."data.new.failed" = { text = "This folder cannot be read now" }

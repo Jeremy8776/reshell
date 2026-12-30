@@ -1,5 +1,5 @@
 
-# ---- All themes, each as a card in its own colours. One click lays it over every skin that is on. See own/theme_page.rs. ----
+# ---- All themes, each as a card in its own colours, in groups by what one click lays it over. See own/theme_groups.rs. ----
 
 [part.themes_page]
 type = "column"
@@ -51,6 +51,8 @@ color = "bad"
 type = "list"
 of = "my.themes"
 each = "theme_card"
+heads = "theme_head"
+most = 500
 direction = "grid"
 columns = "fit"
 scroll = true
@@ -60,9 +62,48 @@ padding = [0, 10, 2, 0]
 gap = 12
 align = "top"
 
-# Like the cards of the folders, which share the room in the same way.
+# What the cards below it change, and what is chosen there now.
+[part.theme_head]
+type = "row"
+width = "fill"
+height = 56
+gap = 10
+padding = [12, 2, 0, 2]
+content = ["theme_head_words"]
+when."item.group_icon" = { content = ["theme_head_icon", "theme_head_words"] }
+
+[part.theme_head_icon]
+type = "image"
+of = "item.group_icon"
+size = 28
+
+[part.theme_head_words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["theme_head_name", "theme_head_says"]
+
+[part.theme_head_name]
+text = "{item.group}"
+width = "fill"
+text_align = "left"
+text_size = 14
+text_weight = 600
+wrap = false
+
+[part.theme_head_says]
+text = "{item.group_says}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = false
+
+# Of one size, because only then there can be words between them. They share the room as the cards of the folders do.
 [part.theme_card]
 type = "column"
+width = 290
+height = 151
 align = "fill"
 gap = 3
 padding = [10, 10, 12, 10]
@@ -71,9 +112,9 @@ background = "side"
 border = "line"
 move = "calm"
 label = "{item.label}"
-content = ["theme_picture", "theme_card_name", "theme_card_says", "card_least"]
+content = ["theme_picture", "theme_card_name", "theme_card_says"]
 on.click = "run theme"
-when."item.own or item.broken" = { content = ["theme_no_picture", "theme_card_name", "theme_card_says", "card_least"] }
+when."item.own or item.broken" = { content = ["theme_no_picture", "theme_card_name", "theme_card_says"] }
 when.hover = { background = "raised" }
 when."item.active" = { border = "accent", label = "{item.label}, chosen" }
 when.pressed = { scale = 0.98 }

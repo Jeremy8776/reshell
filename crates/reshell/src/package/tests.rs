@@ -118,8 +118,10 @@ fn a_pack_goes_in_and_comes_out() {
     // The new one says what it is, whatever stood there.
     p.put("from/pack.toml", "name = 'Old'");
     p.put("from/no skin/a.png", PNG);
+    p.put("from/icon.png", PNG);
+    p.put("from/other.png", PNG);
     let (bytes, left_out) = packed(&p.0.join("from"), &about(), &|_| None).unwrap();
-    assert_eq!(left_out, ["no skin/a.png"]);
+    assert_eq!(left_out, ["no skin/a.png", "other.png"], "of pictures beside the skins only the icon");
     let got = read(&bytes).unwrap();
     let folders: Vec<&str> = got.skins.iter().map(|s| &s.folder[..]).collect();
     assert!(got.several && folders == ["clock", "dock"]);
@@ -127,6 +129,19 @@ fn a_pack_goes_in_and_comes_out() {
     let new = p.install(&bytes).unwrap();
     assert_eq!(new, ["clock", "dock"].map(|f| p.0.join("skins/neon").join(f).join("skin.toml")));
     assert_eq!(packs::group_of(&new[0]), packs::Group::Pack("Neon, by Ann".into()));
+    assert_eq!(got.icon(), Some(PNG));
+    assert_eq!(packs::icon_of(&new[1]), Some(p.0.join("skins/neon/icon.png")));
+}
+
+#[test]
+fn the_icon_of_a_pack_is_a_picture_or_it_is_refused() {
+    let of = |icon: &[u8]| {
+        zip(&[("pack.toml", ABOUT.as_bytes()), ("icon.png", icon), ("clock/skin.toml", CLOCK.as_bytes())])
+    };
+    assert_eq!(read(&of(PNG)).unwrap().icon(), Some(PNG));
+    assert!(refused(&of(b"GIF89a")).contains("icon.png is not what its name says"));
+    // A skin that comes alone can have a picture of that name, and it stands for nothing.
+    assert_eq!(read(&with(&[("icon.png", PNG)])).unwrap().icon(), None);
 }
 
 #[test]

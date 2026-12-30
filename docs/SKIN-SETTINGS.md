@@ -9,6 +9,7 @@ If the file has a mistake, the last good version stays and a message shows the l
 To be rid of a part, delete it, or only its name in `content`. A name in `content` without a part is left out, and the rest is shown.
 Reshell's control panel shows it as well. Check a skin without showing it: `cargo run -p reshell -- --check starter`.
 A picture of it, with made-up windows and programs: `cargo run -p reshell -- --render starter starter.png --open`.
+Glass says little on the plain ground of that picture. `--wallpaper lake.jpg` puts one of yours behind it.
 It also says which texts do not fit where they stand.
 
 A pack is a folder in `skins` that holds skins, such as `skins/neon/clock` and `skins/neon/dock`. The control panel lists it under its own name,
@@ -22,7 +23,12 @@ version = "1.0"
 licence = "MIT"
 ```
 
-A skin that is alone in its folder can have one too. To pass a skin or a pack on as one file, see [packages](SHARING.md).
+A skin that is alone in its folder can have one too.
+
+**An icon for the pack:** put `icon.png` beside `pack.toml`, square, 256 by 256 for the best fit. The control panel shows it wherever it shows the pack: in the list on the left, on the first page, above its skins, and in "Add skins".
+It is 20 pixels wide in the list, so use a few large shapes, and look at it on a dark and on a light ground. A pack without one, or with a file that is no picture, shows only its name.
+
+To pass a skin or a pack on as one file, see [packages](SHARING.md).
 
 The skins that come with Reshell are a pack too. The control panel calls it "Default". They lie in `skins` itself, such as `skins/dock`, and have no `pack.toml`.
 
@@ -77,7 +83,7 @@ two. Your comments, the order and the layout of the file stay as they are.
 - The text box takes everything that this page allows, also what the slider does not reach.
 - While you choose a colour, a line in the picker says whether something with it gets hard to read, such as "2.9 to 1, needs 4.5". Below the
   colours of the skin is a list of the worst ones, and a click goes there. Text needs 4.5 to 1. Large text, symbols and the filled part of a
-  meter need 3 to 1. "On a light wallpaper" means that the panel lets the wallpaper through: make its ground more solid.
+  meter need 3 to 1. "On a light wallpaper" means that the panel lets the wallpaper through: make its ground more solid, or use `backdrop = "frost"`.
 - What a skin contains, what it does when clicked, and its texts are changed in the file.
 
 ## How a skin is made
@@ -146,7 +152,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `padding` | Space inside. One number, two (above and below, left and right) or four (clockwise from the top). | 12 |
 | `gap` | Space between the parts. | 10 |
 | `direction` | "row", "column", "grid" or "stack". | "row" at the top or bottom edge, else "column" |
-| `columns` | How many columns a grid has, or "fit" for as many as there is room for. | as square as it gets |
+| `columns` | How many columns a grid has, or "fit" for as many as there is room for. With "fit" and `align = "fill"` the parts in it share the room, and their `width` is the least that they get. | as square as it gets |
 | `layer` | "desktop" below all windows, "normal" among them, "top" above them. | "top" |
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
@@ -164,7 +170,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `explorer` | The name of a source with `folder = "Computer"`, such as "files". This window then opens in place of Explorer and shows the folder there, if you have [switched that on](#in-place-of-explorer). One panel at most, and only with `window = true`. | |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
-| `backdrop` | "blur" blurs what is behind it, "none" does not. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
+| `backdrop` | "blur" blurs what is behind it, "none" does not. "frost" is [frosted glass](FROST.md): the colours behind it stay strong, with a grain. Give it a thin `background`, about 60% opaque: Reshell evens the light behind it, so text can still be read. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
 | `clip` | false lets parts stick out of the panel. | true |
 | `text_color` | Colour of the text in it. | "#f4f4f6" |
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
@@ -310,7 +316,7 @@ One copy of a part for every entry.
 | `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned", "programs.pinned" or the tabs of a folder source they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
-| `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). |
+| `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). In a list of your own those with the same `item.group` one after the other are a group. It does not go together with `find` there. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
 A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. It also has `item.open`, `item.pinned` and `item.notices`, [explained below](#pinned-programs-and-numbers-on-buttons). An entry of your own has the fields the script gives
@@ -2088,10 +2094,11 @@ several places covers all of them, and they have to make one box. A point is an 
 
 ## Themes
 
-A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are two ways to use one:
+A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are three ways to use one:
 
-- **For all skins that are on.** Click it on the page "Themes" of the control panel. It also goes over those that have a choice of their own, and "Go back" brings that back.
-- **For one skin.** Choose it on the page of that skin, under "Theme". From then on it counts for more than the one for all, until you click one on the page "Themes" again. A skin can [bring themes of its own](#themes-of-a-skin).
+- **For all skins that are on.** Click it on the page "Themes" of the control panel. It also goes over the packs and skins that have a choice of their own, and "Go back" brings that back.
+- **For one pack.** Click it on the same page, in the group with the name of the pack. A pack has a group when one of its skins is on and it [brings themes](#themes-of-a-skin). It counts for more than the one for all, also for skins of the pack that you switch on later.
+- **For one skin.** Choose it on the page of that skin, under "Theme". From then on it counts for more than both, until you click one on the page "Themes" that goes over this skin too. That page has the skins with a choice of their own at its end, and a click on one takes the choice back. A skin can [bring themes of its own](#themes-of-a-skin).
 
 Ten for all skins come with Reshell, each with a wallpaper of its own:
 
@@ -2126,13 +2133,13 @@ accent = "#ffa45c"
   you say so in the control panel, under Themes, with "Themes change the wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
 - It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
-- The control panel has the colours of the theme for all skins too, as far as text can be read in them. A theme without `paper` or `ink` leaves it as it is.
+- The control panel has the colours that most of the skins that are on have, from the theme for all or from that of a pack, as far as text can be read in them. A theme without `paper` or `ink` leaves it as it is.
 - A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`. A theme of the skin
   goes in the same way.
 
 ### Themes of a skin
 
-Put them into a folder `themes` beside its `skin.toml`. A pack can have such a folder too, beside its skins, and then each of them offers those:
+Put them into a folder `themes` beside its `skin.toml`. A pack can have such a folder too, beside its skins. Then each of them offers those, and the page "Themes" has them in a group for the whole pack:
 
 ```
 skins/glass/skin.toml

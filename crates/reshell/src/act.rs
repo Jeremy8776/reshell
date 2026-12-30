@@ -321,6 +321,8 @@ impl App {
         next.extend(self.desk.clock.walls.iter().map(|w| w.0).min());
         for v in &mut self.desk.views {
             next.extend(v.tick(now)?);
+            // From now on it shares its glass.
+            self.desk.changed |= std::mem::take(&mut v.grown);
         }
         if self.desk.changed {
             // Actions that keep causing each other go on with the next frame, and the rest gets its turn.

@@ -1,0 +1,151 @@
+# Frosted tray: click the arrow for the icons that programs keep beside the clock. No script. Made from the example `tray`.
+# How it moves: it pops. The icons jump out one after the other, and the one under the mouse jumps up.
+
+format = 2
+name = "Frosted Tray"
+about = "Click the arrow for the icons that programs keep beside the clock. Pull one to put it somewhere else."
+kind = "panel"
+
+# Reshell asks you once, the first time you click an icon in here.
+# Showing the icons needs no permission.
+[permissions]
+tray = true
+
+[colors]
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+glint = "#ffffff5a"                         # the upper edge, where the light catches
+shade = "#ffffff1b"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+tip = "#141b24f5"                           # the ground of small texts, nearly solid
+
+[springs]
+pop = { speed = 24, damping = 0.45 }        # small and light, so it may bounce
+lid = { speed = 26, damping = 0.9 }
+calm = { speed = 30, damping = 1 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 52
+reserve = true
+padding = [0, 6]
+radius = 20
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+content = ["button"]
+
+[part.button]
+type = "stack"
+width = 40
+height = 40
+radius = 14
+border = "none"
+move = "calm"
+label = "Icons of programs"
+content = ["arrow"]
+on.click = "toggle tray"
+when.pressed = { scale = 0.92 }
+
+[part.arrow]
+type = "icon"
+symbol = "E70E"
+size = 14
+move = "pop"
+when."button.hover" = { y = -5, scale = 1.15 }     # it points the way
+when."tray.open" = { rotate = 180 }         # it points down while the icons are open
+
+# The icons
+
+[panel.tray]
+place = "beside bar.button"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+label = "Icons of programs"
+margin = 10
+padding = 8
+radius = 20
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+clip = false                                # the tooltips stick out
+move = "lid"
+content = ["icons"]
+on.click_outside = "close tray"
+
+[panel.tray.when.closed]
+height = 18                                 # a flat box, whose lid goes up
+y = 8
+opacity = 0
+move = "calm"
+
+[part.icons]
+type = "list"
+of = "tray"
+each = "slot"
+none = "nothing"
+direction = "grid"
+columns = 5
+drag = true                                 # pull an icon to put it somewhere else, and it stays there
+gap = 2
+stagger = 26
+when."tray.closed" = { stagger = 0 }
+
+[part.slot]
+type = "stack"
+width = 40
+height = 40
+radius = 12
+border = "none"
+move = "pop"
+label = "{item.name}"
+content = ["icon", "tip"]
+on.click = "press item"                     # does what the program wants, and two quick clicks are a double click
+on.right_click = "press item"               # its own menu
+when."tray.closed" = { y = 34, scale = 0.2, opacity = 0, move = "calm" }
+when.new = { y = 20, scale = 0.2, opacity = 0 }     # icons come and go as programs do
+when.gone = { scale = 0.2, opacity = 0, move = "calm" }
+when.hover = { background = "raised" }
+when.pressed = { background = "lit" }
+when.focus = { border = "quiet" }
+when.dragged = { background = "lit", scale = 1.12 }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 16
+move = "pop"
+when."slot.hover" = { y = -4, size = 22 }
+when."slot.pressed" = { y = 0, scale = 0.7 }
+
+# The tooltip. It shows up after a moment, and the mouse goes through it.
+
+[part.tip]
+type = "stack"
+y = -40
+padding = [6, 10]
+radius = 10
+background = "tip"
+border = "line"
+opacity = 0
+mouse = false
+move = "none"
+content = ["tip_text"]
+when."slot.hover" = { opacity = 1, delay = 400, move = "calm" }
+
+[part.tip_text]
+text = "{item.tip}"
+text_size = 12
+wrap = false
+
+[part.nothing]
+text = "No icons"
+color = "quiet"
+padding = [12, 20]

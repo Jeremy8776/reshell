@@ -9,7 +9,7 @@ use crate::home;
 use crate::kept::Places;
 use crate::settings::quoted;
 use crate::store;
-use crate::theme::{Pick, Picks, pick_of, picks_in, same_picks};
+use crate::theme::{Pick, Picks, pick_of, picks_in, same_picks, with_packs};
 use crate::watch::plain;
 use std::path::{Path, PathBuf};
 use toml::de::{DeTable, DeValue};
@@ -171,7 +171,8 @@ impl App {
     pub fn layout_now(&self) -> Layout {
         let skins = self.switched_on();
         let places = self.kept.only(&skins);
-        let picks = skins.iter().filter_map(|s| Some((s.clone(), self.themes.pick(s)?.clone()))).collect();
+        let all = with_packs(&skins).into_iter();
+        let picks = all.filter_map(|s| self.themes.pick(&s).cloned().map(|p| (s, p))).collect();
         Layout { name: String::new(), skins, places, theme: self.themes.chosen().cloned(), picks }
     }
 
@@ -223,7 +224,7 @@ impl App {
         self.kept.take(&there, &to.places);
         // Before they are switched on, so that they show up in their colours. Skins that are not in it keep theirs.
         let was_picked = self.themes.picks.clone();
-        there.iter().for_each(|s| self.themes.set_pick(s, pick_of(&to.picks, s).cloned()));
+        with_packs(&there).iter().for_each(|s| self.themes.set_pick(s, pick_of(&to.picks, s).cloned()));
         let (off, on) = steps(&was.skins, &there);
         off.iter().for_each(|f| notes.extend(self.switch_skin(f, false).err()));
         if !self.desk.on && self.desk.shown {

@@ -1,0 +1,408 @@
+# Frosted search: click the glass, type a few letters and press Enter to start a program. It also does sums: type 12*4.
+# Type ; and a few letters to find what you have copied, and / and a part of a name to find a file.
+# The settings of the control panel have a shortcut for it, such as Alt and Space. It is off until you choose one.
+# Made from the example `launcher`, with its script.
+# How it moves: it unrolls, and fast, because you open it many times a day. First the field, then the list below it like a blind.
+
+format = 2
+name = "Frosted Search"
+about = "Type a few letters and press Enter to start a program. It also does sums, and finds what you have copied and your files."
+kind = "panel"
+
+# Reshell asks you once, the first time you start a program from here.
+# It covers only programs of the list below that you choose yourself.
+[permissions]
+launch = true
+clipboard = true                            # a question of its own. After a No the rest goes on. Without it, take out [data.copied] too
+# Where it looks for files. This is a question of its own as well. Take folders out or add some, here and in [data.files].
+search = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
+
+# What you have copied, from Windows' own clipboard history (Windows and V). Reshell keeps none of it.
+[data.copied]
+from = "clipboard"
+
+# Files in these folders and in all folders inside them, by a part of their name. Nothing is read before two letters are typed after the /.
+[data.files]
+from = "search"
+folders = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
+find = "my.file"
+
+[colors]
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffff5a"                         # the upper edge, where the light catches
+shade = "#ffffff1b"                         # and the lower one
+ink = "#ffffff"
+quiet = "#edf2f6"
+accent = "#e3f3ff"
+
+[springs]
+blind = { speed = 38, damping = 1 }         # twice as quick as the other skins: nobody should wait for a search
+snap = { speed = 48, damping = 0.9 }        # the light that goes from line to line
+calm = { speed = 38, damping = 1 }
+
+# Text that is typed is kept in a value of the skin.
+[my]
+search = ""
+answer = ""                                 # of a sum, from the script
+copies = false                              # whether ; was typed, from the script
+wanted = ""                                 # what comes after it
+files = false                               # whether / was typed, from the script
+file = ""                                   # what comes after it
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 52
+reserve = true
+padding = [0, 6]
+radius = 20
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+content = ["open"]
+
+[part.open]
+type = "stack"
+width = 40
+height = 40
+radius = 14
+border = "none"
+move = "calm"
+label = "Search for a program"
+content = ["open_glass"]
+on.click = "toggle launcher"
+when.pressed = { scale = 0.92 }
+
+[part.open_glass]
+type = "icon"
+symbol = "E721"
+size = 17
+move = "snap"
+when."open.hover" = { rotate = -20, scale = 1.15 }     # it leans, as in a hand
+when."launcher.open" = { rotate = 0, scale = 0.85 }
+
+[part.glass]
+type = "icon"
+symbol = "E721"
+size = 14
+color = "quiet"
+
+# The launcher
+
+[panel.launcher]
+place = "center"
+open = false
+keys = true                                 # so that you can type in it
+shortcut = true                             # the shortcut of the control panel opens this one
+label = "Launcher"
+width = 560
+height = 460
+direction = "stack"
+padding = 0
+radius = 30
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+text_color = "ink"
+move = "blind"
+script = "launcher.luau"                    # beside this file: it does the sums
+content = ["film", "sheet"]
+on.open = "empty my.search"                 # start with nothing typed
+on.click_outside = "close launcher"
+
+[panel.launcher.when.closed]
+height = 76                                 # only the field, at the place where it will be
+y = -192                                    # half of what is missing below it, so its top stays where it is
+opacity = 0
+
+# Light that falls on it from above. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.sheet]
+type = "column"
+width = "fill"
+height = "fill"
+padding = 14
+gap = 10
+content = ["field", "found"]
+when."my.answer" = { content = ["field", "sum", "found"] }
+when."my.copies" = { content = ["field", "copies"] }
+when."my.files" = { content = ["field", "files"] }
+move = "blind"
+when."launcher.closed" = { y = 192 }        # as far down as the panel goes up: the field stays in its place
+
+[part.field]
+type = "row"
+width = "fill"
+padding = [12, 16]
+gap = 12
+radius = 18
+background = "raised"
+border = "shade"
+content = ["glass", "search"]
+
+[part.search]
+type = "field"
+value = "my.search"
+placeholder = "Search. First ; for what you copied, / for a file"
+label = "Search for a program, or type ; for what you copied, or / for a file"
+width = "fill"
+text_size = 17
+border = "none"
+on.change = { of = "my.search", do = "run typed" }
+
+# The answer, while a sum is typed. A click puts it into the field, to go on with it or to copy it with Ctrl and C.
+
+[part.sum]
+type = "row"
+width = "fill"
+padding = [10, 16]
+gap = 12
+radius = 18
+background = "lit"
+border = "shade"
+move = "blind"
+label = "{my.answer}"
+content = ["equals", "answer"]
+on.click = "run take"
+when.new = { opacity = 0, y = -24 }         # out from under the field
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.equals]
+text = "="
+text_size = 20
+color = "accent"
+
+[part.answer]
+text = "{my.answer}"
+width = "fill"
+text_size = 20
+text_weight = 600
+text_align = "left"
+wrap = false
+
+# The programs. Those you started last come first, and with something typed the best match.
+
+[part.found]
+type = "list"
+of = "programs"
+find = "my.search"                          # only what fits this; the arrows and Enter work from the field
+most = 40
+each = "program"
+none = "nothing"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 2
+align = "top"
+glide.picked = { background = "lit", radius = 14, move = "snap" }
+
+[part.program]
+type = "row"
+width = "fill"
+padding = [8, 12]
+gap = 12
+radius = 14
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["icon", "name"]
+on.click = ["start item", "close launcher"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 24
+move = "snap"
+when."program.picked or file.picked" = { x = 4, scale = 1.14 }      # the line that Enter would take steps forward
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+text_size = 14
+move = "snap"
+when."program.picked or file.picked" = { x = 7 }
+
+[part.nothing]
+text = "No program with these letters"
+color = "quiet"
+padding = 24
+
+# The files, those with the best name first. A click or Enter opens one, a right click shows it in Explorer.
+
+[part.files]
+type = "list"
+of = "data.files"
+find = "my.file"
+most = 40
+each = "file"
+none = "no_file"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 2
+align = "top"
+glide.picked = { background = "lit", radius = 14, move = "snap" }
+
+[part.file]
+type = "row"
+width = "fill"
+padding = [6, 12]
+gap = 12
+radius = 14
+border = "none"
+move = "calm"
+label = "{item.name} in {item.folder}"
+content = ["icon", "about_file"]
+on.click = ["open item", "close launcher"]
+on.right_click = ["reveal item", "close launcher"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.about_file]
+type = "column"
+width = "fill"
+gap = 1
+align = "left"
+content = ["name", "file_place"]
+
+[part.file_place]
+text = "{item.folder}, {item.changed:d MMMM yyyy}"
+width = "fill"
+text_align = "left"
+wrap = false
+text_size = 11
+color = "quiet"
+when.picked = { color = "ink" }
+when."file.picked" = { x = 7 }
+move = "snap"
+
+[part.no_file]
+text = "No file with these letters"
+color = "quiet"
+padding = 24
+when."not data.files.whole" = { text = "No file with these letters where I looked. Not all folders were looked into, because there are too many." }
+when."data.files.busy" = { text = "Looking…" }
+when."data.files.idle" = { text = "Type two letters or more of the name of a file" }
+when."data.files.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.files.failed" = { text = "None of the folders can be read" }
+
+# What was copied, the newest first. A click or Enter puts it on the clipboard again, the cross takes it out of the history.
+
+[part.copies]
+type = "column"
+width = "fill"
+height = "fill"
+gap = 8
+content = ["copied", "clear"]
+when."not data.copied.count" = { content = ["copied"] }
+
+[part.copied]
+type = "list"
+of = "data.copied"
+find = "my.wanted"
+most = 40
+each = "copy"
+none = "no_copy"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 2
+align = "top"
+glide.picked = { background = "lit", radius = 14, move = "snap" }
+
+[part.copy]
+type = "row"
+width = "fill"
+padding = [8, 6, 8, 12]
+gap = 12
+radius = 14
+border = "none"
+move = "calm"
+label = "Copy again: {item.text}"
+content = ["words", "when", "forget"]
+on.click = ["copy item", "close launcher"]
+when.gone = { opacity = 0, x = 40 }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.words]
+text = "{item.text}"
+width = "fill"
+height = 38                                 # two lines, and dots when there is more
+text_align = "left"
+wrap = true
+text_size = 14
+move = "snap"
+when."copy.picked" = { x = 7 }
+
+[part.when]
+text = "{item.time:HH:mm}"
+text_size = 12
+color = "quiet"
+when.picked = { color = "ink" }
+
+[part.forget]
+type = "stack"
+width = 26
+height = 26
+radius = 13
+opacity = 0.5
+border = "none"
+move = "calm"
+label = "Take it out of the history"
+content = ["cross"]
+on.click = "dismiss item"
+when.hover = { background = "lit", opacity = 1 }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "accent", opacity = 1 }
+
+[part.cross]
+type = "icon"
+symbol = "E711"
+size = 10
+
+[part.clear]                                # as "Clear all" of Windows and V: what is pinned there stays
+text = "Clear all"
+padding = [8, 14]
+radius = 14
+background = "raised"
+border = "shade"
+move = "calm"
+text_size = 12
+on.click = "dismiss copied"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.no_copy]
+text = "Nothing you copied has these letters"
+color = "quiet"
+padding = 24
+when."not data.copied.count" = { text = "You have copied no text yet" }
+when."data.copied.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.copied.failed" = { text = "The clipboard history of Windows is off. You can switch it on in Windows Settings, System, Clipboard." }

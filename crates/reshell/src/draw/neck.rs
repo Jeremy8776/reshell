@@ -145,7 +145,14 @@ impl Neck {
     }
 
     /// Head for the ends of this scene. True: from the path to the box, or back.
-    pub fn follow(&mut self, s: &Scene, nums: &mut Numbers, way: Way, c: &Ctx) -> Result<bool> {
+    /// `glass`: how the ends of the box get straight or round.
+    pub fn follow(
+        &mut self,
+        s: &Scene,
+        nums: &mut Numbers,
+        (way, glass): (Way, Way),
+        c: &Ctx,
+    ) -> Result<bool> {
         let before = self.on;
         (self.upright, self.scale, self.border) = (s.upright, c.scale, s.body.border_width * c.scale);
         for i in 0..2 {
@@ -167,7 +174,7 @@ impl Neck {
         for (i, n) in [N::Before, N::After].into_iter().enumerate() {
             let straight = if s.ends[i] == Joint::Joined { 1.0 } else { 0.0 };
             // Under the path nobody sees the box, so it is ready when it comes back.
-            nums.set(n, straight, if self.on || before { Way::jump(c.now) } else { way.calm() })?;
+            nums.set(n, straight, if self.on || before { Way::jump(c.now) } else { glass.calm() })?;
         }
         if self.on {
             self.draw(nums, c.now)?;
@@ -175,13 +182,16 @@ impl Neck {
         Ok(before != self.on)
     }
 
-    fn wanted(&self, now: Instant) -> bool {
-        let one = |i: usize| match self.ends[i] {
+    /// The ends between which and the next bar there still is a gap.
+    pub fn closing(&self, now: Instant) -> [bool; 2] {
+        [0, 1].map(|i| match self.ends[i] {
             Joint::Free => false,
             Joint::Near { .. } => true,
             Joint::Joined => self.gaps[i].done(now).is_some(),
-        };
-        one(0) || one(1)
+        })
+    }
+    fn wanted(&self, now: Instant) -> bool {
+        self.closing(now) != [false; 2]
     }
 
     /// The two have moved closer. True: they are together, and the box takes over.

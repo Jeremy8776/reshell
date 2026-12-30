@@ -119,6 +119,8 @@ type Found<T> = (u32, i64, T);
 #[derive(Default)]
 struct Memory {
     known: Vec<(i64, Notice)>,
+    /// When the newest came that was ever there, also when it is gone. It may come back.
+    newest: Option<i64>,
     /// Those that were dismissed, and until when to believe it.
     leaving: Vec<(u32, Instant)>,
     /// Nobody can say whether those of the first look are new.
@@ -133,7 +135,7 @@ impl Memory {
         found.retain(|f| !self.leaving.iter().any(|l| l.0 == f.0));
         found.sort_by_key(|f| std::cmp::Reverse((f.1, f.0)));
         found.truncate(MOST);
-        let newest = self.known.iter().map(|k| k.0).max();
+        let newest = self.newest;
         let mut came = false;
         let one = |(id, at, what): Found<T>| {
             if let Some(k) = self.known.iter().find(|k| (k.0, k.1.id) == (at, id)) {
@@ -145,6 +147,7 @@ impl Memory {
         };
         let all: Vec<_> = found.into_iter().map(one).collect();
         self.known = all;
+        self.newest = self.newest.max(self.known.first().map(|k| k.0));
         if came && self.begun {
             self.fresh = self.known.first().map(|k| (now + FRESH, k.0));
         }
@@ -294,9 +297,13 @@ mod tests {
         m.leaving.push((3, now + LEAVING));
         assert_eq!(look(&mut m, &[(1, 10), (3, 30)], now), (vec![1], false));
         // If it stays there, it was not dismissed after all, and is not new either.
-        let mut stays = Memory { leaving: vec![(1, now + LEAVING)], ..Default::default() };
-        look(&mut stays, &[(1, 10), (2, 20)], now);
-        assert_eq!(look(&mut stays, &[(1, 10), (2, 20)], now + LEAVING), (vec![2, 1], false));
+        for id in [1, 2] {
+            let mut stays = Memory::default();
+            look(&mut stays, &[(1, 10), (2, 20)], now);
+            stays.leaving.push((id, now + LEAVING));
+            assert_eq!(look(&mut stays, &[(1, 10), (2, 20)], now).0.len(), 1);
+            assert_eq!(look(&mut stays, &[(1, 10), (2, 20)], now + LEAVING), (vec![2, 1], false));
+        }
     }
 
     #[test]

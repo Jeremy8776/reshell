@@ -202,10 +202,15 @@ fn on(names: &[&str]) -> Vec<Action> {
     names.iter().map(|n| Action::State(Switch::On, None, n.to_string())).collect()
 }
 
-/// A world with the source of questions that the island has.
+const ISLANDS: [&str; 2] = [
+    include_str!("../../../skins/island/island.luau"),
+    include_str!("../../../packs/frosted-glass/island/island.luau"),
+];
+
+/// A world with the sources that the script of the island reads.
 fn island() -> Desk {
     let mut d = Desk::empty();
-    let more = "[data.asks]\nfrom='questions'\n";
+    let more = "[data.asks]\nfrom='questions'\n[data.news]\nfrom='notifications'\n";
     d.skin = parse(&format!("{SKIN}[permissions]\nnotifications=true\n{more}")).unwrap();
     d
 }
@@ -251,26 +256,65 @@ fn the_island_keeps_a_notification_open_while_the_mouse_is_on_it() {
     assert!(d.wait(400).is_some() && d.out.todo.len() == 2);
 }
 
+/// What this source has now, the newest first.
+fn wait_for(d: &mut Desk, source: &str, ids: &[&str]) {
+    let values = [("count".to_string(), Val::Num(ids.len() as f64))].into_iter().collect();
+    let list = ids.iter().map(|id| Record::from([("id".into(), Val::Text(id.to_string()))])).collect();
+    d.fed.insert(source.into(), Rc::new(Answer { values, list, known: true, ..Default::default() }));
+}
+/// Whether the script ends the time of the question within so many looks.
+fn ends_within(d: &mut Desk, looks: usize) -> bool {
+    let off = vec![Action::State(Switch::Off, None, "asking".into())];
+    (0..looks).any(|_| d.wait(500).is_some() && d.out.todo == off)
+}
+
 #[test]
 fn the_island_shows_a_question_for_a_while_when_one_more_comes() {
-    let mut d = island();
-    let wait_for = |d: &mut Desk, many: f64| {
-        let values = [("count".to_string(), Val::Num(many))].into_iter().collect();
-        d.fed.insert("asks".into(), Rc::new(Answer { values, known: true, ..Default::default() }));
-    };
-    d.start(include_str!("../../../skins/island/island.luau")).unwrap();
-    wait_for(&mut d, 1.0);
-    d.call("wonder").unwrap();
-    assert_eq!(d.out.todo, on(&["asking"]));
-    // One more after ten seconds: the first one no longer ends it.
-    d.now += Duration::from_secs(10);
-    wait_for(&mut d, 2.0);
-    d.call("wonder").unwrap();
-    assert_eq!(d.out.todo, on(&["asking"]));
-    assert!(d.wait(5000).is_some() && d.out.todo.is_empty());
-    assert!(d.wait(10_000).is_some() && d.out.todo.len() == 1);
-    // One fewer is nothing new.
-    wait_for(&mut d, 1.0);
-    d.call("wonder").unwrap();
-    assert_eq!(d.out.todo, vec![]);
+    for island_script in ISLANDS {
+        let mut d = island();
+        d.start(island_script).unwrap();
+        wait_for(&mut d, "asks", &["1"]);
+        d.call("wonder").unwrap();
+        assert_eq!(d.out.todo, on(&["asking"]));
+        assert!(!ends_within(&mut d, 20));
+        // One more after ten seconds: the first one no longer ends it.
+        wait_for(&mut d, "asks", &["2", "1"]);
+        d.call("wonder").unwrap();
+        assert_eq!(d.out.todo, on(&["asking"]));
+        assert!(!ends_within(&mut d, 29));
+        assert!(ends_within(&mut d, 2));
+        // One fewer is nothing new.
+        wait_for(&mut d, "asks", &["2"]);
+        d.call("wonder").unwrap();
+        assert_eq!(d.out.todo, vec![]);
+    }
+}
+
+#[test]
+fn a_newer_notification_ends_the_time_of_an_older_one_with_buttons() {
+    for island_script in ISLANDS {
+        let ask = |news: &[&str]| {
+            let mut d = island();
+            wait_for(&mut d, "news", news);
+            d.start(island_script).unwrap();
+            wait_for(&mut d, "asks", &["7"]);
+            d.call("wonder").unwrap();
+            assert!(!ends_within(&mut d, 4), "nothing newer is there");
+            d
+        };
+        let mut d = ask(&["7", "3"]);
+        wait_for(&mut d, "news", &["8", "7", "3"]);
+        assert!(ends_within(&mut d, 1));
+        // Not under the mouse, but as soon as it has gone.
+        let mut d = ask(&["7", "3"]);
+        d.call("come").unwrap();
+        wait_for(&mut d, "news", &["8", "7", "3"]);
+        assert!(!ends_within(&mut d, 4));
+        d.call("go").unwrap();
+        assert!(ends_within(&mut d, 2));
+        // A program that asks is no notification, and waits for its answer.
+        let mut d = ask(&["3"]);
+        wait_for(&mut d, "news", &["8", "3"]);
+        assert!(!ends_within(&mut d, 20));
+    }
 }

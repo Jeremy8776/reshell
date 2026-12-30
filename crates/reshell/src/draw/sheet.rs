@@ -5,11 +5,12 @@
 use super::drive::{C, N, Numbers, tone};
 use super::neck::{self, Neck};
 use super::piece::{CORNER, Kids, border, rounded};
-use super::{Ctx, Way, bent, hollow};
+use super::{Ctx, Way, bent, frost, hollow};
 use reshell_skin::flight::Flight;
+use reshell_skin::frost::is_dark;
 use reshell_skin::{Backdrop, Look, Scene};
 use smooth_compose::effect::Effect;
-use smooth_compose::{Backdrop as Behind, GlassStyle};
+use smooth_compose::{Backdrop as Behind, GlassStyle, Layer};
 use std::time::Instant;
 use windows::Graphics::Effects::IGraphicsEffectSource;
 use windows::UI::Composition::*;
@@ -23,6 +24,8 @@ pub struct Sheet {
     backdrop: SpriteVisual,
     /// In place of it, for bent glass.
     bent: ContainerVisual,
+    /// The picture of the grain of frosted glass, which lies in the backdrop.
+    dust: Option<Layer>,
     /// Holds the parts, and cuts them off at the edge of the panel if the skin wants that.
     inside: ContainerVisual,
     face: ShapeVisual,
@@ -97,6 +100,7 @@ impl Sheet {
             shadow,
             backdrop,
             bent,
+            dust: None,
             inside,
             face,
             rim,
@@ -115,20 +119,23 @@ impl Sheet {
         let way = if c.first { Way::jump(c.now) } else { c.way(&b.motion, 0.0) };
         // The compositor cuts off what is outside, so this has to hold all of the panel's window.
         self.inside.SetSize(Vector2 { X: size.0, Y: size.1 })?;
-        let r = b.rect;
+        // Joined bars have one sheet of glass. When another one of them begins to paint it, it is there at once.
+        let glass = if old.is_some_and(|o| o.glass.passes(&s.glass)) { Way::jump(c.now) } else { way };
+        let r = s.sheet();
         let px = |v: f32| (v * k).round();
         for (n, v) in [(N::X, px(r.x)), (N::Y, px(r.y)), (N::W, px(r.w)), (N::H, px(r.h))] {
-            self.nums.set(n, v, way)?;
+            self.nums.set(n, v, glass)?;
         }
-        self.look(&b.look, k, way, c)?;
+        self.look(&b.look, k, (way, glass), c)?;
         self.dress(s, c)?;
-        if self.neck.follow(s, &mut self.nums, way, c)? {
+        if self.neck.follow(s, &mut self.nums, (way, glass), c)? {
             self.show_neck()?;
         }
         self.kids.update(old.map_or(&[], |o| &o.body.kids), &b.kids, (0.0, 0.0), 0.0, b.motion.stagger, c)
     }
 
-    fn look(&mut self, l: &Look, k: f32, way: Way, c: &Ctx) -> Result<()> {
+    /// `glass`: how the glass gets there.
+    fn look(&mut self, l: &Look, k: f32, (way, glass): (Way, Way), c: &Ctx) -> Result<()> {
         let calm = way.calm();
         let place = if c.held { Way::jump(c.now) } else { way };
         if c.held {
@@ -140,9 +147,9 @@ impl Sheet {
         self.nums.set(N::Turn, l.rotate, way)?;
         self.nums.set(N::Opacity, l.opacity, calm)?;
         // A panel that swings in size has corners that swing along.
-        self.nums.set(N::Radius, l.radius * k, way)?;
+        self.nums.set(N::Radius, l.radius * k, glass)?;
         let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Border, l.border), (C::Under, l.under)];
-        colours.into_iter().try_for_each(|(n, to)| self.nums.color(n, to, calm))
+        colours.into_iter().try_for_each(|(n, to)| self.nums.color(n, to, glass.calm()))
     }
 
     fn dress(&mut self, s: &Scene, c: &Ctx) -> Result<()> {
@@ -150,15 +157,17 @@ impl Sheet {
         let wall = c.wall.filter(|_| s.backdrop == Backdrop::Bent && c.effects.transparency);
         let plain = s.backdrop == Backdrop::Bent && wall.is_none();
         let backdrop = if plain { Backdrop::Blur } else { s.backdrop };
-        let blurs = backdrop == Backdrop::Blur && c.effects.transparency;
+        let frosted = backdrop == Backdrop::Frost;
+        let blurs = (backdrop == Backdrop::Blur || frosted) && c.effects.transparency;
         // As `CORNER` has it once the panel is at rest.
-        let round = s.body.look.radius.min(s.body.rect.w.min(s.body.rect.h) / 2.0) * c.scale;
+        let sheet = s.sheet();
+        let round = s.body.look.radius.min(sheet.w.min(sheet.h) / 2.0) * c.scale;
         let d = Dress {
             shadow: s.shadow,
             hole: (blurs && s.shadow > 0.0).then_some(round),
             backdrop,
             clear: c.effects.transparency,
-            dark: s.body.look.top.luminance() < 0.4,
+            dark: is_dark(s.body.look.top),
             clip: s.clip,
             border: s.body.border_width,
             scale: c.scale,
@@ -199,7 +208,15 @@ impl Sheet {
         if let Some((wall, off)) = wall {
             bent::fill(&self.bent, wall, off, &self.nums, c.gfx, c.scale)?;
         }
+        self.backdrop.Children()?.RemoveAll()?;
+        self.dust = None;
         match (d.backdrop, d.clear) {
+            (Backdrop::Frost, true) => {
+                self.backdrop.SetBrush(&frost::behind(comp, s.body.look.top)?)?;
+                let (dust, layer) = frost::dust(c)?;
+                self.backdrop.Children()?.InsertAtTop(&dust)?;
+                self.dust = Some(layer);
+            }
             (Backdrop::Blur, true) => {
                 let behind = comp.CreateHostBackdropBrush()?;
                 // Blur washes colours out. Put some life back.
@@ -213,7 +230,7 @@ impl Sheet {
                 self.backdrop.SetBrush(&brush)?;
             }
             // Windows is set to show no transparency: the background colour, solid.
-            (Backdrop::Blur, false) => {
+            (Backdrop::Blur | Backdrop::Frost, false) => {
                 let brush = comp.CreateColorBrush()?;
                 let solid = tone(C::Top).replacen("Clamp(p.ta, 0, 255)", "p.ta > 0 ? 255.0 : 0.0", 1);
                 self.nums.tie(&brush, h!("Color"), &solid)?;
@@ -221,7 +238,7 @@ impl Sheet {
             }
             (Backdrop::None | Backdrop::Bent, _) => {}
         }
-        self.backdrop.SetIsVisible(d.backdrop == Backdrop::Blur)
+        self.backdrop.SetIsVisible(frosted || d.backdrop == Backdrop::Blur)
     }
 
     /// The path of the neck in place of the box, or the box again.
@@ -238,6 +255,11 @@ impl Sheet {
             self.show_neck()?;
         }
         Ok(self.neck.moving(now))
+    }
+
+    /// The ends at which it still grows together with the next one.
+    pub fn closing(&self, now: Instant) -> [bool; 2] {
+        self.neck.closing(now)
     }
 
     /// Whether its parts are cut off at its edge.

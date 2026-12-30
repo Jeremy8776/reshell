@@ -204,8 +204,17 @@ fn on_text(on: usize, all: usize) -> String {
     if on == 0 { skins } else { format!("{skins}, {on} on") }
 }
 
+fn shown(file: Option<&PathBuf>) -> String {
+    file.map(|p| p.display().to_string()).unwrap_or_default()
+}
+
 fn picture(s: &Found) -> String {
-    s.picture.as_ref().map(|p| p.display().to_string()).unwrap_or_default()
+    shown(s.picture.as_ref())
+}
+
+/// The icon of a pack. All of its skins know the same one.
+fn icon(f: &Folder) -> String {
+    shown(f.skins.iter().find_map(|s| s.icon.as_ref()))
 }
 
 /// The skins that stand for a folder on its card. For a roof one of each folder in it, or all would look alike.
@@ -285,6 +294,7 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         let mut head = Record::from([
             ("id".into(), text(&f.id)),
             ("heading".into(), text(&f.name)),
+            ("icon".into(), text(icon(f))),
             ("says".into(), text(&says)),
             ("about".into(), text(&f.about)),
             ("label".into(), text(format!("{}{place}, {says}", f.name))),
@@ -345,6 +355,7 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         ("has_sorts".into(), Val::Flag(!sorts.is_empty())),
         ("sorts".into(), Val::List(sorts)),
         ("folder_name".into(), text(here.map_or("", |f| &f.name))),
+        ("folder_icon".into(), text(here.map(icon).unwrap_or_default())),
         ("folder_about".into(), text(here.map_or("", |f| &f.about))),
         ("trail".into(), Val::List(trail::rows(&trail::trail(skins, &at.page, chosen)))),
         ("demo".into(), Val::Flag(demo)),
@@ -372,6 +383,7 @@ mod tests {
             mistakes: 0,
             tile: None,
             picture: None,
+            icon: None,
         }
     }
     fn path(v: &Record) -> Vec<String> {
@@ -465,6 +477,28 @@ mod tests {
         let places = ["Default in a", BARS, "Demos", "Your own in a", "Default in b", BARS];
         assert_eq!(heads(&v, "skins"), places);
         assert_eq!(list(&v, "skins")[5]["label"].show(), "Taskbars and docks in b, 1 skin");
+    }
+
+    #[test]
+    fn a_pack_shows_its_icon_wherever_it_is() {
+        let neon = |name: &str| Found {
+            icon: Some("a/skins/neon/icon.png".into()),
+            ..found(&format!("a/skins/neon/{name}/skin.toml"), name, Group::Pack("Neon".into()), None)
+        };
+        let all = [
+            found("a/skins/mine/skin.toml", "Mine", Group::Yours, None),
+            neon("clock"),
+            neon("dock"),
+            found("a/skins/plain/clock/skin.toml", "Clock", Group::Pack("Plain".into()), None),
+        ];
+        let id = holder(&all, &all[1].file).unwrap();
+        let v = values(&all, &[], &all[0].file, &Browse { page: Page::Folder(id), ..Default::default() });
+        for of in ["skins", "folders"] {
+            let icons: Vec<String> = list(&v, of).iter().map(|r| r["icon"].show()).collect();
+            assert_eq!(icons, ["", "a/skins/neon/icon.png", ""], "{of}");
+        }
+        assert_eq!(v["folder_icon"].show(), "a/skins/neon/icon.png");
+        assert_eq!(values(&all, &[], &all[0].file, &Browse::default())["folder_icon"].show(), "");
     }
 
     #[test]

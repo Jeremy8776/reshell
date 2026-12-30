@@ -1,0 +1,178 @@
+# Frosted notes: write a line and press Enter, and it settles on the glass. Click a note to remove it.
+# The notes are Reshell's own, so every skin that you allow shows the same ones, and they stay when this skin goes.
+# Made from the example `notes`. No script.
+# How it moves: it has weight. A note falls and lies there, lifts at one side under the mouse, and drops off when you remove it.
+
+format = 2
+name = "Frosted Notes"
+about = "Write a line on the desktop and press Enter, and it settles on the glass. Click a note to remove it."
+kind = "widget"
+
+[permissions]
+items = ["note"]
+keep = ["note"]
+
+[my]
+line = ""
+
+[data.notes]
+from = "items"
+kinds = ["note"]
+
+[colors]
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffff5a"                         # the upper edge, where the light catches
+shade = "#ffffff1b"                         # and the lower one
+ink = "#ffffff"
+quiet = "#edf2f6"
+accent = "#e3f3ff"
+
+[springs]
+fall = { speed = 17, damping = 0.5 }        # it lands, and gives a little
+drop = { speed = 9, damping = 1 }           # and falls off slowly
+lift = { speed = 20, damping = 0.6 }
+calm = { speed = 24, damping = 1 }
+
+[panel.notes]
+place = "free"
+x = 782                                     # beside the calendar and the weather
+y = 60
+drag = true
+layer = "desktop"
+direction = "stack"
+width = 300
+padding = 0
+radius = 30
+background = "paper"
+backdrop = "frost"
+border = ["glint", "shade"]
+shadow = 0.5
+text_color = "ink"
+content = ["film", "sheet"]
+move = "lift"
+when.dragged = { rotate = -2.5, scale = 1.03 }      # it hangs from the hand
+
+# Light that falls on it from above. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.sheet]
+type = "column"
+width = "fill"
+padding = [20, 18, 18, 18]
+gap = 12
+content = ["top", "write", "list"]
+when."data.notes.waiting" = { content = ["top", "no_answer"] }
+
+[part.top]
+type = "row"
+width = "fill"
+content = ["title"]
+when."data.notes.removed" = { content = ["title", "room", "undo"] }
+[part.title]
+text = "Notes"
+text_size = 18
+text_weight = 600
+padding = [0, 4]
+[part.room]
+type = "space"
+size = "flex"
+
+[part.undo]                                 # only there after one was removed
+text = "Put it back"
+label = "Put the note back that was removed last"
+padding = [4, 10]
+radius = 10
+background = "raised"
+border = "shade"
+move = "calm"
+on.click = "undo remove"
+[part.undo.when.hover]
+background = "lit"
+[part.undo.when.pressed]
+scale = 0.9
+
+[part.no_answer]
+text = "Waiting for your permission. You can change your answer in Reshell's control panel."
+width = "fill"
+wrap = true
+text_align = "left"
+color = "quiet"
+
+[part.write]
+type = "field"
+value = "my.line"
+placeholder = "Write something, then Enter"
+width = "fill"
+height = 34
+padding = [0, 12]
+radius = 14
+background = "raised"
+border = "shade"
+move = "lift"
+on.enter = ["add note my.line", "empty my.line"]
+[part.write.when.focus]
+border = "accent"
+height = 40
+
+[part.list]
+type = "list"
+of = "data.notes"
+each = "note"                               # one copy of [part.note] for every entry
+gap = 6
+stagger = 60                                # one after the other when several move
+width = "fill"
+
+[part.note]
+type = "row"
+width = "fill"
+padding = [8, 12]
+gap = 10
+radius = 14
+background = "raised"
+border = "shade"
+move = "fall"
+content = ["dot", "words"]
+label = "{item.title}. Click to remove"
+on.click = "remove item"
+when."not item.own" = { label = "{item.title}, from {item.source}" }
+[part.note.when.hover]
+background = "lit"
+rotate = -1.2
+y = -2
+move = "lift"
+[part.note.when.pressed]
+scale = 0.96
+move = "lift"
+[part.note.when.new]
+y = -70
+rotate = -6
+opacity = 0
+[part.note.when.gone]
+y = 80
+rotate = 11
+opacity = 0
+move = "drop"
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 6
+background = "accent"
+move = "fall"
+when."note.hover" = { scale = 1.6 }
+
+[part.words]
+text = "{item.title}"
+wrap = true
+width = "fill"
+text_align = "left"

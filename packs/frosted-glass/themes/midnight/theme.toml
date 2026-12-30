@@ -1,0 +1,18 @@
+# Midnight: deep blue glass, lit by the moon. A theme for every skin of Frosted Glass.
+name = "Midnight"
+
+[colors]
+paper = "#111f4da1"
+sheen = "#a9c4ff0d"
+clear = "#a9c4ff00"
+raised = "#03081f3d"
+lit = "#b9ceff1a"
+glint = "#cfdfff5a"
+shade = "#cfdfff1b"
+line = "#cfdfff2e"
+ink = "#f3f6ff"
+quiet = "#e2eafc"
+accent = "#dbe8ff"
+glow = "#8fb8ff"
+call = "#ffccd4"
+tip = "#101c3dfa"

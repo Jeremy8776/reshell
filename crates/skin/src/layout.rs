@@ -378,6 +378,9 @@ impl<'a> Layout<'_, 'a> {
         for (k, i) in n.kids.iter_mut().zip(made) {
             self.outer(k, (rows.first.w, ENDLESS), flow);
             let r = rows.spot(i);
+            if flow == Flow::Grid {
+                share_room(k, n.props.columns);
+            }
             self.put(k, (r.w, r.h), (r.x, r.y));
         }
         for (k, i) in n.kids.iter_mut().skip(entries).zip(heads) {
@@ -429,6 +432,7 @@ impl<'a> Layout<'_, 'a> {
             let w = named.unwrap_or(share(across as f32).max(natural.0));
             for (i, k) in kids.into_iter().enumerate() {
                 let place = ((i % across) as f32 * (w + gap), (i / across) as f32 * (natural.1 + gap));
+                share_room(k, columns);
                 self.put(k, (w, natural.1), (at.0 + place.0, at.1 + place.1));
             }
             return;
@@ -475,6 +479,13 @@ impl<'a> Layout<'_, 'a> {
         let (left, top) = ((cell.0 - w * z) * ax, (cell.1 - h * z) * ay);
         k.at = (at.0 + left + w * (z - 1.0) / 2.0, at.1 + top + h * (z - 1.0) / 2.0);
         self.arrange(k, (w, h));
+    }
+}
+
+/// With as many columns as fit, an entry with `align = "fill"` takes its share of the room. Its width is the least that it gets.
+fn share_room(k: &mut Inst, columns: Option<f32>) {
+    if columns == Some(AS_FIT) && k.props.align == Some(Align::Fill) {
+        k.props.width = None;
     }
 }
 

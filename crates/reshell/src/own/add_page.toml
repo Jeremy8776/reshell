@@ -117,8 +117,22 @@ padding = [14, 14]
 radius = 12
 background = "side"
 border = "line"
-content = ["package_words", "package_skins", "package_care", "package_buttons"]
-when."my.package_old" = { content = ["package_words", "package_skins", "package_care", "package_old", "package_buttons"] }
+content = ["package_head", "package_skins", "package_care", "package_buttons"]
+when."my.package_old" = { content = ["package_head", "package_skins", "package_care", "package_old", "package_buttons"] }
+
+[part.package_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["package_words"]
+when."my.package_icon" = { content = ["package_icon", "package_words"] }
+
+# Of the pack, as its maker put it beside the skins.
+[part.package_icon]
+type = "image"
+of = "my.package_icon"
+size = 60
+align = "top"
 
 [part.package_words]
 type = "column"

@@ -6,7 +6,7 @@
 //!     skins/neon/clock/skin.toml    `clock` of the pack `neon`, which skins/neon/pack.toml may give a name
 use super::save;
 use super::shelf::folder_of;
-use crate::permit;
+use crate::{package, permit};
 use reshell_skin::Pack;
 use std::path::{Path, PathBuf};
 
@@ -39,6 +39,11 @@ fn is_skins(folder: &Path) -> bool {
 pub fn pack_of(file: &Path) -> Option<&Path> {
     let around = file.parent()?.parent()?;
     (!is_skins(around) && is_skins(around.parent()?)).then_some(around)
+}
+
+/// The icon of the pack that this skin file is in.
+pub fn icon_of(file: &Path) -> Option<PathBuf> {
+    package::icon_in(pack_of(file)?)
 }
 
 /// The folder that this skin was put into, by itself or with its pack.
@@ -117,6 +122,15 @@ mod tests {
         assert_eq!(of("neon/dock"), Group::Pack("Neon, by Ann".into()), "only its folder is called that");
         assert_eq!(of("plain/clock"), Group::Pack("plain".into()));
         assert_eq!(of("broken/a"), Group::Pack("broken".into()));
+        // An icon is there for all skins of a pack, and one that is no picture is none.
+        let png = b"\x89PNG\r\n\x1a\nand more";
+        for (f, bytes) in [("neon", &png[..]), ("plain", b"GIF89a, not one"), ("broken", b"")] {
+            std::fs::write(root.join(f).join("icon.png"), bytes).unwrap();
+        }
+        std::fs::write(root.join("icon.png"), png).unwrap();
+        let icon = |f: &str| icon_of(&root.join(f).join("skin.toml"));
+        assert_eq!(icon("neon/dock"), Some(root.join("neon/icon.png")));
+        assert_eq!([icon("plain/clock"), icon("broken/a"), icon("dock")], [None, None, None]);
         // Elsewhere a folder of skins is just that, and its skins are the person's.
         let other = place.join("mine/dock/skin.toml");
         assert_eq!((root_of(&other), group_of(&other)), (place.join("mine").as_path(), Group::Yours));

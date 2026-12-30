@@ -15,7 +15,8 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
 - `crates/reshell`: windows, drawing, system readings and input.
   Windows and menus of Windows about files, such as the properties, are in a process of their own (`helper/`), because they load code of other programs. A bad one takes only that process with it.
 - `crates/reshell/icon`: our own icon, the coil: a shell in three half discs with something soft inside, after the hermit crab.
-  Jeremy chose it on 27/12/2026. `files.ico` is a folder in the same colours, for the window with files. `tools/make-icon.py` draws both, so change them there. `build.rs` puts them into `reshell.exe`.
+  Jeremy chose it on 27/12/2026. `files.ico` is a folder in the same colours, for the window with files. `package.ico` is the coil with a green plus on it, for `.reskin` files
+  (Jeremy, 30/12/2026: "similar to how rainmeter do their icon and icon for packages"). `tools/make-icon.py` draws all three, so change them there. `build.rs` puts them into `reshell.exe`.
 - `vendor`: three unchanged crates from Smooth. See `vendor/README.md`.
 
 ## Skin format
@@ -70,6 +71,10 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     joined when the hand lets go. They are dragged as one. Shift keeps a bar apart or pulls it out. Only bars at an edge
     join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
     script and permissions are its own.
+  - **Joined bars lie on one sheet of glass** (`merged.rs`), since 30/12/2026. The longest paints it, below the windows of the others,
+    which show only their parts. Before, Windows blurred what is behind each bar alone,
+    so a joined bar of Frosted Glass looked like pieces beside each other. While two still grow together each has its own sheet, and so
+    has a bar whose text could not be read on that of the others.
   - **Blurred glass has no shadow below it**, only around it (`draw/hollow.rs`). Windows now and then took the shadow into the blur
     when a neighbour was painted anew, so whole bars of a joined one changed their shade under the mouse. Measured over a plain
     window on 29/12/2026: up to 12 of 255 before, up to 4 after.
@@ -127,6 +132,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **The pictures are files, `preview.png` beside the skin**, and not painted live: 24 running skins would cost time and memory, and ask for what they may see. `tools/make-previews.py` paints them with made-up data, so nothing of a person is in them.
   A skin that arranges windows gets made-up ones in its picture (`flat/arranged.rs`): empty boxes said nothing to somebody new (Jeremy, 30/12/2026). Zones have one in the hand with the key to hold, a layout has one in every place.
   Only the control panel can show a picture by the name of its file. A skin that tries is refused, because it could reach every file that way.
+- **A pack can have an icon** (Jeremy, 30/12/2026: "we should have icons for our custom bundels"). It is a file, `icon.png` beside `pack.toml`, as the picture of a skin is, and no line in `pack.toml`. A pack without one looks as before.
+  "Default" and "Your own" have none: the icon is for what somebody has put together. In a package it has to be a PNG, like every picture there. On the disk a broken one only leaves its place empty.
 - **It opens with folders** (Jeremy, 29/12/2026). First a card for each pack or folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
 - **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder with folders in it. The person's own skins and packs stand beside it.
@@ -336,6 +343,19 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   read, the panel is blurred as usual.
 - Measured on the screen: straight lines in the flat part were at the expected pixel, also after another picture had come.
   At rest it used no processor time in 2 seconds.
+
+## Frosted glass
+
+`backdrop = "frost"`, since 30/12/2026 (`frost.rs`, `draw/frost.rs`). Why it looks as it does, and the sources, are in [Frosted glass](FROST.md).
+
+- **In the program, not in a skin.** A skin cannot reach what is behind its panel, and only there can the light be evened. So one word gives
+  every skin the same glass.
+- **The live picture of what is behind the window**, not our copy of the wallpaper as for bent glass. So moving wallpapers are in it.
+- **The numbers are in one place**, and `--render` counts with the same ones as the compositor.
+- **Values are cut off at 0 and 1 before the light is evened.** The compositor does not do that from one effect to the next. Without it a strong red was
+  brighter than `faint` counts with.
+- The effects are Direct2D's saturation, linear transfer, gamma transfer and border. The last three are not in `smooth_compose`, and what is in `vendor`
+  stays as it came, so `draw/frost.rs` describes them itself.
 
 ## Hiding the taskbar
 
@@ -687,6 +707,10 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
   tool. It runs beside Claude with `asyncRewake`, and its exit code 2 wakes Claude with the answer. Tried with the real Claude Code 2.1.341 in a terminal, a tool of the same name and a stand-in for Reshell: the answer came
   12 seconds after the turn began to wait, and Claude went on with it. Not tried: the desktop app itself, and whether its own box goes away after a press in Reshell.
 - `most_height` came with this: a request of 60 lines made the island as high as the screen.
+- **A question that waits is only a number on the island** (30/12/2026). Before, it rested there as one line until it was answered, and that line came before everything else. So a screenshot, whose
+  notification has buttons, hid every notification after it: Snipping Tool stood there and not the new one. Now a question shows its buttons for 15 seconds, then a number stands beside the time, and the
+  mouse brings it back. A newer notification ends the 15 seconds of an older one, but not those of a program that asks.
+- One that was dismissed and stayed came back as new when it was the newest. Now the time of the newest that was ever there is kept.
 - The list of programs is read as soon as a skin shows questions. Before, the icon was missing when no other skin had a list of programs.
 
 Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that
@@ -893,13 +917,18 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **The skin in the editor is without the theme.** The editor writes the colours of the file. Under a theme one would pull a
   slider and see nothing happen.
 - **The tiles in the list of skins show the skin's own colours**, because they are there to tell skins apart. Under a theme all would look the same.
-- **The control panel goes with the theme for all skins** (Jeremy, 30/12/2026). It takes the paper, the ink and the strong colours, and makes the rest from those. It is where one gets rid of a theme again,
+- **The control panel goes with what most of the skins that are on have** (Jeremy, 30/12/2026: "control panel should adopt the themes"): the theme of a pack, the colours that its skins have by themselves, or the theme for all, which wins a tie.
+  At first it knew only the theme for all, so with ten skins of one pack in Black Ice it stayed in Obsidian. It takes the paper, the ink and the strong colours, and makes the rest from those. It is where one gets rid of a theme again,
   so it has to be readable when a theme is not: a colour that is too faint gets as much of the ink as it needs, and with a paper and an ink that are too close, or missing, the control panel keeps its own colours.
   The menu, the questions of Reshell and its messages keep theirs.
 - **A theme is colours only** (Jeremy, 29/12/2026): ready-made or saved, for widgets and shells, and a skin can bring its own. A set of skins is a pack.
 - **A pick for one skin counts for more than the theme for all**, and takes its place whole. Colours of two themes on one skin would fit neither. "Its own colours" is a pick too, so that one skin can stay out of it.
-- **Picks are kept by the file of the skin**, also while it is off, in `settings.toml` and in each layout. A skin that is not in a layout keeps its pick when that one is chosen.
-- **A click on the page "Themes" means all skins that are on** (Jeremy, 30/12/2026), also those with a pick of their own. With picks that stay, one click would leave some widgets as they were, and
+- **Picks are kept by the file of the skin, or by the folder of the pack**, also while it is off, in `settings.toml` and in each layout. A skin that is not in a layout keeps its pick when that one is chosen.
+- **The page "Themes" is in groups by what a click changes** (Jeremy, 30/12/2026: "where themes get complicated we need to organise it better"): first each pack that is on and brings themes, then all skins, then the
+  single skins with a choice of their own. Before, the themes of a pack were only on the pages of its skins, so a pack of ten needed ten clicks, and nothing on the page said that the theme for all lay over it.
+- **A pack has a pick of its own**, between that of a skin and the theme for all. It is kept under the folder of the pack in the same table as the picks of skins, so a skin of it that is switched on later has it too, and layouts keep it.
+  An older Reshell takes it for a skin that is off and leaves it alone.
+- **A click on a theme for all skins means all that are on** (Jeremy, 30/12/2026), also those with a pick of their own or of their pack. With picks that stay, one click would leave some widgets as they were, and
   the person would have to go through their pages. "Go back" on the same page brings the theme and those picks back. It is kept until Reshell quits. Skins that are off keep their picks.
 - **Themes for all skins are in one folder**, beside the skins that are near the program, or else beside the first folder with skins that is in use. The page opens that folder. There is no button to
   delete one, because one that is in use, or that comes with Reshell, would need questions of its own.
@@ -962,6 +991,7 @@ How to use them is in [pass on a skin](SHARING.md).
   and the same skin always gives the same picture.
 - Known difference: bent glass is painted as plain glass, since there is no wallpaper to bend.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
+- With `--wallpaper` it lies on a picture of yours, which is then softened behind blurred and frosted panels. Other panels are not in that.
 
 ## Which DLLs it loads
 
