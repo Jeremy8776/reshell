@@ -417,8 +417,15 @@ fn a_computer_that_is_silent_holds_up_no_other_folder() {
     let silent = Look { root: COMPUTER.into(), inside: far.into(), far: true, ..Default::default() };
     let begin = Instant::now();
     let w = Watcher::new(&[&silent, &look(&p.0, &[])]);
-    let (l, first) = w.1.recv_timeout(LONGEST).unwrap();
-    assert!(l != silent && names(&first.unwrap()) == ["a.txt"] && begin.elapsed() < Duration::from_secs(3));
+    // Some networks refuse the address at once, and that news may come first. It holds up nobody.
+    let first = loop {
+        let left = Duration::from_secs(3).saturating_sub(begin.elapsed());
+        let (l, news) = w.1.recv_timeout(left).expect("news of the other folder");
+        if l != silent {
+            break news;
+        }
+    };
+    assert_eq!(names(&first.unwrap()), ["a.txt"]);
 }
 
 /// The names of what is really in the bin are never written anywhere.
