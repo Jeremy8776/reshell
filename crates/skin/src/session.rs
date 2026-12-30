@@ -97,6 +97,8 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
+    /// How far a panel is from its place for a while, because the program needs the room. Its skin knows nothing of it.
+    pub aside: BTreeMap<String, (f32, f32)>,
     /// The size that the person gave to panels with `window = true`, by name.
     pub sizes: BTreeMap<String, (f32, f32)>,
     /// The width that the person wants for parts with `pull = true`, by panel and part: see `pull.rs`.

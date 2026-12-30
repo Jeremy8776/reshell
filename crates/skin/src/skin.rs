@@ -142,6 +142,8 @@ pub enum Kind {
     /// A file beside the skin, or what this value has. The file stands in while the value has no picture.
     Image {
         of: Option<Name>,
+        /// The value may also be the path of a file. Only in the control panel: no skin may show any file it likes.
+        files: bool,
     },
     /// The live picture of the window of a list entry.
     Window,
@@ -556,7 +558,7 @@ impl Part {
         if let Kind::Meter { value, .. } | Kind::Slider(value) | Kind::Field(value) = &self.kind {
             out.push(value);
         }
-        if let Kind::Image { of: Some(n) } = &self.kind {
+        if let Kind::Image { of: Some(n), .. } = &self.kind {
             out.push(n);
         }
     }

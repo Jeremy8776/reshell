@@ -30,6 +30,8 @@ pub struct Settings {
     pub off_grid: bool,
     /// The lines of the grid are on every screen.
     pub grid_lines: bool,
+    /// The first page of the control panel does not say what to do next.
+    pub no_steps: bool,
     /// The file of the theme that lies over all skins.
     pub theme: Option<PathBuf>,
     /// What was picked for single skins in place of that, by their files.
@@ -102,6 +104,7 @@ impl Settings {
             "replace_explorer" => self.replace_explorer = yes_or_no()?,
             "snap_to_grid" => self.off_grid = !yes_or_no()?,
             "show_grid" => self.grid_lines = yes_or_no()?,
+            "next_steps" => self.no_steps = !yes_or_no()?,
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
             "skip_version" => {
@@ -207,6 +210,10 @@ impl Settings {
         if self.grid_lines {
             text += "\n# The lines of the grid are on every screen.\nshow_grid = true\n";
         }
+        if self.no_steps {
+            text +=
+                "\n# The first page of the control panel does not say what to do next.\nnext_steps = false\n";
+        }
         if let Some(look) = self.look_for_updates {
             text += "\n# Ask GitHub once a day whether there is a newer Reshell. Without this line Reshell asks you first.\n";
             text += &format!("look_for_updates = {look}\n");
@@ -261,6 +268,7 @@ mod tests {
                 replace_explorer: hide_taskbar,
                 off_grid: hide_taskbar,
                 grid_lines: hide_taskbar,
+                no_steps: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 skin_themes: if hide_taskbar {
                     vec![

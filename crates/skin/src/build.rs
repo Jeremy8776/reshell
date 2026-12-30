@@ -141,6 +141,8 @@ impl Stage<'_> {
             },
             None => (0.0, 0.0),
         };
+        let aside = self.session.aside.get(&def.name);
+        let by = aside.map_or(by, |a| (by.0 + a.0, by.1 + a.1));
         if self.session.hover.as_ref().is_some_and(|h| within(h, &root.key)) {
             let real = (self.session.mouse.0 - by.0, self.session.mouse.1 - by.1);
             let mouse = (real.0 - at.0, real.1 - at.1);
@@ -172,7 +174,7 @@ impl Stage<'_> {
         join.face.iter().for_each(|f| f.onto(&mut look));
         if !free || middle {
             (look.x, look.y) = (look.x + by.0, look.y + by.1);
-        } else if full || self.session.spots.contains_key(&def.name) {
+        } else if full || aside.is_some() || self.session.spots.contains_key(&def.name) {
             (look.x, look.y) = by;
         }
         if !is_open && !root.closed_look.1 {

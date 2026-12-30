@@ -5,7 +5,6 @@
 //! What is behind a panel is a plain wallpaper, so a blurred or bent backdrop is that wallpaper again.
 use crate::draw::{Images, figure};
 use crate::paint;
-use crate::tiling::{EDGE, INSIDE};
 use reshell_skin::{Arrangement, Art, Backdrop, Node, Scene};
 use smooth_compose::{Align, Gfx, Painter, TextStyle};
 use smooth_shapes::color::{Color, rgb};
@@ -18,6 +17,8 @@ use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::core::*;
 use windows_numerics::{Matrix3x2, Vector2};
+
+mod arranged;
 
 const WALLPAPER: [Color; 2] = [rgb(0x4b6a88), rgb(0x1c2836)];
 
@@ -66,7 +67,7 @@ pub fn paint(
         let flat = Flat { to, gfx, images, letter, wallpaper, scale };
         flat.to.BeginDraw();
         flat.to.FillRectangle(&edges(rect(0.0, 0.0, w, h)), &flat.wallpaper);
-        places.iter().try_for_each(|(how, all)| flat.places(how, all))?;
+        places.iter().try_for_each(|(how, all)| flat.arranged(how, all, size))?;
         let done = scenes.iter().try_for_each(|s| flat.panel(s));
         flat.to.EndDraw(None, None)?;
         done?;
@@ -112,20 +113,6 @@ unsafe fn gradient(
 impl Flat<'_> {
     fn px(&self, v: f32) -> f32 {
         (v * self.scale).round()
-    }
-
-    /// Where windows can go, with the first place lit up as if one were dragged there.
-    fn places(&self, how: &Arrangement, all: &[Rect]) -> Result<()> {
-        for (i, r) in all.iter().enumerate() {
-            let strong = usize::from(i == 0);
-            let at = rect(self.px(r.x), self.px(r.y), self.px(r.w), self.px(r.h));
-            let tone = |a: f32| [how.color.alpha(how.color.a * a); 2];
-            unsafe {
-                self.fill(at, how.radius * self.scale, tone(INSIDE[strong]))?;
-                self.line(at, how.radius * self.scale, 1.5 * self.scale, tone(EDGE[strong]))?;
-            }
-        }
-        Ok(())
     }
 
     fn panel(&self, s: &Scene) -> Result<()> {
@@ -226,6 +213,11 @@ impl Flat<'_> {
             Art::Window { app } => self.painted(n, |p| stand_in_window(p, *app, (self.letter)(*app))),
             Art::Icon { app, .. } => self.painted(n, |p| stand_in(p, *app, (self.letter)(*app))),
             Art::Preview { file, .. } => self.painted(n, |p| stand_in_page(p, *file)),
+            Art::Photo(file) => self.painted(n, |p| {
+                if let Some(b) = self.images.get(file) {
+                    crate::paint::photo(p, &b, n.look.radius);
+                }
+            }),
             Art::Picture(name) => self.painted(n, |p| {
                 if let Some(b) = self.images.get(name) {
                     p.image_fit(&b, p.area(), 1.0);
@@ -240,8 +232,11 @@ impl Flat<'_> {
 
     /// Paint with the painter that the screen uses, and lay the result in the box.
     fn painted(&self, n: &Node, draw: impl FnOnce(&mut Painter)) -> Result<()> {
+        self.painted_at(rect(0.0, 0.0, n.rect.w, n.rect.h), draw)
+    }
+    fn painted_at(&self, r: Rect, draw: impl FnOnce(&mut Painter)) -> Result<()> {
         let k = self.scale;
-        let (w, h) = ((n.rect.w * k).ceil().max(1.0), (n.rect.h * k).ceil().max(1.0));
+        let (w, h) = ((r.w * k).ceil().max(1.0), (r.h * k).ceil().max(1.0));
         let px = self.gfx.offscreen(w as u32, h as u32, k, draw)?;
         let format = D2D1_PIXEL_FORMAT {
             format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -254,7 +249,7 @@ impl Flat<'_> {
                 w as u32 * 4,
                 &D2D1_BITMAP_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0 },
             )?;
-            let to = edges(rect(0.0, 0.0, w, h));
+            let to = edges(rect(self.px(r.x), self.px(r.y), w, h));
             self.to.DrawBitmap(&b, Some(&to), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
         }
         Ok(())

@@ -1,6 +1,6 @@
 # ---- The page about the chosen skin. This file goes on where home.toml ends. ----
-# A page is a head that stays and a body that scrolls. The body has rows: what it is about on the left, and on the
-# right how it is and what can be done.
+# A page is a head that stays, with the switch, and a body that scrolls. The body begins with a picture. Then it has rows: what
+# each is about on the left, and on the right how it is and what can be done. What only a maker of skins needs is folded away.
 
 [part.page]
 type = "column"
@@ -20,7 +20,8 @@ content = ["trail", "frame"]
 type = "row"
 width = "fill"
 gap = 14
-content = ["page_tile", "page_title"]
+padding = [0, 10, 0, 0]
+content = ["page_tile", "page_title", "screen_switch"]
 
 [part.page_tile]
 type = "stack"
@@ -85,7 +86,7 @@ text_align = "left"
 wrap = true
 color = "quiet"
 
-# When something is wrong, that comes first and the file it is in right after it.
+# When something is wrong, that comes first and the file it is in right after it. What the skin waits for comes before the rest.
 [part.page_body]
 type = "column"
 width = "fill"
@@ -94,8 +95,31 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "file_part"]
+content = ["photo_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "more_part"]
+when."my.waits" = { content = ["photo_part", "screen_part", "fill_part", "asks_part", "skin_theme_part", "look_part", "keys_part", "more_part"] }
 when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part"] }
+
+[part.photo_part]
+type = "column"
+width = "fill"
+padding = [0, 0, 14, 0]
+content = []
+when."my.picture" = { content = ["photo"] }
+
+[part.photo]
+type = "stack"
+width = "fill"
+height = 254
+radius = 12
+background = "side"
+content = ["photo_itself"]
+
+[part.photo_itself]
+type = "image"
+of = "my.picture"
+width = "fill"
+height = 230
+radius = 9
 
 [part.rule]
 type = "shape"
@@ -145,13 +169,14 @@ align = "left"
 text_align = "left"
 color = "quiet"
 
-# Whether it is there, and why it may stand elsewhere than its file says.
+# Why it may stand elsewhere than its file says. Mostly there is nothing to say.
 
 [part.screen_part]
 type = "column"
 width = "fill"
 gap = 0
-content = ["rule", "screen_row"]
+content = []
+when."my.where" = { content = ["rule", "screen_row"] }
 
 [part.screen_row]
 type = "row"
@@ -172,25 +197,19 @@ type = "column"
 width = "fill"
 align = "top"
 gap = 10
-content = ["screen_text", "screen_buttons"]
+content = ["screen_text"]
+when."my.moved" = { content = ["screen_text", "put_back"] }
 
 [part.screen_text]
 text = "{my.where}"
 width = "fill"
 text_align = "left"
 wrap = true
-
-[part.screen_buttons]
-type = "row"
-align = "left"
-gap = 8
-content = ["screen_switch"]
-when."my.moved" = { content = ["screen_switch", "put_back"] }
-
 # Only there when a panel of it was dragged.
 [part.put_back]
 text = "Put it back"
 label = "Put it back where its file has it"
+align = "left"
 padding = [8, 13]
 radius = 9
 background = "raised"
@@ -202,21 +221,29 @@ when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
 
 [part.screen_switch]
-text = "Switch it on"
-align = "left"
-padding = [8, 13]
-radius = 9
-background = "accent"
-color = "on_accent"
-text_weight = 600
-border = "none"
+type = "row"
+width = 48
+height = 26
+padding = [3, 25, 3, 3]
+radius = 13
+background = "raised"
+border = "line"
+align = "center"
 move = "calm"
+label = "Switch {my.name} on"
+content = ["screen_knob"]
 on.click = "run switch"
-when.hover = { background = "accent_lit" }
-when."my.on" = { text = "Switch it off", background = "raised", color = "ink", text_weight = 400 }
-when."my.on and hover" = { background = "lit" }
-when.pressed = { scale = 0.97 }
+when.hover = { background = "lit" }
+when."my.on" = { background = "accent", padding = [3, 3, 3, 25], label = "Switch {my.name} off" }
 when.focus = { border = "ink" }
+
+[part.screen_knob]
+type = "shape"
+shape = "circle"
+size = 20
+background = "quiet"
+move = "calm"
+when."my.on" = { background = "on_accent" }
 
 # What most people come for: another look.
 
@@ -248,7 +275,7 @@ gap = 10
 content = ["look_text", "look_buttons"]
 
 [part.look_text]
-text = "Change colours, sizes, places and movement. It is saved into the skin by itself. To keep this one as it is, make a copy first."
+text = "Change colours, sizes, places and movement. It is saved as you go, so make a copy first if you want to keep this one."
 width = "fill"
 text_align = "left"
 wrap = true
@@ -263,16 +290,14 @@ content = ["look", "copy"]
 text = "Change its look"
 padding = [8, 13]
 radius = 9
-text_weight = 600
-background = "accent"
-color = "on_accent"
+background = "raised"
 border = "none"
 move = "calm"
 on.click = "run look"
 when."my.broken" = { opacity = 0.4, label = "Change its look, when the mistakes are gone" }
-when.hover = { background = "accent_lit" }
+when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
-when.focus = { border = "ink" }
+when.focus = { border = "accent" }
 
 [part.copy]
 text = "Make a copy"
@@ -365,10 +390,44 @@ radius = 9
 background = "raised"
 border = "none"
 move = "calm"
-on.click = ["set group_keys.unfolded", "run settings"]
+on.click = "run settings"
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }
+
+# For whoever writes skins. Closed at first.
+[part.more_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "more_head"]
+when."more_part.unfolded" = { content = ["rule", "more_head", "file_row"] }
+
+[part.more_head]
+type = "row"
+width = "fill"
+gap = 10
+padding = [12, 8, 12, 0]
+border = "none"
+radius = 8
+move = "calm"
+color = "quiet"
+label = "Open For makers of skins: the file"
+content = ["more_name", "more_arrow", "flex"]
+on.click = "flip more_part.unfolded"
+when."more_part.unfolded" = { label = "Close For makers of skins" }
+when.hover = { color = "ink" }
+when.focus = { border = "accent" }
+
+[part.more_name]
+text = "For makers of skins"
+
+[part.more_arrow]
+type = "icon"
+symbol = "E76C"
+size = 9
+move = "calm"
+when."more_part.unfolded" = { rotate = 90 }
 
 [part.file_part]
 type = "column"

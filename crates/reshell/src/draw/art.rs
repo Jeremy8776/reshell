@@ -57,7 +57,8 @@ enum Kind {
 /// Whether one can take over from the other without new visuals.
 fn alike(a: &Art, b: &Art) -> bool {
     use Art::*;
-    let painted = |x: &Art| matches!(x, Text(_) | Symbol { .. } | Icon { .. } | Picture(_) | Preview { .. });
+    let painted =
+        |x: &Art| matches!(x, Text(_) | Symbol { .. } | Icon { .. } | Picture(_) | Photo(_) | Preview { .. });
     if painted(a) && painted(b) {
         return stencil(a) == stencil(b);
     }
@@ -128,6 +129,11 @@ pub fn show(
                         if let Some((_, b)) = picture {
                             let (a, (w, h)) = (p.area(), most(b));
                             p.image_fit(b, a.center(w.min(a.w), h.min(a.h)), 1.0);
+                        }
+                    }
+                    Art::Photo(file) => {
+                        if let Some(b) = c.images.get(file) {
+                            paint::photo(p, &b, new.look.radius);
                         }
                     }
                     Art::Picture(name) => {

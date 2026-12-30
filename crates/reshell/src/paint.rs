@@ -67,6 +67,13 @@ pub fn text(p: &mut Painter, t: &Text, ink: Color) {
     }
 }
 
+/// The picture of a skin, whole and as large as it can be, with the corners on the picture and not on its box.
+pub fn photo(p: &Painter, b: &Bitmap, radius: f32) {
+    let a = p.area();
+    let k = (a.w / b.w as f32).min(a.h / b.h as f32);
+    p.image(b, a.center(b.w as f32 * k, b.h as f32 * k), radius, 1.0);
+}
+
 /// A .png or .jpg file. `None` when it cannot be read; the part stays empty then.
 pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
     unsafe {

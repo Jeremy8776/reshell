@@ -1,5 +1,7 @@
+
 # ---- The settings of Reshell itself. ----
-# No skin has a say in them, so they are not on the page of the skin. The rows are made like those there.
+# No skin has a say in them, so they are not on the page of the skin. Most are rows with a name, a sentence and a switch, all
+# made in own/setting_facts.rs. The shortcut and the version have more than that, in settings_keys.toml and version.toml.
 
 [part.settings_page]
 type = "column"
@@ -27,21 +29,150 @@ text_weight = 600
 align = "left"
 
 [part.settings_about]
-text = "They belong to Reshell and stay the same with every skin."
+text = "They stay the same whichever skins are on. Colours are under Themes."
 align = "left"
 text_align = "left"
 color = "quiet"
 
-# The rows are in groups that open and close. All are closed at first, so the page fits on every screen. Each group is
-# in a file: themes.toml, settings_keys.toml, settings_drag.toml, settings_system.toml and version.toml.
-
+# Nothing is folded away, so somebody who looks for something finds it by scrolling. What most people want comes first.
 [part.settings_body]
 type = "column"
 width = "fill"
 height = "fill"
-padding = [0, 10, 14, 0]
-gap = 8
+padding = [0, 10, 18, 0]
+gap = 6
 align = "top"
 scroll = true
-content = ["group_look", "group_keys", "group_drag", "group_system", "group_program"]
+content = ["head_windows", "set_windows", "head_keys", "choice_row", "set_keys", "head_drag", "set_drag", "head_program", "version_row", "set_daily", "set_quit"]
 
+[part.head_windows]
+text = "Windows"
+align = "left"
+text_weight = 600
+padding = [2, 0, 2, 2]
+
+[part.head_keys]
+text = "Keys"
+align = "left"
+text_weight = 600
+padding = [16, 0, 2, 2]
+
+[part.head_drag]
+text = "Moving things"
+align = "left"
+text_weight = 600
+padding = [16, 0, 2, 2]
+
+[part.head_program]
+text = "Reshell"
+align = "left"
+text_weight = 600
+padding = [16, 0, 2, 2]
+
+[part.set_windows]
+type = "list"
+of = "my.set_windows"
+each = "setting"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.set_keys]
+type = "list"
+of = "my.set_keys"
+each = "setting"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.set_drag]
+type = "list"
+of = "my.set_drag"
+each = "setting"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.set_daily]
+type = "list"
+of = "my.set_daily"
+each = "setting"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.set_quit]
+type = "list"
+of = "my.set_quit"
+each = "setting"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.setting]
+type = "row"
+width = "fill"
+gap = 18
+padding = [11, 14]
+radius = 12
+background = "side"
+content = ["setting_words"]
+when."item.switch" = { content = ["setting_words", "setting_switch"] }
+when."item.button" = { content = ["setting_words", "setting_button"] }
+
+[part.setting_words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["setting_name", "setting_says"]
+
+[part.setting_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+
+[part.setting_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = true
+
+# Like the switch of a skin.
+[part.setting_switch]
+type = "row"
+width = 40
+height = 22
+padding = [3, 21, 3, 3]
+radius = 11
+background = "raised"
+border = "line"
+move = "calm"
+label = "{item.label}"
+content = ["setting_knob"]
+on.click = "run setting"
+when.hover = { background = "lit" }
+when."item.on" = { background = "accent", padding = [3, 3, 3, 21] }
+when.focus = { border = "ink" }
+
+[part.setting_knob]
+type = "shape"
+shape = "circle"
+size = 16
+background = "quiet"
+move = "calm"
+when."item.on" = { background = "on_accent" }
+
+[part.setting_button]
+text = "{item.button}"
+label = "{item.label}"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run setting"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

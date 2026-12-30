@@ -2,8 +2,8 @@
 # The program answers the "run" actions itself and fills in the values under my. See own/mod.rs and own/facts.rs.
 #
 # This is the first of several files that are read as one: the frame and what is on the left. Then come home.toml, the
-# folders with the skins, page.toml, the page about the chosen skin, settings.toml and settings_*.toml, the settings of Reshell itself, and
-# editor.toml, the skin editor. own/mod.rs has the list.
+# first page, gallery.toml, the skins of one folder, page.toml, the page about the chosen skin, settings.toml, the settings of
+# Reshell itself, and editor.toml, the skin editor. own/mod.rs has the list.
 #
 # What goes where: the left has the skins in folders that open and close, and below them what belongs to Reshell itself.
 # The right has one page for one thing, and there each row answers one question, the most usual one first.
@@ -35,8 +35,8 @@ window = true
 open = false
 script = "program.luau"
 label = "Reshell control panel"
-width = 900
-height = 620
+width = 1240
+height = 820
 padding = 0
 gap = 0
 radius = 14
@@ -213,21 +213,28 @@ size = 12
 [part.to_home]
 type = "row"
 width = "fill"
-padding = [6, 10, 6, 10]
+padding = [7, 10, 7, 8]
 radius = 9
 border = "none"
 move = "calm"
-label = "All folders with skins"
-content = ["title", "flex"]
+label = "Home: what is on, and what you can add"
+gap = 10
+content = ["home_icon", "title", "flex"]
 on.click = "run home"
 when.hover = { background = "raised" }
 when."my.page == \"home\"" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
 
+[part.home_icon]
+type = "icon"
+symbol = "E80F"
+width = 28
+height = 16
+color = "quiet"
+
 [part.title]
-text = "Reshell"
-text_size = 17
+text = "Home"
 text_weight = 600
 
 [part.skins]

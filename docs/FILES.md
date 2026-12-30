@@ -46,7 +46,7 @@ Each can be used by itself. The first two change nothing on the disk.
    a copy with Ctrl, onto a folder, into its own folder (nothing happens), Esc, two chosen files together, a move to Explorer and back, a copy from Explorer into a folder, and moving the panel by its title. All but the changes that
    Explorer made were taken back with "Undo". Two faults were found and mended: nothing could be dropped beside the last file, and Esc went to the program in front instead of stopping the carrying.
 5. **The desktop.** A skin with the files of the desktop, where Windows' own icons are hidden. Hiding them is a setting of Reshell and is given back like the taskbar.
-   **Built** on 28/12/2026: the skin `desktop`, and "Desktop icons" in the settings of the control panel. How hiding works and what was tried is in
+   **Built** on 28/12/2026: the skin `desktop`, and "Hide the icons on the desktop" in the settings of the control panel. How hiding works and what was tried is in
    [the recovery page](TASKBAR-RECOVERY.md#the-icons-on-the-desktop).
    The skin shows two folders in one column, your own desktop and what programs put there for all users. The second is only to look at and to open, because Windows wants an administrator to change it.
    It stands at the left, so Windows' own menu stays within reach on the rest of the wallpaper. The Recycle Bin and This PC are not files, so they are not shown.

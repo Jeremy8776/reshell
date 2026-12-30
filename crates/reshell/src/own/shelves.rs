@@ -1,5 +1,6 @@
 //! The skins in folders, as the control panel shows them: on the left folders that open and close below each other, and
-//! on the right first a card for each folder, then one for each skin in it.
+//! on the right first a card for each folder, then one with a picture for each skin in it. The roof shows all of its skins at
+//! once, and the folders below it are buttons above them that leave out the others.
 //!
 //! The skins that come with Reshell are the pack "Default". They are all in one folder, the roof, and in it in folders by
 //! what they are for (`kind` in a skin). Those that only show what a skin can do have the last of these to themselves, and
@@ -105,17 +106,20 @@ const DEMOS: u8 = 5;
 // The pack that Reshell brings. It is one by name only: its skins stay where they are, because what the person has switched
 // on, allowed and picked is kept by their paths.
 const ROOF: &str = "Default";
-const ROOF_ABOUT: &str = "The pack that comes with Reshell, by what its skins are for.";
+const ROOF_ABOUT: &str =
+    "The pack that comes with Reshell. Switch on what you like, or click a picture to see more.";
 
 /// In which folder a skin is: the place of that in the list, its name, and what it says.
 fn folder_of(s: &Found) -> (u8, String, &'static str) {
     let (at, name, about) = match (&s.group, s.kind) {
         (Group::Default, Some(SkinKind::Bar)) => {
-            (0, "Bars and docks", "At an edge of the screen, with your windows and a clock.")
+            (0, "Taskbars and docks", "At an edge of the screen, with your windows and a clock.")
         }
-        (Group::Default, Some(SkinKind::Panel)) => {
-            (1, "Buttons with a panel", "A click opens more: a launcher, your notifications, quick settings.")
-        }
+        (Group::Default, Some(SkinKind::Panel)) => (
+            1,
+            "Menus",
+            "A button on the bar that opens more: Start, search, notifications, sound and network.",
+        ),
         (Group::Default, Some(SkinKind::Widget)) => {
             (2, "Widgets", "On the desktop all the time: the calendar, notes, the weather.")
         }
@@ -200,8 +204,21 @@ fn on_text(on: usize, all: usize) -> String {
     if on == 0 { skins } else { format!("{skins}, {on} on") }
 }
 
+fn picture(s: &Found) -> String {
+    s.picture.as_ref().map(|p| p.display().to_string()).unwrap_or_default()
+}
+
+/// The skins that stand for a folder on its card. For a roof one of each folder in it, or all would look alike.
+fn faces<'a>(f: &Folder<'a>, all: &[Folder<'a>]) -> Vec<&'a Found> {
+    if !is_roof(&f.id) {
+        return f.skins.iter().take(3).copied().collect();
+    }
+    let below = all.iter().filter(|b| roof_of(&b.id).as_ref() == Some(&f.id));
+    below.filter_map(|b| b.skins.first().copied()).take(3).collect()
+}
+
 /// What the list and the cards show about one skin.
-fn row(s: &Found, all: &[Found], on: &[PathBuf], chosen: &Path) -> Record {
+pub(super) fn row(s: &Found, all: &[Found], on: &[PathBuf], chosen: &Path) -> Record {
     // A pack stands under its own name, so only within it two can look the same.
     let pack = if let Group::Pack(name) = &s.group { &name[..] } else { "" };
     let same = |o: &&Found| {
@@ -237,6 +254,7 @@ fn row(s: &Found, all: &[Found], on: &[PathBuf], chosen: &Path) -> Record {
         ("demo".into(), Val::Flag(demo)),
         ("on".into(), Val::Flag(is_on)),
         ("switch".into(), text(switch)),
+        ("picture".into(), text(picture(s))),
     ]);
     row.extend(tile(s.tile));
     row
@@ -251,10 +269,9 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         _ => None,
     };
     let page = if matches!(at.page, Page::Folder(_)) && here.is_none() { "home" } else { at.page.name() };
-    let below_roof = here.filter(|f| is_roof(&f.id));
-    // The cards are for the folders below this one, or for those that have none above them.
-    let around = below_roof.map(|f| f.id.clone());
-    let (mut side, mut cards) = (vec![], vec![]);
+    // The folders beside this one under the same roof, with the roof itself for all of them.
+    let over = here.and_then(|f| if is_roof(&f.id) { Some(f.id.clone()) } else { roof_of(&f.id) });
+    let (mut side, mut cards, mut sorts) = (vec![], vec![], vec![]);
     for f in &all {
         let (roof, open) = (roof_of(&f.id), at.is_open(&f.id));
         let its_on = f.skins.iter().filter(|s| on.contains(&s.file)).count();
@@ -290,12 +307,22 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
                 side.extend(f.skins.iter().map(inner));
             }
         }
-        if roof != around {
+        if over.is_some() && (over.as_ref() == Some(&f.id) || over == roof) {
+            let mut sort = head.clone();
+            if is_roof(&f.id) {
+                sort.insert("heading".into(), text("All"));
+            }
+            sorts.push(sort);
+        }
+        if roof.is_some() {
             continue;
         }
-        // What is in it, in the colours of the first ones.
+        let faces = faces(f, &all);
         for i in 0..3 {
-            let t = f.skins.get(i).and_then(|s| s.tile);
+            let face = faces.get(i);
+            head.insert(format!("picture{i}"), text(face.map(|s| picture(s)).unwrap_or_default()));
+            // Without a picture its colours.
+            let t = face.and_then(|s| s.tile);
             let colors = t.map(|t| [t.paper.hex(), t.accent.hex()]);
             let [paper, accent] = colors.unwrap_or(["none".into(), "none".into()]);
             head.insert(format!("paper{i}"), text(paper));
@@ -303,20 +330,20 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         }
         cards.push(head);
     }
-    let lines = here.filter(|_| below_roof.is_none()).map_or(&[][..], |f| &f.skins);
+    let lines = here.map_or(&[][..], |f| &f.skins);
     let inside = lines.iter().map(|s| row(s, skins, on, chosen)).collect();
     let demo = skins.iter().any(|s| s.file == chosen && s.kind == Some(SkinKind::Demo));
     let home = match on.len() {
-        0 => "No skin is on. Open a folder and switch one on.".to_string(),
-        1 => "1 skin is on. Any number of them can be on together, up to 12.".into(),
-        n => format!("{n} skins are on. Open a folder to see what is in it."),
+        0 => "Nothing of Reshell is on your screen. Open a pack below and switch something on.".to_string(),
+        _ => "What is on your screen now, and what you can add. Up to 12 skins can be on together.".into(),
     };
     let mut out = Record::from([
         ("page".into(), text(page)),
         ("skins".into(), Val::List(side)),
         ("folders".into(), Val::List(cards)),
         ("inside".into(), Val::List(inside)),
-        ("folder_cards".into(), Val::Flag(below_roof.is_some())),
+        ("has_sorts".into(), Val::Flag(!sorts.is_empty())),
+        ("sorts".into(), Val::List(sorts)),
         ("folder_name".into(), text(here.map_or("", |f| &f.name))),
         ("folder_about".into(), text(here.map_or("", |f| &f.about))),
         ("trail".into(), Val::List(trail::rows(&trail::trail(skins, &at.page, chosen)))),
@@ -332,7 +359,7 @@ mod tests {
     use super::super::facts::tests::list;
     use super::*;
 
-    const BARS: &str = "Bars and docks";
+    const BARS: &str = "Taskbars and docks";
 
     fn found(file: &str, name: &str, group: Group, kind: Option<SkinKind>) -> Found {
         Found {
@@ -344,6 +371,7 @@ mod tests {
             about: String::new(),
             mistakes: 0,
             tile: None,
+            picture: None,
         }
     }
     fn path(v: &Record) -> Vec<String> {
@@ -366,12 +394,12 @@ mod tests {
         let mut at = Browse::default();
         let show = |at: &Browse| values(&all, &on, &all[1].file, at);
         let v = show(&at);
-        let side = [ROOF, "Bars and docks", "Buttons with a panel", "Demos", "Your own", "Neon"];
+        let side = [ROOF, "Taskbars and docks", "Menus", "Demos", "Your own", "Neon"];
         assert_eq!((heads(&v, "skins"), v["page"].show()), (side.map(String::from).to_vec(), "home".into()));
         let inner: Vec<bool> = list(&v, "skins").iter().map(|r| r["inner"].holds()).collect();
         assert_eq!(inner, [false, true, true, true, false, false]);
         assert_eq!(heads(&v, "folders"), [ROOF, "Your own", "Neon"], "one card for all that Reshell brings");
-        assert!(v["home_text"].show().starts_with("1 skin is on."));
+        assert!(v["home_text"].show().starts_with("What is on your screen"));
         assert_eq!(list(&v, "folders")[0]["says"].show(), "3 skins, 1 on");
         assert!(list(&v, "skins")[3]["demo"].holds() && !list(&v, "skins")[0]["demo"].holds());
         // One is opened on the left, and shown on the right.
@@ -382,7 +410,7 @@ mod tests {
         assert_eq!(heads(&v, "skins")[4], "Toss, toss, demo");
         assert_eq!(heads(&v, "inside"), ["Toss, toss, demo"]);
         assert_eq!((v["page"].show(), v["folder_name"].show()), ("folder".into(), "Demos".into()));
-        assert_eq!((path(&v), v["folder_cards"].holds()), (vec!["Skins".into(), ROOF.into()], false));
+        assert_eq!((path(&v), v["has_sorts"].holds()), (vec!["Home".into(), ROOF.into()], true));
         // A copy of a demo is one as well, although it is the person's own.
         at.open = holder(&all, &all[3].file).into_iter().collect();
         assert_eq!(heads(&show(&at), "skins")[5], "Toss, toss-mine, demo");
@@ -405,24 +433,24 @@ mod tests {
         let bars = holder(&all, &all[0].file).unwrap();
         assert_eq!(roof_of(&bars), Some(roof.clone()));
         let skin = values(&all, &[], &all[0].file, &Browse { page: Page::Skin, ..Default::default() });
-        assert_eq!(path(&skin), ["Skins", ROOF, BARS]);
+        assert_eq!(path(&skin), ["Home", ROOF, BARS]);
         at.page = Page::Folder(roof.clone());
         let v = show(&all, &at);
-        assert_eq!(
-            (v["page"].show(), heads(&v, "folders")),
-            ("folder".into(), vec![BARS.into(), "Demos".into()])
-        );
+        let sorts = ["All", BARS, "Demos"].map(String::from).to_vec();
+        assert_eq!((v["page"].show(), heads(&v, "sorts")), ("folder".into(), sorts.clone()));
+        assert_eq!(heads(&v, "inside"), ["dock", "toss, demo"], "all of them at once");
         // A skin of the person makes no difference to that.
         all.push(found("a/skins/mine/skin.toml", "Mine", Group::Yours, None));
         let v = show(&all, &at);
         assert_eq!((v["page"].show(), v["folder_name"].show()), ("folder".into(), ROOF.into()));
-        assert!(v["folder_cards"].holds() && list(&v, "inside").is_empty());
-        assert_eq!(
-            (heads(&v, "folders"), path(&v)),
-            (vec![BARS.into(), "Demos".into()], vec!["Skins".into()])
-        );
+        assert_eq!((heads(&v, "sorts"), path(&v)), (sorts.clone(), vec!["Home".into()]));
+        // One of the buttons leaves out the others, and stays among them.
+        let v = show(&all, &Browse { page: Page::Folder(bars.clone()), ..Default::default() });
+        assert_eq!((heads(&v, "sorts"), heads(&v, "inside")), (sorts, vec!["dock".into()]));
+        let active: Vec<bool> = list(&v, "sorts").iter().map(|r| r["active"].holds()).collect();
+        assert_eq!(active, [false, true, false]);
         let skin = values(&all, &[], &all[0].file, &Browse { page: Page::Skin, ..Default::default() });
-        assert_eq!(path(&skin), ["Skins", ROOF, BARS]);
+        assert_eq!(path(&skin), ["Home", ROOF, BARS]);
         // Closed it keeps all of them to itself, and one that is shown opens it again. The person's own do not.
         assert!(!at.fold(&roof));
         assert_eq!(heads(&show(&all, &at), "skins"), [ROOF, "Your own"]);
@@ -436,7 +464,7 @@ mod tests {
         let v = show(&all, &Browse::default());
         let places = ["Default in a", BARS, "Demos", "Your own in a", "Default in b", BARS];
         assert_eq!(heads(&v, "skins"), places);
-        assert_eq!(list(&v, "skins")[5]["label"].show(), "Bars and docks in b, 1 skin");
+        assert_eq!(list(&v, "skins")[5]["label"].show(), "Taskbars and docks in b, 1 skin");
     }
 
     #[test]

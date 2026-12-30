@@ -121,3 +121,26 @@ fn a_skin_says_what_it_is_for() {
     assert_eq!(parse("name = 'x'").unwrap().kind, None);
     wrong("kind = 'toy'", "kind");
 }
+
+#[test]
+fn a_panel_that_goes_aside_takes_its_mouse_and_its_menu_along() {
+    let more = "[panel.mid]\nplace = 'center'\nwidth = 200\nheight = 100\ncontent = ['a']\n\
+                [panel.at]\nplace = 'free'\nx = 30\ny = 40\nwidth = 200\nheight = 100\ncontent = ['a']\n\
+                [panel.menu]\nplace = 'beside mid'\nwidth = 50\nheight = 40\n";
+    let mut d = Desk::new(&format!("{SKIN}{more}"));
+    let seen = |d: &Desk, name: &str| {
+        let s = d.scene(name);
+        let r = s.body.rect.offset(s.body.look.x, s.body.look.y);
+        // Where it catches the mouse is where it is seen, and not where it was before.
+        assert_eq!(s.shape()[0].0, r, "{name}");
+        r
+    };
+    let before = ["mid", "at", "menu"].map(|n| seen(&d, n));
+    assert_eq!((before[1].x, before[1].y), (30.0, 40.0));
+    for n in ["mid", "at"] {
+        d.session.aside.insert(n.into(), (70.0, -5.0));
+    }
+    for (n, was) in ["mid", "at", "menu"].iter().zip(before) {
+        assert_eq!(seen(&d, n), was.offset(70.0, -5.0), "{n}");
+    }
+}

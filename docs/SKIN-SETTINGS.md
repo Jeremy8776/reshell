@@ -20,6 +20,9 @@ author = "Ann"
 
 The skins that come with Reshell are a pack too. The control panel calls it "Default". They lie in `skins` itself, such as `skins/dock`, and have no `pack.toml`.
 
+**A picture for the control panel:** put `preview.png` beside `skin.toml`, 640 by 400 for the best fit. The card and the page of the skin show it whole, and a skin without one shows its colours.
+A copy of a skin takes the picture along, so take a new one when it looks different. `python tools/make-previews.py starter` paints one of a skin in `skins`, with made-up windows and files and nothing of yours.
+
 "Add skins" in the control panel opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
 
 To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
@@ -197,7 +200,7 @@ on.click = "close files"
 A panel with `window = true` and `explorer = "files"` can open wherever Windows would open a folder in Explorer: from the desktop, from another program, or with Windows and E.
 `files` is the name of a source with `folder = "Computer"`. The skin `explorer` does this.
 
-**A skin only says which panel it is. You switch it on**, in the settings of the control panel under "Folders", or with a button in the skin: `on.click = "take folders"`.
+**A skin only says which panel it is. You switch it on**, in the settings of the control panel with "Open folders in Reshell", or with a button in the skin: `on.click = "take folders"`.
 That is `replace_explorer = true` in `settings.toml`, and it is off until then.
 The skin also needs your permission to see the names of all files and folders.
 
@@ -2109,7 +2112,7 @@ accent = "#ffa45c"
 - Each part goes to its new colour with its own `move`. What is open, typed or running in a skin goes on.
 - Save the file of the chosen theme, and the skins follow. With a mistake in it the last good version stays, and a message names the line.
 - The theme for all skins can bring a wallpaper: `wallpaper = "evening.jpg"` above `[colors]`, a .png or .jpg picture beside its file. It gets on the desktop only when
-  you say so in the control panel, under Settings, "Wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
+  you say so in the control panel, under Themes, with "Themes change the wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
 - It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
 - The control panel has the colours of the theme for all skins too, as far as text can be read in them. A theme without `paper` or `ink` leaves it as it is.

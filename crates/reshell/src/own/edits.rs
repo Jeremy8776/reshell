@@ -98,6 +98,7 @@ impl App {
         }
         self.end_swing();
         self.close_held();
+        self.give_back_room();
         self.save_edits(true);
         self.editor = None;
         self.lay_theme();
@@ -166,10 +167,14 @@ impl App {
                 self.try_spring(&path);
             }
             ("show", ..) => {
-                // From now on it is as the person wants it.
+                // One that opens for this is closed again with the editor, or it would lie on the page behind it.
                 e.opened = None;
                 if let Some(p) = self.its_panel() {
+                    let skin = self.desk.live.skin();
+                    let opens = !self.desk.session.is_open(skin, p);
+                    let name = (opens && !skin.panels[p].open).then(|| skin.panels[p].name.clone());
                     self.switch_panel(p, Switch::Flip);
+                    self.editor.iter_mut().for_each(|e| e.opened = name.clone());
                 }
             }
             _ => {}

@@ -37,7 +37,7 @@ ink = "#20242c"
 2. **Follow Windows:** `{system.accent}` and `when."system.light"` for skins, read from `UISettings`, which Windows documents. Reads only.
    **Built** on 28/12/2026. What a skin shows is the same as what Windows has. A change of the colours in Windows while Reshell runs is not tried: that needs a change of Windows' settings.
 3. **The wallpaper**, by `IDesktopWallpaper`, which is documented. The one from before is kept and given back.
-   **Built** on 28/12/2026: "Wallpaper" in the settings of the control panel, off by default. How it works is [below](#the-wallpaper).
+   **Built** on 28/12/2026: "Themes change the wallpaper" on the page "Themes" of the control panel, off by default. How it works is [below](#the-wallpaper).
    Tried by a script on the real desktop the same day, with three screens, one picture spread over them, and Wallpaper Engine running: nothing changes before the yes, Paper was on every screen
    after 0.6 s, and it stayed. The old picture, how it lay, and what Windows has written down about it were the same again after "Keep my own", and once more after quitting. Wallpaper Engine
    did not react in the 10 s that each step was watched at most. Not tried on the real desktop: a different picture on each screen, only a colour, and a restart or a crash in between.
