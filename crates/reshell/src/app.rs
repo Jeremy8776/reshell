@@ -111,6 +111,7 @@ pub struct App {
     /// Which skins, where, and in which colours, under a name.
     pub layouts: Layouts,
     pub layout_page: crate::own::LayoutPage,
+    pub theme_page: crate::own::ThemePage,
     pub connect_page: crate::own::ConnectPage,
     pub sign: crate::own::Sign,
     pub grid: Grid,
@@ -221,6 +222,7 @@ impl App {
             remembered: Remembered::read(&crate::home::folder()),
             layouts: Layouts::read(&crate::home::folder()),
             layout_page: Default::default(),
+            theme_page: Default::default(),
             connect_page: Default::default(),
             sign: Default::default(),
             grid: Grid::new(true, false),

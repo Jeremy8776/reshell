@@ -1,0 +1,18 @@
+# Midnight: dark blue, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Midnight"
+wallpaper = "midnight.jpg"
+
+[colors]
+paper = "#121a2ef0"
+ink = "#e8edf8"
+quiet = "#e8edf8b0"
+raised = "#e8edf814"
+lit = "#e8edf828"
+line = "#e8edf820"
+accent = "#7fb0ff"
+on = "#7fb0ff"
+on_ink = "#121a2e"
+glow = "#f2c14e"
+call = "#ff8080"
+tip = "#1d2740fa"
+behind = "#080d1a88"

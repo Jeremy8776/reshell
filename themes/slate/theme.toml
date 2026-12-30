@@ -1,0 +1,18 @@
+# Slate: dark grey, nearly without colour, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Slate"
+wallpaper = "slate.jpg"
+
+[colors]
+paper = "#23262bf0"
+ink = "#f1f2f4"
+quiet = "#f1f2f4b0"
+raised = "#f1f2f414"
+lit = "#f1f2f428"
+line = "#f1f2f420"
+accent = "#9fb6cc"
+on = "#9fb6cc"
+on_ink = "#23262b"
+glow = "#e6bf6a"
+call = "#ff8a7a"
+tip = "#30343afa"
+behind = "#12141788"

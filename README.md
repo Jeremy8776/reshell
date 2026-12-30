@@ -99,7 +99,7 @@ A program or an assistant asks, and you press its button on the island. Any prog
 
 ## Make it yours
 
-One click gives all skins the same colours: a theme, chosen in the control panel. A light and a dark one come with it, and your own is
+One click gives all skins the same colours: a theme, from the page "Themes" of the control panel. Eight come with it, light and dark, and your own is
 [one small file](docs/SKIN-SETTINGS.md#themes). A skin can bring themes too, and you can save its colours as a new one.
 
 The control panel has sliders and colour pickers for every skin. Or open the file. These are four versions of the same one, `quick`:

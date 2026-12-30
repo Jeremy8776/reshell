@@ -1,0 +1,18 @@
+# Sand: light and warm, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Sand"
+wallpaper = "sand.jpg"
+
+[colors]
+paper = "#f3e8d6f0"
+ink = "#33281c"
+quiet = "#33281cb8"
+raised = "#33281c12"
+lit = "#33281c26"
+line = "#33281c22"
+accent = "#a14f1c"
+on = "#a14f1c"
+on_ink = "#f3e8d6"
+glow = "#8f5a00"
+call = "#b8321f"
+tip = "#fbf5eafa"
+behind = "#fff7eaa8"

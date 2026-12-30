@@ -828,7 +828,11 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **A theme is colours only** (Jeremy, 29/12/2026): ready-made or saved, for widgets and shells, and a skin can bring its own. A set of skins is a pack.
 - **A pick for one skin counts for more than the theme for all**, and takes its place whole. Colours of two themes on one skin would fit neither. "Its own colours" is a pick too, so that one skin can stay out of it.
 - **Picks are kept by the file of the skin**, also while it is off, in `settings.toml` and in each layout. A skin that is not in a layout keeps its pick when that one is chosen.
-- **"Save as theme" moves the colours out of the skin.** The editor writes into the file of the skin while one works. If they stayed there too, the first colours would be lost, and "Its own colours" would look like the new theme.
+- **A click on the page "Themes" means all skins that are on** (Jeremy, 30/12/2026), also those with a pick of their own. With picks that stay, one click would leave some widgets as they were, and
+  the person would have to go through their pages. "Go back" on the same page brings the theme and those picks back. It is kept until Reshell quits. Skins that are off keep their picks.
+- **Themes for all skins are in one folder**, beside the skins that are near the program, or else beside the first folder with skins that is in use. The page opens that folder. There is no button to
+  delete one, because one that is in use, or that comes with Reshell, would need questions of its own.
+- **Saving as a theme moves the colours out of the skin.** The editor writes into the file of the skin while one works. If they stayed there too, the first colours would be lost, and "Its own colours" would look like the new theme.
 - **The theme is read before the skins** when Reshell starts, so no skin shows up in other colours first.
 - **`--render` paints a skin in its own colours**, whatever theme is chosen, so the same skin still gives the same picture. `--theme` says otherwise.
 - **An unknown setting is a mistake**, as in a skin. So a font and other things can come later without an older version

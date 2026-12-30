@@ -1,0 +1,18 @@
+# Sky: light and cool, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Sky"
+wallpaper = "sky.jpg"
+
+[colors]
+paper = "#e6f0faf0"
+ink = "#14263a"
+quiet = "#14263ab8"
+raised = "#14263a12"
+lit = "#14263a26"
+line = "#14263a22"
+accent = "#1a62b3"
+on = "#1a62b3"
+on_ink = "#e6f0fa"
+glow = "#95530c"
+call = "#c0342b"
+tip = "#f8fbfffa"
+behind = "#f4faffa8"

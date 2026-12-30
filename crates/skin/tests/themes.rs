@@ -132,7 +132,7 @@ fn over(top: Color, below: Color) -> Color {
 fn the_examples_fit_the_skins_and_can_be_read() {
     let skins = all("skins", "skin.toml");
     let themes = all("themes", "theme.toml");
-    assert_eq!(themes.len(), 2);
+    assert_eq!(themes.len(), 8);
     for (name, text) in &themes {
         let t = Theme::parse(text).unwrap_or_else(|p| panic!("{name}\n{p}"));
         let own: Vec<Skin> = skins.iter().map(|s| parse(&s.1).unwrap()).collect();
@@ -154,7 +154,8 @@ fn the_examples_fit_the_skins_and_can_be_read() {
                 assert!(contrast(c("ink"), ground) >= 7.0, "{name}: ink");
             }
             assert!(contrast(over(c("quiet"), paper), paper) >= 4.5, "{name}: quiet");
-            for n in ["accent", "glow", "call"] {
+            assert!(contrast(c("on_ink"), c("on")) >= 4.5, "{name}: on_ink");
+            for n in ["accent", "glow", "call", "on"] {
                 assert!(contrast(c(n), paper) >= 3.0, "{name}: {n}");
             }
         }

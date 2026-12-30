@@ -32,6 +32,7 @@ impl Page {
         session.my.extend(crate::update::Updates::default().values());
         session.my.insert("editing".into(), Val::Flag(false));
         session.my.extend(layouts());
+        session.my.extend(super::theme_page::values(&Default::default()));
         session.my.extend(super::connect_page::made());
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
@@ -72,7 +73,7 @@ impl Page {
             // These orders of the program do nothing but show another page.
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
-                    "home" | "settings" | "layouts" | "connections" => self.go(order),
+                    "home" | "settings" | "themes" | "layouts" | "connections" => self.go(order),
                     "crumb" => self.go("home"),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
@@ -130,14 +131,15 @@ const GROUPS: [&str; 5] = ["head_look", "head_keys", "head_drag", "head_system",
 /// The three buttons of a window.
 const FRAME: [&str; 3] = ["down", "full", "close"];
 /// The left, without any skins.
-const SIDE: [&str; 7] =
-    ["to_home", "go_back", "go_on", "add_skins", "to_layouts", "to_connections", "to_settings"];
+const SIDE: [&str; 8] =
+    ["to_home", "go_back", "go_on", "add_skins", "to_themes", "to_layouts", "to_connections", "to_settings"];
 /// The left and the top of the page of a skin.
-const HEAD: [&str; 11] = [
+const HEAD: [&str; 12] = [
     "to_home",
     "go_back",
     "go_on",
     "add_skins",
+    "to_themes",
     "to_layouts",
     "to_connections",
     "to_settings",
@@ -256,7 +258,7 @@ fn each_page_has_what_belongs_to_it() {
     let skin = skin.chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
     let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
     assert_eq!(p.stops(), skin);
-    let look = ["head_look"].into_iter().chain(["theme"; 4]).chain(["wallpaper", "light_page"]);
+    let look = ["head_look"].into_iter().chain(["see_themes", "wallpaper", "light_page"]);
     let keys = ["head_keys"].into_iter().chain(["choice"; 6]).chain(["windows_key", "alt_tab"]);
     let system = ["head_drag", "grid", "grid_lines", "head_system", "taskbar", "icons", "folders", "startup"];
     let program = ["head_program", "update_check", "update_daily", "quit"];
@@ -299,6 +301,7 @@ fn folders_lead_to_skins_and_back() {
         "skin",
         "switch",
         "add_skins",
+        "to_themes",
         "to_layouts",
         "to_connections",
         "to_settings",
@@ -324,6 +327,7 @@ fn folders_lead_to_skins_and_back() {
         "go_on",
         "shelf",
         "add_skins",
+        "to_themes",
         "to_layouts",
         "to_connections",
         "to_settings",
@@ -373,6 +377,27 @@ fn a_newer_version_has_its_buttons_for_the_keyboard() {
         assert_eq!(stops[stops.len() - 5..], ours);
         p.all_in_reach();
     }
+}
+
+#[test]
+fn themes_have_their_buttons() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("to_themes");
+    let all = |more: &[&'static str]| {
+        SIDE.into_iter().chain(FRAME).chain(["theme_card"; 4]).chain(more.iter().copied()).collect::<Vec<_>>()
+    };
+    assert_eq!(p.stops(), all(&["themes_folder"]));
+    for area in [LARGE, SMALL, LEAST] {
+        p.area = area;
+        p.session.my.insert("theme_before".into(), Val::Text("A theme with a very long name".repeat(4)));
+        p.session.my.insert("theme_said".into(), Val::Text("Why it did not work, in many words. ".repeat(6)));
+        assert_eq!(p.stops(), all(&["theme_back", "themes_folder"]));
+        p.all_in_reach();
+    }
+    p.click("to_settings");
+    p.click("head_look");
+    p.click("see_themes");
+    assert!(p.stops().iter().any(|s| s == "theme_card"));
 }
 
 #[test]
@@ -470,6 +495,8 @@ fn everything_can_be_reached_on_every_screen() {
             };
             Page::new(&Facts { at: &inside, ..f.clone() }, area).all_in_reach();
             p.click("to_home");
+            p.all_in_reach();
+            p.click("to_themes");
             p.all_in_reach();
             p.click("to_layouts");
             p.all_in_reach();

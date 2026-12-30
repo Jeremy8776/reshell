@@ -61,6 +61,13 @@ when."item.active" = { background = "accent", color = "on_accent", label = "{ite
 when.pressed = { scale = 0.97 }
 when.focus = { border = "ink" }
 
+[part.theme_name]
+text = "{item.name}"
+width = 130
+text_size = 12.5
+text_align = "left"
+wrap = false
+
 # In the editor, below the colours: they become a theme, and the skin keeps those that it had.
 
 [part.save_theme]
@@ -70,13 +77,27 @@ content = []
 when."my.coloring" = { content = ["save_theme_row"] }
 
 [part.save_theme_row]
-type = "row"
+type = "column"
 width = "fill"
 gap = 8
 padding = [8, 10]
 radius = 10
 background = "side"
-content = ["save_theme_field", "save_theme_button"]
+content = ["save_theme_field", "save_theme_buttons"]
+
+[part.save_theme_buttons]
+type = "row"
+width = "fill"
+gap = 8
+content = ["save_theme_text", "save_theme_button", "save_theme_all"]
+
+[part.save_theme_text]
+text = "Save as a theme"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = false
 
 [part.save_theme_field]
 type = "field"
@@ -92,7 +113,7 @@ on.enter = "run theme_save"
 when.focus = { border = "accent" }
 
 [part.save_theme_button]
-text = "Save as theme"
+text = "For this skin"
 label = "Save these colours as a theme of this skin. The skin keeps those that it had before."
 padding = [7, 13]
 radius = 8
@@ -100,6 +121,19 @@ background = "raised"
 border = "none"
 move = "calm"
 on.click = "run theme_save"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.save_theme_all]
+text = "For all skins"
+label = "Save these colours as a theme that every skin can have. This skin has it at once, and keeps those that it had before."
+padding = [7, 13]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run theme_save_all"
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

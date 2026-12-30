@@ -1,0 +1,18 @@
+# Plum: dark purple, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Plum"
+wallpaper = "plum.jpg"
+
+[colors]
+paper = "#2a1833f0"
+ink = "#f7eefb"
+quiet = "#f7eefbb0"
+raised = "#f7eefb14"
+lit = "#f7eefb28"
+line = "#f7eefb20"
+accent = "#d9a0ff"
+on = "#d9a0ff"
+on_ink = "#2a1833"
+glow = "#f0c36a"
+call = "#ff8f8f"
+tip = "#392345fa"
+behind = "#160b1c88"
