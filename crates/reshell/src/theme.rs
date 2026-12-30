@@ -1,8 +1,9 @@
-//! The themes in use. One can lie over all skins that are on, and each skin can have one of its own in place of that: from
-//! its own folder `themes`, from that of its pack, or one of those for all. The skins are read as before, and `LiveSkin`
-//! puts the colours in.
+//! The themes in use. One can lie over all skins that are on, each pack can have another in place of that, and each skin one of
+//! its own: from its own folder `themes`, from that of its pack, or one of those for all. The skins are read as before, and
+//! `LiveSkin` puts the colours in.
 //!
-//! - What a person picks for one skin counts for more than the theme for all.
+//! - What a person picks for one skin counts for more than what they pick for its pack, and that for more than the theme for all.
+//! - Both picks are kept in one list: that of a skin under its file, that of a pack under its folder.
 //! - Of each file the last version that worked stays, and what is wrong with it is told.
 //! - Only the theme for all may bring a wallpaper. Skins cannot quarrel about it.
 //! - The skin in the editor shows its own colours, because those are what the editor changes.
@@ -22,7 +23,7 @@ pub const FILE: &str = "theme.toml";
 /// More than anybody can look through.
 pub const MOST: usize = 60;
 
-/// What the person has picked for one skin. Without a pick it goes with the theme for all.
+/// What the person has picked for one skin, or for a pack. Without a pick it goes with its pack, or with the theme for all.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pick {
     /// The colours of its own file, whatever lies over the others.
@@ -31,7 +32,7 @@ pub enum Pick {
     File(PathBuf),
 }
 
-/// Skins by their files, with what was picked for each.
+/// Skins by their files and packs by their folders, with what was picked for each.
 pub type Picks = Vec<(PathBuf, Pick)>;
 
 impl Pick {
@@ -57,6 +58,19 @@ impl Pick {
 
 pub fn pick_of<'a>(picks: &'a Picks, skin: &Path) -> Option<&'a Pick> {
     picks.iter().find(|p| plain(&p.0) == plain(skin)).map(|p| &p.1)
+}
+
+/// These skins, and the packs that they are in: everything that can have a pick which counts for one of them.
+pub fn with_packs(skins: &[PathBuf]) -> Vec<PathBuf> {
+    let mut been = HashSet::new();
+    let packs = skins.iter().filter_map(|s| pack_of(s)).filter(|p| been.insert(plain(p)));
+    let packs: Vec<PathBuf> = packs.map(Path::to_path_buf).collect();
+    skins.iter().cloned().chain(packs).collect()
+}
+
+/// What counts for this skin: its own pick, or else that of its pack.
+fn counts<'a>(picks: &'a Picks, skin: &Path) -> Option<&'a Pick> {
+    pick_of(picks, skin).or_else(|| pick_of(picks, pack_of(skin)?))
 }
 
 /// Picks as the files of Reshell have them, and whether all of them make sense.
@@ -88,7 +102,7 @@ pub struct Followed {
 pub struct Themes {
     /// The one that lies over all skins.
     pub all: Option<Followed>,
-    /// What was picked for single skins, also for those that are off.
+    /// What was picked for single skins and for packs, also for those that are off.
     pub picks: Picks,
     /// The files of these picks, as far as their skins are there.
     single: Vec<Followed>,
@@ -190,8 +204,14 @@ impl Themes {
         self.all.as_ref()?.name()
     }
 
-    pub fn pick(&self, skin: &Path) -> Option<&Pick> {
-        pick_of(&self.picks, skin)
+    /// What was picked for just this skin, or for just this pack.
+    pub fn pick(&self, of: &Path) -> Option<&Pick> {
+        pick_of(&self.picks, of)
+    }
+
+    /// The pick that this skin goes by, which may be that of its pack. None: it goes with the theme for all.
+    pub fn counts(&self, skin: &Path) -> Option<&Pick> {
+        counts(&self.picks, skin)
     }
 
     /// Only what is remembered. [`App::lay_theme`] brings it to the screens.
@@ -202,7 +222,7 @@ impl Themes {
 
     /// The theme that this skin has, if any.
     fn of(&self, skin: &Path) -> Option<&Followed> {
-        match self.pick(skin) {
+        match self.counts(skin) {
             None => self.all.as_ref(),
             Some(Pick::Own) => None,
             Some(Pick::File(f)) => self.single.iter().find(|t| plain(&t.file) == plain(f)),
@@ -216,7 +236,7 @@ impl Themes {
 
     /// The colours that belong over this skin. The file of its theme is followed from now on.
     pub fn colors_for(&mut self, skin: &Path) -> Colors {
-        if let (Some(Pick::File(f)), None) = (self.pick(skin).cloned(), self.of(skin)) {
+        if let (Some(Pick::File(f)), None) = (self.counts(skin).cloned(), self.of(skin)) {
             self.single.push(Followed::new(f));
             self.untold = true;
         }
@@ -225,7 +245,7 @@ impl Themes {
 
     /// Let go of the files that none of these skins has any more.
     fn keep(&mut self, skins: &[PathBuf]) {
-        let picks = skins.iter().filter_map(|s| pick_of(&self.picks, s));
+        let picks = skins.iter().filter_map(|s| counts(&self.picks, s));
         let used: HashSet<String> =
             picks.filter_map(|p| if let Pick::File(f) = p { Some(plain(f)) } else { None }).collect();
         let before = self.single.len();
@@ -264,14 +284,16 @@ pub fn files_in(place: &Path) -> Vec<PathBuf> {
     all.map(|e| e.path().join(FILE)).filter(|f| f.is_file()).collect()
 }
 
+/// The themes in one such folder, by name.
+pub fn list_in(place: &Path) -> Vec<Found> {
+    let mut found: Vec<Found> = files_in(place).into_iter().map(look).collect();
+    found.sort_by_cached_key(|f| (f.name.to_lowercase(), plain(&f.file)));
+    found
+}
+
 /// Those that belong to this skin, by name. Its own come before those of its pack.
 pub fn list_of(skin: &Path) -> Vec<Found> {
-    let one = |place: PathBuf| {
-        let mut found: Vec<Found> = files_in(&place).into_iter().map(look).collect();
-        found.sort_by_cached_key(|f| (f.name.to_lowercase(), plain(&f.file)));
-        found
-    };
-    places_of(skin).into_iter().flat_map(one).take(MOST).collect()
+    places_of(skin).iter().flat_map(|p| list_in(p)).take(MOST).collect()
 }
 
 /// The folder for a new theme for all skins: beside the skins that are near the program, or else beside the first of
@@ -339,12 +361,23 @@ impl App {
         self.takeover.write(&settings)
     }
 
-    /// The same for one skin. `None`: it goes with the others again.
-    pub fn pick_theme(&mut self, skin: &Path, pick: Option<Pick>) -> Result<(), String> {
-        if let Some(Pick::File(f)) = &pick {
-            Followed::new(f.clone()).sound()?;
+    /// The same for single skins and packs. `None`: it goes with the others again. All of them, or none when a theme has a mistake.
+    pub fn pick_themes(&mut self, picks: &[(PathBuf, Option<Pick>)]) -> Result<(), String> {
+        let new = |p: &&(PathBuf, Option<Pick>)| self.themes.pick(&p.0) != p.1.as_ref();
+        let new: Vec<_> = picks.iter().filter(new).cloned().collect();
+        let mut files: Vec<&PathBuf> =
+            new.iter().filter_map(|p| if let Some(Pick::File(f)) = &p.1 { Some(f) } else { None }).collect();
+        files.dedup();
+        files.into_iter().try_for_each(|f| Followed::new(f.clone()).sound().map(|_| ()))?;
+        self.set_picks(&new)
+    }
+
+    /// Without a look at the themes, for picks that were there before.
+    pub fn set_picks(&mut self, picks: &[(PathBuf, Option<Pick>)]) -> Result<(), String> {
+        if picks.iter().all(|p| self.themes.pick(&p.0) == p.1.as_ref()) {
+            return Ok(());
         }
-        self.themes.set_pick(skin, pick);
+        picks.iter().for_each(|(of, pick)| self.themes.set_pick(of, pick.clone()));
         self.lay_theme();
         self.remember_picks()
     }
@@ -469,6 +502,33 @@ mod tests {
         t.set_pick(a, Some(Pick::File("no such/theme.toml".into())));
         assert!(ink(&mut t, a).is_none());
         assert!(t.message().unwrap().text().contains("The skin has its own colours"));
+    }
+
+    #[test]
+    fn a_pack_counts_for_more_than_all_and_a_skin_for_more_than_its_pack() {
+        let (mut all, mut pack) =
+            (followed("themes/all/theme.toml"), followed("skins/neon/themes/dusk/theme.toml"));
+        all.offer(&bytes("name = 'All'\n[colors]\nink = '#111111'"));
+        pack.offer(&bytes("name = 'Dusk'\n[colors]\nink = '#222222'"));
+        let dusk = Pick::File(pack.file.clone());
+        let mut t = Themes { all: Some(all), single: vec![pack], ..Themes::default() };
+        let skins =
+            ["skins/neon/a/skin.toml", "skins/neon/b/skin.toml", "skins/c/skin.toml"].map(PathBuf::from);
+        let names = |t: &Themes| skins.each_ref().map(|s| t.name_of(s).unwrap_or_default());
+        assert_eq!(names(&t), ["All", "All", "All"]);
+        let folder = Path::new("skins/neon");
+        t.set_pick(folder, Some(dusk));
+        assert_eq!(names(&t), ["Dusk", "Dusk", "All"]);
+        assert!(t.pick(&skins[0]).is_none() && t.counts(&skins[0]).is_some());
+        t.set_pick(&skins[1], Some(Pick::Own));
+        assert_eq!(names(&t), ["Dusk", "", "All"]);
+        t.keep(&skins);
+        assert_eq!(t.single.len(), 1, "it is in use as long as a skin of the pack is on");
+        t.keep(&skins[1..]);
+        assert!(t.single.is_empty());
+        let all = with_packs(&skins);
+        assert_eq!(all[..3], skins);
+        assert_eq!(all[3..], [folder], "each pack once, and a skin without one has none");
     }
 
     #[test]

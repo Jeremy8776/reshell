@@ -5,7 +5,7 @@
 //! a height in numbers, and in a grid with as many columns as fit a width too. Others are made one by one as ever.
 //!
 //! With `heads` a part stands above each group of entries that belong together. Such a list is laid out here also when it is
-//! short, because only here is room for that known.
+//! short, because only here is room for that known. The entries say themselves in which group they are, those of a skin as well as files.
 //!
 //! Invariant: the entries with the keyboard, the mouse or the choice are always made, wherever they are. So a key does what
 //! it says also when its file is out of sight.
@@ -56,11 +56,16 @@ impl<'a> Long<'a> {
     pub fn steady(&self) -> bool {
         self.count > LONG
     }
-    /// The groups in it, when each entry says in which one it is.
+    /// The groups in it, when each entry says in which one it is. Without a number the next one begins with another name.
     pub fn groups(list: &[Record], count: usize) -> Rc<[usize]> {
         let grouped = |i: usize| list.get(i).filter(|r| r.get("group").is_some_and(Val::holds));
-        let size = |r: &Record| if let Some(Val::Num(n)) = r.get("group_count") { *n as usize } else { 0 };
-        let next = |i: &usize| Some(i + grouped(*i).map(size).filter(|n| *n > 0)?).filter(|i| *i < count);
+        let alike =
+            |i: usize| list[i..].iter().take_while(|r| r.get("group") == list[i].get("group")).count();
+        let size = |i: usize| match grouped(i)?.get("group_count") {
+            Some(Val::Num(n)) => Some(*n as usize).filter(|n| *n > 0),
+            _ => Some(alike(i)),
+        };
+        let next = |i: &usize| Some(i + size(*i)?).filter(|i| *i < count);
         let first = (count > 0 && grouped(0).is_some()).then_some(0);
         std::iter::successors(first, next).collect()
     }
@@ -208,10 +213,16 @@ impl Skin {
 
 /// Mistakes with `heads` that only show when the whole file has been read.
 pub(crate) fn check(rd: &Reader, skin: &Skin, at: usize, p: &Part) {
-    let Kind::List { of, each, heads: Some(_), .. } = &p.kind else { return };
+    let Kind::List { of, each, heads: Some(_), find, .. } = &p.kind else { return };
     let folder = |n: &String| skin.feed(n).is_none_or(|f| matches!(f.from, Origin::Folder { .. }));
-    if !matches!(of, Source::Data(n) if folder(n)) {
-        rd.report(at, "heads only works in a list of a source with from = \"folder\"");
+    let own = matches!(of, Source::My(_));
+    if !own && !matches!(of, Source::Data(n) if folder(n)) {
+        rd.report(
+            at,
+            "heads only works in a list of your own, and in one of a source with from = \"folder\"",
+        );
+    } else if own && find.is_some() {
+        rd.report(at, "heads in a list of your own does not go together with find");
     } else if p.base.scroll != Some(true) {
         rd.report(at, "heads needs scroll = true in the list");
     } else if !matches!(skin.parts[*each].base.height, Some(Size::Is(_))) || !skin.even(*each) {

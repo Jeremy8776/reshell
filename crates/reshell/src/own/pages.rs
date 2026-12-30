@@ -398,6 +398,35 @@ fn themes_have_their_buttons() {
 }
 
 #[test]
+fn themes_stand_in_groups_that_can_all_be_reached() {
+    use super::theme_groups::{Groups, Pack, Single};
+    let name = "A pack with a very long name that says a lot, by somebody with another one";
+    let pack = |i: usize| Pack {
+        folder: format!("skins/p{i}").into(),
+        name: format!("{name} {i}"),
+        icon: (i == 0).then(|| "skins/icon.png".into()),
+        themes: THEMES.clone(),
+        pick: None,
+        on: 4,
+        apart: i,
+    };
+    let single = |i: usize| Single { skin: format!("s{i}").into(), name: name.into(), theme: None };
+    let groups = Groups { packs: (0..2).map(pack).collect(), single: (0..5).map(single).collect() };
+    for area in [LARGE, SMALL, LEAST] {
+        let mut p = Page::new(&Facts { groups: &groups, ..full(&[]) }, area);
+        p.click("to_themes");
+        // Each pack: its own colours and three themes. All skins the same, and then the single ones.
+        assert_eq!(p.stops().iter().filter(|s| *s == "theme_card").count(), 4 + 4 + 4 + 5);
+        p.all_in_reach();
+        let mut heads = 0;
+        p.scene().body.walk(&mut |n| {
+            heads += usize::from(n.part.is_some_and(|i| p.skin.parts[i].name == "theme_head"));
+        });
+        assert_eq!(heads, 4);
+    }
+}
+
+#[test]
 fn layouts_have_their_buttons() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("to_layouts");

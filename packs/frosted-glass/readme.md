@@ -37,12 +37,12 @@ With "Animation effects" off in Windows Settings, Accessibility, Visual effects,
 
 ## Colours
 
-Without a theme the glass is clear and smoky, with white text and darker wells in it. Six themes come with it, on the page of each skin under "Theme":
+Without a theme the glass is clear and smoky, with white text and darker wells in it. Six themes come with it. They are on the page "Themes" of the control panel, under the name of the pack, and one click lays one over all its skins that are on:
 
 - **Dark:** Black Ice, Smoke, Midnight
 - **Light:** Glacier, Sea Glass, Rose Quartz
 
-A theme that lies over all skins, from the page "Themes", counts here too. For the colours of the pack, click "Each skin's own" there first.
+A theme for all skins, further down on that page, lies over these too. For the colours of the pack, click "The pack's own" in its group. One skin alone gets another theme on its own page.
 
 ## To begin
 

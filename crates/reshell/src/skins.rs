@@ -241,8 +241,8 @@ impl App {
             menu::tell(self.control.0, &e);
         }
         self.places_changed();
-        // The theme comes along: that of the copy, if it was one of the skin's own.
-        let its = theme::copied(self.themes.pick(&self.desk.file), &self.desk.file, &copy);
+        // The theme comes along, also that of its pack: the one of the copy, if it was one of the skin's own.
+        let its = theme::copied(self.themes.counts(&self.desk.file), &self.desk.file, &copy);
         if let Some(pick) = its {
             self.themes.set_pick(&copy, Some(pick));
         }

@@ -152,7 +152,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `padding` | Space inside. One number, two (above and below, left and right) or four (clockwise from the top). | 12 |
 | `gap` | Space between the parts. | 10 |
 | `direction` | "row", "column", "grid" or "stack". | "row" at the top or bottom edge, else "column" |
-| `columns` | How many columns a grid has, or "fit" for as many as there is room for. | as square as it gets |
+| `columns` | How many columns a grid has, or "fit" for as many as there is room for. With "fit" and `align = "fill"` the parts in it share the room, and their `width` is the least that they get. | as square as it gets |
 | `layer` | "desktop" below all windows, "normal" among them, "top" above them. | "top" |
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
@@ -316,7 +316,7 @@ One copy of a part for every entry.
 | `drag` | true lets you pull entries of the list. With `of = "tray"`, "apps.pinned", "programs.pinned" or the tabs of a folder source they go to [another place in it](#putting-entries-in-another-order). Of a source with `from = "folder"` files go to another panel or program, see [dragging files](#dragging-files). Default false. |
 | `drop` | true lets you drop files into it. That needs `change` in the permissions. Default false. |
 | `none` | The part to show when there are no entries. |
-| `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). |
+| `heads` | The part that stands above each group, when a source with `from = "folder"` has a `group`. See [groups](#groups-of-files). In a list of your own those with the same `item.group` one after the other are a group. It does not go together with `find` there. |
 | `direction` | "row", "column" or "grid". Without it the one of the holder. |
 
 A window has `item.title`, `item.minimised`, `item.active` and `item.attention`, which holds from when the window asks for attention until someone looks at it. It also has `item.open`, `item.pinned` and `item.notices`, [explained below](#pinned-programs-and-numbers-on-buttons). An entry of your own has the fields the script gives
@@ -2094,10 +2094,11 @@ several places covers all of them, and they have to make one box. A point is an 
 
 ## Themes
 
-A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are two ways to use one:
+A theme is a set of colours for widgets and shells. It changes how a skin is coloured, and nothing else about it. There are three ways to use one:
 
-- **For all skins that are on.** Click it on the page "Themes" of the control panel. It also goes over those that have a choice of their own, and "Go back" brings that back.
-- **For one skin.** Choose it on the page of that skin, under "Theme". From then on it counts for more than the one for all, until you click one on the page "Themes" again. A skin can [bring themes of its own](#themes-of-a-skin).
+- **For all skins that are on.** Click it on the page "Themes" of the control panel. It also goes over the packs and skins that have a choice of their own, and "Go back" brings that back.
+- **For one pack.** Click it on the same page, in the group with the name of the pack. A pack has a group when one of its skins is on and it [brings themes](#themes-of-a-skin). It counts for more than the one for all, also for skins of the pack that you switch on later.
+- **For one skin.** Choose it on the page of that skin, under "Theme". From then on it counts for more than both, until you click one on the page "Themes" that goes over this skin too. That page has the skins with a choice of their own at its end, and a click on one takes the choice back. A skin can [bring themes of its own](#themes-of-a-skin).
 
 Ten for all skins come with Reshell, each with a wallpaper of its own:
 
@@ -2138,7 +2139,7 @@ accent = "#ffa45c"
 
 ### Themes of a skin
 
-Put them into a folder `themes` beside its `skin.toml`. A pack can have such a folder too, beside its skins, and then each of them offers those:
+Put them into a folder `themes` beside its `skin.toml`. A pack can have such a folder too, beside its skins. Then each of them offers those, and the page "Themes" has them in a group for the whole pack:
 
 ```
 skins/glass/skin.toml
