@@ -1,0 +1,16 @@
+# Ember: dark brown with the orange of a fire, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Ember"
+wallpaper = "ember.jpg"
+
+[colors]
+paper = "#261712f2"
+ink = "#fbece2"
+quiet = "#fbece2b8"
+raised = "#fbece214"
+lit = "#fbece220"
+line = "#fbece222"
+accent = "#ffad70"
+glow = "#f2cb63"
+call = "#ff8d84"
+tip = "#38241cfa"
+behind = "#140b08a8"

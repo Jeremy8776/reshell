@@ -1,0 +1,16 @@
+# Obsidian: hard black and white for all skins that are on. What the names are for is said in the theme Paper.
+name = "Obsidian"
+wallpaper = "obsidian.jpg"
+
+[colors]
+paper = "#000000"
+ink = "#ffffff"
+quiet = "#ffffffb8"
+raised = "#ffffff1c"
+lit = "#ffffff2c"
+line = "#ffffff33"
+accent = "#ffffff"
+glow = "#ffffff"
+call = "#ff7a70"
+tip = "#161616"
+behind = "#000000b0"

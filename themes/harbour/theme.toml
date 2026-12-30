@@ -1,0 +1,16 @@
+# Harbour: deep blue, as a harbour at night, for all skins that are on. What the names are for is said in the theme Paper.
+name = "Harbour"
+wallpaper = "harbour.jpg"
+
+[colors]
+paper = "#0d1a30f2"
+ink = "#e6eefb"
+quiet = "#e6eefbb8"
+raised = "#e6eefb14"
+lit = "#e6eefb20"
+line = "#e6eefb22"
+accent = "#5fd0e6"
+glow = "#f5c56b"
+call = "#ff8a80"
+tip = "#1a2b48fa"
+behind = "#060d1aa8"

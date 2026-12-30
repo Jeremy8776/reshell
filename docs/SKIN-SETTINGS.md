@@ -2077,7 +2077,16 @@ A theme is a set of colours for widgets and shells. It changes how a skin is col
 - **For all skins that are on.** Choose it in the control panel, under Settings, "Colours".
 - **For one skin.** Choose it on the page of that skin, under "Theme". It counts for more than the one for all. A skin can [bring themes of its own](#themes-of-a-skin).
 
-Two for all skins come with Reshell: [paper](../themes/paper/theme.toml), a light one, and [moss](../themes/moss/theme.toml), a dark green one.
+Ten for all skins come with Reshell, each with a wallpaper of its own:
+
+| Light | | Dark | |
+|---|---|---|---|
+| [paper](../themes/paper/theme.toml) | off-white with blue | [obsidian](../themes/obsidian/theme.toml) | hard black with white |
+| [ivory](../themes/ivory/theme.toml) | warm cream with brown | [graphite](../themes/graphite/theme.toml) | dark grey with light blue |
+| [frost](../themes/frost/theme.toml) | pale blue with deep teal | [harbour](../themes/harbour/theme.toml) | deep blue with cyan |
+| [petal](../themes/petal/theme.toml) | light pink with berry red | [fig](../themes/fig/theme.toml) | dark violet with lilac |
+| | | [ember](../themes/ember/theme.toml) | dark brown with orange |
+| | | [moss](../themes/moss/theme.toml) | dark green with lime |
 
 A theme is a folder in `themes`, beside `skins`, with a file called `theme.toml`. This is a whole one:
 

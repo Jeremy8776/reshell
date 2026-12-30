@@ -206,7 +206,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Contrast is counted while colours change**, as WCAG 2 does at level AA: 4.5 to 1 for text, 3 to 1 for large text, symbols and the
   filled part of a meter. The picker says it about the colour in it, and the topic "Colours" lists the worst of the whole skin. It only
   tells and never refuses a colour. `legible.rs` finds it from the skin alone, so it also knows states that are not on the screen now.
-- The skins of this project pass it in their own colours, in the themes that they bring, and in `Paper` and `Moss`, and a test keeps it so.
+- The skins of this project pass it in their own colours, in the themes that they bring, and in the ten for all skins, and a test keeps it so.
   For that `calendar` and `tasks` let less of the wallpaper through, as much as `weather`. A colour that no theme knows clashes with one
   sooner or later, so the skins use the usual names wherever text is involved, and text on `accent`, `glow` or `call` has the colour `paper`.
 - It pairs a text only with a ground that it can really have: a chosen entry has its dark text and its light ground at the same time. What
@@ -842,6 +842,9 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **`--render` paints a skin in its own colours**, whatever theme is chosen, so the same skin still gives the same picture. `--theme` says otherwise.
 - **An unknown setting is a mistake**, as in a skin. So a font and other things can come later without an older version
   passing over them in silence.
+- **Ten themes come with Reshell** (Jeremy, 30/12/2026): four light and six dark ones, some neutral and some coloured. The themes of
+  chat programs and editors showed which moods people like. The names and the colours are our own. `glow` fills whole buttons in `quick`, so
+  it has to suit the ground as well as `accent` does, and in `Obsidian` it is white.
 - **The wallpaper needs a yes of its own**, and is the only thing that a theme changes in Windows. It is a setting of the program, so neither a skin nor a theme can give that yes.
   What was there is written down before anything is changed, and what could not be given back is not replaced. See [the wallpaper](THEMES.md#the-wallpaper).
 - **It is not given back when the session ends**, unlike the taskbar: a wallpaper is in nobody's way, and it would change twice with every signing in.

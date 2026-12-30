@@ -1,0 +1,16 @@
+# Petal: light pink for all skins that are on. What the names are for is said in the theme Paper.
+name = "Petal"
+wallpaper = "petal.jpg"
+
+[colors]
+paper = "#fbe6ecf2"
+ink = "#3a1a28"
+quiet = "#3a1a28c8"
+raised = "#3a1a2812"
+lit = "#3a1a281e"
+line = "#3a1a2824"
+accent = "#8c1750"
+glow = "#6a2c8a"
+call = "#a82020"
+tip = "#fff7fafa"
+behind = "#fff0f5b0"

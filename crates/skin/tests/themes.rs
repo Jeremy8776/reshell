@@ -132,7 +132,7 @@ fn over(top: Color, below: Color) -> Color {
 fn the_examples_fit_the_skins_and_can_be_read() {
     let skins = all("skins", "skin.toml");
     let themes = all("themes", "theme.toml");
-    assert_eq!(themes.len(), 2);
+    assert_eq!(themes.len(), 10);
     for (name, text) in &themes {
         let t = Theme::parse(text).unwrap_or_else(|p| panic!("{name}\n{p}"));
         let own: Vec<Skin> = skins.iter().map(|s| parse(&s.1).unwrap()).collect();

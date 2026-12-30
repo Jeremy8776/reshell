@@ -160,5 +160,5 @@ fn every_skin_can_be_read_and_is_looked_through_quickly() {
         }
     }
     assert!(bad.is_empty(), "hard to read:\n{}", bad.join("\n"));
-    assert!(seen > 75, "only {seen}");
+    assert!(seen > 260, "only {seen}");
 }

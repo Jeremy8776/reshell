@@ -9,7 +9,7 @@ What comes with Reshell is a start. The goal is a strong foundation on which oth
 | **Widget** | Something that is pinned to the desktop | Calendar, music player, weather |
 | **Shell** | Something that gives a part of Windows, or a program, another look | Start menu, taskbar, File Explorer, Chrome |
 | **Skin** | A widget or a shell in a look of its own. It comes alone or in a **pack**, and can bring themes of its own | `weather`, or a liquid glass pack in which a clock and a dock match |
-| **Theme** | A set of colours for widgets and shells, ready-made or saved by the person. It can belong to one skin | `Paper` and `Moss` for all skins. A liquid glass skin with a clear, a smoked and a rose theme |
+| **Theme** | A set of colours for widgets and shells, ready-made or saved by the person. It can belong to one skin | `Ivory` and `Obsidian` for all skins. A liquid glass skin with a clear, a smoked and a rose theme |
 
 So a skin is the look and how it behaves, and a theme is only which colours it has. One skin can have many themes.
 A whole look, such as a kawaii one from the Start menu to the icons, is a pack of skins with themes of its own.
