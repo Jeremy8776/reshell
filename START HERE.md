@@ -167,6 +167,7 @@ or names of yours, so you can hand it on.
 - [Data sources](docs/SOURCES.md): what is playing, the counters of Windows, the names in a folder, files by a part of their name, notifications, the clipboard history, questions and the web are built. Your own programs are a design so far.
 - [Connect anything](docs/CONNECTIONS.md): calendars, files, and how a program or an assistant writes one.
 - [Answer programs](docs/ASK.md): how a program, a script or an assistant asks you something, and the hook for Claude Code.
+- [Frosted glass](docs/FROST.md): what other interfaces do, and what ours is made of.
 - [In place of Explorer](docs/EXPLORER.md): a file window of our own, and how it opens where Explorer would.
 - [Windows](docs/WINDOWS.md): the overview, tiling with gaps, Alt+Tab and windows that glide are built.
 - [BRIEF.md](BRIEF.md): goal, decisions, build order, licensing rules and known traps.

@@ -38,16 +38,16 @@ rows = "daily"                              # a group of lists: entry 3 has the 
 row = { id = "time", day = "time", code = "weather_code", high = "temperature_2m_max", low = "temperature_2m_min" }
 
 [colors]
-paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
-raised = "#ffffff4d"                        # a smaller piece of glass on it
-sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
 clear = "#ffffff00"                         # and where that light ends
-glint = "#ffffffe6"                         # the upper edge, where the light catches
-shade = "#ffffff40"                         # and the lower one
-line = "#0f1c2829"
-ink = "#0f1c28"
-quiet = "#2b3b49"
-accent = "#0a4468"
+glint = "#ffffffb3"                         # the upper edge, where the light catches
+shade = "#ffffff24"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+accent = "#e3f3ff"
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -63,39 +63,20 @@ width = 300
 padding = 0
 radius = 30
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Weather"
 move = "calm"
-content = ["film", "grain", "sheet"]
+content = ["film", "sheet"]
 
-# The frost: light from above and a fine grain. All that is in the panel lies on it.
+# Light that falls on it from above. All that is in the panel lies on it.
 
 [part.film]
 type = "shape"
 width = "fill"
 height = "fill"
 background = ["sheen", "clear"]
-mouse = false
-
-[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
-type = "stack"
-width = 0
-height = 0
-mouse = false
-content = ["grains"]
-
-[part.grains]
-type = "grid"
-columns = 2
-gap = 0
-mouse = false
-content = ["dust", "dust", "dust", "dust"]
-
-[part.dust]
-type = "image"
-file = "grain.png"                          # drawn by tools/make-frost.py
-size = 450
 mouse = false
 
 [part.sheet]

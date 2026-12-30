@@ -162,3 +162,18 @@ fn every_skin_can_be_read_and_is_looked_through_quickly() {
     assert!(bad.is_empty(), "hard to read:\n{}", bad.join("\n"));
     assert!(seen > 260, "only {seen}");
 }
+
+#[test]
+fn frosted_glass_evens_what_is_behind_it() {
+    let with = |backdrop: &str, tint: &str, ink: &str| {
+        names(&format!(
+            "[panel.a]\nbackdrop = '{backdrop}'\nbackground = '{tint}'\ncontent = ['b']\n[part.b]\ntext = 'x'\ncolor = '{ink}'"
+        ))
+    };
+    // Light text on a thin dark tint, and the other way round: only frost keeps white and black out.
+    for (tint, ink) in [("#1c25329e", "#ffffff"), ("#ffffff66", "#101418")] {
+        assert_eq!((with("blur", tint, ink).len(), with("frost", tint, ink).len()), (1, 0), "{tint}");
+    }
+    // It is no way around a colour that cannot be read.
+    assert_eq!(with("frost", "#1c25329e", "#555555"), ["b"]);
+}

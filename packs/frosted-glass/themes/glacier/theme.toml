@@ -2,13 +2,13 @@
 name = "Glacier"
 
 [colors]
-paper = "#c6e4f5c7"
-sheen = "#ffffff66"
+paper = "#c6e4f5a8"
+sheen = "#ffffff33"
 clear = "#ffffff00"
-raised = "#ffffff4d"
+raised = "#ffffff40"
 lit = "#ffffff85"
 glint = "#ffffffeb"
-shade = "#ffffff4d"
+shade = "#ffffff59"
 line = "#06283d2e"
 ink = "#06202f"
 quiet = "#1c3e52"

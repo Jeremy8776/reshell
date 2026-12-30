@@ -4,13 +4,15 @@
 //! It looks at the skin alone, without a screen, so it goes through what could be there:
 //! - A state is on or off, and the same one is so for everything around it and in it. So the dark text of a chosen entry is
 //!   only held against the ground that a chosen entry has.
-//! - Behind a panel that lets something through there can be anything, so it is tried on black and on white.
+//! - Behind a panel that lets something through there can be anything, so it is tried on black and on white, or on what frosted glass
+//!   makes of them.
 //! - What cannot be known is left out: colours that come from a value, and what lies on a picture or on another part of a stack.
 //! - A part that has more opacity in another state counts as switched off, and WCAG asks nothing of that.
 use crate::build::{ACCENT, PAPER, TRACK};
 use crate::check::{all_in, panel_content, parts_of};
 use crate::condition::{Cond, Op, Term};
-use crate::props::{Num, Paint, Props};
+use crate::frost::Light;
+use crate::props::{Backdrop, Num, Paint, Props};
 use crate::skin::{Flow, Kind, Panel, Skin};
 use crate::tree::LETTERS;
 use crate::value::Name;
@@ -290,10 +292,16 @@ impl<'a, 'f> Walk<'a, 'f> {
         if let Rule::Is(open) = open {
             self.pin(&mut pins, open, true);
         }
+        let tint = match panel.base.background {
+            Some((Paint::Is(top), _)) => top,
+            _ => PAPER,
+        };
+        let frosted = panel.base.backdrop == Some(Backdrop::Frost);
+        let [dark, light] = if frosted { Light::behind(tint).ends() } else { [0.0, 1.0] };
         let air = Air {
             ink: Some(LETTERS.color),
-            grounds: [false, true]
-                .map(|light| Ground { light, color: if light { Color::WHITE } else { Color::BLACK } })
+            grounds: [(false, dark), (true, light)]
+                .map(|(light, v)| Ground { light, color: Color { r: v, g: v, b: v, a: 1.0 } })
                 .into(),
             below: vec![],
             fade: 1.0,

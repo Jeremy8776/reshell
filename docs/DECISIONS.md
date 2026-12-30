@@ -339,6 +339,19 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - Measured on the screen: straight lines in the flat part were at the expected pixel, also after another picture had come.
   At rest it used no processor time in 2 seconds.
 
+## Frosted glass
+
+`backdrop = "frost"`, since 30/12/2026 (`frost.rs`, `draw/frost.rs`). Why it looks as it does, and the sources, are in [Frosted glass](FROST.md).
+
+- **In the program, not in a skin.** A skin cannot reach what is behind its panel, and only there can the light be evened. So one word gives
+  every skin the same glass.
+- **The live picture of what is behind the window**, not our copy of the wallpaper as for bent glass. So moving wallpapers are in it.
+- **The numbers are in one place**, and `--render` counts with the same ones as the compositor.
+- **Values are cut off at 0 and 1 before the light is evened.** The compositor does not do that from one effect to the next. Without it a strong red was
+  brighter than `faint` counts with.
+- The effects are Direct2D's saturation, linear transfer, gamma transfer and border. The last three are not in `smooth_compose`, and what is in `vendor`
+  stays as it came, so `draw/frost.rs` describes them itself.
+
 ## Hiding the taskbar
 
 The design and its tests are in `TASKBAR-RECOVERY.md`. The choices behind it:
@@ -964,6 +977,7 @@ How to use them is in [pass on a skin](SHARING.md).
   and the same skin always gives the same picture.
 - Known difference: bent glass is painted as plain glass, since there is no wallpaper to bend.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
+- With `--wallpaper` it lies on a picture of yours, which is then softened behind blurred and frosted panels. Other panels are not in that.
 
 ## Which DLLs it loads
 

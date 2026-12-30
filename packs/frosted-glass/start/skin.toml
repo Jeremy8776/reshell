@@ -14,17 +14,17 @@ launch = true
 control = ["settings", "power"]
 
 [colors]
-paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
-raised = "#ffffff4d"                        # a smaller piece of glass on it
-lit = "#ffffff85"                           # and the same under the mouse
-sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
 clear = "#ffffff00"                         # and where that light ends
-glint = "#ffffffe6"                         # the upper edge, where the light catches
-shade = "#ffffff40"                         # and the lower one
-line = "#0f1c2829"
-ink = "#0f1c28"
-quiet = "#2b3b49"
-accent = "#0a4468"
+glint = "#ffffffb3"                         # the upper edge, where the light catches
+shade = "#ffffff24"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+accent = "#e3f3ff"
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -43,6 +43,7 @@ reserve = true
 padding = [0, 6]
 radius = 20
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 content = ["button"]
@@ -81,10 +82,11 @@ direction = "stack"
 padding = 0
 radius = 30
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 move = "drift"
-content = ["film", "grain", "sheet"]
+content = ["film", "sheet"]
 on.open = ["empty my.search", "clear start.all", "clear start.leaving"]
 on.click_outside = "close start"
 
@@ -94,33 +96,13 @@ scale = 0.98
 opacity = 0
 move = "calm"
 
-# The frost: light from above and a fine grain. All that is in the panel lies on it.
+# Light that falls on it from above. All that is in the panel lies on it.
 
 [part.film]
 type = "shape"
 width = "fill"
 height = "fill"
 background = ["sheen", "clear"]
-mouse = false
-
-[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
-type = "stack"
-width = 0
-height = 0
-mouse = false
-content = ["grains"]
-
-[part.grains]
-type = "grid"
-columns = 2
-gap = 0
-mouse = false
-content = ["dust", "dust", "dust", "dust"]
-
-[part.dust]
-type = "image"
-file = "grain.png"                          # drawn by tools/make-frost.py
-size = 450
 mouse = false
 
 [part.sheet]
@@ -140,7 +122,7 @@ padding = [12, 16]
 gap = 12
 radius = 18
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 content = ["glass", "search"]
 
 [part.glass]
@@ -186,7 +168,7 @@ text_size = 12
 padding = [5, 10]
 radius = 12
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "set start.all"
 when.hover = { background = "lit" }
@@ -328,7 +310,7 @@ text_size = 12
 padding = [5, 10]
 radius = 12
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "clear start.all"
 when.hover = { background = "lit" }
@@ -469,7 +451,7 @@ text = "Lock"
 padding = [8, 13]
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "power lock"
 when.hover = { background = "lit" }
@@ -480,7 +462,7 @@ text = "Sleep"
 padding = [8, 13]
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "power sleep"
 when.hover = { background = "lit" }
@@ -491,7 +473,7 @@ text = "Sign out"
 padding = [8, 13]
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "power sign_out"
 when.hover = { background = "lit" }
@@ -502,7 +484,7 @@ text = "Restart"
 padding = [8, 13]
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "power restart"
 when.hover = { background = "lit" }
@@ -513,7 +495,7 @@ text = "Shut down"
 padding = [8, 13]
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = "power shut_down"
 when.hover = { background = "lit" }

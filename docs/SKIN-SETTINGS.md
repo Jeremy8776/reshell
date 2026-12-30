@@ -9,6 +9,7 @@ If the file has a mistake, the last good version stays and a message shows the l
 To be rid of a part, delete it, or only its name in `content`. A name in `content` without a part is left out, and the rest is shown.
 Reshell's control panel shows it as well. Check a skin without showing it: `cargo run -p reshell -- --check starter`.
 A picture of it, with made-up windows and programs: `cargo run -p reshell -- --render starter starter.png --open`.
+Glass says little on the plain ground of that picture. `--wallpaper lake.jpg` puts one of yours behind it.
 It also says which texts do not fit where they stand.
 
 A pack is a folder in `skins` that holds skins, such as `skins/neon/clock` and `skins/neon/dock`. The control panel lists it under its own name,
@@ -82,7 +83,7 @@ two. Your comments, the order and the layout of the file stay as they are.
 - The text box takes everything that this page allows, also what the slider does not reach.
 - While you choose a colour, a line in the picker says whether something with it gets hard to read, such as "2.9 to 1, needs 4.5". Below the
   colours of the skin is a list of the worst ones, and a click goes there. Text needs 4.5 to 1. Large text, symbols and the filled part of a
-  meter need 3 to 1. "On a light wallpaper" means that the panel lets the wallpaper through: make its ground more solid.
+  meter need 3 to 1. "On a light wallpaper" means that the panel lets the wallpaper through: make its ground more solid, or use `backdrop = "frost"`.
 - What a skin contains, what it does when clicked, and its texts are changed in the file.
 
 ## How a skin is made
@@ -169,7 +170,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `explorer` | The name of a source with `folder = "Computer"`, such as "files". This window then opens in place of Explorer and shows the folder there, if you have [switched that on](#in-place-of-explorer). One panel at most, and only with `window = true`. | |
 | `slide_away` | true lets a bar at an edge slide out when nobody needs it, and come back when the mouse goes to that edge. It stays while the mouse is on it, while it has the keyboard, and while a panel "beside" it is open. It lies over windows, so it cannot have `reserve`. | false |
 | `shadow` | Strength of the shadow, 0 to 1. | 0.5 |
-| `backdrop` | "blur" blurs what is behind it, "none" does not. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
+| `backdrop` | "blur" blurs what is behind it, "none" does not. "frost" is [frosted glass](FROST.md): the colours behind it stay strong, with a grain and light in the edge. Give it a thin `background`, about 60% opaque: Reshell evens the light behind it, so text can still be read. "bent" is glass with a thick round edge that bends the wallpaper. It needs `layer = "desktop"`, and does not see moving wallpapers or icons behind it | "blur" |
 | `clip` | false lets parts stick out of the panel. | true |
 | `text_color` | Colour of the text in it. | "#f4f4f6" |
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |

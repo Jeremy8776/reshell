@@ -5,11 +5,12 @@
 use super::drive::{C, N, Numbers, tone};
 use super::neck::{self, Neck};
 use super::piece::{CORNER, Kids, border, rounded};
-use super::{Ctx, Way, bent, hollow};
+use super::{Ctx, Way, bent, frost, hollow};
 use reshell_skin::flight::Flight;
+use reshell_skin::frost::is_dark;
 use reshell_skin::{Backdrop, Look, Scene};
 use smooth_compose::effect::Effect;
-use smooth_compose::{Backdrop as Behind, GlassStyle};
+use smooth_compose::{Backdrop as Behind, GlassStyle, Layer};
 use std::time::Instant;
 use windows::Graphics::Effects::IGraphicsEffectSource;
 use windows::UI::Composition::*;
@@ -23,6 +24,9 @@ pub struct Sheet {
     backdrop: SpriteVisual,
     /// In place of it, for bent glass.
     bent: ContainerVisual,
+    /// The light in the edge of frosted glass, and the picture of its grain, which lies in the backdrop.
+    shine: ShapeVisual,
+    dust: Option<Layer>,
     /// Holds the parts, and cuts them off at the edge of the panel if the skin wants that.
     inside: ContainerVisual,
     face: ShapeVisual,
@@ -78,6 +82,9 @@ impl Sheet {
             (comp.CreateContainerVisual()?, rounded(&nums, c, true)?, rounded(&nums, c, true)?);
         let brushes = (sprite(&face, 0)?.FillBrush()?, sprite(&rim, 1)?.StrokeBrush()?);
         let neck = Neck::new(c, &brushes.0, &brushes.1)?;
+        let shine = comp.CreateShapeVisual()?;
+        nums.tie(&shine, h!("Offset"), "Vector3(p.x, p.y, 0)")?;
+        nums.tie(&shine, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
         // Background below the parts, line above them.
         face.Shapes()?.RemoveAt(1)?;
         rim.Shapes()?.RemoveAt(0)?;
@@ -86,6 +93,7 @@ impl Sheet {
         all.InsertAtTop(&backdrop)?;
         all.InsertAtTop(&bent)?;
         all.InsertAtTop(&face)?;
+        all.InsertAtTop(&shine)?;
         all.InsertAtTop(neck.face())?;
         all.InsertAtTop(&inside)?;
         all.InsertAtTop(&rim)?;
@@ -97,6 +105,8 @@ impl Sheet {
             shadow,
             backdrop,
             bent,
+            shine,
+            dust: None,
             inside,
             face,
             rim,
@@ -150,7 +160,8 @@ impl Sheet {
         let wall = c.wall.filter(|_| s.backdrop == Backdrop::Bent && c.effects.transparency);
         let plain = s.backdrop == Backdrop::Bent && wall.is_none();
         let backdrop = if plain { Backdrop::Blur } else { s.backdrop };
-        let blurs = backdrop == Backdrop::Blur && c.effects.transparency;
+        let frosted = backdrop == Backdrop::Frost;
+        let blurs = (backdrop == Backdrop::Blur || frosted) && c.effects.transparency;
         // As `CORNER` has it once the panel is at rest.
         let round = s.body.look.radius.min(s.body.rect.w.min(s.body.rect.h) / 2.0) * c.scale;
         let d = Dress {
@@ -158,7 +169,7 @@ impl Sheet {
             hole: (blurs && s.shadow > 0.0).then_some(round),
             backdrop,
             clear: c.effects.transparency,
-            dark: s.body.look.top.luminance() < 0.4,
+            dark: is_dark(s.body.look.top),
             clip: s.clip,
             border: s.body.border_width,
             scale: c.scale,
@@ -199,7 +210,19 @@ impl Sheet {
         if let Some((wall, off)) = wall {
             bent::fill(&self.bent, wall, off, &self.nums, c.gfx, c.scale)?;
         }
+        self.backdrop.Children()?.RemoveAll()?;
+        self.dust = None;
+        self.shine.Shapes()?.Clear()?;
+        if frosted {
+            frost::shine(&self.shine, d.upright, c, &self.nums)?;
+        }
         match (d.backdrop, d.clear) {
+            (Backdrop::Frost, true) => {
+                self.backdrop.SetBrush(&frost::behind(comp, s.body.look.top)?)?;
+                let (dust, layer) = frost::dust(c)?;
+                self.backdrop.Children()?.InsertAtTop(&dust)?;
+                self.dust = Some(layer);
+            }
             (Backdrop::Blur, true) => {
                 let behind = comp.CreateHostBackdropBrush()?;
                 // Blur washes colours out. Put some life back.
@@ -213,7 +236,7 @@ impl Sheet {
                 self.backdrop.SetBrush(&brush)?;
             }
             // Windows is set to show no transparency: the background colour, solid.
-            (Backdrop::Blur, false) => {
+            (Backdrop::Blur | Backdrop::Frost, false) => {
                 let brush = comp.CreateColorBrush()?;
                 let solid = tone(C::Top).replacen("Clamp(p.ta, 0, 255)", "p.ta > 0 ? 255.0 : 0.0", 1);
                 self.nums.tie(&brush, h!("Color"), &solid)?;
@@ -221,7 +244,7 @@ impl Sheet {
             }
             (Backdrop::None | Backdrop::Bent, _) => {}
         }
-        self.backdrop.SetIsVisible(d.backdrop == Backdrop::Blur)
+        self.backdrop.SetIsVisible(frosted || d.backdrop == Backdrop::Blur)
     }
 
     /// The path of the neck in place of the box, or the box again.
@@ -230,6 +253,7 @@ impl Sheet {
         self.neck.face().SetIsVisible(on)?;
         self.face.SetIsVisible(!on)?;
         self.rim.SetIsVisible(!on)?;
+        self.shine.SetIsVisible(!on)?;
         if on { self.neck.cover(&self.backdrop) } else { uncover(&self.backdrop, &self.behind, &self.nums) }
     }
     /// Two bars grow together. True: they are still about to.

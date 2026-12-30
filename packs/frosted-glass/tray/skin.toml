@@ -11,15 +11,15 @@ kind = "panel"
 tray = true
 
 [colors]
-paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
-raised = "#ffffff4d"                        # a smaller piece of glass on it
-lit = "#ffffff85"                           # and the same under the mouse
-glint = "#ffffffe6"                         # the upper edge, where the light catches
-shade = "#ffffff40"                         # and the lower one
-line = "#0f1c2829"
-ink = "#0f1c28"
-quiet = "#2b3b49"
-tip = "#f7fafcf7"                           # the ground of small texts, nearly solid
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+glint = "#ffffffb3"                         # the upper edge, where the light catches
+shade = "#ffffff24"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+tip = "#141b24f5"                           # the ground of small texts, nearly solid
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -34,6 +34,7 @@ reserve = true
 padding = [0, 6]
 radius = 20
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 content = ["button"]
@@ -69,6 +70,7 @@ margin = 10
 padding = 8
 radius = 20
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 clip = false                                # the tooltips stick out

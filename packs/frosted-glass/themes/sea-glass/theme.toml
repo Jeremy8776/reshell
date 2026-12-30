@@ -2,13 +2,13 @@
 name = "Sea Glass"
 
 [colors]
-paper = "#cdeadfc7"
-sheen = "#ffffff66"
+paper = "#cdeadfa8"
+sheen = "#ffffff33"
 clear = "#ffffff00"
-raised = "#ffffff4d"
+raised = "#ffffff40"
 lit = "#ffffff85"
 glint = "#ffffffeb"
-shade = "#ffffff4d"
+shade = "#ffffff59"
 line = "#0a2b222e"
 ink = "#08231c"
 quiet = "#204236"

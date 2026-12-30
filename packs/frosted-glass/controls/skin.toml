@@ -13,17 +13,17 @@ kind = "panel"
 control = ["volume", "brightness", "wifi", "bluetooth", "settings"]
 
 [colors]
-paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
-raised = "#ffffff4d"                        # a smaller piece of glass on it
-lit = "#ffffff85"                           # and the same under the mouse
-sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
 clear = "#ffffff00"                         # and where that light ends
-glint = "#ffffffe6"                         # the upper edge, where the light catches
-shade = "#ffffff40"                         # and the lower one
-line = "#0f1c2829"
-ink = "#0f1c28"
-quiet = "#2b3b49"
-accent = "#0a4468"
+glint = "#ffffffb3"                         # the upper edge, where the light catches
+shade = "#ffffff24"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+accent = "#e3f3ff"
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -38,6 +38,7 @@ reserve = true
 padding = [0, 6]
 radius = 20
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 content = ["button"]
@@ -76,10 +77,11 @@ direction = "stack"
 padding = 0
 radius = 30
 background = "paper"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 move = "drift"
-content = ["film", "grain", "sheet"]
+content = ["film", "sheet"]
 on.click_outside = "close controls"
 
 [panel.controls.when.closed]
@@ -88,33 +90,13 @@ scale = 0.98
 opacity = 0
 move = "calm"
 
-# The frost: light from above and a fine grain. All that is in the panel lies on it.
+# Light that falls on it from above. All that is in the panel lies on it.
 
 [part.film]
 type = "shape"
 width = "fill"
 height = "fill"
 background = ["sheen", "clear"]
-mouse = false
-
-[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
-type = "stack"
-width = 0
-height = 0
-mouse = false
-content = ["grains"]
-
-[part.grains]
-type = "grid"
-columns = 2
-gap = 0
-mouse = false
-content = ["dust", "dust", "dust", "dust"]
-
-[part.dust]
-type = "image"
-file = "grain.png"                          # drawn by tools/make-frost.py
-size = 450
 mouse = false
 
 [part.sheet]
@@ -170,7 +152,7 @@ padding = [12, 14, 14, 14]
 gap = 12
 radius = 20
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 content = ["sound_head", "loud", "output"]
 
 [part.sound_head]
@@ -224,7 +206,7 @@ width = 30
 height = 30
 radius = 15
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Mute"
 content = ["mute_icon"]
@@ -258,7 +240,7 @@ padding = [12, 14, 14, 14]
 gap = 12
 radius = 20
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 content = ["network_head", "net_name", "radios"]
 
 [part.network_head]
@@ -306,7 +288,7 @@ width = "fill"
 padding = 10
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Wi-Fi, off"
 on.click = "flip wifi"
@@ -323,7 +305,7 @@ width = "fill"
 padding = 10
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Bluetooth, off"
 on.click = "flip bluetooth"
@@ -342,7 +324,7 @@ padding = [12, 14, 14, 14]
 gap = 12
 radius = 20
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 content = ["screens_head", "bright", "bright_for", "screen_list"]
 
 [part.screens_head]
@@ -477,7 +459,7 @@ padding = [12, 14, 14, 14]
 gap = 12
 radius = 20
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 content = ["power_head", "mode"]
 
 [part.power_head]
@@ -528,7 +510,7 @@ width = "fill"
 padding = 9
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Light or dark in Windows Settings"
 on.click = ["settings colors", "close controls"]
@@ -541,7 +523,7 @@ width = "fill"
 padding = 9
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Wallpaper in Windows Settings"
 on.click = ["settings background", "close controls"]
@@ -554,7 +536,7 @@ width = "fill"
 padding = 9
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Notifications in Windows Settings"
 on.click = ["settings notifications", "close controls"]
@@ -567,7 +549,7 @@ width = "fill"
 padding = 9
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Windows Settings"
 on.click = ["settings home", "close controls"]

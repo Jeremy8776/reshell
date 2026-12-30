@@ -3,8 +3,10 @@
 //! Everything in it is made up: the time, the windows, the programs and the readings. So the same skin always gives
 //! the same picture, and nothing of the person's own gets into it. A skin says in `sample.json` what its web sources say.
 use crate::draw::Images;
-use crate::paint::{Fonts, painter};
-use crate::{flat, scripts, watch};
+use crate::events::Image;
+use crate::flat::{self, Desk};
+use crate::paint::{Fonts, painter, picture_in};
+use crate::{scripts, watch};
 use reshell_skin::*;
 use smooth_compose::Gfx;
 use std::collections::BTreeMap;
@@ -19,6 +21,8 @@ pub use sample::NAME as SAMPLE;
 
 /// In pixels. Most screens have this shape, and at this size a skin is easy to compare with what it says.
 const SCREEN: (f32, f32) = (1920.0, 1080.0);
+/// The longest side that is read of a wallpaper.
+const MOST: u32 = 8192;
 
 struct Sample {
     data: Data,
@@ -143,15 +147,25 @@ impl Sample {
 }
 
 /// `file` is the skin, `to` the picture. `open`: with all panels open, also those that a click opens.
-/// `theme`: the colours that lie over its own. Gives the texts that did not fit. This thread needs a dispatcher queue and COM.
-pub fn render(file: &Path, to: &Path, open: bool, theme: &Colors) -> Result<Vec<String>, String> {
+/// `theme`: the colours that lie over its own. `wall`: a picture to paint it on. Gives the texts that did not fit. This thread needs a
+/// dispatcher queue and COM.
+pub fn render(
+    file: &Path,
+    to: &Path,
+    open: bool,
+    theme: &Colors,
+    wall: Option<&Path>,
+) -> Result<Vec<String>, String> {
     if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         return Err(format!("The picture is a .png file, and {} is not called that", to.display()));
     }
+    let read = |p: &Path| std::fs::read(p).ok().and_then(|b| picture_in(&b, MOST));
+    let wall = wall.map(|p| read(p).ok_or_else(|| format!("{} cannot be read as a picture", p.display())));
+    let wall = wall.transpose()?;
     let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
     // From here on they are collected.
     gfx.shared.cut();
-    let made = picture(&gfx, file, open, theme)?;
+    let made = painted(&gfx, file, open, theme, wall.as_ref())?.0;
     flat::save(&made, to).map_err(|e| format!("{} cannot be written: {e}", to.display()))?;
     Ok(gfx.shared.cut())
 }
@@ -167,9 +181,9 @@ const LARGEST: f32 = 0.6;
 /// open when nothing is to be seen then. `tools/make-previews.py` does the same for ours, with a choice for each.
 pub fn preview(file: &Path, to: &Path) -> Result<(), String> {
     let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
-    let (mut made, mut scenes) = painted(&gfx, file, false, &Colors::new())?;
+    let (mut made, mut scenes) = painted(&gfx, file, false, &Colors::new(), None)?;
     if scenes.is_empty() {
-        (made, scenes) = painted(&gfx, file, true, &Colors::new())?;
+        (made, scenes) = painted(&gfx, file, true, &Colors::new(), None)?;
     }
     gfx.shared.cut();
     let part = part_of(&scenes.iter().map(|s| s.body.rect).collect::<Vec<_>>()).ok_or("It shows nothing")?;
@@ -192,16 +206,13 @@ fn part_of(all: &[Rect]) -> Option<Rect> {
     Some(rect(one(whole.x, whole.w, w, SCREEN.0), one(whole.y, whole.h, h, SCREEN.1), w, h))
 }
 
-fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> Result<IWICBitmap, String> {
-    painted(gfx, file, open, theme).map(|p| p.0)
-}
-
 /// With the panels that are in it.
 fn painted(
     gfx: &std::rc::Rc<Gfx>,
     file: &Path,
     open: bool,
     theme: &Colors,
+    wall: Option<&Image>,
 ) -> Result<(IWICBitmap, Vec<Scene>), String> {
     let wrong = |p: &Problems| format!("{}\n{p}", file.display());
     let mut live = LiveSkin::new(parse("").map_err(|e| e.to_string())?);
@@ -239,7 +250,8 @@ fn painted(
     // One place for each of the windows that are made up.
     let how = skin.windows.iter().find(|a| a.screens.holds(1, true)).filter(|_| open);
     let places = how.map(|a| (a, a.places(SCREEN, sample.apps.len())));
-    let made = flat::paint(gfx, &scenes, places, SCREEN, 1.0, &images, &|id| sample.letter(id));
+    let desk = Desk { size: SCREEN, scale: 1.0, wall };
+    let made = flat::paint(gfx, &scenes, places, desk, &images, &|id| sample.letter(id));
     let made = made.map_err(|e| format!("Windows cannot paint this skin: {e}"))?;
     Ok((made, scenes))
 }
@@ -249,6 +261,14 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    fn picture(
+        gfx: &std::rc::Rc<Gfx>,
+        file: &Path,
+        open: bool,
+        theme: &Colors,
+    ) -> Result<IWICBitmap, String> {
+        painted(gfx, file, open, theme, None).map(|p| p.0)
+    }
     fn pixels(b: &IWICBitmap) -> Vec<u8> {
         let mut px = vec![0u8; SCREEN.0 as usize * SCREEN.1 as usize * 4];
         unsafe { b.CopyPixels(std::ptr::null(), SCREEN.0 as u32 * 4, &mut px).unwrap() };
@@ -283,13 +303,13 @@ mod tests {
         // The same skin always gives the same picture.
         let starter = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skins/starter/skin.toml");
         let to = empty.join("made.png");
-        render(&starter, &to, false, &Colors::new()).unwrap();
+        render(&starter, &to, false, &Colors::new(), None).unwrap();
         let made = pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap());
         // Pictures are made smaller when they are read, so only the size is compared.
         let read = crate::paint::picture(&to).unwrap();
         assert_eq!((read.w, read.h), (1024, 576));
         assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap())), 0);
-        assert!(render(&starter, &empty.join("made.jpg"), false, &Colors::new()).is_err());
+        assert!(render(&starter, &empty.join("made.jpg"), false, &Colors::new(), None).is_err());
         std::fs::remove_dir_all(empty).unwrap();
     }
 
@@ -311,6 +331,41 @@ mod tests {
     }
 
     #[test]
+    fn frosted_glass_shows_the_picture_behind_it() {
+        let _queue = crate::ready().unwrap();
+        let gfx = painter().unwrap();
+        let folder = std::env::temp_dir().join(format!("reshell-frost-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("skin.toml");
+        // White on the left and blue on the right, and the middle of a panel in each half.
+        let wall: Vec<u8> =
+            (0..32).flat_map(|i| if i % 8 < 4 { [255; 4] } else { [200, 60, 20, 255] }).collect();
+        let wall = Image { w: 8, h: 4, bgra: wall };
+        let at = |tint: &str| {
+            let skin = format!(
+                "[panel.a]\nbackdrop='frost'\nbackground='{tint}'\nwidth=1600\nheight=400\nplace='center'\nshadow=0\n"
+            );
+            std::fs::write(&file, skin).unwrap();
+            let made = pixels(&painted(&gfx, &file, false, &Colors::new(), Some(&wall)).unwrap().0);
+            // The mean of a few, for the grain.
+            [460, 1460].map(|x| {
+                let one = |c: usize| {
+                    let all = (0..1600).map(|i| (i / 40 + 520, i % 40 + x));
+                    all.map(|(y, x)| u32::from(made[(y * SCREEN.0 as usize + x) * 4 + c])).sum::<u32>() / 1600
+                };
+                [one(0), one(1), one(2)]
+            })
+        };
+        let [white, blue] = at("#00000080");
+        // White is held back to 0.7, and half of that is left below the tint.
+        assert!(white.iter().all(|c| c.abs_diff(89) < 4), "{white:?}");
+        assert!(blue[0] > blue[2] + 60, "{blue:?}");
+        let [white, blue] = at("#ffffff80");
+        assert!(white.iter().all(|c| *c > 250) && blue.iter().all(|c| *c > 160), "{white:?} {blue:?}");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn it_says_which_texts_do_not_fit() {
         let _queue = crate::ready().unwrap();
         let folder = std::env::temp_dir().join(format!("reshell-cut-{}", std::process::id()));
@@ -318,7 +373,8 @@ mod tests {
         let skin = "[panel.a]\ncontent=['b','c']\n[part.b]\ntext='Much too long for this'\nwidth=40\nwrap=false\n\
                     [part.c]\ntext='Short'\n";
         std::fs::write(folder.join("skin.toml"), skin).unwrap();
-        let cut = render(&folder.join("skin.toml"), &folder.join("a.png"), false, &Colors::new()).unwrap();
+        let cut =
+            render(&folder.join("skin.toml"), &folder.join("a.png"), false, &Colors::new(), None).unwrap();
         assert_eq!(cut, ["Much too long for this"]);
         std::fs::remove_dir_all(folder).unwrap();
     }

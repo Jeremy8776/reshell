@@ -20,12 +20,10 @@ fn laid(top: Color, below: Color) -> Color {
     Color { r: mix(top.r, below.r), g: mix(top.g, below.g), b: mix(top.b, below.b), a }
 }
 
-/// What lies on another part of a stack is not looked at, and the frost is such a part. So it is taken out here, and the ground
+/// What lies on another part of a stack is not looked at, and the light from above is such a part. So it is taken out here, and the ground
 /// is tried without its light, as at the bottom, and with it. In a theme of the pack that is all of the light. In one for all skins,
-/// which does not know the frost, it is what is left of it in the middle. The grain is a little white everywhere, see
-/// tools/make-frost.py.
-const GRAIN: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.036 };
-const FROST: &str = "\"film\", \"grain\", ";
+/// which does not know it, it is what is left of it in the middle. The frost itself changes no light on the whole, see docs/FROST.md.
+const FILM: &str = "\"film\", ";
 
 #[test]
 fn frosted_glass_can_be_read_in_every_theme() {
@@ -40,27 +38,25 @@ fn frosted_glass_can_be_read_in_every_theme() {
         all(&packs().join("../themes"), "theme.toml").iter().map(read).collect();
     let mut wrong = vec![];
     for (skin, text) in &skins {
+        assert!(!text.contains("backdrop = \"blur\"") && text.contains("backdrop = \"frost\""), "{skin}");
         let plain = parse(text).unwrap_or_else(|p| panic!("{skin}\n{p}"));
         for (name, theme) in &own {
             for c in plain.colors.keys() {
                 assert!(theme.colors.contains_key(c), "{name} forgets {c}, which {skin} has");
             }
         }
-        let text = text.replace(FROST, "");
+        let text = text.replace(FILM, "");
         let none = [("its own".to_string(), Theme::default())];
         let its = none.iter().chain(&own).map(|t| (t, 1.0));
         for ((name, theme), light) in its.chain(for_all.iter().map(|t| (t, 0.5))) {
             let colors = parse_under(&text, &theme.colors).unwrap().colors;
-            for frost in [false, true] {
+            for lit in [false, true] {
                 let mut theme = theme.colors.clone();
-                if frost && let Some(sheen) = colors.get("sheen") {
-                    theme.insert(
-                        "paper".into(),
-                        laid(GRAIN, laid(sheen.alpha(sheen.a * light), colors["paper"])),
-                    );
+                if lit && let Some(sheen) = colors.get("sheen") {
+                    theme.insert("paper".into(), laid(sheen.alpha(sheen.a * light), colors["paper"]));
                 }
                 for f in faint(&parse_under(&text, &theme).unwrap()) {
-                    wrong.push(format!("{skin}, {name}, frost {frost}: {f:?}"));
+                    wrong.push(format!("{skin}, {name}, lit {lit}: {f:?}"));
                 }
             }
         }

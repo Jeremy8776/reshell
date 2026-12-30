@@ -1,6 +1,6 @@
 # Frosted Glass
 
-Ten skins for Reshell that belong together, cut from one sheet of frosted glass: light from above, a fine grain, a bright edge, and your wallpaper soft behind it.
+Ten skins for Reshell that belong together, cut from one sheet of frosted glass: the colours of your wallpaper glow through it, softened, with a fine grain and light in the edge.
 Made by Jeremy, from the skins that come with Reshell. Licence: MIT.
 
 | Skin | Where | What it does |
@@ -18,7 +18,7 @@ Made by Jeremy, from the skins that come with Reshell. Licence: MIT.
 
 ## Colours
 
-Without a theme the glass is clear and pale. Six themes come with it, on the page of each skin under "Theme":
+Without a theme the glass is clear and smoky, with white text and darker wells in it. Six themes come with it, on the page of each skin under "Theme":
 
 - **Dark:** Black Ice, Smoke, Midnight
 - **Light:** Glacier, Sea Glass, Rose Quartz
@@ -33,4 +33,5 @@ A theme that lies over all skins, from the page "Themes", counts here too. For t
 4. Folders go on opening in Windows Explorer until you click "Make this my file explorer" at the bottom of Frosted Explorer.
    Only one skin can open them, the one that was on first, so switch off `explorer` before.
 
+It needs a Reshell newer than 0.2.1, which does not know this glass yet.
 In Windows Settings, Personalisation, Colours, "Transparency effects" has to be on, or Windows shows the glass solid.

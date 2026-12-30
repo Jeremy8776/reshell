@@ -2,9 +2,13 @@
 //! (`draw`), and what it makes cannot be read back without a window. So this lays the same pieces in the same order
 //! with Direct2D: the same text, symbols, boxes and lines, at rest and without motion.
 //!
-//! What is behind a panel is a plain wallpaper, so a blurred or bent backdrop is that wallpaper again.
+//! What is behind a panel is a plain wallpaper, and a blurred or bent backdrop is that wallpaper again. Only on a real picture, and behind
+//! frosted glass, it is softened as Windows does it. Panels behind other panels are not in that.
 use crate::draw::{Images, figure};
+use crate::events::Image;
+use crate::frost;
 use crate::paint;
+use reshell_skin::frost::Light;
 use reshell_skin::{Arrangement, Art, Backdrop, Node, Scene};
 use smooth_compose::{Align, Gfx, Painter, TextStyle};
 use smooth_shapes::color::{Color, rgb};
@@ -28,7 +32,10 @@ pub struct Flat<'a> {
     images: &'a Images,
     /// The first letter on the picture for a window or a program. Its real icon is not looked up.
     letter: &'a dyn Fn(u64) -> char,
-    wallpaper: ID2D1LinearGradientBrush,
+    /// Behind a panel that is not frosted, and behind one that is.
+    behind: ID2D1Brush,
+    frosted: Vec<(Light, ID2D1Brush)>,
+    grain: ID2D1Brush,
     scale: f32,
 }
 
@@ -44,13 +51,21 @@ fn round(r: Rect, radius: f32) -> D2D1_ROUNDED_RECT {
     D2D1_ROUNDED_RECT { rect: edges(r), radiusX: q, radiusY: q }
 }
 
-/// Paint these from back to front on a screen of this size, in pixels of the skin.
+/// What the panels are painted on.
+pub struct Desk<'a> {
+    /// In pixels of the skin.
+    pub size: (f32, f32),
+    pub scale: f32,
+    /// It fills the screen. `None`: a plain wallpaper.
+    pub wall: Option<&'a Image>,
+}
+
+/// Paint these from back to front.
 pub fn paint(
     gfx: &Rc<Gfx>,
     scenes: &[Scene],
     places: Option<(&Arrangement, Vec<Rect>)>,
-    size: (f32, f32),
-    scale: f32,
+    Desk { size, scale, wall }: Desk,
     images: &Images,
     letter: &dyn Fn(u64) -> char,
 ) -> Result<IWICBitmap> {
@@ -63,10 +78,44 @@ pub fn paint(
             D2D1_RENDER_TARGET_PROPERTIES { r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE, ..Default::default() };
         let to = gfx.factory.cast::<ID2D1Factory>()?.CreateWicBitmapRenderTarget(&sheet, &props)?;
         to.SetDpi(96.0, 96.0);
-        let wallpaper = gradient(&to, WALLPAPER, 0.0, h)?;
-        let flat = Flat { to, gfx, images, letter, wallpaper, scale };
+        let plain = gradient(&to, WALLPAPER, 0.0, h)?;
+        to.BeginDraw();
+        match wall {
+            Some(p) => {
+                let k = (w / p.w as f32).max(h / p.h as f32);
+                let (pw, ph) = (p.w as f32 * k, p.h as f32 * k);
+                let there = rect((w - pw) / 2.0, (h - ph) / 2.0, pw, ph);
+                let b = bitmap(&to, &p.bgra, (p.w, p.h))?;
+                to.DrawBitmap(&b, Some(&edges(there)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+            }
+            None => to.FillRectangle(&edges(rect(0.0, 0.0, w, h)), &plain),
+        }
+        to.EndDraw(None, None)?;
+        let ice = scenes.iter().any(|s| s.backdrop == Backdrop::Frost);
+        let (mut behind, mut frosted) = (plain.cast()?, vec![]);
+        if wall.is_some() || ice {
+            let size = (w as u32, h as u32);
+            let mut px = vec![0u8; size.0 as usize * size.1 as usize * 4];
+            sheet.CopyPixels(std::ptr::null(), size.0 * 4, &mut px)?;
+            frost::soften(&mut px, (size.0 as usize, size.1 as usize), frost::SOFT);
+            if ice {
+                let mut vivid = px.clone();
+                frost::vivid(&mut vivid, frost::VIVID);
+                for light in [Color::BLACK, Color::WHITE].map(Light::behind) {
+                    let mut px = vivid.clone();
+                    frost::even(&mut px, light);
+                    frosted.push((light, filled(&to, &px, size)?));
+                }
+            }
+            if wall.is_some() {
+                // Between what `draw` does behind a light panel and behind a dark one.
+                frost::vivid(&mut px, 1.45);
+                behind = filled(&to, &px, size)?;
+            }
+        }
+        let grain = filled(&to, &frost::grain(), (frost::GRAIN, frost::GRAIN))?;
+        let flat = Flat { to, gfx, images, letter, behind, frosted, grain, scale };
         flat.to.BeginDraw();
-        flat.to.FillRectangle(&edges(rect(0.0, 0.0, w, h)), &flat.wallpaper);
         places.iter().try_for_each(|(how, all)| flat.arranged(how, all, size))?;
         let done = scenes.iter().try_for_each(|s| flat.panel(s));
         flat.to.EndDraw(None, None)?;
@@ -107,21 +156,45 @@ pub fn save(picture: &IWICBitmap, file: &std::path::Path) -> Result<()> {
     }
 }
 
-unsafe fn gradient(
+/// From top to bottom.
+fn gradient(
     to: &ID2D1RenderTarget,
     tones: [Color; 2],
     top: f32,
     bottom: f32,
 ) -> Result<ID2D1LinearGradientBrush> {
+    shaded(to, &tones, [Vector2 { X: 0.0, Y: top }, Vector2 { X: 0.0, Y: bottom }])
+}
+/// These tones from one point to the other, each as far from the next.
+fn shaded(to: &ID2D1RenderTarget, tones: &[Color], ends: [Vector2; 2]) -> Result<ID2D1LinearGradientBrush> {
+    let last = (tones.len() - 1) as f32;
+    let stop = |(i, t): (usize, &Color)| D2D1_GRADIENT_STOP { position: i as f32 / last, color: color(*t) };
+    let stops: Vec<_> = tones.iter().enumerate().map(stop).collect();
+    let ends = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: ends[0], endPoint: ends[1] };
     unsafe {
-        let stops = [0.0, 1.0].map(|i| D2D1_GRADIENT_STOP { position: i, color: color(tones[i as usize]) });
         let stops = to.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
-        let ends = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-            startPoint: Vector2 { X: 0.0, Y: top },
-            endPoint: Vector2 { X: 0.0, Y: bottom },
-        };
         to.CreateLinearGradientBrush(&ends, None, &stops)
     }
+}
+
+/// Premultiplied BGRA of this size, for painting.
+fn bitmap(to: &ID2D1RenderTarget, px: &[u8], (w, h): (u32, u32)) -> Result<ID2D1Bitmap> {
+    assert_eq!(px.len(), w as usize * h as usize * 4);
+    let format = D2D1_PIXEL_FORMAT {
+        format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+    };
+    let how = D2D1_BITMAP_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0 };
+    unsafe { to.CreateBitmap(D2D_SIZE_U { width: w, height: h }, Some(px.as_ptr() as _), w * 4, &how) }
+}
+/// A brush of it that begins at the corner of the screen, side by side if it is smaller.
+fn filled(to: &ID2D1RenderTarget, px: &[u8], size: (u32, u32)) -> Result<ID2D1Brush> {
+    let how = D2D1_BITMAP_BRUSH_PROPERTIES {
+        extendModeX: D2D1_EXTEND_MODE_WRAP,
+        extendModeY: D2D1_EXTEND_MODE_WRAP,
+        interpolationMode: D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    };
+    unsafe { to.CreateBitmapBrush(&bitmap(to, px, size)?, Some(&how), None)?.cast() }
 }
 
 impl Flat<'_> {
@@ -150,10 +223,20 @@ impl Flat<'_> {
                 let there =
                     self.gfx.factory.cast::<ID2D1Factory>()?.CreateTransformedGeometry(&shape, &here)?;
                 self.to.SetTransform(&Matrix3x2::identity());
-                self.to.FillGeometry(&there, &self.wallpaper, None);
+                let light = Light::behind(l.top);
+                match self.frosted.iter().find(|f| s.backdrop == Backdrop::Frost && f.0 == light) {
+                    Some((_, b)) => {
+                        self.to.FillGeometry(&there, b, None);
+                        self.to.FillGeometry(&there, &self.grain, None);
+                    }
+                    None => self.to.FillGeometry(&there, &self.behind, None),
+                }
                 self.to.SetTransform(&here);
             }
             self.fill(at, radius, [l.top, l.bottom])?;
+            if s.backdrop == Backdrop::Frost {
+                self.shine(at, radius)?;
+            }
             if s.clip {
                 let shape = self.gfx.factory.cast::<ID2D1Factory>()?;
                 let shape = shape.CreateRoundedRectangleGeometry(&round(at, radius))?;
@@ -252,17 +335,8 @@ impl Flat<'_> {
         let k = self.scale;
         let (w, h) = ((r.w * k).ceil().max(1.0), (r.h * k).ceil().max(1.0));
         let px = self.gfx.offscreen(w as u32, h as u32, k, draw)?;
-        let format = D2D1_PIXEL_FORMAT {
-            format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
-            alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
-        };
+        let b = bitmap(&self.to, &px, (w as u32, h as u32))?;
         unsafe {
-            let b = self.to.CreateBitmap(
-                D2D_SIZE_U { width: w as u32, height: h as u32 },
-                Some(px.as_ptr() as _),
-                w as u32 * 4,
-                &D2D1_BITMAP_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0 },
-            )?;
             let to = edges(rect(self.px(r.x), self.px(r.y), w, h));
             self.to.DrawBitmap(&b, Some(&to), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
         }
@@ -285,6 +359,21 @@ impl Flat<'_> {
             unsafe {
                 self.to.DrawRoundedRectangle(&shape, &gradient(&self.to, tones, r.y, r.bottom())?, wide, None)
             };
+        }
+        Ok(())
+    }
+
+    /// The light in the edge of frosted glass, as `draw::frost` has it.
+    unsafe fn shine(&self, r: Rect, radius: f32) -> Result<()> {
+        for (wide, opaque) in frost::lines() {
+            let wide = wide * self.scale;
+            let shape = round(
+                r.inset(wide / 2.0, wide / 2.0),
+                (radius.min(r.w.min(r.h) / 2.0) - wide / 2.0).max(0.0),
+            );
+            let tones = frost::ACROSS.map(|much| Color::WHITE.alpha(opaque * much));
+            let ends = [Vector2 { X: r.x, Y: r.y }, Vector2 { X: r.right(), Y: r.bottom() }];
+            unsafe { self.to.DrawRoundedRectangle(&shape, &shaded(&self.to, &tones, ends)?, wide, None) };
         }
         Ok(())
     }

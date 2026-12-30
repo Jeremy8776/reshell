@@ -19,19 +19,19 @@ folder = "Downloads"
 sort = "changed"                            # the newest first
 
 [colors]
-paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
-raised = "#ffffff4d"                        # a smaller piece of glass on it
-lit = "#ffffff85"                           # and the same under the mouse
-sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
 clear = "#ffffff00"                         # and where that light ends
-glint = "#ffffffe6"                         # the upper edge, where the light catches
-shade = "#ffffff40"                         # and the lower one
-line = "#0f1c2829"
-ink = "#0f1c28"
-quiet = "#2b3b49"
-glow = "#0a5c94"
-call = "#76102a"
-tip = "#f7fafcf7"                           # the ground of small texts, nearly solid
+glint = "#ffffffb3"                         # the upper edge, where the light catches
+shade = "#ffffff24"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+glow = "#a9dcff"
+call = "#ffdcd6"
+tip = "#141b24f5"                           # the ground of small texts, nearly solid
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -47,7 +47,7 @@ padding = [0, 10]
 gap = 8
 radius = 20
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 reserve = true
 content = ["apps", "line", "stack"]
@@ -176,7 +176,7 @@ padding = 8
 gap = 8
 radius = 20
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 content = ["look_title", "look_picture"]
@@ -216,7 +216,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 content = ["menu_title", "menu_open", "menu_pin"]
@@ -270,11 +270,11 @@ direction = "stack"
 padding = 0
 radius = 24
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 move = "drift"
-content = ["film", "grain", "sheet"]
+content = ["film", "sheet"]
 on.click_outside = "close new"
 
 [panel.new.when.closed]
@@ -283,33 +283,13 @@ scale = 0.98
 opacity = 0
 move = "calm"
 
-# The frost: light from above and a fine grain. All that is in the panel lies on it.
+# Light that falls on it from above. All that is in the panel lies on it.
 
 [part.film]
 type = "shape"
 width = "fill"
 height = "fill"
 background = ["sheen", "clear"]
-mouse = false
-
-[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
-type = "stack"
-width = 0
-height = 0
-mouse = false
-content = ["grains"]
-
-[part.grains]
-type = "grid"
-columns = 2
-gap = 0
-mouse = false
-content = ["dust", "dust", "dust", "dust"]
-
-[part.dust]
-type = "image"
-file = "grain.png"                          # drawn by tools/make-frost.py
-size = 450
 mouse = false
 
 [part.sheet]

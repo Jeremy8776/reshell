@@ -2,8 +2,8 @@
 
     python tools/make-frost-icon.py [sheet.png]
 
-A pane of frosted glass stands in front of one half of a pale disc, on blue ice. So one half is sharp and the other is soft. The
-upper edge of the pane catches the light, and it has the grain of the skins. (A low pane with the disc above it looked like the
+A pane of frosted glass stands in front of one half of a warm disc, on violet and blue. So one half is sharp and the other is soft.
+It is made as the skins are, see docs/FROST.md: soft and strong colours under a thin dark tint, a grain, and light in the edge. (A low pane with the disc above it looked like the
 weather.) With a name behind it, it also paints a sheet with the sizes of the control panel on dark
 and on light, to look at.
 
@@ -13,20 +13,22 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 TO = Path(__file__).resolve().parent.parent / "packs" / "frosted-glass" / "icon.png"
 SIZE, FINE = 256, 4  # painted this many times larger, then made small
 ALL = SIZE * FINE
 
-# All measures are for a picture of 256 by 256. The colours are from Glacier and Midnight, themes of the pack.
+# All measures are for a picture of 256 by 256.
 CORNER = 60
-ICE = (92, 178, 230), (14, 62, 112)  # from the upper left to the lower right
-DISC, DISC_COLOUR = (112, 128, 74), (244, 251, 255)
-PANE, PANE_CORNER = (112, 26, 230, 230), 36
+GROUND = (124, 72, 236), (18, 132, 214)  # from the upper left to the lower right
+DISC, DISC_COLOUR = (106, 128, 74), (255, 158, 150)
+PANE, PANE_CORNER = (108, 26, 230, 230), 36
 SOFT = 17  # how far the pane spreads what is behind it
-MILK = 0.46, 0.22  # how white it is, at the top and at the bottom
-RIM = 5
+VIVID = 1.5  # how much stronger the colours in it are. A disc needs less than a wallpaper
+TINT = (18, 22, 44, 0.24)
+LIGHT, DEEP = 1.0, 11  # how bright its edge is, and how far the light goes in
+ACROSS = 1.0, 0.3, 0.7  # that light at the upper left, in the middle and at the lower right
 
 
 def mask(draw):
@@ -47,29 +49,33 @@ def slope(first, last, across):
 
 
 def paint():
-    ice = np.stack([slope(a, b, True) for a, b in zip(*ICE)], axis=2)
-    whole = Image.fromarray(ice.round().astype("uint8"))
+    ground = np.stack([slope(a, b, True) for a, b in zip(*GROUND)], axis=2)
+    whole = Image.fromarray(ground.round().astype("uint8"))
     x, y, r = DISC
     disc = mask(lambda d: d.ellipse([v * FINE for v in (x - r, y - r, x + r, y + r)], 255))
     whole.paste(DISC_COLOUR, mask=disc)
 
     pane = box(PANE, PANE_CORNER)
-    behind = whole.filter(ImageFilter.GaussianBlur(SOFT * FINE))
-    # A shadow, so that the pane stands in front also where both are pale.
-    shadow = ImageChops.offset(pane, 0, 5 * FINE).filter(ImageFilter.GaussianBlur(9 * FINE)).point(lambda v: v * 0.42)
-    whole.paste((6, 32, 62), mask=shadow)
-    top, bottom = (PANE[i] / SIZE for i in (1, 3))
-    y = np.mgrid[0:ALL, 0:ALL][0] / ALL
-    milk = MILK[0] + (MILK[1] - MILK[0]) * np.clip((y - top) / (bottom - top), 0, 1)
-    grain = np.random.default_rng(7).normal(0, 0.035, (SIZE, SIZE)).repeat(FINE, 0).repeat(FINE, 1)
-    milk = Image.fromarray((np.clip(milk + grain, 0, 1) * 255).astype("uint8"))
-    behind.paste((255, 255, 255), mask=milk)
-    whole.paste(behind, mask=pane)
+    behind = ImageEnhance.Color(whole.filter(ImageFilter.GaussianBlur(SOFT * FINE))).enhance(VIVID)
+    # A shadow, so that the pane stands in front.
+    shadow = ImageChops.offset(pane, 0, 5 * FINE).filter(ImageFilter.GaussianBlur(9 * FINE)).point(lambda v: v * 0.45)
+    whole.paste((10, 10, 40), mask=shadow)
+    grain = np.random.default_rng(7).normal(0, 9, (SIZE, SIZE)).repeat(FINE, 0).repeat(FINE, 1)
+    glass = np.asarray(behind).astype(float) + grain[..., None]
+    glass = glass * (1 - TINT[3]) + np.array(TINT[:3]) * TINT[3]
+    whole.paste(Image.fromarray(np.clip(glass, 0, 255).astype("uint8")), mask=pane)
 
-    # The edge catches the light at the top and loses it towards the bottom.
+    # The light goes in at the upper left and leaves again at the lower right.
     l, t, r, b = PANE
-    inner = box((l + RIM, t + RIM, r - RIM, b - RIM), PANE_CORNER - RIM)
-    light = np.asarray(ImageChops.subtract(pane, inner)) * np.clip(1.0 - 0.75 * (y - top) / (bottom - top), 0, 1)
+    y, x = np.mgrid[0:ALL, 0:ALL] / FINE
+    way = np.clip(((x - l) / (r - l) + (y - t) / (b - t)) / 2, 0, 1)
+    across = np.interp(way, (0, 0.5, 1), ACROSS)
+    deep = np.zeros((ALL, ALL))
+    steps = DEEP * FINE
+    for i in range(steps):
+        d = i / FINE
+        deep[np.asarray(box((l + d, t + d, r - d, b - d), PANE_CORNER - d)) > 127] = (1 - (i + 1) / steps) ** 2
+    light = np.asarray(pane) * deep * across * LIGHT
     whole.paste((255, 255, 255), mask=Image.fromarray(light.astype("uint8")))
 
     whole.putalpha(box((0, 0, SIZE - 1 / FINE, SIZE - 1 / FINE), CORNER))

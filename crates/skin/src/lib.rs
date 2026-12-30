@@ -28,6 +28,7 @@ mod feed;
 mod find;
 pub mod flight;
 mod folder_view;
+pub mod frost;
 mod go;
 pub mod grid;
 mod hide;

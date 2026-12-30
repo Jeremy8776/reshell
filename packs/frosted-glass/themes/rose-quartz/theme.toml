@@ -2,13 +2,13 @@
 name = "Rose Quartz"
 
 [colors]
-paper = "#f7dde4c7"
-sheen = "#ffffff66"
+paper = "#f7dde4a8"
+sheen = "#ffffff33"
 clear = "#ffffff00"
-raised = "#ffffff4d"
+raised = "#ffffff40"
 lit = "#ffffff85"
 glint = "#ffffffeb"
-shade = "#ffffff4d"
+shade = "#ffffff59"
 line = "#36101c2e"
 ink = "#2c0d17"
 quiet = "#54293a"

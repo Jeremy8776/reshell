@@ -70,19 +70,19 @@ filter = ["shortcuts"]
 from = "new_files"
 
 [colors]
-paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
-raised = "#ffffff4d"                        # a smaller piece of glass on it
-lit = "#ffffff85"                           # and the same under the mouse
-sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+paper = "#1c25329e"                         # the frosted ground, which lets the wallpaper through
+raised = "#060a1038"                        # a card on it: a well in the glass, darker than it
+lit = "#ffffff14"                           # and the same under the mouse
+sheen = "#ffffff0a"                         # the light that falls on it from above. It follows a theme that does not know it
 clear = "#ffffff00"                         # and where that light ends
-glint = "#ffffffe6"                         # the upper edge, where the light catches
-shade = "#ffffff40"                         # and the lower one
-line = "#0f1c2829"
-ink = "#0f1c28"
-quiet = "#2b3b49"
-accent = "#0a4468"
-call = "#76102a"
-tip = "#f7fafcf7"                           # the ground of small texts, nearly solid
+glint = "#ffffffb3"                         # the upper edge, where the light catches
+shade = "#ffffff24"                         # and the lower one
+line = "#ffffff33"
+ink = "#ffffff"
+quiet = "#edf2f6"
+accent = "#e3f3ff"
+call = "#ffdcd6"
+tip = "#141b24f5"                           # the ground of small texts, nearly solid
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -103,11 +103,11 @@ direction = "stack"
 padding = 0
 radius = 30
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "{data.files.here}"                 # what its button on the taskbar says
-content = ["film", "grain", "sheet"]
+content = ["film", "sheet"]
 # The keys of Windows File Explorer. Those for a file are in [part.tile] and [part.line].
 on.key."alt+left" = "back files"
 on.key."backspace" = "back files"
@@ -154,39 +154,13 @@ on.key."ctrl+n" = "another window files here"
 when.maximised = { radius = 0, border = "none" }  # no wallpaper in the corners of the screen
 when.closed = { opacity = 0, scale = 0.98 }
 
-# The frost: light from above and a fine grain. All that is in the window lies on it.
+# Light that falls on it from above. All that is in the window lies on it.
 
 [part.film]
 type = "shape"
 width = "fill"
 height = "fill"
 background = ["sheen", "clear"]
-mouse = false
-
-[part.grain]                                # it has no size, so it is never in the way of the window, which cuts off what sticks out
-type = "stack"
-width = 0
-height = 0
-mouse = false
-content = ["grains"]
-
-[part.grains]                               # nine beside and five below each other: enough for a window that fills a screen of 3840 by 2160
-type = "grid"
-columns = 9
-gap = 0
-mouse = false
-content = [
-    "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust",
-    "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust",
-    "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust",
-    "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust",
-    "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust", "dust",
-]
-
-[part.dust]
-type = "image"
-file = "grain.png"                          # drawn by tools/make-frost.py
-size = 450
 mouse = false
 
 [part.sheet]
@@ -321,7 +295,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Minimise"
 content = ["minimise_sign"]
@@ -341,7 +315,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Fill the screen"
 content = ["maximise_sign"]
@@ -363,7 +337,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Close"
 content = ["shut_sign"]
@@ -391,7 +365,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Back"
 content = ["back_sign"]
@@ -413,7 +387,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Forward"
 content = ["forward_sign"]
@@ -435,7 +409,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Up"
 content = ["up_sign"]
@@ -460,7 +434,7 @@ height = 32
 padding = [0, 12, 0, 12]
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 label = "Address"
 move = "calm"
 on.enter = ["go files my.path", "type none"]    # and the keys are for the files again
@@ -478,7 +452,7 @@ height = 32
 padding = [0, 12, 0, 12]
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 label = "Find in this folder"
 move = "calm"
 when."not my.deep" = { placeholder = "Find here" }
@@ -491,7 +465,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Show only some"
 content = ["sifting_sign"]
@@ -512,7 +486,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Order"
 content = ["sorting_sign"]
@@ -532,7 +506,7 @@ width = 32
 height = 32
 radius = 16
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "View"
 content = ["look_sign"]
@@ -570,7 +544,7 @@ bar = "none"
 padding = 8
 radius = 20
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 content = ["computer", "desktop", "downloads", "documents", "pictures", "music", "videos", "pins", "disks_head", "disks", "trash"]
 
 [part.computer]
@@ -940,7 +914,7 @@ gap = 10
 align = "top"
 radius = 20
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 label = "Details"
 content = ["pane_hint"]
 when."data.files.chosen == 1" = { content = ["about_chosen"] }
@@ -1484,7 +1458,7 @@ height = 30
 padding = [0, 14, 0, 14]
 radius = 15
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 text_size = 12
 wrap = false
 move = "calm"
@@ -1500,7 +1474,7 @@ width = 30
 height = 30
 radius = 15
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Undo the last change"
 content = ["undo_sign"]
@@ -1522,7 +1496,7 @@ width = 30
 height = 30
 radius = 15
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "New"
 content = ["new_sign"]
@@ -1544,7 +1518,7 @@ width = 30
 height = 30
 radius = 15
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 label = "Paste"
 content = ["paste_sign"]
@@ -1570,7 +1544,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "View"
@@ -1794,7 +1768,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Order"
@@ -1935,7 +1909,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Show only"
@@ -2095,7 +2069,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Menu of {item.name}"
@@ -2367,7 +2341,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 keys = true
@@ -2433,7 +2407,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 keys = true
@@ -2527,7 +2501,7 @@ padding = 6
 gap = 2
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Menu of the tab {item.name}"
@@ -2596,13 +2570,13 @@ direction = "stack"
 padding = 0
 radius = 30
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Preview of {item.name}"
 keys = true
 move = "drift"
-content = ["film", "grain", "look_sheet"]
+content = ["film", "look_sheet"]
 on.space = "close preview"
 on.click_outside = "close preview"
 when.closed = { opacity = 0, scale = 0.98 }
@@ -2640,7 +2614,7 @@ text = "Open"
 padding = [6, 14, 6, 14]
 radius = 14
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 move = "calm"
 on.click = ["close preview", "open item"]
 when.hover = { background = "lit" }
@@ -2664,7 +2638,7 @@ padding = 10
 gap = 8
 radius = 18
 background = "paper"
-backdrop = "blur"
+backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "New name"
@@ -2689,7 +2663,7 @@ height = 32
 padding = [0, 10, 0, 10]
 radius = 12
 background = "raised"
-border = ["glint", "shade"]
+border = "shade"
 label = "New name"
 on.enter = ["rename item", "close naming"]
 when.focus = { border = "quiet" }

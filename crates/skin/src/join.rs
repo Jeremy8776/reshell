@@ -53,7 +53,7 @@ impl Face {
     }
     /// Whether text that can be read on the one can be read on the other.
     pub fn suits(&self, other: &Face) -> bool {
-        let dark = |f: &Face| f.top.luminance() < 0.4;
+        let dark = |f: &Face| crate::frost::is_dark(f.top);
         dark(self) == dark(other)
     }
     pub(crate) fn onto(&self, l: &mut Look) {

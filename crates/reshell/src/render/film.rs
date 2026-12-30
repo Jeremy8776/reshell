@@ -5,9 +5,10 @@ use super::{Sample, made_up};
 use crate::act::event;
 use crate::draw::still::Known;
 use crate::draw::{Ctx, Images, Sheet};
+use crate::flat::{self, Desk};
 use crate::paint::Fonts;
 use crate::screens::Effects;
-use crate::{flat, watch};
+use crate::watch;
 use reshell_script::{Given, Machine, Outcome};
 use reshell_skin::flight::{self, Flight};
 use reshell_skin::*;
@@ -376,7 +377,15 @@ impl Studio {
         let images = &self.cast[0].images;
         let title = |id: u64| self.windows.iter().find(|w| w.id == id).map(|w| w.title.as_str());
         let letter = |id| title(id).and_then(|t| t.chars().next()).unwrap_or('?');
-        let made = flat::paint(&self.gfx, &scenes, None, SCREEN, 1.0, images, &letter).unwrap();
+        let made = flat::paint(
+            &self.gfx,
+            &scenes,
+            None,
+            Desk { size: SCREEN, scale: 1.0, wall: None },
+            images,
+            &letter,
+        )
+        .unwrap();
         flat::save(&made, &self.to.join(format!("{:04}.png", self.frame))).unwrap();
         writeln!(self.way, "{} {} {}", self.mouse.0, self.mouse.1, self.down as u8).unwrap();
     }
