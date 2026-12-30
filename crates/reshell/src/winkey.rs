@@ -30,6 +30,12 @@ fn answers(start: bool, open: bool, seen: bool) -> bool {
     !start && (open || seen)
 }
 
+/// Whether the panel is left as it is. `back`: panels that another program had hidden have just come back. `open`: the
+/// panel is open, so it was most likely one of them, and closing it is not what the key was pressed for.
+fn stays(back: bool, open: bool) -> bool {
+    back && open
+}
+
 /// Whether this program shows Windows' own Start, or the search that Start turns into when someone types in it.
 fn is_start(program: &str) -> bool {
     let file = program.rsplit('\\').next().unwrap_or_default();
@@ -102,9 +108,13 @@ impl App {
 
     /// It was pressed alone.
     pub fn windows_key_pressed(&mut self) -> Done<()> {
+        let back = self.come_back();
         let Some(seat) = self.answers_windows_key() else { return Ok(()) };
         self.at(seat, |a| {
-            panel(a.desk.live.skin()).into_iter().for_each(|p| a.flip_panel(p));
+            let Some(p) = panel(a.desk.live.skin()) else { return Ok(()) };
+            if !stays(back, a.desk.session.is_open(a.desk.live.skin(), p)) {
+                a.flip_panel(p);
+            }
             Ok(())
         })
     }
@@ -159,6 +169,13 @@ mod tests {
         assert!(of(r"Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"));
         assert!(of(r"MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"));
         assert!(!is_start(r"C:\Windows\explorer.exe") && !is_start(r"D:\Tools\MySearchHost.exe"));
+    }
+
+    #[test]
+    fn the_key_does_not_close_what_it_has_just_brought_back() {
+        assert!(stays(true, true));
+        assert!(!stays(true, false), "it opens beside the panels that are back");
+        assert!(!stays(false, true) && !stays(false, false), "nothing was hidden");
     }
 
     #[test]

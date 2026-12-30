@@ -193,6 +193,18 @@ impl View {
         }
         !on
     }
+    /// Show it again if another program has hidden it. True: it was, and has to be put in place again. See `come_back.rs`.
+    pub fn come_back(&mut self) -> bool {
+        let ours = !self.shown || self.covered || self.minimised;
+        if ours || ![&self.show, &self.input].into_iter().any(window::is_away) {
+            return false;
+        }
+        // The previews of files have windows of their own. They are put up again with the panel.
+        self.sights.hide();
+        (self.behind, self.shape) = (true, vec![]);
+        self.windows(true);
+        true
+    }
     pub fn is_minimised(&self) -> bool {
         self.minimised
     }

@@ -12,6 +12,9 @@ if you choose so, and starts with Windows only if you switch that on.
 **Taskbar gone? Press Ctrl and Esc.** It comes out with Windows' own Start, whoever has the Windows key. To get it back for good, double-click `restore-taskbar.cmd`, or untick "Automatically
 hide the taskbar" in Windows Settings, Personalisation, Taskbar. More ways: [recovery](docs/TASKBAR-RECOVERY.md).
 
+**Reshell's bars gone as well? Press the Windows key, if you gave it to Reshell, or double-click `reshell.exe` again.** Another program has hidden them, such as an
+assistant that uses the mouse. Both bring them back.
+
 **Icons on the desktop gone? Right-click the desktop, View, "Show desktop icons".**
 
 ## Run it

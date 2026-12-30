@@ -296,6 +296,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   well, below everything that is always on top (`desktop.rs`). It is looked at only with news about windows, and only while a panel lies on
   the desktop. Windows refuses a plain "to the top" while another program is in front (tried on build 26300), so the panels are
   put always on top and at once not any more, which leaves them above all others.
+- **Panels that another program has hidden come back when the person asks** (Jeremy, 30/12/2026): with the Windows key, if it is Reshell's, or a second start of Reshell
+  (`come_back.rs`). Claude's desktop control had hidden the bars while the taskbar was hidden too, so nothing was left to click. Never by itself: the panels would be in the
+  way of the program that hid them. An ordinary window that is minimised stays down. If the panel of the Windows key was hidden while it was open, that press leaves it open.
 - **The language of the keyboard** belongs to each program. It is looked up twice a second and with each change of window,
   only while a skin shows it. To change it we ask the program in front (`WM_INPUTLANGCHANGEREQUEST`). One that runs as
   administrator does not hear us.
