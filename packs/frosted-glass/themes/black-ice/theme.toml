@@ -1,0 +1,18 @@
+# Black Ice: clear black with white, and one cold light. A theme for every skin of Frosted Glass.
+name = "Black Ice"
+
+[colors]
+paper = "#030506d1"
+sheen = "#ffffff12"
+clear = "#ffffff00"
+raised = "#ffffff12"
+lit = "#ffffff26"
+glint = "#ffffff73"
+shade = "#ffffff14"
+line = "#ffffff2b"
+ink = "#ffffff"
+quiet = "#dde5ea"
+accent = "#b5e6ff"
+glow = "#b5e6ff"
+call = "#ffc4bb"
+tip = "#0a0d0ffa"

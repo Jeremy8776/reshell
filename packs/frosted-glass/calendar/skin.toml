@@ -1,0 +1,375 @@
+# Frosted calendar: the day and its month on a sheet of frosted glass. The arrows and the mouse wheel turn the pages.
+# Click a day to see what is on it: your tasks, and everything from the calendars that you connect in Reshell's control
+# panel. A click on a task of your own ticks it off, a right click removes it. Without the permission it is only a calendar.
+# Made from the example `calendar`, with its script.
+
+format = 2
+name = "Frosted Calendar"
+about = "The day, its month and what is on, from your tasks and connected calendars. Turn the pages with the arrows or the mouse wheel."
+kind = "widget"
+
+[permissions]
+items = ["event", "task"]
+keep = ["task"]
+
+# All that is on the page, for the dots below the days.
+[data.plans]
+from = "items"
+day = "my.first"
+ahead = 41
+
+# What is on the day that was clicked.
+[data.chosen]
+from = "items"
+day = "my.day"
+
+[colors]
+paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
+raised = "#ffffff4d"                        # a smaller piece of glass on it
+lit = "#ffffff85"                           # and the same under the mouse
+sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffffe6"                         # the upper edge, where the light catches
+shade = "#ffffff40"                         # and the lower one
+line = "#0f1c2829"
+ink = "#0f1c28"
+quiet = "#2b3b49"
+accent = "#0a4468"
+call = "#76102a"
+
+[springs]
+calm = { speed = 22, damping = 1 }
+turn = { speed = 18, damping = 0.95 }
+
+[my]
+days = []
+month = ""
+first = ""                                  # the first day on the page, such as "2027-01-03"
+day = ""                                    # the one that was clicked
+day_name = ""
+line = ""
+
+[panel.calendar]
+place = "free"
+x = 60
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+direction = "stack"
+padding = 0
+radius = 30
+background = "paper"
+backdrop = "blur"
+border = ["glint", "shade"]
+text_color = "ink"
+label = "Calendar"
+script = "calendar.luau"                    # beside this file
+content = ["film", "grain", "sheet"]
+on.scroll_up = "run back"
+on.scroll_down = "run next"
+on.change = { of = "day", do = "run today" }   # at midnight
+
+# The frost: light from above and a fine grain. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
+type = "stack"
+width = 0
+height = 0
+mouse = false
+content = ["grains"]
+
+[part.grains]
+type = "grid"
+columns = 2
+gap = 0
+mouse = false
+content = ["dust", "dust", "dust", "dust"]
+
+[part.dust]
+type = "image"
+file = "grain.png"                          # drawn by tools/make-frost.py
+size = 450
+mouse = false
+
+[part.sheet]
+type = "column"
+padding = [20, 22]
+gap = 12
+content = ["page"]
+when."not data.chosen.waiting" = { content = ["page", "plan"] }
+
+[part.page]
+type = "row"
+gap = 22
+content = ["now", "month"]
+
+# Today. A click goes back to its month.
+
+[part.now]
+type = "column"
+width = 118
+gap = 0
+move = "calm"
+label = "{time:dddd d MMMM yyyy}"
+content = ["weekday", "number", "year"]
+on.click = "run today"
+when.pressed = { scale = 0.97 }
+
+[part.weekday]
+text = "{time:dddd}"
+width = "fill"
+text_align = "left"
+text_size = 14
+text_weight = 700
+color = "accent"
+
+[part.number]
+text = "{day}"
+width = "fill"
+text_align = "left"
+text_size = 66
+text_weight = 200
+
+[part.year]
+text = "{time:MMMM yyyy}"
+width = "fill"
+text_align = "left"
+color = "quiet"
+
+# The month
+
+[part.month]
+type = "column"
+gap = 6
+content = ["head", "names", "days"]
+on.change = { of = "data.plans.version", do = "run page" }
+
+[part.head]
+type = "row"
+width = 210
+content = ["title", "back", "next"]
+
+[part.title]
+text = "{my.month}"
+width = "fill"
+padding = [0, 0, 0, 8]
+text_align = "left"
+text_weight = 600
+
+[part.back]
+type = "stack"
+width = 26
+height = 24
+radius = 12
+move = "calm"
+label = "The month before"
+content = ["back_sign"]
+on.click = "run back"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.back_sign]
+type = "icon"
+symbol = "E76B"
+size = 10
+
+[part.next]
+type = "stack"
+width = 26
+height = 24
+radius = 12
+move = "calm"
+label = "The month after"
+content = ["next_sign"]
+on.click = "run next"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.next_sign]
+type = "icon"
+symbol = "E76C"
+size = 10
+
+[part.names]
+type = "row"
+gap = 0
+content = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+
+# To begin the week on Sunday, put "su" first above and change FIRST in the script.
+[part.mo]
+text = "M"
+width = 30
+text_size = 11
+color = "quiet"
+[part.tu]
+text = "T"
+width = 30
+text_size = 11
+color = "quiet"
+[part.we]
+text = "W"
+width = 30
+text_size = 11
+color = "quiet"
+[part.th]
+text = "T"
+width = 30
+text_size = 11
+color = "quiet"
+[part.fr]
+text = "F"
+width = 30
+text_size = 11
+color = "quiet"
+[part.sa]
+text = "S"
+width = 30
+text_size = 11
+color = "quiet"
+[part.su]
+text = "S"
+width = 30
+text_size = 11
+color = "quiet"
+
+[part.days]
+type = "list"
+of = "my.days"
+each = "one"
+direction = "grid"
+columns = 7
+gap = 0
+
+[part.one]
+type = "stack"
+width = 30
+height = 24
+radius = 12
+move = "turn"
+border = "none"
+label = "{item.label}"
+content = ["figure"]
+on.click = "run choose"
+when."item.busy" = { content = ["figure", "dot"] }
+when.hover = { background = "raised" }
+when."item.chosen" = { border = "quiet" }
+when."item.today" = { background = "lit", border = "accent" }
+
+[part.figure]
+text = "{item.text}"
+text_size = 12
+text_weight = 500
+when."item.other" = { opacity = 0.35 }
+when."item.today" = { text_weight = 700 }
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 4
+y = 9
+background = "quiet"
+when."item.today" = { background = "accent" }
+
+# What is on the day that was clicked
+
+[part.plan]
+type = "column"
+width = "fill"
+gap = 6
+content = ["rule", "plan_head", "entries", "write"]
+
+[part.rule]
+type = "shape"
+width = "fill"
+height = 1
+background = "line"
+
+[part.plan_head]
+type = "row"
+width = "fill"
+content = ["plan_name"]
+when."data.chosen.removed" = { content = ["plan_name", "undo"] }
+
+[part.plan_name]
+text = "{my.day_name}"
+width = "fill"
+text_align = "left"
+text_weight = 600
+when."not data.chosen.count" = { text = "{my.day_name}: nothing planned" }
+
+[part.undo]                                 # only there after a task was removed
+text = "Put it back"
+label = "Put the task back that was removed last"
+padding = [2, 8]
+radius = 8
+text_size = 11
+background = "raised"
+move = "turn"
+on.click = "undo remove"
+when.hover = { background = "lit" }
+
+[part.entries]
+type = "list"
+of = "data.chosen"
+each = "entry"
+direction = "column"
+width = "fill"
+gap = 2
+
+[part.entry]
+type = "row"
+width = "fill"
+gap = 8
+padding = [4, 6]
+radius = 10
+move = "calm"
+label = "{item.title}, from {item.source}"
+content = ["mark", "entry_time", "entry_title"]
+when."not item.time" = { content = ["mark", "entry_title"] }
+when."item.own" = { label = "{item.title}. Click to tick it off" }
+when."item.done" = { opacity = 0.5 }
+when.hover = { border = "quiet" }
+on.click = "finish item"
+on.right_click = "remove item"
+
+[part.mark]
+type = "shape"
+shape = "circle"
+size = 8
+background = "accent"
+when."item.own" = { background = "none", border = "ink" }
+when."item.done" = { background = "ink" }
+
+[part.entry_time]
+text = "{item.time}"
+text_size = 12
+color = "quiet"
+
+[part.entry_title]
+text = "{item.title}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = false
+when."item.late" = { color = "call" }
+
+[part.write]
+type = "field"
+value = "my.line"
+placeholder = "Add a task, then Enter"
+label = "Add a task on {my.day_name}"
+width = "fill"
+padding = [7, 12]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+text_size = 12
+on.enter = ["add task my.line on my.day", "empty my.line"]
+when.focus = { border = "accent" }

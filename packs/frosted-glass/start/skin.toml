@@ -1,0 +1,520 @@
+# Frosted Start: pinned and recent programs, all of them, search and power on one sheet of frosted glass.
+# The Windows key belongs to Windows until you give it to Reshell: control panel, Settings, "Windows key".
+# Made from the example `start`. No script.
+
+format = 2
+name = "Frosted Start"
+about = "A Start panel of frosted glass: pinned and recent programs, all of them, search and power. The Windows key can open it."
+kind = "panel"
+
+# Reshell asks you once for all of this, the first time you use some of it.
+# Before it locks, sleeps, signs out, restarts or shuts down, it asks every time.
+[permissions]
+launch = true
+control = ["settings", "power"]
+
+[colors]
+paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
+raised = "#ffffff4d"                        # a smaller piece of glass on it
+lit = "#ffffff85"                           # and the same under the mouse
+sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffffe6"                         # the upper edge, where the light catches
+shade = "#ffffff40"                         # and the lower one
+line = "#0f1c2829"
+ink = "#0f1c28"
+quiet = "#2b3b49"
+accent = "#0a4468"
+
+[springs]
+calm = { speed = 22, damping = 1 }
+drift = { speed = 15, damping = 0.95 }      # panels settle, they do not bounce
+
+# Text that is typed is kept in a value of the skin.
+[my]
+search = ""
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 52
+reserve = true
+padding = [0, 6]
+radius = 20
+background = "paper"
+border = ["glint", "shade"]
+text_color = "ink"
+content = ["button"]
+
+[part.button]
+type = "stack"
+width = 40
+height = 40
+radius = 14
+border = "none"
+move = "calm"
+label = "Start"
+content = ["dots"]
+on.click = "toggle start"
+when.hover = { scale = 1.12 }                # no tile, as the buttons of the dock
+when.pressed = { scale = 0.92 }
+
+[part.dots]
+type = "icon"
+symbol = "F0E2"
+size = 18
+color = "accent"
+
+# The panel. The search stays on top and the buttons stay below. What is between them changes.
+
+[panel.start]
+place = "beside bar.button"
+open = false
+keys = true                                 # so that you can type at once
+windows_key = true                          # the Windows key opens this one, if you allow that in the settings
+label = "Start"
+width = 600
+height = 620
+margin = 12
+direction = "stack"
+padding = 0
+radius = 30
+background = "paper"
+border = ["glint", "shade"]
+text_color = "ink"
+move = "drift"
+content = ["film", "grain", "sheet"]
+on.open = ["empty my.search", "clear start.all", "clear start.leaving"]
+on.click_outside = "close start"
+
+[panel.start.when.closed]
+y = 18
+scale = 0.98
+opacity = 0
+move = "calm"
+
+# The frost: light from above and a fine grain. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
+type = "stack"
+width = 0
+height = 0
+mouse = false
+content = ["grains"]
+
+[part.grains]
+type = "grid"
+columns = 2
+gap = 0
+mouse = false
+content = ["dust", "dust", "dust", "dust"]
+
+[part.dust]
+type = "image"
+file = "grain.png"                          # drawn by tools/make-frost.py
+size = 450
+mouse = false
+
+[part.sheet]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [16, 16, 12, 16]
+gap = 12
+content = ["field", "home", "foot"]
+when."start.all" = { content = ["field", "everything", "foot"] }
+when."my.search" = { content = ["field", "found", "foot"] }     # something is typed
+
+[part.field]
+type = "row"
+width = "fill"
+padding = [12, 16]
+gap = 12
+radius = 18
+background = "raised"
+border = ["glint", "shade"]
+content = ["glass", "search"]
+
+[part.glass]
+type = "icon"
+symbol = "E721"
+size = 14
+color = "quiet"
+
+[part.search]
+type = "field"
+value = "my.search"
+placeholder = "Type to search"
+label = "Search for a program"
+width = "fill"
+text_size = 16
+border = "none"
+
+# First: what you have pinned, and what you started last
+
+[part.home]
+type = "column"
+width = "fill"
+height = "fill"
+align = "top"
+scroll = true
+gap = 12
+padding = [2, 0]
+content = ["pinned_head", "pinned", "recent_head", "recent"]
+
+[part.pinned_head]
+type = "row"
+width = "fill"
+padding = [0, 4, 0, 8]
+content = ["pinned_title", "flex", "to_all"]
+
+[part.pinned_title]
+text = "Pinned"
+text_weight = 600
+
+[part.to_all]
+text = "All programs"
+text_size = 12
+padding = [5, 10]
+radius = 12
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "set start.all"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.pinned]
+type = "list"
+of = "programs.pinned"
+each = "tile"
+none = "no_pins"
+direction = "grid"
+columns = 5
+align = "left"
+most = 30
+drag = true                                 # pull a program to put it somewhere else
+gap = 6
+stagger = 12
+
+[part.no_pins]
+text = "Nothing is pinned yet. Click a program with the right mouse button, here or in the list of all programs, and it stays here."
+width = 520
+padding = [6, 8]
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.tile]
+type = "column"
+width = 108
+height = 86
+padding = [12, 6, 8, 6]
+gap = 8
+radius = 18
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["tile_icon", "tile_name"]
+on.click = ["start item", "close start"]
+on.right_click = "pin item"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.94 }
+when.dragged = { background = "lit", scale = 1.05 }
+when.focus = { border = "accent" }
+when.new = { scale = 0.6, opacity = 0 }
+when.gone = { scale = 0.6, opacity = 0 }
+
+[part.tile_icon]
+type = "icon"
+of = "item"
+size = 32
+
+[part.tile_name]
+text = "{item.name}"
+width = "fill"
+text_size = 12
+wrap = false
+
+[part.recent_head]
+text = "Started last"
+align = "left"
+padding = [6, 8, 0, 8]
+text_weight = 600
+
+[part.recent]
+type = "list"
+of = "programs.recent"
+each = "row"
+none = "no_recent"
+direction = "grid"
+columns = 2
+align = "left"
+most = 8
+gap = 4
+
+[part.no_recent]
+text = "What you start from here comes back here."
+padding = [6, 8]
+color = "quiet"
+
+[part.row]
+type = "row"
+width = 276
+padding = [8, 10]
+gap = 12
+radius = 12
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["icon", "name", "pin_mark"]
+on.click = ["start item", "close start"]
+on.right_click = "pin item"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 24
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.pin_mark]                             # only to be seen on those that are pinned
+type = "icon"
+symbol = "E840"
+size = 11
+color = "accent"
+opacity = 0
+when."item.pinned" = { opacity = 1 }
+
+# All programs by name
+
+[part.everything]
+type = "column"
+width = "fill"
+height = "fill"
+align = "top"
+gap = 8
+content = ["all_head", "all"]
+
+[part.all_head]
+type = "row"
+width = "fill"
+padding = [0, 4, 0, 8]
+content = ["all_title", "flex", "back"]
+
+[part.all_title]
+text = "All programs"
+text_weight = 600
+
+[part.back]
+text = "Back"
+text_size = 12
+padding = [5, 10]
+radius = 12
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "clear start.all"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.all]
+type = "list"
+of = "programs.names"
+each = "line"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+align = "top"
+most = 500
+gap = 2
+
+# What fits the letters that are typed. The arrows go through it, and Enter starts the one that is lit.
+
+[part.found]
+type = "list"
+of = "programs"
+find = "my.search"
+each = "line"
+none = "nothing"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+align = "top"
+most = 40
+gap = 2
+glide.picked = { background = "lit", radius = 12, move = "calm" }
+
+[part.line]
+type = "row"
+width = "fill"
+padding = [8, 12]
+gap = 12
+radius = 12
+border = "none"
+move = "calm"
+label = "{item.name}"
+content = ["icon", "name", "pin_mark"]
+on.click = ["start item", "close start"]
+on.right_click = "pin item"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "accent" }
+
+[part.nothing]
+text = "No program with these letters"
+color = "quiet"
+padding = 24
+
+# Below: Windows' own Start and settings, and the ways to leave
+
+[part.foot]
+type = "row"
+width = "fill"
+padding = [8, 2, 0, 2]
+gap = 6
+content = ["windows", "settings", "flex", "leave"]
+when."start.leaving" = { content = ["lock", "sleep", "sign_out", "restart", "shut_down", "flex", "stay"] }
+
+[part.flex]
+type = "space"
+size = "flex"
+
+[part.windows]                              # brings out a hidden Windows taskbar as well
+text = "Windows Start"
+padding = [8, 13]
+radius = 12
+border = "none"
+move = "calm"
+label = "Windows' own Start"
+on.click = ["windows start", "close start"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.settings]
+text = "Settings"
+padding = [8, 13]
+radius = 12
+border = "none"
+move = "calm"
+label = "Windows Settings"
+on.click = ["settings home", "close start"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.leave]
+type = "row"
+padding = [8, 13]
+gap = 9
+radius = 12
+border = "none"
+move = "calm"
+label = "Lock, sleep or shut down"
+content = ["leave_icon", "leave_text"]
+on.click = "set start.leaving"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.leave_icon]
+type = "icon"
+symbol = "E7E8"
+size = 14
+
+[part.leave_text]
+text = "Power"
+
+[part.stay]
+type = "stack"
+width = 34
+height = 34
+radius = 12
+border = "none"
+move = "calm"
+label = "Back"
+content = ["stay_icon"]
+on.click = "clear start.leaving"
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.92 }
+when.focus = { border = "accent" }
+
+[part.stay_icon]
+type = "icon"
+symbol = "E711"
+size = 11
+
+[part.lock]
+text = "Lock"
+padding = [8, 13]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "power lock"
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.sleep]
+text = "Sleep"
+padding = [8, 13]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "power sleep"
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.sign_out]
+text = "Sign out"
+padding = [8, 13]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "power sign_out"
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.restart]
+text = "Restart"
+padding = [8, 13]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "power restart"
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.shut_down]
+text = "Shut down"
+padding = [8, 13]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "power shut_down"
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }

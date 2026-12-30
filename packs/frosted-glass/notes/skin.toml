@@ -1,0 +1,181 @@
+# Frosted notes: write a line and press Enter, and it settles on the glass. Click a note to remove it.
+# The notes are Reshell's own, so every skin that you allow shows the same ones, and they stay when this skin goes.
+# Made from the example `notes`. No script.
+
+format = 2
+name = "Frosted Notes"
+about = "Write a line on the desktop and press Enter, and it settles on the glass. Click a note to remove it."
+kind = "widget"
+
+[permissions]
+items = ["note"]
+keep = ["note"]
+
+[my]
+line = ""
+
+[data.notes]
+from = "items"
+kinds = ["note"]
+
+[colors]
+paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
+raised = "#ffffff4d"                        # a smaller piece of glass on it
+lit = "#ffffff85"                           # and the same under the mouse
+sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffffe6"                         # the upper edge, where the light catches
+shade = "#ffffff40"                         # and the lower one
+ink = "#0f1c28"
+quiet = "#2b3b49"
+accent = "#0a4468"
+
+[springs]
+calm = { speed = 22, damping = 1 }
+settle = { speed = 14, damping = 0.9 }
+
+[panel.notes]
+place = "free"
+x = 782                                     # beside the calendar and the weather
+y = 60
+drag = true
+layer = "desktop"
+direction = "stack"
+width = 300
+padding = 0
+radius = 30
+background = "paper"
+backdrop = "blur"
+border = ["glint", "shade"]
+shadow = 0.5
+text_color = "ink"
+content = ["film", "grain", "sheet"]
+
+# The frost: light from above and a fine grain. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
+type = "stack"
+width = 0
+height = 0
+mouse = false
+content = ["grains"]
+
+[part.grains]
+type = "grid"
+columns = 2
+gap = 0
+mouse = false
+content = ["dust", "dust", "dust", "dust"]
+
+[part.dust]
+type = "image"
+file = "grain.png"                          # drawn by tools/make-frost.py
+size = 450
+mouse = false
+
+[part.sheet]
+type = "column"
+width = "fill"
+padding = [20, 18, 18, 18]
+gap = 12
+content = ["top", "write", "list"]
+when."data.notes.waiting" = { content = ["top", "no_answer"] }
+
+[part.top]
+type = "row"
+width = "fill"
+content = ["title"]
+when."data.notes.removed" = { content = ["title", "room", "undo"] }
+[part.title]
+text = "Notes"
+text_size = 18
+text_weight = 600
+padding = [0, 4]
+[part.room]
+type = "space"
+size = "flex"
+
+[part.undo]                                 # only there after one was removed
+text = "Put it back"
+label = "Put the note back that was removed last"
+padding = [4, 10]
+radius = 10
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+on.click = "undo remove"
+[part.undo.when.hover]
+background = "lit"
+[part.undo.when.pressed]
+scale = 0.9
+
+[part.no_answer]
+text = "Waiting for your permission. You can change your answer in Reshell's control panel."
+width = "fill"
+wrap = true
+text_align = "left"
+color = "quiet"
+
+[part.write]
+type = "field"
+value = "my.line"
+placeholder = "Write something, then Enter"
+width = "fill"
+height = 34
+padding = [0, 12]
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+on.enter = ["add note my.line", "empty my.line"]
+[part.write.when.focus]
+border = "accent"
+
+[part.list]
+type = "list"
+of = "data.notes"
+each = "note"                               # one copy of [part.note] for every entry
+gap = 6
+stagger = 60                                # one after the other when several move
+width = "fill"
+
+[part.note]
+type = "row"
+width = "fill"
+padding = [8, 12]
+gap = 10
+radius = 14
+background = "raised"
+border = ["glint", "shade"]
+move = "settle"
+content = ["dot", "words"]
+label = "{item.title}. Click to remove"
+on.click = "remove item"
+when."not item.own" = { label = "{item.title}, from {item.source}" }
+[part.note.when.hover]
+background = "lit"
+[part.note.when.new]
+y = -14
+opacity = 0
+[part.note.when.gone]
+x = 24
+opacity = 0
+move = "calm"
+
+[part.dot]
+type = "shape"
+shape = "circle"
+size = 6
+background = "accent"
+
+[part.words]
+text = "{item.title}"
+wrap = true
+width = "fill"
+text_align = "left"

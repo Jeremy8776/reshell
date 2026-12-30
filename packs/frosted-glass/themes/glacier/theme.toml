@@ -1,0 +1,18 @@
+# Glacier: the blue that is deep inside old ice. A theme for every skin of Frosted Glass.
+name = "Glacier"
+
+[colors]
+paper = "#c6e4f5c7"
+sheen = "#ffffff66"
+clear = "#ffffff00"
+raised = "#ffffff4d"
+lit = "#ffffff85"
+glint = "#ffffffeb"
+shade = "#ffffff4d"
+line = "#06283d2e"
+ink = "#06202f"
+quiet = "#1c3e52"
+accent = "#004668"
+glow = "#00618f"
+call = "#6e0e26"
+tip = "#eff8fdf7"

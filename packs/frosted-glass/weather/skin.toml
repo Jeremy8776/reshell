@@ -1,0 +1,266 @@
+# Frosted weather: how it is outside now, and the next five days, seen through frosted glass. No script.
+# Made from the example `weather`.
+
+format = 2
+name = "Frosted Weather"
+about = "The weather now and for five days, from Open-Meteo. Fill in where you are, and it begins."
+kind = "widget"
+
+# Reshell asks you once, and goes to no other address for this skin. The service sees your internet address and the
+# place that you have filled in. It is free and needs no key.
+[permissions]
+web = ["api.open-meteo.com"]
+
+# These are on the page of the skin in Reshell's control panel. What you answer is not in this file.
+[ask.place]
+label = "What to call the place"
+
+[ask.latitude]
+label = "Latitude, such as 51.5"
+kind = "number"
+
+[ask.longitude]
+label = "Longitude, such as -0.1"
+kind = "number"
+
+[ask.unit]
+label = "Degrees in"
+kind = "choice"
+of = ["celsius", "fahrenheit"]
+default = "celsius"
+
+[data.weather]
+from = "web"
+address = "https://api.open-meteo.com/v1/forecast?latitude={ask.latitude}&longitude={ask.longitude}&temperature_unit={ask.unit}&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto"
+every = 900
+pick = { temp = "current.temperature_2m", feels = "current.apparent_temperature", code = "current.weather_code" }
+rows = "daily"                              # a group of lists: entry 3 has the third of each
+row = { id = "time", day = "time", code = "weather_code", high = "temperature_2m_max", low = "temperature_2m_min" }
+
+[colors]
+paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
+raised = "#ffffff4d"                        # a smaller piece of glass on it
+sheen = "raised"                            # the light that falls on it from above. It follows a theme that does not know it
+clear = "#ffffff00"                         # and where that light ends
+glint = "#ffffffe6"                         # the upper edge, where the light catches
+shade = "#ffffff40"                         # and the lower one
+line = "#0f1c2829"
+ink = "#0f1c28"
+quiet = "#2b3b49"
+accent = "#0a4468"
+
+[springs]
+calm = { speed = 22, damping = 1 }
+
+[panel.weather]
+place = "free"
+x = 468                                     # between the calendar and the notes
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+direction = "stack"
+width = 300
+padding = 0
+radius = 30
+background = "paper"
+border = ["glint", "shade"]
+text_color = "ink"
+label = "Weather"
+move = "calm"
+content = ["film", "grain", "sheet"]
+
+# The frost: light from above and a fine grain. All that is in the panel lies on it.
+
+[part.film]
+type = "shape"
+width = "fill"
+height = "fill"
+background = ["sheen", "clear"]
+mouse = false
+
+[part.grain]                                # it has no size, so it is never in the way of the panel, which cuts off what sticks out
+type = "stack"
+width = 0
+height = 0
+mouse = false
+content = ["grains"]
+
+[part.grains]
+type = "grid"
+columns = 2
+gap = 0
+mouse = false
+content = ["dust", "dust", "dust", "dust"]
+
+[part.dust]
+type = "image"
+file = "grain.png"                          # drawn by tools/make-frost.py
+size = 450
+mouse = false
+
+[part.sheet]
+type = "column"
+width = "fill"
+padding = [20, 22]
+gap = 12
+content = ["place", "now", "line", "days", "source"]
+when."data.weather.waiting" = { content = ["place", "waits"] }
+when."not ask.latitude or not ask.longitude" = { content = ["place", "hint"] }
+
+[part.place]
+text = "{ask.place}"
+width = "fill"
+text_align = "left"
+text_size = 14
+text_weight = 700
+wrap = false
+when."not ask.place" = { text = "Weather" }
+
+[part.hint]
+text = "Hold Shift and right-click here, open the control panel, and fill in where you are."
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.waits]
+text = "Looking out of the window..."
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+when."data.weather.failed" = { text = "Nothing came from Open-Meteo. Are the numbers of the place right? Reshell tries again by itself." }
+
+# Now
+
+[part.now]
+type = "row"
+width = "fill"
+gap = 14
+move = "calm"
+label = "{data.weather.temp:0} degrees, feels like {data.weather.feels:0}"
+content = ["sign", "temp", "flex", "words"]
+when."data.weather.code >= 71 and data.weather.code < 80" = { content = ["snow", "temp", "flex", "words"] }
+when."data.weather.code >= 85 and data.weather.code < 95" = { content = ["snow", "temp", "flex", "words"] }
+when."data.weather.failed" = { opacity = 0.5 }     # it is the last answer, and gets older
+
+[part.sign]
+type = "icon"
+symbol = "E706"                             # the sun
+size = 34
+color = "accent"
+when."data.weather.code >= 2" = { symbol = "E753", color = "ink" }
+when."data.weather.code >= 51" = { symbol = "EB42" }
+when."data.weather.code >= 95" = { symbol = "E945", color = "accent" }
+
+# The icon font of Windows has no snow, so this is a letter of another font. The
+# better known snowflake would come as an emoji, with colours of its own.
+[part.snow]
+text = "❅"
+width = 34
+text_size = 44
+
+[part.temp]
+text = "{data.weather.temp:0}°"
+text_size = 54
+text_weight = 200
+
+[part.flex]
+type = "space"
+size = "flex"
+
+[part.words]
+type = "column"
+gap = 2
+content = ["sky", "feels"]
+
+# The numbers are those of the World Meteorological Organization. The last line that applies wins.
+[part.sky]
+text = "Clear"
+align = "right"
+text_align = "right"
+text_weight = 600
+when."data.weather.code >= 1" = { text = "Fair" }
+when."data.weather.code >= 2" = { text = "Some clouds" }
+when."data.weather.code >= 3" = { text = "Cloudy" }
+when."data.weather.code >= 45" = { text = "Fog" }
+when."data.weather.code >= 51" = { text = "Drizzle" }
+when."data.weather.code >= 61" = { text = "Rain" }
+when."data.weather.code >= 71" = { text = "Snow" }
+when."data.weather.code >= 80" = { text = "Showers" }
+when."data.weather.code >= 85" = { text = "Snow showers" }
+when."data.weather.code >= 95" = { text = "Thunder" }
+
+[part.feels]
+text = "Feels like {data.weather.feels:0}°"
+align = "right"
+text_align = "right"
+text_size = 12
+color = "quiet"
+
+[part.line]
+type = "shape"
+width = "fill"
+height = 1
+background = "line"
+
+# The next days
+
+[part.days]
+type = "list"
+of = "data.weather"
+each = "day"
+direction = "column"
+width = "fill"
+gap = 8
+when."data.weather.failed" = { opacity = 0.5 }
+
+[part.day]
+type = "row"
+width = "fill"
+gap = 10
+label = "{item.day:dddd}, {item.high:0} degrees, at night {item.low:0}"
+content = ["day_name", "day_sign", "flex", "day_high", "day_low"]
+when."item.code >= 71 and item.code < 80" = { content = ["day_name", "day_snow", "flex", "day_high", "day_low"] }
+when."item.code >= 85 and item.code < 95" = { content = ["day_name", "day_snow", "flex", "day_high", "day_low"] }
+
+[part.day_name]
+text = "{item.day:dddd}"
+width = 110
+text_align = "left"
+
+[part.day_sign]
+type = "icon"
+symbol = "E706"
+size = 16
+color = "accent"
+when."item.code >= 2" = { symbol = "E753", color = "ink" }
+when."item.code >= 51" = { symbol = "EB42" }
+when."item.code >= 95" = { symbol = "E945", color = "accent" }
+
+[part.day_snow]
+text = "❅"
+width = 16
+height = 16
+text_size = 21
+
+[part.day_high]
+text = "{item.high:0}°"
+width = 36
+text_align = "right"
+text_weight = 600
+
+[part.day_low]
+text = "{item.low:0}°"
+width = 36
+text_align = "right"
+color = "quiet"
+
+# The service asks to be named wherever its numbers are shown.
+[part.source]
+text = "Weather data by Open-Meteo.com"
+width = "fill"
+text_align = "left"
+text_size = 11
+color = "quiet"
+when."data.weather.age >= 60" = { text = "Open-Meteo.com, {data.weather.age} minutes ago" }

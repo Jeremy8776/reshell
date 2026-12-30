@@ -1,0 +1,684 @@
+# Frosted island: a pebble of frosted glass at the top of the screen that grows into whatever is going on: a song, a notification,
+# a question, the volume. Made from the example `island`, with its script.
+
+format = 2
+name = "Frosted Island"
+about = "A pebble of frosted glass at the top of the screen that grows for a song, a notification, a question that you can answer there, or a change of the volume."
+kind = "bar"
+
+# Reshell asks you once. It works without: then the buttons, the slider and the notifications stay away.
+# To do without notifications, take out the first line, [data.news], and what says "news" further down.
+[permissions]
+notifications = true
+control = ["media", "volume", "notifications", "answers"]
+
+[data.song]
+from = "media"
+
+[data.news]
+from = "notifications"
+
+[data.asks]                                 # what waits for an answer: notifications with buttons, and programs that ask
+from = "questions"
+
+[colors]
+paper = "#eef4f8b8"                         # the frosted ground, which lets the wallpaper through
+raised = "#ffffff4d"                        # a smaller piece of glass on it
+lit = "#ffffff85"                           # and the same under the mouse
+glint = "#ffffffe6"                         # the upper edge, where the light catches
+shade = "#ffffff40"                         # and the lower one
+ink = "#0f1c28"
+quiet = "#2b3b49"
+accent = "#0a4468"
+
+[springs]
+grow = { speed = 16, damping = 0.85 }
+calm = { speed = 22, damping = 1 }
+arrive = { speed = 15, damping = 0.95 }
+
+# The pill. What it holds depends on what goes on. The last line that applies wins, so the volume comes before all others.
+
+[panel.island]
+place = "top"
+margin = 6
+direction = "stack"
+padding = [8, 16]
+radius = 18
+background = "paper"
+border = ["glint", "shade"]
+text_color = "ink"
+shadow = 0.5
+move = "grow"
+label = "Island"
+script = "island.luau"                      # beside this file
+content = ["idle", "ear"]
+on.change = { of = "volume", do = "run loud" }
+on.hover = "run come"
+on.leave = "run go"
+when."data.song.playing" = { content = ["now", "ear"], padding = [6, 14, 6, 7] }
+when.hover = { content = ["today", "ear"], padding = [14, 22], radius = 26 }
+when."hover and data.song.title" = { content = ["player", "ear"], padding = 14, radius = 30 }
+when."(data.news.fresh or reading) and data.news.count > 0" = { content = ["news", "ear"], padding = [9, 12, 9, 9], radius = 24 }
+when."reading and data.news.count > 0" = { padding = [16, 18, 16, 16], radius = 30 }
+when.loud = { content = ["sound", "ear"], padding = [10, 18], radius = 20 }
+when."data.asks.count > 0" = { content = ["waiting", "ear"], padding = [7, 14, 7, 9], radius = 20 }
+when."data.asks.count > 0 and (asking or near)" = { content = ["asks", "ear"], padding = 10, radius = 30 }
+
+[part.ear]                                  # nobody sees it. It hears of new questions, whatever else is shown
+type = "space"
+size = 0
+on.change = { of = "data.asks.count", do = "run wonder" }
+
+# Nothing going on: the time
+
+[part.idle]
+text = "{time:HH:mm}"
+on.change = { of = "muted", do = "run loud" }   # a panel can watch one value, so its content watches this one
+text_size = 13
+text_weight = 600
+move = "arrive"
+when.new = { opacity = 0, scale = 0.92 }
+
+# The mouse is on it, and there is no song: the day as well
+
+[part.today]
+type = "column"
+on.change = { of = "muted", do = "run loud" }
+gap = 2
+move = "arrive"
+content = ["big", "date"]
+when.new = { opacity = 0, scale = 0.94 }
+
+[part.big]
+text = "{time:HH:mm}"
+text_size = 40
+text_weight = 300
+
+[part.date]
+text = "{time:dddd d MMMM}"
+color = "quiet"
+
+# A song plays: its cover and its name
+
+[part.now]
+type = "row"
+on.change = { of = "muted", do = "run loud" }
+gap = 9
+move = "arrive"
+label = "{data.song.title}, {data.song.artist}"
+content = ["small_cover", "name", "clock"]
+when.new = { opacity = 0, scale = 0.94 }
+
+[part.small_cover]
+type = "image"
+of = "data.song.cover"
+size = 24
+
+[part.name]
+text = "{data.song.title}"
+width = 150
+text_align = "left"
+text_weight = 600
+wrap = false
+
+[part.clock]
+text = "{time:HH:mm}"
+color = "quiet"
+
+# The mouse is on it while there is a song: the whole player
+
+[part.player]
+type = "row"
+on.change = { of = "muted", do = "run loud" }
+gap = 14
+move = "arrive"
+content = ["cover", "words"]
+when.new = { opacity = 0, scale = 0.94 }
+
+[part.cover]
+type = "stack"
+width = 84
+height = 84
+radius = 16
+background = "raised"
+content = ["note", "picture"]
+
+[part.note]
+type = "icon"
+symbol = "E8D6"                             # stands there until there is a cover
+size = 26
+color = "quiet"
+
+[part.picture]
+type = "image"
+of = "data.song.cover"
+size = 84
+
+[part.words]
+type = "column"
+width = 230
+gap = 5
+content = ["title", "artist", "buttons"]
+
+[part.title]
+text = "{data.song.title}"
+width = "fill"
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.artist]
+text = "{data.song.artist}"
+width = "fill"
+text_align = "left"
+wrap = false
+color = "quiet"
+when."not data.song.artist" = { text = "{data.song.app}" }
+
+[part.buttons]
+type = "row"
+gap = 6
+content = ["back", "play", "next"]
+
+[part.back]
+type = "stack"
+width = 34
+height = 30
+radius = 15
+move = "calm"
+label = "Previous"
+content = ["back_sign"]
+on.click = "media previous"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.back_sign]
+type = "icon"
+symbol = "E892"
+size = 13
+
+[part.play]
+type = "stack"
+width = 44
+height = 30
+radius = 15
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "Play"
+content = ["play_sign"]
+on.click = "media play"                     # or pause
+when.hover = { background = "lit" }
+when."data.song.playing" = { label = "Pause" }
+when.pressed = { scale = 0.9 }
+
+[part.play_sign]
+type = "icon"
+symbol = "E768"
+size = 13
+when."data.song.playing" = { symbol = "E769" }
+
+[part.next]
+type = "stack"
+width = 34
+height = 30
+radius = 15
+move = "calm"
+label = "Next"
+content = ["next_sign"]
+on.click = "media next"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.next_sign]
+type = "icon"
+symbol = "E893"
+size = 13
+
+# A notification came: the newest one, for about six seconds. With the mouse on it, it opens up and stays: all of its text,
+# and what to do with it. The script switches "reading" for that.
+
+[part.news]
+type = "list"
+of = "data.news"
+each = "one"
+most = 1
+direction = "column"
+
+[part.one]
+type = "row"
+width = 350
+gap = 12
+move = "grow"
+label = "{item.app}: {item.title}"
+content = ["tile", "says"]
+on.hover = "run read"
+on.click = ["open item", "clear island.reading"]   # goes to the program that sent it
+when."island.reading" = { width = 420, gap = 16 }
+when."not item.app" = { label = "{item.title}" }
+when.new = { opacity = 0, y = -14 }
+
+[part.tile]
+type = "stack"
+width = 38
+height = 38
+radius = 12
+align = "top"
+background = "raised"
+border = ["glint", "shade"]
+move = "grow"
+content = ["icon"]
+when."island.reading" = { width = 48, height = 48, radius = 15 }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 24
+move = "grow"
+when."island.reading" = { scale = 1.25 }
+
+[part.says]
+type = "column"
+width = 300                                 # a fixed one, so that a long text ends in dots
+gap = 2
+content = ["head", "more"]
+when."island.reading" = { width = 356, gap = 6, content = ["from", "head", "more", "answers"] }
+
+[part.from]                                 # who sent it, only when it is open
+text = "{item.app}"
+width = "fill"
+text_size = 11
+text_weight = 600
+text_align = "left"
+wrap = false
+color = "accent"
+when."not item.app" = { text = "Notification" }
+when.new = { opacity = 0, y = 6 }
+
+[part.head]
+type = "row"
+width = "fill"
+gap = 10
+content = ["subject", "when_it_came"]
+
+[part.subject]
+text = "{item.title}"
+width = "fill"
+text_size = 14
+text_weight = 650
+text_align = "left"
+wrap = true
+when."not island.reading" = { height = 19 } # one line
+when."island.reading" = { text_size = 16 }
+
+[part.when_it_came]
+text = "{item.time:HH:mm}"
+text_size = 11
+align = "top"
+color = "quiet"
+
+[part.more]
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+when."not island.reading" = { height = 18 }
+when."island.reading" = { color = "ink" }
+when."not item.text" = { text = "", height = 0 }
+
+[part.answers]
+type = "row"
+width = "fill"
+padding = [8, 0, 0, 0]
+gap = 8
+content = ["open_it", "dismiss_it"]
+when.new = { opacity = 0, y = 10 }
+
+[part.open_it]
+type = "stack"
+width = "fill"
+height = 34
+radius = 17
+background = "lit"
+border = "accent"
+move = "calm"
+label = "Open"
+content = ["open_word"]
+on.click = ["open item", "clear island.reading"]
+when.hover = { scale = 1.02 }
+when.pressed = { scale = 0.96 }
+
+[part.open_word]
+text = "Open"
+text_weight = 600
+color = "accent"
+
+[part.dismiss_it]
+type = "stack"
+width = "fill"
+height = 34
+radius = 17
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "Dismiss"
+content = ["dismiss_word"]
+on.click = ["dismiss item", "clear island.reading"]   # also takes it out of Windows' own notification centre
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.dismiss_word]
+text = "Dismiss"
+text_weight = 600
+
+# The volume changed: a slider, for a second and a half
+
+[part.sound]
+type = "row"
+on.change = { of = "muted", do = "run loud" }
+gap = 12
+move = "arrive"
+content = ["sound_sign", "level", "number"]
+when.new = { opacity = 0, scale = 0.94 }
+
+[part.sound_sign]
+type = "icon"
+symbol = "E767"
+size = 16
+when."volume < 50" = { symbol = "E994" }
+when."volume < 20" = { symbol = "E993" }
+when."muted or volume == 0" = { symbol = "E74F" }
+
+[part.level]
+type = "slider"
+value = "volume"
+width = 170
+height = 6
+knob = 0
+fill = "accent"
+background = "raised"
+label = "Volume"
+
+[part.number]
+text = "{volume}"
+width = 26
+text_weight = 600
+text_align = "right"
+
+# Something waits for an answer. A new question is there with its buttons for a while. Then it rests as one line, until the mouse gets to it.
+# When there are more, the newest lies on top of the others, and the mouse spreads them out. The script switches "asking" and "near".
+
+[part.waiting]
+type = "row"
+gap = 10
+move = "arrive"
+content = ["newest", "how_many"]
+when.new = { opacity = 0, scale = 0.94 }
+
+[part.newest]
+type = "list"
+of = "data.asks"
+each = "newest_one"
+most = 1
+
+[part.newest_one]
+type = "row"
+gap = 8
+label = "{item.app} asks: {item.title}"
+content = ["who", "what"]
+
+[part.who]
+type = "icon"
+of = "item"
+size = 18
+
+[part.what]
+text = "{item.title}"
+text_weight = 600
+wrap = false
+
+[part.how_many]
+type = "stack"
+height = 20
+padding = [0, 7]
+radius = 10
+background = "lit"
+border = "accent"
+content = ["number_of_them"]
+when."data.asks.count < 2" = { content = [], width = 0, padding = 0, opacity = 0 }
+
+[part.number_of_them]
+text = "{data.asks.count}"
+text_size = 11
+text_weight = 700
+color = "accent"
+
+[part.asks]
+type = "list"
+of = "data.asks"
+each = "card"
+most = 5
+more = "others"
+direction = "column"
+gap = 7
+scroll = true
+move = "arrive"
+when."not island.near" = { gap = 3 }
+when.new = { opacity = 0, scale = 0.9 }
+
+[part.others]
+text = "{more} more"
+color = "quiet"
+when."not island.near" = { text = "", height = 0 }
+
+[part.card]
+type = "column"
+width = 430
+padding = 13
+gap = 10
+radius = 21
+background = "raised"
+border = ["glint", "shade"]
+move = "grow"
+label = "{item.app} asks: {item.title}. {item.text}"
+content = ["top", "beside"]
+on.click = "open item"                      # the program that asks
+when."item.buttons == 1" = { content = ["top", "single"] }
+when."item.buttons > 2" = { content = ["top", "below"] }
+when."not first and not island.near" = { content = [], width = 400, height = 5, padding = 0, radius = 3 }
+when.new = { opacity = 0, y = -16 }
+
+[part.top]
+type = "row"
+width = "fill"
+gap = 12
+content = ["sign", "words_of_it", "later"]
+
+[part.sign]
+type = "stack"
+width = 40
+height = 40
+radius = 13
+align = "top"
+background = "raised"
+border = ["glint", "shade"]
+content = ["sign_icon"]
+
+[part.sign_icon]
+type = "icon"
+of = "item"
+size = 26
+
+[part.words_of_it]
+type = "column"
+width = "fill"
+gap = 3
+content = ["asker", "question", "all_about_it"]
+
+[part.asker]
+text = "{item.app}"
+width = "fill"
+text_size = 11
+text_weight = 600
+text_align = "left"
+wrap = false
+color = "accent"
+when."not item.app" = { text = "A program" }
+
+[part.question]
+text = "{item.title}"
+width = "fill"
+text_size = 15
+text_weight = 650
+text_align = "left"
+wrap = true
+
+[part.all_about_it]                         # a long one scrolls
+type = "column"
+width = "fill"
+scroll = true
+most_height = 270
+content = ["about_it"]
+when."not item.text" = { content = [], height = 0 }
+
+[part.about_it]                             # all of it: nobody should allow what they cannot read
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.later]                                # puts it away without an answer
+type = "stack"
+width = 26
+height = 26
+radius = 13
+align = "top"
+move = "calm"
+label = "Put away without an answer"
+content = ["later_sign"]
+on.click = "dismiss item"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.9 }
+
+[part.later_sign]
+type = "icon"
+symbol = "E711"
+size = 10
+color = "quiet"
+
+[part.single]
+type = "row"
+width = "fill"
+content = ["first_answer"]
+
+[part.beside]
+type = "row"
+width = "fill"
+gap = 8
+content = ["first_answer", "second_answer"]
+
+[part.below]                                # more than two: below each other, so that each has room for its words
+type = "column"
+width = "fill"
+gap = 6
+content = ["first_answer", "second_answer", "third_answer"]
+when."item.buttons == 4" = { content = ["first_answer", "second_answer", "third_answer", "fourth_answer"] }
+when."item.buttons == 5" = { content = ["first_answer", "second_answer", "third_answer", "fourth_answer", "fifth_answer"] }
+
+[part.first_answer]
+type = "stack"
+width = "fill"
+padding = [8, 12]
+radius = 17
+background = "lit"
+border = "accent"
+move = "calm"
+label = "{item.button_1}"
+content = ["first_word"]
+on.click = "answer 1"
+when.hover = { scale = 1.02 }
+when.pressed = { scale = 0.96 }
+
+[part.first_word]
+text = "{item.button_1}"
+text_weight = 600
+wrap = true
+color = "accent"
+
+[part.second_answer]
+type = "stack"
+width = "fill"
+padding = [8, 12]
+radius = 17
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "{item.button_2}"
+content = ["second_word"]
+on.click = "answer 2"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.second_word]
+text = "{item.button_2}"
+text_weight = 600
+wrap = true
+
+[part.third_answer]
+type = "stack"
+width = "fill"
+padding = [8, 12]
+radius = 17
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "{item.button_3}"
+content = ["third_word"]
+on.click = "answer 3"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.third_word]
+text = "{item.button_3}"
+text_weight = 600
+wrap = true
+
+[part.fourth_answer]
+type = "stack"
+width = "fill"
+padding = [8, 12]
+radius = 17
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "{item.button_4}"
+content = ["fourth_word"]
+on.click = "answer 4"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.fourth_word]
+text = "{item.button_4}"
+text_weight = 600
+wrap = true
+
+[part.fifth_answer]
+type = "stack"
+width = "fill"
+padding = [8, 12]
+radius = 17
+background = "raised"
+border = ["glint", "shade"]
+move = "calm"
+label = "{item.button_5}"
+content = ["fifth_word"]
+on.click = "answer 5"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.fifth_word]
+text = "{item.button_5}"
+text_weight = 600
+wrap = true

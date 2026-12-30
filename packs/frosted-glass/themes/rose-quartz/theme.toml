@@ -1,0 +1,18 @@
+# Rose Quartz: pale pink stone with light in it. A theme for every skin of Frosted Glass.
+name = "Rose Quartz"
+
+[colors]
+paper = "#f7dde4c7"
+sheen = "#ffffff66"
+clear = "#ffffff00"
+raised = "#ffffff4d"
+lit = "#ffffff85"
+glint = "#ffffffeb"
+shade = "#ffffff4d"
+line = "#36101c2e"
+ink = "#2c0d17"
+quiet = "#54293a"
+accent = "#73103a"
+glow = "#a11d55"
+call = "#760b0b"
+tip = "#fdf5f7f7"
