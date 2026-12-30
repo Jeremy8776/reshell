@@ -20,7 +20,7 @@ open source programs for free. Three things to know first:
 |---|---|
 | A public repository, with everything needed to build it | Done: https://github.com/Jeremy8776/reshell |
 | An open source licence approved by the OSI, for all parts, and no second commercial licence | Done: MIT or Apache-2.0 |
-| Already released, in the form that will be signed | Prepared: version 0.2.0, unsigned. It counts once it is published |
+| Already released, in the form that will be signed | Prepared: version 0.2.1, unsigned. It counts once it is published |
 | A page that says what the program does | Done: the README |
 | A page called "Code signing policy" | Done: [the policy](CODE-SIGNING-POLICY.md), linked from the README and the release. Its second paragraph changes once they have said yes |
 | Sign-in with a second factor, on GitHub and SignPath | You |
