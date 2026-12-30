@@ -417,7 +417,7 @@ fn still(l: Look) -> Look {
     Look { x: 0.0, y: 0.0, scale: 1.0, rotate: 0.0, opacity: 1.0, border: NONE, under: NONE, ..l }
 }
 
-fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {
+pub(crate) fn plain(key: String, r: Rect, look: Look, motion: Motion) -> Node {
     Node {
         key,
         part: None,

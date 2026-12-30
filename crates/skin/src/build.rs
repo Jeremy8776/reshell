@@ -220,6 +220,7 @@ impl Stage<'_> {
             look,
         };
         self.session.hold_up(&mut body);
+        body.kids.extend(self.session.band_in(self.skin, &body));
         Scene {
             key: root.key,
             panel,

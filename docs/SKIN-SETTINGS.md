@@ -145,6 +145,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
+| `handle` | The name of a part in the panel, such as `"strip"`: only pulling there moves the panel. Buttons in it still work. In a list with `choose = "click"` pulling beside the files then [draws a box](#several-files-at-once) that chooses them. | none: any place that does nothing else |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
 | `peek` | true opens the panel by itself while the mouse rests on the button of a window, and closes it a moment after the mouse has left. It needs `of = "item"` and a place beside the entries of a list of windows. See [a look at a window](#a-look-at-a-window). | false |
@@ -184,7 +185,7 @@ on.click = "close files"
 ```
 
 - It has a button on the taskbar and is in Alt+Tab, under the name in `label`. Other windows lie over it and it over them, whichever was used last.
-- You move it by any place in it that does nothing else, and pull its edges and corners to change its size. Reshell keeps both. `width` and `height` are what it has at first.
+- You move it by any place in it that does nothing else, or only by the part in `handle`, and pull its edges and corners to change its size. Reshell keeps both. `width` and `height` are what it has at first.
   "Put it back" on the page of the skin in the control panel forgets them.
 - It starts out with `place = "free"` in the middle of the screen, `layer = "normal"`, `drag = true`, `keys = true` and `margin = 0`. `x` and `y` give it another place at first.
 - Give the parts inside `width = "fill"` or `height = "fill"`, or they do not follow when its size changes.
@@ -1440,6 +1441,9 @@ Neither opens anything. Show what is chosen with `when.chosen` in the part that 
 - `choose = "click"` is the way of Explorer: a click alone chooses that file and lets go of the others, and only a double click does what the skin says under `on.click`.
   That goes for everything inside the entry, so a button in there waits for the double click, too. Enter and screen readers open at once.
   The arrows, Home, End, Page Up and Page Down go through the files as in Explorer, with Shift they choose all on the way, and letters go to a name that begins with them.
+- **A box around files chooses them**, in a panel with `handle` and a list with `choose = "click"`: press the mouse in the empty space in or around the list and pull. With Shift the files from before stay chosen, with Ctrl those in the box change sides.
+  Above or below the list it scrolls. Where the entries are rows (`type = "row"`), the box can begin in the empty space of a row too, and a pull at its picture or its text carries the file. A chosen one is carried from any place in it.
+  The box has the colour `accent` of the skin.
 - At most 2,000 files at a time.
 
 #### Changing files
@@ -1593,7 +1597,7 @@ when.receiving = { background = "#ffffff33" }
 text = "Drop files here"
 ```
 
-- **Pulling a file carries the file, and pulling anything else moves the panel.** So leave some room in the panel beside the files, such as a line at its top. In a list without `drag` pulling a file moves the panel as well.
+- **Pulling a file carries the file, and pulling anything else moves the panel**, unless it has a [`handle`](#several-files-at-once). So leave some room in the panel beside the files, such as a line at its top. In a list without `drag` pulling a file moves the panel as well.
 - **Files land in a list only where the list is.** It is no wider than its files, so give it `width = "fill"`, or nothing can be dropped beside them.
 - A file that is [chosen](#several-files-at-once) takes all the others with it that are chosen. Esc stops it. Reshell has the keyboard meanwhile, and gives it back.
 - **It moves on the same disk and is copied to another one**, as in Explorer. Ctrl copies, Shift moves. The sign at the mouse says what will happen. No shortcuts are made.

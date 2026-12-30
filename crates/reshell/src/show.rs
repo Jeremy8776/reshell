@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::blocks;
 use crate::draw::Ctx;
+use crate::hand::Hold;
 use crate::menu;
 use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
@@ -112,6 +113,10 @@ impl App {
         let places = self.places();
         let now = Instant::now();
         self.desk.session.follow_hiding(self.desk.live.skin(), &places, now);
+        if !matches!(self.desk.hold, Hold::Band(_)) {
+            // The hand can lose it for many reasons, and the picture must not keep it.
+            self.desk.session.band = None;
+        }
         let skin = self.desk.live.skin();
         self.desk.session.tell_chosen(skin);
         self.desk.session.tell_trees(skin);

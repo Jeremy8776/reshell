@@ -9,6 +9,7 @@
 
 mod about;
 mod ask;
+mod band;
 mod branches;
 mod build;
 mod carry;
@@ -85,6 +86,7 @@ pub mod words;
 pub mod write;
 
 pub use ask::{Ask, AskKind};
+pub use band::{Band, Gather};
 pub use branches::Branch;
 pub use build::{Area, PAPER, Stage};
 pub use carry::{Landing, Lift};

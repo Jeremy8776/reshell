@@ -68,6 +68,8 @@ pub struct Session {
     pub(crate) beside: std::collections::BTreeSet<(String, String)>,
     /// The one that the arrows go on from. See `walk.rs`.
     pub(crate) cursor: Option<String>,
+    /// A box that is drawn around files. See `band.rs`.
+    pub band: Option<crate::Band>,
     /// Files are carried over this, and would go there.
     pub receiving: Option<Landing>,
     /// The files in a preview whose picture is there, by their numbers.
@@ -225,7 +227,7 @@ impl Session {
         self.windows.clear();
         self.peeks.clear();
         self.chosen.clear();
-        self.receiving = None;
+        (self.receiving, self.band) = (None, None);
         self.waiting.clear();
         self.effects.clear();
     }

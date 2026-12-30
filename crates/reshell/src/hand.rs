@@ -40,6 +40,8 @@ pub enum Hold {
     /// An entry of a list that goes to another place in it.
     Entry(Box<Mover>),
     Panel(Box<Carry>),
+    /// A box that chooses files.
+    Band(Box<crate::band::Sweep>),
     /// An edge of an ordinary window.
     Size(Box<Pull>),
     /// The edge of a side in a panel.
@@ -294,12 +296,15 @@ impl App {
         }
         let now = Instant::now();
         // The hand stops a panel that flies, wherever it touches it.
-        if !self.desk.views[i].flying(now) && (self.take_file(&key, x, y) || self.take_entry(&key, x, y)) {
+        if !self.desk.views[i].flying(now)
+            && (self.take_band(i, &key, x, y) || self.take_file(&key, x, y) || self.take_entry(&key, x, y))
+        {
             return Ok(());
         }
+        let handle = self.at_handle(i, &key, x, y);
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
         let panel = &skin.panels[view.panel];
-        if !panel.drag || aside || self.is_pinned(&panel.name) {
+        if !panel.drag || !handle || aside || self.is_pinned(&panel.name) {
             return Ok(());
         }
         let caught = view.flying(now);
@@ -331,7 +336,7 @@ impl App {
 
     /// The mouse moves with the button down.
     fn pull(&mut self, x: i32, y: i32) -> Result<()> {
-        if self.pull_side(x) {
+        if self.pull_side(x) || self.pull_band(x, y) {
             return Ok(());
         }
         if let Hold::Slider(key) = &self.desk.hold {
@@ -451,6 +456,12 @@ impl App {
         self.snap = None;
         let (c, clicks) = match std::mem::take(&mut self.desk.hold) {
             Hold::File(..) => (None, true),
+            Hold::Band(b) => {
+                if self.leave_band(&b, up, x, y) {
+                    return Ok(());
+                }
+                (None, true)
+            }
             Hold::Entry(m) => {
                 if self.drop_entry(*m, up) {
                     return Ok(());

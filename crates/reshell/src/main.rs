@@ -10,6 +10,7 @@ mod apps;
 mod args;
 mod asking;
 mod attention;
+mod band;
 mod bar_pins;
 mod bars;
 mod blocks;

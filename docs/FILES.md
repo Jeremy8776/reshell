@@ -56,6 +56,8 @@ Each can be used by itself. The first two change nothing on the disk.
 
 - **The file or the panel?** A list says `drag = true`. Then pulling a file in it always carries the file, and pulling anything else moves the panel. It does not depend on a key or on how
   long the button was down, because nobody could see that.
+- **With `handle` in the panel only that part moves it**, and a pull beside the files draws a box that chooses them. The skin `explorer` has that since 30/12/2026, because Jeremy expects it of a file window.
+  In a row the empty space beside the name begins a box as well. Otherwise a long table would have no place for one.
 - **Dropping here is a change like any other.** It needs the permission for that folder, goes through `crates/files`, and is taken back with "Undo".
 - **A move by another program** is something that Reshell does not see. Explorer moves the file itself, so only Explorer can take it back. So other programs may only move files when the
   person lets the skin change files in that folder. Without that they can copy them. The answer is needed before the pull begins, so the first pull asks.

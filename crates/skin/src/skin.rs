@@ -61,6 +61,8 @@ pub struct Panel {
     /// A bar that is only there while somebody needs it.
     pub slide_away: bool,
     pub drag: bool,
+    /// The part that the mouse has to take to move it. `None`: any place that does nothing else.
+    pub handle: Option<String>,
     /// An ordinary window: on the taskbar, in Alt+Tab, and with a size that the person changes. See `size.rs`.
     pub window: bool,
     /// It opens in place of Explorer, if the person wants that, and this source shows the folder.
