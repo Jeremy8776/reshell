@@ -396,8 +396,8 @@ impl App {
         let busy = focus.and_then(|r| r.get("id"));
         let typed = p.session.list("knobs").iter().find_map(|r| {
             let (id, is) = (r.get("id")?, r.get("shown")?.show());
-            let k = e.knob(&id.show()).filter(|k| k.shown != is && Some(id) != busy)?;
-            Some((k.clone(), is))
+            let k = e.knob(&id.show()).filter(|k| e.said(k) != is && Some(id) != busy)?;
+            Some((k.clone(), e.meant(k, &is)))
         });
         if let Some((k, is)) = typed {
             let done = if is.trim().is_empty() && k.optional() {

@@ -33,7 +33,7 @@ impl Topic {
     /// What it is about, in a few words.
     pub fn says(self) -> &'static str {
         match self {
-            Topic::Colors => "Paper, letters and outlines",
+            Topic::Colors => "Background, text and outlines",
             Topic::Text => "How large and how bold",
             Topic::Shape => "Corners, outlines, shadow",
             Topic::Place => "How large, and where",

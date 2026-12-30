@@ -204,6 +204,12 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   them is closed until somebody opens it, and has the panels and parts. "Point at it" opens it too. A skin without named colours has no
   first level, so its panels are listed at once. The other topics have nothing for the whole skin to begin with, so their lists stay as
   they are.
+- **The editor says "Background", the file says `paper`** (Jeremy, 30/12/2026: "people expect background, text or headings, body etc.").
+  `words.rs` has the everyday name of each usual colour and what it is seen on, and writes the names of parts as a person would. The files
+  and all themes keep the short names, so nothing that people have made breaks. In a field for a colour both can be typed. Headings and
+  body text share `ink`, so they are one line.
+- **The settings get no wider than 720.** On a screen of 2560 a value was a hand's width away from its name. What is left belongs to the
+  panel that is worked on, which stands in the middle of it.
 - **"Point at it"** is quicker than looking for a name: the part under the mouse has an outline, and the click that chooses
   it does nothing else. On another skin it takes that one into the editor. The outline is a text that is shown and never
   saved, like the hop of a spring. A thing that is chosen in the list has it for a moment too.

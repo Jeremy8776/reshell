@@ -3,15 +3,11 @@
 use super::editor::{Editor, color_text, id_of};
 use reshell_skin::knobs::{self, Means, Thing};
 use reshell_skin::topics::{TOPICS, Topic};
+use reshell_skin::words::{self, title};
 use reshell_skin::{Color, Record, Skin, Val};
 
 fn text(s: impl Into<String>) -> Val {
     Val::Text(s.into())
-}
-
-/// A name of the file for people: `clock_time` is "clock time".
-pub fn plain(name: &str) -> String {
-    name.replace('_', " ")
 }
 
 impl Editor {
@@ -19,11 +15,11 @@ impl Editor {
     pub fn values(&mut self, skin: &Skin) -> Record {
         let thing = self.things.iter().find(|t| t.path == self.thing);
         let (name, kind) = thing.map_or(("", ""), |t| (&t.name[..], &t.kind[..]));
-        let under = self.under.as_ref().and_then(|u| Some(plain(u.1.last()?)));
+        let under = self.under.as_ref().and_then(|u| Some(title(u.1.last()?)));
         let mut out = Record::from([
             ("things".into(), Val::List(self.left(skin))),
-            ("thing".into(), text(plain(name))),
-            ("kind".into(), text(kind)),
+            ("thing".into(), text(title(name))),
+            ("kind".into(), text(words::kind(kind))),
             ("knobs".into(), Val::List(self.rows(skin))),
             ("undo".into(), Val::Flag(self.step(true).is_some())),
             ("redo".into(), Val::Flag(self.step(false).is_some())),
@@ -58,12 +54,14 @@ impl Editor {
             let one = |(n, c): (&String, &Color)| {
                 Record::from([
                     ("id".into(), text(n)),
-                    ("name".into(), text(n)),
+                    ("name".into(), text(words::color(n, &self.colors))),
                     ("color".into(), text(color_text(*c))),
                     ("active".into(), Val::Flag(*n == k.shown)),
                 ])
             };
-            skin.colors.iter().map(one).collect::<Vec<_>>()
+            let mut all: Vec<_> = skin.colors.iter().collect();
+            all.sort_by_key(|(n, _)| words::color_rank(n));
+            all.into_iter().map(one).collect::<Vec<_>>()
         });
         out.extend([
             ("coloring".into(), Val::Flag(self.topic == Topic::Colors && !skin.colors.is_empty())),
@@ -106,13 +104,13 @@ impl Editor {
         let theme = self.topic == Topic::Colors && all.iter().any(|(t, _)| Editor::is_theme(&t.path));
         let row = |(t, more): &(&Thing, usize)| {
             let kind = match more {
-                0 => t.kind.clone(),
+                0 => words::kind(&t.kind),
                 1 => "1 part".into(),
                 _ => format!("{more} parts"),
             };
             Record::from([
                 ("id".into(), text(id_of(&t.path))),
-                ("name".into(), text(plain(&t.name))),
+                ("name".into(), text(title(&t.name))),
                 ("kind".into(), text(kind)),
                 // Not a part, which belongs to something above it.
                 ("top".into(), Val::Flag(t.path[0] != "part")),
@@ -182,7 +180,7 @@ impl Editor {
                     let open = state.as_ref().is_some_and(|s| self.states.contains(s));
                     out.push(Record::from([
                         ("id".into(), text(format!("{}|~", id_of(&k.path[..k.path.len() - 1])))),
-                        ("heading".into(), text(plain(&group.replace("item.", "").replace("my.", "")))),
+                        ("heading".into(), text(title(&group.replace("item.", "").replace("my.", "")))),
                         ("spring".into(), Val::Flag(k.path[0] == "springs")),
                         ("state".into(), text(state.clone().unwrap_or_default())),
                         ("open".into(), Val::Flag(open)),
@@ -199,11 +197,15 @@ impl Editor {
                 Means::Color => (false, true, false),
                 Means::Choice => (false, false, true),
             };
+            let whole = k.path[0] == "colors";
+            let says = if whole { words::color_says(&k.path[1]) } else { "" };
             let swatch = if color { skin.color(&k.shown).map(color_text) } else { None };
             out.push(Record::from([
                 ("id".into(), text(id_of(&k.path))),
                 ("label".into(), text(&k.label)),
-                ("shown".into(), text(&k.shown)),
+                ("shown".into(), text(self.said(k))),
+                ("says".into(), text(says)),
+                ("whole".into(), Val::Flag(whole)),
                 ("at".into(), Val::Num(self.at(k) as f64)),
                 ("set".into(), Val::Flag(k.written.is_some())),
                 ("optional".into(), Val::Flag(k.optional())),
@@ -244,18 +246,18 @@ mod tests {
         assert_eq!(e.thing, path("colors"));
         // The panel has no colour of its own, but a part in it has.
         e.fine = true;
-        assert_eq!(list(&mut e, "things", "name"), ["Theme colours", "a"]);
+        assert_eq!(list(&mut e, "things", "name"), ["Theme colours", "A"]);
         assert_eq!(list(&mut e, "things", "kind"), ["whole skin", "1 part"]);
         // The colours of the skin say nothing about its size, so the first thing that does is shown.
         assert!(e.turn(Topic::Place));
         assert_eq!(e.thing, path("panel/a"));
-        assert_eq!(list(&mut e, "things", "name"), ["a", "the b"]);
+        assert_eq!(list(&mut e, "things", "name"), ["A", "The b"]);
         e.pick(path("part/the_b"));
         assert!(!e.turn(Topic::Text), "it stays");
-        assert_eq!(list(&mut e, "things", "name"), ["a", "the b"]);
+        assert_eq!(list(&mut e, "things", "name"), ["A", "The b"]);
         // Whatever was pointed at is in the list, also when it has no such setting yet.
         e.pick(path("panel/a"));
-        assert_eq!(list(&mut e, "things", "name"), ["a", "the b"]);
+        assert_eq!(list(&mut e, "things", "name"), ["A", "The b"]);
         // A second click closes the topic, and the settings on the right stay.
         e.pick(path("part/the_b"));
         assert!(!e.turn(Topic::Text));
@@ -268,7 +270,7 @@ mod tests {
         let mut e = Editor::new(FILE.into(), (1.0, 1.0)).unwrap();
         // What was pointed at can be seen in the list.
         e.pick(path("part/the_b"));
-        assert_eq!(list(&mut e, "things", "name"), ["Theme colours", "a", "the b"]);
+        assert_eq!(list(&mut e, "things", "name"), ["Theme colours", "A", "The b"]);
         assert_eq!(list(&mut e, "things", "fine"), ["no", "yes", "yes"]);
         // Going back to the theme leaves the list as it is, and so does closing the topic for a moment.
         e.pick(path("colors"));
@@ -288,7 +290,7 @@ mod tests {
         e.turn(Topic::Text);
         e.turn(Topic::Colors);
         assert_eq!(e.thing, path("part/the_b"));
-        assert_eq!(list(&mut e, "things", "name"), ["a", "the b"]);
+        assert_eq!(list(&mut e, "things", "name"), ["A", "The b"]);
         assert!(list(&mut e, "things", "tune").is_empty());
     }
 
@@ -314,6 +316,6 @@ mod tests {
         // Springs have a heading each, with the button that shows them.
         e.turn(Topic::Movement);
         e.pick(path("springs"));
-        assert_eq!(list(&mut e, "knobs", "heading"), ["calm"]);
+        assert_eq!(list(&mut e, "knobs", "heading"), ["Calm"]);
     }
 }

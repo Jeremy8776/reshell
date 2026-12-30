@@ -2,6 +2,7 @@
 //! and movement, with the value that is in the file now. Which settings a kind of part has comes from the
 //! reader itself, so the two cannot drift apart. Nothing is changed here; that is `write`.
 use crate::topics::Topic;
+use crate::words;
 use crate::write::{find, quoted};
 use std::sync::LazyLock;
 use toml::de::{DeTable, DeValue};
@@ -315,8 +316,10 @@ fn of(src: &str, doc: &DeTable, thing: &[String]) -> Vec<Knob> {
     let Some(its) = table(doc, thing) else { return vec![] };
     match thing[0].as_str() {
         "colors" => {
-            for name in names(its) {
-                page.add(with(thing, &name), &name, "", Means::Color, "");
+            let mut all = names(its);
+            all.sort_by_key(|n| words::color_rank(n));
+            for name in &all {
+                page.add(with(thing, name), &words::color(name, &all), "", Means::Color, "");
             }
         }
         "springs" => {

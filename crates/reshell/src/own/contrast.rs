@@ -3,8 +3,8 @@
 //!
 //! The line in the picker is always one line high, so that no slider moves away while it is pulled.
 use super::editor::{Editor, id_of};
-use super::editor_rows::plain;
 use reshell_skin::topics::Topic;
+use reshell_skin::words::{self, plain};
 use reshell_skin::{Color, Faint, Record, Skin, Val, faint};
 
 /// Lines in the list. The others are only counted.
@@ -65,7 +65,7 @@ impl Editor {
             Record::from([
                 // The same as in the list on the left, so that a click goes there.
                 ("id".into(), Val::Text(id_of(&["part".into(), f.part.clone()]))),
-                ("name".into(), Val::Text(plain(&f.part))),
+                ("name".into(), Val::Text(words::title(&f.part))),
                 ("says".into(), Val::Text(says(f))),
             ])
         };
@@ -106,7 +106,7 @@ mod tests {
         assert_eq!(rows[0]["says"].show(), "1.3 to 1, needs 4.5, when hover");
         assert_eq!(
             (rows[1]["name"].show(), rows[1]["says"].show()),
-            ("the c".into(), "1.6 to 1, needs 4.5".into())
+            ("The c".into(), "1.6 to 1, needs 4.5".into())
         );
         assert!(rows.iter().all(|r| e.things.iter().any(|t| id_of(&t.path) == r["id"].show())));
         e.turn(Topic::Place);

@@ -3,7 +3,7 @@
 //! text on the screen and saves it.
 use reshell_skin::knobs::{self, Knob, Means, Thing, number};
 use reshell_skin::topics::Topic;
-use reshell_skin::{Color, Faint, write};
+use reshell_skin::{Color, Faint, words, write};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -33,6 +33,8 @@ pub struct Editor {
     /// Path of the thing whose settings are shown.
     pub thing: Path,
     pub knobs: Vec<Knob>,
+    /// The names of the colours in the skin.
+    pub colors: Vec<String>,
     /// The question that is open on the left, and whether the person has closed even that one.
     pub topic: Topic,
     pub folded: bool,
@@ -99,6 +101,7 @@ impl Editor {
             thing: things.first().map(|t| t.path.clone()).unwrap_or_default(),
             things,
             knobs: vec![],
+            colors: vec![],
             topic: Topic::default(),
             folded: false,
             fine: false,
@@ -138,6 +141,8 @@ impl Editor {
     fn look(&mut self) {
         self.things = knobs::things(&self.text);
         self.knobs = knobs::knobs(&self.text, &self.thing);
+        let named = knobs::knobs(&self.text, &["colors".into()]);
+        self.colors = named.into_iter().filter_map(|mut k| k.path.pop()).collect();
         self.fitting = knobs::things_with(&self.text, self.topic).into_iter().map(|t| t.path).collect();
         if self.chosen.as_ref().is_some_and(|c| !self.knobs.iter().any(|k| k.path == *c)) {
             self.chosen = None;
@@ -208,6 +213,17 @@ impl Editor {
 
     pub fn knob(&self, id: &str) -> Option<&Knob> {
         self.knobs.iter().find(|k| id_of(&k.path) == id)
+    }
+
+    /// The value of a setting for people: a colour of the skin by what it is called here.
+    pub fn said(&self, k: &Knob) -> String {
+        let named = k.means == Means::Color && self.colors.contains(&k.shown);
+        if named { words::color(&k.shown, &self.colors) } else { k.shown.clone() }
+    }
+    /// The same the other way round: what was typed, as the file has it.
+    pub fn meant(&self, k: &Knob, typed: &str) -> String {
+        let color = words::color_meant(typed, &self.colors).filter(|_| k.means == Means::Color);
+        color.map_or(typed, |c| &c[..]).to_string()
     }
 
     /// Open or close the choice of a setting.
@@ -408,6 +424,19 @@ mod tests {
         e.choose(path("colors/ink"));
         let v = e.values(&skin(&e));
         assert!(v["picking"].holds() && !v["named"].holds());
+    }
+
+    #[test]
+    fn a_colour_is_shown_and_typed_by_its_everyday_name() {
+        let e = editor("part/b");
+        let k = e.knob("part|b|color").unwrap();
+        assert_eq!((&k.shown[..], &e.said(k)[..]), ("ink", "Text"));
+        for (typed, meant) in [("Text", "ink"), ("ink", "ink"), ("#123456", "#123456")] {
+            assert_eq!(e.meant(k, typed), meant);
+        }
+        // Only a colour is meant that way.
+        let size = e.knob("part|b|text_size").unwrap();
+        assert_eq!(e.meant(size, "Text"), "Text");
     }
 
     #[test]

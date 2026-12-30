@@ -83,13 +83,13 @@ gap = 8
 padding = [8, 10]
 radius = 10
 background = "side"
-content = ["save_theme_field", "save_theme_buttons"]
+content = ["save_theme_text", "save_theme_buttons"]
 
 [part.save_theme_buttons]
 type = "row"
 width = "fill"
 gap = 8
-content = ["save_theme_text", "save_theme_button", "save_theme_all"]
+content = ["save_theme_field", "save_theme_button", "save_theme_all"]
 
 [part.save_theme_text]
 text = "Save as a theme"

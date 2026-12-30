@@ -123,7 +123,7 @@ type = "list"
 of = "my.names"
 each = "named"
 direction = "grid"
-columns = 4
+columns = 3
 align = "left"
 gap = 4
 

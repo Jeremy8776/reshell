@@ -93,10 +93,15 @@ fn place(v: &View) -> Option<Rect> {
 
 /// The room for the panel inside the editor. The program has said how wide it is, and the skin where.
 fn well(v: &View) -> Option<Rect> {
+    find(v, "/dock_room")
+}
+
+/// Where a part of the editor is.
+fn find(v: &View, part: &str) -> Option<Rect> {
     let body = &v.scene.as_ref()?.body;
     let mut found = None;
     body.walk(&mut |n| {
-        if n.key.ends_with("/dock_room") {
+        if n.key.ends_with(part) {
             found = Some(n.touch.offset(body.look.x, body.look.y));
         }
     });
@@ -163,16 +168,38 @@ impl Room {
     }
 }
 
+fn say(own: &mut Desk, name: &str, wide: f32) {
+    let wide = Val::Num(wide as f64);
+    own.changed |= own.session.my.insert(name.into(), wide.clone()) != Some(wide);
+}
+
 /// Say how much room the panel takes inside the editor.
 fn say_well(own: &mut Desk, wide: f32) {
-    let wide = Val::Num(wide as f64);
-    own.changed |= own.session.my.insert("room".into(), wide.clone()) != Some(wide);
+    say(own, "room", wide);
+}
+
+/// What the settings and that room share.
+fn split(own: &Desk) -> f32 {
+    own.views.first().and_then(|v| find(v, "/editor_split")).map_or(0.0, |r| r.w)
 }
 
 impl App {
     /// The panel that is worked on is beside the editor, or the editor has made way for it. Called after each new picture of
     /// the control panel, which needs another one if this has changed it.
     pub fn make_room(&mut self) -> Result<()> {
+        self.place_both()?;
+        if self.editor.is_some()
+            && let Some(own) = self.panel.as_deref_mut()
+        {
+            // With a panel inside, its room takes what is left. Without one the settings would be as wide as the screen.
+            let taken = own.session.my.get("room").and_then(Val::number).unwrap_or(0.0);
+            let wide = if taken > 0.0 { 0.0 } else { dock::alone(split(own)) };
+            say(own, "column", wide);
+        }
+        Ok(())
+    }
+
+    fn place_both(&mut self) -> Result<()> {
         let worked_on = self.its_panel().filter(|p| self.desk.session.is_open(self.desk.live.skin(), *p));
         let of_it = self.desk.views.iter().any(|v| v.fresh && Some(v.panel) == worked_on);
         self.desks_mut().flat_map(|d| &mut d.views).for_each(|v| v.fresh = false);
@@ -291,7 +318,7 @@ impl App {
         let Some(own) = self.panel.as_deref_mut() else { return Ok(()) };
         let room = &mut self.room;
         let to = if full {
-            let wide = dock::well(size, area);
+            let wide = dock::well(size, area, split(own));
             say_well(own, wide.unwrap_or(0.0));
             if own.changed {
                 // It is there in the next picture.
