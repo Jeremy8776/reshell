@@ -114,11 +114,19 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 ## Control panel
 
 - **Drawn by our own engine.** It is a panel like any other, from a skin file that is built into the program
-  (`panel.toml`, `home.toml`, `page.toml`, `layouts.toml`, `connections.toml`, `settings.toml` and one file for each of its groups, `version.toml` and `editor.toml` in `crates/reshell/src/own`). So there is one way of
+  (`panel.toml`, `home.toml`, `gallery.toml`, `page.toml`, `layouts.toml`, `connections.toml`, `settings.toml`, `version.toml`, `editor.toml` and others in `crates/reshell/src/own`). So there is one way of
   drawing, one keyboard, one screen reader.
 - **A desk of its own.** Everything that belongs to one running skin (its panels, values, scripts, answers) is in a `Desk`,
   and the control panel has one as well. A broken skin cannot take the control panel with it.
-- **It opens with folders** (Jeremy, 29/12/2026). First a card for each folder of skins, a click opens it, and another click opens the page of a skin.
+- **Made for the first five minutes** (Jeremy, 30/12/2026: "still a little complicated for first time users"). Somebody new wants to see what there is and switch it on, so:
+  - The first page is "Home": what is on now, with its switch, then the packs, then up to three next steps (colours, the Windows taskbar, starting with Windows). A step goes away when it is done, and "Do not show these" puts all of them away for good (`next_steps` in `settings.toml`).
+  - A pack opens on all of its skins at once, each with a picture and a switch. That is two clicks to a skin that runs, and it was four. The folders are buttons above the pictures, and still a list on the left.
+  - A setting is a switch that says what it does when it is on, such as "Hide the Windows taskbar". Before, it was a button whose words changed with its state. `setting_facts.rs` has all of them, so a new one is one line there.
+  - The page of a skin begins with its picture. What it still waits for comes before its looks, and its file is folded away under "For makers of skins".
+  - It opens at 1240 by 820. A size that somebody has chosen stays.
+- **The pictures are files, `preview.png` beside the skin**, and not painted live: 24 running skins would cost time and memory, and ask for what they may see. `tools/make-previews.py` paints them with made-up data, so nothing of a person is in them.
+  Only the control panel can show a picture by the name of its file. A skin that tries is refused, because it could reach every file that way.
+- **It opens with folders** (Jeremy, 29/12/2026). First a card for each pack or folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
 - **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder with folders in it. The person's own skins and packs stand beside it.
   On the left the roof is open at first. The first page has one card for it, also while nothing stands beside it (Jeremy, 30/12/2026). So it looks the same before and after the first pack is added.
@@ -127,9 +135,9 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Those folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last one and carry a mark, so nobody takes one for something to use every day.
   A copy is in "Your own", whatever it is for, and keeps the mark of a demo.
 - **What belongs together stands together.** On the right one page about the
-  chosen skin, with a row for each question: is it on the screen, how do I change it, what may it do, which keys open it,
+  chosen skin, with a row for each question: which colours, how do I change it, what may it do, which keys open it,
   where is its file. A row that has nothing to say is not there.
-- **Reshell's own settings are a page of their own**, in groups that open and close, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
+- **Reshell's own settings are a page of their own**, one list of switches under four headings, reached from the bottom left: the shortcut, the Windows key, Alt+Tab, the Windows taskbar, the icons on the
   desktop, starting with Windows, new versions and quitting. They hold for every skin, and two of them are rare and have consequences, so they no longer stand below every
   page. A hidden taskbar is named beside "Settings", so whoever misses it finds the way.
 - **A mistake turns the page round**: the mistakes first, then the file they are in, then the rest.

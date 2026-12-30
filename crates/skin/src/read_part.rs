@@ -56,7 +56,7 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
         ("stack", _) => Kind::Holder(Flow::Stack),
         ("list", _) => list(&s, names)?,
         ("icon", _) => icon(&s),
-        ("image", _) => Kind::Image { of: picture(&s) },
+        ("image", _) => Kind::Image { of: picture(&s), files: s.rd.own },
         ("window", _) => Kind::Window,
         ("preview", _) => Kind::Preview,
         ("shape", Sort::Figure) => Kind::Shape(Shape::Figure(points(&s))),
@@ -168,6 +168,7 @@ fn picture(s: &Section) -> Option<Name> {
     let (t, at) = s.text("of")?;
     match Name::parse(t) {
         Ok(n @ (Name::Data(..) | Name::Item(_))) => Some(n),
+        Ok(n @ Name::My(_)) if s.rd.own => Some(n),
         _ => {
             s.rd.report(at, format!("of must be a picture, such as \"data.song.cover\", not \"{t}\""));
             None

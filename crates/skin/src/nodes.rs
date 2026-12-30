@@ -200,9 +200,10 @@ impl Nodes<'_, '_> {
                     n.art = Art::Symbol { symbol, size: w.min(h) };
                 }
             }
-            Kind::Image { of } => {
+            Kind::Image { of, files } => {
                 n.art = match of.as_ref().map(|o| o.get(s)) {
                     Some(Val::Picture(app, version)) => Art::Icon { app, version },
+                    Some(Val::Text(file)) if *files && !file.is_empty() => Art::Photo(file),
                     _ => p.file.clone().map_or(Art::None, Art::Picture),
                 }
             }

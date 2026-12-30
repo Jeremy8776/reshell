@@ -408,7 +408,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
                 }
                 _ => {}
             },
-            Kind::Image { of: Some(n) } if !picture(skin, n) => {
+            Kind::Image { of: Some(n), files: false } if !picture(skin, n) => {
                 let what = "such as \"data.song.cover\" of a source with from = \"media\"";
                 rd.report(
                     *at,

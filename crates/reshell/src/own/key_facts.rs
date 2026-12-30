@@ -174,7 +174,7 @@ mod tests {
             let v =
                 values(&Facts { windows_key, key_opener, opens: false, opens_key: true, ..facts(&[], None) });
             assert!(v["opens"].holds());
-            (v["keys"].show(), v["key_text"].show())
+            (v["keys"].show(), list(&v, "set_keys")[0]["says"].show())
         };
         let mine = Some(("Mine".to_string(), true));
         let off = of(false, mine.clone());
@@ -222,7 +222,7 @@ mod tests {
         let of = |alt_tab, tab_opener| {
             let v = values(&Facts { alt_tab, tab_opener, opens: false, opens_tab: true, ..facts(&[], None) });
             assert!(v["opens"].holds());
-            (v["keys"].show(), v["tab_text"].show())
+            (v["keys"].show(), list(&v, "set_keys")[1]["says"].show())
         };
         let mine = Some(("Mine".to_string(), true));
         let off = of(false, mine.clone());

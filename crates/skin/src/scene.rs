@@ -59,6 +59,8 @@ pub enum Art {
         version: u32,
     },
     Picture(String),
+    /// A picture file that the control panel names. It fills the box, corners and all.
+    Photo(String),
     /// The live picture of this window. Windows itself lays it above everything else in the panel.
     Window {
         app: u64,

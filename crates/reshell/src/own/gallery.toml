@@ -1,0 +1,193 @@
+
+# ---- One folder: a card with a picture for each skin in it. This file goes on where home.toml ends. ----
+# Buttons above the cards leave out all but one sort. The switch on a card works at once, and a click on the rest of it opens
+# the page of the skin.
+
+[part.folder_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 12
+content = ["folder_head", "gallery"]
+when."my.has_sorts" = { content = ["folder_head", "sorts", "gallery"] }
+
+[part.folder_head]
+type = "row"
+width = "fill"
+content = ["folder_title", "frame"]
+
+[part.folder_title]
+type = "column"
+width = "fill"
+gap = 2
+content = ["trail", "folder_name", "folder_about"]
+
+# The pages above this one. Each leads there. The page of a skin has the same.
+[part.trail]
+type = "list"
+of = "my.trail"
+each = "crumb_row"
+direction = "row"
+width = "fill"
+height = 22
+align = "left"
+x = -8
+
+[part.crumb_row]
+type = "row"
+shrink = true
+content = ["crumb", "crumb_mark"]
+
+[part.crumb]
+text = "{item.name}"
+label = "Up to {item.name}"
+shrink = true
+wrap = false
+text_size = 12
+padding = [3, 8]
+radius = 7
+border = "none"
+color = "quiet"
+move = "calm"
+on.click = "run crumb"
+when.hover = { background = "raised", color = "ink" }
+when.focus = { border = "accent" }
+
+[part.crumb_mark]
+type = "icon"
+symbol = "E76C"
+size = 7
+color = "quiet"
+opacity = 0.7
+
+[part.folder_name]
+text = "{my.folder_name}"
+text_size = 21
+text_weight = 600
+align = "left"
+text_align = "left"
+
+[part.folder_about]
+text = "{my.folder_about}"
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.sorts]
+type = "list"
+of = "my.sorts"
+each = "sort"
+direction = "grid"
+columns = "fit"
+align = "left"
+gap = 6
+
+[part.sort]
+text = "{item.heading}"
+text_size = 12.5
+padding = [7, 12]
+radius = 15
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+wrap = false
+label = "Show {item.label}"
+on.click = "run open_folder"
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "Show {item.label}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.gallery]
+type = "list"
+of = "my.inside"
+each = "skin_card"
+direction = "grid"
+columns = "fit"
+scroll = true
+width = "fill"
+height = "fill"
+padding = [0, 10, 18, 0]
+gap = 12
+align = "top"
+
+[part.skin_card]
+type = "column"
+align = "fill"
+gap = 9
+padding = [8, 8, 10, 8]
+radius = 14
+background = "side"
+border = "line"
+move = "calm"
+label = "{item.label}. {item.about}"
+content = ["card_blank", "card_line", "card_about"]
+on.click = "run pick"
+when."item.picture" = { content = ["card_picture", "card_line", "card_about"] }
+when."item.on" = { border = "accent" }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.99 }
+when.focus = { border = "ink" }
+
+[part.card_picture]
+type = "image"
+of = "item.picture"
+width = "fill"
+height = 174
+radius = 9
+
+# One without a picture has its three colours.
+[part.card_blank]
+type = "stack"
+width = "fill"
+height = 174
+radius = 9
+background = "raised"
+content = ["tile"]
+
+[part.card_line]
+type = "row"
+width = "fill"
+gap = 8
+padding = [0, 2, 0, 4]
+content = ["card_title", "switch"]
+when."item.demo" = { content = ["card_title", "demo_tag", "switch"] }
+
+[part.card_title]
+type = "column"
+width = "fill"
+gap = 0
+content = ["line_name"]
+when."item.says" = { content = ["line_name", "skin_says"] }
+
+[part.line_name]
+text = "{item.name}"
+width = "fill"
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.demo_tag]
+text = "Demo"
+label = "Only to try things out"
+text_size = 10.5
+text_weight = 600
+padding = [2, 7]
+radius = 8
+background = "demo_ground"
+color = "demo"
+
+# Two lines of it. The page of the skin has the rest. Its width is a number because the widest card says how many go beside
+# each other, and a text that fills counts with the whole of its length.
+[part.card_about]
+text = "{item.about}"
+width = 268
+align = "left"
+height = 34
+padding = [0, 4]
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = true

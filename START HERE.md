@@ -21,11 +21,11 @@ From a [release](https://github.com/Jeremy8776/reshell/releases): extract the wh
     cargo run -p reshell
 
 As long as nobody has switched a skin on or off, a start by hand opens the control panel by itself. Otherwise click Reshell's icon beside the clock. Windows puts it behind the arrow at first. The **control panel** opens:
-the skins are in folders, on the left and as cards. Those that come with Reshell are the pack "Default". Click a folder to open it. **The switch beside a skin puts it on the screen or takes it away**. Any of them can be on
-together, up to 12. A click on a skin turns the page to it: change its look, copy it, fill in what it asks for, answer for what it may do, open its
-file, read its mistakes. The folder "Demos" has skins that only show what is possible. The panel can be resized, maximised and minimised like any window.
+its first page, "Home", has what is on your screen now, a card for each pack of skins, and what most people do next. Those that come with Reshell are the pack "Default". Click its card, and every skin has a picture.
+**The switch on a skin puts it on the screen or takes it away**. Any of them can be on together, up to 12. The buttons above the pictures leave out all but one sort, and the list on the left has the same folders.
+A click on a picture turns the page to that skin: change its look, copy it, fill in what it asks for, answer for what it may do, read its mistakes. Its file is under "For makers of skins". The folder "Demos" has skins that only show what is possible. The panel can be resized, maximised and minimised like any window.
 **Settings**, at the bottom left, has what belongs to Reshell itself:
-the colours, the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, new versions, and quitting. The control panel is not part of any skin, so it also
+the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, new versions, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
 same way in. On a panel it can also switch that skin off.
 
@@ -67,7 +67,7 @@ the colours, give them a name and click "For this skin", or "For all skins" to h
 **One set of colours for all skins:** open "Themes" in the control panel and click a card. Ten come with Reshell: `Paper`, `Ivory`, `Frost` and `Petal` are light, `Obsidian`, `Graphite`, `Harbour`, `Fig`, `Ember` and `Moss` are dark.
 It lies over the control panel and all skins that are on, also over those with a theme of their own, and leaves their files as they are. "Go back" brings back how it was, and "Each skin's own" takes every theme away.
 To make your own, save the colours of a skin, see above, or click "Open the folder", copy a theme there and change the colours in it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
-Each brings a wallpaper too. It gets on the desktop only when you switch on "Wallpaper" in the settings, under "Colours and wallpaper", and yours comes back when you switch that off, choose another theme, or quit Reshell.
+Each brings a wallpaper too. It gets on the desktop only when you switch on "Themes change the wallpaper", below the cards, and yours comes back when you switch that off, choose another theme, or quit Reshell.
 
 Or open the skin file from there, change something and save. The skins to begin with:
 
@@ -86,7 +86,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 | `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
 | `player` | Play a song in any program: the widget on the desktop shows it, with its cover and buttons, and the load of the graphics card |
 | `files` | Allow it once: your desktop files in a panel. Click a folder to look into it, a file to open it. After a click in it the arrow keys go from file to file, and Space shows what is in one. A right click opens a menu, also to rename a file or put it into the Recycle Bin. The buttons at the top make a new folder, paste, and undo. Pull a file to another panel or into any program, and drop files into it. It asks again before it first changes something |
-| `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Desktop icons" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
+| `desktop` | Allow it once: your desktop files on the wallpaper. Then hide Windows' own icons: "Hide the icons on the desktop" in the settings of the control panel. They come back when Reshell quits. A right click beside the files makes a new folder, pastes, and undoes. The Recycle Bin and This PC are not files, so they are not there |
 | `explorer` | Allow it once: a file window like any other, with a button on the taskbar. One click chooses, two open. Type a path at the top, or click a part of it. The keys of Windows Explorer work, such as F2, Delete, Ctrl+Z and Alt with an arrow. It can open in place of Windows Explorer, see below |
 | `stack` | Allow it once, then click the sheets of paper at the end of the dock: your newest downloads. Rest the mouse on a button to see its window, and right-click it to pin the program. The red numbers count its new notifications, and go away when you open the program |
 | `notices` | Allow it once: a bell on the bar with the number of your notifications. Click it to read them, one of them to open its program, the cross to dismiss it |
@@ -116,20 +116,20 @@ their clicks, which takes about a second, and shows their live names. EarTrumpet
 The `launcher` skin can also open with a shortcut, such as Alt and Space. Choose it in the settings of the control panel, or click
 "Your own..." there and press the keys you want. It is off until then.
 
-**Alt+Tab can open the `overview` skin.** Switch the skin on, then click "Use it for Reshell" beside "Alt + Tab" in the settings of the control panel. Hold Alt
+**Alt+Tab can open the `overview` skin.** Switch the skin on, then switch on "Alt + Tab" in the settings of the control panel. Hold Alt
 and press Tab: live pictures of your windows come up, each Tab goes on by one, and letting Alt go brings that window to the front. A quick tap goes to the window from
 before. Esc stops. When Reshell quits, crashes or hangs, Windows' own Alt+Tab is back by itself.
 
-**Folders can open in the `explorer` skin.** Switch the skin on and allow it. Then click "Open them in Reshell" beside "Folders" in the settings of the control panel. From then on a folder, and
+**Folders can open in the `explorer` skin.** Switch the skin on and allow it. Then switch on "Open folders in Reshell" in the settings of the control panel. From then on a folder, and
 Windows and E, open there. The Recycle Bin, the Control Panel, a phone and "Show in Explorer" stay with Windows Explorer. Nothing in Windows is changed: when Reshell quits or crashes, Explorer opens folders again.
 
-**The Windows key can open the `start` skin.** Switch the skin on, then click "Use it for Reshell" beside "Windows key" in the
+**The Windows key can open the `start` skin.** Switch the skin on, then switch on "Windows key" in the
 settings of the control panel. The key pressed alone then opens the panel. Windows and E, Windows and the arrows and all others
 stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows Start" at the bottom of the panel. When Reshell
 quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "Power" button locks, sleeps, signs out, restarts
 and shuts down, and Reshell asks before each of them.
 
-**Reshell can start with Windows.** Click "Start with Windows" in the settings of the control panel. Reshell then starts each time you
+**Reshell can start with Windows.** Switch on "Start with Windows" in the settings of the control panel. Reshell then starts each time you
 sign in, with the skins and settings it had last, also with a hidden taskbar and the Windows key if those are on. It opens no
 terminal and no control panel. You can switch it off there or in Windows Settings, Apps, Startup. What you switch off in Windows can only
 be switched on again in Windows. If you move the folder, start Reshell once by hand and it puts the entry right.
@@ -137,7 +137,7 @@ be switched on again in Windows. If you move the folder, start Reshell once by h
 **Reshell can tell you about new versions.** Soon after the first start a small window at the bottom right asks whether it may look. After a yes it asks GitHub
 once a day. When there is a newer version, the same window says so: "See what is new" opens its page in the browser, "Not now" is quiet until the next start,
 and "Skip this version" is quiet until there is a still newer one. It never takes the keyboard. "Version", near the end of the settings of the control panel, has the
-same, with "Check now" and the switch. An update replaces the skins that come with Reshell, so make a copy of one before you change it.
+same, with "Check now". The switch is "Look for new versions", below it. An update replaces the skins that come with Reshell, so make a copy of one before you change it.
 
 Reshell remembers which skins are on. Its own settings are in `%LOCALAPPDATA%\Reshell\settings.toml`, and your answers about what skins may do
 in `permissions.toml` beside it. What you filled in for them is in `answers.toml`, keys encrypted for your Windows account. A skin cannot change them. If you change them by hand and one line is wrong, only that line is

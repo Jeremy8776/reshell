@@ -7,7 +7,7 @@ width = "fill"
 height = "fill"
 padding = [12, 10, 0, 24]
 gap = 14
-content = ["themes_head", "themes_said", "themes_grid", "themes_foot"]
+content = ["themes_head", "themes_said", "themes_grid", "themes_wall", "themes_foot"]
 
 [part.themes_head]
 type = "row"
@@ -161,6 +161,20 @@ wrap = false
 padding = [0, 0, 0, 2]
 when."item.active" = { color = "accent" }
 when."item.broken" = { color = "bad" }
+
+# Whether they may bring their wallpaper. A row like those of the settings.
+[part.themes_wall]
+type = "column"
+width = "fill"
+padding = [0, 10, 0, 0]
+content = ["set_wall"]
+
+[part.set_wall]
+type = "list"
+of = "my.set_wall"
+each = "setting"
+direction = "column"
+width = "fill"
 
 # The way back, from the first click on, and the folder.
 

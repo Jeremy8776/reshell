@@ -1,10 +1,11 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
-use super::folder_facts::{Opener, folder_text};
-use super::key_facts::{alt_tab, choice_text, choices, key_text, keys, own_button, tab_text, windows_key};
+use super::folder_facts::Opener;
+use super::key_facts::{alt_tab, choice_text, choices, keys, own_button, windows_key};
+use super::setting_facts;
 use super::shelf::{self, Found, Tile};
 use super::shelves::{self, Browse};
 use super::skin_themes::{skin_theme_text, skin_themes};
-use super::theme_facts::{theme_note, theme_text, wall_text};
+use super::theme_facts::{theme_note, theme_text};
 use super::theme_page::cards;
 use crate::combo::Combo;
 use crate::permit::Wish;
@@ -103,6 +104,10 @@ pub struct Facts<'a> {
     /// Whether a theme may change the wallpaper, whether this one has any, and how that went.
     pub wall: (bool, bool, Option<&'a Heard>),
     pub startup: &'a startup::State,
+    /// It looks for a newer Reshell once a day.
+    pub daily: bool,
+    /// The first page may say what to do next.
+    pub steps: bool,
 }
 
 pub fn text(s: impl Into<String>) -> Val {
@@ -123,19 +128,22 @@ pub fn tile(t: Option<Tile>) -> Record {
     ])
 }
 
-/// A sentence or two about whether the skin is there, and where.
+/// The skin cannot show all it has before the person fills in or answers something.
+fn waits(f: &Facts) -> bool {
+    let asks = !f.asks.nothing() && f.answer.is_none();
+    let apart = f.clips == Some(None) || !f.search.0.is_empty() && f.search.1.is_none();
+    f.ever && (asks || apart || f.fills.iter().any(|q| q.waits) || f.changes.iter().any(|c| c.1.is_none()))
+}
+
+/// What is not as one would expect of a skin that is on. Mostly nothing, because the switch says whether it is.
 fn place(f: &Facts) -> String {
     if !f.on.iter().any(|o| o == f.chosen) {
-        return "It is off. Skins can be on together, so none of the others has to go for it.".into();
+        return String::new();
     }
     if !f.shown {
         return "It is on, but there is nothing to show until its mistakes are gone.".into();
     }
-    let mut out = match f.on.len() - 1 {
-        0 => "It is on.".to_string(),
-        1 => "It is on, together with one other skin.".into(),
-        n => format!("It is on, together with {n} others."),
-    };
+    let mut out = vec![];
     if let Some((edge, line)) = &f.row {
         let edge = match edge {
             Edge::Top => "at the top",
@@ -143,18 +151,18 @@ fn place(f: &Facts) -> String {
             Edge::Left => "on the left",
             Edge::Right => "on the right",
         };
-        out += &format!(
-            " Its bar {edge} stands in row {}, because there is no more room beside the others.",
+        out.push(format!(
+            "Its bar {edge} stands in row {}, because there is no more room beside the others.",
             line + 1
-        );
+        ));
     }
     if let Some(name) = &f.instead {
-        out += &format!(" {name} arranges the windows, because it was on first.");
+        out.push(format!("{name} arranges the windows, because it was on first."));
     }
     if f.moved {
-        out += " You have moved it.";
+        out.push("You have moved it.".into());
     }
-    out
+    out.join(" ")
 }
 
 const LATER: &str = "It asks you when it first needs to.";
@@ -242,10 +250,11 @@ pub fn values(f: &Facts) -> Record {
     let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
     all_keys.extend(f.opens_key.then(|| windows_key(f).into()));
     all_keys.extend(f.opens_tab.then(|| alt_tab(f).into()));
-    let (startup, startup_does) = startup::words(f.startup, |p| shelf::short(p, PATH));
     // Of a skin that never worked only the folder is known.
     let folder = shelf::folder_of(f.chosen);
     let sought = (!f.search.0.is_empty()).then(|| search(f.search.0, f.search.1));
+    let picture = f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.picture.as_ref());
+    let picture = picture.map(|p| p.display().to_string()).unwrap_or_default();
     let mut out = Record::from([
         ("name".into(), text(if f.ever { f.name } else { &folder })),
         ("about".into(), text(if f.ever { f.about } else { "" })),
@@ -275,25 +284,14 @@ pub fn values(f: &Facts) -> Record {
         ("allowed".into(), Val::Flag(f.answer == Some(true))),
         ("refused".into(), Val::Flag(f.answer == Some(false))),
         ("hidden".into(), Val::Flag(f.hidden)),
-        ("icons_hidden".into(), Val::Flag(f.icons_hidden)),
         ("opens".into(), Val::Flag(f.opens || f.opens_key || f.opens_tab)),
-        ("key_text".into(), text(key_text(f))),
-        ("windows_key".into(), Val::Flag(f.windows_key)),
-        ("tab_text".into(), text(tab_text(f))),
-        ("alt_tab".into(), Val::Flag(f.alt_tab)),
-        ("folder_text".into(), text(folder_text(f))),
-        ("folders".into(), Val::Flag(f.folders)),
-        ("on_grid".into(), Val::Flag(f.on_grid)),
-        ("grid_lines".into(), Val::Flag(f.grid_lines)),
         ("choice_text".into(), text(choice_text(f))),
-        ("startup_text".into(), text(startup)),
-        ("startup_does".into(), text(startup_does)),
-        ("startup".into(), Val::Flag(!startup_does.is_empty())),
         ("can_have_keys".into(), Val::Flag(f.opens)),
         ("own_keys".into(), Val::Flag(f.opens && f.own_keys.is_some())),
         ("own_button".into(), text(own_button(f))),
         ("keys".into(), text(all_keys.join("\n"))),
         ("on".into(), Val::Flag(f.on.iter().any(|o| o == f.chosen))),
+        ("picture".into(), text(picture)),
         ("where".into(), text(place(f))),
         ("moved".into(), Val::Flag(f.shown && f.moved)),
         ("shortcuts".into(), Val::List(choices(f))),
@@ -303,10 +301,13 @@ pub fn values(f: &Facts) -> Record {
         ("skin_theme_text".into(), text(skin_theme_text(f))),
         ("theme_text".into(), text(theme_text(f))),
         ("theme_note".into(), text(theme_note(f))),
-        ("wall_text".into(), text(wall_text(f))),
-        ("wallpaper".into(), Val::Flag(f.wall.0)),
     ]);
     out.extend(shelves::values(f.skins, f.on, f.chosen, f.at));
+    out.extend(setting_facts::values(f));
+    let now = setting_facts::now(f);
+    out.insert("has_now".into(), Val::Flag(!now.is_empty()));
+    out.insert("now".into(), Val::List(now));
+    out.insert("waits".into(), Val::Flag(waits(f)));
     out.extend(tile(f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile)));
     out
 }
@@ -386,6 +387,8 @@ pub mod tests {
             skin_theme_name: None,
             wall: (false, false, None),
             startup: &startup::State::Off,
+            daily: false,
+            steps: false,
         }
     }
 
@@ -431,12 +434,12 @@ pub mod tests {
             let v = values(&f);
             (v["on"].holds(), v["where"].show())
         };
-        assert_eq!(of(facts(&[], None)), (true, "It is on.".into()));
+        assert_eq!(of(facts(&[], None)), (true, "".into()));
         assert!(!of(Facts { on: &[], ..facts(&[], None) }).0);
         let on = ["a/skin.toml", "skins/mine/skin.toml", "b/skin.toml"].map(PathBuf::from);
         let row = Some((Edge::Bottom, 1));
         let said = of(Facts { on: &on, row, moved: true, ..facts(&[], None) }).1;
-        let wanted = "It is on, together with 2 others. Its bar at the bottom stands in row 2, because there is no \
+        let wanted = "Its bar at the bottom stands in row 2, because there is no \
                       more room beside the others. You have moved it.";
         assert_eq!(said, wanted);
         // On, and yet not there.

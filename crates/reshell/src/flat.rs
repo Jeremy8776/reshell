@@ -226,6 +226,11 @@ impl Flat<'_> {
             Art::Window { app } => self.painted(n, |p| stand_in_window(p, *app, (self.letter)(*app))),
             Art::Icon { app, .. } => self.painted(n, |p| stand_in(p, *app, (self.letter)(*app))),
             Art::Preview { file, .. } => self.painted(n, |p| stand_in_page(p, *file)),
+            Art::Photo(file) => self.painted(n, |p| {
+                if let Some(b) = self.images.get(file) {
+                    crate::paint::photo(p, &b, n.look.radius);
+                }
+            }),
             Art::Picture(name) => self.painted(n, |p| {
                 if let Some(b) = self.images.get(name) {
                     p.image_fit(&b, p.area(), 1.0);

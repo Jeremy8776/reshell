@@ -115,6 +115,8 @@ pub struct App {
     pub connect_page: crate::own::ConnectPage,
     pub sign: crate::own::Sign,
     pub grid: Grid,
+    /// The first page of the control panel is not to say what to do next.
+    pub no_steps: bool,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
     pub hauled: Vec<Bar>,
     pub keeps_apart: bool,
@@ -226,6 +228,7 @@ impl App {
             connect_page: Default::default(),
             sign: Default::default(),
             grid: Grid::new(true, false),
+            no_steps: false,
             hauled: vec![],
             keeps_apart: false,
             meet: None,
@@ -292,6 +295,7 @@ impl App {
         app.alt_tab.wanted = settings.alt_tab;
         app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
+        app.no_steps = settings.no_steps;
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::new(settings.theme, settings.skin_themes);
         app.begin_wallpaper(settings.theme_wallpaper);

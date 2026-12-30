@@ -11,6 +11,9 @@ use std::path::{Path, PathBuf};
 const MOST: usize = 200;
 /// A colour with less than this between its strongest and its weakest light is a grey.
 const GREY: f32 = 0.15;
+/// What a skin looks like, for the control panel. `tools/make-previews.py` paints those of this project.
+/// shortcut: it does not follow changes of the look, paint it here with `render.rs` when that gets in the way.
+const PICTURE: &str = "preview.png";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
@@ -26,6 +29,8 @@ pub struct Found {
     pub mistakes: usize,
     /// `None` when it cannot be read.
     pub tile: Option<Tile>,
+    /// A picture of it, which its maker put beside it.
+    pub picture: Option<PathBuf>,
 }
 
 impl Found {
@@ -117,6 +122,7 @@ fn look(file: PathBuf) -> Found {
         kind: skin.kind,
         mistakes,
         tile: (mistakes == 0).then(|| Tile::of(skin)),
+        picture: Some(file.with_file_name(PICTURE)).filter(|p| p.is_file()),
         file,
     }
 }

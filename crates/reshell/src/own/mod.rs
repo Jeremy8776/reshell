@@ -24,6 +24,7 @@ pub mod packs;
 mod pages;
 mod pointing;
 mod save;
+mod setting_facts;
 mod shelf;
 mod shelves;
 mod sign_page;
@@ -60,15 +61,13 @@ use windows::core::Result;
 const SKIN: &str = concat!(
     include_str!("panel.toml"),
     include_str!("home.toml"),
+    include_str!("gallery.toml"),
     include_str!("page.toml"),
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
     include_str!("settings_keys.toml"),
-    include_str!("settings_drag.toml"),
-    include_str!("settings_system.toml"),
     include_str!("version.toml"),
-    include_str!("themes.toml"),
     include_str!("theme_page.toml"),
     include_str!("skin_themes.toml"),
     include_str!("layouts.toml"),
@@ -259,6 +258,8 @@ impl App {
             own_keys: self.shortcut.of(&self.desk.file),
             own_hint: self.shortcut.hint.as_deref().filter(|_| self.shortcut.waits_for.is_some()),
             startup: &self.startup,
+            daily: self.updates.daily(),
+            steps: !self.no_steps,
         };
         let mut values = values(&facts);
         values.extend(self.updates.values());
@@ -335,7 +336,14 @@ impl App {
 
     /// Do what was clicked in the control panel.
     pub fn obey_orders(&mut self) -> Result<()> {
-        for (order, who) in std::mem::take(&mut self.orders) {
+        for (mut order, who) in std::mem::take(&mut self.orders) {
+            // A row of the settings says itself what a click on it does.
+            if order == "setting" {
+                match self.entry_id(&who).filter(|id| setting_facts::ORDERS.contains(&&id[..])) {
+                    Some(id) => order = id,
+                    None => continue,
+                }
+            }
             if self.obey_menu(&order, &who)?
                 || self.obey_leave(&order, &who)?
                 || self.obey_update(&order)
@@ -429,6 +437,14 @@ impl App {
         })
     }
 
+    /// The first page says no more what to do next, now and later.
+    fn end_steps(&mut self) -> std::result::Result<(), String> {
+        self.no_steps = true;
+        let mut settings = self.takeover.settings()?;
+        settings.no_steps = true;
+        self.takeover.write(&settings)
+    }
+
     /// The person has answered on the page of the chosen skin.
     fn answer_here(&mut self, wish: Wish, allowed: bool) -> std::result::Result<(), String> {
         self.desk.permits.say(&wish, allowed)?;
@@ -503,6 +519,7 @@ impl App {
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
             "light_page" => self.open_own(reshell_skin::COLORS),
             "startup" => return Ok(startup::switch()),
+            "steps_off" => return Ok(self.end_steps()),
             "put_back" => self.put_back(None),
             "edit" => menu::edit(&self.desk.file),
             "skins_folder" => menu::folder(packs::root_of(&self.desk.file)),
@@ -534,7 +551,9 @@ mod tests {
     use super::*;
     use crate::update;
 
-    const ORDERS: [&str; 33] = [
+    const ORDERS: [&str; 24] = [
+        "setting",
+        "steps_off",
         "home",
         "settings",
         "up",
@@ -549,15 +568,7 @@ mod tests {
         "shortcut",
         "own_keys",
         "own_keys_off",
-        "windows_key",
-        "alt_tab",
-        "folders",
-        "grid",
-        "grid_lines",
         "skin_theme",
-        "wallpaper",
-        "light_page",
-        "startup",
         "edit",
         "folder",
         "skins_folder",
@@ -565,9 +576,6 @@ mod tests {
         "refuse",
         "allow_change",
         "refuse_change",
-        "taskbar",
-        "icons",
-        "quit",
     ];
 
     #[test]
@@ -586,6 +594,8 @@ mod tests {
             &sign_page::ORDERS,
         ]
         .concat();
+        // These are only on rows of the settings, which `setting_facts` looks after.
+        known.retain(|o| *o != "update_daily");
         known.sort();
         assert_eq!(used, known);
         // Every value it shows is filled in.

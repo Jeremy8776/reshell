@@ -378,3 +378,12 @@ fn the_examples_in_the_guide_work() {
         parse(t).unwrap_or_else(|e| panic!("{e}\n{t}"));
     }
 }
+
+#[test]
+fn only_reshell_itself_shows_a_picture_by_the_name_of_its_file() {
+    // The control panel does, for the pictures of the skins. Any other skin could reach every file with it.
+    for of in ["my.file", "item.file", "win.title"] {
+        let skin = format!("[panel.a]\ncontent=['b']\n[part.b]\ntype='image'\nof='{of}'\n");
+        assert!(!problems(&skin).is_empty(), "{of}");
+    }
+}

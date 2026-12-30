@@ -85,11 +85,6 @@ impl Page {
     fn go(&mut self, page: &str) {
         self.session.my.insert("page".into(), Val::Text(page.into()));
     }
-    /// The settings, with all their groups open.
-    fn all_settings(&mut self) {
-        self.click("to_settings");
-        GROUPS.iter().for_each(|g| self.click(g));
-    }
     /// Everything that can be used is in the panel, or in something that scrolls and goes far enough.
     fn all_in_reach(&self) {
         fn look(n: &Node, seen: Rect, below: f32) {
@@ -127,7 +122,6 @@ fn layouts() -> Record {
     super::layout_page::values(&all, &one(2), &Default::default())
 }
 
-const GROUPS: [&str; 5] = ["head_look", "head_keys", "head_drag", "head_system", "head_program"];
 /// The three buttons of a window.
 const FRAME: [&str; 3] = ["down", "full", "close"];
 /// The left, without any skins.
@@ -194,6 +188,7 @@ fn skins(n: usize) -> Vec<super::shelf::Found> {
         mistakes: i % 2,
         kind: Some(SkinKind::Demo),
         tile: None,
+        picture: None,
     };
     (0..n).map(one).collect()
 }
@@ -252,33 +247,26 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
 fn each_page_has_what_belongs_to_it() {
     let mut p = Page::new(&full(&[]), LARGE);
     let skin = SIDE.into_iter().chain(["crumb"]).chain(FRAME).chain(["screen_switch", "put_back"]);
-    let skin = skin.chain(["skin_theme"; 4]).chain(["look", "copy"]);
     let fill = ["fill_field", "fill_next", "fill_folder", "fill_remove", "fill_paste", "fill_remove"];
     let change = ["refuse_change", "allow_change"];
+    // It waits for some answers, so its questions come before its looks.
     let skin = skin.chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
-    let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "edit", "folder"]).collect();
+    let skin = skin.chain(["skin_theme"; 4]).chain(["look", "copy"]);
+    let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "more_head"]).collect();
     assert_eq!(p.stops(), skin);
-    let look = ["head_look"].into_iter().chain(["see_themes", "wallpaper", "light_page"]);
-    let keys = ["head_keys"].into_iter().chain(["choice"; 6]).chain(["windows_key", "alt_tab"]);
-    let system = ["head_drag", "grid", "grid_lines", "head_system", "taskbar", "icons", "folders", "startup"];
-    let program = ["head_program", "update_check", "update_daily", "quit"];
-    let settings = SIDE.into_iter().chain(FRAME).chain(look).chain(keys).chain(system).chain(program);
-    let settings: Vec<&str> = settings.collect();
-    // They begin as a short list of groups, and a second click closes one.
+    // What only a maker of skins needs is folded away.
+    p.click("more_head");
+    assert_eq!(p.stops()[skin.len()..], ["edit", "folder"]);
+    // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
-    let closed: Vec<&str> = SIDE.into_iter().chain(FRAME).chain(GROUPS).collect();
-    assert_eq!(p.stops(), closed);
-    GROUPS.iter().for_each(|g| p.click(g));
-    assert_eq!(p.stops(), settings);
-    GROUPS.iter().for_each(|g| p.click(g));
-    assert_eq!(p.stops(), closed);
-    // The shortcut of a skin leads to the keys.
+    let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 4]).chain(["setting_button"]);
+    let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
+    let settings = settings.chain(["update_check", "setting_switch", "setting_button"]);
+    assert_eq!(p.stops(), settings.collect::<Vec<_>>());
+    // The shortcut of a skin leads there.
     p.go("skin");
     p.click("keys_change");
-    assert_eq!(
-        p.stops()[SIDE.len() + 5..][..8],
-        ["choice", "choice", "choice", "choice", "choice", "choice", "windows_key", "alt_tab"]
-    );
+    assert!(p.stops().iter().any(|s| s == "choice"));
 }
 
 #[test]
@@ -307,15 +295,18 @@ fn folders_lead_to_skins_and_back() {
         "to_settings",
     ];
     let and = |more: &[&'static str]| side.into_iter().chain(more.iter().copied()).collect::<Vec<_>>();
-    assert_eq!(p.stops(), and(&["crumb", "down", "full", "close", "line", "switch", "line", "switch"]));
+    assert_eq!(
+        p.stops(),
+        and(&["crumb", "down", "full", "close", "skin_card", "switch", "skin_card", "switch"])
+    );
     p.click("crumb");
     assert_eq!(p.stops(), and(&["down", "full", "close", "folder_card"]));
     p.click("folder_card");
-    p.click("line");
+    p.click("skin_card");
     assert_eq!(p.stops()[side.len()..][..5], ["crumb", "down", "full", "close", "screen_switch"]);
     p.click("to_settings");
     p.click("switch");
-    assert_eq!(p.stops().last().unwrap(), "head_program", "switching leads nowhere");
+    assert_eq!(p.stops().last().unwrap(), "setting_button", "switching leads nowhere");
     p.click("skin");
     assert_eq!(p.stops()[side.len()], "crumb");
     // Closed, the folder keeps its skins to itself.
@@ -341,7 +332,7 @@ fn folders_lead_to_skins_and_back() {
 
 #[test]
 fn all_that_comes_with_reshell_fits_under_its_roof() {
-    // Also further in on the left, with long names, and with cards on the page of the roof.
+    // Also further in on the left, with long names, and with all of them on the page of the roof.
     let mut all = skins(12);
     let kinds = [SkinKind::Bar, SkinKind::Panel, SkinKind::Widget, SkinKind::Window, SkinKind::Demo];
     for (s, kind) in all.iter_mut().zip(kinds.into_iter().cycle()).take(10) {
@@ -358,9 +349,9 @@ fn all_that_comes_with_reshell_fits_under_its_roof() {
         let p = Page::new(&Facts { at: &at, ..full(&all) }, area);
         p.all_in_reach();
         let stops = p.stops();
-        let cards = stops.iter().filter(|s| *s == "folder_card").count();
-        assert_eq!((cards, stops.iter().filter(|s| *s == "shelf").count()), (5, 7));
-        assert!(stops.iter().any(|s| s == "crumb") && stops.iter().all(|s| s != "line"));
+        // All that is under it, with a button for each folder and one for all of them.
+        let count = |part: &str| stops.iter().filter(|s| *s == part).count();
+        assert_eq!((count("skin_card"), count("sort"), count("shelf"), count("crumb")), (10, 6, 7, 1));
         at.page = super::Page::Folder(holder.clone());
         Page::new(&Facts { at: &at, ..full(&all) }, area).all_in_reach();
     }
@@ -371,9 +362,9 @@ fn a_newer_version_has_its_buttons_for_the_keyboard() {
     for area in [LARGE, SMALL] {
         let mut p = Page::new(&full(&[]), area);
         p.session.my.extend(crate::update::Updates::with_newer().values());
-        p.all_settings();
+        p.click("to_settings");
         let stops = p.stops();
-        let ours = ["update_page", "update_skip", "update_check", "update_daily", "quit"];
+        let ours = ["update_page", "update_skip", "update_check", "setting_switch", "setting_button"];
         assert_eq!(stops[stops.len() - 5..], ours);
         p.all_in_reach();
     }
@@ -384,7 +375,12 @@ fn themes_have_their_buttons() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("to_themes");
     let all = |more: &[&'static str]| {
-        SIDE.into_iter().chain(FRAME).chain(["theme_card"; 4]).chain(more.iter().copied()).collect::<Vec<_>>()
+        SIDE.into_iter()
+            .chain(FRAME)
+            .chain(["theme_card"; 4])
+            .chain(["setting_switch"])
+            .chain(more.iter().copied())
+            .collect::<Vec<_>>()
     };
     assert_eq!(p.stops(), all(&["themes_folder"]));
     for area in [LARGE, SMALL, LEAST] {
@@ -394,10 +390,6 @@ fn themes_have_their_buttons() {
         assert_eq!(p.stops(), all(&["theme_back", "themes_folder"]));
         p.all_in_reach();
     }
-    p.click("to_settings");
-    p.click("head_look");
-    p.click("see_themes");
-    assert!(p.stops().iter().any(|s| s == "theme_card"));
 }
 
 #[test]
@@ -439,32 +431,37 @@ fn a_sign_in_has_its_buttons() {
 
 #[test]
 fn a_copy_has_no_button_for_starting_with_windows() {
-    let mut p = Page::new(&Facts { startup: &State::NotOurs, ..full(&[]) }, LARGE);
-    p.all_settings();
-    assert!(p.stops().iter().any(|s| s == "taskbar") && p.stops().iter().all(|s| s != "startup"));
+    let switches = |startup: &State| {
+        let mut p = Page::new(&Facts { startup, ..full(&[]) }, LARGE);
+        p.click("to_settings");
+        p.stops().iter().filter(|s| *s == "setting_switch").count()
+    };
+    assert_eq!(switches(&State::NotOurs) + 1, switches(&State::Off));
 }
 
 #[test]
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[..HEAD.len()], HEAD);
-    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "look", "copy", "edit", "folder"]);
+    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "look", "copy", "more_head"]);
     // There is nothing to remove yet.
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops()[HEAD.len() + 3..][..4], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
+    assert_eq!(p.stops()[HEAD.len() + 1..][..4], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // One that wants nothing but to show what was copied has that one question.
     let p =
         Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
-    let one = ["screen_switch", "look", "copy", "refuse_change", "allow_change", "edit", "folder"];
+    let one = ["screen_switch", "look", "copy", "refuse_change", "allow_change", "more_head"];
     assert_eq!(p.stops()[HEAD.len()..], one);
     let folders = ["Music".to_string()];
     let p =
         Page::new(&Facts { ever: true, opens: false, search: (&folders, None), ..facts(&[], None) }, LARGE);
-    assert_eq!(p.stops()[HEAD.len()..], one);
+    // Without an answer yet, it comes first.
+    let first = ["screen_switch", "refuse_change", "allow_change", "look", "copy", "more_head"];
+    assert_eq!(p.stops()[HEAD.len()..], first);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);
-    assert_eq!(p.stops()[HEAD.len()..], ["edit", "folder", "screen_switch", "look", "copy"]);
+    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "edit", "folder", "look", "copy"]);
 }
 
 #[test]
@@ -488,6 +485,10 @@ fn everything_can_be_reached_on_every_screen() {
             };
             let mut p = Page::new(&Facts { at: &at, ..f.clone() }, area);
             p.all_in_reach();
+            if f.problems.is_none() {
+                p.click("more_head");
+                p.all_in_reach();
+            }
             let inside = super::Browse {
                 page: super::Page::Folder(holder),
                 open: at.open.clone(),
@@ -511,8 +512,6 @@ fn everything_can_be_reached_on_every_screen() {
                 p.session.my.insert(n.into(), Val::Flag(false));
             }
             p.click("to_settings");
-            p.all_in_reach();
-            GROUPS.iter().for_each(|g| p.click(g));
             p.all_in_reach();
             let mut e = Editor::new(include_bytes!("editor.toml").to_vec(), area).unwrap();
             p.session.my.insert("editing".into(), Val::Flag(true));

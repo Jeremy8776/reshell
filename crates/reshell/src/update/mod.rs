@@ -126,12 +126,16 @@ impl Updates {
         format!("{known}\n\n{daily} The question says nothing about you or this computer.")
     }
 
+    /// It asks once a day.
+    pub fn daily(&self) -> bool {
+        self.allowed == Some(true)
+    }
+
     /// What the page in the control panel shows.
     pub fn values(&self) -> Record {
         let newer = self.newer();
         Record::from([
             ("update_text".into(), Val::Text(self.text())),
-            ("update_daily".into(), Val::Flag(self.allowed == Some(true))),
             ("update_newer".into(), Val::Flag(newer.is_some())),
             ("update_skipped".into(), Val::Flag(newer.is_some() && newer == self.skip)),
         ])
