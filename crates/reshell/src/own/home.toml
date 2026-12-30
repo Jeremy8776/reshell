@@ -23,7 +23,7 @@ padding = [4, 0, 0, 0]
 content = ["home_name", "home_about"]
 
 [part.home_name]
-text = "{my.home_name}"
+text = "Skins"
 text_size = 21
 text_weight = 600
 align = "left"
@@ -277,8 +277,8 @@ text_size = 10.5
 text_weight = 600
 padding = [2, 7]
 radius = 8
-background = "#f5c26b26"
-color = "#f5c26b"
+background = "demo_ground"
+color = "demo"
 
 [part.line_says]
 text = "{item.says}"

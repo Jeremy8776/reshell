@@ -97,6 +97,13 @@ impl LiveSkin {
         self.read_again()
     }
 
+    /// For a window that comes inside Reshell, which has no file: the same skin in other colours. True: it looks different.
+    pub fn recolour(&mut self, skin: Skin) -> bool {
+        let new = skin != self.skin;
+        self.skin = skin;
+        new
+    }
+
     /// Put in what the person has filled in: a folder among it becomes one of the skin. True: the skin differs now.
     pub fn set_answers(&mut self, answers: Record) -> bool {
         if self.answers == answers {

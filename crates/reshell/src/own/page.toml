@@ -115,7 +115,7 @@ width = "fill"
 padding = [12, 14]
 radius = 10
 gap = 6
-background = "#ffb4ab14"
+background = "bad_ground"
 content = ["problem_state", "mistakes", "problem_help"]
 
 [part.problem_state]
@@ -212,7 +212,7 @@ text_weight = 600
 border = "none"
 move = "calm"
 on.click = "run switch"
-when.hover = { background = "#a9c8fb" }
+when.hover = { background = "accent_lit" }
 when."my.on" = { text = "Switch it off", background = "raised", color = "ink", text_weight = 400 }
 when."my.on and hover" = { background = "lit" }
 when.pressed = { scale = 0.97 }
@@ -270,7 +270,7 @@ border = "none"
 move = "calm"
 on.click = "run look"
 when."my.broken" = { opacity = 0.4, label = "Change its look, when the mistakes are gone" }
-when.hover = { background = "#a9c8fb" }
+when.hover = { background = "accent_lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "ink" }
 

@@ -4,7 +4,7 @@
 //! The past is only of this window. It is forgotten when the control panel closes.
 use super::facts::text;
 use super::shelf::Found;
-use super::shelves::{Browse, Page, alone, folders, holds, is_roof, roof_of};
+use super::shelves::{Browse, Page, folders, holds, is_roof, roof_of};
 use reshell_skin::{Record, Val};
 use std::path::{Path, PathBuf};
 
@@ -85,10 +85,7 @@ impl Browse {
 /// Whether this stop still shows what it showed.
 pub fn is_there(skins: &[Found], stop: &Stop) -> bool {
     match &stop.page {
-        Page::Folder(id) => {
-            let all = folders(skins);
-            all.iter().any(|f| f.id == *id) && alone(&all).is_none_or(|o| o.id != *id)
-        }
+        Page::Folder(id) => folders(skins).iter().any(|f| f.id == *id),
         Page::Skin => stop.skin.is_file(),
         _ => true,
     }
@@ -97,8 +94,7 @@ pub fn is_there(skins: &[Found], stop: &Stop) -> bool {
 /// The pages above this one, from the first one down, with their names.
 pub fn trail(skins: &[Found], page: &Page, chosen: &Path) -> Vec<(Page, String)> {
     let all = folders(skins);
-    let only = alone(&all);
-    let mut out = vec![(Page::Home, only.map_or("Skins".into(), |f| f.name.clone()))];
+    let mut out = vec![(Page::Home, "Skins".to_string())];
     let at = match page {
         Page::Home => return vec![],
         Page::Fixed(_) => return out,
@@ -106,7 +102,7 @@ pub fn trail(skins: &[Found], page: &Page, chosen: &Path) -> Vec<(Page, String)>
         Page::Skin => holds(&all, chosen),
     };
     let Some(at) = at else { return out };
-    let roof = roof_of(&at.id).filter(|_| only.is_none());
+    let roof = roof_of(&at.id);
     let above = all.iter().filter(|f| is_roof(&f.id) && Some(&f.id) == roof.as_ref());
     let its = above.chain((*page == Page::Skin).then_some(at));
     out.extend(its.map(|f| (Page::Folder(f.id.clone()), f.name.clone())));
