@@ -7,11 +7,12 @@
 //! - Another program may have had these files before. It is noted, and gets them back when this is switched off.
 //! - The person can choose a program for them in Windows as well, and that counts more. Windows guards that choice, so
 //!   only the person can change it, in Windows. We only see which program Windows would start.
-//! - When Reshell was moved, its next start by hand puts the line right.
+//! - When Reshell was moved, its next start by hand puts the line right. It also gives the files the icon of today, when an
+//!   older Reshell switched this on.
 //! - A copy with its own `RESHELL_HOME` neither reads nor writes any of it.
 use crate::registry::{self, done, line, program};
 use crate::watch::plain;
-use crate::{home, package};
+use crate::{home, icons, package};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{ERROR_SUCCESS, S_OK};
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER};
@@ -114,6 +115,10 @@ fn could() -> String {
     format!(r"{}\OpenWithProgids", ending())
 }
 
+fn icon() -> String {
+    format!(r"{}\DefaultIcon", key(TYPE))
+}
+
 fn command() -> String {
     format!(r"{}\shell\open\command", key(TYPE))
 }
@@ -137,13 +142,17 @@ impl Types {
         }
     }
 
+    /// Where Windows finds the icon. With a minus it is the number that `build.rs` gave it, without one it would be a place in a row.
+    fn pictured(&self) -> String {
+        format!("\"{}\",-{}", self.me.display(), icons::PACKAGE)
+    }
+
     /// The ending comes last, so there is never one that leads to half a type.
     fn write(&self) -> Result<(), String> {
         let before = self.read(&ending(), "").filter(|t| !t.is_empty() && t != TYPE);
-        let icon = format!("\"{}\",0", self.me.display());
         let lines = [
             (key(TYPE), "", CALLED.to_string()),
-            (format!(r"{}\DefaultIcon", key(TYPE)), "", icon),
+            (icon(), "", self.pictured()),
             (command(), "", line(&self.me, FILE)),
         ];
         let before = before.map(|b| (key(TYPE), BEFORE, b));
@@ -168,10 +177,13 @@ impl Types {
         self.done(registry::remove_all(self.root, &key(TYPE)))
     }
 
-    /// Only a line of ours, and only when its program is gone. Two copies that are both there do not fight over it.
+    /// Only a line of ours, and only when its program is gone or it is this one with an old icon. Two copies that are both
+    /// there do not fight over it.
     fn repair(&self) -> bool {
+        let old = || self.read(&icon(), "").is_none_or(|i| i != self.pictured());
+        let wrong = |p: PathBuf| if plain(&p) == plain(&self.me) { old() } else { !p.exists() };
         // The settings show how it stands.
-        self.program().is_some_and(|p| !p.exists()) && self.write().is_ok()
+        self.program().is_some_and(wrong) && self.write().is_ok()
     }
 
     fn done(&self, e: windows::Win32::Foundation::WIN32_ERROR) -> Result<(), String> {
@@ -266,6 +278,24 @@ mod tests {
         std::fs::remove_file(&t.me).unwrap();
         assert!(new.repair());
         assert_eq!(new.state(), State::On);
+    }
+
+    #[test]
+    fn a_start_brings_the_icon_of_today() {
+        let t = Try::new("type-icon");
+        let types = of(&t);
+        types.write().unwrap();
+        let now = types.read(&icon(), "").unwrap();
+        assert_eq!(now, format!("\"{}\",-3", t.me.display()));
+        assert!(!types.repair(), "there is nothing to do");
+        // As Reshell 0.2.1 wrote it.
+        let old = format!("\"{}\",0", t.me.display());
+        assert_eq!(registry::write(t.root, &icon(), "", &old), ERROR_SUCCESS);
+        // Another one that is still there has its own.
+        let other = Types { root: t.root, me: t.folder.join("new.exe") };
+        assert!(!other.repair());
+        assert!(types.repair());
+        assert_eq!(types.read(&icon(), "").unwrap(), now);
     }
 
     #[test]

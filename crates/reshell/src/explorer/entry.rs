@@ -6,7 +6,7 @@
 use super::allowed_panel;
 use crate::app::App;
 use crate::events::Image;
-use crate::icons::{self, from_icon};
+use crate::icons;
 use crate::permit;
 use crate::programs::{Installed, Ours};
 use reshell_skin::{Skin, Switch, Whither};
@@ -14,10 +14,9 @@ use std::sync::OnceLock;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCWSTR, Result as Done};
+use windows::core::Result as Done;
 
 /// What Windows and our own lists call it.
 pub const FILES: &str = "Reshell.Files";
@@ -32,7 +31,7 @@ pub fn mark(window: HWND) {
     static BOTH: OnceLock<[isize; 2]> = OnceLock::new();
     let both = BOTH.get_or_init(|| {
         [SM_CXICON, SM_CXSMICON]
-            .map(|s| load(PICTURE, unsafe { GetSystemMetrics(s) }).unwrap_or_default().0 as isize)
+            .map(|s| icons::load_ours(PICTURE, unsafe { GetSystemMetrics(s) }).unwrap_or_default().0 as isize)
     });
     for (kind, icon) in [ICON_BIG, ICON_SMALL].into_iter().zip(both) {
         unsafe { SendMessageW(window, WM_SETICON, Some(WPARAM(kind as usize)), Some(LPARAM(*icon))) };
@@ -55,30 +54,7 @@ fn name(window: HWND, to: PROPVARIANT) -> Done<()> {
 
 /// The folder, as large as the icons of other programs.
 pub fn image() -> Option<Image> {
-    picture(PICTURE)
-}
-
-fn picture(number: u16) -> Option<Image> {
-    let icon = load(number, icons::PIXELS).ok()?;
-    let image = from_icon(icon);
-    let _ = unsafe { DestroyIcon(icon) };
-    image
-}
-
-/// An icon of our own in this size. Not a shared one: of those Windows gives whichever size was loaded first.
-fn load(number: u16, side: i32) -> Done<HICON> {
-    unsafe {
-        let us = GetModuleHandleW(None)?;
-        let icon = LoadImageW(
-            Some(us.into()),
-            PCWSTR(number as usize as _),
-            IMAGE_ICON,
-            side,
-            side,
-            LR_DEFAULTCOLOR,
-        )?;
-        Ok(HICON(icon.0))
-    }
+    icons::ours(PICTURE, icons::PIXELS)
 }
 
 fn named(skin: &Skin) -> String {
@@ -153,7 +129,7 @@ mod tests {
 
     #[test]
     fn the_folder_is_in_the_program_and_is_not_our_other_icon() {
-        let (folder, shell) = (image().unwrap(), picture(1).unwrap());
+        let (folder, shell) = (image().unwrap(), icons::ours(1, icons::PIXELS).unwrap());
         assert_eq!((folder.w, folder.h), (icons::PIXELS as u32, icons::PIXELS as u32));
         assert_ne!(folder.bgra, shell.bgra);
         // Something is in the middle, and nothing above the folder at the right.

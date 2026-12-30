@@ -3,11 +3,14 @@
 const ICON: &str = "icon/reshell.ico";
 /// Of the window for folders. It has the number 2, for `explorer/entry.rs`.
 const FILES: &str = "icon/files.ico";
+/// Of a package of skins. It has the number 3, for `icons.rs` and `file_type.rs`.
+const PACKAGE: &str = "icon/package.ico";
 
 fn main() -> std::io::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed={ICON}");
     println!("cargo:rerun-if-changed={FILES}");
+    println!("cargo:rerun-if-changed={PACKAGE}");
     // Only from System32 (0x800), or a false `dwmapi.dll` beside the program, for example in Downloads, would run inside it.
     // This is for the DLLs that the program is linked to. `main` does the same for those that are loaded later.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
@@ -29,6 +32,7 @@ fn main() -> std::io::Result<()> {
     winresource::WindowsResource::new()
         .set_icon(ICON)
         .set_icon_with_id(FILES, "2")
+        .set_icon_with_id(PACKAGE, "3")
         .set("ProductName", "Reshell")
         .set("FileDescription", "Reshell")
         .set("OriginalFilename", "reshell.exe")

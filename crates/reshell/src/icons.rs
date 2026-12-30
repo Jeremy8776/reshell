@@ -9,6 +9,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::*;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::PropertiesSystem::*;
 use windows::Win32::UI::Shell::*;
@@ -18,6 +19,8 @@ use windows::core::*;
 /// Large enough for 24 at 200% scaling and 32 at 150%. Not one more: from 49 on, Windows loads each icon with 256 pixels
 /// and never lets go of it, which is 61 MB instead of 9 for 274 programs (measured, see `docs/DECISIONS.md`).
 pub const PIXELS: i32 = 48;
+/// The number of the icon of a package of skins in reshell.exe. `build.rs` puts it there.
+pub const PACKAGE: u16 = 3;
 
 enum Of {
     Window(isize),
@@ -144,6 +147,24 @@ fn of_program(h: HWND) -> Option<Image> {
         named.ok()?;
         let path = HSTRING::from_wide(&buf[..n as usize]);
         picture(&SHCreateItemFromParsingName(&path, None).ok()?)
+    }
+}
+
+/// An icon of our own as a picture.
+pub fn ours(number: u16, side: i32) -> Option<Image> {
+    let icon = load_ours(number, side).ok()?;
+    let image = from_icon(icon);
+    let _ = unsafe { DestroyIcon(icon) };
+    image
+}
+
+/// An icon of our own in this size. Not a shared one: of those Windows gives whichever size was loaded first.
+pub fn load_ours(number: u16, side: i32) -> Result<HICON> {
+    unsafe {
+        let us = GetModuleHandleW(None)?;
+        let name = PCWSTR(number as usize as _);
+        let icon = LoadImageW(Some(us.into()), name, IMAGE_ICON, side, side, LR_DEFAULTCOLOR)?;
+        Ok(HICON(icon.0))
     }
 }
 

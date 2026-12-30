@@ -4,9 +4,11 @@
 //! Invariants:
 //! - A file that is only online is never opened, and neither is one that a shortcut leads to.
 //! - A file that really is somewhere else gets the icon of its kind, because only opening it would tell where.
+//! - A package of skins has our icon here, also while Windows does not open it with Reshell and has only an empty sheet for it.
 //! - Nothing is fetched from another computer. An icon that is said to be there is replaced by the one of the kind.
 use crate::events::Image;
-use crate::icons::{ask, from_icon, installed, picture};
+use crate::icons::{PACKAGE, PIXELS, ask, from_icon, installed, ours, picture};
+use crate::package;
 use reshell_sources::path_of;
 use std::path::Path;
 use windows::Win32::Foundation::SIZE;
@@ -64,6 +66,9 @@ pub fn read(whose: &Whose) -> Option<Image> {
 
 /// What Windows shows for any file with this ending. It looks at no file for that.
 fn of_kind(ending: &str, folder: bool) -> Option<Image> {
+    if !folder && ending == package::ENDING {
+        return ours(PACKAGE, PIXELS);
+    }
     // Large enough for most panels. The next size is 256, which Windows never lets go of.
     listed(ending, folder, SHIL_EXTRALARGE as i32)
 }
@@ -98,6 +103,9 @@ pub fn large(p: &Path, ending: &str, side: i32) -> Option<Image> {
 
 /// The one of a kind with 256 pixels. `None`: there is only a small one. Only for a process that soon ends, see `icons.rs`.
 pub fn large_kind(ending: &str, folder: bool) -> Option<Image> {
+    if !folder && ending == package::ENDING {
+        return ours(PACKAGE, 256);
+    }
     let i = listed(ending, folder, SHIL_JUMBO as i32)?;
     // A small one lies in the corner of an empty picture.
     let used = |(n, p): (usize, &[u8; 4])| p[3] != 0 && (n as u32 % i.w).max(n as u32 / i.w) >= i.w / 4;
@@ -273,6 +281,11 @@ mod tests {
             assert!((32..=256).contains(&i.w) && i.w == i.h, "{e}: {}", i.w);
             assert!(i.bgra != folder.bgra, "{e}");
         }
+        // A package has ours, whatever Windows knows about it, in both sizes.
+        let package = read(&Whose::Ending(package::ENDING.into())).unwrap();
+        assert!(package.w == PIXELS as u32 && package.bgra != read(&Whose::Ending("".into())).unwrap().bgra);
+        assert_eq!(large_kind(package::ENDING, false).unwrap().w, 256);
+        assert!(read(&Whose::Folder).unwrap().bgra == of_kind(package::ENDING, true).unwrap().bgra);
         // What is gone by now still gets the one of its kind.
         // A large one is really large, and there is none for what only has a small one.
         let large = large_kind("", true).unwrap();

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<mask id="cut"><rect width="256" height="256" fill="#fff"/><circle cx="200" cy="200" r="67"/></mask>
+<g mask="url(#cut)"><g transform="scale(0.828125)">
+<rect width="256" height="256" rx="58" fill="#8fd3ff"/>
+<path d="M57.95 218.85A106 106 0 0 1 207.85 68.95Z" fill="#2149e8"/>
+<path d="M104.62 172.18A73 73 0 0 0 207.85 68.95Z" fill="#1d2140"/>
+<path d="M104.62 172.18A42 42 0 0 1 164.01 112.79Z" fill="#ff6b4a"/>
+</g></g>
+<circle cx="200" cy="200" r="56" fill="#12804a"/>
+<rect x="169" y="191.5" width="62" height="17.0" rx="8.5" fill="#ffffff"/>
+<rect x="191.5" y="169" width="17.0" height="62" rx="8.5" fill="#ffffff"/>
+</svg>

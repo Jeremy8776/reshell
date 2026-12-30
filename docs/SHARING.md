@@ -39,6 +39,7 @@ works that out from the skin itself. When in doubt, answer "Do not allow". The s
 In "Settings" of the control panel, switch on **"Open skins with a double-click"**. It is off at first, because it changes something in Windows.
 
 - A double-click on a `.reskin` file then shows the package in "Add skins", as above. Nothing is installed before you click "Install".
+- The files also get an icon of their own in Windows: ours, with a green plus. In a file window of Reshell they always have it.
 - If Reshell is not running, it starts, with the skins that were on the last time.
 - It is only for your own account on this computer. Switch it off and everything is as before, also if another program had these files.
 - If you choose another program for `.reskin` files in Windows, Windows goes by that. Only there can you change it again.
