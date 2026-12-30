@@ -13,6 +13,10 @@ pub type Values = Vec<(String, f64)>;
 pub struct Query {
     query: PDH_HQUERY,
     counter: PDH_HCOUNTER,
+    /// It counts the time that something did nothing, and Windows turns that around, such as the load of a processor.
+    counts_rest: bool,
+    /// It has been looked at before, so there is something to compare with.
+    looked: bool,
     /// Kept, because hundreds of entries come each time. Of numbers with 8 bytes, so that it begins where Windows wants.
     room: Vec<u64>,
 }
@@ -30,6 +34,18 @@ fn failed(path: &str, code: u32) -> String {
     format!("Windows cannot read the counter \"{path}\" (error {code:#x})")
 }
 
+/// What an entry says, when that is of use.
+///
+/// Windows counts rest in steps of 15.6 ms, so within a short time there can be more rest than time. Up to about a tenth
+/// too much it says 0 itself, and beyond that it calls the value invalid. Something that only rested has a load of 0.
+fn value(status: u32, value: f64, only_rested: bool) -> Option<f64> {
+    match status {
+        PDH_CSTATUS_VALID_DATA | PDH_CSTATUS_NEW_DATA => Some(value).filter(|v| v.is_finite()),
+        PDH_CSTATUS_INVALID_DATA if only_rested => Some(0.0),
+        _ => None,
+    }
+}
+
 impl Query {
     /// The first one in a program takes Windows about a second, because it reads the names of all counters.
     pub fn new(path: &str) -> Result<Query, String> {
@@ -38,9 +54,26 @@ impl Query {
         if code != 0 {
             return Err(failed(path, code));
         }
-        let mut made = Query { query: q, counter: PDH_HCOUNTER::default(), room: vec![] };
+        let counter = PDH_HCOUNTER::default();
+        let mut made = Query { query: q, counter, counts_rest: false, looked: false, room: vec![] };
         let code = unsafe { PdhAddEnglishCounterW(q, &HSTRING::from(path), 0, &mut made.counter) };
-        if code == 0 { Ok(made) } else { Err(failed(path, code)) }
+        if code != 0 {
+            return Err(failed(path, code));
+        }
+        made.counts_rest = made.kind() & PERF_INVERSE_COUNTER != 0;
+        Ok(made)
+    }
+
+    /// The type of the counter, as Windows has it. 0 when it does not say.
+    fn kind(&self) -> u32 {
+        let mut bytes = 0;
+        unsafe { PdhGetCounterInfoW(self.counter, false, &mut bytes, None) };
+        // Its names come behind it in the same room.
+        let mut room = vec![0u64; (bytes as usize).max(size_of::<PDH_COUNTER_INFO_W>()).div_ceil(8)];
+        let mut bytes = (room.len() * 8) as u32;
+        let info = room.as_mut_ptr().cast::<PDH_COUNTER_INFO_W>();
+        let code = unsafe { PdhGetCounterInfoW(self.counter, false, &mut bytes, Some(info)) };
+        if code == 0 { unsafe { (*info).dwType } } else { 0 }
     }
 
     /// Look now. `None`: one more look is needed.
@@ -51,13 +84,14 @@ impl Query {
             PDH_NO_DATA | PDH_CSTATUS_NO_INSTANCE => return Ok(Some(vec![])),
             code => return Err(failed(path, code)),
         }
+        let again = std::mem::replace(&mut self.looked, true);
         let how = PDH_FMT(PDH_FMT_DOUBLE.0 | NO_CAP);
         // More can come up between two questions.
         for _ in 0..3 {
             let (mut bytes, mut count) = ((self.room.len() * 8) as u32, 0);
             let room = (bytes > 0).then_some(self.room.as_mut_ptr().cast());
             match unsafe { PdhGetFormattedCounterArrayW(self.counter, how, &mut bytes, &mut count, room) } {
-                0 => return Ok(self.values(count)),
+                0 => return Ok(self.values(count, again && self.counts_rest)),
                 PDH_MORE_DATA => self.room.resize(bytes as usize / 8 + 128, 0),
                 PDH_INVALID_DATA | PDH_CSTATUS_INVALID_DATA | PDH_CALC_NEGATIVE_DENOMINATOR => {
                     return Ok(None);
@@ -69,7 +103,7 @@ impl Query {
         Err(failed(path, PDH_MORE_DATA))
     }
 
-    fn values(&self, count: u32) -> Option<Values> {
+    fn values(&self, count: u32, only_rested: bool) -> Option<Values> {
         if count == 0 || self.room.is_empty() {
             return Some(vec![]);
         }
@@ -80,16 +114,41 @@ impl Query {
                 count as usize,
             )
         };
-        let good = |s: u32| s == PDH_CSTATUS_VALID_DATA || s == PDH_CSTATUS_NEW_DATA;
-        let out: Values = (all.iter().filter(|i| good(i.FmtValue.CStatus)))
-            .map(|i| unsafe {
-                let name =
-                    if i.szName.is_null() { String::new() } else { i.szName.to_string().unwrap_or_default() };
-                (name, i.FmtValue.Anonymous.doubleValue)
-            })
-            .filter(|v| v.1.is_finite())
-            .collect();
+        let one = |i: &PDH_FMT_COUNTERVALUE_ITEM_W| {
+            let v = value(i.FmtValue.CStatus, unsafe { i.FmtValue.Anonymous.doubleValue }, only_rested)?;
+            let name = if i.szName.is_null() {
+                String::new()
+            } else {
+                unsafe { i.szName.to_string() }.unwrap_or_default()
+            };
+            Some((name, v))
+        };
+        let out: Values = all.iter().filter_map(one).collect();
         // Those that came up just now have only been looked at once.
         (!out.is_empty()).then_some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn more_rest_than_time_is_no_load() {
+        assert_eq!(value(PDH_CSTATUS_VALID_DATA, 12.5, true), Some(12.5));
+        assert_eq!(value(PDH_CSTATUS_NEW_DATA, 12.5, false), Some(12.5));
+        assert_eq!(value(PDH_CSTATUS_INVALID_DATA, 7.0, true), Some(0.0));
+        // Any other counter has nothing to say then, and neither has something that is gone.
+        assert_eq!(value(PDH_CSTATUS_INVALID_DATA, 7.0, false), None);
+        assert_eq!(value(PDH_CSTATUS_NO_INSTANCE, 7.0, true), None);
+        assert_eq!(value(PDH_CSTATUS_VALID_DATA, f64::NAN, true), None);
+    }
+
+    #[test]
+    fn windows_says_which_counters_count_rest() {
+        let rest = |path| Query::new(path).unwrap().counts_rest;
+        assert!(rest(r"\Processor(*)\% Processor Time"));
+        assert!(!rest(r"\Processor(*)\% User Time"));
+        assert!(!rest(r"\Memory\Available MBytes"));
     }
 }

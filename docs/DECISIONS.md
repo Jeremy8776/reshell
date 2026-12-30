@@ -543,6 +543,8 @@ The design is in `SOURCES.md`. Steps 1 to 3 are built: counters, what is playing
 - Two windows of one player have the same name for Windows, and it hands out a new object for them each time. So Reshell tells them apart by whether they play, and
   then by title, artist and album. If all of that is the same, the first one is shown, and the buttons are for that one.
 - A player that does not answer within two seconds is left alone until it has news. A counter that failed is tried again after a minute.
+- A processor core that only rested has a load of 0. Windows counts rest in steps of 15.6 ms, so within 0.4 seconds it can find more rest than
+  time, and it calls the load invalid then. Leaving such a core out made lists shorter and averages too high.
 - A cover is made smaller than 512 pixels when it arrives, and forgotten with its song. A cover over 8 MB is left out.
 - A name in `data` that a script already has, such as `cpu`, cannot be a source.
 - No title gets into a message, `crash.txt` or a picture of a skin.
