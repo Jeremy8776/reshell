@@ -2,6 +2,7 @@
 //! and movement, with the value that is in the file now. Which settings a kind of part has comes from the
 //! reader itself, so the two cannot drift apart. Nothing is changed here; that is `write`.
 use crate::topics::Topic;
+use crate::words;
 use crate::write::{find, quoted};
 use std::sync::LazyLock;
 use toml::de::{DeTable, DeValue};
@@ -73,6 +74,8 @@ const fn slider(lo: f32, hi: f32, step: f32) -> Means {
 }
 
 const COLORS: &str = "Colours";
+/// The named colours, which everything in a skin shares.
+const THEME: &str = "Theme colours";
 const SIZES: &str = "Size";
 const PLACES: &str = "Place";
 const MOVES: &str = "Movement";
@@ -206,7 +209,7 @@ pub fn things(src: &str) -> Vec<Thing> {
     let Ok(doc) = DeTable::parse(src) else { return vec![] };
     let doc = doc.get_ref();
     let mut out = vec![];
-    for (key, name, kind) in [("colors", COLORS, "whole skin"), ("springs", "Springs", "whole skin")] {
+    for (key, name, kind) in [("colors", THEME, "whole skin"), ("springs", "Springs", "whole skin")] {
         if table(doc, &[key.into()]).is_some_and(|t| !t.is_empty()) {
             out.push(Thing { path: vec![key.into()], name: name.into(), kind: kind.into() });
         }
@@ -313,8 +316,10 @@ fn of(src: &str, doc: &DeTable, thing: &[String]) -> Vec<Knob> {
     let Some(its) = table(doc, thing) else { return vec![] };
     match thing[0].as_str() {
         "colors" => {
-            for name in names(its) {
-                page.add(with(thing, &name), &name, "", Means::Color, "");
+            let mut all = names(its);
+            all.sort_by_key(|n| words::color_rank(n));
+            for name in &all {
+                page.add(with(thing, name), &words::color(name, &all), "", Means::Color, "");
             }
         }
         "springs" => {

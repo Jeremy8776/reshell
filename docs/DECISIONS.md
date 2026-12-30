@@ -199,10 +199,25 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   everything (`topics.rs`). One is open at a time, with the things that have such a setting in the file. The parts of a panel
   are listed only while that panel is chosen. The right shows the settings of one thing for that topic, and those of a state,
   such as "When hover", are folded away with their number.
+- **The colours have two levels** (Jeremy, 30/12/2026: "overall theme colours and then like the fine tune but they should both bring
+  the preview in"). "Theme colours", those that the whole skin shares, are first and chosen whenever the topic opens. "Fine tune" below
+  them is closed until somebody opens it, and has the panels and parts. "Point at it" opens it too. A skin without named colours has no
+  first level, so its panels are listed at once. The other topics have nothing for the whole skin to begin with, so their lists stay as
+  they are.
+- **The editor says "Background", the file says `paper`** (Jeremy, 30/12/2026: "people expect background, text or headings, body etc.").
+  `words.rs` has the everyday name of each usual colour and what it is seen on, and writes the names of parts as a person would. The files
+  and all themes keep the short names, so nothing that people have made breaks. In a field for a colour both can be typed. Headings and
+  body text share `ink`, so they are one line.
+- **The settings get no wider than 720.** On a screen of 2560 a value was a hand's width away from its name. What is left belongs to the
+  panel that is worked on, which stands in the middle of it.
 - **"Point at it"** is quicker than looking for a name: the part under the mouse has an outline, and the click that chooses
   it does nothing else. On another skin it takes that one into the editor. The outline is a text that is shown and never
   saved, like the hop of a spring. A thing that is chosen in the list has it for a moment too.
 - A closed panel opens while something in it is worked on, and closes afterwards. One that was open stays open.
+- **What counts for the whole skin has a panel as its preview** (`preview` in `own/pointing.rs`), so a colour of the theme is seen at once.
+  It is the panel that was worked on last, or else the first that is no bar, one that is always open before one that is closed. Menus at
+  the mouse and panels about an entry of a list are never taken, because they would be empty. A bar is only taken when the skin has
+  nothing else, and stays where it is.
 - **That panel comes out at the side of the editor and belongs to it** (Jeremy, 30/12/2026: "should be like a side panel that
   comes out to the side of the app either inside if maximised or to the side if the default size"). It is at the right, level
   with the editor's top, and at the left when only that has room. It stays at its side until there is no room there. It goes

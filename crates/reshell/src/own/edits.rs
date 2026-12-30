@@ -24,11 +24,12 @@ const HOP_MS: u32 = 260;
 type Done = std::result::Result<(), String>;
 
 /// What the editor answers to. The other orders are in `mod.rs`.
-pub const ORDERS: [&str; 19] = [
+pub const ORDERS: [&str; 20] = [
     "look",
     "back",
     "topic",
     "thing",
+    "fine",
     "state",
     "point",
     "slide",
@@ -52,6 +53,7 @@ impl App {
         let done = match order {
             "look" => {
                 self.start_editor();
+                self.thing_picked();
                 Ok(())
             }
             "copy" => return self.copy_skin(),
@@ -125,6 +127,7 @@ impl App {
                     self.thing_picked();
                 }
             }
+            ("fine", ..) => e.fine = !e.fine,
             ("state", ..) => e.unfold(&entry.get("state").map(Val::show).unwrap_or_default()),
             ("point", ..) => {
                 let on = !e.pointing;
@@ -284,8 +287,10 @@ impl App {
                 Files { skin: Ok(e.marked_bytes(text)), ..read }
             }
             Ok(b) => {
-                let (thing, note) = (
+                let (thing, opened, last, note) = (
                     e.thing.clone(),
+                    e.opened.take(),
+                    e.last.take(),
                     e.dirty().then_some(
                         "Another program has changed the skin file, so your last change was not saved"
                             .to_string(),
@@ -295,7 +300,7 @@ impl App {
                     if e.things.iter().any(|t| t.path == thing) {
                         e.pick(thing);
                     }
-                    e.note = note;
+                    (e.opened, e.last, e.note) = (opened, last, note);
                     e
                 });
                 self.show_editor();
@@ -391,8 +396,8 @@ impl App {
         let busy = focus.and_then(|r| r.get("id"));
         let typed = p.session.list("knobs").iter().find_map(|r| {
             let (id, is) = (r.get("id")?, r.get("shown")?.show());
-            let k = e.knob(&id.show()).filter(|k| k.shown != is && Some(id) != busy)?;
-            Some((k.clone(), is))
+            let k = e.knob(&id.show()).filter(|k| e.said(k) != is && Some(id) != busy)?;
+            Some((k.clone(), e.meant(k, &is)))
         });
         if let Some((k, is)) = typed {
             let done = if is.trim().is_empty() && k.optional() {

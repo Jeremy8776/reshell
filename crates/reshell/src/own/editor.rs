@@ -3,7 +3,7 @@
 //! text on the screen and saves it.
 use reshell_skin::knobs::{self, Knob, Means, Thing, number};
 use reshell_skin::topics::Topic;
-use reshell_skin::{Color, Faint, write};
+use reshell_skin::{Color, Faint, words, write};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -33,9 +33,13 @@ pub struct Editor {
     /// Path of the thing whose settings are shown.
     pub thing: Path,
     pub knobs: Vec<Knob>,
+    /// The names of the colours in the skin.
+    pub colors: Vec<String>,
     /// The question that is open on the left, and whether the person has closed even that one.
     pub topic: Topic,
     pub folded: bool,
+    /// Below the colours of the whole skin, those of its panels and parts are listed.
+    pub fine: bool,
     /// What has something to say about it. The thing that is shown belongs to them in any case.
     pub fitting: Vec<Path>,
     /// The states whose settings are open, such as "When hover".
@@ -47,6 +51,8 @@ pub struct Editor {
     pub pointed: Option<(PathBuf, Path)>,
     /// The panel that is open only because it is worked on, by its name.
     pub opened: Option<String>,
+    /// The panel that was worked on last. It is the preview for what counts for the whole skin.
+    pub last: Option<String>,
     /// The setting with an open choice of colours or words.
     pub chosen: Option<Path>,
     /// The line of a choice that was just opened, by its key. It has to stay in sight.
@@ -95,14 +101,17 @@ impl Editor {
             thing: things.first().map(|t| t.path.clone()).unwrap_or_default(),
             things,
             knobs: vec![],
+            colors: vec![],
             topic: Topic::default(),
             folded: false,
+            fine: false,
             fitting: vec![],
             states: BTreeSet::new(),
             pointing: false,
             under: None,
             pointed: None,
             opened: None,
+            last: None,
             chosen: None,
             reveal: None,
             reach: BTreeMap::new(),
@@ -132,6 +141,8 @@ impl Editor {
     fn look(&mut self) {
         self.things = knobs::things(&self.text);
         self.knobs = knobs::knobs(&self.text, &self.thing);
+        let named = knobs::knobs(&self.text, &["colors".into()]);
+        self.colors = named.into_iter().filter_map(|mut k| k.path.pop()).collect();
         self.fitting = knobs::things_with(&self.text, self.topic).into_iter().map(|t| t.path).collect();
         if self.chosen.as_ref().is_some_and(|c| !self.knobs.iter().any(|k| k.path == *c)) {
             self.chosen = None;
@@ -160,7 +171,13 @@ impl Editor {
         })
     }
 
+    /// The colours that the whole skin shares, if it has names for them.
+    pub fn is_theme(path: &[String]) -> bool {
+        path == ["colors"]
+    }
+
     pub fn pick(&mut self, thing: Path) {
+        self.fine |= !Self::is_theme(&thing);
         (self.thing, self.chosen, self.pull, self.note) = (thing, None, None, None);
         self.reach.clear();
         self.states.clear();
@@ -168,17 +185,19 @@ impl Editor {
     }
 
     /// Open a topic, or close it. The thing stays when it has something to say about it, and otherwise the first that
-    /// has takes its place. True: another thing is shown now.
+    /// has takes its place. Colours always begin with those of the whole skin. True: another thing is shown now.
     pub fn turn(&mut self, topic: Topic) -> bool {
-        if topic == self.topic && !self.folded {
-            self.folded = true;
+        if topic == self.topic {
+            self.folded = !self.folded;
             return false;
         }
-        (self.topic, self.folded, self.chosen) = (topic, false, None);
+        (self.topic, self.folded, self.chosen, self.fine) = (topic, false, None, false);
         self.look();
-        match self.fitting.first() {
-            Some(first) if !self.fitting.contains(&self.thing) => {
-                self.pick(first.clone());
+        let theme = self.fitting.iter().find(|p| topic == Topic::Colors && Self::is_theme(p));
+        let stays = self.fitting.contains(&self.thing).then_some(&self.thing);
+        match theme.or(stays).or(self.fitting.first()) {
+            Some(to) if *to != self.thing => {
+                self.pick(to.clone());
                 true
             }
             _ => false,
@@ -194,6 +213,17 @@ impl Editor {
 
     pub fn knob(&self, id: &str) -> Option<&Knob> {
         self.knobs.iter().find(|k| id_of(&k.path) == id)
+    }
+
+    /// The value of a setting for people: a colour of the skin by what it is called here.
+    pub fn said(&self, k: &Knob) -> String {
+        let named = k.means == Means::Color && self.colors.contains(&k.shown);
+        if named { words::color(&k.shown, &self.colors) } else { k.shown.clone() }
+    }
+    /// The same the other way round: what was typed, as the file has it.
+    pub fn meant(&self, k: &Knob, typed: &str) -> String {
+        let color = words::color_meant(typed, &self.colors).filter(|_| k.means == Means::Color);
+        color.map_or(typed, |c| &c[..]).to_string()
     }
 
     /// Open or close the choice of a setting.
@@ -394,6 +424,19 @@ mod tests {
         e.choose(path("colors/ink"));
         let v = e.values(&skin(&e));
         assert!(v["picking"].holds() && !v["named"].holds());
+    }
+
+    #[test]
+    fn a_colour_is_shown_and_typed_by_its_everyday_name() {
+        let e = editor("part/b");
+        let k = e.knob("part|b|color").unwrap();
+        assert_eq!((&k.shown[..], &e.said(k)[..]), ("ink", "Text"));
+        for (typed, meant) in [("Text", "ink"), ("ink", "ink"), ("#123456", "#123456")] {
+            assert_eq!(e.meant(k, typed), meant);
+        }
+        // Only a colour is meant that way.
+        let size = e.knob("part|b|text_size").unwrap();
+        assert_eq!(e.meant(size, "Text"), "Text");
     }
 
     #[test]

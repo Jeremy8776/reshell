@@ -90,6 +90,7 @@ type = "row"
 width = "fill"
 content = ["thing"]
 when."item.heading" = { content = ["topic"] }
+when."item.tune" = { content = ["tune"] }
 
 [part.topic]
 type = "row"
@@ -149,6 +150,34 @@ color = "quiet"
 move = "calm"
 when."item.open" = { rotate = 90 }
 
+# The colours of single panels and parts, below those of the whole skin. Closed at first.
+[part.tune]
+type = "row"
+width = "fill"
+padding = [6, 14, 6, 38]
+radius = 8
+border = "none"
+move = "calm"
+label = "Open {item.tune}: one panel or part at a time"
+content = ["tune_name", "flex", "tune_says", "topic_arrow"]
+gap = 8
+on.click = "run fine"
+when.hover = { background = "raised" }
+when."item.open" = { label = "Close {item.tune}" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+
+[part.tune_name]
+text = "{item.tune}"
+text_weight = 600
+wrap = false
+
+[part.tune_says]
+text = "part by part"
+text_size = 11.5
+color = "quiet"
+wrap = false
+
 # What counts for the whole skin, and the panels, are bold. The parts are a step to the right.
 [part.thing]
 type = "row"
@@ -161,6 +190,8 @@ label = "{item.name}, {item.kind}"
 content = ["thing_name", "flex", "thing_kind"]
 on.click = "run thing"
 when."item.top" = { padding = [6, 14, 6, 38], text_weight = 600 }
+when."item.fine" = { padding = [6, 14, 6, 60] }
+when."item.fine and item.top" = { padding = [6, 14, 6, 52] }
 when.hover = { background = "raised" }
 when."item.active" = { background = "lit", label = "{item.name}, {item.kind}, chosen" }
 when.pressed = { scale = 0.98 }
@@ -186,7 +217,7 @@ gap = 8
 content = ["editor_top", "editor_split"]
 
 # When the window fills the screen, the panel that is worked on stands inside it, at the right. The program says how much
-# room that takes, and the settings get narrower for it. See own/room.rs.
+# room that takes: all that the settings do not need. Without a panel it says how wide the settings are. See own/room.rs.
 [part.editor_split]
 type = "row"
 width = "fill"
@@ -211,6 +242,7 @@ width = "fill"
 height = "fill"
 gap = 8
 content = ["knobs", "picker", "words", "contrast", "save_theme", "theme_note", "editor_note"]
+when."my.column > 0" = { width = "{my.column}" }
 
 [part.editor_top]
 type = "row"
@@ -314,10 +346,12 @@ align = "top"
 type = "row"
 width = "fill"
 gap = 10
-padding = [2, 10, 2, 0]
+padding = [4, 0, 4, 0]
 content = ["knob_label", "knob_hand", "knob_shown", "knob_end"]
-when."item.heading" = { content = ["heading", "flex", "heading_end"], padding = [12, 10, 4, 0] }
-when."item.state" = { content = ["state"], padding = [4, 10, 0, 0] }
+# A colour of the whole skin cannot be taken out, so its line ends where the boxes below it end.
+when."item.whole" = { content = ["knob_label", "knob_hand", "knob_shown"] }
+when."item.heading" = { content = ["heading", "flex", "heading_end"], padding = [12, 0, 4, 0] }
+when."item.state" = { content = ["state"], padding = [4, 0, 0, 0] }
 
 # The settings while the mouse is on it, and so on. Closed at first, because most people want what counts always.
 [part.state]
@@ -379,7 +413,7 @@ width = "fill"
 height = 26
 content = []
 when."item.slider" = { content = ["knob_slider"] }
-when."item.color" = { content = ["knob_swatch", "flex"] }
+when."item.color" = { content = ["knob_swatch", "knob_says"], gap = 12 }
 when."item.word" = { content = ["knob_choose", "flex"] }
 
 [part.knob_slider]
@@ -394,10 +428,19 @@ on.slide = "run slide"
 when."item.set" = { fill = "accent" }
 when.focus = { fill = "ink" }
 
+# What a colour of the whole skin is seen on.
+[part.knob_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = false
+color = "quiet"
+
 [part.knob_swatch]
 type = "stack"
-width = 44
-height = 22
+width = 52
+height = 26
 radius = 6
 border = "line"
 background = "{item.swatch}"

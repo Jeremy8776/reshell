@@ -33,7 +33,7 @@ impl Topic {
     /// What it is about, in a few words.
     pub fn says(self) -> &'static str {
         match self {
-            Topic::Colors => "Paper, letters and outlines",
+            Topic::Colors => "Background, text and outlines",
             Topic::Text => "How large and how bold",
             Topic::Shape => "Corners, outlines, shadow",
             Topic::Place => "How large, and where",
@@ -121,13 +121,13 @@ mod tests {
 
     #[test]
     fn each_topic_has_the_things_that_say_something_about_it() {
-        assert_eq!(names(Topic::Colors), ["Colours", "b", "c"]);
+        assert_eq!(names(Topic::Colors), ["Theme colours", "b", "c"]);
         assert_eq!(names(Topic::Text), ["b"], "the colour of a symbol is no text");
         assert!(names(Topic::Shape).is_empty());
         // Also when only a state says it.
         assert_eq!(names(Topic::Place), ["a", "b"]);
         assert_eq!(names(Topic::Movement), ["Springs", "c"]);
-        assert_eq!(names(Topic::All), ["Colours", "Springs", "a", "b", "c"]);
+        assert_eq!(names(Topic::All), ["Theme colours", "Springs", "a", "b", "c"]);
     }
 
     #[test]

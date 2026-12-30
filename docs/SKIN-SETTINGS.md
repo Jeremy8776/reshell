@@ -2155,6 +2155,8 @@ These names are the usual ones. Use them in your skin, and it fits every theme:
 | `tip` | The ground of a small text beside something |
 | `behind` | The ground of names that stand on the wallpaper |
 
+The skin editor shows them by everyday names: `paper` is "Background", `ink` "Text", `quiet` "Secondary text", `raised` "Buttons", `lit` "Highlight" and `line` "Outlines".
+
 Text on `accent`, `glow` or `call` is easy to read in every theme when it has the colour `paper`.
 
 ## What a skin cannot do

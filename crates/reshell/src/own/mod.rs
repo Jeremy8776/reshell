@@ -621,7 +621,7 @@ mod tests {
         given.extend(
             ["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))),
         );
-        given.insert("room".into(), Val::Num(0.0));
+        given.extend(["room", "column"].map(|n| (n.into(), Val::Num(0.0))));
         given.extend(["editing", "panel", "open"].map(|n| (n.into(), Val::Flag(false))));
         for n in skin.names() {
             if let reshell_skin::Name::My(n) = n {

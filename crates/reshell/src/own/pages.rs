@@ -522,6 +522,13 @@ fn everything_can_be_reached_on_every_screen() {
                 p.session.my.extend(e.values(&p.skin));
                 p.all_in_reach();
             }
+            // The colours with all their panels and parts.
+            e.turn(topics::Topic::Colors);
+            e.fine = true;
+            p.session.my.extend(e.values(&p.skin));
+            p.all_in_reach();
+            e.turn(topics::Topic::All);
+            e.pick(vec!["part".into(), "thing".into()]);
             // With the longest page open, and the picker below it.
             let states: Vec<_> = e.knobs.iter().filter_map(|k| Some(k.state()?.join("|"))).collect();
             e.states.extend(states);
