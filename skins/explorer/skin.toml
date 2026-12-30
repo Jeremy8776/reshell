@@ -446,7 +446,7 @@ label = "Show only some"
 content = ["sifting_sign"]
 on.click = ["run open_sift", "toggle sift"]
 when.hover = { background = "lit" }
-when."my.filter != ''" = { background = "accent", color = "#181b22" }     # below the mouse too
+when."my.filter != ''" = { background = "accent", color = "paper" }     # below the mouse too
 when.pressed = { scale = 0.9 }
 when.focus = { border = "ink" }
 

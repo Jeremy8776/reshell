@@ -130,10 +130,11 @@ fn the_filled_part_of_a_meter_is_held_against_the_rest_of_it() {
     assert!(with("ink").is_empty());
 }
 
-/// The skins of this project, each in its own colours and in those of every theme that it brings.
+/// The skins of this project, each in its own colours, in the themes that it brings and in those for all skins.
 #[test]
 fn every_skin_can_be_read_and_is_looked_through_quickly() {
     let place = concat!(env!("CARGO_MANIFEST_DIR"), "/../../skins");
+    let for_all = concat!(env!("CARGO_MANIFEST_DIR"), "/../../themes");
     let (mut seen, mut bad) = (0, vec![]);
     for e in std::fs::read_dir(place).unwrap() {
         let folder = e.unwrap().path();
@@ -143,7 +144,8 @@ fn every_skin_can_be_read_and_is_looked_through_quickly() {
         }
         let Ok(text) = std::fs::read_to_string(folder.join("skin.toml")) else { continue };
         let mut looks = vec![("its own colours".to_string(), Colors::new())];
-        for t in std::fs::read_dir(folder.join("themes")).into_iter().flatten().flatten() {
+        let its = std::fs::read_dir(folder.join("themes")).into_iter().flatten().flatten();
+        for t in its.chain(std::fs::read_dir(for_all).unwrap().flatten()) {
             let theme = Theme::parse(&std::fs::read_to_string(t.path().join("theme.toml")).unwrap()).unwrap();
             looks.push((theme.name, theme.colors));
         }
@@ -158,5 +160,5 @@ fn every_skin_can_be_read_and_is_looked_through_quickly() {
         }
     }
     assert!(bad.is_empty(), "hard to read:\n{}", bad.join("\n"));
-    assert!(seen > 30, "only {seen}");
+    assert!(seen > 75, "only {seen}");
 }

@@ -70,7 +70,8 @@ radius = 10
 background = "line"
 on.click = "undo remove"
 [part.undo.when.hover]
-background = "warm"
+background = "raised"
+border = "warm"
 [part.undo.when.pressed]
 scale = 0.9
 

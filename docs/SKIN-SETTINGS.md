@@ -2141,6 +2141,8 @@ These names are the usual ones. Use them in your skin, and it fits every theme:
 | `tip` | The ground of a small text beside something |
 | `behind` | The ground of names that stand on the wallpaper |
 
+Text on `accent`, `glow` or `call` is easy to read in every theme when it has the colour `paper`.
+
 ## What a skin cannot do
 
 It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see

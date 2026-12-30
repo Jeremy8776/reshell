@@ -26,8 +26,8 @@ raised = "#ffffff14"
 lit = "#ffffff26"
 ink = "#f6f2fb"
 quiet = "#f6f2fb99"
-song = "#c9a2ff"
-card = "#7fe0c3"
+accent = "#c9a2ff"
+glow = "#7fe0c3"
 
 [springs]
 calm = { speed = 22, damping = 1 }
@@ -97,7 +97,7 @@ type = "meter"
 value = "my.done"                           # the script works it out, 0 to 1
 width = "fill"
 height = 4
-fill = "song"
+fill = "accent"
 background = "raised"
 on.change = { of = "data.song.position", do = "run tick" }
 
@@ -196,7 +196,7 @@ value = "data.gpu.value"
 width = 62
 height = 62
 thickness = 5
-fill = "card"
+fill = "glow"
 background = "raised"
 
 [part.load_number]

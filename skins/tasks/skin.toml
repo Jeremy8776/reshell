@@ -27,7 +27,7 @@ lit = "#ffffff2b"
 ink = "#ffffff"
 quiet = "#ffffffb0"
 accent = "#7ee0b8"
-late = "#ffbdb6"
+call = "#ffbdb6"
 glint = "#ffffff8c"                         # the light on the upper edge
 shade = "#ffffff14"                         # and what is left of it below
 
@@ -178,7 +178,7 @@ text = "Was for {item.day:ddd d MMM}"
 width = "fill"
 text_align = "left"
 text_size = 11.5
-color = "late"
+color = "call"
 
 [part.bin]
 type = "stack"

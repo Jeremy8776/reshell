@@ -10,8 +10,10 @@ kind = "demo"
 paper = "#1b1730e6"
 ink = "#f6f2ff"
 quiet = "#f6f2ff99"
-hot = "#ff7a90"
+line = "#ffffff24"
+call = "#ff7a90"
 accent = "#8affc1"
+tip = "#2a2150f2"
 
 [springs]
 bubble = { speed = 14, damping = 0.55 }     # goes too far and swings back
@@ -36,10 +38,11 @@ value = "cpu"
 size = 20
 thickness = 3
 fill = "accent"
+background = "line"
 
 # "when" changes any setting while something is true. The way there and back is a spring.
 [part.cpu.when."cpu > 80"]
-fill = "hot"
+fill = "call"
 scale = 1.25
 
 [part.clock]
@@ -62,7 +65,8 @@ margin = 14
 padding = 22
 gap = 6
 radius = 28
-background = ["#2a2150f2", "paper"]
+background = ["tip", "paper"]
+text_color = "ink"
 move = "bubble"
 content = ["time", "date", "load"]
 on.click_outside = "close today"
