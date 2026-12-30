@@ -32,6 +32,7 @@ mod edges;
 mod events;
 mod explorer;
 mod file_icons;
+mod file_type;
 mod files;
 mod flat;
 mod front;
@@ -61,12 +62,14 @@ mod own;
 mod owners;
 mod package;
 mod paint;
+mod passed_on;
 mod permit;
 mod preview;
 mod programs;
 mod question;
 mod questions;
 mod readings;
+mod registry;
 mod remembered;
 mod render;
 mod said;
@@ -161,14 +164,10 @@ fn main() -> ExitCode {
             Ok(())
         }),
         Ok(Todo::SignIn) => sign_in(),
+        Ok(Todo::Open(file)) => open(&file).inspect_err(|e| say(e)),
         Ok(Todo::Show { skins, panel }) => {
             let panel = panel || skins.is_empty() && first_start();
-            let done = which(&skins).and_then(|f| show(f, !skins.is_empty(), panel));
-            done.inspect_err(|e| {
-                if unheard() {
-                    menu::tell(HWND::default(), e)
-                }
-            })
+            which(&skins).and_then(|f| show(f, !skins.is_empty(), panel)).inspect_err(|e| say(e))
         }
         Err(e) => Err(format!("{e}\n\n{}", args::HELP)),
     };
@@ -286,9 +285,36 @@ fn unheard() -> bool {
     unsafe { GetConsoleMode(to, &mut mode).is_ok() && GetConsoleProcessList(&mut [0; 2]) == 1 }
 }
 
+fn say(problem: &str) {
+    if unheard() {
+        menu::tell(HWND::default(), problem)
+    }
+}
+
+/// Show what is in this package, in the Reshell that runs already or in a new one. Windows does this on a double-click, see
+/// `file_type.rs`.
+fn open(file: &Path) -> Result<(), String> {
+    let file = std::path::absolute(file).map_err(|e| e.to_string())?;
+    if let Some(done) = passed_on::pass_on(&file) {
+        return done;
+    }
+    // Explorer starts us in the folder of the package. Whoever has made what lies there has no say in which skins we find.
+    if let Some(ours) = std::env::current_exe().ok().as_deref().and_then(Path::parent) {
+        std::env::set_current_dir(ours).map_err(|e| e.to_string())?;
+    }
+    start(which(&[])?, First::Package(file))
+}
+
+/// What comes up at the start, beside the skins.
+enum First {
+    Nothing,
+    Panel,
+    Package(PathBuf),
+}
+
 /// `named`: the skins were asked for by name. `panel`: open the control panel.
 fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
-    if window::ask_running() {
+    if passed_on::ask_for_panel() {
         return if named {
             Err("Reshell is running already. Switch the skins on in its control panel, which is open now."
                 .into())
@@ -299,7 +325,7 @@ fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
     }
     // Without any skin there is nothing to be seen, so the control panel is the way in.
     let panel = panel || files.is_empty();
-    start(files, panel)
+    start(files, if panel { First::Panel } else { First::Nothing })
 }
 
 /// Windows has started us after signing in. Nobody looks at a terminal, and nobody has asked for the control panel.
@@ -308,7 +334,7 @@ fn sign_in() -> Result<(), String> {
     if window::running() {
         return Ok(());
     }
-    let done = which(&[]).and_then(|files| start(files, false));
+    let done = which(&[]).and_then(|files| start(files, First::Nothing));
     done.inspect_err(|e| menu::tell(HWND::default(), e))
 }
 
@@ -322,9 +348,10 @@ fn leave_console() {
     }
 }
 
-fn start(files: Vec<PathBuf>, panel: bool) -> Result<(), String> {
+fn start(files: Vec<PathBuf>, first: First) -> Result<(), String> {
     let _one = only_one()?;
     startup::repair();
+    file_type::repair();
     explorer::repair();
     let fallback = reshell_skin::parse(BUILT_IN).map_err(|e| format!("The built-in skin is broken: {e}"))?;
     files.iter().for_each(|f| println!("Showing {}", f.display()));
@@ -332,7 +359,7 @@ fn start(files: Vec<PathBuf>, panel: bool) -> Result<(), String> {
     // Programs that a skin starts are not looked for in the folder Reshell was started from.
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let _ = home.map(std::env::set_current_dir);
-    let done = run(files, fallback, panel);
+    let done = run(files, fallback, first);
     // Everything of ours is gone, and the taskbar is back. A file that is just being copied is not left half done.
     changes::finish();
     done.map_err(|e| {
@@ -366,7 +393,7 @@ fn ready() -> windows::core::Result<DispatcherQueueController> {
     }
 }
 
-fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> windows::core::Result<()> {
+fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, first: First) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     let _queue = ready()?;
     // For files that are carried with the mouse.
@@ -376,8 +403,10 @@ fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, panel: bool) -> window
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
     // The first events are the contents of the files; the panels appear with them.
     let mut app = app::App::new(files, fallback)?;
-    if panel {
-        events::post(events::Event::Icon);
+    match first {
+        First::Nothing => {}
+        First::Panel => events::post(events::Event::Icon),
+        First::Package(file) => events::post(events::Event::Package(file)),
     }
     let mut m = MSG::default();
     while unsafe { GetMessageW(&mut m, None, 0, 0) }.as_bool() {

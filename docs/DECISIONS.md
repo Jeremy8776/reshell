@@ -945,7 +945,11 @@ How to use them is in [pass on a skin](SHARING.md).
 - **What it wants is said before installing, and asked when it is on.** The first is worked out from the skin, in the same words as the question. It is no answer: "Install" allows nothing.
 - **Pictures of a package are painted by Reshell only up to 64 million pixels**, as in every skin. A small file can say that it is huge.
 - **One skin out of a pack keeps the author and the licence of the pack**, until its own folder says something else. So credit is not lost by accident.
-- `.reskin` is not registered with Windows, so a double-click does nothing. It would be a change to the computer that needs a yes of its own.
+- **A double-click opens a package only when the person has switched that on** (Jeremy, 30/12/2026: "Build it"). It changes the computer, so it is off at first, like starting with Windows (`file_type.rs`).
+  - **It is an ordinary file type in the person's own account.** What stands in the registry is the setting. Whoever had the files before is noted there, and gets them back.
+  - **What the person has chosen in Windows counts more.** Windows guards that choice, so we ask Windows which program it would start, say so, and lead to Windows Settings.
+  - **It only shows the page.** The second Reshell gives the path to the first one with `WM_COPYDATA` (`passed_on.rs`). Any program of the person could send one, and all it gets is a page on which nothing happens without a click.
+  - **Explorer starts us in the folder of the package.** So skins are looked for from the folder of the program then, or a folder `skins` beside a download could bring the first skin.
 
 ## A picture of a skin
 

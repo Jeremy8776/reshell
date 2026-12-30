@@ -135,6 +135,8 @@ stay as they are. Windows' own Start opens with Ctrl and Esc, or with "Windows S
 quits, crashes or hangs, the key opens Windows' own Start again by itself. Its "Power" button locks, sleeps, signs out, restarts
 and shuts down, and Reshell asks before each of them.
 
+**Skins can open with a double-click.** Switch on "Open skins with a double-click" in the settings, and a `.reskin` file that you double-click shows up in "Add skins". More in [pass on a skin](docs/SHARING.md#open-packages-with-a-double-click).
+
 **Reshell can start with Windows.** Switch on "Start with Windows" in the settings of the control panel. Reshell then starts each time you
 sign in, with the skins and settings it had last, also with a hidden taskbar and the Windows key if those are on. It opens no
 terminal and no control panel. You can switch it off there or in Windows Settings, Apps, Startup. What you switch off in Windows can only
@@ -188,6 +190,7 @@ And quick ones, with any setting:
 
 - **"Start with Windows"** (new on 28/12/2026): signing out and in, and switching it off in Windows. The button itself and the entry in Windows Settings were tried by a script, see below.
   What is left is in [recovery](docs/TASKBAR-RECOVERY.md#not-tried-yet).
+- **"Open skins with a double-click"** (new on 30/12/2026): the switch itself, a double-click in Explorer, and the icon of the file. By a script the package was given to Reshell as Windows would do it, running and not running.
 - **The `player` skin** (new on 27/12/2026) with the players you use, such as Spotify: the title, the cover, the bar, and the three buttons.
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.

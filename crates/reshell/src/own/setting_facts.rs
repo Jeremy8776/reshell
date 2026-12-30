@@ -7,15 +7,17 @@ use super::folder_facts::folder_text;
 use super::key_facts::{key_text, tab_text};
 use super::theme_facts::wall_text;
 use super::{shelf, shelves};
+use crate::file_type;
 use crate::startup::{self, State};
 use reshell_skin::{Record, SkinKind, Val};
 
 /// What a click on a row can order.
-pub const ORDERS: [&str; 13] = [
+pub const ORDERS: [&str; 14] = [
     "taskbar",
     "startup",
     "icons",
     "folders",
+    "file_type",
     "light_page",
     "windows_key",
     "alt_tab",
@@ -75,11 +77,21 @@ fn windows(f: &Facts) -> Vec<Record> {
         State::NotOurs => row("startup", start, says),
         State::OffInWindows | State::Other(_) => button("startup", start, does, says),
     };
+    let double = "Open skins with a double-click";
+    let (says, does) = file_type::words(f.file_type, |p| shelf::short(p, PATH));
+    let file_type = match f.file_type {
+        file_type::State::Off | file_type::State::On => {
+            switch("file_type", double, *f.file_type == file_type::State::On, says)
+        }
+        file_type::State::NotOurs => row("file_type", double, says),
+        _ => button("file_type", double, does, says),
+    };
     vec![
         switch("taskbar", "Hide the Windows taskbar", f.hidden, taskbar),
         startup,
         switch("icons", "Hide the icons on the desktop", f.icons_hidden, icons),
         switch("folders", "Open folders in Reshell", f.folders, folder_text(f)),
+        file_type,
         button(
             "light_page",
             "Light or dark",
@@ -191,6 +203,21 @@ mod tests {
         assert_eq!(of(State::Other("a/reshell.exe".into())).2, "Start this one instead");
         // A copy beside a real setup has no say in it.
         assert_eq!(of(State::NotOurs), (false, false, "".into()));
+    }
+
+    #[test]
+    fn opening_skins_has_what_fits_its_state() {
+        use file_type::State::*;
+        let of = |s: file_type::State| {
+            let v = values(&Facts { file_type: &s, ..facts(&[], None) });
+            let r = &list(&v, "set_windows")[4];
+            assert_eq!(r["id"].show(), "file_type");
+            (r["switch"].holds(), r["on"].holds(), r["button"].show())
+        };
+        assert_eq!((of(Off), of(On)), ((true, false, "".into()), (true, true, "".into())));
+        assert_eq!(of(OtherInWindows), (false, false, "Open Windows Settings".into()));
+        assert_eq!(of(Another("a/reshell.exe".into())).2, "Use this one instead");
+        assert_eq!(of(NotOurs), (false, false, "".into()));
     }
 
     #[test]

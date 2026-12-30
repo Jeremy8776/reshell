@@ -263,7 +263,7 @@ fn each_page_has_what_belongs_to_it() {
     assert_eq!(p.stops()[skin.len()..], ["edit", "folder", "share"]);
     // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
-    let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 4]).chain(["setting_button"]);
+    let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
     let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
     let settings = settings.chain(["update_check", "setting_switch", "setting_button"]);
     assert_eq!(p.stops(), settings.collect::<Vec<_>>());
@@ -480,13 +480,16 @@ fn a_sign_in_has_its_buttons() {
 }
 
 #[test]
-fn a_copy_has_no_button_for_starting_with_windows() {
-    let switches = |startup: &State| {
-        let mut p = Page::new(&Facts { startup, ..full(&[]) }, LARGE);
+fn a_copy_changes_nothing_of_windows() {
+    use crate::file_type::State as Type;
+    let switches = |startup: &State, file_type: &Type| {
+        let mut p = Page::new(&Facts { startup, file_type, ..full(&[]) }, LARGE);
         p.click("to_settings");
         p.stops().iter().filter(|s| *s == "setting_switch").count()
     };
-    assert_eq!(switches(&State::NotOurs) + 1, switches(&State::Off));
+    let all = switches(&State::Off, &Type::Off);
+    assert_eq!(switches(&State::NotOurs, &Type::Off) + 1, all);
+    assert_eq!(switches(&State::NotOurs, &Type::NotOurs) + 2, all);
 }
 
 #[test]

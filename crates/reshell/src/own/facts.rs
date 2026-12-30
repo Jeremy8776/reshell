@@ -8,6 +8,7 @@ use super::skin_themes::{skin_theme_text, skin_themes};
 use super::theme_facts::{theme_note, theme_text};
 use super::theme_page::cards;
 use crate::combo::Combo;
+use crate::file_type;
 use crate::permit::Wish;
 use crate::startup;
 use crate::theme::{self, Pick};
@@ -104,6 +105,7 @@ pub struct Facts<'a> {
     /// Whether a theme may change the wallpaper, whether this one has any, and how that went.
     pub wall: (bool, bool, Option<&'a Heard>),
     pub startup: &'a startup::State,
+    pub file_type: &'a file_type::State,
     /// It looks for a newer Reshell once a day.
     pub daily: bool,
     /// The first page may say what to do next.
@@ -387,6 +389,7 @@ pub mod tests {
             skin_theme_name: None,
             wall: (false, false, None),
             startup: &startup::State::Off,
+            file_type: &file_type::State::Off,
             daily: false,
             steps: false,
         }
