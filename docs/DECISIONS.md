@@ -707,6 +707,10 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
   tool. It runs beside Claude with `asyncRewake`, and its exit code 2 wakes Claude with the answer. Tried with the real Claude Code 2.1.341 in a terminal, a tool of the same name and a stand-in for Reshell: the answer came
   12 seconds after the turn began to wait, and Claude went on with it. Not tried: the desktop app itself, and whether its own box goes away after a press in Reshell.
 - `most_height` came with this: a request of 60 lines made the island as high as the screen.
+- **A question that waits is only a number on the island** (30/12/2026). Before, it rested there as one line until it was answered, and that line came before everything else. So a screenshot, whose
+  notification has buttons, hid every notification after it: Snipping Tool stood there and not the new one. Now a question shows its buttons for 15 seconds, then a number stands beside the time, and the
+  mouse brings it back. A newer notification ends the 15 seconds of an older one, but not those of a program that asks.
+- One that was dismissed and stayed came back as new when it was the newest. Now the time of the newest that was ever there is kept.
 - The list of programs is read as soon as a skin shows questions. Before, the icon was missing when no other skin had a list of programs.
 
 Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that

@@ -65,8 +65,7 @@ when."(data.news.fresh or reading) and data.news.count > 0" = { content = ["news
 when."reading and data.news.count > 0" = { padding = [16, 18, 16, 16], radius = 30, move = "stretch" }
 when.pressed = { scale = 0.95 }              # it gives way under the finger
 when.loud = { content = ["sound", "ear"], padding = [10, 18], radius = 20, move = "stretch" }
-when."data.asks.count > 0" = { content = ["waiting", "ear"], padding = [7, 14, 7, 9], radius = 20, move = "stretch" }
-when."data.asks.count > 0 and (asking or near)" = { content = ["asks", "ear"], padding = 10, radius = 30, move = "stretch" }
+when."data.asks.count > 0 and (asking or near and not (data.news.fresh or reading))" = { content = ["asks", "ear"], padding = 10, radius = 30, move = "stretch" }
 
 [part.ear]                                  # nobody sees it. It hears of new questions, whatever else is shown
 type = "space"
@@ -76,13 +75,19 @@ on.change = { of = "data.asks.count", do = "run wonder" }
 # Nothing going on: the time
 
 [part.idle]
-text = "{time:HH:mm}"
+type = "row"
+gap = 8
 on.change = { of = "muted", do = "run loud" }   # a panel can watch one value, so its content watches this one
-text_size = 13
-text_weight = 600
 move = "arrive"
 delay = 60
+content = ["hour"]
+when."data.asks.count > 0" = { content = ["hour", "how_many"] }
 when.new = { opacity = 0, scale = 0.6 }
+
+[part.hour]
+text = "{time:HH:mm}"
+text_size = 13
+text_weight = 600
 
 # The mouse is on it, and there is no song: the day as well
 
@@ -113,6 +118,7 @@ gap = 9
 move = "arrive"
 label = "{data.song.title}, {data.song.artist}"
 content = ["small_cover", "name", "clock"]
+when."data.asks.count > 0" = { content = ["small_cover", "name", "clock", "how_many"] }
 delay = 70                                  # after the shape
 when.new = { opacity = 0, scale = 0.75 }
 
@@ -418,38 +424,9 @@ width = 26
 text_weight = 600
 text_align = "right"
 
-# Something waits for an answer. A new question is there with its buttons for a while. Then it rests as one line, until the mouse gets to it.
-# When there are more, the newest lies on top of the others, and the mouse spreads them out. The script switches "asking" and "near".
-
-[part.waiting]
-type = "row"
-gap = 10
-move = "arrive"
-content = ["newest", "how_many"]
-delay = 70                                  # after the shape
-when.new = { opacity = 0, scale = 0.75 }
-
-[part.newest]
-type = "list"
-of = "data.asks"
-each = "newest_one"
-most = 1
-
-[part.newest_one]
-type = "row"
-gap = 8
-label = "{item.app} asks: {item.title}"
-content = ["who", "what"]
-
-[part.who]
-type = "icon"
-of = "item"
-size = 18
-
-[part.what]
-text = "{item.title}"
-text_weight = 600
-wrap = false
+# Something waits for an answer. A new question is there with its buttons for a while. Then only a number beside the time says that it
+# waits, and the mouse brings it back. When there are more, the newest lies on top of the others, and the mouse spreads them out.
+# The script switches "asking" and "near".
 
 [part.how_many]
 type = "stack"
@@ -458,8 +435,8 @@ padding = [0, 7]
 radius = 10
 background = "lit"
 border = "accent"
+label = "{data.asks.count} waiting for an answer"
 content = ["number_of_them"]
-when."data.asks.count < 2" = { content = [], width = 0, padding = 0, opacity = 0 }
 
 [part.number_of_them]
 text = "{data.asks.count}"
