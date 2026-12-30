@@ -7,6 +7,8 @@
 #
 # It opens as soon as you switch it on, and with the shortcut if you give it one. Folders that you open anywhere else still open in
 # Windows File Explorer, until you click "Make this my file explorer" at the bottom. Reshell asks before it does that.
+# How it moves: directly, and in depth. The files of a folder come up from behind, menus roll down from where you clicked, and
+# nothing bounces, because this is where you work.
 
 format = 2
 name = "Frosted Explorer"
@@ -85,8 +87,9 @@ call = "#ffdcd6"
 tip = "#141b24f5"                           # the ground of small texts, nearly solid
 
 [springs]
-calm = { speed = 22, damping = 1 }
-drift = { speed = 15, damping = 0.95 }      # panels settle, they do not bounce
+calm = { speed = 32, damping = 1 }
+depth = { speed = 23, damping = 1 }         # the files of a folder come up from behind
+roll = { speed = 30, damping = 0.95 }       # the menus
 
 # The window
 
@@ -152,7 +155,7 @@ on.key."ctrl+8" = "tab files 8"
 on.key."ctrl+9" = "tab files last"
 on.key."ctrl+n" = "another window files here"
 when.maximised = { radius = 0, border = "none" }  # no wallpaper in the corners of the screen
-when.closed = { opacity = 0, scale = 0.98 }
+when.closed = { opacity = 0, scale = 0.92, y = 40 }      # up from the taskbar, and down to it
 
 # Light that falls on it from above. All that is in the window lies on it.
 
@@ -207,8 +210,8 @@ on.click = "tab files show item"
 on.middle_click = "tab files close item"
 on.right_click = "open tab_menu"
 opacity = 0.65
-when.new = { opacity = 0, scale = 0.9 }
-when.gone = { opacity = 0, scale = 0.9 }
+when.new = { opacity = 0, y = 26 }           # up from the page it belongs to
+when.gone = { opacity = 0, y = 26 }
 when.hover = { background = "raised", opacity = 1 }
 when."item.shown" = { background = "lit", opacity = 1 }
 when.receiving = { background = "lit", border = "ink", opacity = 1 }
@@ -1091,7 +1094,7 @@ padding = [10, 4, 4, 4]
 gap = 6
 radius = 16
 border = "none"
-move = "drift"                              # files glide to their new places
+move = "depth"                              # files glide to their new places
 label = "{item.name}"
 content = ["tile_icon", "tile_name"]
 on.click = "enter item"                     # goes into a folder, and opens anything else
@@ -1106,8 +1109,8 @@ on.key."f2" = "open naming"
 on.made = "open naming"                      # a new folder asks for its name
 on.key."alt+enter" = "properties item"
 on.key."ctrl+shift+c" = "copy_path item"
-when.new = { opacity = 0, scale = 0.8 }
-when.gone = { opacity = 0, scale = 0.8 }
+when.new = { opacity = 0, scale = 0.72 }
+when.gone = { opacity = 0, scale = 1.14 }     # past you, as you go in
 when.hover = { background = "raised" }
 when."picked and my.find != ''" = { border = "quiet" }
 when.chosen = { background = "lit", border = "accent" }
@@ -1123,6 +1126,8 @@ type = "icon"
 of = "item"
 thumbnail = true                            # what is in a picture, a film or a PDF, if Windows has a picture of it
 size = 48
+move = "calm"
+when."tile.hover" = { y = -3 }
 when."my.view == 'Large icons'" = { size = 96 }
 when."my.view == 'Extra large icons'" = { size = 256 }
 
@@ -1248,7 +1253,7 @@ padding = [0, 12, 0, 8]
 gap = 12
 radius = 12
 border = "none"
-move = "drift"
+move = "depth"
 label = "{item.name}"
 content = ["line_icon", "line_name", "line_changed", "line_kind", "line_size"]
 on.click = "enter item"
@@ -1263,8 +1268,8 @@ on.key."f2" = "open naming"
 on.made = "open naming"                      # a new folder asks for its name
 on.key."alt+enter" = "properties item"
 on.key."ctrl+shift+c" = "copy_path item"
-when.new = { opacity = 0 }
-when.gone = { opacity = 0 }
+when.new = { opacity = 0, scale = 0.94 }
+when.gone = { opacity = 0, scale = 1.03 }
 when.hover = { background = "raised" }
 when."picked and my.find != ''" = { border = "quiet" }
 when.chosen = { background = "lit", border = "accent" }
@@ -1282,6 +1287,8 @@ when."my.view == 'Content'" = { height = 56, content = ["line_picture", "line_wo
 type = "icon"
 of = "item"
 size = 20
+move = "calm"
+when."line.hover" = { x = 3 }
 
 [part.line_picture]
 type = "icon"
@@ -1549,11 +1556,11 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "View"
 keys = true
-move = "calm"
+move = "roll"
 script = "explorer.luau"
 content = ["view_list", "views_line", "show_details", "show_preview", "views_line_2", "show_deep", "show_hidden", "show_endings", "views_line_3", "in_windows"]
 on.click_outside = "close views"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.view_list]
 type = "list"
@@ -1773,11 +1780,11 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Order"
 keys = true
-move = "calm"
+move = "roll"
 script = "explorer.luau"
 content = ["order_head", "orders", "turned", "order_line", "group_head", "groups"]
 on.click_outside = "close order"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.order_head]
 text = "Sort by"
@@ -1914,11 +1921,11 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Show only"
 keys = true
-move = "calm"
+move = "roll"
 script = "explorer.luau"
 content = ["sift_columns", "sift_line", "sift_all"]
 on.click_outside = "close sift"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.sift_columns]
 type = "row"
@@ -2074,7 +2081,7 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Menu of {item.name}"
 keys = true                                 # arrows and Enter choose, Esc closes
-move = "calm"
+move = "roll"
 content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "zip_up", "rename", "bin", "more", "properties"]
 on.click_outside = "close menu"
 when."item.ending == 'zip'" = { content = ["about", "open", "unzip", "show", "cut", "copy", "as_path", "link", "rename", "bin", "more", "properties"] }
@@ -2084,7 +2091,7 @@ when."item.kind == 'folder'" = { content = ["about", "into", "in_tab", "in_windo
 when."item.kind == 'disk'" = { content = ["about", "into", "in_tab", "in_window", "to_side", "show", "as_path", "more", "properties"] }
 when."item.chosen > 1" = { content = ["about", "open", "look_into", "show", "cut", "copy", "as_path", "link", "zip_up", "bin", "more", "properties"] }
 when."item.from" = { content = ["about", "back_out", "look_into", "properties"] }    # it is in the Recycle Bin
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.about]
 text = "{item.name}"
@@ -2345,9 +2352,9 @@ backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 keys = true
-move = "calm"
+move = "roll"
 on.click_outside = "close pin_menu"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.about_pin]
 text = "{item.path}"
@@ -2411,9 +2418,9 @@ backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 keys = true
-move = "calm"
+move = "roll"
 on.click_outside = "close new"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.new_head]
 text = "New in {data.files.here}"
@@ -2506,10 +2513,10 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Menu of the tab {item.name}"
 keys = true
-move = "calm"
+move = "roll"
 content = ["tab_close", "tab_others", "tab_again", "tab_away"]
 on.click_outside = "close tab_menu"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.tab_close]
 text = "Close this tab"
@@ -2575,11 +2582,11 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "Preview of {item.name}"
 keys = true
-move = "drift"
+move = "depth"
 content = ["film", "look_sheet"]
 on.space = "close preview"
 on.click_outside = "close preview"
-when.closed = { opacity = 0, scale = 0.98 }
+when.closed = { opacity = 0, scale = 0.9 }
 
 [part.look_sheet]
 type = "column"
@@ -2643,10 +2650,10 @@ border = ["glint", "shade"]
 text_color = "ink"
 label = "New name"
 keys = true                                 # type at once, Esc closes
-move = "calm"
+move = "roll"
 content = ["naming_head", "new_name"]
 on.click_outside = "close naming"
-when.closed = { opacity = 0, y = 6 }
+when.closed = { opacity = 0, height = 34 }
 
 [part.naming_head]
 text = "New name, then Enter"

@@ -2,6 +2,7 @@
 # Type ; and a few letters to find what you have copied, and / and a part of a name to find a file.
 # The settings of the control panel have a shortcut for it, such as Alt and Space. It is off until you choose one.
 # Made from the example `launcher`, with its script.
+# How it moves: it unrolls, and fast, because you open it many times a day. First the field, then the list below it like a blind.
 
 format = 2
 name = "Frosted Search"
@@ -39,8 +40,9 @@ quiet = "#edf2f6"
 accent = "#e3f3ff"
 
 [springs]
-calm = { speed = 22, damping = 1 }
-drift = { speed = 15, damping = 0.95 }      # panels settle, they do not bounce
+blind = { speed = 38, damping = 1 }         # twice as quick as the other skins: nobody should wait for a search
+snap = { speed = 48, damping = 0.9 }        # the light that goes from line to line
+calm = { speed = 38, damping = 1 }
 
 # Text that is typed is kept in a value of the skin.
 [my]
@@ -75,13 +77,15 @@ move = "calm"
 label = "Search for a program"
 content = ["open_glass"]
 on.click = "toggle launcher"
-when.hover = { scale = 1.12 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 [part.open_glass]
 type = "icon"
 symbol = "E721"
 size = 17
+move = "snap"
+when."open.hover" = { rotate = -20, scale = 1.15 }     # it leans, as in a hand
+when."launcher.open" = { rotate = 0, scale = 0.85 }
 
 [part.glass]
 type = "icon"
@@ -106,17 +110,16 @@ background = "paper"
 backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
-move = "drift"
+move = "blind"
 script = "launcher.luau"                    # beside this file: it does the sums
 content = ["film", "sheet"]
 on.open = "empty my.search"                 # start with nothing typed
 on.click_outside = "close launcher"
 
 [panel.launcher.when.closed]
-y = 14
-scale = 0.98
+height = 76                                 # only the field, at the place where it will be
+y = -192                                    # half of what is missing below it, so its top stays where it is
 opacity = 0
-move = "calm"
 
 # Light that falls on it from above. All that is in the panel lies on it.
 
@@ -137,6 +140,8 @@ content = ["field", "found"]
 when."my.answer" = { content = ["field", "sum", "found"] }
 when."my.copies" = { content = ["field", "copies"] }
 when."my.files" = { content = ["field", "files"] }
+move = "blind"
+when."launcher.closed" = { y = 192 }        # as far down as the panel goes up: the field stays in its place
 
 [part.field]
 type = "row"
@@ -168,11 +173,11 @@ gap = 12
 radius = 18
 background = "lit"
 border = "shade"
-move = "calm"
+move = "blind"
 label = "{my.answer}"
 content = ["equals", "answer"]
 on.click = "run take"
-when.new = { opacity = 0, y = -10 }
+when.new = { opacity = 0, y = -24 }         # out from under the field
 when.hover = { background = "raised" }
 when.pressed = { scale = 0.985 }
 when.focus = { border = "accent" }
@@ -205,7 +210,7 @@ width = "fill"
 height = "fill"
 gap = 2
 align = "top"
-glide.picked = { background = "lit", radius = 14, move = "calm" }
+glide.picked = { background = "lit", radius = 14, move = "snap" }
 
 [part.program]
 type = "row"
@@ -226,6 +231,8 @@ when.focus = { border = "accent" }
 type = "icon"
 of = "item"
 size = 24
+move = "snap"
+when."program.picked or file.picked" = { x = 4, scale = 1.14 }      # the line that Enter would take steps forward
 
 [part.name]
 text = "{item.name}"
@@ -233,6 +240,8 @@ width = "fill"
 text_align = "left"
 wrap = false
 text_size = 14
+move = "snap"
+when."program.picked or file.picked" = { x = 7 }
 
 [part.nothing]
 text = "No program with these letters"
@@ -254,7 +263,7 @@ width = "fill"
 height = "fill"
 gap = 2
 align = "top"
-glide.picked = { background = "lit", radius = 14, move = "calm" }
+glide.picked = { background = "lit", radius = 14, move = "snap" }
 
 [part.file]
 type = "row"
@@ -287,6 +296,8 @@ wrap = false
 text_size = 11
 color = "quiet"
 when.picked = { color = "ink" }
+when."file.picked" = { x = 7 }
+move = "snap"
 
 [part.no_file]
 text = "No file with these letters"
@@ -321,7 +332,7 @@ width = "fill"
 height = "fill"
 gap = 2
 align = "top"
-glide.picked = { background = "lit", radius = 14, move = "calm" }
+glide.picked = { background = "lit", radius = 14, move = "snap" }
 
 [part.copy]
 type = "row"
@@ -346,6 +357,8 @@ height = 38                                 # two lines, and dots when there is 
 text_align = "left"
 wrap = true
 text_size = 14
+move = "snap"
+when."copy.picked" = { x = 7 }
 
 [part.when]
 text = "{item.time:HH:mm}"

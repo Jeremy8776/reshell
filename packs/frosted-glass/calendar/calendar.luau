@@ -8,6 +8,8 @@ local NAMES = {
 
 local WEEK = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
 
+local SIDE = 46 -- how far away a new page begins
+
 local year, month = 0, 0 -- of the page that is open
 
 local function length(y, m)
@@ -76,7 +78,9 @@ function page()
 		local other = n < 1 or n > last
 		local _, number = day_of(n)
 		days[i] = {
-			id = i,
+			-- Another page has other days, so they come in as new ones. The same page keeps its own.
+			id = string.format("%d-%d", year * 12 + month, i),
+			at = i,
 			text = tostring(number),
 			day = day,
 			label = WEEK[(FIRST + i - 1) % 7 + 1] .. " " .. number .. (if full[day] then ", something is on" else ""),
@@ -98,6 +102,7 @@ local function go(by)
 		return
 	end
 	year, month = at // 12, at % 12 + 1
+	my.from = if by < 0 then -SIDE else SIDE
 	page()
 end
 
@@ -116,11 +121,13 @@ local function choose_day(day, weekday)
 end
 
 function choose(event)
-	choose_day(event.item.day, (FIRST + event.item.id - 1) % 7)
+	choose_day(event.item.day, (FIRST + event.item.at - 1) % 7)
 	page()
 end
 
 function today()
+	local by = (data.year - year) * 12 + data.month - month
+	my.from = if year == 0 or by == 0 then 0 elseif by < 0 then -SIDE else SIDE
 	year, month = data.year, data.month
 	choose_day(written(data.year, data.month, data.day), data.weekday)
 	page()

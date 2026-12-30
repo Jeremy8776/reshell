@@ -1,6 +1,7 @@
 # Frosted Start: pinned and recent programs, all of them, search and power on one sheet of frosted glass.
 # The Windows key belongs to Windows until you give it to Reshell: control panel, Settings, "Windows key".
 # Made from the example `start`. No script.
+# How it moves: it unfolds. It grows out of its button, the programs follow in a wave, and its pages lie side by side.
 
 format = 2
 name = "Frosted Start"
@@ -27,8 +28,10 @@ quiet = "#edf2f6"
 accent = "#e3f3ff"
 
 [springs]
-calm = { speed = 22, damping = 1 }
-drift = { speed = 15, damping = 0.95 }      # panels settle, they do not bounce
+unfold = { speed = 15, damping = 0.82 }     # out of the button, and a little too far
+fold = { speed = 25, damping = 1 }          # and back into it, without a detour
+page = { speed = 20, damping = 0.95 }
+calm = { speed = 24, damping = 1 }
 
 # Text that is typed is kept in a value of the skin.
 [my]
@@ -58,7 +61,6 @@ move = "calm"
 label = "Start"
 content = ["dots"]
 on.click = "toggle start"
-when.hover = { scale = 1.12 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 [part.dots]
@@ -66,6 +68,9 @@ type = "icon"
 symbol = "F0E2"
 size = 18
 color = "accent"
+move = "unfold"
+when."button.hover" = { scale = 1.25 }
+when."start.open" = { rotate = 90 }         # a quarter turn for as long as it is open
 
 # The panel. The search stays on top and the buttons stay below. What is between them changes.
 
@@ -85,16 +90,18 @@ background = "paper"
 backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
-move = "drift"
+move = "unfold"
 content = ["film", "sheet"]
 on.open = ["empty my.search", "clear start.all", "clear start.leaving"]
 on.click_outside = "close start"
 
 [panel.start.when.closed]
-y = 18
-scale = 0.98
+width = 52                                  # as large as the button, and down where it is
+height = 52
+radius = 20
+y = 64
 opacity = 0
-move = "calm"
+move = "fold"
 
 # Light that falls on it from above. All that is in the panel lies on it.
 
@@ -150,6 +157,9 @@ align = "top"
 scroll = true
 gap = 12
 padding = [2, 0]
+when.new = { opacity = 0, x = -70 }         # it lies to the left of all programs
+when.gone = { opacity = 0, x = -70 }
+move = "page"
 content = ["pinned_head", "pinned", "recent_head", "recent"]
 
 [part.pinned_head]
@@ -186,7 +196,8 @@ align = "left"
 most = 30
 drag = true                                 # pull a program to put it somewhere else
 gap = 6
-stagger = 12
+stagger = 16                                # a wave, from the first to the last
+when."start.closed" = { stagger = 0 }
 
 [part.no_pins]
 text = "Nothing is pinned yet. Click a program with the right mouse button, here or in the list of all programs, and it stays here."
@@ -204,15 +215,17 @@ padding = [12, 6, 8, 6]
 gap = 8
 radius = 18
 border = "none"
-move = "calm"
+move = "unfold"
+delay = 40
 label = "{item.name}"
 content = ["tile_icon", "tile_name"]
 on.click = ["start item", "close start"]
 on.right_click = "pin item"
-when.hover = { background = "raised" }
-when.pressed = { scale = 0.94 }
+when.hover = { background = "raised", gap = 4, delay = 0, move = "calm" }
+when.pressed = { scale = 0.92, delay = 0, move = "calm" }
 when.dragged = { background = "lit", scale = 1.05 }
 when.focus = { border = "accent" }
+when."start.closed" = { y = 46, scale = 0.7, opacity = 0, delay = 0, move = "fold" }
 when.new = { scale = 0.6, opacity = 0 }
 when.gone = { scale = 0.6, opacity = 0 }
 
@@ -220,6 +233,8 @@ when.gone = { scale = 0.6, opacity = 0 }
 type = "icon"
 of = "item"
 size = 32
+move = "unfold"
+when."tile.hover" = { size = 36 }     # the icon grows, its name stays
 
 [part.tile_name]
 text = "{item.name}"
@@ -243,6 +258,8 @@ columns = 2
 align = "left"
 most = 8
 gap = 4
+stagger = 16
+when."start.closed" = { stagger = 0 }
 
 [part.no_recent]
 text = "What you start from here comes back here."
@@ -256,13 +273,15 @@ padding = [8, 10]
 gap = 12
 radius = 12
 border = "none"
-move = "calm"
+move = "unfold"
+delay = 140
 label = "{item.name}"
 content = ["icon", "name", "pin_mark"]
 on.click = ["start item", "close start"]
 on.right_click = "pin item"
-when.hover = { background = "raised" }
-when.pressed = { scale = 0.985 }
+when."start.closed" = { y = 46, opacity = 0, delay = 0, move = "fold" }
+when.hover = { background = "raised", delay = 0, move = "calm" }
+when.pressed = { scale = 0.97, delay = 0, move = "calm" }
 when.focus = { border = "accent" }
 
 [part.icon]
@@ -292,6 +311,9 @@ width = "fill"
 height = "fill"
 align = "top"
 gap = 8
+when.new = { opacity = 0, x = 70 }
+when.gone = { opacity = 0, x = 70 }
+move = "page"
 content = ["all_head", "all"]
 
 [part.all_head]
@@ -374,6 +396,7 @@ type = "row"
 width = "fill"
 padding = [8, 2, 0, 2]
 gap = 6
+stagger = 28                                # the ways to leave come in one after the other
 content = ["windows", "settings", "flex", "leave"]
 when."start.leaving" = { content = ["lock", "sleep", "sign_out", "restart", "shut_down", "flex", "stay"] }
 
@@ -454,6 +477,8 @@ background = "raised"
 border = "shade"
 move = "calm"
 on.click = "power lock"
+when.new = { opacity = 0, x = 36 }
+when.pressed = { scale = 0.94 }
 when.hover = { background = "lit" }
 when.focus = { border = "accent" }
 
@@ -465,6 +490,8 @@ background = "raised"
 border = "shade"
 move = "calm"
 on.click = "power sleep"
+when.new = { opacity = 0, x = 36 }
+when.pressed = { scale = 0.94 }
 when.hover = { background = "lit" }
 when.focus = { border = "accent" }
 
@@ -476,6 +503,8 @@ background = "raised"
 border = "shade"
 move = "calm"
 on.click = "power sign_out"
+when.new = { opacity = 0, x = 36 }
+when.pressed = { scale = 0.94 }
 when.hover = { background = "lit" }
 when.focus = { border = "accent" }
 
@@ -487,6 +516,8 @@ background = "raised"
 border = "shade"
 move = "calm"
 on.click = "power restart"
+when.new = { opacity = 0, x = 36 }
+when.pressed = { scale = 0.94 }
 when.hover = { background = "lit" }
 when.focus = { border = "accent" }
 
@@ -498,5 +529,7 @@ background = "raised"
 border = "shade"
 move = "calm"
 on.click = "power shut_down"
+when.new = { opacity = 0, x = 36 }
+when.pressed = { scale = 0.94 }
 when.hover = { background = "lit" }
 when.focus = { border = "accent" }

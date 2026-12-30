@@ -2,6 +2,7 @@
 # Click a day to see what is on it: your tasks, and everything from the calendars that you connect in Reshell's control
 # panel. A click on a task of your own ticks it off, a right click removes it. Without the permission it is only a calendar.
 # Made from the example `calendar`, with its script.
+# How it moves: it turns pages. The days of another month come in from the side where that month is, row by row.
 
 format = 2
 name = "Frosted Calendar"
@@ -38,8 +39,9 @@ accent = "#e3f3ff"
 call = "#ffdcd6"
 
 [springs]
-calm = { speed = 22, damping = 1 }
-turn = { speed = 18, damping = 0.95 }
+turn = { speed = 17, damping = 0.88 }       # a page of paper
+lens = { speed = 28, damping = 0.7 }        # the day under the mouse
+calm = { speed = 24, damping = 1 }
 
 [my]
 days = []
@@ -48,6 +50,7 @@ first = ""                                  # the first day on the page, such as
 day = ""                                    # the one that was clicked
 day_name = ""
 line = ""
+from = 0                                    # the side where the next page comes from, from the script
 
 [panel.calendar]
 place = "free"
@@ -62,6 +65,7 @@ background = "paper"
 backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
+move = "turn"
 label = "Calendar"
 script = "calendar.luau"                    # beside this file
 content = ["film", "sheet"]
@@ -96,11 +100,11 @@ content = ["now", "month"]
 type = "column"
 width = 118
 gap = 0
-move = "calm"
+move = "lens"
 label = "{time:dddd d MMMM yyyy}"
 content = ["weekday", "number", "year"]
 on.click = "run today"
-when.pressed = { scale = 0.97 }
+when.pressed = { scale = 0.94 }
 
 [part.weekday]
 text = "{time:dddd}"
@@ -142,40 +146,45 @@ width = "fill"
 padding = [0, 0, 0, 8]
 text_align = "left"
 text_weight = 600
+move = "turn"
 
 [part.back]
 type = "stack"
 width = 26
 height = 24
 radius = 12
-move = "calm"
+move = "lens"
 label = "The month before"
 content = ["back_sign"]
 on.click = "run back"
 when.hover = { background = "lit" }
-when.pressed = { scale = 0.9 }
+when.pressed = { scale = 0.85 }
 
 [part.back_sign]
 type = "icon"
 symbol = "E76B"
 size = 10
+move = "lens"
+when."back.hover" = { x = -2 }                 # the way it goes
 
 [part.next]
 type = "stack"
 width = 26
 height = 24
 radius = 12
-move = "calm"
+move = "lens"
 label = "The month after"
 content = ["next_sign"]
 on.click = "run next"
 when.hover = { background = "lit" }
-when.pressed = { scale = 0.9 }
+when.pressed = { scale = 0.85 }
 
 [part.next_sign]
 type = "icon"
 symbol = "E76C"
 size = 10
+move = "lens"
+when."next.hover" = { x = 2 }                 # the way it goes
 
 [part.names]
 type = "row"
@@ -226,6 +235,7 @@ each = "one"
 direction = "grid"
 columns = 7
 gap = 0
+stagger = 5
 
 [part.one]
 type = "stack"
@@ -238,8 +248,11 @@ label = "{item.label}"
 content = ["figure"]
 on.click = "run choose"
 when."item.busy" = { content = ["figure", "dot"] }
-when.hover = { background = "raised" }
+when.new = { x = "{my.from}", opacity = 0 }
+when.gone = { opacity = 0, move = "calm" }
+when.hover = { background = "raised", move = "lens" }
 when."item.chosen" = { border = "quiet" }
+when.pressed = { scale = 0.88, move = "lens" }
 when."item.today" = { background = "lit", border = "accent" }
 
 [part.figure]
@@ -248,6 +261,8 @@ text_size = 12
 text_weight = 500
 when."item.other" = { opacity = 0.35 }
 when."item.today" = { text_weight = 700 }
+move = "lens"
+when."one.hover" = { text_size = 17 }         # as if under a glass
 
 [part.dot]
 type = "shape"
@@ -302,6 +317,7 @@ each = "entry"
 direction = "column"
 width = "fill"
 gap = 2
+stagger = 45
 
 [part.entry]
 type = "row"
@@ -309,7 +325,8 @@ width = "fill"
 gap = 8
 padding = [4, 6]
 radius = 10
-move = "calm"
+move = "turn"
+when.new = { y = -12, opacity = 0 }         # they unfold below their day
 label = "{item.title}, from {item.source}"
 content = ["mark", "entry_time", "entry_title"]
 when."not item.time" = { content = ["mark", "entry_title"] }
@@ -324,6 +341,8 @@ type = "shape"
 shape = "circle"
 size = 8
 background = "accent"
+move = "lens"
+when."entry.hover" = { scale = 1.5 }
 when."item.own" = { background = "none", border = "ink" }
 when."item.done" = { background = "ink" }
 

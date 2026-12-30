@@ -1,6 +1,7 @@
 # Frosted notes: write a line and press Enter, and it settles on the glass. Click a note to remove it.
 # The notes are Reshell's own, so every skin that you allow shows the same ones, and they stay when this skin goes.
 # Made from the example `notes`. No script.
+# How it moves: it has weight. A note falls and lies there, lifts at one side under the mouse, and drops off when you remove it.
 
 format = 2
 name = "Frosted Notes"
@@ -31,8 +32,10 @@ quiet = "#edf2f6"
 accent = "#e3f3ff"
 
 [springs]
-calm = { speed = 22, damping = 1 }
-settle = { speed = 14, damping = 0.9 }
+fall = { speed = 17, damping = 0.5 }        # it lands, and gives a little
+drop = { speed = 9, damping = 1 }           # and falls off slowly
+lift = { speed = 20, damping = 0.6 }
+calm = { speed = 24, damping = 1 }
 
 [panel.notes]
 place = "free"
@@ -50,6 +53,8 @@ border = ["glint", "shade"]
 shadow = 0.5
 text_color = "ink"
 content = ["film", "sheet"]
+move = "lift"
+when.dragged = { rotate = -2.5, scale = 1.03 }      # it hangs from the hand
 
 # Light that falls on it from above. All that is in the panel lies on it.
 
@@ -113,9 +118,11 @@ padding = [0, 12]
 radius = 14
 background = "raised"
 border = "shade"
+move = "lift"
 on.enter = ["add note my.line", "empty my.line"]
 [part.write.when.focus]
 border = "accent"
+height = 40
 
 [part.list]
 type = "list"
@@ -133,26 +140,36 @@ gap = 10
 radius = 14
 background = "raised"
 border = "shade"
-move = "settle"
+move = "fall"
 content = ["dot", "words"]
 label = "{item.title}. Click to remove"
 on.click = "remove item"
 when."not item.own" = { label = "{item.title}, from {item.source}" }
 [part.note.when.hover]
 background = "lit"
+rotate = -1.2
+y = -2
+move = "lift"
+[part.note.when.pressed]
+scale = 0.96
+move = "lift"
 [part.note.when.new]
-y = -14
+y = -70
+rotate = -6
 opacity = 0
 [part.note.when.gone]
-x = 24
+y = 80
+rotate = 11
 opacity = 0
-move = "calm"
+move = "drop"
 
 [part.dot]
 type = "shape"
 shape = "circle"
 size = 6
 background = "accent"
+move = "fall"
+when."note.hover" = { scale = 1.6 }
 
 [part.words]
 text = "{item.title}"

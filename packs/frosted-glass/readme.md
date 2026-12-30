@@ -16,6 +16,25 @@ Made by Jeremy, from the skins that come with Reshell. Licence: MIT.
 | Frosted Notes | desktop | Your notes |
 | Frosted Explorer | window | Your files, with tabs, menus and a preview |
 
+## How each moves
+
+They share the glass, not the way they move. Each has a movement of its own, that comes from what it is for:
+
+| Skin | It | Opens | Answers the mouse |
+|---|---|---|---|
+| Dock | swells | New programs come up from below, new files are dealt like cards | Icons grow the nearer you come, their neighbours make room, a click makes one hop |
+| Start | unfolds | Grows out of its button, the programs follow in a wave | The icon grows and its name stays; the pages lie side by side |
+| Search | unrolls | The field is there at once, the list rolls down from it | The picked line steps forward |
+| Controls | opens like two doors | From the middle to both sides | A card comes up, a slider gets thicker, a switch is round when on and square when off |
+| Tray | pops | The lid goes up and the icons jump out | An icon jumps up and grows |
+| Island | stretches | The shape first, what is in it a moment later | Gives way when you press; louder is a larger sign |
+| Calendar | turns pages | The days come from the side where the month lies | The day under the mouse is larger |
+| Weather | drifts | One day after the other comes out of the mist | The sun turns, clouds move on, a day opens slowly |
+| Notes | have weight | A new note falls onto the pile, a deleted one drops off | A note tilts, and so does the pad while you drag it |
+| Explorer | goes in depth | A folder comes from the back, the one you leave passes by you | Directly and little, without a bounce |
+
+With "Animation effects" off in Windows Settings, Accessibility, Visual effects, nothing moves.
+
 ## Colours
 
 Without a theme the glass is clear and smoky, with white text and darker wells in it. Six themes come with it, on the page of each skin under "Theme":

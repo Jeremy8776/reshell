@@ -1,5 +1,6 @@
 # Frosted weather: how it is outside now, and the next five days, seen through frosted glass. No script.
 # Made from the example `weather`.
+# How it moves: it drifts, slower than all others. Look at it and the sky stirs, and the day under the mouse takes more room.
 
 format = 2
 name = "Frosted Weather"
@@ -50,7 +51,8 @@ quiet = "#edf2f6"
 accent = "#e3f3ff"
 
 [springs]
-calm = { speed = 22, damping = 1 }
+air = { speed = 5, damping = 1 }            # clouds do not hurry
+breath = { speed = 11, damping = 1 }
 
 [panel.weather]
 place = "free"
@@ -67,7 +69,7 @@ backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 label = "Weather"
-move = "calm"
+move = "breath"
 content = ["film", "sheet"]
 
 # Light that falls on it from above. All that is in the panel lies on it.
@@ -118,7 +120,7 @@ when."data.weather.failed" = { text = "Nothing came from Open-Meteo. Are the num
 type = "row"
 width = "fill"
 gap = 14
-move = "calm"
+move = "breath"
 label = "{data.weather.temp:0} degrees, feels like {data.weather.feels:0}"
 content = ["sign", "temp", "flex", "words"]
 when."data.weather.code >= 71 and data.weather.code < 80" = { content = ["snow", "temp", "flex", "words"] }
@@ -130,7 +132,10 @@ type = "icon"
 symbol = "E706"                             # the sun
 size = 34
 color = "accent"
+move = "air"
+when."weather.hover" = { rotate = 90, scale = 1.12 }                     # the sun turns
 when."data.weather.code >= 2" = { symbol = "E753", color = "ink" }
+when."data.weather.code >= 2 and weather.hover" = { rotate = 0, x = 5 }    # and clouds move on
 when."data.weather.code >= 51" = { symbol = "EB42" }
 when."data.weather.code >= 95" = { symbol = "E945", color = "accent" }
 
@@ -140,6 +145,8 @@ when."data.weather.code >= 95" = { symbol = "E945", color = "accent" }
 text = "❅"
 width = 34
 text_size = 44
+move = "air"
+when."weather.hover" = { rotate = 120, y = 5 }
 
 [part.temp]
 text = "{data.weather.temp:0}°"
@@ -193,13 +200,18 @@ of = "data.weather"
 each = "day"
 direction = "column"
 width = "fill"
-gap = 8
+gap = 0
+stagger = 110
 when."data.weather.failed" = { opacity = 0.5 }
 
 [part.day]
 type = "row"
 width = "fill"
+height = 28
 gap = 10
+move = "breath"
+when.new = { y = 16, opacity = 0, move = "air" }     # one day after the other comes out of the mist
+when.hover = { height = 44 }
 label = "{item.day:dddd}, {item.high:0} degrees, at night {item.low:0}"
 content = ["day_name", "day_sign", "flex", "day_high", "day_low"]
 when."item.code >= 71 and item.code < 80" = { content = ["day_name", "day_snow", "flex", "day_high", "day_low"] }
@@ -209,27 +221,71 @@ when."item.code >= 85 and item.code < 95" = { content = ["day_name", "day_snow",
 text = "{item.day:dddd}"
 width = 110
 text_align = "left"
+move = "breath"
+when."day.hover" = { x = 4 }
 
+# The sign of a day is there twice, small and large, and one fades into the other
+# as they grow. A single one would be cut while it grows, or be blurred at its end.
 [part.day_sign]
+type = "stack"
+width = 26
+height = 26
+content = ["small", "large"]
+
+[part.small]
 type = "icon"
 symbol = "E706"
 size = 16
 color = "accent"
+move = "breath"
+when."day.hover" = { scale = 1.6, opacity = 0 }
+when."item.code >= 2" = { symbol = "E753", color = "ink" }
+when."item.code >= 51" = { symbol = "EB42" }
+when."item.code >= 95" = { symbol = "E945", color = "accent" }
+
+[part.large]
+type = "icon"
+symbol = "E706"
+size = 26
+color = "accent"
+opacity = 0
+scale = 0.62
+move = "breath"
+when."day.hover" = { scale = 1, opacity = 1 }
 when."item.code >= 2" = { symbol = "E753", color = "ink" }
 when."item.code >= 51" = { symbol = "EB42" }
 when."item.code >= 95" = { symbol = "E945", color = "accent" }
 
 [part.day_snow]
+type = "stack"
+width = 26
+height = 26
+content = ["small_snow", "large_snow"]
+
+[part.small_snow]
 text = "❅"
 width = 16
 height = 16
 text_size = 21
+move = "breath"
+when."day.hover" = { scale = 1.6, opacity = 0 }
+
+[part.large_snow]
+text = "❅"
+width = 26
+height = 26
+text_size = 34
+opacity = 0
+scale = 0.62
+move = "breath"
+when."day.hover" = { scale = 1, opacity = 1 }
 
 [part.day_high]
 text = "{item.high:0}°"
 width = 36
 text_align = "right"
 text_weight = 600
+move = "breath"
 
 [part.day_low]
 text = "{item.low:0}°"

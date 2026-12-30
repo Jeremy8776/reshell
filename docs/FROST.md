@@ -2,6 +2,7 @@
 
 How `backdrop = "frost"` came about, on 30/12/2026: what other interfaces do, what Reshell did, and what it does now.
 The pack [Frosted Glass](../packs/frosted-glass/readme.md) is made of it. How to use it is in the [guide](SKIN-SETTINGS.md).
+How its ten skins move is in [FROST-MOTION.md](FROST-MOTION.md).
 
 ## What others do
 

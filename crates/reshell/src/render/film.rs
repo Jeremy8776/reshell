@@ -1,10 +1,12 @@
 //! Films skins for the README, without showing them. The springs, throws, states and scripts are Reshell's own; the
 //! windows, the mouse and the clock are made up, so the film comes out the same every time and holds nothing of the
 //! person's. Run it with `python docs/art/film.py`, which makes one moving picture of the frames.
-use super::{Sample, made_up};
+use super::{Sample, made_up, sample};
+mod frosted;
 use crate::act::event;
 use crate::draw::still::Known;
 use crate::draw::{Ctx, Images, Sheet};
+use crate::events::Image;
 use crate::flat::{self, Desk};
 use crate::paint::Fonts;
 use crate::screens::Effects;
@@ -19,7 +21,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-const SCREEN: (f32, f32) = (960.0, 540.0);
 const RATE: u32 = 20;
 /// The only screen there is.
 const HERE: isize = 1;
@@ -60,6 +61,9 @@ struct Studio {
     frame: u32,
     mouse: (f32, f32),
     down: bool,
+    screen: (f32, f32),
+    /// Behind it all. `None`: a plain wallpaper.
+    wall: Option<Image>,
     held: Option<Held>,
     to: PathBuf,
     /// The place of the mouse in each frame. The pointer is not of Reshell, so it is painted later.
@@ -72,7 +76,8 @@ fn soft(t: f32) -> f32 {
 }
 
 impl Studio {
-    fn new(to: PathBuf, names: &[&str]) -> Studio {
+    /// `cast`: the files of the skins.
+    fn new(to: PathBuf, cast: &[PathBuf], screen: (f32, f32), wall: Option<Image>) -> Studio {
         let gfx = crate::paint::painter().unwrap();
         let now = Instant::now();
         let mut s = Studio {
@@ -86,21 +91,23 @@ impl Studio {
             frame: 0,
             mouse: (760.0, 300.0),
             down: false,
+            screen,
+            wall,
             held: None,
             to,
             way: String::new(),
         };
-        for name in names {
-            let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins").join(name).join("skin.toml");
+        for file in cast {
+            let (name, folder) = (file.display(), file.parent().unwrap());
             let mut live = LiveSkin::new(parse("").unwrap());
-            live.offer(watch::folder(&file), &reshell_script::check);
+            live.offer(watch::folder(file), &reshell_script::check);
             assert!(live.problems().is_none(), "{name}");
+            let (given, _) = sample::read(live.skin(), folder).unwrap();
+            live.set_answers(given.ask.clone());
             let skin = live.skin().clone();
             let mut session = Session::default();
             session.adopt(&skin);
-            for f in &skin.feeds {
-                session.hear(&f.name, &Rc::new(made_up::answer(&f.from)));
-            }
+            (session.ask, session.fed) = (given.ask, given.fed);
             let mut scripts = BTreeMap::new();
             for (i, p) in skin.panels.iter().enumerate() {
                 let Some(script) = &p.script else { continue };
@@ -112,7 +119,8 @@ impl Studio {
                 session.my = out.my;
                 scripts.insert(i, m);
             }
-            let images = Images::new(file.parent().unwrap().into());
+            session.tell_trees(&skin);
+            let images = Images::new(folder.into());
             s.cast.push(Actor {
                 skin,
                 session,
@@ -250,8 +258,8 @@ impl Studio {
         let panel = &actor.skin.panels[scene.panel];
         let (throw, size) = (panel.throw.unwrap(), (scene.body.rect.w, scene.body.rect.h));
         let spot = actor.session.spots.get_mut(&panel.name).unwrap();
-        let x = Flight::new(spot.0, speed.0, (0.0, SCREEN.0 - size.0), throw);
-        let y = Flight::new(spot.1, speed.1, (0.0, SCREEN.1 - size.1), throw);
+        let x = Flight::new(spot.0, speed.0, (0.0, self.screen.0 - size.0), throw);
+        let y = Flight::new(spot.1, speed.1, (0.0, self.screen.1 - size.1), throw);
         *spot = (x.at(x.time()).0, y.at(y.time()).0);
         for (i, f) in [&x, &y].into_iter().enumerate() {
             for (t, s) in &f.walls {
@@ -334,7 +342,7 @@ impl Studio {
             let stage = Stage { skin: &actor.skin, session: &actor.session, world: &world, m: &fonts };
             let mut scenes: Vec<Scene> = vec![];
             for (panel, id) in seats(&actor.skin, &actor.session, &[Seat { id: HERE, primary: true }]) {
-                scenes.push(stage.build(panel, Area { id, size: SCREEN }, &scenes));
+                scenes.push(stage.build(panel, Area { id, size: self.screen }, &scenes));
             }
             for scene in scenes {
                 let first = !actor.sheets.contains_key(&scene.key);
@@ -355,7 +363,7 @@ impl Studio {
                     Some((sheet, old)) => (sheet, Some(old)),
                     None => (Sheet::new(&c).unwrap(), None),
                 };
-                sheet.update(old.as_ref(), &scene, SCREEN, &c).unwrap();
+                sheet.update(old.as_ref(), &scene, self.screen, &c).unwrap();
                 sheet.land(self.now).unwrap();
                 sheet.sweep(self.now).unwrap();
                 scene.body.walk(&mut |n| {
@@ -376,12 +384,12 @@ impl Studio {
         // None of these skins has pictures of its own.
         let images = &self.cast[0].images;
         let title = |id: u64| self.windows.iter().find(|w| w.id == id).map(|w| w.title.as_str());
-        let letter = |id| title(id).and_then(|t| t.chars().next()).unwrap_or('?');
+        let letter = |id| title(id).and_then(|t| t.chars().next()).unwrap_or_else(|| self.sample.letter(id));
         let made = flat::paint(
             &self.gfx,
             &scenes,
             None,
-            Desk { size: SCREEN, scale: 1.0, wall: None },
+            Desk { size: self.screen, scale: 1.0, wall: self.wall.as_ref() },
             images,
             &letter,
         )
@@ -412,7 +420,9 @@ fn the_film_of_the_readme() {
     let to =
         PathBuf::from(std::env::var_os("RESHELL_FILM").expect("RESHELL_FILM is a folder for the frames"));
     std::fs::create_dir_all(&to).unwrap();
-    let mut s = Studio::new(to.clone(), &["notes", "toss", "dock", "bubble"]);
+    let skins = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins");
+    let cast = ["notes", "toss", "dock", "bubble"].map(|n| skins.join(n).join("skin.toml"));
+    let mut s = Studio::new(to.clone(), &cast, (960.0, 540.0), None);
     let titles = ["Letter to Ada", "Holiday pictures", "Music", "Weather", "Paint", "Calendar"];
     s.windows = titles.iter().zip(1..).map(|(t, id)| window(id, t)).collect();
     s.sample.apps = s.windows[..5].to_vec();

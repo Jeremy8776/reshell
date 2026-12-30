@@ -1,5 +1,6 @@
 # Frosted island: a pebble of frosted glass at the top of the screen that grows into whatever is going on: a song, a notification,
 # a question, the volume. Made from the example `island`, with its script.
+# How it moves: it stretches like something soft. The shape goes first and swings a little, and what is in it follows.
 
 format = 2
 name = "Frosted Island"
@@ -32,9 +33,10 @@ quiet = "#edf2f6"
 accent = "#e3f3ff"
 
 [springs]
-grow = { speed = 16, damping = 0.85 }
+stretch = { speed = 15, damping = 0.56 }    # too far, and back
+shrink = { speed = 21, damping = 1 }      # small again without a swing, or it would cut into the time
+arrive = { speed = 18, damping = 0.75 }
 calm = { speed = 22, damping = 1 }
-arrive = { speed = 15, damping = 0.95 }
 
 # The pill. What it holds depends on what goes on. The last line that applies wins, so the volume comes before all others.
 
@@ -49,21 +51,22 @@ backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 shadow = 0.5
-move = "grow"
+move = "shrink"
 label = "Island"
 script = "island.luau"                      # beside this file
 content = ["idle", "ear"]
 on.change = { of = "volume", do = "run loud" }
 on.hover = "run come"
 on.leave = "run go"
-when."data.song.playing" = { content = ["now", "ear"], padding = [6, 14, 6, 7] }
-when.hover = { content = ["today", "ear"], padding = [14, 22], radius = 26 }
-when."hover and data.song.title" = { content = ["player", "ear"], padding = 14, radius = 30 }
-when."(data.news.fresh or reading) and data.news.count > 0" = { content = ["news", "ear"], padding = [9, 12, 9, 9], radius = 24 }
-when."reading and data.news.count > 0" = { padding = [16, 18, 16, 16], radius = 30 }
-when.loud = { content = ["sound", "ear"], padding = [10, 18], radius = 20 }
-when."data.asks.count > 0" = { content = ["waiting", "ear"], padding = [7, 14, 7, 9], radius = 20 }
-when."data.asks.count > 0 and (asking or near)" = { content = ["asks", "ear"], padding = 10, radius = 30 }
+when."data.song.playing" = { content = ["now", "ear"], padding = [6, 14, 6, 7], move = "stretch" }
+when.hover = { content = ["today", "ear"], padding = [14, 22], radius = 26, move = "stretch" }
+when."hover and data.song.title" = { content = ["player", "ear"], padding = 14, radius = 30, move = "stretch" }
+when."(data.news.fresh or reading) and data.news.count > 0" = { content = ["news", "ear"], padding = [9, 12, 9, 9], radius = 24, move = "stretch" }
+when."reading and data.news.count > 0" = { padding = [16, 18, 16, 16], radius = 30, move = "stretch" }
+when.pressed = { scale = 0.95 }              # it gives way under the finger
+when.loud = { content = ["sound", "ear"], padding = [10, 18], radius = 20, move = "stretch" }
+when."data.asks.count > 0" = { content = ["waiting", "ear"], padding = [7, 14, 7, 9], radius = 20, move = "stretch" }
+when."data.asks.count > 0 and (asking or near)" = { content = ["asks", "ear"], padding = 10, radius = 30, move = "stretch" }
 
 [part.ear]                                  # nobody sees it. It hears of new questions, whatever else is shown
 type = "space"
@@ -78,7 +81,8 @@ on.change = { of = "muted", do = "run loud" }   # a panel can watch one value, s
 text_size = 13
 text_weight = 600
 move = "arrive"
-when.new = { opacity = 0, scale = 0.92 }
+delay = 60
+when.new = { opacity = 0, scale = 0.6 }
 
 # The mouse is on it, and there is no song: the day as well
 
@@ -88,7 +92,8 @@ on.change = { of = "muted", do = "run loud" }
 gap = 2
 move = "arrive"
 content = ["big", "date"]
-when.new = { opacity = 0, scale = 0.94 }
+delay = 70                                  # after the shape
+when.new = { opacity = 0, scale = 0.75 }
 
 [part.big]
 text = "{time:HH:mm}"
@@ -108,7 +113,8 @@ gap = 9
 move = "arrive"
 label = "{data.song.title}, {data.song.artist}"
 content = ["small_cover", "name", "clock"]
-when.new = { opacity = 0, scale = 0.94 }
+delay = 70                                  # after the shape
+when.new = { opacity = 0, scale = 0.75 }
 
 [part.small_cover]
 type = "image"
@@ -134,7 +140,8 @@ on.change = { of = "muted", do = "run loud" }
 gap = 14
 move = "arrive"
 content = ["cover", "words"]
-when.new = { opacity = 0, scale = 0.94 }
+delay = 70                                  # after the shape
+when.new = { opacity = 0, scale = 0.75 }
 
 [part.cover]
 type = "stack"
@@ -187,12 +194,12 @@ type = "stack"
 width = 34
 height = 30
 radius = 15
-move = "calm"
+move = "stretch"
 label = "Previous"
 content = ["back_sign"]
 on.click = "media previous"
 when.hover = { background = "lit" }
-when.pressed = { scale = 0.9 }
+when.pressed = { scale = 0.78 }
 
 [part.back_sign]
 type = "icon"
@@ -206,13 +213,13 @@ height = 30
 radius = 15
 background = "raised"
 border = "shade"
-move = "calm"
+move = "stretch"
 label = "Play"
 content = ["play_sign"]
 on.click = "media play"                     # or pause
 when.hover = { background = "lit" }
 when."data.song.playing" = { label = "Pause" }
-when.pressed = { scale = 0.9 }
+when.pressed = { scale = 0.78 }
 
 [part.play_sign]
 type = "icon"
@@ -225,12 +232,12 @@ type = "stack"
 width = 34
 height = 30
 radius = 15
-move = "calm"
+move = "stretch"
 label = "Next"
 content = ["next_sign"]
 on.click = "media next"
 when.hover = { background = "lit" }
-when.pressed = { scale = 0.9 }
+when.pressed = { scale = 0.78 }
 
 [part.next_sign]
 type = "icon"
@@ -251,7 +258,7 @@ direction = "column"
 type = "row"
 width = 350
 gap = 12
-move = "grow"
+move = "stretch"
 label = "{item.app}: {item.title}"
 content = ["tile", "says"]
 on.hover = "run read"
@@ -268,7 +275,7 @@ radius = 12
 align = "top"
 background = "raised"
 border = "shade"
-move = "grow"
+move = "stretch"
 content = ["icon"]
 when."island.reading" = { width = 48, height = 48, radius = 15 }
 
@@ -276,7 +283,7 @@ when."island.reading" = { width = 48, height = 48, radius = 15 }
 type = "icon"
 of = "item"
 size = 24
-move = "grow"
+move = "stretch"
 when."island.reading" = { scale = 1.25 }
 
 [part.says]
@@ -382,14 +389,17 @@ on.change = { of = "muted", do = "run loud" }
 gap = 12
 move = "arrive"
 content = ["sound_sign", "level", "number"]
-when.new = { opacity = 0, scale = 0.94 }
+delay = 70                                  # after the shape
+when.new = { opacity = 0, scale = 0.75 }
 
 [part.sound_sign]
 type = "icon"
 symbol = "E767"
 size = 16
+move = "none"
+when."volume >= 80" = { size = 21 }        # louder is larger
 when."volume < 50" = { symbol = "E994" }
-when."volume < 20" = { symbol = "E993" }
+when."volume < 20" = { symbol = "E993", size = 13 }
 when."muted or volume == 0" = { symbol = "E74F" }
 
 [part.level]
@@ -416,7 +426,8 @@ type = "row"
 gap = 10
 move = "arrive"
 content = ["newest", "how_many"]
-when.new = { opacity = 0, scale = 0.94 }
+delay = 70                                  # after the shape
+when.new = { opacity = 0, scale = 0.75 }
 
 [part.newest]
 type = "list"
@@ -467,7 +478,8 @@ gap = 7
 scroll = true
 move = "arrive"
 when."not island.near" = { gap = 3 }
-when.new = { opacity = 0, scale = 0.9 }
+delay = 70
+when.new = { opacity = 0, scale = 0.75 }
 
 [part.others]
 text = "{more} more"
@@ -482,7 +494,7 @@ gap = 10
 radius = 21
 background = "raised"
 border = "shade"
-move = "grow"
+move = "stretch"
 label = "{item.app} asks: {item.title}. {item.text}"
 content = ["top", "beside"]
 on.click = "open item"                      # the program that asks

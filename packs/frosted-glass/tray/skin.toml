@@ -1,4 +1,5 @@
 # Frosted tray: click the arrow for the icons that programs keep beside the clock. No script. Made from the example `tray`.
+# How it moves: it pops. The icons jump out one after the other, and the one under the mouse jumps up.
 
 format = 2
 name = "Frosted Tray"
@@ -22,8 +23,9 @@ quiet = "#edf2f6"
 tip = "#141b24f5"                           # the ground of small texts, nearly solid
 
 [springs]
-calm = { speed = 22, damping = 1 }
-drift = { speed = 15, damping = 0.95 }      # panels settle, they do not bounce
+pop = { speed = 24, damping = 0.45 }        # small and light, so it may bounce
+lid = { speed = 26, damping = 0.9 }
+calm = { speed = 30, damping = 1 }
 
 # The bar
 
@@ -49,14 +51,14 @@ move = "calm"
 label = "Icons of programs"
 content = ["arrow"]
 on.click = "toggle tray"
-when.hover = { scale = 1.12 }                # no tile, as the buttons of the dock
 when.pressed = { scale = 0.92 }
 
 [part.arrow]
 type = "icon"
 symbol = "E70E"
 size = 14
-move = "drift"
+move = "pop"
+when."button.hover" = { y = -5, scale = 1.15 }     # it points the way
 when."tray.open" = { rotate = 180 }         # it points down while the icons are open
 
 # The icons
@@ -74,13 +76,13 @@ backdrop = "frost"
 border = ["glint", "shade"]
 text_color = "ink"
 clip = false                                # the tooltips stick out
-move = "drift"
+move = "lid"
 content = ["icons"]
 on.click_outside = "close tray"
 
 [panel.tray.when.closed]
-y = 12
-scale = 0.98
+height = 18                                 # a flat box, whose lid goes up
+y = 8
 opacity = 0
 move = "calm"
 
@@ -93,6 +95,8 @@ direction = "grid"
 columns = 5
 drag = true                                 # pull an icon to put it somewhere else, and it stays there
 gap = 2
+stagger = 26
+when."tray.closed" = { stagger = 0 }
 
 [part.slot]
 type = "stack"
@@ -100,13 +104,14 @@ width = 40
 height = 40
 radius = 12
 border = "none"
-move = "calm"
+move = "pop"
 label = "{item.name}"
 content = ["icon", "tip"]
 on.click = "press item"                     # does what the program wants, and two quick clicks are a double click
 on.right_click = "press item"               # its own menu
-when.new = { scale = 0.5, opacity = 0 }     # icons come and go as programs do
-when.gone = { scale = 0.5, opacity = 0 }
+when."tray.closed" = { y = 34, scale = 0.2, opacity = 0, move = "calm" }
+when.new = { y = 20, scale = 0.2, opacity = 0 }     # icons come and go as programs do
+when.gone = { scale = 0.2, opacity = 0, move = "calm" }
 when.hover = { background = "raised" }
 when.pressed = { background = "lit" }
 when.focus = { border = "quiet" }
@@ -116,8 +121,9 @@ when.dragged = { background = "lit", scale = 1.12 }
 type = "icon"
 of = "item"
 size = 16
-move = "calm"
-when."slot.pressed" = { scale = 0.85 }
+move = "pop"
+when."slot.hover" = { y = -4, size = 22 }
+when."slot.pressed" = { y = 0, scale = 0.7 }
 
 # The tooltip. It shows up after a moment, and the mouse goes through it.
 
