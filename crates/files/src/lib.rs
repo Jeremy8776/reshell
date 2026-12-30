@@ -21,6 +21,7 @@ mod restore;
 #[cfg(test)]
 mod tests;
 mod undo;
+pub mod unzip;
 mod zip;
 
 pub use carry::{Fit, Keys, Way, carried, load};
@@ -31,6 +32,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use undo::Step;
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
+pub use zip::Zip;
 
 /// A folder: the one that was allowed, and the way down from there.
 #[derive(Clone, Debug, PartialEq)]

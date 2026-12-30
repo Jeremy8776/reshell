@@ -87,9 +87,6 @@ pub fn picture(file: &Path) -> Option<Rc<Bitmap>> {
     }
 }
 
-/// Of a picture that somebody else made.
-const MOST_IN_ALL: u64 = 64 << 20;
-
 /// The same for a picture that is not in a file, with at most so many pixels in a row.
 pub fn picture_in(bytes: &[u8], most: u32) -> Option<Image> {
     unsafe {
@@ -98,21 +95,21 @@ pub fn picture_in(bytes: &[u8], most: u32) -> Option<Image> {
         let stream = SHCreateMemStream(Some(bytes))?;
         let from =
             wic.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
-        // A small file can stand for a picture that takes minutes.
-        let (mut w, mut h) = (0, 0);
-        from.GetFrame(0).ok()?.GetSize(&mut w, &mut h).ok()?;
-        if w as u64 * h as u64 > MOST_IN_ALL {
-            return None;
-        }
         decoded(&wic, &from, most).map(|(w, h, bgra)| Image { w, h, bgra })
     }
 }
+
+/// Pixels of a picture before it is made smaller. A small file can stand for one that takes minutes.
+const MOST_IN_ALL: u64 = 64 << 20;
 
 fn decoded(wic: &IWICImagingFactory, from: &IWICBitmapDecoder, room: u32) -> Option<(u32, u32, Vec<u8>)> {
     unsafe {
         let frame = from.GetFrame(0).ok()?;
         let (mut w, mut h) = (0, 0);
         frame.GetSize(&mut w, &mut h).ok()?;
+        if w as u64 * h as u64 > MOST_IN_ALL {
+            return None;
+        }
         let most = w.max(h).max(1);
         let small = |v: u32| (v as u64 * room as u64 / most as u64).max(1) as u32;
         let (w, h) = if most > room { (small(w), small(h)) } else { (w, h) };

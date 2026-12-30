@@ -70,6 +70,8 @@ when."my.page == \"settings\"" = { content = ["side", "settings_page"] }
 when."my.page == \"themes\"" = { content = ["side", "themes_page"] }
 when."my.page == \"layouts\"" = { content = ["side", "layouts_page"] }
 when."my.page == \"connections\"" = { content = ["side", "connect_page"] }
+when."my.page == \"add\"" = { content = ["side", "add_page"] }
+when."my.page == \"share\"" = { content = ["side", "share_page"] }
 when."my.editing" = { content = ["things_page", "editor"] }
 
 [part.flex]
@@ -396,7 +398,7 @@ background = "quiet"
 move = "calm"
 when."item.on" = { background = "on_accent" }
 
-# A skin or a pack is added by putting its folder there. The list has it when the person comes back.
+# A page with the ways to add a skin or a pack.
 [part.add_skins]
 type = "row"
 width = "fill"
@@ -405,10 +407,11 @@ padding = [8, 10, 8, 8]
 radius = 9
 border = "none"
 move = "calm"
-label = "Add skins: open the folder that they are in"
+label = "Add skins that other people have made"
 content = ["add_skins_icon", "add_skins_text"]
-on.click = "run skins_folder"
+on.click = "run add"
 when.hover = { background = "raised" }
+when."my.page == \"add\"" = { background = "lit" }
 when.pressed = { scale = 0.98 }
 when.focus = { border = "accent" }
 

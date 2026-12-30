@@ -156,7 +156,53 @@ pub fn render(file: &Path, to: &Path, open: bool, theme: &Colors) -> Result<Vec<
     Ok(gfx.shared.cut())
 }
 
+/// Of the picture that stands for a skin in the control panel, in pixels.
+const SMALL: (f32, f32) = (640.0, 400.0);
+/// What of the desktop is around the panels in it.
+const AROUND: f32 = 24.0;
+/// It shows the panels no larger than this.
+const LARGEST: f32 = 0.6;
+
+/// The picture that stands for a skin whose maker has made none: its panels with a little around them, as they are at rest, or all
+/// open when nothing is to be seen then. `tools/make-previews.py` does the same for ours, with a choice for each.
+pub fn preview(file: &Path, to: &Path) -> Result<(), String> {
+    let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
+    let (mut made, mut scenes) = painted(&gfx, file, false, &Colors::new())?;
+    if scenes.is_empty() {
+        (made, scenes) = painted(&gfx, file, true, &Colors::new())?;
+    }
+    gfx.shared.cut();
+    let part = part_of(&scenes.iter().map(|s| s.body.rect).collect::<Vec<_>>()).ok_or("It shows nothing")?;
+    flat::cut(&made, part, SMALL.0)
+        .and_then(|small| flat::save(&small, to))
+        .map_err(|e| format!("{} cannot be written: {e}", to.display()))
+}
+
+/// The part of the screen that has all of these in it, in the shape of the small picture as far as the screen allows.
+fn part_of(all: &[Rect]) -> Option<Rect> {
+    let (first, rest) = all.split_first()?;
+    let whole = rest.iter().fold(*first, |a, b| {
+        let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+        rect(x, y, a.right().max(b.right()) - x, a.bottom().max(b.bottom()) - y)
+    });
+    let k = ((whole.w + 2.0 * AROUND) / SMALL.0).max((whole.h + 2.0 * AROUND) / SMALL.1).max(LARGEST);
+    let (w, h) = ((SMALL.0 * k).min(SCREEN.0).floor(), (SMALL.1 * k).min(SCREEN.1).floor());
+    let one =
+        |at: f32, long: f32, part: f32, most: f32| (at + (long - part) / 2.0).clamp(0.0, most - part).floor();
+    Some(rect(one(whole.x, whole.w, w, SCREEN.0), one(whole.y, whole.h, h, SCREEN.1), w, h))
+}
+
 fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> Result<IWICBitmap, String> {
+    painted(gfx, file, open, theme).map(|p| p.0)
+}
+
+/// With the panels that are in it.
+fn painted(
+    gfx: &std::rc::Rc<Gfx>,
+    file: &Path,
+    open: bool,
+    theme: &Colors,
+) -> Result<(IWICBitmap, Vec<Scene>), String> {
     let wrong = |p: &Problems| format!("{}\n{p}", file.display());
     let mut live = LiveSkin::new(parse("").map_err(|e| e.to_string())?);
     live.set_theme(theme);
@@ -193,8 +239,9 @@ fn picture(gfx: &std::rc::Rc<Gfx>, file: &Path, open: bool, theme: &Colors) -> R
     // One place for each of the windows that are made up.
     let how = skin.windows.iter().find(|a| a.screens.holds(1, true)).filter(|_| open);
     let places = how.map(|a| (a, a.places(SCREEN, sample.apps.len())));
-    flat::paint(gfx, &scenes, places, SCREEN, 1.0, &images, &|id| sample.letter(id))
-        .map_err(|e| format!("Windows cannot paint this skin: {e}"))
+    let made = flat::paint(gfx, &scenes, places, SCREEN, 1.0, &images, &|id| sample.letter(id));
+    let made = made.map_err(|e| format!("Windows cannot paint this skin: {e}"))?;
+    Ok((made, scenes))
 }
 
 #[cfg(test)]
@@ -244,6 +291,23 @@ mod tests {
         assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap())), 0);
         assert!(render(&starter, &empty.join("made.jpg"), false, &Colors::new()).is_err());
         std::fs::remove_dir_all(empty).unwrap();
+    }
+
+    #[test]
+    fn a_skin_without_a_picture_gets_one_of_its_panels() {
+        let all = |r: &[Rect]| part_of(r).unwrap();
+        // A small one keeps its size, in a corner as well, and a bar has the whole width.
+        assert_eq!(all(&[rect(900.0, 500.0, 100.0, 60.0)]), rect(758.0, 410.0, 384.0, 240.0));
+        assert_eq!(all(&[rect(1800.0, 0.0, 120.0, 50.0)]), rect(1536.0, 0.0, 384.0, 240.0));
+        assert_eq!(all(&[rect(0.0, 1040.0, 1920.0, 40.0)]), rect(0.0, 0.0, 1920.0, 1080.0));
+        assert!(part_of(&[]).is_none());
+        let _queue = crate::ready().unwrap();
+        let skin = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins/calendar/skin.toml");
+        let to = std::env::temp_dir().join(format!("reshell-preview-{}.png", std::process::id()));
+        preview(&skin, &to).unwrap();
+        let made = crate::paint::picture(&to).unwrap();
+        assert!(made.w == 640 && (300..=400).contains(&made.h), "{} by {}", made.w, made.h);
+        std::fs::remove_file(to).unwrap();
     }
 
     #[test]

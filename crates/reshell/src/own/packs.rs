@@ -6,6 +6,7 @@
 //!     skins/neon/clock/skin.toml    `clock` of the pack `neon`, which skins/neon/pack.toml may give a name
 use super::save;
 use super::shelf::folder_of;
+use crate::permit;
 use reshell_skin::Pack;
 use std::path::{Path, PathBuf};
 
@@ -23,6 +24,11 @@ pub enum Group {
     Yours,
     /// What to call it.
     Pack(String),
+}
+
+/// Whether a skin that comes with Reshell is in a folder of this name.
+pub fn is_default(folder: &str) -> bool {
+    DEFAULT.contains(&folder)
 }
 
 fn is_skins(folder: &Path) -> bool {
@@ -46,7 +52,7 @@ pub fn group_of(file: &Path) -> Group {
         return Group::Pack(title(pack));
     }
     let folder = folder_of(file).to_lowercase();
-    let ours = is_skins(root_of(file)) && DEFAULT.contains(&&folder[..]);
+    let ours = is_skins(root_of(file)) && is_default(&folder);
     if ours { Group::Default } else { Group::Yours }
 }
 
@@ -59,8 +65,9 @@ fn title(pack: &Path) -> String {
     }
     match Pack::read(&save::read(&file).map_err(|e| e.to_string())) {
         Ok(p) => {
-            let name = if p.name.is_empty() { folder } else { p.name };
-            if p.author.is_empty() { name } else { format!("{name}, by {}", p.author) }
+            // Both can be a stranger's.
+            let name = if p.name.is_empty() { folder } else { permit::name(&p.name) };
+            if p.author.is_empty() { name } else { format!("{name}, by {}", permit::name(&p.author)) }
         }
         // It is only a name, so the skins are there all the same.
         Err(p) => {

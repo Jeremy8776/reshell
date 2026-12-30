@@ -145,7 +145,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **Skins can be told apart.** Each has a small tile in its own colours: the ground of its first panel, its text, and the
   most colourful colour it has a name for. The skins stand under the name of their place when there is more than one.
   The folder is named only when two skins of one place have the same name.
-- **A pack has a folder of its own**, after the person's own skins. A pack is a folder of skins, so adding one is copying a folder,
+- **A pack has a folder of its own**, after the person's own skins. A pack is a folder of skins, so adding one is copying a folder or installing a [package](#packages),
   and removing it is deleting that. A copy of a skin in a pack goes beside the pack, because it is the person's own.
 - **It is a window with a button on the taskbar.** So it can be found, minimised and closed like any other, and the skins that list windows have it too.
   Closing it there closes only the control panel. Reshell goes on.
@@ -543,6 +543,8 @@ The design is in `SOURCES.md`. Steps 1 to 3 are built: counters, what is playing
 - Two windows of one player have the same name for Windows, and it hands out a new object for them each time. So Reshell tells them apart by whether they play, and
   then by title, artist and album. If all of that is the same, the first one is shown, and the buttons are for that one.
 - A player that does not answer within two seconds is left alone until it has news. A counter that failed is tried again after a minute.
+- A processor core that only rested has a load of 0. Windows counts rest in steps of 15.6 ms, so within 0.4 seconds it can find more rest than
+  time, and it calls the load invalid then. Leaving such a core out made lists shorter and averages too high.
 - A cover is made smaller than 512 pixels when it arrives, and forgotten with its song. A cover over 8 MB is left out.
 - A name in `data` that a script already has, such as `cpu`, cannot be a source.
 - No title gets into a message, `crash.txt` or a picture of a skin.
@@ -914,6 +916,26 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **The battery, the plug and the power mode are not asked for again and again:** Windows calls us when they change, and only while a skin shows them.
 - Some of our skins were changed to take part: `bubble`, `dock`, `notes`, `starter` and `tuck` use the usual names now. Without a theme they look
   the same, apart from text that was pure white and has the `ink` of its skin now.
+
+## Packages
+
+How to use them is in [pass on a skin](SHARING.md).
+
+- **One file and no place of our own** (Jeremy, 30/12/2026: "Package file only"). People should submit skins much as they do for Rainmeter, whose skins are single files that are passed on in forums and on art sites. It has no
+  gallery of its own either. A gallery can come later without another format, because `--check` says by itself whether a package is sound.
+- **A strict ZIP file called `.reskin`.** Windows and every other system can look into it. Our reader (`crates/files/src/unzip.rs`) is small on purpose: only stored and deflated files, where the list at the end and the head
+  of each file say the same, nothing overlaps, and nothing is encrypted. Whatever can be read in two ways is refused.
+- **Everything is looked at in memory before a byte is written.** One wrong thing refuses the whole package. Leaving out only the wrong part would install something that nobody has made.
+- **A list of what may be in it, not of what may not** (`package/rules.rs`). Each name has a place where it belongs, so `../`, a drive, a stream or a device never fits. Pictures also have to begin like
+  pictures, since Windows chooses a reader by what is in a file.
+- **What we make goes through the same reader**, so nobody can make a package that others cannot install.
+- **It always gets a folder that never was there.** Permissions, answers, layouts and what is switched on are kept by the path of a skin. So a name that stands in any of Reshell's own files counts as taken,
+  also when its folder is gone. Otherwise a stranger's `neon` could have the permissions of the `neon` that was deleted.
+- **A new version does not replace the old one.** We cannot tell yet what somebody has changed in it, and nothing of theirs may be lost. Known limit.
+- **What it wants is said before installing, and asked when it is on.** The first is worked out from the skin, in the same words as the question. It is no answer: "Install" allows nothing.
+- **Pictures of a package are painted by Reshell only up to 64 million pixels**, as in every skin. A small file can say that it is huge.
+- **One skin out of a pack keeps the author and the licence of the pack**, until its own folder says something else. So credit is not lost by accident.
+- `.reskin` is not registered with Windows, so a double-click does nothing. It would be a change to the computer that needs a yes of its own.
 
 ## A picture of a skin
 

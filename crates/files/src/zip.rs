@@ -43,7 +43,7 @@ impl Entry {
     }
 }
 
-pub(crate) struct Zip<W> {
+pub struct Zip<W> {
     out: W,
     at: u64,
     all: Vec<Entry>,
@@ -280,6 +280,13 @@ impl Sum {
     }
 }
 
+/// Of something that is there as a whole.
+pub(crate) fn sum_of(all: &[u8]) -> u32 {
+    let mut s = Sum::default();
+    s.add(all);
+    s.done()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,12 +294,7 @@ mod tests {
 
     #[test]
     fn the_sum_is_the_known_one() {
-        let of = |t: &[u8]| {
-            let mut s = Sum::default();
-            s.add(t);
-            s.done()
-        };
-        assert_eq!((of(b"123456789"), of(b"")), (0xCBF4_3926, 0));
+        assert_eq!((sum_of(b"123456789"), sum_of(b"")), (0xCBF4_3926, 0));
         let mut two = Sum::default();
         two.add(b"1234567");
         two.add(b"89");

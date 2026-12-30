@@ -1,0 +1,268 @@
+# ---- Passing a skin on: it becomes a package, one file. See own/share_page.rs. ----
+
+[part.share_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["share_head", "share_body"]
+
+[part.share_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["share_title", "flex", "frame"]
+
+[part.share_title]
+type = "column"
+gap = 2
+content = ["share_heading", "share_about"]
+
+[part.share_heading]
+text = "Pass on a skin"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.share_about]
+text = "It becomes one file that anybody with Reshell can install."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.share_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 10
+align = "top"
+scroll = true
+content = ["share_card", "share_said", "share_done"]
+
+[part.share_card]
+type = "column"
+width = "fill"
+gap = 10
+padding = [14, 14]
+radius = 12
+background = "side"
+content = ["share_what", "share_fields", "share_licence_help", "share_save"]
+when."my.share_in_pack" = { content = ["share_choice", "share_what", "share_fields", "share_licence_help", "share_save"] }
+
+[part.share_choice]
+type = "row"
+width = "fill"
+gap = 8
+content = ["share_one", "share_all", "flex"]
+
+[part.share_one]
+text = "Only this skin"
+label = "Pass on only this skin"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run share_one"
+when."not my.share_whole" = { border = "accent" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.share_all]
+text = "The whole pack"
+label = "Pass on the whole pack that it is in"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run share_all"
+when."my.share_whole" = { border = "accent" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.share_what]
+text = "{my.share_what}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.share_fields]
+type = "column"
+width = "fill"
+gap = 8
+content = ["share_row_name", "share_row_author", "share_row_version", "share_row_licence"]
+
+[part.share_row_name]
+type = "row"
+width = "fill"
+gap = 12
+content = ["share_label_name", "share_field_name"]
+
+[part.share_label_name]
+text = "Name"
+width = 70
+text_align = "left"
+color = "quiet"
+
+[part.share_field_name]
+type = "field"
+value = "my.share_name"
+placeholder = "What people will call it"
+label = "Name"
+width = "fill"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+when.focus = { border = "accent" }
+
+[part.share_row_author]
+type = "row"
+width = "fill"
+gap = 12
+content = ["share_label_author", "share_field_author"]
+
+[part.share_label_author]
+text = "Made by"
+width = 70
+text_align = "left"
+color = "quiet"
+
+[part.share_field_author]
+type = "field"
+value = "my.share_author"
+placeholder = "Your name, or the one you go by"
+label = "Made by"
+width = "fill"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+when.focus = { border = "accent" }
+
+[part.share_row_version]
+type = "row"
+width = "fill"
+gap = 12
+content = ["share_label_version", "share_field_version"]
+
+[part.share_label_version]
+text = "Version"
+width = 70
+text_align = "left"
+color = "quiet"
+
+[part.share_field_version]
+type = "field"
+value = "my.share_version"
+placeholder = "Such as 1.0"
+label = "Version"
+width = "fill"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+when.focus = { border = "accent" }
+
+[part.share_row_licence]
+type = "row"
+width = "fill"
+gap = 12
+content = ["share_label_licence", "share_field_licence"]
+
+[part.share_label_licence]
+text = "Licence"
+width = 70
+text_align = "left"
+color = "quiet"
+
+[part.share_field_licence]
+type = "field"
+value = "my.share_licence"
+placeholder = "Such as MIT or CC BY 4.0"
+label = "Licence"
+width = "fill"
+padding = [8, 12]
+radius = 9
+background = "raised"
+border = "none"
+when.focus = { border = "accent" }
+
+[part.share_licence_help]
+text = "The licence says what others may do with it. MIT lets them use and change it as long as they name you. Pictures and code of other people need their permission."
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "quiet"
+
+[part.share_save]
+text = "Save the package..."
+label = "Save the package, and choose where"
+align = "left"
+padding = [8, 14]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run share_save"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.share_said]
+type = "column"
+width = "fill"
+content = []
+when."my.share_note" = { content = ["share_note"] }
+
+[part.share_note]
+text = "{my.share_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"
+
+[part.share_done]
+type = "column"
+width = "fill"
+content = []
+when."my.share_made" = { content = ["share_ready"] }
+
+[part.share_ready]
+type = "column"
+width = "fill"
+gap = 10
+padding = [14, 14]
+radius = 12
+background = "side"
+border = "accent"
+content = ["share_made", "share_show"]
+
+[part.share_made]
+text = "{my.share_made}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.share_show]
+text = "Show its folder"
+label = "Show the folder that the package is in"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run share_show"
+align = "left"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
