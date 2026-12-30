@@ -39,9 +39,8 @@ From behind to the front:
    windows are in it.
 2. **Stronger colours**, 3.6 times. The tint takes most of that away again.
 3. **Evened light.** Behind a dark tint, white becomes 70% grey. Behind a pale one, black becomes 30% grey. The colours stay.
-4. **A grain**, one pixel of the screen fine. It is as often darker as lighter, so it does not change the light on the whole.
-5. **The tint**: the `background` of the panel. It can be thin now, about 60% opaque.
-6. **One fine line**: the `border` of the panel, one pixel, brighter at the top. Reshell adds nothing to it.
+4. **The tint**: the `background` of the panel. It can be thin now, about 60% opaque.
+5. **One fine line**: the `border` of the panel, one pixel, brighter at the top. Reshell adds nothing to it.
 
 The parts lie on that. In the pack the cards are wells, darker than the glass around them, and white text is on all of it.
 
@@ -56,7 +55,7 @@ The parts lie on that. In the pack the cards are wells, darker than the glass ar
 - `--render --wallpaper FILE` paints a skin on a real picture. The plain ground of `--render` says nothing about glass, because a blur of
   it is the same again. The blur there is ours, with a deviation of 30 pixels, so it is close to that of Windows and not the same.
 - **The effects of Windows were measured** on a hidden desktop, with six known colours in place of what is behind the window. All were within
-  3 of 255 of what `crates/reshell/src/frost.rs` says, and within 6 at pure black and white, where the grain can only go one way. Before that, strong colours came out much too bright: the compositor hands
+  3 of 255 of what `crates/reshell/src/frost.rs` says, and within 6 at pure black and white, where the grain of that time could only go one way. Before that, strong colours came out much too bright: the compositor hands
   values above 1 on from one effect to the next. So there is a step now that cuts them off (`kept` in `draw/frost.rs`).
 - **Not seen:** Windows' own blur with all this on it. It is not in any picture that a program can take of a hidden desktop.
 
@@ -66,6 +65,12 @@ Up to 30/12/2026 Reshell laid a light of its own into the edge, 10 pixels deep, 
 less bright once, from 50% white to 35%. Then Jeremy asked for finer edges and "no refraction". Nothing was ever bent there, but a wide soft
 band along the edge looks like the bevel of thick glass, where light is bent. So the band is gone, and the edge is the `border` of the skin: in the
 pack `glint` at the top and `shade` at the bottom. A skin that wants a brighter edge gives its panel a brighter `border`.
+
+## Why there is no grain
+
+Up to 30/12/2026 a fine noise lay over the blur, as in Acrylic. Jeremy asked whether it is needed, because frosting is the blur. It is not: the article
+of Josh Comeau has none, and on a dark, even panel ours looked like dirt. What a grain can do is hide steps in soft slopes of
+colour. The colours are made 3.6 times stronger here, so if such steps ever show on a screen, a much weaker grain is the first thing to try.
 
 ## Known limits
 

@@ -3,7 +3,7 @@
     python tools/make-frost-icon.py [sheet.png]
 
 A pane of frosted glass stands in front of one half of a warm disc, on violet and blue. So one half is sharp and the other is soft.
-It is made as the skins are, see docs/FROST.md: soft and strong colours under a thin dark tint, a grain, and light in the edge. (A low pane with the disc above it looked like the
+It is made much as the skins are, see docs/FROST.md: soft and strong colours under a thin dark tint. The icon alone has a grain and light in the edge. (A low pane with the disc above it looked like the
 weather.) With a name behind it, it also paints a sheet with the sizes of the control panel on dark
 and on light, to look at.
 

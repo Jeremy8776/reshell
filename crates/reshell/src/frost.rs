@@ -1,10 +1,10 @@
 //! What frosted glass is made of: numbers and pixels, shared by the screen (`draw/frost.rs`) and by `--render` (`flat`).
 //!
-//! From behind to the front: the blurred picture with stronger colours and evened light, a grain, and the panel's own background as the
+//! From behind to the front: the blurred picture with stronger colours and evened light, and the panel's own background as the
 //! tint. The edge is the `border` of the skin and nothing else. Why it is done this way, and where the numbers come from, is in docs/FROST.md.
 //!
 //! Invariant: the light is evened last, right below the tint. So whatever is behind, the ground of a text stays within what
-//! `reshell_skin::faint` counts with. The grain is neither light nor dark on the whole.
+//! `reshell_skin::faint` counts with.
 use reshell_skin::frost::Light;
 
 /// A tint takes the colour out of what is behind it as much as its light. This gives the colour back and leaves the light as it was, so a
@@ -12,32 +12,6 @@ use reshell_skin::frost::Light;
 pub const VIVID: f32 = 3.61;
 /// How far Windows blurs what is behind a window, as a deviation in pixels. Only for a picture; on the screen Windows does it.
 pub const SOFT: f32 = 30.0;
-
-/// The side of the grain, which is laid side by side.
-pub const GRAIN: u32 = 256;
-/// How much the grain differs from dot to dot, of 255. The tint takes more than half of it away.
-const ROUGH: f32 = 13.0;
-
-/// Dots of white and of black with a little opacity, so all of it together is neither lighter nor darker. Premultiplied BGRA. One dot is
-/// one pixel of the screen, whatever its scale, or it would look like sand.
-pub fn grain() -> Vec<u8> {
-    let mut seed = 0x9e37_79b9_u32;
-    let mut next = || {
-        // Xorshift: the same grain every time.
-        seed ^= seed << 13;
-        seed ^= seed >> 17;
-        seed ^= seed << 5;
-        seed as f32 / u32::MAX as f32
-    };
-    let mut out = Vec::with_capacity((GRAIN * GRAIN * 4) as usize);
-    for _ in 0..GRAIN * GRAIN {
-        // Three together come close enough to a bell curve, with a deviation of a half.
-        let bell = (next() + next() + next() - 1.5) * 2.0 * ROUGH;
-        let a = bell.abs().round() as u8;
-        out.extend(if bell > 0.0 { [a, a, a, a] } else { [0, 0, 0, a] });
-    }
-    out
-}
 
 /// Blur a whole picture, BGRA without see-through, as `SOFT` says. Three plain means after each other are nearly a bell curve.
 pub fn soften(px: &mut [u8], (w, h): (usize, usize), sigma: f32) {
@@ -87,15 +61,6 @@ pub fn even(px: &mut [u8], light: Light) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_grain_is_neither_light_nor_dark() {
-        let px = grain();
-        assert_eq!(px.len(), (GRAIN * GRAIN * 4) as usize);
-        let sum: i64 = px.chunks(4).map(|p| if p[0] > 0 { p[3] as i64 } else { -(p[3] as i64) }).sum();
-        assert!(sum.abs() < i64::from(GRAIN * GRAIN / 8), "{sum}");
-        assert!(px.chunks(4).all(|p| p[3] <= 40 && (p[0] == 0 || p[0] == p[3])));
-    }
 
     #[test]
     fn a_blur_spreads_and_keeps_the_light() {

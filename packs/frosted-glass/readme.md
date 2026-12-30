@@ -1,6 +1,6 @@
 # Frosted Glass
 
-Ten skins for Reshell that belong together, cut from one sheet of frosted glass: the colours of your wallpaper glow through it, softened, with a fine grain and one thin bright line around it.
+Ten skins for Reshell that belong together, cut from one sheet of frosted glass: the colours of your wallpaper glow through it, softened, with one thin bright line around it.
 Made by Jeremy, from the skins that come with Reshell. Licence: MIT.
 
 | Skin | Where | What it does |

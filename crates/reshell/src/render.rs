@@ -347,13 +347,9 @@ mod tests {
             );
             std::fs::write(&file, skin).unwrap();
             let made = pixels(&painted(&gfx, &file, false, &Colors::new(), Some(&wall)).unwrap().0);
-            // The mean of a few, for the grain.
-            [460, 1460].map(|x| {
-                let one = |c: usize| {
-                    let all = (0..1600).map(|i| (i / 40 + 520, i % 40 + x));
-                    all.map(|(y, x)| u32::from(made[(y * SCREEN.0 as usize + x) * 4 + c])).sum::<u32>() / 1600
-                };
-                [one(0), one(1), one(2)]
+            [480, 1480].map(|x| {
+                let one = (540 * SCREEN.0 as usize + x) * 4;
+                [0, 1, 2].map(|c| u32::from(made[one + c]))
             })
         };
         let [white, blue] = at("#00000080");
