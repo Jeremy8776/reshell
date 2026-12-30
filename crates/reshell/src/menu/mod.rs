@@ -9,6 +9,7 @@ use crate::question;
 use std::path::{Path, PathBuf};
 pub use window::Menu;
 use windows::Win32::Foundation::*;
+use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::*;
@@ -17,6 +18,8 @@ use windows::core::*;
 pub enum Choice {
     /// Open the control panel.
     Panel,
+    /// Windows' own, as on the taskbar.
+    TaskManager,
     /// Two for the skin that was clicked: open its file, and switch it off.
     Edit,
     Off,
@@ -44,6 +47,8 @@ pub struct Clicked {
     /// Whether it is pinned. `None`: it cannot be dragged anyway, or is an ordinary window.
     pinned: Option<bool>,
     joined: bool,
+    /// It stands at an edge of the screen, as a taskbar does.
+    bar: bool,
 }
 
 impl App {
@@ -71,6 +76,14 @@ impl App {
                 Some(c) => self.open_panel_at(&c.file)?,
                 None => self.open_panel()?,
             },
+            (Choice::TaskManager, _) => {
+                if !task_manager() {
+                    tell(
+                        self.control.0,
+                        "Windows did not open the Task Manager. Ctrl, Shift and Esc may still open it.",
+                    );
+                }
+            }
             (Choice::Edit, Some(c)) => edit(&c.file),
             (Choice::Off, Some(c)) => {
                 if let Err(e) = self.switch_skin(&c.file, false) {
@@ -121,13 +134,15 @@ impl App {
     /// The panel of the skin at hand with this window.
     fn clicked(&self, window: isize) -> Option<Clicked> {
         let d = &self.desk;
-        let panel = &d.live.skin().panels.get(d.views.iter().find(|v| v.is_input(window))?.panel)?;
+        let i = d.views.iter().find(|v| v.is_input(window))?.panel;
+        let panel = d.live.skin().panels.get(i)?;
         Some(Clicked {
             name: d.live.skin().name.clone(),
             file: d.file.clone(),
             panel: panel.name.clone(),
             pinned: (panel.drag && !panel.window).then(|| self.is_pinned(&panel.name)),
             joined: self.is_joined(&panel.name),
+            bar: d.live.skin().edge(i).is_some(),
         })
     }
 }
@@ -148,6 +163,16 @@ pub fn sure_to_hide(owner: HWND) -> bool {
 pub fn tell(owner: HWND, problem: &str) {
     eprintln!("{problem}");
     question::show(owner, problem, w!("Reshell"), MB_OK | MB_ICONWARNING);
+}
+
+/// False: Windows did not start it. By its whole path, so that no other file with this name is taken for it.
+fn task_manager() -> bool {
+    let mut dir = [0u16; MAX_PATH as usize];
+    let n = unsafe { GetSystemDirectoryW(Some(&mut dir)) } as usize;
+    let Some(dir) = dir.get(..n).filter(|d| !d.is_empty()) else { return false };
+    let file = HSTRING::from(PathBuf::from(String::from_utf16_lossy(dir)).join("Taskmgr.exe").as_path());
+    let done = unsafe { ShellExecuteW(None, w!("open"), &file, None, None, SW_SHOWNORMAL) };
+    done.0 as usize > 32
 }
 
 /// Show a folder in Explorer.
