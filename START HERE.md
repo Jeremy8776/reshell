@@ -105,6 +105,7 @@ Or open the skin file from there, change something and save. The skins to begin 
   Both are in [pass on a skin](docs/SHARING.md)
 - Packs that do not come with Reshell are in `packs`. The first is [Frosted Glass](packs/frosted-glass/readme.md): ten skins and six themes. To make its package:
   `cargo run -p reshell -- --pack packs/frosted-glass`
+  Its icon is drawn by `tools/make-frost-icon.py`. Any pack can have one: `icon.png` beside its `pack.toml`
 - Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
 - Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:
   `cargo run -p reshell -- dock notes`

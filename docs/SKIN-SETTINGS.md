@@ -22,7 +22,12 @@ version = "1.0"
 licence = "MIT"
 ```
 
-A skin that is alone in its folder can have one too. To pass a skin or a pack on as one file, see [packages](SHARING.md).
+A skin that is alone in its folder can have one too.
+
+**An icon for the pack:** put `icon.png` beside `pack.toml`, square, 256 by 256 for the best fit. The control panel shows it wherever it shows the pack: in the list on the left, on the first page, above its skins, and in "Add skins".
+It is 20 pixels wide in the list, so use a few large shapes, and look at it on a dark and on a light ground. A pack without one, or with a file that is no picture, shows only its name.
+
+To pass a skin or a pack on as one file, see [packages](SHARING.md).
 
 The skins that come with Reshell are a pack too. The control panel calls it "Default". They lie in `skins` itself, such as `skins/dock`, and have no `pack.toml`.
 

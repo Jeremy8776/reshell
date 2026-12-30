@@ -127,6 +127,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **The pictures are files, `preview.png` beside the skin**, and not painted live: 24 running skins would cost time and memory, and ask for what they may see. `tools/make-previews.py` paints them with made-up data, so nothing of a person is in them.
   A skin that arranges windows gets made-up ones in its picture (`flat/arranged.rs`): empty boxes said nothing to somebody new (Jeremy, 30/12/2026). Zones have one in the hand with the key to hold, a layout has one in every place.
   Only the control panel can show a picture by the name of its file. A skin that tries is refused, because it could reach every file that way.
+- **A pack can have an icon** (Jeremy, 30/12/2026: "we should have icons for our custom bundels"). It is a file, `icon.png` beside `pack.toml`, as the picture of a skin is, and no line in `pack.toml`. A pack without one looks as before.
+  "Default" and "Your own" have none: the icon is for what somebody has put together. In a package it has to be a PNG, like every picture there. On the disk a broken one only leaves its place empty.
 - **It opens with folders** (Jeremy, 29/12/2026). First a card for each pack or folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
 - **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder with folders in it. The person's own skins and packs stand beside it.

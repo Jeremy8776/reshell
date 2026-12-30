@@ -126,6 +126,7 @@ border = "line"
 move = "calm"
 label = "{item.label}. {item.about}"
 content = ["card_inside", "card_name", "card_says", "card_least"]
+when."item.icon" = { content = ["card_inside", "card_marked", "card_least"] }
 on.click = "run open_folder"
 when.hover = { background = "raised" }
 when.pressed = { scale = 0.98 }
@@ -199,6 +200,25 @@ of = "item.picture2"
 width = "fill"
 height = "fill"
 radius = 8
+
+# A pack with an icon of its own.
+[part.card_marked]
+type = "row"
+width = "fill"
+gap = 8
+content = ["card_icon", "card_words"]
+
+[part.card_icon]
+type = "image"
+of = "item.icon"
+size = 34
+y = 3
+
+[part.card_words]
+type = "column"
+width = "fill"
+gap = 3
+content = ["card_name", "card_says"]
 
 [part.card_name]
 text = "{item.heading}"

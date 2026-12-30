@@ -31,6 +31,8 @@ pub struct Found {
     pub tile: Option<Tile>,
     /// A picture of it, which its maker put beside it.
     pub picture: Option<PathBuf>,
+    /// The icon of the pack that it is in.
+    pub icon: Option<PathBuf>,
 }
 
 impl Found {
@@ -123,6 +125,7 @@ fn look(file: PathBuf) -> Found {
         mistakes,
         tile: (mistakes == 0).then(|| Tile::of(skin)),
         picture: Some(file.with_file_name(PICTURE)).filter(|p| p.is_file()),
+        icon: packs::icon_of(&file),
         file,
     }
 }

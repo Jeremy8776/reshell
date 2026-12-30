@@ -26,7 +26,7 @@ use reshell_files::unzip;
 use reshell_skin::{Files, LiveSkin, Pack, Skin, Theme};
 use std::collections::BTreeMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The ending of its name.
 pub const ENDING: &str = "reskin";
@@ -36,6 +36,8 @@ const SKIN: &str = "skin.toml";
 const THEME: &str = "theme.toml";
 /// What a skin looks like, for the control panel.
 const PICTURE: &str = "preview.png";
+/// The icon of a pack, beside its `pack.toml`. It is a file and no line in there, so a pack says the same with it and without.
+const ICON: &str = "icon.png";
 
 /// What came out of a package. It is sound, and nothing of it is on the disk yet.
 pub struct Package {
@@ -57,6 +59,14 @@ pub struct Inside {
 /// Whether this is the name of a package.
 pub fn is_package(file: &Path) -> bool {
     file.extension().is_some_and(|e| e.eq_ignore_ascii_case(ENDING))
+}
+
+/// The icon in the folder of a pack. One that is no picture counts as none: the pack is there all the same.
+pub fn icon_in(pack: &Path) -> Option<PathBuf> {
+    let icon = pack.join(ICON);
+    let mut first = [0; 8];
+    std::fs::File::open(&icon).and_then(|mut f| f.read_exact(&mut first)).ok()?;
+    rules::is_what_it_says(ICON, &first).is_ok().then_some(icon)
 }
 
 pub fn open(file: &Path) -> Result<Package, String> {
@@ -138,6 +148,11 @@ impl Package {
     pub fn picture(&self, skin: &Inside) -> Option<&[u8]> {
         let name = if skin.folder.is_empty() { PICTURE.into() } else { format!("{}/{PICTURE}", skin.folder) };
         self.files.get(&name).map(Vec::as_slice)
+    }
+
+    /// The icon of the whole pack. A skin that comes alone has only its picture.
+    pub fn icon(&self) -> Option<&[u8]> {
+        self.files.get(ICON).filter(|_| self.several).map(Vec::as_slice)
     }
 
     /// Run the scripts of all skins once, with nothing in reach, to find what goes wrong in them.

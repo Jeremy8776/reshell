@@ -4,7 +4,7 @@
 //!
 //! Invariant: a name that passes here can be put behind a folder of ours and leads to a new file inside it, on every Windows. So it
 //! has no way up, no drive, no stream, no name of a device, and is not there twice in other letters.
-use super::{PACK, SKIN, THEME};
+use super::{ICON, PACK, SKIN, THEME};
 use crate::render::SAMPLE;
 use reshell_files::unzip::Entry;
 use reshell_skin::MAX_BYTES;
@@ -53,6 +53,7 @@ pub fn belongs(name: &str, several: bool) -> bool {
     parts.iter().all(|p| sound(p))
         && match &parts[..] {
             [PACK] => true,
+            [ICON] if several => true,
             [one] if several => is_text(one),
             ["themes", _, one] => in_theme(one),
             [_, inner @ ..] if several => in_skin(inner),

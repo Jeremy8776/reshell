@@ -193,6 +193,7 @@ fn skins(n: usize) -> Vec<super::shelf::Found> {
         kind: Some(SkinKind::Demo),
         tile: None,
         picture: None,
+        icon: Some("skins/icon.png".into()),
     };
     (0..n).map(one).collect()
 }

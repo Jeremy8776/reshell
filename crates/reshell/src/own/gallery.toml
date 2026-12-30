@@ -22,6 +22,25 @@ type = "column"
 width = "fill"
 gap = 2
 content = ["trail", "folder_name", "folder_about"]
+when."my.folder_icon" = { content = ["trail", "folder_marked"] }
+
+# A pack with an icon of its own.
+[part.folder_marked]
+type = "row"
+width = "fill"
+gap = 12
+content = ["folder_icon", "folder_words"]
+
+[part.folder_icon]
+type = "image"
+of = "my.folder_icon"
+size = 44
+
+[part.folder_words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["folder_name", "folder_about"]
 
 # The pages above this one. Each leads there. The page of a skin has the same.
 [part.trail]

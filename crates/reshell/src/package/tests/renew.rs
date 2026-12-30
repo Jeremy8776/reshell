@@ -119,6 +119,24 @@ fn only_what_was_installed_and_is_the_same_gets_updated() {
 }
 
 #[test]
+fn a_pack_gets_an_icon_and_loses_it() {
+    let p = Place::new();
+    let clock = ("clock/skin.toml", CLOCK.as_bytes());
+    let new = p.install(&version("1.0", &[clock])).unwrap();
+    let icon = || packs::icon_of(&new[0]);
+    assert_eq!(icon(), None);
+    p.update(&version("1.1", &[clock, ("icon.png", PNG)])).unwrap();
+    assert_eq!(icon(), Some(p.0.join("skins/neon/icon.png")));
+    // One that the person has put there themselves is kept, like every other change.
+    p.put("skins/neon/icon.png", [PNG, b"mine"].concat());
+    let last = version("1.2", &[clock]);
+    assert_eq!(p.look(&last, &[]).unwrap().changed, ["icon.png"]);
+    p.update(&last).unwrap();
+    assert_eq!(icon(), None);
+    assert!(p.0.join("own/replaced/neon-1-1/icon.png").is_file());
+}
+
+#[test]
 fn a_pack_loses_and_gets_skins() {
     let p = Place::new();
     let clock = CLOCK.as_bytes();
