@@ -4,21 +4,26 @@
 //! Invariants:
 //! - Nothing of a package is among the skins before the person has clicked "Install" below all of this.
 //! - Its pictures lie in a folder for temporary files as long as the page shows them. They have been checked before.
-//! - An installed skin is off. It is switched on and asks like any other.
+//! - An installed skin is off. It is switched on and asks like any other. An update leaves it on or off, and says before what it
+//!   replaces.
 use super::MAIN;
 use super::dialog::choose_package;
 use super::facts::text;
 use super::shelves::Page;
 use crate::app::App;
-use crate::package::{self, Package};
-use crate::permit::name;
+use crate::package::{self, Inside, Older, Package};
+use crate::permit::{Permits, Wish, name};
+use crate::theme::Pick;
+use crate::watch::plain;
 use crate::{args, home};
 use reshell_skin::{Record, Val, Who};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-pub const ORDERS: [&str; 4] = ["add", "package_open", "package_install", "package_drop"];
+pub const ORDERS: [&str; 5] = ["add", "package_open", "package_update", "package_install", "package_drop"];
 const PAGE: &str = "add";
+/// So many changed files are named.
+const MOST_NAMED: usize = 6;
 
 /// What the page remembers for as long as the control panel is open.
 #[derive(Default)]
@@ -31,6 +36,10 @@ pub struct Shown {
 /// A package that the person looks at.
 struct Looked {
     package: Package,
+    /// The version of it that is there already.
+    old: Option<Older>,
+    /// What each of its skins will ask for.
+    wants: Vec<String>,
     /// The picture of each of its skins.
     pictures: Vec<Option<PathBuf>>,
     /// It is ours, and goes with this.
@@ -44,7 +53,7 @@ impl Drop for Looked {
 }
 
 impl Looked {
-    fn new(package: Package) -> Looked {
+    fn new(package: Package, old: Option<Older>) -> Looked {
         // A new one each time, because a picture is known by the name of its file.
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let one = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -56,8 +65,57 @@ impl Looked {
             std::fs::write(&file, package.picture(s)?).is_ok().then_some(file)
         };
         let pictures = package.skins.iter().enumerate().map(put).collect();
-        Looked { package, pictures, folder }
+        let mut out = Looked { package, old: None, wants: vec![], pictures, folder };
+        out.compare(old);
+        out
     }
+
+    /// With the version that is there.
+    fn compare(&mut self, old: Option<Older>) {
+        self.wants = self.package.skins.iter().map(|s| wants(s, old.as_ref())).collect();
+        self.old = old;
+    }
+}
+
+/// What this skin will ask for, and what of it when it takes the place of the one that is there.
+fn wants(skin: &Inside, old: Option<&Older>) -> String {
+    let list = |all: &[Wish]| all.iter().flat_map(Wish::lines).collect::<Vec<_>>().join("\n•  ");
+    let all = skin.wishes();
+    if all.is_empty() {
+        return "It asks for nothing.".into();
+    }
+    let says = format!("When you switch it on, it will ask to\n•  {}", list(&all));
+    let Some(old) = old else { return says };
+    let permits = Permits::new(&old.folder().join(&skin.folder));
+    let new: Vec<Wish> = all.iter().filter(|w| !matches!(permits.said(w), Ok(Some(_)))).cloned().collect();
+    match new.len() {
+        0 => format!("{says}\nAs an update, it asks for nothing new."),
+        n if n == all.len() => format!("{says}\nAs an update, it asks for all of this."),
+        _ => format!("{says}\nAs an update, it only asks to\n•  {}", list(&new)),
+    }
+}
+
+/// What is there already, and what an update does to it.
+fn told(old: &Older, new: &str) -> String {
+    let folder = old.folder().file_name().unwrap_or_default().to_string_lossy();
+    let which =
+        if old.version() == new { "this version".into() } else { format!("version {}", name(old.version())) };
+    let mut out = format!(
+        "You have {which} already, in the folder {folder}. \"Update\" puts this one in its place. It stays on or off, and keeps what you \
+         have filled in, allowed and arranged. Nobody has checked that both are from the same person."
+    );
+    if !old.changed.is_empty() {
+        let more = old.changed.len().saturating_sub(MOST_NAMED);
+        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+        let first: Vec<&str> = old.changed.iter().take(MOST_NAMED).map(String::as_str).collect();
+        out += &format!(
+            "\n\nYou have changed it since you installed it: {}{more}. The new version does not have your changes. The old files will be \
+             kept in {}.",
+            first.join(", "),
+            old.kept.display()
+        );
+    }
+    out
 }
 
 /// Everything the page shows.
@@ -69,12 +127,7 @@ pub fn values(shown: &Shown) -> Record {
     let looked = shown.package.as_ref();
     let pack = looked.map(|l| l.package.pack.clone()).unwrap_or_default();
     let several = looked.is_some_and(|l| l.package.several);
-    let row = |(s, picture): (&package::Inside, &Option<PathBuf>)| {
-        let wants = s.wants();
-        let wants = match &wants[..] {
-            [] => "It asks for nothing.".into(),
-            all => format!("When you switch it on, it will ask to\n•  {}", all.join("\n•  ")),
-        };
+    let row = |((s, picture), wants): ((&Inside, &Option<PathBuf>), &String)| {
         Record::from([
             ("name".into(), text(s.name())),
             ("about".into(), text(s.about())),
@@ -83,7 +136,8 @@ pub fn values(shown: &Shown) -> Record {
             ("picture".into(), text(picture.as_ref().map(|p| p.display().to_string()).unwrap_or_default())),
         ])
     };
-    let rows = looked.map(|l| l.package.skins.iter().zip(&l.pictures).map(row).collect::<Vec<_>>());
+    let rows =
+        looked.map(|l| l.package.skins.iter().zip(&l.pictures).zip(&l.wants).map(row).collect::<Vec<_>>());
     let rows = rows.unwrap_or_default();
     let what = if several { format!("A pack with {} skins", rows.len()) } else { "One skin".into() };
     let says = |t: &str| if t.is_empty() { String::new() } else { name(t) };
@@ -93,6 +147,10 @@ pub fn values(shown: &Shown) -> Record {
         (
             "package_says".into(),
             text(format!("{what}. Version {}. Licence: {}.", says(&pack.version), says(&pack.licence))),
+        ),
+        (
+            "package_old".into(),
+            text(looked.and_then(|l| Some(told(l.old.as_ref()?, &pack.version))).unwrap_or_default()),
         ),
         ("package_skins".into(), Val::List(rows)),
     ]));
@@ -119,11 +177,12 @@ impl App {
             "package_open" => match choose_package(self.panel_window()) {
                 Some(file) => {
                     self.add_page.package = None;
-                    package::open(Path::new(&file)).map(|p| self.add_page.package = Some(Looked::new(p)))
+                    package::open(Path::new(&file)).and_then(|p| self.look_at(p))
                 }
                 None => Ok(()),
             },
             "package_install" => self.install_package(),
+            "package_update" => self.update_package(),
             _ => {
                 self.add_page.package = None;
                 Ok(())
@@ -135,14 +194,59 @@ impl App {
         true
     }
 
-    /// Put it among the skins, and go to where it is now.
+    /// Show it, also when an older version cannot be looked at. It can be installed beside that.
+    fn look_at(&mut self, p: Package) -> Result<(), String> {
+        let old = self.older(&p);
+        let (old, fault) = old.map_or_else(|e| (None, Err(e)), |old| (old, Ok(())));
+        self.add_page.package = Some(Looked::new(p, old));
+        fault
+    }
+
+    fn older(&self, p: &Package) -> Result<Option<Older>, String> {
+        package::older(p, &folder()?, &home::folder(), &self.switched_on())
+    }
+
     fn install_package(&mut self) -> Result<(), String> {
         let Some(looked) = &self.add_page.package else { return Ok(()) };
-        let root = args::places().into_iter().next().ok_or("There is no folder called skins near Reshell")?;
-        let several = looked.package.several;
-        let new = package::install(&looked.package, &root, &home::folder())?;
+        let new = package::install(&looked.package, &folder()?, &home::folder())?;
         println!("Installed {}", looked.package.told());
-        self.add_page.package = None;
+        self.go_to_new(new)
+    }
+
+    /// Put it in the place of the one that is there.
+    fn update_package(&mut self) -> Result<(), String> {
+        // What is still in the editor gets into the file, so it is among the changes.
+        self.end_editor();
+        let Some(Looked { package, old: Some(old), .. }) = &self.add_page.package else { return Ok(()) };
+        let now = self.older(package)?;
+        if now.as_ref() != Some(old) {
+            if let Some(looked) = &mut self.add_page.package {
+                looked.compare(now);
+            }
+            return Err(
+                "Something about the version that you have is different now. Look at it again.".into()
+            );
+        }
+        let new = package::update(package, old, &home::folder())?;
+        println!("Updated {} with {}", old.folder().display(), package.told());
+        let its = format!("{}\\", plain(old.folder()));
+        let gone = |f: &Path| plain(f).starts_with(&its) && !f.is_file();
+        for skin in self.switched_on().iter().filter(|f| gone(f)) {
+            self.switch_skin(skin, false)?;
+        }
+        // A theme that the new version does not bring any more.
+        let picks = self.themes.picks.len();
+        self.themes.picks.retain(|p| !matches!(&p.1, Pick::File(f) if gone(f)));
+        if self.themes.picks.len() != picks {
+            self.lay_theme();
+            self.remember_picks()?;
+        }
+        self.go_to_new(new)
+    }
+
+    /// Go to where it is now.
+    fn go_to_new(&mut self, new: Vec<PathBuf>) -> Result<(), String> {
+        let several = self.add_page.package.take().is_some_and(|l| l.package.several);
         let Some(first) = new.first() else { return Ok(()) };
         self.choose_skin(first);
         match self.holder().filter(|_| several) {
@@ -154,6 +258,11 @@ impl App {
         }
         Ok(())
     }
+}
+
+/// Where new skins go.
+fn folder() -> Result<PathBuf, String> {
+    args::places().into_iter().next().ok_or("There is no folder called skins near Reshell".into())
 }
 
 /// For the tests of the pages: a package with two skins that want a lot.
@@ -186,6 +295,7 @@ pub fn made() -> Record {
             "package_says".into(),
             text("A pack with 2 skins. Version 1.0. Licence: something that takes long."),
         ),
+        ("package_old".into(), text("What is there, what is changed in it and where that goes. ".repeat(9))),
         ("package_skins".into(), Val::List(vec![row(0), row(1)])),
     ]));
     out

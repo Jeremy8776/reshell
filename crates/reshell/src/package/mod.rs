@@ -1,7 +1,8 @@
 //! A package: one file with a skin or a pack of skins in it, to be passed on. It is a ZIP file called `.reskin`, with a `pack.toml`
 //! that says what it is, whose, which version, and what others may do with it. `docs/SHARING.md` tells people about it.
 //!
-//! `rules.rs` says what may be in one, `make.rs` makes one out of a folder, `install.rs` puts one among the skins.
+//! `rules.rs` says what may be in one, `make.rs` makes one out of a folder, `install.rs` puts one among the skins, `renew.rs` puts a
+//! new version in the place of the old one, and `record.rs` remembers what was installed.
 //!
 //! Invariants:
 //! - A package is a stranger's. All of it is read and checked here before a single byte of it gets to the disk.
@@ -10,10 +11,13 @@
 //! - Our own packages go through the same check, so whatever Reshell makes, Reshell takes.
 mod install;
 mod make;
+mod record;
+mod renew;
 mod rules;
 
 pub use install::install;
 pub use make::{Made, file_name, keep, make, said_by};
+pub use renew::{Older, older, update};
 
 use crate::permit::{self, Wish};
 use crate::scripts;
@@ -179,9 +183,14 @@ impl Inside {
         &self.live.skin().about
     }
 
-    /// What it will want to do once it is on, one line for each thing.
+    /// What it will want to do once it is on.
+    pub fn wishes(&self) -> Vec<Wish> {
+        Wish::all(self.live.skin())
+    }
+
+    /// The same, one line for each thing.
     pub fn wants(&self) -> Vec<String> {
-        Wish::all(self.live.skin()).iter().flat_map(Wish::lines).collect()
+        self.wishes().iter().flat_map(Wish::lines).collect()
     }
 
     /// What there is to know about it when it goes online.

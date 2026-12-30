@@ -118,6 +118,7 @@ radius = 12
 background = "side"
 border = "line"
 content = ["package_words", "package_skins", "package_care", "package_buttons"]
+when."my.package_old" = { content = ["package_words", "package_skins", "package_care", "package_old", "package_buttons"] }
 
 [part.package_words]
 type = "column"
@@ -210,18 +211,53 @@ wrap = true
 color = "bad"
 
 [part.package_care]
-text = "The name, the pictures and the words about it are from whoever made it, and nobody has checked them. What it will ask for is worked out by Reshell. After installing, it is switched off and may do nothing yet."
+text = "The name, the pictures and the words about it are from whoever made it, and nobody has checked them. What it will ask for is worked out by Reshell. A new skin is switched off and may do nothing yet."
 width = "fill"
 text_align = "left"
 text_size = 11.5
 wrap = true
 color = "quiet"
 
+[part.package_old]
+text = "{my.package_old}"
+width = "fill"
+text_align = "left"
+wrap = true
+
 [part.package_buttons]
 type = "row"
 width = "fill"
 gap = 8
 content = ["package_install", "package_drop", "flex"]
+when."my.package_old" = { content = ["package_update", "package_beside", "package_drop", "flex"] }
+
+[part.package_update]
+text = "Update"
+label = "Update {my.package_name}"
+padding = [8, 18]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run package_update"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.package_beside]
+text = "Install beside it"
+label = "Install {my.package_name} beside the one that you have"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run package_install"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
 
 [part.package_install]
 text = "Install"

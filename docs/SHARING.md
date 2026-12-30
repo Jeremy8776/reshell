@@ -4,6 +4,7 @@ A skin travels as a **package**: one file whose name ends in `.reskin`. You make
 any website, and they open it in theirs. There is no shop, no account and nobody in between.
 
 - [Install a package](#install-a-package)
+- [Update a skin](#update-a-skin)
 - [Make a package](#make-a-package)
 - [Submit it](#submit-it)
 - [Check a package](#check-a-package)
@@ -25,12 +26,31 @@ To be rid of it: switch its skins off, then delete its folder. "Open the skins f
 **What keeps you safe**
 
 - The whole package is looked at before anything is written. If one thing in it is wrong, nothing is installed, and you are told what it was.
-- It gets a new folder each time. A skin that you have, or have changed, is never written over. The second `neon` is called `neon-2`.
+- "Install" always makes a new folder. A skin that you have is not touched. The second `neon` is called `neon-2`. Only "Update" replaces one, and you see before what it does.
 - An answer that you gave to another skin does not count for it, even if that one had the same name and you deleted it.
 - There can be no programs in it, only what [a skin is made of](#what-may-be-in-it).
 
 The name, the pictures and the words about a skin are from whoever made it, and nobody has checked them. What it will ask for is different: Reshell
 works that out from the skin itself. When in doubt, answer "Do not allow". The skin then runs without it.
+
+## Update a skin
+
+Open the package with the new version in the same way. If you installed an older one with "Add skins", the page says so, and has two buttons:
+
+| Button | What happens |
+|---|---|
+| Update | The new version takes the place of the old one |
+| Install beside it | You have both. The new one is off, and asks for everything again |
+
+**After an update**
+
+- The skin stays on or off, where you put it. What you filled in and allowed stays too. It only asks for what is new, and the page tells you what that is.
+- A theme that you saved for the skin stays, and so does everything else that you put into its folder.
+- If you changed files of the skin, the page names them before you click. The new version does not have your changes, so the old files are kept. The page says where: in `%LOCALAPPDATA%\Reshell\replaced`.
+- If the update cannot be finished, the old version is put back.
+
+Reshell takes two packages for the same skin when their name and author are the same. Anybody can type a name, so get an update from where you got the skin.
+A skin that you made yourself, or copied into the folder by hand, is never offered for an update.
 
 ## Make a package
 
@@ -90,7 +110,7 @@ Licence: MIT
 Install: control panel, "Add skins", "Choose a package...".
 ```
 
-For a new version, raise the number, make the package again and post it in the same place.
+For a new version, raise the number, make the package again and post it in the same place. Keep the name and the author as they are, or people cannot [update](#update-a-skin).
 
 ## Check a package
 
@@ -148,6 +168,7 @@ A package made with another ZIP program works as well, if it keeps to all of thi
 
 ## What is not there yet
 
-- **A new version is installed beside the old one**, not over it, because you may have changed the old one. Switch the old one off and delete it. What you allowed and filled in has to be given again.
+- **Your changes do not move into a new version.** They are kept, and you put them in again by hand.
+- **Nobody looks for new versions of a skin.** You get the new package yourself.
 - **A double-click on a `.reskin` file does nothing yet.** Open it from "Add skins".
 - **Nobody signs a package.** The name of its author is what they typed.

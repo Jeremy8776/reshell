@@ -2,10 +2,11 @@
 //!
 //! Invariants:
 //! - It always gets a folder that was not there before, so nothing of the person is ever written over. When it cannot be finished, that
-//!   folder goes again, and nothing else.
+//!   folder goes again, and nothing else. A new version in the place of the old one is another thing: `renew.rs`.
 //! - Nothing that the person has said about another skin counts for this one: a name that stands in any of Reshell's own files is
 //!   taken, also when its folder is long gone. So it begins switched off and without any permission, answer or key.
 //! - The skin files come last, so nobody finds half a skin.
+use super::record::{self, Installed};
 use super::{Package, SKIN, last};
 use crate::own::packs;
 use std::io::{ErrorKind, Write};
@@ -31,11 +32,19 @@ pub fn install(p: &Package, root: &Path, own: &Path) -> Result<Vec<PathBuf>, Str
             return Err(format!("The package cannot be installed, so nothing of it is there: {e}"));
         }
     }
-    let file = |f: &str| if f.is_empty() { to.join(SKIN) } else { to.join(f).join(SKIN) };
-    Ok(p.skins.iter().map(|s| file(&s.folder)).collect())
+    if let Err(e) = record::add(own, Installed::new(&to, p.several, &p.pack, &p.files)) {
+        let _ = std::fs::remove_dir_all(&to);
+        return Err(format!("The package cannot be installed, so nothing of it is there: {e}"));
+    }
+    Ok(p.skins.iter().map(|s| file_of(&to, &s.folder)).collect())
 }
 
-fn put(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+/// The file of the skin that is in this folder of the package.
+pub(super) fn file_of(package: &Path, skin: &str) -> PathBuf {
+    if skin.is_empty() { package.join(SKIN) } else { package.join(skin).join(SKIN) }
+}
+
+pub(super) fn put(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -45,10 +54,14 @@ fn put(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// Plain letters, so that it is easy to type and the same everywhere.
-fn folder_name(name: &str) -> String {
+pub(super) fn plain_name(name: &str) -> String {
     let plain = |c: char| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { ' ' };
     let words: String = name.chars().map(plain).take(LONGEST).collect();
-    let name = words.split_whitespace().collect::<Vec<_>>().join("-");
+    words.split_whitespace().collect::<Vec<_>>().join("-")
+}
+
+fn folder_name(name: &str) -> String {
+    let name = plain_name(name);
     // `themes` is a folder beside skins in every other place, and Windows keeps names such as `con` for itself.
     if name.is_empty() || name == "themes" || !super::rules::sound(&name) {
         format!("skin-{name}")
@@ -85,7 +98,9 @@ fn known(own: &Path) -> Result<String, String> {
         Err(e) => return Err(format!("{} cannot be read: {e}", own.display())),
     };
     for file in all.flatten().map(|e| e.path()) {
-        let ours = file.extension().is_some_and(|e| e == "toml" || e == "txt");
+        // What was installed is no answer to anything. A skin that was deleted can come back under its name.
+        let ours = file.extension().is_some_and(|e| e == "toml" || e == "txt")
+            && file.file_name().is_some_and(|n| n != record::NAME);
         if ours && file.metadata().is_ok_and(|m| m.is_file() && m.len() <= MOST_BYTES) {
             // Without having looked, an old answer could count for the new skin.
             let text = std::fs::read(&file).map_err(|e| format!("{} cannot be read: {e}", file.display()))?;
