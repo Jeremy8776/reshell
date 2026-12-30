@@ -391,7 +391,10 @@ impl App {
                 self.leave_menu(App::click_anywhere)?;
             }
             Event::Menu(window) => self.menu(window)?,
-            Event::Icon => self.open_panel()?,
+            Event::Icon => {
+                self.come_back();
+                self.open_panel()?;
+            }
             Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.

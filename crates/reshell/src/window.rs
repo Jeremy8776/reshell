@@ -249,6 +249,11 @@ pub fn lift_over_all(w: &Window) {
     }
 }
 
+/// Whether it is hidden or minimised, whoever has done that.
+pub fn is_away(w: &Window) -> bool {
+    unsafe { !IsWindowVisible(w.0).as_bool() || IsIconic(w.0).as_bool() }
+}
+
 pub fn show(w: &Window, on: bool) {
     let _ = unsafe { ShowWindow(w.0, if on { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
 }
