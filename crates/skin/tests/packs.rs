@@ -25,14 +25,14 @@ fn laid(top: Color, below: Color) -> Color {
 /// which does not know the frost, it is what is left of it in the middle. The grain is a little white everywhere, see
 /// tools/make-frost.py.
 const GRAIN: Color = Color { r: 1.0, g: 1.0, b: 1.0, a: 0.036 };
-const FROST: &str = "content = [\"film\", \"grain\", \"sheet\"]";
+const FROST: &str = "\"film\", \"grain\", ";
 
 #[test]
 fn frosted_glass_can_be_read_in_every_theme() {
     let pack = packs().join("frosted-glass");
     let skins = all(&pack, "skin.toml");
     let own = all(&pack.join("themes"), "theme.toml");
-    assert_eq!((skins.len(), own.len()), (9, 6));
+    assert_eq!((skins.len(), own.len()), (10, 6));
     let read =
         |t: &(String, String)| (t.0.clone(), Theme::parse(&t.1).unwrap_or_else(|p| panic!("{}\n{p}", t.0)));
     let own: Vec<(String, Theme)> = own.iter().map(read).collect();
@@ -46,7 +46,7 @@ fn frosted_glass_can_be_read_in_every_theme() {
                 assert!(theme.colors.contains_key(c), "{name} forgets {c}, which {skin} has");
             }
         }
-        let text = text.replace(FROST, "content = [\"sheet\"]");
+        let text = text.replace(FROST, "");
         let none = [("its own".to_string(), Theme::default())];
         let its = none.iter().chain(&own).map(|t| (t, 1.0));
         for ((name, theme), light) in its.chain(for_all.iter().map(|t| (t, 0.5))) {

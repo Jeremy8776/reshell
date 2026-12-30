@@ -103,7 +103,7 @@ Or open the skin file from there, change something and save. The skins to begin 
 - A skin from somebody else: "Add skins" in the control panel, then "Choose a package...". You see what is in it before anything is installed
 - Pass on your own as one file: "Make a package..." on its page, under "For makers of skins", or `cargo run -p reshell -- --pack mine`.
   Both are in [pass on a skin](docs/SHARING.md)
-- Packs that do not come with Reshell are in `packs`. The first is [Frosted Glass](packs/frosted-glass/readme.md): nine skins and six themes. To make its package:
+- Packs that do not come with Reshell are in `packs`. The first is [Frosted Glass](packs/frosted-glass/readme.md): ten skins and six themes. To make its package:
   `cargo run -p reshell -- --pack packs/frosted-glass`
 - Another skin: "Make a copy" in the control panel, or copy a folder in `skins` yourself
 - Open with the control panel: `cargo run -p reshell -- --panel`. With certain skins and no others:

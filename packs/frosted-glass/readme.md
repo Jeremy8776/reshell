@@ -1,6 +1,6 @@
 # Frosted Glass
 
-Nine skins for Reshell that belong together, cut from one sheet of frosted glass: light from above, a fine grain, a bright edge, and your wallpaper soft behind it.
+Ten skins for Reshell that belong together, cut from one sheet of frosted glass: light from above, a fine grain, a bright edge, and your wallpaper soft behind it.
 Made by Jeremy, from the skins that come with Reshell. Licence: MIT.
 
 | Skin | Where | What it does |
@@ -14,6 +14,7 @@ Made by Jeremy, from the skins that come with Reshell. Licence: MIT.
 | Frosted Calendar | desktop | The month and what is on |
 | Frosted Weather | desktop | The weather now and for five days, from Open-Meteo |
 | Frosted Notes | desktop | Your notes |
+| Frosted Explorer | window | Your files, with tabs, menus and a preview |
 
 ## Colours
 
@@ -29,5 +30,7 @@ A theme that lies over all skins, from the page "Themes", counts here too. For t
 1. Switch off the skins that do the same job, such as `stack`, `start` and `launcher`. The one that was on first keeps the shortcut and the Windows key.
 2. Switch on those that you want. Each asks once for what it needs.
 3. The weather needs to know where you are: fill that in on its page.
+4. Folders go on opening in Windows Explorer until you click "Make this my file explorer" at the bottom of Frosted Explorer.
+   Only one skin can open them, the one that was on first, so switch off `explorer` before.
 
 In Windows Settings, Personalisation, Colours, "Transparency effects" has to be on, or Windows shows the glass solid.
