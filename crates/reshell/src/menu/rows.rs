@@ -40,6 +40,7 @@ pub struct Its<'a> {
     pub name: &'a str,
     pub pinned: Option<bool>,
     pub joined: bool,
+    pub bar: bool,
 }
 
 fn row(text: impl Into<String>, act: Act) -> Row {
@@ -53,7 +54,14 @@ fn group(r: Row) -> Row {
 }
 
 pub fn main(s: &State) -> Vec<Row> {
-    let mut all = vec![row("Control panel", Act::Do(Choice::Panel)), row("Layouts", Act::Layouts)];
+    let mut all = vec![];
+    // Where people look for it: a right click on the taskbar.
+    let bar = s.clicked.as_ref().is_some_and(|c| c.bar);
+    if bar {
+        all.push(row("Task Manager", Act::Do(Choice::TaskManager)));
+    }
+    all.push(Row { first: bar, ..row("Control panel", Act::Do(Choice::Panel)) });
+    all.push(row("Layouts", Act::Layouts));
     let mut place = vec![];
     if let Some(c) = &s.clicked {
         all.push(row(format!("Edit the file of \"{}\"", c.name), Act::Do(Choice::Edit)));
@@ -150,13 +158,24 @@ mod tests {
 
     #[test]
     fn on_a_panel_it_has_what_belongs_to_that() {
-        let its = |pinned, joined| Some(Its { name: "Stack & Co", pinned, joined });
+        let its = |pinned, joined| Some(Its { name: "Stack & Co", pinned, joined, bar: false });
         let rows = main(&state(its(Some(true), true)));
         assert_eq!(texts(&rows)[2..4], ["Edit the file of \"Stack & Co\"", "Switch \"Stack & Co\" off"]);
         assert_eq!((rows[4].on, rows[4].first, rows[4].act), (Some(true), true, Act::Do(Choice::Pin(false))));
         assert_eq!((rows[5].act, rows[5].first), (Act::Do(Choice::Separate), false));
         // One that cannot be dragged cannot be pinned.
         assert!(!texts(&main(&state(its(None, false)))).contains(&"Pin it here"));
+    }
+
+    #[test]
+    fn a_bar_has_the_task_manager_first() {
+        let its = |bar| Some(Its { name: "Stack", pinned: None, joined: false, bar });
+        let rows = main(&state(its(true)));
+        assert_eq!(texts(&rows)[..2], ["Task Manager", "Control panel"]);
+        assert_eq!((rows[0].act, rows[1].first), (Act::Do(Choice::TaskManager), true));
+        for other in [its(false), None] {
+            assert!(!texts(&main(&state(other))).contains(&"Task Manager"));
+        }
     }
 
     #[test]

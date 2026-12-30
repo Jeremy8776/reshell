@@ -30,7 +30,7 @@ A click on a picture turns the page to that skin: change its look, copy it, fill
 **Settings**, at the bottom left, has what belongs to Reshell itself:
 the shortcut, the Windows key, Alt+Tab, hiding or showing the Windows taskbar and Windows' icons on the desktop, starting with Windows, new versions, and quitting. The control panel is not part of any skin, so it also
 works when a skin is broken. Shift and right click on a panel, or a right click on the icon, opens a short menu with the
-same way in. On a panel it can also switch that skin off.
+same way in. On a panel it can also switch that skin off. On a bar it has the Task Manager of Windows too.
 
 **Bars stand side by side.** Take one with the mouse and pull it: along the edge, to the opposite edge or to another screen.
 The others make way. A bar beside the left or right edge stays at such an edge. Reshell remembers where you put bars and
