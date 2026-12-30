@@ -5,8 +5,8 @@
 //! - What a person picks for one skin counts for more than the theme for all.
 //! - Of each file the last version that worked stays, and what is wrong with it is told.
 //! - Only the theme for all may bring a wallpaper. Skins cannot quarrel about it.
-//! - The skin in the editor shows its own colours, because those are what the editor changes. The control panel is no
-//!   skin that somebody chose, so it keeps its own as well.
+//! - The skin in the editor shows its own colours, because those are what the editor changes.
+//! - The control panel goes with the theme for all as well, but only as far as it can be read in it: `own/dress.rs`.
 use crate::app::App;
 use crate::args;
 use crate::notice::{Message, Notice};
@@ -171,6 +171,11 @@ impl Themes {
     /// The file of the one for all.
     pub fn chosen(&self) -> Option<&PathBuf> {
         self.all.as_ref().map(|t| &t.file)
+    }
+
+    /// Its colours. None without one.
+    pub fn colors(&self) -> Colors {
+        self.all.as_ref().map(Followed::colors).unwrap_or_default()
     }
 
     /// The picture that it brings for the desktop.
@@ -375,6 +380,7 @@ impl App {
             let its = if edited == Some(d.number) { &none } else { its };
             d.changed |= d.live.set_theme(its);
         }
+        self.dress_panel();
         self.follow_wallpaper();
         self.news_for_panel = true;
     }

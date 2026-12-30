@@ -65,7 +65,7 @@ that you write in one skin are in the others too, and stay when Reshell restarts
 the colours, give them a name and click "For this skin", or "For all skins" to have it on the page "Themes" too. The skin keeps the colours that it had before, and the new ones are one click away.
 
 **One set of colours for all skins:** open "Themes" in the control panel and click a card. Ten come with Reshell: `Paper`, `Ivory`, `Frost` and `Petal` are light, `Obsidian`, `Graphite`, `Harbour`, `Fig`, `Ember` and `Moss` are dark.
-It lies over all skins that are on, also over those with a theme of their own, and leaves their files as they are. "Go back" brings back how it was, and "Each skin's own" takes every theme away.
+It lies over the control panel and all skins that are on, also over those with a theme of their own, and leaves their files as they are. "Go back" brings back how it was, and "Each skin's own" takes every theme away.
 To make your own, save the colours of a skin, see above, or click "Open the folder", copy a theme there and change the colours in it. More in the [guide](docs/SKIN-SETTINGS.md#themes).
 Each brings a wallpaper too. It gets on the desktop only when you switch on "Wallpaper" in the settings, under "Colours and wallpaper", and yours comes back when you switch that off, choose another theme, or quit Reshell.
 
@@ -323,6 +323,7 @@ and stays out of it with "Its own colours". In the editor a colour was changed a
 A layout brings the theme back. A new start has it at once. A change in its file is followed, with a mistake in it the last good colours stay, and with a mistake at the start the skin has its own colours and its page says so.
 The page "Themes", in the same way on 30/12/2026: a click lays a theme over all that is on, also over a skin with a theme of its own and one that wanted its own colours. "Go back" brings both back, and once more goes forth. One with a mistake
 is refused, and the page says why. Colours saved in the editor for all skins are on the page and can be laid over all. No file of a skin was changed. Not tried: the real mouse and keyboard, the button that opens the folder, and the new wallpapers on a real desktop.
+The control panel in the colours of the theme, in the same way later that day: all ten were laid over it one after the other, and it changed at once.
 "Make a copy" copies the themes. Not tried: the real mouse and keyboard, a screen reader, themes of a pack in the program (only by a test), and `launcher` and `start` other than in painted pictures.
 The `weather` skin and sources from the web, by a script on 28/12/2026, on copies made for the test, partly with the real mouse and keys. Not filled in, it shows what to do, asks nothing, and
 nothing goes out. `abc` as a latitude is refused with a message. The question names the address and that it sees the internet address. After a No nothing goes out, after

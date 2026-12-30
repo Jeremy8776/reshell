@@ -10,6 +10,7 @@ mod ask_facts;
 mod connect_page;
 mod contrast;
 mod dialog;
+mod dress;
 pub mod editor;
 mod editor_rows;
 mod edits;
@@ -48,7 +49,7 @@ pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
 use key_facts::OWN;
 pub use layout_page::Shown as LayoutPage;
-use reshell_skin::{Action, Num, Panel, Record, Role, Size, Skin, Switch, Val, Who};
+use reshell_skin::{Action, Num, Panel, Record, Role, Size, Switch, Val, Who};
 pub use shelves::Browse;
 use shelves::Page;
 pub use sign_page::Sign;
@@ -79,8 +80,9 @@ const SKIN: &str = concat!(
 );
 /// The only panel in it.
 const MAIN: usize = 0;
-fn own_skin() -> std::result::Result<Skin, String> {
-    reshell_skin::parse_own(SKIN).map_err(|e| format!("The control panel is broken: {e}"))
+#[cfg(test)]
+fn own_skin() -> std::result::Result<reshell_skin::Skin, String> {
+    dress::skin(&Default::default())
 }
 
 /// Its name in messages, and for the place that is kept for it. There is no such file.
@@ -121,7 +123,7 @@ impl App {
     /// Open the control panel, or bring it to the front.
     pub fn open_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
-            let skin = match own_skin() {
+            let skin = match dress::skin(&self.themes.colors()) {
                 Ok(s) => s,
                 Err(e) => {
                     menu::tell(self.control.0, &e);

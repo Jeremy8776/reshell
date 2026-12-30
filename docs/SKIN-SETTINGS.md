@@ -2112,7 +2112,7 @@ accent = "#ffa45c"
   you say so in the control panel, under Settings, "Wallpaper", and fills each screen. Yours comes back with another theme, when you take that back, and when Reshell quits.
 - It has a name, colours and that picture, and nothing else: no scripts and no permissions.
 - While you change a skin in the control panel, that skin shows its own colours, because those are what you change.
-- The control panel keeps its own colours.
+- The control panel has the colours of the theme for all skins too, as far as text can be read in them. A theme without `paper` or `ink` leaves it as it is.
 - A picture of a skin in a theme: `cargo run -p reshell -- --render starter starter.png --theme paper`. A theme of the skin
   goes in the same way.
 

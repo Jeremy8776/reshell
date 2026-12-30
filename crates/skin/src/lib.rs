@@ -109,7 +109,7 @@ pub use place::{Moved, Stand};
 pub use preview::{key_at, looks_on, previews, space_at};
 pub use props::*;
 pub use pull::{Seam, seam};
-pub use read::{known_settings, parse, parse_own, parse_telling, parse_under};
+pub use read::{known_settings, parse, parse_own, parse_own_under, parse_telling, parse_under};
 pub use read_on::state_name;
 pub use reader::{LeftOut, Problem, Problems, did_you_mean};
 pub use scene::*;

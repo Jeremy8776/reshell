@@ -195,12 +195,6 @@ pub fn holder(skins: &[Found], file: &Path) -> Option<String> {
     holds(&folders(skins), file).map(|f| f.id.clone())
 }
 
-/// The roof when there is nothing beside it. Then the first page shows what is in it at once, in place of a single card.
-pub(super) fn alone<'a, 'b>(all: &'b [Folder<'a>]) -> Option<&'b Folder<'a>> {
-    let mut top = all.iter().filter(|f| roof_of(&f.id).is_none());
-    top.next().filter(|f| is_roof(&f.id) && top.next().is_none())
-}
-
 fn on_text(on: usize, all: usize) -> String {
     let skins = if all == 1 { "1 skin".into() } else { format!("{all} skins") };
     if on == 0 { skins } else { format!("{skins}, {on} on") }
@@ -251,16 +245,15 @@ fn row(s: &Found, all: &[Found], on: &[PathBuf], chosen: &Path) -> Record {
 /// All that the pages show about folders, for the values under `my`.
 pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Record {
     let all = folders(skins);
-    let only = alone(&all);
-    // A folder that has gone meanwhile leads back to the others, and a roof with nothing beside it is what one sees there.
+    // A folder that has gone meanwhile leads back to the others.
     let here = match &at.page {
-        Page::Folder(id) => all.iter().find(|f| f.id == *id).filter(|_| only.is_none_or(|o| o.id != *id)),
+        Page::Folder(id) => all.iter().find(|f| f.id == *id),
         _ => None,
     };
     let page = if matches!(at.page, Page::Folder(_)) && here.is_none() { "home" } else { at.page.name() };
     let below_roof = here.filter(|f| is_roof(&f.id));
     // The cards are for the folders below this one, or for those that have none above them.
-    let around = below_roof.or(only).map(|f| f.id.clone());
+    let around = below_roof.map(|f| f.id.clone());
     let (mut side, mut cards) = (vec![], vec![]);
     for f in &all {
         let (roof, open) = (roof_of(&f.id), at.is_open(&f.id));
@@ -324,7 +317,6 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         ("folders".into(), Val::List(cards)),
         ("inside".into(), Val::List(inside)),
         ("folder_cards".into(), Val::Flag(below_roof.is_some())),
-        ("home_name".into(), text(only.map_or("Skins", |f| &f.name))),
         ("folder_name".into(), text(here.map_or("", |f| &f.name))),
         ("folder_about".into(), text(here.map_or("", |f| &f.about))),
         ("trail".into(), Val::List(trail::rows(&trail::trail(skins, &at.page, chosen)))),
@@ -379,7 +371,6 @@ mod tests {
         let inner: Vec<bool> = list(&v, "skins").iter().map(|r| r["inner"].holds()).collect();
         assert_eq!(inner, [false, true, true, true, false, false]);
         assert_eq!(heads(&v, "folders"), [ROOF, "Your own", "Neon"], "one card for all that Reshell brings");
-        assert_eq!(v["home_name"].show(), "Skins");
         assert!(v["home_text"].show().starts_with("1 skin is on."));
         assert_eq!(list(&v, "folders")[0]["says"].show(), "3 skins, 1 on");
         assert!(list(&v, "skins")[3]["demo"].holds() && !list(&v, "skins")[0]["demo"].holds());
@@ -407,20 +398,21 @@ mod tests {
         let mut all = vec![ours("dock", SkinKind::Bar), ours("toss", SkinKind::Demo)];
         let show = |all: &[Found], at: &Browse| values(all, &[], Path::new("none"), at);
         let mut at = Browse::default();
-        // With nothing beside it the first page is what is in it, and the way up from there leads to that page.
+        // The first page has one card for it, also with nothing beside it, and a click on that opens it.
         let v = show(&all, &at);
-        assert_eq!(
-            (heads(&v, "folders"), v["home_name"].show()),
-            (vec![BARS.into(), "Demos".into()], "Default".into())
-        );
+        assert_eq!((heads(&v, "folders"), v["page"].show()), (vec!["Default".into()], "home".into()));
         let roof = list(&v, "skins")[0]["id"].show();
         let bars = holder(&all, &all[0].file).unwrap();
         assert_eq!(roof_of(&bars), Some(roof.clone()));
         let skin = values(&all, &[], &all[0].file, &Browse { page: Page::Skin, ..Default::default() });
-        assert_eq!(path(&skin), [ROOF, BARS]);
+        assert_eq!(path(&skin), ["Skins", ROOF, BARS]);
         at.page = Page::Folder(roof.clone());
-        assert_eq!(show(&all, &at)["page"].show(), "home");
-        // Beside a skin of the person it is a card, with a page of its own.
+        let v = show(&all, &at);
+        assert_eq!(
+            (v["page"].show(), heads(&v, "folders")),
+            ("folder".into(), vec![BARS.into(), "Demos".into()])
+        );
+        // A skin of the person makes no difference to that.
         all.push(found("a/skins/mine/skin.toml", "Mine", Group::Yours, None));
         let v = show(&all, &at);
         assert_eq!((v["page"].show(), v["folder_name"].show()), ("folder".into(), ROOF.into()));

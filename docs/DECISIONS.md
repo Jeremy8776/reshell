@@ -121,7 +121,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **It opens with folders** (Jeremy, 29/12/2026). First a card for each folder of skins, a click opens it, and another click opens the page of a skin.
   On the left the same folders open and close below each other, so the list is short. The menu of a panel leads straight to the page of its skin.
 - **All that comes with Reshell is under one roof** (Jeremy, 29/12/2026): one folder with folders in it. The person's own skins and packs stand beside it.
-  On the left the roof is open at first. While nothing stands beside it, the first page shows what is in it at once, because a page with a single card would only be one more click.
+  On the left the roof is open at first. The first page has one card for it, also while nothing stands beside it (Jeremy, 30/12/2026). So it looks the same before and after the first pack is added.
 - **That roof is the pack "Default"** (Jeremy, 30/12/2026): all 24 skins that come with Reshell are one pack, the base that others build on. It is a pack by its name only.
   The skins stay in `skins/dock` and so on, without a `pack.toml`, because what is switched on, allowed and picked is kept by those paths, also in layouts. An update by ZIP file would leave the old folders behind too.
 - **Those folders are by what a skin is for**, which it says itself with `kind`. Demos are in the last one and carry a mark, so nobody takes one for something to use every day.
@@ -835,7 +835,9 @@ Chosen by Jeremy on 28/12/2026. The routes, the measurements and the stages are 
 - **The skin in the editor is without the theme.** The editor writes the colours of the file. Under a theme one would pull a
   slider and see nothing happen.
 - **The tiles in the list of skins show the skin's own colours**, because they are there to tell skins apart. Under a theme all would look the same.
-- **The control panel is not part of it.** It has to be readable when a theme is not.
+- **The control panel goes with the theme for all skins** (Jeremy, 30/12/2026). It takes the paper, the ink and the strong colours, and makes the rest from those. It is where one gets rid of a theme again,
+  so it has to be readable when a theme is not: a colour that is too faint gets as much of the ink as it needs, and with a paper and an ink that are too close, or missing, the control panel keeps its own colours.
+  The menu, the questions of Reshell and its messages keep theirs.
 - **A theme is colours only** (Jeremy, 29/12/2026): ready-made or saved, for widgets and shells, and a skin can bring its own. A set of skins is a pack.
 - **A pick for one skin counts for more than the theme for all**, and takes its place whole. Colours of two themes on one skin would fit neither. "Its own colours" is a pick too, so that one skin can stay out of it.
 - **Picks are kept by the file of the skin**, also while it is off, in `settings.toml` and in each layout. A skin that is not in a layout keeps its pick when that one is chosen.

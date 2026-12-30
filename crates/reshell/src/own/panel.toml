@@ -10,6 +10,7 @@
 format = 2
 name = "Control panel"
 
+# A theme for all skins puts its own in place of all of these, see own/dress.rs.
 [colors]
 paper = "#17181df5"
 side = "#ffffff08"
@@ -19,8 +20,12 @@ line = "#ffffff18"
 ink = "#f2f2f5"
 quiet = "#a9abb8"
 accent = "#8ab4f8"
+accent_lit = "#a9c8fb"
 on_accent = "#10141c"
 bad = "#ffb4ab"
+bad_ground = "#ffb4ab14"
+demo = "#f5c26b"
+demo_ground = "#f5c26b26"
 
 [springs]
 calm = { speed = 26, damping = 1 }

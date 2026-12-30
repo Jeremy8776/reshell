@@ -53,7 +53,7 @@ color = "on_accent"
 border = "none"
 move = "calm"
 on.click = "run update_page"
-when.hover = { background = "#a9c8fb" }
+when.hover = { background = "accent_lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "ink" }
 

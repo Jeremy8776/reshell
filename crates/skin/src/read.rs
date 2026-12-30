@@ -69,9 +69,14 @@ pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), 
 
 /// A window that comes inside Reshell, such as the control panel. It may have more parts than a skin. Never for a file.
 pub fn parse_own(src: &'static str) -> Result<Skin, Problems> {
+    parse_own_under(src, &Colors::new())
+}
+
+/// The same, with these colours over its own.
+pub fn parse_own_under(src: &'static str, theme: &Colors) -> Result<Skin, Problems> {
     let mut rd = Reader::new(src);
     rd.own = true;
-    read_all(rd, src, &Colors::new()).map(|made| made.0)
+    read_all(rd, src, theme).map(|made| made.0)
 }
 
 fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), Problems> {
