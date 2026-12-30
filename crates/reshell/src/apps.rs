@@ -8,7 +8,9 @@ use std::cell::Cell;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::BOOL;
 
@@ -55,7 +57,34 @@ pub fn list(screens: &[Screen]) -> Vec<Found> {
         .collect()
 }
 
+/// Windows of programs on the other desktops of Windows, the topmost first. One that hangs is left out, because whoever asks it
+/// something would wait.
+pub fn elsewhere() -> Vec<isize> {
+    let manager = unsafe { CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) };
+    let Ok(desktops): windows::core::Result<IVirtualDesktopManager> = manager else { return vec![] };
+    let away = |h: &HWND| unsafe {
+        // Store apps in the background are hidden in the same way, but they are on this desktop.
+        is_main(*h)
+            && hidden(*h)
+            && !IsHungAppWindow(*h).as_bool()
+            && desktops.IsWindowOnCurrentVirtualDesktop(*h).is_ok_and(|here| !here.as_bool())
+    };
+    all().into_iter().filter(|h| away(h) && !title(*h).is_empty()).map(|h| h.0 as isize).collect()
+}
+
 fn wants_button(h: HWND) -> bool {
+    is_main(h) && !hidden(h)
+}
+
+/// Store apps in the background and windows on other desktops are there, but hidden.
+fn hidden(h: HWND) -> bool {
+    let mut cloaked = 0u32;
+    let _ = unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &raw mut cloaked as _, 4) };
+    cloaked != 0
+}
+
+/// Whether it would deserve a button if it could be seen.
+fn is_main(h: HWND) -> bool {
     unsafe {
         if !IsWindowVisible(h).as_bool() {
             return false;
@@ -67,10 +96,7 @@ fn wants_button(h: HWND) -> bool {
                 return false;
             }
         }
-        // Store apps in the background and windows on other desktops are there, but hidden.
-        let mut cloaked = 0u32;
-        let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &raw mut cloaked as _, 4);
-        cloaked == 0
+        true
     }
 }
 

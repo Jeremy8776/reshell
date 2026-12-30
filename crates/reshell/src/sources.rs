@@ -296,6 +296,10 @@ impl App {
             s.notices.watch(now.notices);
             // What they said is not kept for later.
             s.said.remove(&About::Notices);
+            // A click on one looks for the window of its program, and many windows only tell their file.
+            if now.notices && self.programs.all.is_empty() {
+                self.programs.read();
+            }
             uncounted = true;
         }
         let asked = (now.questions != s.wanted.questions).then_some(now.questions);

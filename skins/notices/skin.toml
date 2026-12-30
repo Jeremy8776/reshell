@@ -167,7 +167,7 @@ border = "none"
 move = "calm"
 label = "{item.app}: {item.title}"
 content = ["icon", "words", "away"]
-on.click = "open item"                      # opens the program. Windows has no way to open the very message.
+on.click = "open item"                      # goes to its program, which can show the very message
                                             # ["open item", "dismiss item"] would do both
 when.new = { opacity = 0, x = 40 }
 when.gone = { opacity = 0, x = 60 }

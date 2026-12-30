@@ -38,9 +38,30 @@ pub fn answers(xml: &str) -> Answers {
     read(xml).unwrap_or_default()
 }
 
-fn read(xml: &str) -> Result<Answers> {
+/// What a click on the notification itself does, and not on one of its buttons.
+pub fn body(xml: &str) -> Option<Way> {
+    let toast = document(xml).and_then(|x| x.DocumentElement()).ok()?;
+    let said = |name: &HSTRING| toast.GetAttribute(name).unwrap_or_default().to_string();
+    let is_toast = toast.NodeName().is_ok_and(|n| n == *h!("toast"));
+    is_toast.then(|| way(&said(h!("activationType")), said(h!("launch")))).flatten()
+}
+
+fn document(xml: &str) -> Result<XmlDocument> {
     let x = XmlDocument::new()?;
     x.LoadXml(&HSTRING::from(xml.trim_start_matches('\u{feff}')))?;
+    Ok(x)
+}
+
+fn way(kind: &str, what: String) -> Option<Way> {
+    match kind {
+        "" | "foreground" | "background" => Some(Way::Tell(what)),
+        "protocol" => Some(Way::Open(what)),
+        _ => None,
+    }
+}
+
+fn read(xml: &str) -> Result<Answers> {
+    let x = document(xml)?;
     let all = |path: &HSTRING| -> Result<Vec<XmlElement>> {
         Ok(x.SelectNodes(path)?.into_iter().filter_map(|n| n.cast().ok()).collect())
     };
@@ -50,12 +71,7 @@ fn read(xml: &str) -> Result<Answers> {
         if !said(e, h!("placement")).is_empty() || !said(e, h!("hint-inputId")).is_empty() {
             return None;
         }
-        let what = said(e, h!("arguments"));
-        let way = match &said(e, h!("activationType"))[..] {
-            "" | "foreground" | "background" => Way::Tell(what),
-            "protocol" => Way::Open(what),
-            _ => return None,
-        };
+        let way = way(&said(e, h!("activationType")), said(e, h!("arguments")))?;
         let word = crate::notices::plain(&said(e, h!("content")).replace('\n', " "), LONGEST_WORD);
         let stays = said(e, h!("afterActivationBehavior")).eq_ignore_ascii_case("pendingUpdate");
         // One with nothing but a picture cannot be named here.
@@ -100,6 +116,18 @@ mod tests {
             ]
         );
         assert_eq!(a.fields, [("when".into(), "5".into()), ("words".into(), String::new())]);
+    }
+
+    #[test]
+    fn a_click_on_the_notification_itself_has_a_way_too() {
+        let of =
+            |with: &str| body(&format!("<toast {with}><actions><action arguments='no'/></actions></toast>"));
+        let tell = |t: &str| Some(Way::Tell(t.into()));
+        assert_eq!(of("launch='letter=7&amp;x=1'"), tell("letter=7&x=1"));
+        assert_eq!(of(""), tell(""), "Windows tells its program that as well");
+        assert_eq!(of("activationType='protocol' launch='mail:7'"), Some(Way::Open("mail:7".into())));
+        assert_eq!(of("activationType='system' launch='x'"), None);
+        assert_eq!([body(""), body("no xml"), body("<other launch='x'/>")], [None, None, None]);
     }
 
     #[test]

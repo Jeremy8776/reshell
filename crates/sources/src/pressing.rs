@@ -1,11 +1,11 @@
-//! Which buttons the new notifications have, for `notices`, and pressing one of them.
+//! Which buttons the new notifications have, for `notices`, and pressing one of them or the notification itself.
 //!
 //! Invariants:
 //! - A button is only told when a press would get somewhere: at its program, or at an address.
-//! - Nothing is pressed but what [`Buttons::press`] names. Whoever calls it has to be sure that the person wants it.
+//! - Nothing is pressed but what [`Buttons::press`] and [`press_notice`] name. Whoever calls it has to be sure that the person wants it.
 //! - One press answers a notification. A second one before its program has changed it does nothing.
 use crate::notices::{Notice, Todo};
-use crate::toast_buttons::{Answers, Way, answers};
+use crate::toast_buttons::{Answers, Way, answers, body};
 use crate::toast_press::{activator, press};
 use crate::toast_store::ToastStore;
 use std::collections::HashMap;
@@ -86,6 +86,20 @@ impl Buttons {
     pub fn failed(&mut self, which: Which) {
         self.held.entry(which).or_default().answered = false;
     }
+}
+
+/// Tell the program of this notification that the person has clicked on it, as Windows does after a click on its own pop-up. So a
+/// browser goes to the page that sent it. Nothing happens when the notification is gone, or its program does not want to be told.
+pub fn press_notice(id: u32, came: i64) {
+    let work = move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let Some(kept) = ToastStore::open().and_then(|s| s.find(id, came)) else { return };
+        if let Some(way) = body(&kept.xml) {
+            let _ = press(&kept.program, &way, &answers(&kept.xml).fields);
+        }
+    };
+    // Its program may have to start first, and nobody waits for that.
+    let _ = std::thread::Builder::new().name("press".into()).spawn(work);
 }
 
 #[cfg(test)]

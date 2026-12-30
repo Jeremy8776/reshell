@@ -159,6 +159,14 @@ impl Questions {
     pub fn has(&self, id: u64) -> bool {
         self.told.contains_key(&id)
     }
+
+    /// The notification that this one is: its number, and when it came.
+    pub fn notice(&self, id: u64) -> Option<(u32, i64)> {
+        match self.told.get(&id)?.0 {
+            From::Notice(n, came) => Some((n, came)),
+            From::Asked(_) => None,
+        }
+    }
 }
 
 /// Whether this one shows questions, now or as soon as its panel opens.
@@ -336,6 +344,8 @@ mod tests {
         assert!(!format!("{values:?}{list:?}").contains("Id.Of"), "what Windows calls a program stays here");
         // They are not counted a second time as notifications.
         assert!(cards.iter().all(|c| c.notice.is_none() && q.has(c.id)));
+        // A click on one still finds it.
+        assert_eq!(cards.iter().map(|c| q.notice(c.id)).collect::<Vec<_>>(), [None, Some((2, 110)), None]);
         assert_eq!(q.sum(&f, &u, now), None, "nothing is new");
         // The person has been at the program since. A program that asks directly still waits.
         u.see("id.of.mail", 115);

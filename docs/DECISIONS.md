@@ -653,6 +653,9 @@ Found out on 27/12/2026 with small programs of our own on Windows 11, build 2630
 - When a program has no entry in the Start menu, Windows does not say who sent the notification. It is listed without name and icon.
 - They are private, so nothing is read before the yes. What they say is only in memory, and dropped when nobody shows it.
 - The question has two lines, one for seeing and one for dismissing. A skin that does not dismiss has only the first.
+- **A click goes to the window that is there** (30/12/2026). Before, it started the program again, and a browser answered with one more window. Now its last used window comes to the front, and then the program is
+  told of the click through the object that it has named to Windows, as with [a button](#questions). So a program with several windows can choose the right one. Where a program has named no such object,
+  it is only the window.
 - "Dismiss all" is made of the ones that the panel was told of. Windows' own order to clear all would also take one that nobody has seen yet.
 
 Measured on that day with the `notices` skin and its panel closed, 19 notifications, 20 seconds each, from the cycles of the processor. In thousandths of a second for each second:
