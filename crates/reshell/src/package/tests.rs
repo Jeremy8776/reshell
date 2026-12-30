@@ -1,4 +1,6 @@
 //! What goes into a package comes out of it, and what a stranger may have put there does not.
+mod renew;
+
 use super::install::install;
 use super::make::packed;
 use super::*;

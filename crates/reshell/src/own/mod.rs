@@ -26,7 +26,7 @@ pub mod packs;
 mod pages;
 mod pointing;
 pub mod room;
-mod save;
+pub mod save;
 mod setting_facts;
 mod share_page;
 mod shelf;

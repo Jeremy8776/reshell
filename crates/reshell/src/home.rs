@@ -45,10 +45,14 @@ fn mark_of(folder: &Path, usual: &Path) -> String {
     if folder == usual {
         return String::new();
     }
+    format!(".{:016x}", mark_in(folder.as_bytes()))
+}
+
+/// Tells one content from another, and is the same in every version of Reshell. It is no proof against somebody who wants two to
+/// have the same.
+pub fn mark_in(bytes: &[u8]) -> u64 {
     // FNV-1a, because the one of the standard library can change with another version of Rust.
-    let hash =
-        folder.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    format!(".{hash:016x}")
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3))
 }
 
 /// A name for Windows that no copy with another folder has.

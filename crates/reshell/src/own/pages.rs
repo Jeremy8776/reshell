@@ -430,11 +430,13 @@ fn a_package_is_looked_at_before_its_button() {
             .chain(more.iter().copied())
             .collect::<Vec<_>>()
     };
-    assert_eq!(p.stops(), all(&["package_install", "package_drop"]));
+    assert_eq!(p.stops(), all(&["package_update", "package_beside", "package_drop"]));
     for area in [LARGE, SMALL, LEAST] {
         p.area = area;
         p.all_in_reach();
     }
+    p.session.my.insert("package_old".into(), Val::Text(String::new()));
+    assert_eq!(p.stops(), all(&["package_install", "package_drop"]));
     p.session.my.insert("package".into(), Val::Flag(false));
     assert_eq!(p.stops(), all(&[]));
 }

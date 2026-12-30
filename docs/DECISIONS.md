@@ -932,9 +932,16 @@ How to use them is in [pass on a skin](SHARING.md).
 - **A list of what may be in it, not of what may not** (`package/rules.rs`). Each name has a place where it belongs, so `../`, a drive, a stream or a device never fits. Pictures also have to begin like
   pictures, since Windows chooses a reader by what is in a file.
 - **What we make goes through the same reader**, so nobody can make a package that others cannot install.
-- **It always gets a folder that never was there.** Permissions, answers, layouts and what is switched on are kept by the path of a skin. So a name that stands in any of Reshell's own files counts as taken,
+- **"Install" always gets a folder that never was there.** Permissions, answers, layouts and what is switched on are kept by the path of a skin. So a name that stands in any of Reshell's own files counts as taken,
   also when its folder is gone. Otherwise a stranger's `neon` could have the permissions of the `neon` that was deleted.
-- **A new version does not replace the old one.** We cannot tell yet what somebody has changed in it, and nothing of theirs may be lost. Known limit.
+- **A new version can take the place of the old one** (Jeremy, 30/12/2026: "Build it"). It goes into the same folder, so everything that is kept by the path of a skin goes on (`package/renew.rs`).
+  - **`packages.toml` has a mark of each file as it was installed.** So Reshell knows what somebody has changed since, says so before, and keeps the old files in `replaced`. Only a folder that is in there is offered,
+    so nobody's own work is ever taken for an old version. The marks tell changes apart and prove nothing.
+  - **The same name and author make it the same skin.** Nobody signs a package, so a stranger can use both. The page says that nobody has checked it, and the person clicks. What a forged one can get is small: an answer
+    counts for exactly the wish it was given to, and a key only goes to the host it was given for.
+  - **Files are replaced one by one, the skin files after the others,** and all get back what was in them when one fails. A new folder in the place of the old one would be a single step, but Windows does not rename a
+    folder in which something is being watched, and every skin that is on is watched.
+  - **Changes are not merged into the new version.** Known limit: a merge can give a skin that nobody has made or tried.
 - **What it wants is said before installing, and asked when it is on.** The first is worked out from the skin, in the same words as the question. It is no answer: "Install" allows nothing.
 - **Pictures of a package are painted by Reshell only up to 64 million pixels**, as in every skin. A small file can say that it is huge.
 - **One skin out of a pack keeps the author and the licence of the pack**, until its own folder says something else. So credit is not lost by accident.

@@ -29,7 +29,14 @@ pub fn write(file: &Path, was: &[u8], new: &[u8]) -> Result<(), Fault> {
     if read(&file).map_err(fail)? != was {
         return Err(Fault::Changed);
     }
-    let beside = file.with_extension("toml.new");
+    put(&file, new).map_err(fail)
+}
+
+/// The same for any file, and whatever is in it now.
+pub fn put(file: &Path, new: &[u8]) -> std::io::Result<()> {
+    let mut beside = file.as_os_str().to_owned();
+    beside.push(".new");
+    let beside = PathBuf::from(beside);
     let done = (|| {
         let mut f = std::fs::File::create(&beside)?;
         f.write_all(new)?;
@@ -38,7 +45,7 @@ pub fn write(file: &Path, was: &[u8], new: &[u8]) -> Result<(), Fault> {
         // Something that has just looked at the file, such as a virus scanner, may hold it for a moment.
         let mut tries = 0;
         loop {
-            match std::fs::rename(&beside, &file) {
+            match std::fs::rename(&beside, file) {
                 Err(_) if tries < 4 => {
                     tries += 1;
                     std::thread::sleep(Duration::from_millis(30));
@@ -47,10 +54,7 @@ pub fn write(file: &Path, was: &[u8], new: &[u8]) -> Result<(), Fault> {
             }
         }
     })();
-    done.map_err(|e| {
-        let _ = std::fs::remove_file(&beside);
-        fail(e)
-    })
+    done.inspect_err(|_| _ = std::fs::remove_file(&beside))
 }
 
 /// More copies than this of one skin are no accident.
