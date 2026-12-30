@@ -64,6 +64,27 @@ Put this into the `hooks` of `.claude\settings.json` in your user folder, with y
 ]
 ```
 
+The desktop app of Claude also ends many turns with a question and buttons, such as "Push it" and "Not yet". To have those on the island as well, put this beside it:
+
+```json
+"PostToolUse": [
+  {
+    "matcher": "mcp__ccd_turn__wrap_up",
+    "hooks": [
+      {
+        "type": "command",
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Path\\to\\Reshell\\tools\\claude-code\\permission.ps1"],
+        "asyncRewake": true,
+        "timeout": 3600
+      }
+    ]
+  }
+]
+```
+
+- `asyncRewake` lets Claude finish while the question waits, and wakes it with your answer. **Do not leave it out**, or Claude stands still until you answer.
+- Such a question goes when you write to Claude yourself, and when a newer one comes. "Archive" and "New session" are not on the island, because only the app can do those.
 - `timeout` is how many seconds a question may wait on the island. After that Claude's own question is still there.
 - **Without an answer nothing changes.** When Reshell is not running, or you put the question away, Claude asks as always.
 - You see the whole command, or everything that the tool gets. When that is more than 1,000 characters, you see its start and only "Deny". Click beside the button to open Claude, and allow it there.

@@ -676,6 +676,9 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
 - The question ends with whoever asks: `--ask` ends with the program that has started it. So nothing old stays when a hook runs out of time.
 - **Too long is refused and not cut.** A cut command looks harmless. The hook for Claude says how long it is and leaves out "Allow".
 - **The hook reads what Claude writes down** to see that a question was answered there, because its pages do not say whether a waiting hook is told. That form is not promised.
+- **The buttons at the end of a turn are no request for permission** (30/12/2026). The desktop app draws them from its own tool `wrap_up`, so they never came to the island. The hook now also takes `PostToolUse` of that
+  tool. It runs beside Claude with `asyncRewake`, and its exit code 2 wakes Claude with the answer. Tried with the real Claude Code 2.1.341 in a terminal, a tool of the same name and a stand-in for Reshell: the answer came
+  12 seconds after the turn began to wait, and Claude went on with it. Not tried: the desktop app itself, and whether its own box goes away after a press in Reshell.
 - `most_height` came with this: a request of 60 lines made the island as high as the screen.
 - The list of programs is read as soon as a skin shows questions. Before, the icon was missing when no other skin had a list of programs.
 

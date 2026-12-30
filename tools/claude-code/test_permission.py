@@ -22,14 +22,17 @@ sys.stdout.buffer.write(word.encode())
 """
 
 
-def hook(words, tool="Bash", inputs=None, cwd="E:\\Boats", there=True, raw=None, call=None, **more):
-    """What the hook prints, the questions that were asked, and how long it took."""
+def hook(words, tool="Bash", inputs=None, cwd="E:\\Boats", there=True, raw=None, call=None, later=None, **more):
+    """What the hook prints, the questions that were asked, and how long it took. For the end of a turn: what Claude hears."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         d = Path(folder)
         (d / "words").write_text(words, "utf-8")
         (d / "stand_in.py").write_text(STAND_IN, "utf-8")
         (d / "reshell.cmd").write_text(f'@"{sys.executable}" "%~dp0stand_in.py"\n')
         request = {"cwd": cwd, "tool_name": tool, "tool_input": inputs or {"command": "ls"}, **more}
+        if later:
+            request["transcript_path"] = str(d / "said.jsonl")
+            (d / "said.jsonl").write_text(HUMAN + "\n", "utf-8")
         if call:
             request["transcript_path"] = str(d / "said.jsonl")
             use = {"type": "tool_use", "id": "call_1", "name": tool, "input": request["tool_input"]}
@@ -44,18 +47,22 @@ def hook(words, tool="Bash", inputs=None, cwd="E:\\Boats", there=True, raw=None,
             p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=o, stderr=e, env=env)
         p.stdin.write(data)
         p.stdin.close()
-        if call:
+        if call or later:
             while not (d / "question0").exists() and time.monotonic() - start < 15:
                 time.sleep(0.1)
             time.sleep(1.5)
             with open(d / "said.jsonl", "a", encoding="utf-8") as f:
-                f.write('{"message":{"content":[{"tool_use_id":"' + call + '","type":"tool_result"}]}}\n')
-        assert p.wait() == 0
+                f.write((later or '{"message":{"content":[{"tool_use_id":"' + call + '","type":"tool_result"}]}}') + "\n")
+        code = p.wait()
         took = time.monotonic() - start
         out = (d / "out").read_text("utf-8")
         if "-v" in sys.argv:
             print((d / "err").read_text("utf-8", "replace"))
         asked = [json.loads(q.read_bytes()) for q in sorted(d.glob("question*"))]
+        if more.get("hook_event_name") == "PostToolUse":
+            assert (code, out) in [(0, ""), (2, "")], (code, out)
+            return (d / "err").read_text("utf-8") if code else None, asked, took
+        assert code == 0
         decision = json.loads(out)["hookSpecificOutput"]["decision"] if out else None
         return decision, asked, took
 
@@ -65,6 +72,16 @@ def choice(question, *labels, **more):
     return {"question": question, "header": "H", "options": options, "multiSelect": False, **more}
 
 
+def turn(words, response="Shown in the next-step box.", later=None, **inputs):
+    """The question with buttons that the desktop app shows at the end of a turn."""
+    return dict(words=words, tool="mcp__ccd_turn__wrap_up", inputs={"recap": "The boat floats.", **inputs}, later=later,
+                hook_event_name="PostToolUse", tool_use_id="call_1", tool_response=[{"type": "text", "text": response}])
+
+
+HUMAN = '{"type":"user","origin":{"kind":"human"},"message":{"content":"Go on"}}'
+NEWER = '{"message":{"content":[{"type":"tool_use","id":"call_%d","name":"mcp__ccd_turn__wrap_up"}]}}'
+TWO_WAYS = [{"label": "Paint it", "line": "In blué."}, {"label": "Not now"}]
+STEPS = [{"text": "Buy rope"}, {"text": "Tie it"}, {"text": "Sail", "asks_first": True}]
 ONE = {"questions": [choice("Which rope?", "Hemp", "Nylon é")]}
 TWO = {"questions": [choice("Which rope?", "Hemp", "Nylon"), choice("How long?", "5 m", "9 m")]}
 PLAN = {"plan": "# Boats\n1. Buy <rope>", "planFilePath": "C:\\p.md", "list": ["one"]}
@@ -88,6 +105,17 @@ CASES = {
     "half": dict(words="Hemp|-", tool="AskUserQuestion", inputs=TWO),
     "several": dict(words="a", tool="AskUserQuestion", inputs={"questions": [choice("Which?", "a", "b", multiSelect=True)]}),
     "six": dict(words="a", tool="AskUserQuestion", inputs={"questions": [choice("Which?", *"abcdef")]}),
+    "turn": turn("Paint it", ask="What next?", actions=TWO_WAYS),
+    "turn_nobody": turn("-", ask="What next?", actions=TWO_WAYS),
+    "turn_nothing": turn("a"),
+    "turn_refused": turn("Paint it", "Not shown: no", ask="What next?", actions=TWO_WAYS),
+    "turn_app": turn("Commit", ask="Commit it?", actions=[{"action": "commit"}, {"action": "archive"}]),
+    "turn_archive": turn("a", ask="Archive it?", actions=[{"action": "archive", "label": "Archive"}]),
+    "turn_steps": turn("Next 2 steps", ask="Go on?", steps=STEPS),
+    "turn_long": turn("Not now", ask="What next?", actions=TWO_WAYS, recap="a" * 1000),
+    "turn_answered": turn("~", ask="What next?", actions=TWO_WAYS, later=HUMAN),
+    "turn_newer": turn("~", ask="What next?", actions=TWO_WAYS, later=NEWER % 2),
+    "turn_own": turn("Paint it", ask="What next?", actions=TWO_WAYS, later=NEWER % 1),
     "answered_there": dict(words="~", call="call_1"),
     "answered_other": dict(words="Allow", call="call_2"),
 }
@@ -144,6 +172,32 @@ class Hook(unittest.TestCase):
         self.assertEqual((decision, len(asked)), (None, 1))
         self.assertLess(took, 15)
         self.assertEqual(self.got["answered_other"][0], {"behavior": "allow"})
+
+    def test_the_choices_at_the_end_of_a_turn(self):
+        said, [q], _ = self.got["turn"]
+        self.assertIn('"What next?" with a press on "Paint it"', said)
+        self.assertTrue(said.endswith("\nIn blué."), said)
+        self.assertEqual((q["app"], q["title"], q["buttons"]), ("Claude in Boats", "What next?", ["Paint it", "Not now"]))
+        self.assertEqual(q["text"], "The boat floats.\nPaint it: In blué.")
+        self.assertEqual(self.got["turn_long"][1][0]["text"], "Paint it: In blué.")
+        self.assertIsNone(self.got["turn_nobody"][0])
+        for name in ["turn_nothing", "turn_refused", "turn_archive"]:
+            self.assertEqual(self.got[name][:2], (None, []), name)
+
+    def test_buttons_of_the_app_and_steps_of_a_plan(self):
+        said, [q], _ = self.got["turn_app"]
+        self.assertEqual(q["buttons"], ["Commit"])
+        self.assertIn('press on "Commit"', said)
+        said, [q], _ = self.got["turn_steps"]
+        self.assertEqual((q["buttons"], q["text"]), (["Next step", "Next 2 steps"], "The boat floats.\nBuy rope\nTie it"))
+        self.assertTrue(said.endswith("\nBuy rope\nTie it"), said)
+
+    def test_the_choices_go_when_the_turn_is_over(self):
+        for name in ["turn_answered", "turn_newer"]:
+            said, asked, took = self.got[name]
+            self.assertEqual((said, len(asked)), (None, 1), name)
+            self.assertLess(took, 15, name)
+        self.assertIsNotNone(self.got["turn_own"][0])
 
 
 if __name__ == "__main__":
