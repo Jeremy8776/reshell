@@ -108,7 +108,7 @@ fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<Left
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
     let mut src = String::from(
-        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[data.e]\nfrom='ping'\n[data.f]\nfrom='sound'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[data.e]\nfrom='ping'\n[data.f]\nfrom='sound'\n[data.g]\nfrom='helper'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
@@ -201,6 +201,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         tray: asks.flag("tray").unwrap_or(false),
         folders: read_feed::allowed(&asks),
         web: crate::read_web::hosts(&asks),
+        helpers: crate::helper::allowed(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
         windows: asks.flag("windows").unwrap_or(false),
         items,

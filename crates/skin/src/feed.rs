@@ -6,6 +6,7 @@ use crate::chosen::{CHOSEN, chosen_name};
 use crate::entry::FileMark;
 pub use crate::folder_view::*;
 use crate::go::{STEPS, steps_name};
+use crate::helper::Helping;
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
@@ -173,6 +174,8 @@ pub enum Origin {
     },
     /// How loud the sound of the computer is, in so many bands from low to high tones.
     Sound { bands: u8 },
+    /// What a program says that the person has put on the computer.
+    Helper(Box<Helping>),
 }
 
 /// Which of them a skin shows.
@@ -215,6 +218,7 @@ impl Origin {
             Origin::Clips | Origin::Questions | Origin::NewFiles => CLIP_VALUES.to_vec(),
             Origin::Items(_) => ITEM_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
+            Origin::Helper(h) => h.taken.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
             Origin::Counter { .. } => vec!["value"],
             Origin::Ping { .. } => vec!["ms"],
@@ -239,6 +243,7 @@ impl Origin {
             Origin::NewFiles => vec!["name", "ending"],
             Origin::Items(_) => ITEM_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
+            Origin::Helper(h) => h.taken.row.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
             Origin::Counter { .. } | Origin::Ping { .. } => vec![],
             Origin::Sound { .. } => vec!["value"],
@@ -266,6 +271,7 @@ impl Origin {
             | Origin::Clips => true,
             Origin::Ping { .. } => false,
             Origin::Web(w) => w.rows.is_some(),
+            Origin::Helper(h) => h.taken.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
     }

@@ -328,6 +328,8 @@ impl App {
         app.look_at_windows();
         app.focus();
         let settings = app.takeover.settings().unwrap_or_default();
+        // Before anything goes online.
+        app.hub.sources.use_proxy(settings.use_proxy);
         app.begin_updates(&settings);
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         app.shortcut.of_skins = settings.skin_shortcuts;
@@ -447,6 +449,7 @@ impl App {
                 self.renew_alt_tab();
             }
             Event::File { file, read } if self.themes.follows(&file) => self.theme_read(&file, &read.skin),
+            Event::File { file, read } if self.is_helper(&file) => self.helper_read(&file, &read.skin),
             Event::File { file, read } => self.skin_read(&file, read)?,
             Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),

@@ -1,4 +1,4 @@
-//! `sample.json` beside a skin: what its web sources say in a picture, and what is filled in there. It has the answers as
+//! `sample.json` beside a skin: what its web sources and helpers say in a picture, and what is filled in there. It has the answers as
 //! the servers send them, so a picture also shows whether the paths in the skin are right.
 //!
 //! Invariant: nothing here reads what the person has filled in, and nothing goes online.
@@ -41,18 +41,24 @@ fn given(skin: &Skin, sample: Option<&[u8]>) -> Result<(Given, Vec<String>), Str
     let ask = skin.answers(&said);
     let (mut fed, mut notes) = (Fed::new(), vec![]);
     for f in &skin.feeds {
-        let answer = match &f.from {
-            Origin::Web(w) => {
-                let found = take(&cut(w, std::slice::from_ref(&f.name)))?;
+        let within = std::slice::from_ref(&f.name);
+        let asked = match &f.from {
+            Origin::Web(w) => Some((cut(w, within), &w.pictures[..])),
+            Origin::Helper(h) => Some((crate::helpers::cut(h, within), &[][..])),
+            _ => None,
+        };
+        let answer = match (asked, &f.from) {
+            (Some((cut, pictures)), _) => {
+                let found = take(&cut)?;
                 let known = !found.list.is_empty() || found.values.iter().any(|v| v.1 != Fact::Nothing);
                 if !known {
                     let what = format!("data.{} says nothing in this picture", f.name);
                     notes.push(format!("{what}. Put an answer under \"{}\" in {NAME}", f.name));
                 }
-                let (values, list) = records(&found, &w.pictures, &mut |t| letter(t));
+                let (values, list) = records(&found, pictures, &mut |t| letter(t));
                 Answer { values, list, known, ..Default::default() }
             }
-            from => {
+            (None, from) => {
                 let mut made = made_up::answer(from);
                 let own = Cut { pick: made.values.keys().map(|n| way(&f.name, n)).collect(), rows: None };
                 let own = take(&own)?.values.into_iter().filter(|v| v.1 != Fact::Nothing);

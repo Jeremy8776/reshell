@@ -302,11 +302,11 @@ fn levels(bands: u8) -> (Record, Vec<Record>) {
     crate::levels::from_levels(0.62, &(0..bands).map(one).collect::<Vec<_>>())
 }
 
-/// What a source says. One of the web says nothing by itself, because only its skin knows what it is about.
+/// What a source says. One of the web or of a helper says nothing by itself, because only its skin knows what it is about.
 pub fn answer(from: &Origin) -> Answer {
     let (mut values, mut list, mut marks, mut way) = (Record::new(), vec![], vec![], vec![]);
     match from {
-        Origin::Web(_) => return Answer::default(),
+        Origin::Web(_) | Origin::Helper(_) => return Answer::default(),
         Origin::Ping { .. } => _ = values.insert("ms".into(), Val::Num(12.0)),
         Origin::Sound { bands } => {
             let (values, list) = levels(*bands);

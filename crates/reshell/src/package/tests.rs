@@ -250,6 +250,11 @@ fn only_what_a_skin_needs_is_taken() {
         "themes/a/b/theme.toml",
         "themes/a/x.luau",
         "settings.toml",
+        // A skin never brings a program along, and no list of what to run either.
+        "helper.toml",
+        "helpers/gpu/helper.toml",
+        "themes/a/helper.toml",
+        "gpu.py",
         "Skin.toml",
         "desktop.ini",
     ] {

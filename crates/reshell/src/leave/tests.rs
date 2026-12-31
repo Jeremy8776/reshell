@@ -76,6 +76,34 @@ fn allow_all_leaves_out_what_goes_online() {
     assert_eq!(says(&l.rows[..1]), "");
 }
 
+fn program(desk: usize) -> Row {
+    let plan = crate::helpers::tests::plan("gpu", "'gpu.py', '/all of it'");
+    row(desk, Wish::Helper(Box::new(plan)), false)
+}
+
+#[test]
+fn a_program_is_shown_whole_and_nobody_allows_it_together_with_others() {
+    let t = Instant::now();
+    let mut l = Leave::default();
+    l.follow(vec![row(1, wants("a"), false), row(2, Wish::Clips, false), program(1)], t);
+    assert!(l.rows[0].is_program(), "it stands first");
+    assert_eq!(ids(&l.chosen("leave_all", None, after(t, 1000))), [1, 2]);
+    assert_eq!(l.chosen("leave_none", None, t).len(), 3);
+    assert_eq!(values(&l.rows)["all"].show(), "Allow the other 2");
+    let (_, scene) = scene(&l.rows[..1], (1600.0, 900.0));
+    let mut said = vec![];
+    scene.body.walk(&mut |n| said.extend(n.says.as_ref().map(|s| s.1.clone())));
+    let said = said.join("\n");
+    for part in [
+        "May this program run?",
+        "Run your helper \"Graphics card\"?",
+        "gpu.py \"/all of it\"",
+        "everything that you can do",
+    ] {
+        assert!(said.contains(part), "{part}\n{said}");
+    }
+}
+
 /// About as wide as those of Windows.
 struct Letters;
 impl Measure for Letters {

@@ -63,6 +63,7 @@ What each one shows:
 | [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script, with what is on each day |
 | [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
 | [system](../skins/system/skin.toml) | Processor, memory, graphics card, network and disk on the desktop, with graphs of the last minutes |
+| [news](../skins/news/skin.toml) | The newest from a site of your choice, whose address you fill in, and a click that opens a page |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
 | [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
@@ -137,7 +138,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -1077,9 +1078,10 @@ text = "Graphics {data.gpu.value:0}%"
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
-| "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
+| "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 | "ping" | Whether something answers in the network, and how fast | `every` so many seconds, 5 to 3600. Default 30 |
 | "sound" | How loud the sound of the computer is now, from low to high tones | About 30 times a second while something plays |
+| "helper" | What a [program of yours](HELPERS.md) says | When it says something new, 10 times a second at most |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -2109,6 +2111,7 @@ text = "{item.day:ddd} {item.high:0}°"
 |---|---|---|
 | `address` | What is asked, beginning with `https://`. Its host has to be in `web` under `permissions`. It can have `{ask.town}` in it, after the host. | required |
 | `every` | Seconds between two times. | 900 |
+| `read` | What the answer is: "json", or "feed" for news in RSS or Atom. See below. | "json" |
 | `pick` | Names of your own, and where each value is in the answer: `{data.weather.temp}`. | |
 | `rows` | Where a list is in the answer. | |
 | `row` | The same as `pick` for each entry of it: `{item.high}`. An `id` lets an entry glide when the order changes. | |
@@ -2130,7 +2133,10 @@ text = "{item.day:ddd} {item.high:0}°"
   A name on the internet that leads into the home network is refused.
 - Limits: 1 MB and 10 seconds for an answer, 500 entries, 5,000 characters for a text, 40 names in `pick` and in `row`, 100 pictures. After a failure
   Reshell waits a minute, then twice as long each time, up to an hour, or as long as the server says.
-- When Windows is told to use a proxy, sources on the internet have `failed`. Reshell cannot go through one yet.
+- When Windows is told to use a proxy, sources on the internet have `failed` until "Use the proxy of Windows" is on in the settings of the control panel. The page of the skin says so.
+- **A whole address can be filled in** instead: `address = "{ask.feed}"` with `kind = "address"`, and `web = ["{ask.feed}"]` under `permissions`. Reshell
+  then asks you about the host of that address, by its name, and asks again when you fill in one at another host. Nothing else can stand
+  beside it, and no other kind of answer can be an address or a host.
 - **`--check` and `--render` never go online.** For a picture, put an answer in `sample.json` beside the skin: a group with the name of each source, and
   in it what the server would say. What is filled in goes under `ask`:
 
@@ -2140,6 +2146,100 @@ text = "{item.day:ddd} {item.high:0}°"
   "weather": { "current": { "temperature_2m": 11.4 }, "daily": { "time": ["2026-12-28"], "temperature_2m_max": [12.1] } }
 }
 ```
+
+#### News: `read = "feed"`
+
+Many sites offer their news as a feed. Reshell reads RSS (0.9 to 2.0), Atom and RDF, and gives all of them the same names:
+
+```toml
+[permissions]
+web = ["{ask.feed}"]
+
+[ask.feed]
+label = "Address of the feed"
+kind = "address"
+
+[data.news]
+from = "web"
+read = "feed"
+address = "{ask.feed}"
+
+[panel.news]
+content = ["name", "list"]
+
+[part.name]
+text = "{data.news.title}"
+
+[part.list]
+type = "list"
+of = "data.news"
+each = "entry"
+
+[part.entry]
+text = "{item.when:d MMM} {item.title}"
+on.click = "visit item"
+```
+
+| Value | Meaning |
+|---|---|
+| `{data.news.title}` | What the feed calls itself, up to 300 characters |
+| `{item.title}` | Up to 300 characters. An entry without one gets the beginning of its text |
+| `{item.text}` | What it is about, up to 1,000 characters. Empty when it only says the title again |
+| `{item.when}` | When it came out, on the clock of this computer: `{item.when:ddd d MMM, HH:mm}` |
+| `{item.link}` | Its page, for `"visit item"`. Only with `https://`, otherwise empty |
+| `item.picture` | A picture that the feed names for it, for `type = "image"`. Only from a host in `web` |
+| `{item.id}` | Its own mark, so it glides when the order changes |
+
+- These names are always the same, so `pick`, `rows`, `row`, `pictures` and `link` do not go with it. Everything else is as for JSON: the permission,
+  `every`, `header`, the limits, and up to 500 entries.
+- All texts are plain. Tags, scripts and pictures in a text are left out.
+- A feed can be in UTF-8, UTF-16 or windows-1252. One that brings rules of its own for its text (a DTD) is refused.
+- In `sample.json` the source has `title`, and `entries` with these names. See the skin [news](../skins/news/sample.json).
+
+### Helpers: `from = "helper"`
+
+What no other source knows, a small program of your own can find out, such as a temperature. How to make one and what to know before: [helpers](HELPERS.md). A skin
+names it, and says what to take out of each line that it writes:
+
+```toml
+[permissions]
+helpers = ["gpu"]
+
+[data.card]
+from = "helper"
+helper = "gpu"
+pick = { heat = "temperature", name = "card.name" }
+rows = "fans"
+row = { id = "id", speed = "rpm" }
+
+[panel.card]
+content = ["heat", "fans"]
+
+[part.heat]
+text = "{data.card.name} {data.card.heat:0}°"
+when."data.card.waiting" = { text = "Waits for the helper" }
+
+[part.fans]
+type = "list"
+of = "data.card"
+each = "fan"
+
+[part.fan]
+text = "{item.speed} rpm"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `helper` | The name of its folder in `%LOCALAPPDATA%\Reshell\helpers`: letters from a to z, digits, _ and -, up to 40. It has to be in `helpers` under `permissions`. | required |
+| `pick` | Names of your own, and where each value is in the line, as for the [web](#web-from--web). | |
+| `rows` | Where a list is in the line. | |
+| `row` | The same as `pick` for each entry of it. | |
+
+- **A skin only names a helper.** What is run stands in the `helper.toml` of the person. A skin cannot bring a program along, choose it, start it at another time or tell it anything.
+- Reshell asks two questions. Whether the program may run is asked once, with the whole command. Whether this skin may read it is asked with the other permissions of the skin.
+- Until then, and when there is no such helper, the source is `waiting` or has `failed`. The page of the skin says why. So say in `about` which helper your skin needs.
+- It has no pictures, no `link` and no `every`. Limits: 256 KB for a line, 500 entries, 5,000 characters for a text.
+- `--check` and `--render` run no helper. For a picture, put a line of it in `sample.json`, under the name of the source.
 
 ### Whether something answers: `from = "ping"`
 
@@ -2214,7 +2314,7 @@ panel.
 | Setting | Meaning | Default |
 |---|---|---|
 | `label` | What the person reads, up to 60 characters. | the name |
-| `kind` | "text", "number", "choice", "folder" or "secret". | "text" |
+| `kind` | "text", "number", "choice", "folder", "address" or "secret". | "text" |
 | `of` | Choice only: what there is to choose from, such as `["celsius", "fahrenheit"]`. 2 to 50. | |
 | `default` | Until somebody says otherwise. Not for a secret. | none |
 | `to` | Secret only: the one host that gets it. | required |
@@ -2224,6 +2324,9 @@ panel.
 - A source that needs an answer that is not there does not run. The control panel says what is missing.
 - A folder can stand in a source and in the permission: `folder = "{ask.place}"` and `folders = ["{ask.place}"]`. Reshell asks you about the
   folder that you chose.
+- **An address** is a whole one on the web, such as `news.example.org/feed.xml`. `https://` may be left out. It stands in a source and in the permission:
+  `address = "{ask.feed}"` and `web = ["{ask.feed}"]`. Reshell asks you about the host that is in it. One at home needs `http://` or `https://` and the number
+  of the device, and the question says so.
 - **A secret**, such as a key, works only in `address` and `header` of a source whose host is the one in `to`. No text, condition or script can have it. Reshell keeps it
   encrypted for your Windows account, and never shows it again.
 
@@ -2371,6 +2474,7 @@ Text on `accent`, `glow` or `call` is easy to read in every theme when it has th
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see
+It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, read what a [helper](HELPERS.md) of yours says, see
 their names or look for them, rename or move them, put them into the Recycle Bin, see your notifications or what you have copied, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+It never brings a program along, and it can tell one nothing.
 Hiding the taskbar, giving the Windows key or Alt+Tab to Reshell and starting with Windows are in the settings of Reshell's own control panel, which no skin can change or use.

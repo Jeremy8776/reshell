@@ -7,6 +7,7 @@
 //!   server said.
 //! - Four questions at once at most.
 //! - A page can have a key in it, so it cannot be printed.
+use crate::feed;
 use crate::fetch::{Trouble, fetch};
 use crate::json::{Cut, Found};
 use crate::{Answer, TRY_AGAIN, Tell, Worker};
@@ -21,6 +22,14 @@ const LONGEST_REST: Duration = Duration::from_secs(3600);
 /// Pages and pictures that are remembered while nobody wants them.
 const MOST_KEPT: usize = 500;
 
+/// What the answer is, and what to take out of it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Read {
+    Json(Cut),
+    /// News in RSS or Atom. What it gives has names of its own, see `feed`.
+    Feed,
+}
+
 /// What to ask. Whoever wants the same gets the same answer.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Page {
@@ -28,8 +37,8 @@ pub struct Page {
     pub headers: Vec<(String, String)>,
     /// The hosts that this may lead to, the one in `url` among them.
     pub allowed: Vec<Host>,
-    pub cut: Cut,
-    /// Which names in `cut` are addresses of pictures. Whoever watches gets those by asking for them.
+    pub read: Read,
+    /// Which names in the answer are addresses of pictures. Whoever watches gets those by asking for them.
     pub pictures: Vec<String>,
 }
 
@@ -62,6 +71,8 @@ enum What {
 enum Order {
     /// These, each this often, and nothing else.
     Watch(Vec<(What, Duration)>),
+    /// Ask again for what went wrong, and do not wait.
+    Again,
     /// It is over. The time that a server wants to be left alone, when it went wrong.
     Done(Box<(What, Result<(), Option<Duration>>, WebNews)>),
 }
@@ -80,6 +91,13 @@ impl Web {
         let all: Vec<_> = pages.chain(pictures).collect();
         if !all.is_empty() || self.0.started() {
             self.0.send(Order::Watch(all));
+        }
+    }
+
+    /// Something has changed that can make those work that did not.
+    pub fn again(&mut self) {
+        if self.0.started() {
+            self.0.send(Order::Again);
         }
     }
 }
@@ -169,6 +187,9 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<WebNews>) {
         };
         match order {
             Some(Order::Watch(wanted)) => follow(&mut all, wanted),
+            Some(Order::Again) => {
+                all.values_mut().filter(|k| !k.busy && k.failures > 0).for_each(|k| *k = k.anew());
+            }
             Some(Order::Done(done)) => {
                 let (what, how, news) = *done;
                 if let Some(k) = all.get_mut(&what) {
@@ -191,7 +212,11 @@ pub fn ask_once(page: Page, tell: impl FnOnce(Result<Found, Trouble>) + Send + '
 }
 
 fn get(p: &Page) -> Result<Found, Trouble> {
-    Ok(p.cut.take(&fetch(&p.url, &p.headers, &p.allowed)?)?)
+    let answer = fetch(&p.url, &p.headers, &p.allowed)?;
+    Ok(match &p.read {
+        Read::Json(cut) => cut.take(&answer)?,
+        Read::Feed => feed::take(&p.url, &answer)?,
+    })
 }
 
 /// On a thread of its own, because one that is slow must not hold up the others.
@@ -228,7 +253,48 @@ mod tests {
     fn page(s: &Server, path: &str) -> Page {
         let url = Url::parse(&format!("{}{path}", s.at)).unwrap();
         let cut = Cut { pick: vec![("x".into(), vec!["a".into()])], rows: None };
-        Page { allowed: vec![url.host.clone()], url, headers: vec![], cut, pictures: vec![] }
+        Page {
+            allowed: vec![url.host.clone()],
+            url,
+            headers: vec![],
+            read: Read::Json(cut),
+            pictures: vec![],
+        }
+    }
+
+    #[test]
+    fn a_feed_comes_through_the_same_door() {
+        let s = Server::new(|q, _| match q.contains("/feed") {
+            true => ok("<rss><channel><title>T</title><item><title>One</title></item></channel></rss>"),
+            false => ok("{\"a\":1}"),
+        });
+        let mut p = page(&s, "/feed");
+        p.read = Read::Feed;
+        let found = get(&p).unwrap_or_else(|t| panic!("{}", t.why));
+        assert_eq!(found.values, [("title".to_string(), crate::Fact::Text("T".into()))]);
+        assert_eq!(found.list[0][1], ("title".to_string(), crate::Fact::Text("One".into())));
+        let mut p = page(&s, "/json");
+        p.read = Read::Feed;
+        assert!(get(&p).is_err_and(|t| t.why.contains("not a feed")));
+    }
+
+    #[test]
+    fn what_went_wrong_can_be_asked_again_at_once() {
+        let s = Server::new(|q, _| match q.contains("/good") {
+            true => ok("{\"a\":1}"),
+            false => b"HTTP/1.1 500 No\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        });
+        let (tell, news) = channel();
+        let mut w = Web::new(move |n| drop(tell.send(n)));
+        w.again();
+        let every = Duration::from_secs(900);
+        w.watch(vec![(page(&s, "/good"), every), (page(&s, "/bad"), every)], vec![]);
+        let next = || news.recv_timeout(Duration::from_secs(5));
+        next().unwrap();
+        next().unwrap();
+        w.again();
+        assert!(matches!(next(), Ok(WebNews::Page(_, Err(_)))));
+        assert!(news.recv_timeout(Duration::from_millis(200)).is_err() && s.asked().len() == 3);
     }
 
     #[test]

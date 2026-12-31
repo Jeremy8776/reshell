@@ -1,0 +1,69 @@
+# The temperatures of this computer, from the helper in examples/helpers/temperature. How it works: docs/HELPERS.md
+format = 2
+name = "Temperature"
+about = "How warm this computer is. Needs the helper \"temperature\""
+
+[colors]
+paper = "#17181df0"
+ink = "#f2f2f5"
+quiet = "#c0c3ce"
+
+[permissions]
+helpers = ["temperature"]
+
+[data.heat]
+from = "helper"
+helper = "temperature"
+pick = { hottest = "hottest", source = "source" }
+rows = "all"
+row = { name = "name", degrees = "degrees" }
+
+[panel.heat]
+place = "top right"
+layer = "desktop"
+width = 240
+padding = 16
+gap = 10
+direction = "column"
+radius = 16
+background = "paper"
+text_color = "ink"
+content = ["hottest", "all", "source"]
+
+[part.hottest]
+text = "{data.heat.hottest:0}°"
+text_size = 34
+width = "fill"
+text_align = "left"
+when."data.heat.waiting" = { text = "–" }
+
+[part.all]
+type = "list"
+of = "data.heat"
+each = "one"
+direction = "column"
+width = "fill"
+most = 6
+gap = 4
+
+[part.one]
+type = "row"
+width = "fill"
+content = ["name", "degrees"]
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+
+[part.degrees]
+text = "{item.degrees:0}°"
+
+[part.source]
+text = "From {data.heat.source}"
+color = "quiet"
+text_size = 11
+width = "fill"
+text_align = "left"
+when."data.heat.waiting" = { text = "Waits for the helper \"temperature\"" }
+when."data.heat.failed" = { text = "The control panel says what is wrong" }

@@ -71,6 +71,8 @@ pub struct Asks {
     /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it, and what it pings, as
     /// [`reshell_address::Target::permission`] does.
     pub web: Vec<String>,
+    /// The programs of the person whose answers it shows, by the names of their folders. Each of them has a question of its own.
+    pub helpers: Vec<String>,
     /// The notifications of Windows, with all they say, and what programs ask Reshell.
     pub notifications: bool,
     /// The windows of all programs, which it moves and gives another size.
@@ -114,6 +116,9 @@ fn online(host: &str) -> String {
         }
         Ok(h) if h.home() => {
             format!("get data from the device {} in your home network, at port {}", h.name(), h.port())
+        }
+        _ if host.starts_with("{ask.") => {
+            "get data from the address that you fill in for it, which will see your internet address".into()
         }
         _ => format!("get data from {host}, which will see your internet address"),
     }
@@ -167,6 +172,7 @@ impl Asks {
             .chain(controls)
             .chain(folders)
             .chain(self.web.iter().map(|h| online(h)))
+            .chain(self.helpers.iter().map(|h| format!("read what your helper \"{h}\" says")))
             .chain(self.programs.iter().map(|p| format!("start {p}")))
             .collect()
     }

@@ -13,9 +13,14 @@ pub fn fresh() -> Option<String> {
 
 /// The mark of a text, which can be shown before the text itself is.
 pub fn challenge(of: &str) -> Option<String> {
+    mark(of.as_bytes())
+}
+
+/// SHA-256, as a text.
+pub fn mark(of: &[u8]) -> Option<String> {
     let mut out = [0; 32];
     // SAFETY: Windows reads one and fills the other. The handle is one that is always there.
-    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, of.as_bytes(), &mut out) }.ok().ok()?;
+    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, of, &mut out) }.ok().ok()?;
     Some(letters(&out))
 }
 

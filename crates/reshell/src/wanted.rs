@@ -2,8 +2,8 @@
 //! as the one that wants it most often. `sources.rs` has it read.
 use reshell_address::Target;
 use reshell_items::Span;
-use reshell_skin::{Feed, FileSort, FolderView, Origin, Skin};
-use reshell_sources::{Counter, Join, Look, Page, Quest, Sort};
+use reshell_skin::{Feed, FileSort, FolderView, Origin, Reads, Skin};
+use reshell_sources::{Counter, Cut, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -27,6 +27,8 @@ pub enum About {
     Ping(Target),
     /// With the number of bands.
     Sound(u8),
+    /// What this helper says, and what is taken out of it.
+    Helper(String, Cut),
 }
 
 /// The pages of one skin, by the names of its sources, and how often it wants them.
@@ -51,6 +53,8 @@ pub struct Wanted {
     pub pings: Vec<(Target, Duration)>,
     /// In how many bands.
     pub sound: BTreeSet<u8>,
+    /// With all that is taken out of what each says.
+    pub helpers: BTreeMap<String, Vec<Cut>>,
 }
 
 /// `inside`: the way from the folder that the skin names to the one that a panel shows. `now`: what is typed and chosen
@@ -58,6 +62,7 @@ pub struct Wanted {
 pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<About> {
     Some(match &f.from {
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
+        Origin::Helper(h) => About::Helper(h.helper.clone(), crate::helpers::cut(h, &[])),
         Origin::Media => About::Media,
         Origin::Ping { host, .. } => About::Ping(host.clone()),
         Origin::Sound { bands } => About::Sound(*bands),
@@ -129,10 +134,15 @@ pub fn explained(f: &Feed) -> String {
         }
         Origin::Counter { path, every, .. } => format!("the counter {path}, every {every} s"),
         Origin::Web(w) => {
-            let asks = w.asks().join(", ");
+            let whole = w.whole();
+            let asks: Vec<&str> = w.asks().into_iter().filter(|n| Some(*n) != whole).collect();
+            let asks = asks.join(", ");
             let when = if asks.is_empty() { asks } else { format!(", with what is filled in for {asks}") };
-            format!("an answer from {}, every {} s{when}", w.host, w.every)
+            let host = whole.map_or(w.host.clone(), |n| format!("the address that is filled in for {n}"));
+            let what = if w.form == Reads::Feed { "the news" } else { "an answer" };
+            format!("{what} from {host}, every {} s{when}", w.every)
         }
+        Origin::Helper(h) => format!("what your helper {} says, when it says something new", h.helper),
     };
     format!("data.{}: {what}", f.name)
 }
@@ -195,6 +205,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     let (mut pings, mut sound) = (BTreeMap::<Target, f32>::new(), BTreeSet::new());
+    let mut helpers: BTreeMap<String, BTreeSet<Cut>> = BTreeMap::new();
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
             let Some(what) = about(feed, &[], s, pages) else { continue };
@@ -223,6 +234,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     let least = asked.entry(p).or_insert(every);
                     *least = every.min(*least);
                 }
+                (About::Helper(name, cut), _) => _ = helpers.entry(name).or_default().insert(cut),
                 _ => media = Some(s.position || media == Some(true)),
             }
         }
@@ -243,6 +255,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         pages,
         pings,
         sound,
+        helpers: helpers.into_iter().map(|(n, c)| (n, c.into_iter().collect())).collect(),
     }
 }
 
@@ -336,6 +349,23 @@ mod tests {
         assert_eq!(of(&[]), Wanted::default());
         assert_eq!(of(&shows), Wanted { notices: true, ..Default::default() });
         assert_eq!(explained(&skin.feeds[0]), "data.n: the notifications of Windows, looked for every 3 s");
+    }
+
+    #[test]
+    fn one_helper_runs_for_all_that_show_it() {
+        let src = |pick: &str| {
+            let s = format!(
+                "[permissions]\nhelpers=['gpu']\n[data.c]\nfrom='helper'\nhelper='gpu'\npick={{ {pick} }}"
+            );
+            parse(&s).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (a, b, c) = (src("heat='t'"), src("heat='t'"), src("fan='f'"));
+        let shows = [Shows { places: vec![vec![]], ..Default::default() }];
+        let none = Pages::new();
+        let of = |all: &[&Skin]| wanted(all.iter().map(|s| (*s, &none, &shows[..]))).helpers;
+        assert_eq!(of(&[&a, &b])["gpu"].len(), 1);
+        assert_eq!((of(&[&a, &b, &c]).len(), of(&[&a, &b, &c])["gpu"].len()), (1, 2));
+        assert_eq!(explained(&a.feeds[0]), "data.c: what your helper gpu says, when it says something new");
     }
 
     #[test]

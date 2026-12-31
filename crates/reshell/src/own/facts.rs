@@ -60,6 +60,8 @@ pub struct Facts<'a> {
     pub fills: Vec<super::ask_facts::Field<'a>>,
     /// The folders in which it wants to change files, and what the person says to each.
     pub changes: &'a [(String, Option<bool>)],
+    /// The programs of the person that it reads, as rows. See `helper_facts.rs`.
+    pub helpers: Vec<Record>,
     /// Whether it wants to show what the person has copied, and what they say to that.
     pub clips: Option<Option<bool>>,
     /// The folders in which it wants to look for files. None: it does not. And what they say to that.
@@ -97,6 +99,8 @@ pub struct Facts<'a> {
     /// Whether clicks could go through it, and whether they do.
     pub passing: Passing,
     pub through: bool,
+    /// Online through the proxy of Windows.
+    pub proxy: bool,
     /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
     /// wrong with the file.
     pub themes: &'a [theme::Found],
@@ -146,7 +150,9 @@ pub fn tile(t: Option<Tile>) -> Record {
 /// The skin cannot show all it has before the person fills in or answers something.
 fn waits(f: &Facts) -> bool {
     let asks = !f.asks.nothing() && f.answer.is_none();
-    let apart = f.clips == Some(None) || !f.search.0.is_empty() && f.search.1.is_none();
+    let open = |r: &Record| !["allowed", "refused"].iter().any(|n| r[*n].holds());
+    let apart =
+        f.helpers.iter().any(open) || f.clips == Some(None) || !f.search.0.is_empty() && f.search.1.is_none();
     f.ever && (asks || apart || f.fills.iter().any(|q| q.waits) || f.changes.iter().any(|c| c.1.is_none()))
 }
 
@@ -180,7 +186,7 @@ fn place(f: &Facts) -> String {
     out.join(" ")
 }
 
-const LATER: &str = "It asks you when it first needs to.";
+pub const LATER: &str = "It asks you when it first needs to.";
 
 /// The number of the row about the clipboard history among those about folders. No folder of a skin can be called that.
 pub const CLIPS: &str = "clipboard";
@@ -301,7 +307,13 @@ pub fn values(f: &Facts) -> Record {
         (
             "changes".into(),
             Val::List(
-                f.clips.map(clips).into_iter().chain(sought).chain(f.changes.iter().map(change)).collect(),
+                f.helpers
+                    .iter()
+                    .cloned()
+                    .chain(f.clips.map(clips))
+                    .chain(sought)
+                    .chain(f.changes.iter().map(change))
+                    .collect(),
             ),
         ),
         ("has_fills".into(), Val::Flag(f.ever && !f.fills.is_empty())),
@@ -353,6 +365,7 @@ pub mod tests {
         notifications: false,
         windows: false,
         web: vec![],
+        helpers: vec![],
         items: vec![],
         keep: vec![],
     };
@@ -387,6 +400,7 @@ pub mod tests {
             asks: &NOTHING,
             answer: None,
             changes: &[],
+            helpers: vec![],
             fills: vec![],
             clips: None,
             search: (&[], None),
@@ -411,6 +425,7 @@ pub mod tests {
             passing: Passing::Fine,
             through: false,
             grid_lines: false,
+            proxy: false,
             themes: &[],
             theme: None,
             theme_name: None,

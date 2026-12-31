@@ -45,6 +45,8 @@ pub struct Settings {
     pub theme_wallpaper: bool,
     /// Whether to ask GitHub once a day for a newer Reshell. `None`: the person has not said yet, so nobody asks.
     pub look_for_updates: Option<bool>,
+    /// Go online through the proxy that Windows is told to use.
+    pub use_proxy: bool,
     /// The person does not want to hear of this version again.
     pub skip_version: Option<Version>,
 }
@@ -135,6 +137,7 @@ impl Settings {
             "next_steps" => self.no_steps = !yes_or_no()?,
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
+            "use_proxy" => self.use_proxy = yes_or_no()?,
             "skip_version" => {
                 let version = value.as_str().and_then(Version::of_release);
                 self.skip_version =
@@ -271,6 +274,10 @@ impl Settings {
             text += "\n# Ask GitHub once a day whether there is a newer Reshell. Without this line Reshell asks you first.\n";
             text += &format!("look_for_updates = {look}\n");
         }
+        if self.use_proxy {
+            text += "\n# Go online through the proxy that Windows is told to use. The proxy sees every host that is asked, and Reshell\n";
+            text += "# cannot see where a name leads behind it.\nuse_proxy = true\n";
+        }
         if let Some(v) = self.skip_version {
             text += &format!("\n# Say nothing about this version.\nskip_version = \"{v}\"\n");
         }
@@ -346,6 +353,7 @@ mod tests {
                     vec![]
                 },
                 theme_wallpaper: hide_taskbar,
+                use_proxy: hide_taskbar,
                 look_for_updates: skins_said.then_some(hide_taskbar),
                 skip_version: Version::parse("0.2.0").filter(|_| hide_taskbar),
             };
@@ -391,6 +399,7 @@ mod tests {
             ("zoom = '100'", "whole number"),
             ("skin_zoom = 100", "a table"),
             ("skin_zoom = { 'a' = 301 }", "the zoom of a"),
+            ("use_proxy = 'yes'", "true or false"),
             ("look_for_updates = 'daily'", "true or false"),
             ("skip_version = 'new'", "0.2.0"),
             ("skip_version = 2", "0.2.0"),
