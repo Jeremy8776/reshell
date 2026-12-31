@@ -22,6 +22,7 @@ mod folder_facts;
 pub mod frame;
 mod helper_facts;
 mod key_facts;
+mod language_page;
 mod layout_page;
 pub mod live_page;
 pub mod packs;
@@ -60,6 +61,7 @@ use crate::shortcut;
 use crate::startup;
 use crate::theme;
 use crate::winkey;
+use crate::words::say;
 pub use add_page::Shown as AddPage;
 pub use base_page::Shown as BasePage;
 pub use connect_page::Shown as ConnectPage;
@@ -76,7 +78,7 @@ pub use theme_page::Shown as ThemePage;
 use windows::Win32::Foundation::HWND;
 use windows::core::Result;
 
-const SKIN: &str = concat!(
+pub const SKIN: &str = concat!(
     include_str!("panel.toml"),
     include_str!("home.toml"),
     include_str!("gallery.toml"),
@@ -147,9 +149,11 @@ impl App {
     /// Open the control panel, or bring it to the front.
     pub fn open_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
+            self.follow_words();
             let skin = match dress::skin(&self.panel_colors()) {
                 Ok(s) => s,
                 Err(e) => {
+                    self.language.rest();
                     menu::tell(self.control.0, &e);
                     return Ok(());
                 }
@@ -221,6 +225,7 @@ impl App {
         if self.panel.is_none() {
             return;
         }
+        self.keep_words();
         (self.startup, self.file_type) = (startup::state(), file_type::state());
         self.browse.about(&self.desk.file);
         let on = self.switched_on();
@@ -254,7 +259,12 @@ impl App {
             problems: self.desk.live.problems(),
             left_out: self.desk.live.left_out(),
             ever: self.desk.ever,
-            stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
+            stopped: self
+                .desk
+                .scripts
+                .stopped
+                .first()
+                .map(|(panel, p)| say!("{mistake} (panel \"{panel}\")", mistake = p, panel = panel)),
             silent: self.desk.silent_sources(),
             name: &skin.name,
             about: &skin.about,
@@ -314,6 +324,7 @@ impl App {
         values.extend(self.share_values());
         values.extend(self.base_values());
         values.extend(self.live_values());
+        values.extend(language_page::values(&self.language));
         let called = |f: &Path| skins.iter().find(|s| s.file == f).map(|s| s.name.clone());
         values.extend(safe::values(self.safe.as_ref(), &on, called));
         let Some(p) = &mut self.panel else { return };
@@ -363,6 +374,7 @@ impl App {
             self.listen(false);
             (self.panel, self.listed, self.browse) = (None, None, Browse::default());
             (self.add_page, self.share_page, self.base_page) = Default::default();
+            self.language.rest();
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
         }
@@ -427,6 +439,7 @@ impl App {
                 || self.obey_base(&order)
                 || self.obey_live(&order)
                 || self.obey_seeing(&order)
+                || self.obey_language(&order, &who)
                 || self.obey_safe(&order)
             {
                 continue;

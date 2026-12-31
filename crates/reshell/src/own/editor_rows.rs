@@ -1,6 +1,7 @@
 //! What the page of the skin editor shows: the topics with their things on the left, and on the right the few settings of
 //! one thing that belong to the topic. `editor.rs` knows what is chosen, and nothing is changed here.
 use super::editor::{Editor, color_text, id_of};
+use crate::words::{self as ours, say};
 use reshell_skin::knobs::{self, Means, Thing};
 use reshell_skin::topics::{TOPICS, Topic};
 use reshell_skin::words::{self, title};
@@ -10,21 +11,32 @@ fn text(s: impl Into<String>) -> Val {
     Val::Text(s.into())
 }
 
+/// The heading of a group of settings: a state, a spring, or one of the few groups that every part has.
+fn heading(group: &str, spring: bool) -> String {
+    let name = title(&group.replace("item.", "").replace("my.", ""));
+    match (name.strip_prefix("When "), name.strip_prefix("Highlight: ")) {
+        _ if spring => name,
+        (Some(state), _) => say!("When {state}", state = state),
+        (_, Some(state)) => say!("Highlight: {state}", state = state),
+        _ => ours::named(&name),
+    }
+}
+
 impl Editor {
     /// Everything the page shows, for the values under `my`.
     pub fn values(&mut self, skin: &Skin) -> Record {
         let thing = self.things.iter().find(|t| t.path == self.thing);
-        let (name, kind) = thing.map_or(("", ""), |t| (&t.name[..], &t.kind[..]));
+        let kind = thing.map_or("", |t| &t.kind[..]);
         let under = self.under.as_ref().and_then(|u| Some(title(u.1.last()?)));
         let mut out = Record::from([
             ("things".into(), Val::List(self.left(skin))),
-            ("thing".into(), text(title(name))),
-            ("kind".into(), text(words::kind(kind))),
+            ("thing".into(), text(thing.map_or(String::new(), Editor::called))),
+            ("kind".into(), text(ours::named(&words::kind(kind)))),
             ("knobs".into(), Val::List(self.rows(skin))),
             ("undo".into(), Val::Flag(self.step(true).is_some())),
             ("redo".into(), Val::Flag(self.step(false).is_some())),
-            ("note".into(), text(self.note.clone().unwrap_or_default())),
-            ("topic".into(), text(self.topic.name())),
+            ("note".into(), text(ours::of(self.note.as_deref().unwrap_or_default()))),
+            ("topic".into(), text(ours::named(self.topic.name()))),
             ("pointing".into(), Val::Flag(self.pointing)),
             ("under".into(), text(under.unwrap_or_default())),
         ]);
@@ -54,7 +66,7 @@ impl Editor {
             let one = |(n, c): (&String, &Color)| {
                 Record::from([
                     ("id".into(), text(n)),
-                    ("name".into(), text(words::color(n, &self.colors))),
+                    ("name".into(), text(self.color_name(n))),
                     ("color".into(), text(color_text(*c))),
                     ("active".into(), Val::Flag(*n == k.shown)),
                 ])
@@ -67,7 +79,7 @@ impl Editor {
             ("coloring".into(), Val::Flag(self.topic == Topic::Colors && !skin.colors.is_empty())),
             ("picking".into(), Val::Flag(is(Means::Color))),
             ("choosing".into(), Val::Flag(is(Means::Choice))),
-            ("chosen".into(), text(chosen.as_ref().map_or("", |k| &k.label))),
+            ("chosen".into(), text(chosen.as_ref().map_or(String::new(), |k| self.label(k)))),
             ("pure".into(), text(Color::from_hsl(h * 360.0, 1.0, 0.5).hex())),
             ("now".into(), text(color.map_or("none".into(), color_text))),
             ("words".into(), Val::List(words.unwrap_or_default())),
@@ -86,8 +98,8 @@ impl Editor {
             let open = topic == self.topic && !self.folded;
             out.push(Record::from([
                 ("id".into(), text(topic.name())),
-                ("heading".into(), text(topic.name())),
-                ("says".into(), text(topic.says())),
+                ("heading".into(), text(ours::named(topic.name()))),
+                ("says".into(), text(ours::named(topic.says()))),
                 ("open".into(), Val::Flag(open)),
             ]));
             if open {
@@ -104,13 +116,13 @@ impl Editor {
         let theme = self.topic == Topic::Colors && all.iter().any(|(t, _)| Editor::is_theme(&t.path));
         let row = |(t, more): &(&Thing, usize)| {
             let kind = match more {
-                0 => words::kind(&t.kind),
-                1 => "1 part".into(),
-                _ => format!("{more} parts"),
+                0 => ours::named(&words::kind(&t.kind)),
+                1 => say!("1 part"),
+                _ => say!("{n} parts", n = more),
             };
             Record::from([
                 ("id".into(), text(id_of(&t.path))),
-                ("name".into(), text(title(&t.name))),
+                ("name".into(), text(Editor::called(t))),
                 ("kind".into(), text(kind)),
                 // Not a part, which belongs to something above it.
                 ("top".into(), Val::Flag(t.path[0] != "part")),
@@ -126,7 +138,7 @@ impl Editor {
         if !single.is_empty() {
             out.push(Record::from([
                 ("id".into(), text("fine")),
-                ("tune".into(), text("Fine tune")),
+                ("tune".into(), text(say!("Fine tune"))),
                 ("open".into(), Val::Flag(self.fine)),
             ]));
             out.extend(single.into_iter().filter(|_| self.fine).map(row));
@@ -180,7 +192,7 @@ impl Editor {
                     let open = state.as_ref().is_some_and(|s| self.states.contains(s));
                     out.push(Record::from([
                         ("id".into(), text(format!("{}|~", id_of(&k.path[..k.path.len() - 1])))),
-                        ("heading".into(), text(title(&group.replace("item.", "").replace("my.", "")))),
+                        ("heading".into(), text(heading(group, k.path[0] == "springs"))),
                         ("spring".into(), Val::Flag(k.path[0] == "springs")),
                         ("state".into(), text(state.clone().unwrap_or_default())),
                         ("open".into(), Val::Flag(open)),
@@ -202,9 +214,9 @@ impl Editor {
             let swatch = if color { skin.color(&k.shown).map(color_text) } else { None };
             out.push(Record::from([
                 ("id".into(), text(id_of(&k.path))),
-                ("label".into(), text(&k.label)),
+                ("label".into(), text(self.label(k))),
                 ("shown".into(), text(self.said(k))),
-                ("says".into(), text(says)),
+                ("says".into(), text(ours::named(says))),
                 ("whole".into(), Val::Flag(whole)),
                 ("at".into(), Val::Num(self.at(k) as f64)),
                 ("set".into(), Val::Flag(k.written.is_some())),

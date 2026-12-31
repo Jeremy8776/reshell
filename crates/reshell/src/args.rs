@@ -13,6 +13,8 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell --check [skin]    look for mistakes in a skin without showing it
   reshell --check file.reskin
                             look for mistakes in a package, and say what is in it and what it will ask for
+  reshell --check languages\\fr.toml
+                            look for mistakes in a language of the control panel
   reshell --pack skin [file.reskin]
                             make a package out of a skin, or out of a folder with several, to pass it on. Its pack.toml says
                             the name, author, version and licence. See docs/SHARING.md

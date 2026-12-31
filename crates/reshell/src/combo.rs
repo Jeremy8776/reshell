@@ -28,6 +28,17 @@ const NAMED: [(VIRTUAL_KEY, &str, &str); 14] = [
     (VK_PAUSE, "pause", "Pause"),
 ];
 
+/// How they are shown, for the languages.
+#[cfg(test)]
+pub const NAMES: [&str; NAMED.len()] = {
+    let (mut out, mut i) = ([""; NAMED.len()], 0);
+    while i < out.len() {
+        out[i] = NAMED[i].2;
+        i += 1;
+    }
+    out
+};
+
 const MODIFIERS: [VIRTUAL_KEY; 6] = [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN, VK_CAPITAL];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,6 +1,7 @@
 //! The skin editor without its windows: the text that is being changed, what was changed before, and what is
 //! chosen. It knows the file only as text. `editor_rows.rs` says what the page shows of it, and `edits.rs` shows each new
 //! text on the screen and saves it.
+use crate::words::{self as ours, say};
 use reshell_skin::knobs::{self, Knob, Means, Thing, number};
 use reshell_skin::topics::Topic;
 use reshell_skin::{Color, Faint, words, write};
@@ -217,13 +218,36 @@ impl Editor {
 
     /// The value of a setting for people: a colour of the skin by what it is called here.
     pub fn said(&self, k: &Knob) -> String {
-        let named = k.means == Means::Color && self.colors.contains(&k.shown);
-        if named { words::color(&k.shown, &self.colors) } else { k.shown.clone() }
+        match &k.shown[..] {
+            name if k.means == Means::Color && self.colors.contains(&k.shown) => self.color_name(name),
+            // Something with settings of its own, and no value.
+            "its own" => say!("its own"),
+            other => other.into(),
+        }
+    }
+    /// What a colour is called here, in the language of the control panel. A name that the skin has made up stays.
+    pub fn color_name(&self, name: &str) -> String {
+        let usual = words::color(name, &self.colors);
+        let ours = ours::named(&usual);
+        let known = |n: &str| !words::color_says(n).is_empty();
+        let taken = self.colors.iter().any(|o| !known(o) && words::title(o) == ours);
+        if known(name) && !taken { ours } else { usual }
+    }
+    /// What a thing is called. Only what stands for the whole skin has a name of ours.
+    pub fn called(t: &Thing) -> String {
+        if t.path.len() == 1 { ours::named(&t.name) } else { words::title(&t.name) }
+    }
+    /// What a setting is called.
+    pub fn label(&self, k: &Knob) -> String {
+        if k.path[0] == "colors" { self.color_name(&k.path[1]) } else { ours::label(&k.label) }
     }
     /// The same the other way round: what was typed, as the file has it.
     pub fn meant(&self, k: &Knob, typed: &str) -> String {
-        let color = words::color_meant(typed, &self.colors).filter(|_| k.means == Means::Color);
-        color.map_or(typed, |c| &c[..]).to_string()
+        let shown = |n: &&String| self.color_name(n).to_lowercase() == typed.trim().to_lowercase();
+        let color =
+            self.colors.iter().find(|n| *n == typed.trim()).or_else(|| self.colors.iter().find(shown));
+        let color = color.or_else(|| words::color_meant(typed, &self.colors));
+        color.filter(|_| k.means == Means::Color).map_or(typed, |c| &c[..]).to_string()
     }
 
     /// Open or close the choice of a setting.

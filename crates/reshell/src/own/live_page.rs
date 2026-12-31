@@ -13,6 +13,7 @@ use crate::app::App;
 use crate::base::clean;
 use crate::desk::Desk;
 use crate::wanted::explained;
+use crate::words::{self, say};
 use reshell_skin::{Answer, AskKind, Record, Val, World};
 
 pub const ORDERS: [&str; 1] = ["live"];
@@ -42,8 +43,8 @@ struct Rows(Vec<Row>);
 
 impl Rows {
     /// A part of the page. Without any lines it says so.
-    fn part(&mut self, title: &str, none: &str, rows: Vec<Row>) {
-        self.0.push(Row { head: true, name: title.into(), says: String::new() });
+    fn part(&mut self, title: String, none: String, rows: Vec<Row>) {
+        self.0.push(Row { head: true, name: title, says: String::new() });
         if rows.is_empty() {
             self.0.push(row("", none));
         }
@@ -53,12 +54,12 @@ impl Rows {
 
 fn shown(v: &Val, open: &Open) -> String {
     match v {
-        Val::Nothing => "nothing".into(),
-        Val::Text(t) if t.is_empty() => "an empty text".into(),
+        Val::Nothing => say!("nothing"),
+        Val::Text(t) if t.is_empty() => say!("an empty text"),
         Val::Text(t) => open.show(t),
-        Val::List(l) if l.len() == 1 => "a list with 1 entry".into(),
-        Val::List(l) => format!("a list with {} entries", l.len()),
-        Val::Picture(..) => "a picture".into(),
+        Val::List(l) if l.len() == 1 => say!("a list with 1 entry"),
+        Val::List(l) => say!("a list with {n} entries", n = l.len()),
+        Val::Picture(..) => say!("a picture"),
         v => v.show(),
     }
 }
@@ -73,20 +74,22 @@ fn how(d: &Desk, place: usize, a: Option<&Answer>) -> String {
     let read = d.feeding.iter().any(|s| s.feed == place);
     let mut out = match a {
         _ if !d.may_see(&feed.from) => {
-            return "waits until you allow it, above on the page of the skin".into();
+            return say!("It waits until you allow it, above on the page of the skin.");
         }
-        _ if !d.ready(feed) => return "waits for something that you have to fill in".into(),
-        Some(a) if a.known && a.age == 0 => "answered less than a minute ago".to_string(),
-        Some(a) if a.known && a.age == 1 => "answered 1 minute ago".to_string(),
-        Some(a) if a.known => format!("answered {} minutes ago", a.age),
-        _ if !read => return "not read, because no open panel shows it".into(),
-        _ => "waits for its first answer".to_string(),
+        _ if !d.ready(feed) => return say!("It waits for something that you have to fill in."),
+        Some(a) if a.known && a.age == 0 => say!("It answered less than a minute ago."),
+        Some(a) if a.known && a.age == 1 => say!("It answered 1 minute ago."),
+        Some(a) if a.known => say!("It answered {n} minutes ago.", n = a.age),
+        _ if !read => return say!("It is not read, because no open panel shows it."),
+        _ => say!("It waits for its first answer."),
     };
     if let Some(why) = a.and_then(|a| a.failed.as_ref()) {
-        out += &format!(". The last try has failed: {why}");
+        out += " ";
+        out += &say!("The last try has failed: {why}.", why = words::of(why));
     }
     if !read {
-        out += ". Not read any more, because no open panel shows it";
+        out += " ";
+        out += &say!("Not read any more, because no open panel shows it.");
     }
     out
 }
@@ -96,17 +99,15 @@ fn source(d: &Desk, place: usize) -> Vec<Row> {
     let answer = d.session.fed.get(&feed.name).map(|a| &**a);
     let name = format!("data.{}", feed.name);
     let what = explained(feed);
-    let mut out = vec![
-        row(&name, what.split_once(": ").map_or(&what[..], |w| w.1)),
-        row("", format!("It {}.", how(d, place, answer))),
-    ];
+    let mut out =
+        vec![row(&name, what.split_once(": ").map_or(&what[..], |w| w.1)), row("", how(d, place, answer))];
     let Some(a) = answer.filter(|a| a.known && d.may_see(&feed.from)) else { return out };
     let (secret, all) = (private(&feed.from), Open::all());
     for field in feed.from.values() {
         let v = a.get(field);
         let says = match &v {
             Val::Text(t) if secret && !t.is_empty() => {
-                "a text, not shown because it is from what is yours".into()
+                say!("a text, not shown because it is from what is yours")
             }
             v => shown(v, &all),
         };
@@ -115,12 +116,12 @@ fn source(d: &Desk, place: usize) -> Vec<Row> {
     if feed.from.lists() {
         let fields = feed.from.fields().join(", ");
         let says = shown(&Val::List(a.list.clone()), &all);
-        out.push(row("entries", format!("{says}, each with {fields}")));
+        out.push(row(say!("entries"), say!("{list}, each with {fields}", list = says, fields = fields)));
         if secret {
-            out.push(row("", "What is in them is yours, so it is not shown here."));
+            out.push(row("", say!("What is in them is yours, so it is not shown here.")));
         } else {
             let first = a.list.iter().take(MOST_ENTRIES).enumerate();
-            out.extend(first.map(|(i, e)| row(format!("entry {}", i + 1), entry(e, &all))));
+            out.extend(first.map(|(i, e)| row(say!("entry {n}", n = i + 1), entry(e, &all))));
         }
     }
     out
@@ -131,53 +132,62 @@ fn rows(d: &Desk, world: &World) -> Vec<Row> {
     let (skin, s) = (d.live.skin(), &d.session);
     let mut out = Rows::default();
     let wrong = d.live.problems().into_iter().flat_map(|p| &p.0).map(|p| row("", p.to_string()));
-    let stopped =
-        d.scripts.stopped.iter().map(|(panel, p)| row(panel, format!("its script was stopped: {p}")));
-    let silent = d.silent_sources().into_iter().map(|s| row("", s));
+    let stopped = d
+        .scripts
+        .stopped
+        .iter()
+        .map(|(panel, p)| row(panel, say!("its script was stopped: {mistake}", mistake = p)));
+    let silent = d.silent_sources().into_iter().map(|s| row("", words::of(&s)));
     let left = d.live.left_out().iter().map(|l| row("", l.what.to_string()));
-    out.part("Mistakes", "None.", wrong.chain(stopped).chain(silent).chain(left).collect());
+    out.part(say!("Mistakes"), say!("None."), wrong.chain(stopped).chain(silent).chain(left).collect());
     if !d.shown {
-        out.part("Now", "The skin is off, so nothing is read for it and nothing happens in it.", vec![]);
+        let off = say!("The skin is off, so nothing is read for it and nothing happens in it.");
+        out.part(say!("Now"), off, vec![]);
         return numbered(out);
     }
     let script = |w: &str| d.live.scripts().values().any(|s| reshell_script::mentions(s, w));
     let readings = skin.readings(world, &script);
     let readings = readings.iter().map(|(n, v)| row(n, v)).collect();
-    out.part("Readings of the computer", "It uses none.", readings);
+    out.part(say!("Readings of the computer"), say!("It uses none."), readings);
     let sources = (0..skin.feeds.len()).flat_map(|i| source(d, i)).collect();
-    out.part("Its sources", "It has none.", sources);
+    out.part(say!("Its sources"), say!("It has none."), sources);
 
-    let words = Open::of(d);
+    let open = Open::of(d);
     let mut own = vec![];
     for (name, v) in &s.my {
-        own.push(row(format!("my.{name}"), shown(v, &words)));
+        own.push(row(format!("my.{name}"), shown(v, &open)));
         if let Val::List(l) = v {
             let first = l.iter().take(MOST_ENTRIES).enumerate();
-            own.extend(first.map(|(i, e)| row(format!("entry {}", i + 1), entry(e, &words))));
+            own.extend(first.map(|(i, e)| row(say!("entry {n}", n = i + 1), entry(e, &open))));
         }
     }
-    out.part("Its own values", "It has none.", own);
+    out.part(say!("Its own values"), say!("It has none."), own);
     let asked = skin.ask.iter().map(|a| {
         let is = s.ask.get(&a.name);
         let says = match (&a.kind, is) {
-            (AskKind::Secret { .. }, _) => "a secret, never shown".into(),
-            (AskKind::Folder, Some(_)) => "a folder of yours".into(),
-            (_, is) => is.map_or("nothing".into(), Val::show),
+            (AskKind::Secret { .. }, _) => say!("a secret, never shown"),
+            (AskKind::Folder, Some(_)) => say!("a folder of yours"),
+            (_, is) => is.map_or_else(|| say!("nothing"), Val::show),
         };
         row(format!("ask.{}", a.name), says)
     });
     let asked: Vec<Row> = asked.collect();
     if !asked.is_empty() {
-        out.part("What you have filled in", "", asked);
+        out.part(say!("What you have filled in"), String::new(), asked);
     }
-    out.part("States that are on", "None.", s.states_on().map(|(of, state)| row(of, state)).collect());
-    let open = (0..skin.panels.len()).filter(|p| s.is_open(skin, *p));
-    out.part("Open panels", "None.", open.map(|p| row(&skin.panels[p].name, "open")).collect());
+    let states = s.states_on().map(|(of, state)| row(of, state)).collect();
+    out.part(say!("States that are on"), say!("None."), states);
+    let panels = (0..skin.panels.len()).filter(|p| s.is_open(skin, *p));
+    out.part(
+        say!("Open panels"),
+        say!("None."),
+        panels.map(|p| row(&skin.panels[p].name, say!("open"))).collect(),
+    );
     if !d.live.scripts().is_empty() {
-        let said = d.scripts.said.iter().map(|(panel, line)| row(panel, words.show(line))).collect();
+        let said = d.scripts.said.iter().map(|(panel, line)| row(panel, open.show(line))).collect();
         out.part(
-            "What its scripts have printed",
-            "Nothing yet. print(\"a word\") in a script comes out here.",
+            say!("What its scripts have printed"),
+            say!("Nothing yet. print(\"a word\") in a script comes out here."),
             said,
         );
     }
@@ -189,7 +199,7 @@ fn numbered(all: Rows) -> Vec<Row> {
     let more = all.len().saturating_sub(MOST_ROWS);
     if more > 0 {
         all.truncate(MOST_ROWS);
-        all.push(row("", format!("And {more} more lines.")));
+        all.push(row("", say!("And {n} more lines.", n = more)));
     }
     all
 }

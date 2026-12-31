@@ -6,6 +6,7 @@ use super::shelves::Page;
 use crate::app::App;
 use crate::layouts::{Layout, Layouts};
 use crate::theme;
+use crate::words::{self, say};
 use reshell_skin::{Record, Val, Who};
 
 pub const ORDERS: [&str; 8] = [
@@ -31,12 +32,12 @@ pub struct Shown {
 /// What is in it, in one line.
 fn about(l: &Layout) -> String {
     let skins = match l.skins.len() {
-        0 => "No skins".into(),
-        1 => "1 skin".into(),
-        n => format!("{n} skins"),
+        0 => say!("No skins"),
+        1 => say!("1 skin"),
+        n => say!("{n} skins", n = n),
     };
     match l.theme.as_deref() {
-        Some(t) => format!("{skins}, with the theme {}", theme::folder_of(t)),
+        Some(t) => say!("{skins}, with the theme {theme}", skins = skins, theme = theme::folder_of(t)),
         None => skins,
     }
 }
@@ -47,9 +48,9 @@ pub fn values(all: &Layouts, is: &Layout, shown: &Shown) -> Record {
         let chosen = all.now.as_deref() == Some(&l.name);
         let same = l.same(is);
         let state = match (chosen, same) {
-            (_, true) => "This is how it is now. ",
-            (true, false) => "You have changed something since. ",
-            _ => "",
+            (_, true) => say!("This is how it is now.") + " ",
+            (true, false) => say!("You have changed something since.") + " ",
+            _ => String::new(),
         };
         Record::from([
             ("id".into(), text(&l.name)),
@@ -63,7 +64,7 @@ pub fn values(all: &Layouts, is: &Layout, shown: &Shown) -> Record {
     Record::from([
         ("layouts".into(), Val::List(all.all.iter().map(row).collect())),
         ("has_layouts".into(), Val::Flag(!all.all.is_empty())),
-        ("layout_note".into(), text(&shown.note)),
+        ("layout_note".into(), text(words::lines(&shown.note))),
         ("layout_before".into(), text(all.before.as_ref().map(about).unwrap_or_default())),
     ])
 }

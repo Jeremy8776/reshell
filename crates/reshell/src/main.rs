@@ -126,6 +126,7 @@ mod watch;
 mod web;
 mod window;
 mod winkey;
+mod words;
 mod zoom;
 
 use args::Todo;
@@ -174,6 +175,9 @@ fn main() -> ExitCode {
         Ok(Todo::Remove { everything }) => setup::remove(everything).map(|told| println!("{told}")),
         Ok(Todo::BeforeUpdate(folder)) => setup::before_update(&folder).map(|told| println!("{told}")),
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
+        Ok(Todo::Check(file)) if words::is_language(Path::new(&file)) => {
+            words::check(Path::new(&file)).map(|told| println!("{told}"))
+        }
         Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
         Ok(Todo::Base { skin, what }) => return ExitCode::from(base::run(&skin, &what)),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),

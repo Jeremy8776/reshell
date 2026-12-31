@@ -2,7 +2,7 @@
 use super::*;
 
 #[test]
-fn connections_have_their_buttons() {
+pub fn connections_have_their_buttons() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("to_connections");
     let new = ["connect_field", "sign_service", "connect_paste", "connect_file"];
@@ -16,7 +16,7 @@ fn connections_have_their_buttons() {
 }
 
 #[test]
-fn a_package_is_looked_at_before_its_button() {
+pub fn a_package_is_looked_at_before_its_button() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("add_skins");
     let all = |more: &[&'static str]| {
@@ -38,7 +38,7 @@ fn a_package_is_looked_at_before_its_button() {
 }
 
 #[test]
-fn a_skin_is_passed_on_from_its_page() {
+pub fn a_skin_is_passed_on_from_its_page() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("more_head");
     p.click("share");
@@ -59,7 +59,7 @@ fn a_skin_is_passed_on_from_its_page() {
 
 /// Quiet as long as there is nothing new, and then a line with a way to the page.
 #[test]
-fn news_of_the_base_lead_to_a_page_with_the_button() {
+pub fn news_of_the_base_lead_to_a_page_with_the_button() {
     let mut p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
     let before = p.stops();
     p.session.my.extend(crate::own::base_page::made());
@@ -89,7 +89,7 @@ fn news_of_the_base_lead_to_a_page_with_the_button() {
 }
 
 #[test]
-fn live_values_can_be_read_to_the_end() {
+pub fn live_values_can_be_read_to_the_end() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("more_head");
     p.click("live");
@@ -106,7 +106,7 @@ fn live_values_can_be_read_to_the_end() {
 }
 
 #[test]
-fn a_sign_in_has_its_buttons() {
+pub fn a_sign_in_has_its_buttons() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("to_connections");
     let turn = |p: &mut Page, client: bool, waits: bool| {
@@ -124,7 +124,7 @@ fn a_sign_in_has_its_buttons() {
 }
 
 #[test]
-fn a_safe_start_shows_its_skins_first() {
+pub fn a_safe_start_shows_its_skins_first() {
     use crate::safe::{Safe, Why, values};
     let at = crate::own::Browse::default();
     let mut p = Page::new(&Facts { at: &at, ..full(&[]) }, LEAST);

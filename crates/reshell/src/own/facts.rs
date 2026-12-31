@@ -14,6 +14,7 @@ use crate::permit::Wish;
 use crate::startup;
 use crate::theme::{self, Pick};
 use crate::theme_wall::Heard;
+use crate::words::{self, say};
 use crate::zoom::Zooms;
 use reshell_skin::{Asks, Edge, LeftOut, Passing, Problems, RECYCLE_BIN, Record, Val, whose};
 use std::path::{Path, PathBuf};
@@ -133,7 +134,7 @@ pub fn text(s: impl Into<String>) -> Val {
     Val::Text(s.into())
 }
 pub fn count(n: usize) -> String {
-    if n == 1 { "1 mistake".into() } else { format!("{n} mistakes") }
+    if n == 1 { say!("1 mistake") } else { say!("{n} mistakes", n = n) }
 }
 
 /// The colours that stand for a skin. One that cannot be read has none.
@@ -162,31 +163,34 @@ fn place(f: &Facts) -> String {
         return String::new();
     }
     if !f.shown {
-        return "It is on, but there is nothing to show until its mistakes are gone.".into();
+        return say!("It is on, but there is nothing to show until its mistakes are gone.");
     }
     let mut out = vec![];
     if let Some((edge, line)) = &f.row {
         let edge = match edge {
-            Edge::Top => "at the top",
-            Edge::Bottom => "at the bottom",
-            Edge::Left => "on the left",
-            Edge::Right => "on the right",
+            Edge::Top => say!("at the top"),
+            Edge::Bottom => say!("at the bottom"),
+            Edge::Left => say!("on the left"),
+            Edge::Right => say!("on the right"),
         };
-        out.push(format!(
-            "Its bar {edge} stands in row {}, because there is no more room beside the others.",
-            line + 1
+        out.push(say!(
+            "Its bar {edge} stands in row {n}, because there is no more room beside the others.",
+            edge = edge,
+            n = line + 1
         ));
     }
     if let Some(name) = &f.instead {
-        out.push(format!("{name} arranges the windows, because it was on first."));
+        out.push(say!("{name} arranges the windows, because it was on first.", name = name));
     }
     if f.moved {
-        out.push("You have moved it.".into());
+        out.push(say!("You have moved it."));
     }
     out.join(" ")
 }
 
-pub const LATER: &str = "It asks you when it first needs to.";
+pub fn later() -> String {
+    say!("It asks you when it first needs to.")
+}
 
 /// The number of the row about the clipboard history among those about folders. No folder of a skin can be called that.
 pub const CLIPS: &str = "clipboard";
@@ -194,8 +198,8 @@ pub const CLIPS: &str = "clipboard";
 pub const SEARCH: &str = "search";
 
 /// A question that stands apart from the others, with what follows from a yes and from a no.
-fn apart(id: &str, what: String, answer: Option<bool>, yes: &str, no: &str) -> Record {
-    let said = answer.map_or(LATER, |a| if a { yes } else { no });
+fn apart(id: &str, what: String, answer: Option<bool>, yes: String, no: String) -> Record {
+    let said = answer.map_or_else(later, |a| if a { yes } else { no });
     Record::from([
         ("id".into(), text(id)),
         ("text".into(), text(what)),
@@ -206,14 +210,19 @@ fn apart(id: &str, what: String, answer: Option<bool>, yes: &str, no: &str) -> R
 }
 
 fn clips(answer: Option<bool>) -> Record {
-    let what = "show the texts that you have copied, put one back on the clipboard, and take them out of Windows' history";
-    apart(CLIPS, what.into(), answer, "It can see your clipboard history.", "It sees nothing of it.")
+    let what = say!(
+        "show the texts that you have copied, put one back on the clipboard, and take them out of Windows' history"
+    );
+    apart(CLIPS, what, answer, say!("It can see your clipboard history."), say!("It sees nothing of it."))
 }
 
 fn search(folders: &[String], answer: Option<bool>) -> Record {
-    let all: Vec<String> = folders.iter().map(|f| whose(f)).collect();
-    let what = format!("look for files by their names in {}, and in all folders inside", all.join(", "));
-    apart(SEARCH, what, answer, "It does so while you type.", "It looks for none.")
+    let all: Vec<String> = folders.iter().map(|f| words::of(&whose(f))).collect();
+    let what = say!(
+        "look for files by their names in {folders}, and in all folders inside",
+        folders = all.join(", ")
+    );
+    apart(SEARCH, what, answer, say!("It does so while you type."), say!("It looks for none."))
 }
 
 /// What it wants to do with the files in this folder.
@@ -221,28 +230,32 @@ fn change((folder, answer): &(String, Option<bool>)) -> Record {
     if folder == RECYCLE_BIN || folder.starts_with(r"\\") {
         let what = Wish::Change(folder.clone());
         let what = if folder == RECYCLE_BIN { what } else { Wish::Server(folder.clone()) };
+        let what = words::all(&what.lines()).join(" ");
         return apart(
             folder,
-            what.lines().join(" "),
+            what,
             *answer,
-            "It does so when you click that in it.",
-            "It does not.",
+            say!("It does so when you click that in it."),
+            say!("It does not."),
         );
     }
-    let what = "change files in {}: rename and move them, put them into the Recycle Bin, copy into it and make folders";
-    let what = what.replace("{}", &whose(folder));
-    apart(folder, what, *answer, "It does so when you click that in it.", "It can only show them.")
+    let what = say!(
+        "change files in {folder}: rename and move them, put them into the Recycle Bin, copy into it and make folders",
+        folder = words::of(&whose(folder))
+    );
+    let yes = say!("It does so when you click that in it.");
+    apart(folder, what, *answer, yes, say!("It can only show them."))
 }
 
 /// What it says about itself, and what nobody is asked about but may wonder.
 fn about(f: &Facts) -> String {
-    let hears =
-        "It shows how loud the sound of this computer is. It gets only that, and never the sound itself.";
-    [f.about, if f.hears { hears } else { "" }]
-        .into_iter()
-        .filter(|t| !t.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
+    let hears = f.hears.then(|| {
+        say!(
+            "It shows how loud the sound of this computer is. It gets only that, and never the sound itself."
+        )
+    });
+    let all = [f.about.to_string(), hears.unwrap_or_default()];
+    all.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 pub fn values(f: &Facts) -> Record {
@@ -250,38 +263,40 @@ pub fn values(f: &Facts) -> Record {
         f.problems.iter().flat_map(|p| &p.0).take(MOST).map(|p| p.to_string()).collect();
     let state = match f.problems {
         Some(p) => {
-            let still = match (f.ever, f.shown) {
-                (true, true) => ", so the last good version is shown",
-                (false, true) => ", so the built-in skin is shown",
-                _ => "",
-            };
-            format!("{}{still}", count(p.0.len()))
+            let count = count(p.0.len());
+            match (f.ever, f.shown) {
+                (true, true) => say!("{mistakes}, so the last good version is shown", mistakes = count),
+                (false, true) => say!("{mistakes}, so the built-in skin is shown", mistakes = count),
+                _ => count,
+            }
         }
-        None if f.stopped.is_some() => "A script was stopped".into(),
-        None if !f.silent.is_empty() => "A source does not answer".into(),
-        None if f.left_out.iter().any(|l| l.typo) => "Something is missing".into(),
+        None if f.stopped.is_some() => say!("A script was stopped"),
+        None if !f.silent.is_empty() => say!("A source does not answer"),
+        None if f.left_out.iter().any(|l| l.typo) => say!("Something is missing"),
         None if !f.left_out.is_empty() => {
-            let more = f.left_out.len() - 1;
-            let more = if more > 0 { format!(", and {more} more") } else { String::new() };
-            format!("No mistakes. In {}{more}", f.left_out[0].what)
+            let first = &f.left_out[0].what;
+            match f.left_out.len() - 1 {
+                0 => say!("No mistakes. In {place}", place = first),
+                n => say!("No mistakes. In {place}, and {n} more", place = first, n = n),
+            }
         }
-        None => "No mistakes".into(),
+        None => say!("No mistakes"),
     };
     // One that was deleted on purpose is said beside the file. It is no reason to turn the page round.
     if f.problems.is_none() {
         lines.extend(f.left_out.iter().filter(|l| l.typo).take(MOST).map(|l| l.what.to_string()));
     }
     lines.extend(f.stopped.clone());
-    lines.extend(f.silent.iter().cloned());
+    lines.extend(words::all(&f.silent));
     let answer = match f.answer {
-        Some(true) => "It may do this at any time.",
-        Some(false) => "It can do none of this.",
-        None => LATER,
+        Some(true) => say!("It may do this at any time."),
+        Some(false) => say!("It can do none of this."),
+        None => later(),
     };
     let broken = !lines.is_empty();
     let mut all_keys: Vec<String> = f.opens.then(|| keys(f)).into_iter().collect();
-    all_keys.extend(f.opens_key.then(|| windows_key(f).into()));
-    all_keys.extend(f.opens_tab.then(|| alt_tab(f).into()));
+    all_keys.extend(f.opens_key.then(|| windows_key(f)));
+    all_keys.extend(f.opens_tab.then(|| alt_tab(f)));
     // Of a skin that never worked only the folder is known.
     let folder = shelf::folder_of(f.chosen);
     let sought = (!f.search.0.is_empty()).then(|| search(f.search.0, f.search.1));
@@ -302,7 +317,7 @@ pub fn values(f: &Facts) -> Record {
             "asks".into(),
             Val::Flag(f.ever && !(f.asks.nothing() && f.clips.is_none() && f.search.0.is_empty())),
         ),
-        ("wants".into(), text(f.asks.lines().join("\n"))),
+        ("wants".into(), text(words::all(&f.asks.lines()).join("\n"))),
         ("answer".into(), text(answer)),
         (
             "changes".into(),

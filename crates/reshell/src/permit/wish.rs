@@ -48,12 +48,18 @@ impl Wish {
                 vec![format!("show the folders that the computer {} shares, and open the files there that you click", name(server))]
             }
             Wish::Change(folder) => {
-                let inside = if [COMPUTER, NETWORK].contains(&&folder[..]) { "" } else { " and in all folders inside it" };
-                vec![format!(
-                    "change files in {}{inside}: give them another name, move them, put them into the Recycle Bin, copy \
-                     files into it and make new files and folders",
-                    whose(folder)
-                )]
+                let whose = whose(folder);
+                vec![if [COMPUTER, NETWORK].contains(&&folder[..]) {
+                    format!(
+                        "change files in {whose}: give them another name, move them, put them into the Recycle Bin, copy \
+                         files into it and make new files and folders"
+                    )
+                } else {
+                    format!(
+                        "change files in {whose} and in all folders inside it: give them another name, move them, put them \
+                         into the Recycle Bin, copy files into it and make new files and folders"
+                    )
+                }]
             }
             Wish::Helper(p) => vec![format!("run {}", p.command())],
             Wish::Clips => vec![

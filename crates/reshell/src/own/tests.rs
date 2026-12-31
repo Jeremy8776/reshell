@@ -48,6 +48,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
         &base_page::ORDERS,
         &live_page::ORDERS,
         &seeing::ORDERS,
+        &language_page::ORDERS,
         &crate::safe::ORDERS,
     ]
     .concat();
@@ -67,6 +68,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
     given.extend(base_page::values(&Default::default()));
     given.extend(live_page::made());
     given.extend(crate::safe::values(None, &[], |_| None));
+    given.extend(language_page::values(&Default::default()));
     given.extend(share_page::FIELDS.map(|n| (n.into(), Val::Text(String::new()))));
     given.extend(["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))));
     given.extend(["room", "column"].map(|n| (n.into(), Val::Num(0.0))));

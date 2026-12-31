@@ -12,6 +12,7 @@ use super::sign_page::{self, Sign};
 use crate::app::App;
 use crate::clipboard;
 use crate::items::{Connection, Items};
+use crate::words::{self, say};
 use reshell_items::{ended, sentences};
 use reshell_skin::{Record, Val, Who};
 use std::path::Path;
@@ -41,17 +42,18 @@ pub struct Shown {
 /// How it does, in one line, and whether that is bad.
 fn state(all: &Items, c: &Connection) -> (String, bool) {
     if let Some(e) = all.wrong(c) {
-        return (format!("It does not work: {}", ended(&e)), true);
+        return (say!("It does not work: {why}", why = ended(&words::of(&e))), true);
     }
     let Some(b) = all.heard(c.number).and_then(|h| h.book.as_ref()) else {
-        return ("It is being read.".into(), false);
+        return (say!("It is being read."), false);
     };
     let count = match b.entries.len() {
-        1 => "1 entry".into(),
-        n => format!("{n} entries"),
+        1 => say!("1 entry"),
+        n => say!("{n} entries", n = n),
     };
-    let left = b.why.as_ref().map(|why| format!("Left out: {}. The first one, {why}", b.left));
-    let bad: Vec<String> = b.lacks.iter().cloned().chain(left).collect();
+    let left = b.why.as_ref();
+    let left = left.map(|why| say!("Left out: {n}. The first one, {why}", n = b.left, why = words::of(why)));
+    let bad: Vec<String> = b.lacks.iter().map(|l| words::of(l)).chain(left).collect();
     let all: Vec<String> = std::iter::once(count).chain(bad.iter().cloned()).collect();
     (sentences(&all), !bad.is_empty())
 }
@@ -62,7 +64,7 @@ fn mend(all: &Items, c: &Connection) -> String {
     let mut hosts: Vec<String> = links.iter().map(|l| l.host.to_string()).collect();
     hosts.sort();
     hosts.dedup();
-    hosts.join(" and ")
+    words::listed(&hosts)
 }
 
 /// Everything the page shows, except the name that is being typed.
@@ -72,7 +74,7 @@ pub fn values(all: &Items, shown: &Shown, sign: &Sign) -> Record {
         Record::from([
             ("id".into(), text(c.number.to_string())),
             ("name".into(), text(&c.name)),
-            ("from".into(), text(c.shown(&all.services))),
+            ("from".into(), text(words::of(&c.shown(&all.services)))),
             ("state".into(), text(state)),
             ("bad".into(), Val::Flag(bad)),
             ("sign".into(), Val::Flag(all.sign_again(c).is_some())),
@@ -85,7 +87,7 @@ pub fn values(all: &Items, shown: &Shown, sign: &Sign) -> Record {
     out.extend(Record::from([
         ("has_connections".into(), Val::Flag(!rows.is_empty())),
         ("connections".into(), Val::List(rows)),
-        ("connect_note".into(), text(&shown.note)),
+        ("connect_note".into(), text(words::of(&shown.note))),
     ]));
     out
 }
@@ -121,10 +123,10 @@ impl App {
             }
             ("connect_paste", _) => match clipboard::get(self.control.0).filter(|t| !t.trim().is_empty()) {
                 Some(address) => self.connect(|i, name| i.connected.add_address(name, &address)),
-                None => Err("There is no address to paste. Copy it first.".into()),
+                None => Err(say!("There is no address to paste. Copy it first.")),
             },
             ("connect_file", _) => {
-                match choose_file(self.panel_window(), "A file with events, tasks or notes") {
+                match choose_file(self.panel_window(), &say!("A file with events, tasks or notes")) {
                     Some(file) => self.connect(|i, name| i.connected.add_file(name, Path::new(&file))),
                     None => Ok(()),
                 }

@@ -9,6 +9,7 @@ use super::facts::{count, text, tile};
 use super::packs::Group;
 use super::shelf::{self, Found};
 use super::trail::{self, Past};
+use crate::words::say;
 use reshell_skin::{Record, SkinKind, Val};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -105,35 +106,45 @@ pub(super) struct Folder<'a> {
 const DEMOS: u8 = 5;
 // The pack that Reshell brings. It is one by name only: its skins stay where they are, because what the person has switched
 // on, allowed and picked is kept by their paths.
-const ROOF: &str = "Default";
-const ROOF_ABOUT: &str =
-    "The pack that comes with Reshell. Switch on what you like, or click a picture to see more.";
+fn roof() -> (String, String) {
+    let about =
+        say!("The pack that comes with Reshell. Switch on what you like, or click a picture to see more.");
+    (say!("Default"), about)
+}
 
-/// In which folder a skin is: the place of that in the list, its name, and what it says.
-fn folder_of(s: &Found) -> (u8, String, &'static str) {
-    let (at, name, about) = match (&s.group, s.kind) {
+/// The place of a folder in the list, what it is called in its number, and its name and what it says for the person. In a number the
+/// name is always the English one, so a folder stays open when the language changes.
+type Kind = (u8, String, String, String);
+
+fn folder_of(s: &Found) -> Kind {
+    let (at, id, name, about) = match (&s.group, s.kind) {
         (Group::Default, Some(SkinKind::Bar)) => {
-            (0, "Taskbars and docks", "At an edge of the screen, with your windows and a clock.")
+            let about = say!("At an edge of the screen, with your windows and a clock.");
+            (0, "Taskbars and docks", say!("Taskbars and docks"), about)
         }
         (Group::Default, Some(SkinKind::Panel)) => (
             1,
             "Menus",
-            "A button on the bar that opens more: Start, search, notifications, sound and network.",
+            say!("Menus"),
+            say!("A button on the bar that opens more: Start, search, notifications, sound and network."),
         ),
         (Group::Default, Some(SkinKind::Widget)) => {
-            (2, "Widgets", "On the desktop all the time: the calendar, notes, the weather.")
+            let about = say!("On the desktop all the time: the calendar, notes, the weather.");
+            (2, "Widgets", say!("Widgets"), about)
         }
         (Group::Default, Some(SkinKind::Window)) => {
-            (3, "Files and windows", "They show your files, or arrange the windows of other programs.")
+            let about = say!("They show your files, or arrange the windows of other programs.");
+            (3, "Files and windows", say!("Files and windows"), about)
         }
-        (Group::Default, None) => (4, "More", "Other skins that come with Reshell."),
+        (Group::Default, None) => (4, "More", say!("More"), say!("Other skins that come with Reshell.")),
         (Group::Default, Some(SkinKind::Demo)) => {
-            (DEMOS, "Demos", "Only to try out what a skin can do. Nothing you need for every day.")
+            let about = say!("Only to try out what a skin can do. Nothing you need for every day.");
+            (DEMOS, "Demos", say!("Demos"), about)
         }
-        (Group::Yours, _) => (6, "Your own", "Skins that you have copied or made."),
-        (Group::Pack(name), _) => return (7, name.clone(), "A pack of skins."),
+        (Group::Yours, _) => (6, "Your own", say!("Your own"), say!("Skins that you have copied or made.")),
+        (Group::Pack(name), _) => return (7, name.clone(), name.clone(), say!("A pack of skins.")),
     };
-    (at, name.into(), about)
+    (at, id.into(), name, about)
 }
 
 /// Place after place, each with its folders, a roof before those below it. The place is named when there are several.
@@ -148,38 +159,33 @@ pub(super) fn folders(skins: &[Found]) -> Vec<Folder<'_>> {
     let many = places.len() > 1;
     let mut out: Vec<Folder> = vec![];
     for (place, called) in places.iter().zip(&names) {
-        let mut its: Vec<(u8, String, &str, &Found)> = skins
-            .iter()
-            .filter(|s| s.place() == *place)
-            .map(|s| {
-                let (at, name, about) = folder_of(s);
-                (at, name, about, s)
-            })
-            .collect();
+        let its = skins.iter().filter(|s| s.place() == *place);
+        let mut its: Vec<(Kind, &Found)> = its.map(|s| (folder_of(s), s)).collect();
         // Within a folder they stay in the order in which they came.
-        its.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-        let in_place = |name: &str| if many { format!("{name} in {called}") } else { name.into() };
+        its.sort_by(|(a, _), (b, _)| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        let in_place =
+            |name: String| if many { say!("{name} in {place}", name = name, place = called) } else { name };
         let place = if many { called.clone() } else { String::new() };
         // They come first, because of their numbers.
-        let ours: Vec<&Found> = its.iter().map(|i| i.3).filter(|s| s.group == Group::Default).collect();
+        let ours: Vec<&Found> = its.iter().map(|i| i.1).filter(|s| s.group == Group::Default).collect();
         if !ours.is_empty() {
-            let (id, name) = (format!("{called}|in"), in_place(ROOF));
+            let (id, (name, about)) = (format!("{called}|in"), roof());
             out.push(Folder {
                 id,
-                name,
+                name: in_place(name),
                 place: String::new(),
-                about: ROOF_ABOUT.into(),
+                about,
                 demo: false,
                 skins: ours,
             });
         }
-        for (at, name, about, s) in its {
+        for ((at, id, name, about), s) in its {
             let below = s.group == Group::Default;
-            let id = format!("{called}|{}{at}|{name}", if below { "in|" } else { "" });
+            let id = format!("{called}|{}{at}|{id}", if below { "in|" } else { "" });
             if out.last().is_none_or(|f| f.id != id) {
                 let (name, place) =
-                    if below { (name, place.clone()) } else { (in_place(&name), String::new()) };
-                out.push(Folder { id, name, place, about: about.into(), demo: at == DEMOS, skins: vec![] });
+                    if below { (name, place.clone()) } else { (in_place(name), String::new()) };
+                out.push(Folder { id, name, place, about, demo: at == DEMOS, skins: vec![] });
             }
             if let Some(f) = out.last_mut() {
                 f.skins.push(s);
@@ -200,8 +206,8 @@ pub fn holder(skins: &[Found], file: &Path) -> Option<String> {
 }
 
 fn on_text(on: usize, all: usize) -> String {
-    let skins = if all == 1 { "1 skin".into() } else { format!("{all} skins") };
-    if on == 0 { skins } else { format!("{skins}, {on} on") }
+    let skins = if all == 1 { say!("1 skin") } else { say!("{n} skins", n = all) };
+    if on == 0 { skins } else { say!("{skins}, {n} on", skins = skins, n = on) }
 }
 
 fn shown(file: Option<&PathBuf>) -> String {
@@ -245,13 +251,15 @@ pub(super) fn row(s: &Found, all: &[Found], on: &[PathBuf], chosen: &Path) -> Re
     };
     let place = if elsewhere { shelf::folder_name(s.place()) } else { String::new() };
     let demo = s.kind == Some(SkinKind::Demo);
-    let label = [&named[..], &says, pack, &place, if demo { "demo" } else { "" }];
+    let marked = if demo { say!("demo") } else { String::new() };
+    let label = [&named[..], &says, pack, &place, &marked];
     let label = label.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
     let is_on = on.contains(&s.file);
     // Two with one name need more than that name.
-    let which = if twice { format!("{named} in {}", s.folder) } else { named.clone() };
-    let which = if pack.is_empty() { which } else { format!("{which} of {pack}") };
-    let switch = format!("Switch {which} {}", if is_on { "off" } else { "on" });
+    let which = if twice { say!("{name} in {place}", name = named, place = s.folder) } else { named.clone() };
+    let which = if pack.is_empty() { which } else { say!("{name} of {pack}", name = which, pack = pack) };
+    let switch =
+        if is_on { say!("Switch {name} off", name = which) } else { say!("Switch {name} on", name = which) };
     let mut row = Record::from([
         ("id".into(), text(s.file.display().to_string())),
         ("name".into(), text(named)),
@@ -287,17 +295,20 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         let wrong = f.skins.iter().filter(|s| s.mistakes > 0).count();
         let says = match wrong {
             0 => on_text(its_on, f.skins.len()),
-            1 => "1 skin with mistakes".into(),
-            n => format!("{n} skins with mistakes"),
+            1 => say!("1 skin with mistakes"),
+            n => say!("{n} skins with mistakes", n = n),
         };
-        let place = if f.place.is_empty() { String::new() } else { format!(" in {}", f.place) };
+        let whole = match &f.place[..] {
+            "" => f.name.clone(),
+            place => say!("{name} in {place}", name = f.name, place = place),
+        };
         let mut head = Record::from([
             ("id".into(), text(&f.id)),
             ("heading".into(), text(&f.name)),
             ("icon".into(), text(icon(f))),
             ("says".into(), text(&says)),
             ("about".into(), text(&f.about)),
-            ("label".into(), text(format!("{}{place}, {says}", f.name))),
+            ("label".into(), text(format!("{whole}, {says}"))),
             ("open".into(), Val::Flag(open)),
             ("inner".into(), Val::Flag(roof.is_some())),
             ("some".into(), Val::Flag(its_on > 0)),
@@ -320,7 +331,7 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
         if over.is_some() && (over.as_ref() == Some(&f.id) || over == roof) {
             let mut sort = head.clone();
             if is_roof(&f.id) {
-                sort.insert("heading".into(), text("All"));
+                sort.insert("heading".into(), text(say!("All")));
             }
             sorts.push(sort);
         }
@@ -344,8 +355,8 @@ pub fn values(skins: &[Found], on: &[PathBuf], chosen: &Path, at: &Browse) -> Re
     let inside = lines.iter().map(|s| row(s, skins, on, chosen)).collect();
     let demo = skins.iter().any(|s| s.file == chosen && s.kind == Some(SkinKind::Demo));
     let home = match on.len() {
-        0 => "Nothing of Reshell is on your screen. Open a pack below and switch something on.".to_string(),
-        _ => "What is on your screen now, and what you can add. Up to 12 skins can be on together.".into(),
+        0 => say!("Nothing of Reshell is on your screen. Open a pack below and switch something on."),
+        _ => say!("What is on your screen now, and what you can add. Up to 12 skins can be on together."),
     };
     let mut out = Record::from([
         ("page".into(), text(page)),
@@ -371,6 +382,7 @@ mod tests {
     use super::*;
 
     const BARS: &str = "Taskbars and docks";
+    const ROOF: &str = "Default";
 
     fn found(file: &str, name: &str, group: Group, kind: Option<SkinKind>) -> Found {
         Found {

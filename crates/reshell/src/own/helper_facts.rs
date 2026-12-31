@@ -2,6 +2,7 @@
 //! going, with what the program wrote as errors.
 use super::facts::text;
 use crate::helpers::{Known, folder};
+use crate::words::{self, say};
 use reshell_skin::{Record, Val};
 use reshell_sources::Doing;
 
@@ -16,12 +17,16 @@ pub fn row_of(id: &str) -> Option<(&str, &str)> {
 pub fn row(id: &str, k: &Known) -> Record {
     let mark = k.plan.as_ref().map_or("", |p| &p.mark);
     let what = match &k.plan {
-        Some(p) => format!(
-            "read your helper \"{}\", for which this runs: {}. It can do everything that you can do on this computer",
-            p.name,
-            p.command()
+        Some(p) => say!(
+            "read your helper \"{name}\", for which this runs: {command}. It can do everything that you can do on this computer",
+            name = p.name,
+            command = p.command()
         ),
-        None => format!("read your helper \"{id}\", which has its place in {}", folder(id).display()),
+        None => say!(
+            "read your helper \"{name}\", which has its place in {folder}",
+            name = id,
+            folder = folder(id).display()
+        ),
     };
     Record::from([
         ("id".into(), text(format!("{HELPER}{id}:{mark}"))),
@@ -34,22 +39,23 @@ pub fn row(id: &str, k: &Known) -> Record {
 
 fn answer(k: &Known) -> String {
     let mut out = match (&k.plan, k.allowed) {
-        (None, _) => "It is not there. Press Allow to look again.".into(),
-        (_, None) => super::facts::LATER.into(),
-        (_, Some(false)) => "It is not run, and the skin gets nothing.".into(),
+        (None, _) => say!("It is not there. Press Allow to look again."),
+        (_, None) => super::facts::later(),
+        (_, Some(false)) => say!("It is not run, and the skin gets nothing."),
         (_, Some(true)) => match k.state.doing {
-            Doing::Runs => "It runs now.".into(),
-            Doing::Rests => "It runs while a panel shows it.".to_string(),
-            Doing::Stopped => "It is not started any more. Press Allow to try again.".into(),
+            Doing::Runs => say!("It runs now."),
+            Doing::Rests => say!("It runs while a panel shows it."),
+            Doing::Stopped => say!("It is not started any more. Press Allow to try again."),
         },
     };
     let trouble = k.state.trouble.as_ref().filter(|_| k.allowed == Some(true));
     // The words of the program itself stand last, so that nothing after them can be taken for theirs.
-    for more in [k.wrong.as_ref().map(|w| format!("{w}.")), trouble.map(|t| format!("Last time {t}."))] {
+    let wrong = k.wrong.as_ref().map(|w| format!("{}.", words::of(w)));
+    for more in [wrong, trouble.map(|t| say!("Last time {what}.", what = words::of(t)))] {
         out += &more.map(|m| format!(" {m}")).unwrap_or_default();
     }
     if k.allowed == Some(true) && !k.state.errors.is_empty() {
-        out += &format!("\nIt wrote these errors:\n{}", k.state.errors);
+        out += &format!("\n{}\n{}", say!("It wrote these errors:"), k.state.errors);
     }
     out
 }

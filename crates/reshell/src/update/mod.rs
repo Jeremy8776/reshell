@@ -21,6 +21,7 @@ use crate::events::{Event, post};
 use crate::home;
 use crate::menu;
 use crate::settings::Settings;
+use crate::words::{self, say};
 use answer::{Heard, Place};
 use reshell_skin::{Record, Val};
 use reshell_sources::{Found, Trouble};
@@ -108,22 +109,35 @@ impl Updates {
     fn text(&self) -> String {
         let mine = env!("CARGO_PKG_VERSION");
         let known = match &self.known {
-            _ if self.by_hand => format!("This is Reshell {mine}. Asking GitHub..."),
-            Known::Nothing => format!("This is Reshell {mine}."),
-            Known::Newest => format!("This is Reshell {mine}, and there is no newer version."),
+            _ if self.by_hand => say!("This is Reshell {version}. Asking GitHub...", version = mine),
+            Known::Nothing => say!("This is Reshell {version}.", version = mine),
+            Known::Newest => {
+                say!("This is Reshell {version}, and there is no newer version.", version = mine)
+            }
             Known::Failed(why) => {
-                format!("This is Reshell {mine}. Nobody knows if there is a newer one: {why}.")
+                let why = words::of(why);
+                say!(
+                    "This is Reshell {version}. Nobody knows if there is a newer one: {why}.",
+                    version = mine,
+                    why = why
+                )
             }
             Known::Newer(v) => {
-                let skipped = if self.skip == Some(*v) { " You have skipped it." } else { "" };
-                format!("Reshell {v} is out, and this is {mine}.{skipped} {}", prompt::REPLACES)
+                let out = say!("Reshell {new} is out, and this is {version}.", new = v, version = mine);
+                let skipped = (self.skip == Some(*v)).then(|| say!("You have skipped it."));
+                [Some(out), skipped, Some(words::of(prompt::REPLACES))]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" ")
             }
         };
         let daily = match self.allowed {
-            Some(true) => "Reshell asks GitHub once a day.",
-            _ => "Reshell asks GitHub only when you click \"Check now\".",
+            Some(true) => say!("Reshell asks GitHub once a day."),
+            _ => say!("Reshell asks GitHub only when you click \"Check now\"."),
         };
-        format!("{known}\n\n{daily} The question says nothing about you or this computer.")
+        let nothing = say!("The question says nothing about you or this computer.");
+        format!("{known}\n\n{daily} {nothing}")
     }
 
     /// It asks once a day.

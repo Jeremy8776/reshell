@@ -2,6 +2,7 @@
 use super::facts::{Facts, text};
 use crate::combo::Combo;
 use crate::shortcut::READY;
+use crate::words::{self, say};
 use reshell_skin::{Record, Val};
 
 /// The button for keys that the person presses.
@@ -20,14 +21,14 @@ pub fn choices(f: &Facts) -> Vec<Record> {
         ])
     };
     let chosen = f.shortcut.map(|s| s.name());
-    let mut out = vec![one("", "Off".into(), chosen.is_none())];
+    let mut out = vec![one("", say!("Off"), chosen.is_none())];
     let ready = READY.iter().filter_map(|r| Combo::parse(r).ok());
-    out.extend(ready.map(|c| one(&c.name(), c.show(), f.shortcut == Some(c))));
+    out.extend(ready.map(|c| one(&c.name(), words::keys(&c.show()), f.shortcut == Some(c))));
     let own = f.shortcut.filter(|s| !READY.contains(&&s.name()[..]));
-    let name = match own.map(|s| s.show()) {
-        _ if f.hint.is_some() => "Press them now".into(),
+    let name = match own.map(|s| words::keys(&s.show())) {
+        _ if f.hint.is_some() => say!("Press them now"),
         Some(s) if s.len() <= WIDE => s,
-        _ => "Your own...".into(),
+        _ => say!("Your own..."),
     };
     out.push(one(OWN, name, own.is_some()));
     out
@@ -36,15 +37,21 @@ pub fn choices(f: &Facts) -> Vec<Record> {
 /// What stands above them.
 pub fn choice_text(f: &Facts) -> String {
     if let Some(hint) = f.hint {
-        return hint.into();
+        return words::of(hint);
     }
     let who = f.opener.as_ref().map(|o| &o.0);
-    match (f.shortcut, who) {
-        (Some(s), Some(name)) => format!("{} opens the panel that {name} has for it.", s.show()),
-        (Some(s), None) => format!("{} opens a panel of a skin, such as a launcher. No skin that is on has one.", s.show()),
-        (None, Some(name)) => format!("These keys open the panel that {name} has for them."),
+    match (f.shortcut.map(|s| words::keys(&s.show())), who) {
+        (Some(s), Some(name)) => {
+            say!("{keys} opens the panel that {name} has for it.", keys = s, name = name)
+        }
+        (Some(s), None) => {
+            say!("{keys} opens a panel of a skin, such as a launcher. No skin that is on has one.", keys = s)
+        }
+        (None, Some(name)) => say!("These keys open the panel that {name} has for them.", name = name),
         (None, None) => {
-            "These keys open the panel that a skin has for them, such as a launcher. No skin that is on has one.".into()
+            say!(
+                "These keys open the panel that a skin has for them, such as a launcher. No skin that is on has one."
+            )
         }
     }
 }
@@ -52,72 +59,80 @@ pub fn choice_text(f: &Facts) -> String {
 /// What the shortcut does for this skin.
 pub fn keys(f: &Facts) -> String {
     if let Some(hint) = f.own_hint {
-        return hint.into();
+        return words::of(hint);
     }
-    if let Some(own) = f.own_keys {
-        let when = if f.shown { "" } else { " when it is on" };
-        return format!("{} opens it{when}. No other skin has these keys", own.show());
+    if let Some(own) = f.own_keys.map(|s| words::keys(&s.show())) {
+        return match f.shown {
+            true => say!("{keys} opens it. No other skin has these keys", keys = own),
+            false => say!("{keys} opens it when it is on. No other skin has these keys", keys = own),
+        };
     }
-    match (f.shortcut.map(|s| s.show()), &f.opener) {
-        (None, _) => "No shortcut is chosen".into(),
-        (Some(c), Some((_, true))) => format!("{c} opens it"),
-        (Some(c), Some((other, _))) => format!("{c} opens {other}, which was on first"),
-        (Some(c), None) => format!("{c} opens it when it is on"),
+    match (f.shortcut.map(|s| words::keys(&s.show())), &f.opener) {
+        (None, _) => say!("No shortcut is chosen"),
+        (Some(c), Some((_, true))) => say!("{keys} opens it", keys = c),
+        (Some(c), Some((other, _))) => {
+            say!("{keys} opens {name}, which was on first", keys = c, name = other)
+        }
+        (Some(c), None) => say!("{keys} opens it when it is on", keys = c),
     }
 }
 
 /// The button for keys that are for this skin only.
-pub fn own_button(f: &Facts) -> &'static str {
+pub fn own_button(f: &Facts) -> String {
     match (f.own_hint, f.own_keys) {
-        (Some(_), _) => "Press them now",
-        (None, Some(_)) => "Other keys...",
-        (None, None) => "Keys of its own...",
+        (Some(_), _) => say!("Press them now"),
+        (None, Some(_)) => say!("Other keys..."),
+        (None, None) => say!("Keys of its own..."),
     }
 }
 
 /// What the Windows key does for this skin.
-pub fn windows_key(f: &Facts) -> &'static str {
+pub fn windows_key(f: &Facts) -> String {
     match (f.windows_key, &f.key_opener) {
-        (false, _) => "The Windows key can open it, when you switch that on",
-        (true, Some((_, false))) => "The Windows key opens another skin, which was on first",
-        (true, Some(_)) => "The Windows key opens it",
-        (true, None) => "The Windows key opens it when it is on",
+        (false, _) => say!("The Windows key can open it, when you switch that on"),
+        (true, Some((_, false))) => say!("The Windows key opens another skin, which was on first"),
+        (true, Some(_)) => say!("The Windows key opens it"),
+        (true, None) => say!("The Windows key opens it when it is on"),
     }
 }
 
 /// The same for the settings, with the way to Windows' own Start.
 pub fn key_text(f: &Facts) -> String {
-    const START: &str = "Windows' own Start opens with Ctrl and Esc.";
     match (f.windows_key, &f.key_opener) {
         (false, Some((name, _))) => {
-            format!(
+            say!(
                 "The Windows key, pressed alone, can open the panel that {name} has for it. Windows+E and all \
-                     others stay as they are. {START}"
+                 others stay as they are. Windows' own Start opens with Ctrl and Esc.",
+                name = name
             )
         }
         (false, None) => {
-            "The Windows key, pressed alone, can open a panel of a skin, such as Start. No skin that is \
-                          on has one."
-                .into()
+            say!(
+                "The Windows key, pressed alone, can open a panel of a skin, such as Start. No skin that is on has one."
+            )
         }
         (true, Some((name, _))) => {
-            format!("The Windows key, pressed alone, opens the panel that {name} has for it. {START}")
+            say!(
+                "The Windows key, pressed alone, opens the panel that {name} has for it. Windows' own Start opens with \
+                 Ctrl and Esc.",
+                name = name
+            )
         }
         (true, None) => {
-            "No skin that is on has a panel for the Windows key, so Windows has it. Switch one on, such \
-                         as Start."
-                .into()
+            say!(
+                "No skin that is on has a panel for the Windows key, so Windows has it. Switch one on, such as Start."
+            )
         }
     }
 }
 
 /// What Alt+Tab does for this skin.
-pub fn alt_tab(f: &Facts) -> &'static str {
+pub fn alt_tab(f: &Facts) -> String {
     match (f.alt_tab, &f.tab_opener) {
-        (false, _) => "Alt + Tab can open it, when you switch that on",
-        (true, Some((_, false))) => "Alt + Tab opens another skin, which was on first",
-        (true, Some(_)) => "Alt + Tab opens it",
-        (true, None) => "Alt + Tab opens it when it is on",
+        (false, _) => say!("Alt + Tab can open it, when you switch that on"),
+        (true, Some((_, false))) => say!("Alt + Tab opens another skin, which was on first"),
+        (true, Some(_)) => say!("Alt + Tab opens it"),
+        (true, None) => say!("Alt + Tab opens it when it is on"),
     }
 }
 
@@ -125,16 +140,24 @@ pub fn alt_tab(f: &Facts) -> &'static str {
 pub fn tab_text(f: &Facts) -> String {
     let who = f.tab_opener.as_ref().map(|o| &o.0);
     match (f.alt_tab, who) {
-        (false, Some(name)) => format!(
+        (false, Some(name)) => say!(
             "Alt + Tab can open the panel that {name} has for it, in place of Windows' own. That one is back \
-             when Reshell ends in any way."
+             when Reshell ends in any way.",
+            name = name
         ),
-        (false, None) => "Alt + Tab can open a panel of a skin, such as Overview. No skin that is on has one.".into(),
+        (false, None) => {
+            say!("Alt + Tab can open a panel of a skin, such as Overview. No skin that is on has one.")
+        }
         (true, Some(name)) => {
-            format!("Alt + Tab opens the panel that {name} has for it. Esc closes it again without a change.")
+            say!(
+                "Alt + Tab opens the panel that {name} has for it. Esc closes it again without a change.",
+                name = name
+            )
         }
         (true, None) => {
-            "No skin that is on has a panel for Alt + Tab, so Windows has it. Switch one on, such as Overview.".into()
+            say!(
+                "No skin that is on has a panel for Alt + Tab, so Windows has it. Switch one on, such as Overview."
+            )
         }
     }
 }

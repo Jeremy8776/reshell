@@ -94,7 +94,7 @@ pub fn is_there(skins: &[Found], stop: &Stop) -> bool {
 /// The pages above this one, from the first one down, with their names.
 pub fn trail(skins: &[Found], page: &Page, chosen: &Path) -> Vec<(Page, String)> {
     let all = folders(skins);
-    let mut out = vec![(Page::Home, "Home".to_string())];
+    let mut out = vec![(Page::Home, crate::words::say!("Home"))];
     let at = match page {
         Page::Home => return vec![],
         Page::Fixed(_) => return out,
