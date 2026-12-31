@@ -29,7 +29,25 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
   A similar part with a place of its own does not count: without `clock`, `start` still has its `lock`. What needs the part
   to mean anything, such as `each` of a list or a place beside it, is still a mistake.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
-- Limits: 32 panels and 400 parts for each skin, one font for all of it. The control panel comes inside Reshell and may have more parts.
+- Limits: 32 panels and 400 parts for each skin. The control panel comes inside Reshell and may have more parts.
+
+## Letters
+
+- **What changes the room of a text is kept apart from what does not** (`lettering.rs`). A font, italic, spacing and capitals count when a text is measured. A shadow and an outline lie around it and move nothing, so
+  they can come under the mouse without the panel jumping.
+- **Plain text goes the old way.** The painter of the vendored crate does it, with one question more. Only text that needs something else goes to `crates/reshell/src/fonts`, which sets it with DirectWrite and
+  hands the pixels over. That crate is an unchanged copy, and it keeps to itself what it paints on.
+- **A shadow and an outline are stencils with a colour, as the letters are** (`draw/below.rs`), so their colours glide in the compositor and nothing is painted again. They are larger than the part, so nothing is cut off there.
+  They are worked out from the pixels of the letters: that works the same for every font and for emoji.
+- **The outline lies behind the letters.** One that eats into them makes small text hard to read, and that is what it is for.
+- **Default: a soft dark shadow close by**, 1 down and 4 soft. The colour alone is enough to say. None of the default widgets uses it: all of their text has a ground of its own.
+- **A font belongs to the skin that brings it.** It is in memory for that skin alone (an in-memory loader of DirectWrite), and never in Windows. So two skins can bring different fonts of one name, nothing stays behind, and no
+  administrator is asked. The price: two skins with the same font have it in memory twice.
+- **One rule for where fonts lie:** beside `skin.toml`, as pictures and scripts do, and in the folder `fonts` of a pack for all of its skins. A second place inside a skin would only be one more thing to look up.
+- **A font is a stranger's file that Windows reads.** So its beginning and its table of contents are checked first (`shape.rs`): a known kind, every table inside the file and none twice, all that letters need, and at most 16 MB.
+  Collections and fonts for websites are refused. What is inside the tables is checked by DirectWrite.
+- **A font that is not there is no mistake.** The skin works with the Windows font. `--check`, the message on the screen and the page of a package say so.
+- **A skin that names no font reads none**, also when there are font files beside it.
 
 ## Several skins at once
 
@@ -95,6 +113,20 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   counts. The next change writes the list.
 - `reshell dock notes` shows these two and no others. That is remembered only when something is switched after that.
 - "Make a copy" puts the copy in the place of the original, or there would be two that look the same.
+
+### Size, and clicks that go through
+
+- **The size of a skin belongs to the person** (`zoom.rs`), so no skin can set or read it. It multiplies with the scale of the screen: a desk sees each screen
+  through `Screen::zoomed`, with larger pixels and fewer of them. Nothing is stretched, so text stays sharp, and hit testing, menus "beside" a part and
+  snapping need no sums of their own.
+- **What skins have in common is counted in pixels of the screen**: the bars at an edge, joins, the grid and the places that were made by hand. So bars of
+  two sizes can stand side by side and join, and a panel stays where it is when its size changes.
+- The windows of Reshell itself do not follow it, so the way back can always be read.
+- Icons of programs come from Windows with 48 pixels, so they are soft from about 200% on, as they are on a screen at 200%.
+- **Clicks go through** (`through.rs`) with a window for the mouse that is layered and transparent. Windows then gives the mouse to the window below, also to
+  one of another program, and screen readers still find the panel. We see no mouse there at all, so Shift and right click do nothing either.
+- **It is not offered where the person would be stuck**: a bar with buttons, a bar that slides away, an ordinary window. The file of the skin says so, without a guess.
+  Other skins with buttons get a warning. The page names the way back before and after.
 
 ## Reshell's own files
 
@@ -174,6 +206,20 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   and no theme can change it. The layouts take the place of the rows, because a second panel beside it would need more room.
 - The menu names the skin whose panel was clicked, and can open its file or switch it off.
 
+### Another language
+
+`crates/reshell/src/words`, with the texts in `crates/reshell/languages`. How to write one is in [translate the control panel](TRANSLATING.md).
+
+- **The English text is the key.** The code says `say!("{keys} opens it", keys = k)`, so whoever reads the code reads what the person reads, and English needs no file. The price: who changes an English text changes `de.toml` as well, and a test says so.
+- **The files of the panel know nothing of it.** The texts in `own/*.toml` are replaced in the one text that they make together, just before it is read as a skin. The parts stay the same and in the same order, so a change of the language is a new skin for the same session, like a theme: what is open, typed or scrolled stays. The button that was clicked is brought into sight again, because the texts above it have another length.
+- **Sentences of other parts are known by their words** (`[sentences]`). Why a package cannot be used is said in the terminal, in questions and in the panel. The parts that say it know nothing of languages, and only the panel looks the finished sentence up, with places for what changes in it.
+  The other way would be a number for each message in five crates, for one place that shows them in another language. What is not found stays in English, so a miss is never worse than before. A test finds the sentences in the code of these parts, so a changed one is noticed.
+- **The language belongs to the thread, and only while the panel is open.** Everything else speaks English at any time: tests do not depend on the PC, and `--check` and `--render` say the same everywhere.
+- **Questions, menus and notices stay in English.** A question about permissions has to be exact, and nobody who speaks German has checked the translation yet. The sentences in it are the same as on the page of the skin, so they are ready for it.
+- **A file is only text.** An entry with other places than the English is not used, so no file can show another value or hide one. Its name has only letters, digits and `-`, so it is no path. The folder is looked at when the panel opens and after a click in it, and not watched.
+- **One and many are two texts,** chosen in the code. That is right for English and German. A language with more forms needs words that fit every number, or a rule in the code when somebody brings one.
+- **Mistakes in a file that somebody writes stay in English,** because they name settings and values of that file.
+
 ## New versions
 
 `crates/reshell/src/update`. It tells the person and opens a page. It downloads and replaces nothing.
@@ -189,7 +235,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   A full-screen program hides it. It cannot be used with the keyboard, so the control panel has the same buttons.
 - It is a desk like the control panel, with a number of its own and no button on the taskbar.
 - "Not now" is not written down. "Skip this version" is `skip_version` in `settings.toml`, the answer to the question is `look_for_updates`.
-- An update by ZIP file replaces the skins that come with Reshell, so the window and the page both say what to do first.
+- An update replaces the skins that come with Reshell, so the window and the page both say what to do first. What was changed is kept, see below.
 
 ## Skin editor
 
@@ -253,6 +299,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   slider.
 - A place that was dragged by hand is forgotten when the place is changed in the editor. Otherwise nothing would be seen.
 - "Make a copy" is there because the skins of this folder are under version control. A copy is called `bubble-mine`.
+- That copy knows what it was made from: see [following a base](#following-a-base).
 - Contents, actions and texts are not in the editor. Those are easier to write than to click together.
 - **Contrast is counted while colours change**, as WCAG 2 does at level AA: 4.5 to 1 for text, 3 to 1 for large text, symbols and the
   filled part of a meter. The picker says it about the colour in it, and the topic "Colours" lists the worst of the whole skin. It only
@@ -433,6 +480,20 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   that dims only that one without a word would surprise people more, so what was picked counts in all skins and has a name to show.
 - News about our own changes to the volume is left out. It would come late and pull the slider back.
 
+## Values of the computer
+
+- **The address is read from Windows and nobody outside is asked**, so it is the one in the home network. What the internet sees would need a server, and a skin can ask one with a web source and a yes. Of the
+  newer kind the one that others can use is shown, then the one of the home network. One that only counts on one cable is as good as none.
+- `uptime` and `battery.left` go on with the clock, once a minute, and only while they are shown.
+- **A new value cannot take the word of an old skin.** `uptime` alone in a condition was a state until now and still is, and `battery.left` could be a part `left` of a panel `battery`. So a name with a dot is only a
+  value when the skin has nothing of that name, and the plain ones need a comparison. A source called `[data.user]` stays the source.
+- **The names of days and months are those of the "Regional format"**, not of the display language, because the clock of Windows takes them from there. `crates/skin` has no Windows code: the names are handed in,
+  and without that they are English. Languages with another form beside a number get it: "1 stycznia", and "styczeń" alone.
+- Every kind of English gives our own names. Windows writes "Sept" for the United Kingdom, and skins were made with "Sep".
+- A tag of a language that Windows does not know is no mistake, because the next Windows may know it. One that cannot be a tag is.
+- The names of the computer and of the person and the addresses are named in the question of a skin that goes online, as the titles of windows are. No web address can hold them.
+- **The skins in `packs` do not use any of this yet.** They are given to people with older versions of Reshell, which would refuse them.
+
 ## Launcher
 
 - **The installed programs are a list like any other**: `of = "programs"`. The search is a setting of every list,
@@ -562,6 +623,9 @@ The design is in `SOURCES.md`. Steps 1 to 3 are built: counters, what is playing
 - **Showing a song costs nothing between two songs**, because Windows says when something changes. Only `position` needs news every second. A
   skin that does not show it is not painted for it, also when another skin does.
 - Players say how far they are only now and then, so Reshell counts on from the last time they did.
+- **What goes out does not hang on what a skin sees.** Addresses are fixed, but a script opens and closes panels, and only what an open panel shows is read. So by its choice of panels a skin could have
+  told a server a few letters a minute. A skin that goes online and sees something of the person's own therefore asks all its addresses for as long as any of it can be seen, open panels or not
+  (`shown_sources`). What is left is when the whole skin is on the screen, and that the person allowed it.
 - **A button goes to the player that is shown**, also when another one began a moment ago. If nobody shows one, it goes to the one that Windows has in use.
 - Two windows of one player have the same name for Windows, and it hands out a new object for them each time. So Reshell tells them apart by whether they play, and
   then by title, artist and album. If all of that is the same, the first one is shown, and the buttons are for that one.
@@ -589,6 +653,17 @@ Measured on 27/12/2026 on Jeremy's PC in use, for 20 seconds each, with the proc
 - The first counter costs 0.5 to 1 second of processor time once, because Windows reads the names of all counters. It happens on the thread of
   the counters, so nothing waits for it. The question stays open after that.
 - Memory of its own: 14 MB with the `player` skin, 23 MB with a song and its cover, 7 MB for a skin without a source.
+
+### Graphs
+
+- **What went on while nobody looked is a hole.** A graph samples only while its panel can be seen, so it wakes nothing in the background. A line across the hole would show something that nobody measured.
+- **The samples belong to the skin, not to a part** (`crates/skin/src/trail.rs`). So two graphs of one value, or one graph on two screens, share them. In a list they are kept by the `id` of the entry, so
+  they stay with it when the order changes. All samples are taken in steps from one start, so graphs that are due together share one update.
+- **It does not slide between two samples.** That would make the graphics card compose the desktop all the time, for a movement that says nothing.
+- **A curve never goes higher or lower than its samples.** The usual smooth ones do, and show a load of 104 per cent.
+- **A sample changes the path of a shape, and paints nothing.** The compositor draws the line, as it does with a ring. Measured on 31/12/2026 on Jeremy's PC for one new sample:
+  0.01 ms for the path of a smooth line with 60 samples, 0.08 ms with 600, and 0.06 ms to lay out the whole `system` skin once. It has a sample every 2 seconds. What the compositor needs for that one frame is not measured.
+- **Pictures of it are made up from the name of the value**, so they are the same each time and the graphs in one picture differ.
 
 ### Folders
 
@@ -660,7 +735,49 @@ Built on 28/12/2026, after an idea of Jeremy's inspiration, lickintosh (ideas on
 - A copy of a skin gets the answers but not the secrets.
 - A page and what is asked have no way of being printed that shows more than the host. Messages about them name the host only.
 - Pictures are only read when they begin like a PNG, JPEG, GIF, BMP or WebP. Windows can have readers for other kinds from anybody. More than 64 million pixels are refused.
+- **News has names of its own** (30/12/2026). `read = "feed"` takes RSS, Atom and RDF, and a skin gets title, text, when, link and picture from all of them. Paths as for JSON would need
+  a second language for XML, and each skin would have to know how each site writes.
+- **The reader for XML is our own**, about 200 lines in `feed/xml.rs`. A feed needs elements, values and text. What makes XML dangerous are entities and descriptions that lie elsewhere, and
+  ours has neither: a file with rules of its own is refused, and a description that is only named is never loaded. It has bounds for elements (100,000), depth (64) and what an element
+  says about itself, on top of the 1 MB.
+- A feed says itself how it is written. What it says beside that in the header of the answer is not looked at, because it is wrong more often than the file. One that claims UTF-8 and is not
+  is read as windows-1252, as old programs write.
+- `when` is changed to the clock of this computer in one form, so a skin can show it like any other time.
+- **A proxy is a choice of the person, off at first** (30/12/2026). Reshell looks at the number behind each name before and while it connects, so no name on the internet leads into the home network. A proxy looks
+  for the name itself, and that protection is gone. So the person switches it on, in the settings of Reshell and for everything that goes online, and the sentence there says what is given up. Until then
+  a source that meets a proxy has `failed` with the name of the setting.
+- With it on, Windows says which way to take: it looks for a script in the network, then takes the script it was given, then the fixed one with its list of exceptions, as other programs do. WinHTTP runs the script, in a process of Windows. When a script
+  that is set cannot be read, nothing goes out: going past a proxy that somebody wants is worse than no news. That Windows looks for one is on in nearly every Windows, so finding none counts as none, for ten minutes.
+- What is left of the protection: a name that leads home as far as this computer knows is refused, after 2 seconds at most, and devices at home are always asked straight. Hosts of a home network cannot be written as names anyway.
+- **A proxy never gets a name and a password.** Signing in is switched off in WinHTTP, and for the script as well, so a proxy that asks for the Windows account gets no answer to that and the source says why. A test has one that offers Negotiate, NTLM and Basic.
+- **The person may fill in a whole address, and only a whole one** (30/12/2026). Before, a host always had to stand in the skin. A skin for news is no use without this. It works as folders do:
+  `web = ["{ask.feed}"]` becomes the real host before anybody is asked, so the question names it, and another host is another question. It needs a kind of its own, `address`, because then no
+  skin can ask for "your town" and use the answer as a host. No such answer can stand in a header, in a part of an address or in one with another host, and a secret cannot go to a host that is filled in.
+  A name that leads into the home network is still refused, and a device at home is named in the question with its port.
 - `ask.` works in text and conditions. Scripts do not see it: the skin can show an answer, and no script has needed one yet.
+
+### Pings
+
+- **Leave to ping is a thing of its own**: `"ping 192.168.1.1"` in `web`. Asking whether a computer is there is much less than getting something from it, and the question to the person says which one it is.
+- The number that a name leads to is looked at, and the ping goes to that very number, so nothing can change in between. The rules for home and internet are those of web addresses, in the same crate.
+- **A ping that fails clears the time.** Other sources keep their last answer. Here "12 ms" beside a router that is off would be wrong.
+- Each ping waits on a small thread of its own, 8 at once and 2 seconds at most. Windows can call us instead, but only with an event or a thread that waits as well.
+- The time of the last ping outlives the panel, as with web sources.
+
+### How loud it is
+
+Built on 31/12/2026, with a Fourier transform of our own of 40 lines, tested with known tones.
+
+- **No question to the person.** A skin gets a few numbers in hundredths, and what a skin sees stays on the computer (see [data sources](#data-sources)). What is playing needs no question either, and says more. Its page in the control panel
+  says it, and so does the question of a skin that goes online.
+- **The sound is let go after two seconds of silence.** Windows counts everybody who holds the output, also a listener, and does not go to sleep. After that Windows calls us when a program begins to play. Some
+  programs hold the output for hours and play nothing. Then the meter of Windows is looked at three times a second, which holds nothing.
+- **Only the newest reading waits for the painter.** 30 a second could pile up on a slow computer.
+- Bars rise at once and fall slowly, in the thread that listens, so a skin needs no script for it. A reading in hundredths that is the same as the last is not told.
+- Only meters and shapes change with it, and those glide on the graphics card without being painted again.
+- **What comes back from Windows can be much quieter than what is played.** Here it was 13.5 dB less at full volume (tried with a tone on 31/12/2026). Why is not known: an effect of the output is a guess. So the loudest of the last second
+  is compared with the meter of Windows, which is before that, and the difference is made up.
+- High tones get 3 dB more for each octave. Music has about so much less of them, and without it the right half of the bars hardly moves.
 
 ### Notifications
 
@@ -716,6 +833,21 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
 
 Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that
 comes too early, put away, the asker ended, the hook ended, and no skin that may show it. The hook also has tests with a stand-in: `python tools/claude-code/test_permission.py`.
+
+### Commands from other programs
+
+`reshell --do` and `reshell --list`, for scripts, macro keys and assistants. How to use them is in [COMMANDS.md](COMMANDS.md).
+
+- **They take the way that a package takes** (`passed_on.rs`): a `WM_COPYDATA` to the hidden window. So there is no server, no port and nothing that waits.
+- **Any program of the person can send one**, so a command can do only what is harmless when a stranger sends it: open and close panels, skins, a layout, a theme. It gives no
+  permission, answers no question, starts no program, presses no button, calls no function of a script and reads nothing. A new command has to keep to that.
+- **A panel that reaches outside as it opens, or by itself after that, stays closed** (`opens_quietly` in `reshell-skin`), also by way of other panels. Else a command could start the program that the person has allowed for a click.
+  The script of a panel may run as it opens. It can do nothing outside of its skin.
+  A helper is the exception: one that the person has allowed runs while a panel shows it, whoever opened that. Else no command could open a panel with temperatures.
+- **Who sends it.** Windows keeps programs with fewer rights and other desktops away from our window, and we never open that filter. The window that the answer goes to has to belong to the same person with the same rights.
+  Windows does not say who sent a message, so a program of another person on the same desktop could name a window that is not its own. It would get no answer, and could do no more than the list above.
+- **Bounds**: 200 letters, ten at once and five a second after that. The answer is brought by a thread of its own, so nobody can hold up the main loop by not taking it.
+- **Names are looked up among what is there** and are never a path. When one can mean several, nothing happens. Mistakes come back as text and an exit code, never as a dialog on the screen.
 
 ### Clipboard history
 
@@ -798,6 +930,28 @@ Jeremy asked for it on 29/12/2026, and chose Google as the first service. How to
 
 Tried on 29/12/2026 in a separate copy, with a made-up service that has Google's paths and shapes: signing in, pages, several calendars, saying no, a part that is shut, a sign-in that has ended, signing in again, a restart, and
 giving the key back. **Not tried with Google itself**, because that needs a project of a real person.
+
+### Helpers
+
+Built on 31/12/2026 as [agreed](SOURCES.md#helper). The process is in `crates/sources/src/helper`, what the person says in `crates/reshell/src/helpers.rs`, and how to make one in [helpers](HELPERS.md).
+
+- **A skin has only a name for it.** `helper = "gpu"` is letters, digits, _ and -, so it can never be a path, and there is no setting through which a value could reach the program. `rules::belongs` knows neither
+  `helper.toml` nor any kind of program, so no package has one.
+- **The question about the program is one for all skins**, and "Allow all" leaves it out. It shows the path that `run` led to and all arguments. Letters that nobody can see are a mistake in the file, and the
+  command has a longest length, so nothing in it can hide from the person.
+- **The yes is for a SHA-256 of the file and of the path that it led to**, `[[helper]]` in `permissions.toml`. Another Python that comes earlier in `PATH` is another question. What is in the program is not part of it:
+  we could not see what a script loads, and a mark that covers half would promise too much.
+- **Reshell finds the program itself**, and gives Windows the whole path. Left to Windows, `CreateProcess` looks in the current folder as well. A name alone means a folder in `PATH` that is a whole path on a disk of this computer. A file beside `helper.toml` needs
+  `./`. The empty files of the Store are passed over, because the one called `python.exe` may only open the Store.
+- **Only an `.exe`.** Windows starts a `.bat` through `cmd`, which reads the arguments a second time with rules of its own, and no quoting is right for both.
+- **It is born in its job.** The job is given to `CreateProcessW` itself, so there is no moment in which the program or a child of it is outside. The job ends everything when its last handle is closed, and only Reshell has one, so it also works
+  when Reshell is ended by force. A test does that. Only three handles are inherited, by a list.
+- **Nobody reads for a tenth of a second after a line.** That is the whole limit of speed: the pipe fills up, and a program that floods has to wait. Nothing is counted and nothing piles up.
+- When the program has ended, its children are ended at once, also because one of them can hold the pipe open for ever.
+- After five failures it waits for the person, and opening the panel again does not count as one. A run of a minute with something to say makes up for the failures before.
+- **It does not run when Reshell runs as administrator**, because then it would as well. Taking rights away from a token leaves a kind of account that nobody has tested programs with.
+- The program costs what it costs. Reshell adds three threads that Windows wakes, and one for all helpers. With no panel that shows one, nothing runs.
+- The skin's question names the folder, such as "gpu", not the name in `helper.toml`. The first is what the skin asks for, and it is there when the helper is not.
 
 ### Live pictures of windows
 
@@ -897,6 +1051,13 @@ Looked at on 29/12/2026, with a test for each refusal. Where the tests are: `cra
   put together while running is left out, apart from a few of Rust itself, and those only up to the first quotation mark:
   after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
 - Nothing is sent anywhere. The guard gives the taskbar back as before.
+- **After two crashes within five minutes the next start is a safe one** (`crashes.rs`, `safe.rs`), or by hand with `reshell --safe`. No skin is on, the taskbar, the desktop icons,
+  Windows' folders and the wallpaper are as without Reshell, and no keys are taken. The control panel opens and says why, with a switch for each skin that was on.
+  - **Only what is known to be a crash counts**: a panic that ends the program, a fault, and an error of Windows that ends the main loop. While something is hidden the guard also looks at the number that Reshell
+    ended with, which shows the few faults that a process cannot see itself. Without a guard those do not count.
+  - **Not the way round**, with a mark at the start that is taken away at the end: then a power cut, Task Manager and signing out would look like crashes. Task Manager ends a program with the number 1, which says nothing.
+  - Nothing is lost. The settings stay as they are, also the list of skins, so whoever does nothing finds all of it at the next start. When nothing waits any more, everything that was held back comes too.
+  - The count is in `crashes.txt`: a time and a number of a process for each. What cannot be read there is not there, and then Reshell starts as ever.
 
 ## In place of Explorer
 
@@ -983,6 +1144,79 @@ How to use them is in [pass on a skin](SHARING.md).
   - **It only shows the page.** The second Reshell gives the path to the first one with `WM_COPYDATA` (`passed_on.rs`). Any program of the person could send one, and all it gets is a page on which nothing happens without a click.
   - **Explorer starts us in the folder of the package.** So skins are looked for from the folder of the program then, or a folder `skins` beside a download could bring the first skin.
 
+## Following a base
+
+How to use it is in [keep a skin up to date with its base](BASES.md). `crates/reshell/src/base` and `crates/skin/src/merge.rs`.
+
+- **Jeremy asked for it:** "if a skin uses a default base and a default base gets updated we should provide a path for skin makers to update their skins accordingly".
+- **There is no live `extends`.** A skin that takes parts from another while it runs would look different after an update of that one, and nobody would have seen it before. It could also break, or want something new.
+  A skin that is passed on would need its base on every other computer, in the right version. So a skin stays whole and a copy, and following is something that its maker does and looks at.
+- **The base as it was lies in the skin**, as plain files in `base`. Without it nobody can tell what the base has changed from what the maker has. Marks alone would not do, because a merge needs the old text. As files it works with git and on
+  another computer, and a person or a language model can read it. Of pictures there is only a mark: two versions of one cannot be made into one.
+- **A copy of a copy follows the base of the first copy**, not the first copy. The person's own skins change with every try, and a chain of bases would have to be updated in the right order. For the same reason a skin of one's own is no base.
+- **The merge is of lines, and knows the sections of the file** (`merge.rs`). Merging the settings themselves would lose comments, order and spaces, which are the maker's too. Lines alone would put a setting into the wrong section or write
+  one twice. What comes out is read as a skin before anything is written, so what the merge cannot see is caught there.
+- **The maker's change wins, always**, and the place is told. Signs of a collision in the file, as git makes them, would break the skin until each is solved.
+- Two additions at the same place collide, even when they do not touch each other. A merge that guesses their order is wrong half of the time.
+- **A file that the base has deleted stays as long as the skin still uses it.** Otherwise the update would fail, and the maker could do nothing about it.
+- **All files or none, and the old ones are kept first**, in `replaced`, with the same code as an update of a package (`swap.rs`).
+- **Packages are still not merged** when a newer version is installed. There the person did not write the changes to look at, and wants what the maker has made. Here the maker is the one who presses, sees each place, and tries the skin after it.
+- **No new permission comes with it.** What a skin may do is asked when it wants it, as ever. The page only says it before.
+- The folder is left out of packages without a word. Who installs a skin follows its maker, and a Reshell from before it would refuse the package. A skin that lies in a folder `base` itself is still a skin: only `base.toml` makes the difference.
+- A pack that calls itself "Default" cannot be a base, because a record could not tell it from ours.
+- **"Not now" is kept in Reshell's own folder** (`bases.toml`), with the state that the base had. So another change is news again, and the wish of one person does not travel with the skin.
+- The base is read when the page of a skin opens, and never in between. So it costs nothing while Reshell only runs.
+- The list of skins has no mark for it. The marks there are for mistakes and for what is on, and a new version of a base is neither.
+- `--base` has three exit codes, so a script can tell "there is something new" from a fault.
+
+## Live values
+
+The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_page.rs`.
+
+- **It only looks.** It reads nothing that the open panels of the skin do not read anyway, so what a maker sees is what the skin gets. A source that no open panel shows is "not read", which is often the answer to the question.
+- **Twice a second, and only while the page can be seen.** The timer stops with the page, also when a window lies over it.
+- **What is the person's own is counted and not shown**: files, notifications, copied texts, searches, calendars, what helpers say, and the names and addresses of the person and the computer. The skin may see them, but this page is what people show others when they ask for help. Secrets are not in it at all, because a session never has them.
+- **Nobody can follow what a script does with such a word**, and half a file name is still one. So in a skin that reads anything of the kind, values and printed lines show only the words that are written in the skin itself, and "…" for all others (`withheld.rs`).
+  A skin that reads nothing of the kind shows everything.
+- The last 50 lines that its scripts printed are kept in memory and go with the scripts.
+- The control panel may have four times the 2000 parts that one panel of a skin may have. The limit counts all states together, and the pages of the control panel are such states: only one is there at a time.
+
+## Drawings in a skin
+
+- **An SVG file is written anew before Windows sees it** (`crates/skin/src/svg.rs`). The format can hold scripts, addresses, other files and letters, and a list of what is forbidden always misses something. So there is a short
+  list of shapes and settings that are kept, and the reader makes a new text of them. Notes of drawing programs are left out. What would change the picture and is not in the list refuses the file, with the line.
+- **No `use`, patterns, masks or filters.** With them a small file can ask for endless work. A test paints the slowest file that gets through.
+- **A mistake in a drawing is a mistake in the skin.** The last good version stays, as with a script. In a package it refuses the package, also when no skin shows it, because the file would lie on the disk.
+- **Direct2D's own SVG support paints it**, on the processor, once for each size. So it is sharp at any size, and a drawing that upsets a driver cannot take the panels with it.
+- **`color` makes a stencil of it**, as for a symbol. So it follows the theme, and glides to another colour without being painted again.
+- **No animated GIF.** It would keep the computer busy for as long as it is seen, cannot follow a theme, and has edges that are not smooth. Movement in a skin comes from springs and scripts.
+
+## Installing, updating, removing
+
+How to do each of them is in [install, update, remove](INSTALL.md). The installer is `packaging/reshell.iss`, and what needs to know Reshell is in `crates/reshell/src/setup`.
+
+- **For one person, without administrator rights.** Reshell saves changes to skins in its own folder, so that has to be one that the person may write to. The ZIP file stays, for those who want no installer.
+- **Inno Setup, unpacked by the workflow from one file that we know by its SHA-256.** The machines of GitHub have some version of it, and that can change any day. The installer is made out of the ZIP file, so both bring
+  the same files.
+- **The installer asks `reshell.exe` to do what needs to know Reshell.** `--before-update` and `--remove` are the same code for the installer and for a person with the ZIP file, with tests. When it says no, nothing is
+  replaced or removed. The new version runs before an update, from a folder of its own, because the old one may not know how.
+- **It never stops Reshell by force.** It asks the window to close, as the menu does, and waits for all processes of that program, 45 seconds at most. One of them is the guard, and it may be just giving the taskbar back.
+- **It cannot delete a folder that it did not make.** There is no line in the script that deletes a folder or a pattern of files. It goes only into a folder that is new, empty, already Reshell's, or has nothing but skins
+  left in it. Windows' folders, "Program Files" and the folder with the settings are refused. The same rules hold without windows, where somebody can name any folder.
+- **`shipped.txt` in a package has a mark of each file in `skins` and `themes`.** So Reshell knows which of its own skins somebody has changed. Without that list, as in 0.2.1 or a program that was just built, everything that
+  differs from the new version counts as changed in the installer, and nothing at all happens at a start.
+- **What was changed is kept in `replaced`, the whole skin, and not merged.** That is what an update of a package does as well.
+- **The ZIP file is written over the old files before any of our code runs.** So Reshell remembers the changed files beforehand, at each start and end, in its own folder `changed`, and the first start of a new version puts
+  them into `replaced`. Known limit: a change that is made and replaced while Reshell does not run is lost. Nobody but the person who does both can prevent that.
+- **`--remove` gives back what Reshell has changed, by its notes, and is not the same as `--restore`.** That one shows the taskbar whoever hid it, and switches our own setting off. Somebody who hides the taskbar in Windows
+  themselves would lose that when they remove Reshell, and whoever installs it again would have other settings than before.
+- **It takes away only lines that are ours**, or whose program is gone. With two copies of Reshell, the other one keeps its start with Windows and its `.reskin` files, and is left running.
+- **Everything of the person stays, unless they say otherwise, and then it goes to the Recycle Bin.** Deleting for good would be the only thing in Reshell that cannot be undone.
+- **The workflow installs, updates and removes for real**, on a machine that is thrown away. `tools/try-installer.py` refuses to run anywhere else.
+- **winget gets files that a script fills in.** Nothing is sent there by itself. A person looks at them and submits them.
+- **The uninstaller is not signed.** Inno Setup makes it while it packs, and can only sign it with a program that signs at once. SignPath waits for a person. Windows shows no warning for it, because it does not come from the
+  internet. The installer and `reshell.exe` are signed once SignPath has said yes.
+
 ## A picture of a skin
 
 - What web sources say comes from `sample.json` beside the skin, in the shape that the server sends. It goes through the same reading as a real answer, so a picture also shows whether the paths are right.
@@ -992,6 +1226,7 @@ How to use them is in [pass on a skin](SHARING.md).
   and the same skin always gives the same picture.
 - Known difference: bent glass is painted as plain glass, since there is no wallpaper to bend.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
+- With `--zoom 150` it is painted as the person would have it at that size. The picture keeps its 1920 by 1080 pixels.
 - With `--wallpaper` it lies on a picture of yours, which is then softened behind blurred and frosted panels. Other panels are not in that.
 
 ## Which DLLs it loads
@@ -1034,12 +1269,25 @@ How to use them is in [pass on a skin](SHARING.md).
   when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.
 - Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
 
+## Documentation
+
+- **The pages in `docs` are the one source.** They read well on GitHub, and [mdBook](https://rust-lang.github.io/mdBook/) makes a site with a search from the same files. A site with files of its own would soon say something else.
+  mdBook is one program of the Rust project without further parts, and the site needs no server and nobody's service but GitHub's.
+- **It is put online by hand only.** Pages about something that no release has yet would confuse people. So the workflow builds the site for each pull request and publishes when somebody starts it.
+- **mdBook is fetched with a fixed version and a known hash**, so nobody can slip another program into the build.
+- **Links are written for GitHub.** `tools/site-links.py` changes those that leave the folder while the site is built. The files stay as they are.
+- **What a page says is run, where that is possible.** `tools/check-recipes.py` gives every whole skin in the pages to `--check`, and `tools/check-docs.py` follows every link and anchor. Both are in CI, need only Python, and never go online.
+  The scripts of three recipes have [tests](../crates/script/tests/recipes.rs) as well, because `--check` presses no button. Links to other websites are not followed: a site that is down would stop our build.
+- **A guide for people and a page for makers are apart.** `START HERE.md` had been both, and what was tested as well. Now they are [everyday use](GUIDE.md), [START HERE](../START%20HERE.md) and [what is tested](TESTED.md).
+
 ## Known limits
 
 - A colour that a skin writes out in place of a name does not follow a theme. Of ours that is the violet at the top of `bubble`, the folded
   papers of `stack`, and the thin outline of a few buttons.
 
-- **No proxy.** When Windows is told to use one, web sources on the internet have `failed`. Behind a proxy Reshell could not see where a name leads.
+- **A proxy only sees to it that things work, not that they are as safe.** With "Use the proxy of Windows" on, Reshell cannot see where a name leads behind it. No SOCKS proxy, and none that wants a sign-in.
+- A helper that asks another program to start something, such as the task scheduler or WMI, has it outside of the job. It is ended without a warning, because Windows has none for a program without a window.
+- After a change of `PATH` a helper is looked for in the old folders until Reshell starts again.
 - An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
 - What was filled in stays in `answers.toml` when a skin is deleted.
 - A calendar is not kept on the disk either, so after a start its events come a moment later than the tasks of Reshell.

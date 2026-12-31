@@ -1,0 +1,63 @@
+# Changelog
+
+What is new in each version, for people who use Reshell and for people who make skins. The newest is at the top. Why something was built as it is stands in the [decisions](docs/DECISIONS.md).
+
+An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
+
+## Unreleased
+
+### New
+
+- **Frosted glass.** `backdrop = "frost"` keeps the colours behind a panel strong, and evens their light so that text stays readable. [What it is made of](docs/FROST.md).
+- **Frosted Glass, a pack** of ten skins and six themes. It does not come with Reshell itself: it is in [packs](packs/frosted-glass/readme.md).
+- **Themes of a pack.** The page "Themes" has a group for each pack that brings some, and one click gives a whole pack one of them.
+- **An icon for a pack:** `icon.png` beside `pack.toml`. Reshell 0.2.1 and older refuse a package with such an icon.
+- **An icon for packages.** A `.reskin` file has a sign of its own in Windows, once "Open skins with a double-click" is on.
+- **A picture of a skin on your wallpaper:** `--render` with `--wallpaper`.
+- **For skin makers:** `heads` over the groups of a list of your own, and a grid whose parts share the room, with `columns = "fit"` and `align = "fill"`.
+- **Documentation:** [everyday use](docs/GUIDE.md), [help](docs/HELP.md), [recipes](docs/RECIPES.md) and a page for people who come [from Rainmeter](docs/FROM-RAINMETER.md), all with a list of [contents](docs/README.md).
+- **The control panel in German.** It takes the language of Windows, and you can choose another one in the settings. A new language is one file with texts: [translate the control panel](docs/TRANSLATING.md). No native speaker has checked the German yet. Questions, menus and skins stay in English.
+- **An installer.** It needs no administrator rights, and you can remove Reshell in the settings of Windows. The ZIP file stays. [Install, update, remove](docs/INSTALL.md).
+- **`reshell --remove`** takes back everything that Reshell has changed in Windows.
+- **A copy of a skin follows its base.** When the skin that yours was made from gets better, you see what is new and take it over with "Update" or `reshell --base`. Nothing changes by itself, and your old files are kept. [Bases](docs/BASES.md).
+- **Three new skins:** `system` with graphs of how busy the computer is, `sound` with bars that move with the music, and `news` with the headlines of a site that you choose.
+- **The size of a skin,** from 50% to 300%, for one or for all. And clicks can go through a skin that is only there to look at.
+- **A safe start.** After two crashes within five minutes Reshell starts without skins and shows how to switch them on again. `reshell --safe` does the same.
+- **Telling Reshell something from outside:** `reshell --do` and `--list`, for scripts, macro keys and assistants. [Commands](docs/COMMANDS.md).
+- **Helpers:** a skin can show what a program of your own says, such as temperatures. Reshell asks before it runs one, and no skin can bring one along. [Helpers](docs/HELPERS.md).
+- **The proxy of Windows.** Reshell can go online through it. That is off until you switch it on.
+
+New for skin makers, all in [skin settings](docs/SKIN-SETTINGS.md):
+
+- **Text** can be italic, spaced, in capitals and even at both sides, with a shadow or an outline.
+- **Fonts:** a skin or a pack can bring its own. Nothing is installed in Windows.
+- **Graphs** as lines, areas or bars. Meters can be arcs, and bars can fill in any direction.
+- **SVG drawings** stay sharp at any size and can follow the theme.
+- **Sources:** `ping`, `sound`, `helper`, and `read = "feed"` for RSS and Atom.
+- **Values:** `uptime`, `computer`, `user`, `network.address`, `network.address6`, `battery.left` and `week.first`, and the format `:span`.
+- **`kind = "address"`** in `ask`, for a whole web address that the person fills in.
+- **"Live values",** a page that shows what a skin reads and does at this moment. `--render` has `--zoom`, and `--check` names a font that is missing.
+- **`mouse = false`** lets clicks through one panel.
+
+### Changed
+
+- **Days and months have their names in the language of your Windows region,** and calendars begin the week as Windows does. A skin that should stay English needs `language = "en"`.
+- **An update keeps what you changed.** If you changed a skin that comes with Reshell, your old files go to the folder `replaced`, and Reshell tells you. With the ZIP file this works from this version on.
+- **The island shows the newest notification.** One with buttons that you have not answered makes room after 15 seconds, and a number says that it waits.
+- **Joined bars** are one sheet of glass, so nobody sees where they meet.
+- **The control panel** takes the theme that most of your skins have.
+
+## 0.2.1 (30/12/2026)
+
+The first release. All of it is in [the text of the release](docs/releases/0.2.1.md):
+
+- 24 skins, of which up to 12 can be on together, and ten themes.
+- An editor with sliders and colour pickers for every skin, and layouts.
+- A file window that can open in place of Windows Explorer, Alt+Tab with live pictures, and a Start panel for the Windows key. Each of them is off until you switch it on.
+- Calendars and lists, by a sign-in with Google, an address or a file.
+- Answers to programs and assistants on the island.
+- Skins and packs as one `.reskin` file.
+
+## 0.2.0 and 0.1.0
+
+They were made to try out how a release is built, and were never published. All that was in them is in 0.2.1.

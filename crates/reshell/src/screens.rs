@@ -28,6 +28,11 @@ impl Screen {
             self.work = i.rcWork;
         }
     }
+    /// The same screen for a skin that the person wants to see this many times as large: its pixels are larger there, so there are
+    /// fewer of them. Everything that is drawn, hit and dragged goes by the scale, so it stays sharp and right.
+    pub fn zoomed(self, by: f32) -> Screen {
+        Screen { scale: self.scale * by, ..self }
+    }
     /// The usable part in device-independent pixels.
     pub fn area(&self) -> (f32, f32) {
         let r = self.work;

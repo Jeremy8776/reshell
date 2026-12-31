@@ -1,6 +1,6 @@
 //! What was asked for on the command line, and where skins are found.
 use crate::theme::places_of;
-use crate::{helper, package, startup};
+use crate::{base, helper, package, startup, zoom};
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
@@ -13,16 +13,31 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell --check [skin]    look for mistakes in a skin without showing it
   reshell --check file.reskin
                             look for mistakes in a package, and say what is in it and what it will ask for
+  reshell --check languages\\fr.toml
+                            look for mistakes in a language of the control panel
   reshell --pack skin [file.reskin]
                             make a package out of a skin, or out of a folder with several, to pass it on. Its pack.toml says
                             the name, author, version and licence. See docs/SHARING.md
-  reshell --render skin [file.png] [--open] [--theme name] [--wallpaper file]
+  reshell --base skin [--update] [--on base]
+                            what the skin that this one was made from has changed since, and where that collides with your
+                            changes. --update: take it over. --on: follow this skin from now on. Also for a folder with several
+                            skins. Exit code 0: up to date, 2: there is something new, 1: fault. See docs/BASES.md
+  reshell --render skin [file.png] [--open] [--theme name] [--wallpaper file] [--zoom 150]
                             paint a picture of a skin without showing it, with made-up windows and programs.
                             --open: also the panels that a click opens. --theme: in the colours of this theme.
-                            --wallpaper: on this picture in place of a plain one, to judge glass
+                            --wallpaper: on this picture in place of a plain one, to judge glass.
+                            --zoom: as large as with this zoom of the person, 50 to 300 percent
   reshell --ask             ask you something for another program: takes a question as JSON, waits, and gives back the
                             word on the button that you press in a skin. See docs/ASK.md
+  reshell --safe            start without skins, with the taskbar and all keys as without Reshell, and the control panel open.
+                            Reshell does this by itself after it has crashed twice within five minutes
+  reshell --do command      tell the Reshell that is running, from a script or a key, such as:
+                            open launcher, switch on dock, layout Work, theme obsidian. See docs/COMMANDS.md
+  reshell --list [--json]   name all skins with their panels, all layouts and all themes
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
+  reshell --remove [--everything]
+                            before you delete Reshell: quit it, and take back all that it has changed in Windows, such as the start
+                            with Windows. --everything: also move your own skins and settings to the Recycle Bin
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
 
@@ -47,16 +62,37 @@ pub enum Todo {
         /// None: called after what it is, in the current folder.
         to: Option<PathBuf>,
     },
+    /// The skin that this one was made from. See `base`.
+    Base {
+        skin: String,
+        what: base::What,
+    },
     Render {
         skin: String,
         to: PathBuf,
         open: bool,
         theme: Option<String>,
         wallpaper: Option<PathBuf>,
+        /// In percent.
+        zoom: u16,
     },
     Restore,
+    /// Another program or a script tells the Reshell that runs to do this. See `command.rs`.
+    Do(String),
+    List {
+        json: bool,
+    },
+    /// Take back everything that Reshell has changed in Windows. See `setup`.
+    Remove {
+        /// The skins and settings of the person go to the Recycle Bin.
+        everything: bool,
+    },
+    /// Only the installer asks for it, before it puts this version into this folder.
+    BeforeUpdate(PathBuf),
     /// Another program wants an answer from the person.
     Ask,
+    /// Without skins, because something does not work. See `safe.rs`.
+    Safe,
     /// Windows starts Reshell after signing in, because the person has switched that on. See `startup.rs`.
     SignIn,
     /// Windows about files, in a process of their own. Only Reshell itself starts it. See `helper`.
@@ -68,21 +104,42 @@ pub enum Todo {
 }
 
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
-    let (mut theme, mut wallpaper) = (None, None);
+    let (mut theme, mut wallpaper, mut zoom) = (None, None, None);
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
-    let mut pack = false;
+    let (mut remove, mut everything) = (false, false);
+    let (mut pack, mut follows, mut update, mut on) = (false, false, false, None);
+    let (mut list, mut json) = (false, false);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--check" => check = true,
             "--panel" => panel = true,
             "--render" => render = true,
             "--pack" => pack = true,
+            "--base" => follows = true,
+            "--update" => update = true,
+            "--on" => on = Some(args.next().ok_or("--on wants the name of the skin to follow")?),
+            // Whatever follows is the command, with or without quotes around it.
+            "--do" => return Ok(Todo::Do(args.collect::<Vec<_>>().join(" "))),
+            "--list" => list = true,
+            "--json" => json = true,
             "--open" => open = true,
             "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--wallpaper" => wallpaper = Some(args.next().ok_or("--wallpaper wants a picture")?.into()),
+            "--zoom" => {
+                let percent = args.next().and_then(|z| z.trim_end_matches('%').parse().ok());
+                let percent = percent.and_then(zoom::valid);
+                zoom = Some(percent.ok_or("--zoom wants a number of percent from 50 to 300, such as 150")?);
+            }
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
+            "--remove" => remove = true,
+            "--everything" => everything = true,
+            "--before-update" => {
+                let folder = args.next().map(PathBuf::from).filter(|f| f.is_absolute());
+                return folder.map(Todo::BeforeUpdate).ok_or("--before-update wants a folder".into());
+            }
             "--ask" => return Ok(Todo::Ask),
+            "--safe" => return Ok(Todo::Safe),
             startup::OPTION => return Ok(Todo::SignIn),
             helper::OPTION => {
                 let job = args.next().and_then(|j| helper::Job::parse(&j));
@@ -94,8 +151,32 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ => skins.push(a),
         }
     }
+    if remove || everything {
+        // It moves things away, so nothing else may be meant.
+        let other = check || panel || render || open || pack || list || json || follows || update;
+        let given = theme.is_some() || wallpaper.is_some() || zoom.is_some() || on.is_some();
+        let alone = remove && skins.is_empty() && !other && !given;
+        return if alone {
+            Ok(Todo::Remove { everything })
+        } else {
+            Err("--remove goes alone, or with --everything".into())
+        };
+    }
+    if list {
+        let alone = skins.is_empty() && !(check || panel || render || pack);
+        return if alone { Ok(Todo::List { json }) } else { Err("--list names all that there is".into()) };
+    }
+    if json {
+        return Err("--json belongs to --list".into());
+    }
     if open && !render {
         return Err("--open belongs to --render".into());
+    }
+    if zoom.is_some() && !render {
+        return Err(
+            "--zoom belongs to --render. The page of a skin in the control panel has the size of one that is on"
+                .into(),
+        );
     }
     if wallpaper.is_some() && !render {
         return Err("--wallpaper belongs to --render".into());
@@ -105,6 +186,25 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--theme belongs to --render. The control panel chooses the theme of the skins that are on"
                 .into(),
         );
+    }
+    if follows {
+        let what =
+            match (update, on) {
+                (false, None) => base::What::Look,
+                (true, None) => base::What::Update,
+                (false, Some(base)) => base::What::On(base),
+                _ => return Err(
+                    "--update and --on do not go together: a skin that follows something new has all of it"
+                        .into(),
+                ),
+            };
+        return match &skins[..] {
+            [skin] if !(check || panel || render || pack) => Ok(Todo::Base { skin: skin.clone(), what }),
+            _ => Err("--base wants one skin, or one folder with several".into()),
+        };
+    }
+    if update || on.is_some() {
+        return Err("--update and --on belong to --base".into());
     }
     if pack {
         return match &skins[..] {
@@ -121,7 +221,14 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ => None,
         };
         let to = to.filter(|_| !check && !panel).ok_or("--render wants a skin, and the name of a picture")?;
-        return Ok(Todo::Render { skin: skins.swap_remove(0), to, open, theme, wallpaper });
+        return Ok(Todo::Render {
+            skin: skins.swap_remove(0),
+            to,
+            open,
+            theme,
+            wallpaper,
+            zoom: zoom.unwrap_or(100),
+        });
     }
     if let [one] = &skins[..]
         && !check
@@ -168,7 +275,7 @@ pub fn find_folder(name: &str) -> Result<PathBuf, String> {
     }
     let holds = |p: &PathBuf| {
         let mut all = std::fs::read_dir(p).into_iter().flatten().flatten();
-        all.any(|e| e.path().join("skin.toml").is_file())
+        all.any(|e| e.path().join("skin.toml").is_file() && !base::is_record(&e.path()))
     };
     std::iter::once(PathBuf::from(name))
         .chain(places().into_iter().map(|p| p.join(name)))
@@ -210,7 +317,7 @@ mod tests {
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
         let render = |to: &str, open| {
             let (skin, to) = ("a/dock".into(), to.into());
-            Ok(Todo::Render { skin, to, open, theme: None, wallpaper: None })
+            Ok(Todo::Render { skin, to, open, theme: None, wallpaper: None, zoom: 100 })
         };
         assert_eq!(p("--render a/dock"), render("dock.png", false));
         assert_eq!(p("--render a/dock b/c.png --open"), render("b/c.png", true));
@@ -221,17 +328,57 @@ mod tests {
             open: false,
             theme: Some("paper".into()),
             wallpaper: Some("a/lake.jpg".into()),
+            zoom: 150,
         };
-        assert_eq!(p("--render dock --theme paper --wallpaper a/lake.jpg"), Ok(paper));
+        assert_eq!(p("--render dock --theme paper --wallpaper a/lake.jpg --zoom 150"), Ok(paper));
+        assert!(["--render a --zoom", "--render a --zoom 400", "a --zoom 150"].iter().all(|a| p(a).is_err()));
         assert!(p("--render dock --wallpaper").is_err() && p("dock --wallpaper a.jpg").is_err());
         assert!(p("--render dock --theme").is_err() && p("dock --theme paper").is_err());
         let pack = |to: Option<&str>| Ok(Todo::Pack { skin: "neon".into(), to: to.map(PathBuf::from) });
         assert_eq!((p("--pack neon"), p("neon --pack a.reskin")), (pack(None), pack(Some("a.reskin"))));
         assert!(p("--pack").is_err() && p("--pack a b c").is_err() && p("--pack a --check").is_err());
+        let base = |what| Ok(Todo::Base { skin: "mine".into(), what });
+        assert_eq!(
+            (p("--base mine"), p("mine --base --update")),
+            (base(base::What::Look), base(base::What::Update))
+        );
+        assert_eq!(p("--base mine --on dock"), base(base::What::On("dock".into())));
+        for bad in [
+            "--base",
+            "--base a b",
+            "--base a --on",
+            "--base a --update --on b",
+            "a --update",
+            "--base a --check",
+        ] {
+            assert!(p(bad).is_err(), "{bad}");
+        }
         assert_eq!(p(r"C:\a\Neon_1.0.RESKIN"), Ok(Todo::Open(r"C:\a\Neon_1.0.RESKIN".into())));
         assert_eq!(p("--check a.reskin"), Ok(Todo::Check("a.reskin".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
+        assert_eq!(p("--safe"), Ok(Todo::Safe));
+        assert_eq!(p("--do switch on dock"), Ok(Todo::Do("switch on dock".into())));
+        assert_eq!(
+            parse(["--do", "open a.b"].map(String::from).into_iter()),
+            Ok(Todo::Do("open a.b".into()))
+        );
+        assert_eq!(p("--list"), Ok(Todo::List { json: false }));
+        assert_eq!(
+            (p("--list --json"), p("--json --list")),
+            (Ok(Todo::List { json: true }), p("--list --json"))
+        );
+        assert!(p("--list dock").is_err() && p("--json").is_err());
+        let remove = |everything| Ok(Todo::Remove { everything });
+        assert_eq!((p("--remove"), p("--everything --remove")), (remove(false), remove(true)));
+        assert!(p("--everything").is_err() && p("--remove dock").is_err() && p("--remove --check").is_err());
+        assert!(
+            p("--remove --list").is_err()
+                && p("--remove --base").is_err()
+                && p("--remove --zoom 100").is_err()
+        );
+        assert_eq!(p(r"--before-update C:\a"), Ok(Todo::BeforeUpdate(r"C:\a".into())));
+        assert!(p("--before-update").is_err() && p("--before-update a").is_err());
         assert_eq!(p("--ask"), Ok(Todo::Ask));
         assert_eq!(p("--sign-in"), Ok(Todo::SignIn));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());

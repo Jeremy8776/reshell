@@ -8,9 +8,13 @@
 //! - `bent`: glass at whose edge the wallpaper is bent.
 //! - `frost`: frosted glass: stronger colours and evened light.
 //! - `windows`: where the live pictures of windows belong.
-//! - `art`: text, symbols, icons, pictures, rings and figures.
+//! - `below`: the shadow and the outline of text.
+//! - `art`: text, symbols, icons, pictures, rings, figures and the lines of graphs.
+//! - `drawing`: what is in a `.svg` file.
 mod art;
+mod below;
 mod bent;
+pub mod drawing;
 mod drive;
 pub mod figure;
 mod frost;
@@ -26,6 +30,7 @@ pub use art::Images;
 pub use sheet::Sheet;
 pub use windows::{Lies, Spot};
 
+use crate::fonts::Lettering;
 use crate::paint::Pictures;
 use crate::screens::Effects;
 use crate::wallpaper::Wall;
@@ -44,6 +49,8 @@ pub struct Ctx<'a> {
     pub effects: Effects,
     pub pictures: &'a Pictures,
     pub images: &'a Images,
+    /// The fonts of the skin, and all text that is not plain.
+    pub letters: &'a Lettering,
     /// The wallpaper, for a panel of bent glass, and where the usable part of the screen begins on it.
     pub wall: Option<(&'a Wall, (f32, f32))>,
     /// The panel appears for the first time: everything is in its place at once.

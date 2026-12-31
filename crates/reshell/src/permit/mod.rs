@@ -1,19 +1,20 @@
-//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, look for files, move windows, go to web addresses, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, look for files, move windows, go to web addresses, read what programs of the person say, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and each [`Wish`]. `kept.rs` has the file with the answers, and `leave` the window that asks.
 //!
 //! Invariant: an answer counts for exactly the wish it was given to. A skin that asks for one thing more has another wish.
 mod kept;
 mod wish;
 
+use crate::helpers::Plan;
 use crate::home;
-use kept::{Answer, ChangeAnswer, ClipAnswer, SearchAnswer, ServerAnswer, answers, write};
+use kept::{Answer, ChangeAnswer, ClipAnswer, HelperAnswer, SearchAnswer, ServerAnswer, answers, write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, w};
-pub use wish::{Wish, name, online};
+pub use wish::{Wish, name, online, sees_and_goes_online};
 
 /// A timer that starts programs or switches radios must not bury the screen: this many in this time.
 const MOST: usize = 5;
@@ -23,6 +24,17 @@ pub struct Permits {
     place: PathBuf,
     folder: String,
     started: Vec<Instant>,
+}
+
+/// What the person has said about running just this. `None`: nobody has asked yet.
+pub fn helper(p: &Plan) -> Result<Option<bool>, String> {
+    Ok(answers(&home::folder())?.helper(p))
+}
+
+impl kept::Kept {
+    fn helper(&self, p: &Plan) -> Option<bool> {
+        self.helpers.iter().find(|a| a.name == p.id && a.mark == p.mark).map(|a| a.allowed)
+    }
 }
 
 impl Permits {
@@ -73,6 +85,7 @@ impl Permits {
             Wish::Server(s) => {
                 all.servers.iter().find(|a| a.skin == *me && a.server == *s).map(|a| a.allowed)
             }
+            Wish::Helper(p) => all.helper(p),
         })
     }
 
@@ -106,6 +119,11 @@ impl Permits {
             Wish::Server(s) => {
                 all.servers.retain(|a| a.skin != *me || a.server != *s);
                 all.servers.push(ServerAnswer { skin: me.clone(), server: s.clone(), allowed });
+            }
+            // The same for all skins.
+            Wish::Helper(p) => {
+                all.helpers.retain(|a| a.name != p.id);
+                all.helpers.push(HelperAnswer { name: p.id.clone(), mark: p.mark.clone(), allowed });
             }
         }
         write(&self.place, &all)

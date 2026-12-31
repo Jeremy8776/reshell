@@ -102,6 +102,7 @@ impl App {
         let mut d = Desk::new(file, from.live.skin().clone(), self.numbers + 1);
         d.live = from.live.clone();
         (d.on, d.read, d.ever) = (true, true, true);
+        (d.zoom, d.through) = (from.zoom, from.through);
         d.look_up_needs();
         d.session.adopt(d.live.skin());
         for name in closed_but(d.live.skin(), &o.panel) {

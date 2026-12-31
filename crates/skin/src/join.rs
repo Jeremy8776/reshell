@@ -57,13 +57,37 @@ impl Face {
         let dark = |f: &Face| crate::frost::is_dark(f.top);
         dark(self) == dark(other)
     }
+    /// For a bar whose pixels are of another size, see [`Fused::scaled`].
+    pub fn scaled(self, by: f32) -> Face {
+        Face { border_width: self.border_width * by, radius: self.radius * by, ..self }
+    }
     pub(crate) fn onto(&self, l: &mut Look) {
         (l.top, l.bottom, l.border, l.under) = (self.top, self.bottom, self.border, self.under);
         l.radius = self.radius;
     }
 }
 
+impl Joint {
+    fn scaled(self, by: f32) -> Joint {
+        match self {
+            Joint::Near { gap, thick } => Joint::Near { gap: gap * by, thick: thick * by },
+            other => other,
+        }
+    }
+}
+
 impl Fused {
+    /// The same with every length this many times as long. Two bars that are joined can belong to skins that the person sees at
+    /// different sizes, so what they have in common is worked out in pixels of the screen, and told to each in its own.
+    pub fn scaled(self, by: f32) -> Fused {
+        Fused {
+            ends: self.ends.map(|e| e.scaled(by)),
+            thick: self.thick.map(|t| t * by),
+            face: self.face.map(|f| f.scaled(by)),
+            glass: self.glass.scaled(by),
+            push: self.push * by,
+        }
+    }
     pub(crate) fn onto(&self, l: &mut Look) {
         self.face.iter().for_each(|f| f.onto(l));
         if self.glass == Glass::Elsewhere {
@@ -101,6 +125,14 @@ pub enum Glass {
 }
 
 impl Glass {
+    pub fn scaled(self, by: f32) -> Glass {
+        match self {
+            Glass::Whole { over, with, ends } => {
+                Glass::Whole { over: over.map(|o| o * by), with, ends: ends.map(|e| e.scaled(by)) }
+            }
+            other => other,
+        }
+    }
     /// Whether the sheet passes from one to the other at once. It lies on the same place before and after, so nobody sees that.
     pub fn passes(&self, to: &Glass) -> bool {
         match (self, to) {

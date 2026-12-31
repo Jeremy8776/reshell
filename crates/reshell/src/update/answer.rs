@@ -6,7 +6,7 @@
 //! - An answer that makes no sense is no news.
 use super::version::Version;
 use reshell_skin::Url;
-use reshell_sources::{Cut, Fact, Found, Page, Trouble};
+use reshell_sources::{Cut, Fact, Found, Page, Read, Trouble};
 use std::time::Duration;
 
 const ASK: &str = "https://api.github.com/repos/Jeremy8776/reshell/releases";
@@ -45,7 +45,7 @@ impl Place {
             allowed: vec![url.host.clone()],
             url,
             headers: headers.map(|(n, v)| (n.into(), v.into())).to_vec(),
-            cut: Cut { pick: pick.to_vec(), rows: None },
+            read: Read::Json(Cut { pick: pick.to_vec(), rows: None }),
             pictures: vec![],
         })
     }
@@ -102,7 +102,7 @@ mod tests {
         Version::parse(s).unwrap()
     }
     fn answer(json: &str) -> Heard {
-        let cut = Place::new(false, None).question().unwrap().cut;
+        let Read::Json(cut) = Place::new(false, None).question().unwrap().read else { panic!() };
         Heard::read(cut.take(json.as_bytes()).map_err(Trouble::from), v("0.1.0"))
     }
     fn release(tag: &str, draft: bool, early: bool) -> Heard {

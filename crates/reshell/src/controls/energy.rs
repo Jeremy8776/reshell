@@ -78,13 +78,19 @@ fn read() -> Energy {
     understood(&s)
 }
 
-/// Windows writes 255 for what it does not know.
+/// How long it lasts changes without any news.
+pub fn read_again() {
+    tell(News::Energy(read()));
+}
+
+/// Windows writes 255 for what it does not know, and the largest number for a time.
 fn understood(s: &SYSTEM_POWER_STATUS) -> Energy {
     let (charging, none) = (s.BatteryFlag & 8 != 0, s.BatteryFlag & 128 != 0);
     let known = !none && s.BatteryFlag != 255;
     Energy {
         battery: Some(s.BatteryLifePercent).filter(|p| known && *p <= 100),
         charging: known.then_some(charging),
+        left: Some(s.BatteryLifeTime).filter(|t| known && !charging && *t != u32::MAX).map(|t| t / 60),
         plugged: match s.ACLineStatus {
             0 => Some(false),
             1 => Some(true),
@@ -105,6 +111,7 @@ mod tests {
                 ACLineStatus: line,
                 BatteryFlag: flag,
                 BatteryLifePercent: percent,
+                BatteryLifeTime: u32::MAX,
                 ..Default::default()
             };
             let e = understood(&s);
@@ -115,6 +122,16 @@ mod tests {
         // A computer without one, and one that does not say.
         assert_eq!(of(1, 128, 255), (None, None, Some(true)));
         assert_eq!(of(255, 255, 255), (None, None, None));
+    }
+
+    #[test]
+    fn how_long_the_battery_lasts_is_said_only_when_windows_knows() {
+        let of = |flag, seconds| {
+            let s = SYSTEM_POWER_STATUS { BatteryFlag: flag, BatteryLifeTime: seconds, ..Default::default() };
+            understood(&s).left
+        };
+        assert_eq!((of(0, 5700), of(4, 59)), (Some(95), Some(0)));
+        assert_eq!((of(0, u32::MAX), of(8, 5700), of(128, 5700)), (None, None, None));
     }
 
     #[test]

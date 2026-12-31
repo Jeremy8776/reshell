@@ -167,7 +167,9 @@ pub fn state_name(s: &str) -> Result<(Option<String>, String), String> {
     if !plain(state) || !of.is_none_or(plain) {
         return Err(format!("\"{s}\" cannot be a state. Use letters, digits and _"));
     }
-    if crate::condition::BUILT_IN.contains(&state) || Name::parse(state).is_ok() {
+    if crate::condition::BUILT_IN.contains(&state)
+        || Name::parse(state).is_ok() && !crate::value::came_later(state)
+    {
         return Err(format!("\"{state}\" has a meaning of its own. Use another name for your state"));
     }
     Ok((of.map(String::from), state.into()))

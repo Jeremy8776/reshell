@@ -12,6 +12,7 @@ use crate::clipboard;
 use crate::events::{Event, post};
 use crate::items::Items;
 use crate::sources::News;
+use crate::words::{self, say};
 use reshell_service::{Client, Grant, Service};
 use reshell_skin::{Record, Val};
 use reshell_sources::{SigningIn, client_in, sign_in, withdraw};
@@ -67,15 +68,15 @@ pub fn values(all: &Items, sign: &Sign) -> Record {
     let client = at.and_then(|a| if let Step::Client(name) = &a.step { Some(name.is_some()) } else { None });
     Record::from([
         ("services".into(), Val::List(all.services.all.iter().map(one).collect())),
-        ("service_wrong".into(), text(all.services.wrong.as_deref().unwrap_or_default())),
+        ("service_wrong".into(), text(words::of(all.services.wrong.as_deref().unwrap_or_default()))),
         ("sign_name".into(), get(|s| &s.name)),
-        ("sign_about".into(), get(|s| &s.about)),
+        ("sign_about".into(), text(at.map_or(String::new(), |a| words::of(&a.service.about)))),
         ("sign_page".into(), Val::Flag(at.is_some_and(|a| a.service.register.is_some()))),
         ("sign_client".into(), Val::Flag(client.is_some())),
         ("sign_waits".into(), Val::Flag(at.is_some() && client.is_none())),
         (
             "sign_paste".into(),
-            text(if client == Some(true) { "Paste its secret" } else { "Paste its client ID" }),
+            text(if client == Some(true) { say!("Paste its secret") } else { say!("Paste its client ID") }),
         ),
     ])
 }
@@ -85,7 +86,7 @@ fn copied(t: &str) -> Result<String, String> {
     let t = t.trim();
     match !t.is_empty() && t.len() <= LONGEST && t.bytes().all(|b| b.is_ascii_graphic()) {
         true => Ok(t.into()),
-        false => Err("What you have copied is no client ID and no secret.".into()),
+        false => Err(say!("What you have copied is no client ID and no secret.")),
     }
 }
 
@@ -112,11 +113,13 @@ impl App {
             }
             "sign_file" => {
                 let owner = self.panel.as_ref().and_then(|p| p.views.first()).map(|v| v.input().0);
-                let title = "The file of the client that you have made";
-                let Some(file) = choose_file(owner.unwrap_or(self.control.0), title) else { return Ok(()) };
+                let title = say!("The file of the client that you have made");
+                let Some(file) = choose_file(owner.unwrap_or(self.control.0), &title) else { return Ok(()) };
                 let text = std::fs::metadata(&file).ok().filter(|m| m.len() < 1 << 16);
                 let text = text.and_then(|_| std::fs::read_to_string(&file).ok());
-                self.client_is(&text.ok_or("This file cannot be read as the file of a client.")?)
+                self.client_is(
+                    &text.ok_or_else(|| say!("This file cannot be read as the file of a client."))?,
+                )
             }
             "sign_paste" => {
                 let text = clipboard::get(self.control.0).unwrap_or_default();

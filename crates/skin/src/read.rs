@@ -21,9 +21,9 @@ use toml::de::{DeTable, DeValue};
 
 const MOST_PANELS: usize = 32;
 const MOST_PARTS: usize = 400;
-pub const TYPES: [&str; 15] = [
+pub const TYPES: [&str; 16] = [
     "text", "row", "column", "grid", "stack", "list", "icon", "image", "window", "preview", "shape", "meter",
-    "slider", "field", "space",
+    "graph", "slider", "field", "space",
 ];
 
 /// Where things stand in the file, for mistakes that only show when everything has been read.
@@ -67,13 +67,14 @@ pub fn parse_telling(src: &str, theme: &Colors) -> Result<(Skin, Vec<LeftOut>), 
     read_all(Reader::new(src), src, theme)
 }
 
-/// A window that comes inside Reshell, such as the control panel. It may have more parts than a skin. Never for a file.
-pub fn parse_own(src: &'static str) -> Result<Skin, Problems> {
+/// A window that comes inside Reshell, such as the control panel. It may have more parts than a skin. Never for a file,
+/// though its texts can come from one with a language.
+pub fn parse_own(src: &str) -> Result<Skin, Problems> {
     parse_own_under(src, &Colors::new())
 }
 
 /// The same, with these colours over its own.
-pub fn parse_own_under(src: &'static str, theme: &Colors) -> Result<Skin, Problems> {
+pub fn parse_own_under(src: &str, theme: &Colors) -> Result<Skin, Problems> {
     let mut rd = Reader::new(src);
     rd.own = true;
     read_all(rd, src, theme).map(|made| made.0)
@@ -91,13 +92,14 @@ fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<Left
         return Err(rd.problems().unwrap_or_else(|| Problems::general("format 1")));
     }
     rd.colors = read_colors(&rd, doc, theme);
-    let (skin, seen) = read_skin(&rd, doc);
+    let (mut skin, seen) = read_skin(&rd, doc);
     if rd.problems().is_none() {
         check::check(&rd, src, &skin, &seen);
     }
     match rd.problems() {
         Some(p) => Err(p),
         None => {
+            crate::graph::settle(&mut skin);
             let left_out = rd.left_out(&check::loose(&skin));
             Ok((skin, left_out))
         }
@@ -107,13 +109,16 @@ fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<Left
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
     let mut src = String::from(
-        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[data.e]\nfrom='ping'\n[data.f]\nfrom='sound'\n[data.g]\nfrom='helper'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
-        src += &format!("[part.{t}]\ntype='{t}'\nnear={{}}\n[part.{t}.on]\n[part.{t}.when.new]\n");
+        src += &format!(
+            "[part.{t}]\ntype='{t}'\nnear={{}}\ntext_shadow={{}}\n[part.{t}.on]\n[part.{t}.when.new]\n"
+        );
     }
     src += "[part.figure]\ntype='shape'\nshape='figure'\n[part.ring]\ntype='meter'\nshape='ring'\n";
+    src += "[part.arc]\ntype='meter'\nshape='arc'\n";
     let rd = Reader::new(&src);
     if let Ok(doc) = DeTable::parse(&src) {
         read_skin(&rd, doc.get_ref());
@@ -165,6 +170,10 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let about = top.text("about").map_or("", |t| t.0).to_string();
     let kind = top.choice("kind", &crate::sort::KINDS);
     let font = top.text("font").map_or("", |t| t.0).to_string();
+    let language = top.text("language").map(|(t, at)| {
+        crate::day_names::language(t).unwrap_or_else(|e| rd.report(at, e));
+        t.to_string()
+    });
     if let Some(v) = top.get("format") {
         top.as_number("format", v, 2.0..=2.0);
     }
@@ -193,6 +202,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         tray: asks.flag("tray").unwrap_or(false),
         folders: read_feed::allowed(&asks),
         web: crate::read_web::hosts(&asks),
+        helpers: crate::helper::allowed(&asks),
         notifications: asks.flag("notifications").unwrap_or(false),
         windows: asks.flag("windows").unwrap_or(false),
         items,
@@ -235,6 +245,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         about,
         kind,
         font,
+        language,
         load_every,
         feeds,
         ask,
@@ -363,7 +374,8 @@ pub fn read_when(s: &Section, sort: Sort, names: &Names, seen: &Seen) -> Vec<(Co
             s.wrong(key, v, &format!("a group of settings, written as [{}.{key}]", s.name));
             continue;
         };
-        let cond = Cond::parse(key).map_err(|e| s.rd.report(span.start, e)).ok();
+        let known = |n: &str| names.panels.contains(&n) || names.parts.contains(&n);
+        let cond = Cond::parse(key).map_err(|e| s.rd.report(span.start, e)).ok().map(|c| c.settled(&known));
         let sub = Section::new(s.rd, &format!("{}.{key}", s.name), span.start, Some(t));
         let props = read_props::read(&sub, sort, names);
         sub.finish();
@@ -407,6 +419,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
     });
     let peek = s.flag("peek").unwrap_or(false);
     let open = s.flag("open").unwrap_or(!peek);
+    let mouse = s.flag("mouse").unwrap_or(true);
     let panel = Panel {
         name: name.into(),
         screens: screens(&s),
@@ -415,7 +428,8 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         reserve: s.flag("reserve").unwrap_or(false),
         slide_away: s.flag("slide_away").unwrap_or(false),
         // A bar belongs where the person wants it.
-        drag: s.flag("drag").unwrap_or(window || at_edge && open),
+        drag: s.flag("drag").unwrap_or(window || at_edge && open && mouse),
+        mouse,
         handle: s.text("handle").map(|t| t.0.to_string()),
         window,
         explorer: s.text("explorer").map(|t| t.0.to_string()),

@@ -9,11 +9,16 @@ use super::packs::{Group, pack_of};
 use super::shelf;
 use crate::theme::{self, Found, Pick, Themes};
 use crate::watch::plain;
+use crate::words::say;
 use reshell_skin::{Color, Record, Val};
 use std::path::{Path, PathBuf};
 
-const ALL: &str = "All skins";
-const SINGLE: &str = "Skins with their own choice";
+fn all_skins() -> String {
+    say!("All skins")
+}
+fn single_ones() -> String {
+    say!("Skins with their own choice")
+}
 
 /// A pack with skins that are on.
 #[derive(Clone, Debug, PartialEq)]
@@ -82,9 +87,10 @@ impl Groups {
     /// Two packs can call themselves the same, or like a group of ours. Then the folder says which is which.
     fn tell_apart(&mut self) {
         let names: Vec<String> = self.packs.iter().map(|p| p.name.clone()).collect();
+        let ours = [all_skins(), single_ones()];
         for p in &mut self.packs {
             let same = names.iter().filter(|n| **n == p.name).count() > 1;
-            if same || p.name == ALL || p.name == SINGLE {
+            if same || ours.contains(&p.name) {
                 let folder = p.folder.file_name().unwrap_or_default().to_string_lossy();
                 p.name = format!("{} ({folder})", p.name);
             }
@@ -108,21 +114,21 @@ impl Pack {
     /// "the 10 skins of Neon that are on"
     fn skins(&self) -> String {
         match self.on {
-            1 => format!("the skin of {} that is on", self.name),
-            n => format!("the {n} skins of {} that are on", self.name),
+            1 => say!("the skin of {name} that is on", name = self.name),
+            n => say!("the {n} skins of {name} that are on", n = n, name = self.name),
         }
     }
     /// What it has now, below its name.
     fn says(&self, all: Option<&str>) -> String {
         let has = match (&self.pick, self.chosen(), all) {
-            (None, _, Some(all)) => format!("{all}, like all skins"),
+            (None, _, Some(all)) => say!("{name}, like all skins", name = all),
             (_, Some(t), _) => t.name.clone(),
-            _ => "The pack's own colours".into(),
+            _ => say!("The pack's own colours"),
         };
         match self.apart {
             0 => has,
-            1 => format!("{has}. One of its skins has a choice of its own."),
-            n => format!("{has}. {n} of its skins have a choice of their own."),
+            1 => say!("{theme}. One of its skins has a choice of its own.", theme = has),
+            n => say!("{theme}. {n} of its skins have a choice of their own.", theme = has, n = n),
         }
     }
 }
@@ -130,22 +136,22 @@ impl Pack {
 /// "both skins that are on" and the like.
 fn all_on(n: usize) -> String {
     match n {
-        0 => "the skins that you switch on".into(),
-        1 => "the skin that is on".into(),
-        2 => "both skins that are on".into(),
-        n => format!("all {n} skins that are on"),
+        0 => say!("the skins that you switch on"),
+        1 => say!("the skin that is on"),
+        2 => say!("both skins that are on"),
+        n => say!("all {n} skins that are on", n = n),
     }
 }
 
 /// Below the name of a theme. `on`: so many skins of the group are on, and `apart` of these have another choice.
 fn about(t: &Found, chosen: bool, on: usize, apart: usize) -> String {
     match (t.mistakes, chosen, apart) {
-        (0, true, 0) => "On all of them".into(),
-        (0, true, n) if n >= on => "On none of them now".into(),
-        (0, true, 1) => "On all but one".into(),
-        (0, true, n) => format!("On all but {n}"),
-        (0, false, _) if t.three()[0].luminance() > 0.4 => "Light".into(),
-        (0, false, _) => "Dark".into(),
+        (0, true, 0) => say!("On all of them"),
+        (0, true, n) if n >= on => say!("On none of them now"),
+        (0, true, 1) => say!("On all but one"),
+        (0, true, n) => say!("On all but {n}", n = n),
+        (0, false, _) if t.three()[0].luminance() > 0.4 => say!("Light"),
+        (0, false, _) => say!("Dark"),
         (n, ..) => count(n),
     }
 }
@@ -158,13 +164,13 @@ pub fn cards(f: &Facts) -> Vec<Record> {
     });
     let mut out: Vec<Record> = packs.flatten().collect();
     let says = match f.groups.packs.len() {
-        0 => "A click changes every skin that is on.",
-        1 => "A click changes every skin that is on, also those of the pack above.",
-        _ => "A click changes every skin that is on, also those of the packs above.",
+        0 => say!("A click changes every skin that is on."),
+        1 => say!("A click changes every skin that is on, also those of the pack above."),
+        _ => say!("A click changes every skin that is on, also those of the packs above."),
     };
-    out.extend(grouped(ALL, says, None, all_cards(f)));
+    out.extend(grouped(&all_skins(), &says, None, all_cards(f)));
     let single = f.groups.single.iter().map(single_card).collect();
-    out.extend(grouped(SINGLE, "Click one to let it go with the others again.", None, single));
+    out.extend(grouped(&single_ones(), &say!("Click one to let it go with the others again."), None, single));
     out
 }
 
@@ -181,18 +187,25 @@ fn grouped(name: &str, says: &str, icon: Option<&Path>, mut cards: Vec<Record>) 
     cards
 }
 
+fn back(skins: &str) -> String {
+    say!("Give {skins} their own colours back", skins = skins)
+}
+fn lay(t: &Found, skins: &str, says: &str) -> String {
+    say!("Lay {theme} over {skins}. {state}", theme = t.name, skins = skins, state = says)
+}
+
 /// The first gives every skin its own colours back.
 fn all_cards(f: &Facts) -> Vec<Record> {
     // Without a theme for all, those that said they want their own have just that.
     let own = f.theme.is_none() && f.themed == 0;
-    let mut first = card("", "Each skin's own", "What its maker gave it", own, None);
-    first.insert("label".into(), text(format!("Give {} their own colours back", all_on(f.on.len()))));
+    let mut first = card("", &say!("Each skin's own"), &say!("What its maker gave it"), own, None);
+    first.insert("label".into(), text(back(&all_on(f.on.len()))));
     let mut out = vec![first];
     out.extend(f.themes.iter().map(|t| {
         let chosen = f.theme.is_some_and(|c| plain(c) == plain(&t.file));
         let says = about(t, chosen, f.on.len(), f.picked);
         let mut r = card(&t.file.display().to_string(), &t.name, &says, chosen, Some(t));
-        r.insert("label".into(), text(format!("Lay {} over {}. {says}", t.name, all_on(f.on.len()))));
+        r.insert("label".into(), text(lay(t, &all_on(f.on.len()), &says)));
         r
     }));
     out
@@ -202,8 +215,9 @@ fn pack_cards(f: &Facts, p: &Pack) -> Vec<Record> {
     let mut out = vec![];
     if let Some(name) = &f.theme_name {
         let all = f.themes.iter().find(|t| f.theme.is_some_and(|c| plain(c) == plain(&t.file)));
-        let mut r = card("all", "Same as all skins", name, p.pick.is_none(), all);
-        r.insert("label".into(), text(format!("Let {} go with all skins, {name}", p.skins())));
+        let mut r = card("all", &say!("Same as all skins"), name, p.pick.is_none(), all);
+        let label = say!("Let {skins} go with all skins, {theme}", skins = p.skins(), theme = name);
+        r.insert("label".into(), text(label));
         out.push(r);
     }
     // Without a theme for all both are the same, and one that comes later may lie over it.
@@ -211,14 +225,14 @@ fn pack_cards(f: &Facts, p: &Pack) -> Vec<Record> {
         Some(_) => (Pick::Own.text(), p.pick == Some(Pick::Own)),
         None => ("all".into(), !matches!(p.pick, Some(Pick::File(_)))),
     };
-    let mut r = card(&id, "The pack's own", "What its maker gave it", own, None);
-    r.insert("label".into(), text(format!("Give {} their own colours back", p.skins())));
+    let mut r = card(&id, &say!("The pack's own"), &say!("What its maker gave it"), own, None);
+    r.insert("label".into(), text(back(&p.skins())));
     out.push(r);
     out.extend(p.themes.iter().map(|t| {
         let chosen = p.chosen().is_some_and(|c| c.file == t.file);
         let says = about(t, chosen, p.on, p.apart);
         let mut r = card(&t.file.display().to_string(), &t.name, &says, chosen, Some(t));
-        r.insert("label".into(), text(format!("Lay {} over {}. {says}", t.name, p.skins())));
+        r.insert("label".into(), text(lay(t, &p.skins(), &says)));
         r
     }));
     let folder = p.folder.display().to_string();
@@ -230,12 +244,13 @@ fn pack_cards(f: &Facts, p: &Pack) -> Vec<Record> {
 }
 
 fn single_card(s: &Single) -> Record {
-    let has = s.theme.as_ref().map_or("Its own colours", |t| &t.name);
+    let has = s.theme.as_ref().map_or_else(|| say!("Its own colours"), |t| t.name.clone());
     let skin = s.skin.display().to_string();
-    let mut r = card("all", &s.name, has, false, s.theme.as_ref());
+    let mut r = card("all", &s.name, &has, false, s.theme.as_ref());
     r.insert("id".into(), text(format!("{skin}|")));
     r.insert("skin".into(), text(skin));
-    r.insert("label".into(), text(format!("{} has {has}. Let it go with the others again", s.name)));
+    let label = say!("{name} has {theme}. Let it go with the others again", name = s.name, theme = has);
+    r.insert("label".into(), text(label));
     r
 }
 
@@ -341,7 +356,7 @@ mod tests {
         assert_eq!(now(&f, "own"), ["yes", "no", "no", "no"]);
         assert_eq!(now(&f, "broken")[3], "yes");
         assert_eq!(now(&f, "label")[1], "Lay Moss over all 3 skins that are on. Dark");
-        assert_eq!(now(&f, "group"), [ALL; 4], "no group without anything in it");
+        assert_eq!(now(&f, "group"), ["All skins"; 4], "no group without anything in it");
         // One of them has a theme, so not every one has its own colours.
         (f.picked, f.themed) = (1, 1);
         assert_eq!(now(&f, "active"), ["no", "no", "no", "no"]);
@@ -370,7 +385,7 @@ mod tests {
         };
         let now = show(&groups, true);
         assert_eq!(of(&now, "name")[..4], ["Same as all skins", "The pack's own", "Dusk", "Mint"]);
-        assert_eq!(of(&now, "group")[3..5], ["Neon", ALL]);
+        assert_eq!(of(&now, "group")[3..5], ["Neon", "All skins"]);
         assert_eq!(
             (active(&now), now[0]["group_says"].show()),
             (vec!["Same as all skins".into()], "Moss, like all skins".into())

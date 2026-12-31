@@ -48,6 +48,22 @@ fn without_its_skins_it_says_what_to_do() {
     assert!(!done.status.success() && said.contains("extract all of it first"), "{said}");
 }
 
+/// Nothing runs with a folder that has just been made, so nothing is told to do anything.
+#[test]
+fn a_command_ends_with_a_number_that_says_what_was_wrong() {
+    let home = Folder(std::env::temp_dir().join(format!("reshell-do-{}", std::process::id())));
+    let run = |args: &[&str]| Command::new(PROGRAM).args(args).env("RESHELL_HOME", &home.0).output().unwrap();
+    let nobody = run(&["--do", "switch on dock"]);
+    assert_eq!(nobody.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&nobody.stderr).contains("not running"));
+    let wrong = run(&["--do", "start", "notepad"]);
+    assert_eq!(wrong.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&wrong.stderr).contains("no command start"));
+    let list = run(&["--list", "--json"]);
+    let said = String::from_utf8_lossy(&list.stdout);
+    assert!(list.status.success() && said.contains("\"running\": false"), "{said}");
+}
+
 /// These come with the Visual C++ runtime, which many PCs do not have.
 #[test]
 fn the_c_runtime_is_built_in() {

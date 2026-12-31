@@ -182,7 +182,7 @@ impl App {
     fn stands_at(&self, b: &Bar) -> Option<(u64, At)> {
         let d = self.skins().find(|d| d.shown && b.is(&d.file, &b.panel))?;
         let r = d.rows.iter().find(|r| r.panel == b.panel)?;
-        let middle = (r.span.0 + r.span.1) / 2.0 + d.session.stand(&r.panel, r.screen).shift;
+        let middle = (r.span.0 + r.span.1) / 2.0 + d.session.stand(&r.panel, r.screen).shift * d.zoom;
         let screen = self.screens.iter().find(|s| s.id == r.screen)?;
         Some((screen.name, At::Edge(r.edge, (middle / r.long.max(1.0)).clamp(0.0, 1.0))))
     }
@@ -253,7 +253,8 @@ impl App {
         let its = |v: &&crate::view::View| skin.panels.get(v.panel).is_some_and(|p| p.name == panel);
         let Some(v) = self.desk.views.iter().find(its) else { return };
         let Some(at) = v.scene.as_ref().map(|s| s.rest) else { return };
-        self.kept.keep(&self.desk.file, panel, v.screen.name, At::Free(at.0, at.1));
+        let at = At::Free(at.0, at.1).scaled(self.desk.zoom);
+        self.kept.keep(&self.desk.file, panel, v.screen.name, at);
     }
 }
 

@@ -8,6 +8,7 @@ use crate::draw::still::Known;
 use crate::draw::{Ctx, Images, Sheet};
 use crate::events::Image;
 use crate::flat::{self, Desk};
+use crate::fonts::Lettering;
 use crate::paint::Fonts;
 use crate::screens::Effects;
 use crate::watch;
@@ -32,6 +33,7 @@ struct Actor {
     /// By panel.
     scripts: BTreeMap<usize, Machine<Who>>,
     images: Images,
+    letters: Lettering,
     /// By the key of the panel. The scene is the one it was last told about.
     sheets: BTreeMap<String, (Sheet, Scene)>,
     known: Known,
@@ -121,11 +123,14 @@ impl Studio {
             }
             session.tell_trees(&skin);
             let images = Images::new(folder.into());
+            let letters = Lettering::new(file.clone());
+            letters.follow(&skin);
             s.cast.push(Actor {
                 skin,
                 session,
                 scripts,
                 images,
+                letters,
                 sheets: BTreeMap::new(),
                 known: HashMap::new(),
                 walls: vec![],
@@ -338,7 +343,7 @@ impl Studio {
         let world = world(&self.sample, self.active);
         let mut stills: Vec<(Layer, usize, Scene)> = vec![];
         for (a, actor) in self.cast.iter_mut().enumerate() {
-            let fonts = Fonts(&self.gfx);
+            let fonts = Fonts(&self.gfx, &actor.letters);
             let stage = Stage { skin: &actor.skin, session: &actor.session, world: &world, m: &fonts };
             let mut scenes: Vec<Scene> = vec![];
             for (panel, id) in seats(&actor.skin, &actor.session, &[Seat { id: HERE, primary: true }]) {
@@ -354,6 +359,7 @@ impl Studio {
                     effects: Effects { animation: true, transparency: true, taste: None },
                     pictures: &HashMap::new(),
                     images: &actor.images,
+                    letters: &actor.letters,
                     wall: None,
                     first,
                     repaint: false,
@@ -381,8 +387,8 @@ impl Studio {
             Layer::Top => 2,
         });
         let scenes: Vec<Scene> = stills.into_iter().map(|s| s.2).collect();
-        // None of these skins has pictures of its own.
-        let images = &self.cast[0].images;
+        // None of these skins has pictures or fonts of its own.
+        let own = (&self.cast[0].images, &self.cast[0].letters);
         let title = |id: u64| self.windows.iter().find(|w| w.id == id).map(|w| w.title.as_str());
         let letter = |id| title(id).and_then(|t| t.chars().next()).unwrap_or_else(|| self.sample.letter(id));
         let made = flat::paint(
@@ -390,7 +396,7 @@ impl Studio {
             &scenes,
             None,
             Desk { size: self.screen, scale: 1.0, wall: self.wall.as_ref() },
-            images,
+            own,
             &letter,
         )
         .unwrap();

@@ -3,6 +3,7 @@
 //!
 //! Each has a thread of its own that starts with the first question, because a screen or a radio can take
 //! long to answer. They send [`News`]. A change is shown at once, before the computer has carried it out.
+mod address;
 mod energy;
 mod light;
 mod net;
@@ -15,7 +16,8 @@ use crate::desk::Desk;
 use crate::events::{Event, post};
 use crate::menu;
 use crate::permit::Wish;
-use reshell_skin::{Dial, Energy, Level, Needs, Network, Order, Toggle};
+pub use energy::read_again as read_battery;
+use reshell_skin::{Address, Dial, Energy, Level, Needs, Network, Order, Toggle};
 use std::sync::mpsc::{Receiver, Sender, channel};
 pub use tray::{Seen, Todo as TrayOrder};
 
@@ -31,6 +33,7 @@ pub enum News {
     /// The lasting names of the screens that answer, the main one first, and their levels.
     Light(Vec<(u64, u8)>),
     Network(Network),
+    Address(Address),
     Radios {
         wifi: Option<bool>,
         bluetooth: Option<bool>,
@@ -41,7 +44,8 @@ pub enum News {
 }
 
 /// Who shows any of it.
-const CONCERNS: fn(&Needs) -> bool = |n| n.sound || n.brightness || n.network || n.radios || n.energy;
+const CONCERNS: fn(&Needs) -> bool =
+    |n| n.sound || n.brightness || n.network || n.address || n.radios || n.energy;
 
 fn tell(n: News) {
     post(Event::Control(n));
@@ -105,8 +109,10 @@ impl Hub {
         if n.sound != self.now.sound {
             self.sound.send(sound::Todo::Watch(n.sound));
         }
-        if (n.network, n.radios) != (self.now.network, self.now.radios) {
-            self.net.send(net::Todo::Watch { network: n.network, radios: n.radios });
+        let net = |n: &Needs| (n.network, n.address, n.radios);
+        if net(&n) != net(&self.now) {
+            let (network, address, radios) = net(&n);
+            self.net.send(net::Todo::Watch { network, address, radios });
         }
         if n.tray != self.now.tray {
             self.tray.send(tray::Todo::Watch(n.tray));
@@ -181,6 +187,7 @@ impl App {
             News::Output(o) => c.output = o,
             News::Light(_) => {}
             News::Network(n) => c.network = Some(n),
+            News::Address(a) => c.address = a,
             News::Radios { wifi, bluetooth } => (c.wifi, c.bluetooth) = (wifi, bluetooth),
             News::Energy(e) => c.energy = Energy { mode: c.energy.mode, ..e },
             News::Mode(m) => c.energy.mode = Some(m),

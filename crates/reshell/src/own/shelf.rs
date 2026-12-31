@@ -73,6 +73,11 @@ impl Tile {
 /// about, `on` those of the skins that are on; they are there even when they stand elsewhere. `places` are those
 /// from before: nothing may move or go because of a click.
 pub fn list(places: &mut Vec<PathBuf>, chosen: &Path, on: &[PathBuf]) -> Vec<Found> {
+    files(places, chosen, on).into_iter().map(look).collect()
+}
+
+/// The same without reading any of them.
+pub fn files(places: &mut Vec<PathBuf>, chosen: &Path, on: &[PathBuf]) -> Vec<PathBuf> {
     let used: Vec<&Path> = on.iter().map(PathBuf::as_path).chain([chosen]).collect();
     let near = args::places().into_iter().take(1);
     for p in used.iter().map(|u| root_of(u).to_path_buf()).chain(near) {
@@ -83,7 +88,7 @@ pub fn list(places: &mut Vec<PathBuf>, chosen: &Path, on: &[PathBuf]) -> Vec<Fou
     from(places, &used)
 }
 
-fn from(places: &[PathBuf], used: &[&Path]) -> Vec<Found> {
+fn from(places: &[PathBuf], used: &[&Path]) -> Vec<PathBuf> {
     let mut been = HashSet::new();
     let mut files: Vec<PathBuf> = vec![];
     for p in places {
@@ -103,7 +108,18 @@ fn from(places: &[PathBuf], used: &[&Path]) -> Vec<Found> {
         }
         stays
     });
-    files.into_iter().map(look).collect()
+    files
+}
+
+/// What a command calls it: its folder, with that of its pack before it, such as `neon/clock`.
+pub fn id_of(file: &Path) -> String {
+    let pack = packs::pack_of(file).and_then(Path::file_name);
+    pack.map_or_else(|| folder_of(file), |p| format!("{}/{}", p.to_string_lossy(), folder_of(file)))
+}
+
+/// What it calls itself. Empty when it cannot be read.
+pub fn title_of(file: &Path) -> String {
+    read(file).skin().name.clone()
 }
 
 pub fn folder_of(file: &Path) -> String {
@@ -111,9 +127,14 @@ pub fn folder_of(file: &Path) -> String {
 }
 
 /// Read it as if it were to be shown.
-fn look(file: PathBuf) -> Found {
+pub fn read(file: &Path) -> LiveSkin {
     let mut live = LiveSkin::new(Skin::default());
-    live.offer(watch::folder(&file), &reshell_script::check);
+    live.offer(watch::folder(file), &reshell_script::check);
+    live
+}
+
+fn look(file: PathBuf) -> Found {
+    let live = read(&file);
     let mistakes = live.problems().map_or(0, |p| p.0.len());
     let skin = live.skin();
     Found {
@@ -193,6 +214,7 @@ mod tests {
         // The same place, written in another way.
         let again = PathBuf::from(near.display().to_string().to_uppercase());
         let got = from(&[near.clone(), again, far], &[&good]);
+        let got: Vec<Found> = got.into_iter().map(look).collect();
         let brief: Vec<_> = got.iter().map(|f| (&f.folder[..], &f.name[..], f.mistakes)).collect();
         assert_eq!(brief, [("b", "Good", 0), ("C", "", 2), ("A", "Far", 0)]);
         assert_eq!((&got[0].about[..], got[0].place()), ("Does it", near.as_path()));

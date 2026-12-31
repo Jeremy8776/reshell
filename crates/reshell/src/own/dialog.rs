@@ -1,4 +1,5 @@
 //! Windows' own windows for choosing a folder or a file. `None`: the person has changed their mind.
+use crate::words::say;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
@@ -8,39 +9,40 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{HSTRING, PCWSTR, Result, w};
 
-/// The kinds of file that it shows.
-type Kinds<'a> = &'a [COMDLG_FILTERSPEC];
+/// The kinds of file that it shows, each with a name for people.
+type Kinds<'a> = &'a [(String, PCWSTR)];
 
-const PACKAGES: COMDLG_FILTERSPEC =
-    COMDLG_FILTERSPEC { pszName: w!("Reshell packages"), pszSpec: w!("*.reskin") };
-const ALL: COMDLG_FILTERSPEC = COMDLG_FILTERSPEC { pszName: w!("All files"), pszSpec: w!("*.*") };
+const PACKAGES: PCWSTR = w!("*.reskin");
 
 pub fn choose_folder(owner: HWND, title: &str) -> Option<String> {
-    choose(owner, title, w!("Choose this folder"), FOS_PICKFOLDERS, &[], None).ok()
+    choose(owner, title, say!("Choose this folder"), FOS_PICKFOLDERS, &[], None).ok()
 }
 
 /// One with a calendar or JSON in it.
 pub fn choose_file(owner: HWND, title: &str) -> Option<String> {
-    let lists = COMDLG_FILTERSPEC { pszName: w!("Calendars and lists"), pszSpec: w!("*.ics;*.ical;*.json") };
-    choose(owner, title, w!("Connect this file"), FOS_FILEMUSTEXIST, &[lists, ALL], None).ok()
+    let lists = (say!("Calendars and lists"), w!("*.ics;*.ical;*.json"));
+    let all = (say!("All files"), w!("*.*"));
+    choose(owner, title, say!("Connect this file"), FOS_FILEMUSTEXIST, &[lists, all], None).ok()
 }
 
 /// One with skins in it, to look at.
 pub fn choose_package(owner: HWND) -> Option<String> {
-    choose(owner, "A package with skins", w!("Look at it"), FOS_FILEMUSTEXIST, &[PACKAGES], None).ok()
+    let kinds = [(say!("Reshell packages"), PACKAGES)];
+    choose(owner, &say!("A package with skins"), say!("Look at it"), FOS_FILEMUSTEXIST, &kinds, None).ok()
 }
 
 /// Where a new package goes. Windows asks before one takes the place of another.
 pub fn save_package(owner: HWND, name: &str) -> Option<String> {
-    let title = "Save the package";
-    choose(owner, title, w!("Save"), FOS_OVERWRITEPROMPT | FOS_STRICTFILETYPES, &[PACKAGES], Some(name)).ok()
+    let kinds = [(say!("Reshell packages"), PACKAGES)];
+    let how = FOS_OVERWRITEPROMPT | FOS_STRICTFILETYPES;
+    choose(owner, &say!("Save the package"), say!("Save"), how, &kinds, Some(name)).ok()
 }
 
 /// `new`: the name of a file that is to be written. Otherwise one that is there is chosen.
 fn choose(
     owner: HWND,
     title: &str,
-    button: PCWSTR,
+    button: String,
     how: FILEOPENDIALOGOPTIONS,
     kinds: Kinds,
     new: Option<&str>,
@@ -51,7 +53,12 @@ fn choose(
         let d: IFileDialog = CoCreateInstance(class, None, CLSCTX_INPROC_SERVER)?;
         d.SetOptions(d.GetOptions()? | how | FOS_FORCEFILESYSTEM)?;
         if !kinds.is_empty() {
-            d.SetFileTypes(kinds)?;
+            let names: Vec<HSTRING> = kinds.iter().map(|k| HSTRING::from(&k.0)).collect();
+            let one = |(name, k): (&HSTRING, &(String, PCWSTR))| COMDLG_FILTERSPEC {
+                pszName: PCWSTR(name.as_ptr()),
+                pszSpec: k.1,
+            };
+            d.SetFileTypes(&names.iter().zip(kinds).map(one).collect::<Vec<_>>())?;
         }
         if let Some(name) = new {
             d.SetFileName(&HSTRING::from(name))?;
@@ -59,7 +66,7 @@ fn choose(
             d.SetDefaultExtension(w!("reskin"))?;
         }
         let _ = d.SetTitle(&HSTRING::from(title));
-        let _ = d.SetOkButtonLabel(button);
+        let _ = d.SetOkButtonLabel(&HSTRING::from(button));
         d.Show(Some(owner))?;
         let name = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
         let path = name.to_string();

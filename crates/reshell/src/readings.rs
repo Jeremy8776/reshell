@@ -2,6 +2,7 @@
 //! what somebody shows, and nothing while no panel can be seen.
 use crate::app::{App, CLOCK, LOAD};
 use crate::load;
+use crate::region;
 use reshell_skin::{ClockStep, Needs, until_next};
 
 /// The first processor load needs two readings.
@@ -15,6 +16,10 @@ pub struct Reads {
     memory: bool,
     pub language: bool,
     pub screens: bool,
+    identity: bool,
+    /// These two go on with the clock.
+    uptime: bool,
+    left: bool,
     /// Milliseconds between two looks at the processor and the memory.
     every: u32,
 }
@@ -38,6 +43,9 @@ impl Reads {
             memory: n.memory,
             language: n.language,
             screens: n.screens,
+            identity: n.identity,
+            uptime: n.uptime,
+            left: n.left,
             every,
         }
     }
@@ -56,11 +64,14 @@ impl App {
         self.hub.watch(watched);
         self.follow_sources();
         let old = std::mem::replace(&mut self.reads, now);
-        if now.clock != old.clock {
+        if (now.clock, now.uptime, now.left) != (old.clock, old.uptime, old.left) {
             self.start_clock();
         }
         if now.language != old.language {
             self.follow_language(now.language);
+        }
+        if now.identity {
+            self.learn_identity();
         }
         if now.screens && !old.screens {
             self.learn_screens();
@@ -79,7 +90,14 @@ impl App {
     pub fn start_clock(&mut self) {
         match self.reads.clock {
             Some(step) => {
-                self.data.time = load::time();
+                let before = std::mem::replace(&mut self.data.time, load::time());
+                if self.reads.uptime {
+                    self.data.uptime = Some(region::uptime());
+                }
+                // A clock with seconds has no reason to ask each time.
+                if self.reads.left && before.minute != self.data.time.minute {
+                    crate::controls::read_battery();
+                }
                 self.hear(None);
                 self.follow_day();
                 self.look_again(|n| n.clock.is_some());
@@ -135,9 +153,8 @@ mod tests {
                 clock: Some(ClockStep::Second),
                 cpu: true,
                 memory: true,
-                language: false,
-                screens: false,
-                every: 2000
+                every: 2000,
+                ..Default::default()
             }
         );
     }

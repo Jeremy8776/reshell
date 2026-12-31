@@ -87,6 +87,10 @@ fn a_public_name_never_leads_home() {
         assert!(!out.connects(ip(no)), "{no}");
     }
     let here = host("localhost:80");
+    // A name on the internet that looks like it.
+    let far = Host::parse("127.example.com").unwrap();
+    assert!(!far.this_computer() && !far.home() && !far.connects(ip("127.0.0.1")));
+    assert!(Url::parse("http://127.example.com/").is_err(), "nothing goes there without encryption");
     assert!(here.connects(ip("127.0.0.1")) && here.connects(ip("::1")));
     assert!(!here.connects(ip("192.168.1.1")) && !here.connects(ip("1.1.1.1")));
     let nas = host("192.168.1.5:80");

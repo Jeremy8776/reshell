@@ -1,0 +1,6 @@
+{
+  "gpu": { "value": 24 },
+  "down": { "value": 4310000 },
+  "up": { "value": 386000 },
+  "free": { "value": 38 }
+}

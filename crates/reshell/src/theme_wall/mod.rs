@@ -220,6 +220,24 @@ fn give_back(desk: &impl Desk, folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The wallpaper of a theme can still be there when no Reshell runs: it stays when the session ends. For the time when Reshell
+/// goes from this computer.
+pub fn give_back_left() -> Result<(), String> {
+    let folder = home::folder();
+    if Note::read(&folder).is_none() {
+        return Ok(());
+    }
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let _ = tx.send(give_back(&Windows, &folder));
+    });
+    // Longer than at the end of Reshell, because nobody waits to sign out.
+    let done = rx.recv_timeout(AT_THE_END * 4);
+    done.unwrap_or(Err("Windows did not answer.".into()))
+        .map_err(|e| format!("Your wallpaper is not back: {e}"))
+}
+
 /// Somebody has chosen another one on every screen. It stays, and there is nothing to give back any more.
 fn theirs(desk: &impl Desk, folder: &Path) -> bool {
     let Some(note) = Note::read(folder) else { return false };

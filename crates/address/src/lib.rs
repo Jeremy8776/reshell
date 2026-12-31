@@ -8,12 +8,17 @@
 //! - [`Host::connects`] says whether a connection may go to this number. A public name never leads home, whoever answers
 //!   for it, and a device at home is only ever that one device.
 mod ip;
+mod ping;
 
+pub use ping::Target;
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
 
 /// In one address. Browsers and servers stop at about the same.
 pub const LONGEST: usize = 2000;
+
+/// The endings of names that only mean something in one home.
+const HOME: [&str; 7] = ["local", "localhost", "lan", "home", "internal", "intranet", "arpa"];
 
 /// Something that answers: a name or number, and a port.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -85,7 +90,6 @@ impl Host {
         if last == n || !last.starts_with(|c: char| c.is_ascii_lowercase()) {
             return Err("write its full name, such as \"api.example.org\"".into());
         }
-        const HOME: [&str; 7] = ["local", "localhost", "lan", "home", "internal", "intranet", "arpa"];
         if HOME.contains(&last) {
             return Err("a device at home needs its number and port, such as \"192.168.1.5:80\"".into());
         }
@@ -97,7 +101,8 @@ impl Host {
         self.this_computer() || self.name.parse::<Ipv4Addr>().is_ok()
     }
     pub fn this_computer(&self) -> bool {
-        self.name == "localhost" || self.name.starts_with("127.")
+        // A name can begin with 127. too, and be anywhere.
+        self.name == "localhost" || self.name.parse::<Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
     }
     pub fn name(&self) -> &str {
         &self.name

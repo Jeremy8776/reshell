@@ -11,6 +11,7 @@ use super::theme_groups::picks_of;
 use crate::app::App;
 use crate::menu;
 use crate::theme::{Pick, folder_for_all, with_packs};
+use crate::words::{self, say};
 use reshell_skin::{Record, Who};
 use std::path::PathBuf;
 
@@ -34,28 +35,33 @@ pub struct Shown {
 /// What the way back leads to.
 fn about(look: &Look) -> String {
     let all = look.theme.as_deref().map(|t| crate::theme::look(t.into()).name);
-    let all = all.unwrap_or("Each skin's own".into());
+    let all = all.unwrap_or_else(|| say!("Each skin's own"));
     // A skin is known by its file, a pack by its folder.
     let is_skin = |p: &PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("toml"));
     let picked = look.picks.iter().filter(|p| p.1.is_some());
     let (skins, packs): (Vec<_>, Vec<_>) = picked.partition(|p| is_skin(&p.0));
-    let some = |n: usize, what: &str| match n {
+    let packs = match packs.len() {
         0 => None,
-        1 => Some(format!("one {what}")),
-        n => Some(format!("{n} {what}s")),
+        1 => Some(say!("one pack")),
+        n => Some(say!("{n} packs", n = n)),
     };
-    let own: Vec<String> =
-        [some(packs.len(), "pack"), some(skins.len(), "skin")].into_iter().flatten().collect();
-    match packs.len() + skins.len() {
+    let single = match skins.len() {
+        0 => None,
+        1 => Some(say!("one skin")),
+        n => Some(say!("{n} skins", n = n)),
+    };
+    let own: Vec<String> = packs.into_iter().chain(single).collect();
+    let own = words::listed(&own);
+    match look.picks.iter().filter(|p| p.1.is_some()).count() {
         0 => all,
-        1 => format!("{all}, and {} with a choice of its own", own.join(" and ")),
-        _ => format!("{all}, and {} with a choice of their own", own.join(" and ")),
+        1 => say!("{theme}, and {some} with a choice of its own", theme = all, some = own),
+        _ => say!("{theme}, and {some} with a choice of their own", theme = all, some = own),
     }
 }
 
 pub fn values(shown: &Shown) -> Record {
     Record::from([
-        ("theme_said".into(), text(&shown.note)),
+        ("theme_said".into(), text(words::of(&shown.note))),
         ("theme_before".into(), text(shown.before.as_ref().map(about).unwrap_or_default())),
     ])
 }

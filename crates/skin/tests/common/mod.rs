@@ -30,6 +30,8 @@ pub struct Desk {
     pub skin: Skin,
     pub session: Session,
     pub data: Data,
+    /// `None`: English.
+    pub names: Option<DayNames>,
     pub apps: Vec<App>,
     pub programs: Vec<Program>,
     pub tray: Vec<TrayIcon>,
@@ -54,6 +56,7 @@ impl Desk {
             skin,
             session,
             data,
+            names: None,
             apps: vec![],
             programs: vec![],
             tray: vec![],
@@ -66,6 +69,7 @@ impl Desk {
     pub fn scenes(&self) -> Vec<Scene> {
         let world = World {
             data: &self.data,
+            names: self.names.as_ref().unwrap_or(DayNames::english()),
             apps: &self.apps,
             programs: &self.programs,
             tray: &self.tray,

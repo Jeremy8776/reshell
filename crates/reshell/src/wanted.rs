@@ -1,8 +1,10 @@
 //! Which data sources the open panels of all skins want to have read: each thing once, whatever a skin calls it, and as often
 //! as the one that wants it most often. `sources.rs` has it read.
+use crate::words::{self, say};
+use reshell_address::Target;
 use reshell_items::Span;
-use reshell_skin::{Feed, FileSort, FolderView, Origin, Skin};
-use reshell_sources::{Counter, Join, Look, Page, Quest, Sort};
+use reshell_skin::{Feed, FileSort, FolderView, Origin, Reads, Skin};
+use reshell_sources::{Counter, Cut, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -23,6 +25,11 @@ pub enum About {
     Items(Span),
     /// With everything that is asked there.
     Web(Page),
+    Ping(Target),
+    /// With the number of bands.
+    Sound(u8),
+    /// What this helper says, and what is taken out of it.
+    Helper(String, Cut),
 }
 
 /// The pages of one skin, by the names of its sources, and how often it wants them.
@@ -44,6 +51,11 @@ pub struct Wanted {
     pub quests: BTreeSet<Quest>,
     pub items: BTreeSet<Span>,
     pub pages: Vec<(Page, Duration)>,
+    pub pings: Vec<(Target, Duration)>,
+    /// In how many bands.
+    pub sound: BTreeSet<u8>,
+    /// With all that is taken out of what each says.
+    pub helpers: BTreeMap<String, Vec<Cut>>,
 }
 
 /// `inside`: the way from the folder that the skin names to the one that a panel shows. `now`: what is typed and chosen
@@ -51,7 +63,10 @@ pub struct Wanted {
 pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<About> {
     Some(match &f.from {
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
+        Origin::Helper(h) => About::Helper(h.helper.clone(), crate::helpers::cut(h, &[])),
         Origin::Media => About::Media,
+        Origin::Ping { host, .. } => About::Ping(host.clone()),
+        Origin::Sound { bands } => About::Sound(*bands),
         Origin::Notices => About::Notices,
         Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
@@ -95,45 +110,71 @@ fn sort(s: FileSort) -> Sort {
     }
 }
 
-/// A line for `--check`: the source was found, and this is what it would read.
+/// A line for `--check` and for the page with the live values: the source was found, and this is what it would read.
 pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
-        Origin::Media => "what is playing, when it changes".to_string(),
-        Origin::Notices => "the notifications of Windows, looked for every 3 s".to_string(),
+        Origin::Media => say!("what is playing, when it changes"),
+        Origin::Ping { host, every } => {
+            say!("whether {host} answers a ping, every {n} s", host = host, n = every)
+        }
+        Origin::Sound { bands } => {
+            say!("how loud the sound of this computer is, in {n} bands, while something plays", n = bands)
+        }
+        Origin::Notices => say!("the notifications of Windows, looked for every 3 s"),
         Origin::Questions => {
-            "notifications with buttons, looked for every 3 s, and what programs ask Reshell".to_string()
+            say!("notifications with buttons, looked for every 3 s, and what programs ask Reshell")
         }
-        Origin::Clips => "the texts in the clipboard history of Windows, when it changes".to_string(),
-        Origin::NewFiles => "the kinds of new files that Windows and your programs offer, once".to_string(),
+        Origin::Clips => say!("the texts in the clipboard history of Windows, when it changes"),
+        Origin::NewFiles => say!("the kinds of new files that Windows and your programs offer, once"),
         Origin::Search { folders, find } => {
-            let all = folders.join(", ");
-            format!("files by their names in {all} and all folders inside, while my.{find} has letters")
+            say!(
+                "files by their names in {folders} and all folders inside, while my.{name} has letters",
+                folders = folders.join(", "),
+                name = find
+            )
         }
-        Origin::Folder { folder, .. } => format!("the names in the folder {folder}, when they change"),
+        Origin::Folder { folder, .. } => {
+            say!("the names in the folder {folder}, when they change", folder = folder)
+        }
         Origin::Items(i) => items(i),
         Origin::Counter { path, every, .. } if f.from.lists() => {
-            format!("the counters {path}, as a list every {every} s")
+            say!("the counters {path}, as a list every {n} s", path = path, n = every)
         }
-        Origin::Counter { path, every, .. } => format!("the counter {path}, every {every} s"),
+        Origin::Counter { path, every, .. } => {
+            say!("the counter {path}, every {n} s", path = path, n = every)
+        }
         Origin::Web(w) => {
-            let asks = w.asks().join(", ");
-            let when = if asks.is_empty() { asks } else { format!(", with what is filled in for {asks}") };
-            format!("an answer from {}, every {} s{when}", w.host, w.every)
+            let whole = w.whole();
+            let asks: Vec<&str> = w.asks().into_iter().filter(|n| Some(*n) != whole).collect();
+            let asks = asks.join(", ");
+            let host =
+                whole.map_or(w.host.clone(), |n| say!("the address that is filled in for {name}", name = n));
+            let what = match w.form {
+                Reads::Feed => say!("the news from {host}, every {n} s", host = host, n = w.every),
+                _ => say!("an answer from {host}, every {n} s", host = host, n = w.every),
+            };
+            match &asks[..] {
+                "" => what,
+                asks => say!("{what}, with what is filled in for {names}", what = what, names = asks),
+            }
+        }
+        Origin::Helper(h) => {
+            say!("what your helper {name} says, when it says something new", name = h.helper)
         }
     };
     format!("data.{}: {what}", f.name)
 }
 
 fn items(i: &reshell_skin::Items) -> String {
-    let kinds = i.kinds.iter().map(|k| format!("{}s", k.name())).collect::<Vec<_>>().join(", ");
-    let day = i.day.as_ref().map_or("today".into(), |d| format!("the day in my.{d}"));
-    let around = match (i.back, i.ahead) {
-        (0, 0) => String::new(),
-        (0, ahead) => format!(" and {ahead} days after it"),
-        (back, 0) => format!(" and {back} days before it"),
-        (back, ahead) => format!(", {back} days before it and {ahead} after"),
+    let kinds = i.kinds.iter().map(|k| words::of(&format!("{}s", k.name()))).collect::<Vec<_>>().join(", ");
+    let day = i.day.as_ref().map_or_else(|| say!("today"), |d| say!("the day in my.{name}", name = d));
+    let days = match (i.back, i.ahead) {
+        (0, 0) => day,
+        (0, n) => say!("{day} and {n} days after it", day = day, n = n),
+        (n, 0) => say!("{day} and {n} days before it", day = day, n = n),
+        (n, m) => say!("{day}, {n} days before it and {m} after", day = day, n = n, m = m),
     };
-    format!("{kinds} of {day}{around}, when they change")
+    say!("{kinds} of {days}, when they change", kinds = kinds, days = days)
 }
 
 /// A source that open panels show.
@@ -181,6 +222,8 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let (mut questions, mut new_files) = (false, false);
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
+    let (mut pings, mut sound) = (BTreeMap::<Target, f32>::new(), BTreeSet::new());
+    let mut helpers: BTreeMap<String, BTreeSet<Cut>> = BTreeMap::new();
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
             let Some(what) = about(feed, &[], s, pages) else { continue };
@@ -189,6 +232,11 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     let least = counters.entry(c).or_insert(*every);
                     *least = least.min(*every);
                 }
+                (About::Ping(t), Origin::Ping { every, .. }) => {
+                    let least = pings.entry(t).or_insert(*every);
+                    *least = least.min(*every);
+                }
+                (About::Sound(n), _) => _ = sound.insert(n),
                 (About::Folder(_), _) => {
                     let all = s.places.iter().filter_map(|p| about(feed, p, s, pages));
                     folders.extend(all.filter_map(|a| if let About::Folder(l) = a { Some(l) } else { None }));
@@ -204,11 +252,13 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     let least = asked.entry(p).or_insert(every);
                     *least = every.min(*least);
                 }
+                (About::Helper(name, cut), _) => _ = helpers.entry(name).or_default().insert(cut),
                 _ => media = Some(s.position || media == Some(true)),
             }
         }
     }
     let every = |(c, s)| (c, Duration::from_secs_f32(s));
+    let pings = pings.into_iter().map(|(t, s)| (t, Duration::from_secs_f32(s))).collect();
     let pages = asked.into_iter().collect();
     Wanted {
         counters: counters.into_iter().map(every).collect(),
@@ -221,6 +271,9 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         quests,
         items,
         pages,
+        pings,
+        sound,
+        helpers: helpers.into_iter().map(|(n, c)| (n, c.into_iter().collect())).collect(),
     }
 }
 
@@ -250,6 +303,29 @@ mod tests {
         assert_eq!((both.counters.len(), both.counters[0].1.as_secs(), both.media), (1, 2, Some(true)));
         let alone = of(&[one(0, false), one(1, false)], &[]);
         assert_eq!((alone.counters[0].1.as_secs(), alone.media), (5, Some(false)));
+    }
+
+    #[test]
+    fn skins_share_a_ping_and_the_sound() {
+        let skin = |every: u8, bands: u8| {
+            let src = format!(
+                "[permissions]\nweb=['ping 192.168.1.1']\n[data.home]\nfrom='ping'\nhost='192.168.1.1'\nevery={every}\n\
+                 [data.s]\nfrom='sound'\nbands={bands}"
+            );
+            parse(&src).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (a, b, none) = (skin(30, 8), skin(10, 16), Pages::new());
+        let both = [0, 1].map(|feed| Shows { feed, places: vec![vec![]], ..Default::default() });
+        let of = |x: &[Shows], y: &[Shows]| wanted([(&a, &none, x), (&b, &none, y)].into_iter());
+        let all = of(&both, &both);
+        assert_eq!((all.pings.len(), all.pings[0].1.as_secs()), (1, 10));
+        assert_eq!(all.sound, BTreeSet::from([8, 16]));
+        assert_eq!(of(&both[1..], &[]), Wanted { sound: BTreeSet::from([8]), ..Default::default() });
+        assert_eq!(explained(&a.feeds[0]), "data.home: whether 192.168.1.1 answers a ping, every 30 s");
+        assert_eq!(
+            explained(&a.feeds[1]),
+            "data.s: how loud the sound of this computer is, in 8 bands, while something plays"
+        );
     }
 
     #[test]
@@ -291,6 +367,23 @@ mod tests {
         assert_eq!(of(&[]), Wanted::default());
         assert_eq!(of(&shows), Wanted { notices: true, ..Default::default() });
         assert_eq!(explained(&skin.feeds[0]), "data.n: the notifications of Windows, looked for every 3 s");
+    }
+
+    #[test]
+    fn one_helper_runs_for_all_that_show_it() {
+        let src = |pick: &str| {
+            let s = format!(
+                "[permissions]\nhelpers=['gpu']\n[data.c]\nfrom='helper'\nhelper='gpu'\npick={{ {pick} }}"
+            );
+            parse(&s).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (a, b, c) = (src("heat='t'"), src("heat='t'"), src("fan='f'"));
+        let shows = [Shows { places: vec![vec![]], ..Default::default() }];
+        let none = Pages::new();
+        let of = |all: &[&Skin]| wanted(all.iter().map(|s| (*s, &none, &shows[..]))).helpers;
+        assert_eq!(of(&[&a, &b])["gpu"].len(), 1);
+        assert_eq!((of(&[&a, &b, &c]).len(), of(&[&a, &b, &c])["gpu"].len()), (1, 2));
+        assert_eq!(explained(&a.feeds[0]), "data.c: what your helper gpu says, when it says something new");
     }
 
     #[test]

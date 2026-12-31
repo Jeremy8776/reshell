@@ -1,5 +1,8 @@
 //! Tests of the pages of the control panel without a window: what is on which page, and that all of it can be
 //! reached on a small screen as well.
+mod german;
+mod single;
+
 use super::facts::{Facts, tests::facts, values};
 use super::{MAIN, editor::Editor, own_skin};
 use crate::layouts::{Layout, Layouts};
@@ -36,6 +39,10 @@ impl Page {
         session.my.extend(super::connect_page::made());
         session.my.extend(super::add_page::made());
         session.my.extend(super::share_page::made());
+        session.my.extend(super::base_page::values(&Default::default()));
+        session.my.extend(super::live_page::made());
+        session.my.extend(super::language_page::made());
+        session.my.extend(crate::safe::values(None, &[], |_| None));
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -75,9 +82,8 @@ impl Page {
             // These orders of the program do nothing but show another page.
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
-                    "home" | "settings" | "themes" | "layouts" | "connections" | "add" | "share" => {
-                        self.go(order)
-                    }
+                    "home" | "settings" | "themes" | "layouts" | "connections" | "add" | "share" | "base"
+                    | "live" => self.go(order),
                     "crumb" => self.go("home"),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
@@ -162,6 +168,7 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
     notifications: true,
     windows: true,
     web: vec!["api.example.org".into()],
+    helpers: vec!["gpu".into()],
     items: vec![],
     keep: vec![],
 });
@@ -257,16 +264,20 @@ fn each_page_has_what_belongs_to_it() {
     // It waits for some answers, so its questions come before its looks.
     let skin = skin.chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
     let skin = skin.chain(["skin_theme"; 4]).chain(["look", "copy"]);
-    let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "more_head"]).collect();
+    let skin: Vec<&str> = skin
+        .chain(["keys_change", "own_keys", "zoom_less", "zoom_more", "mouse_through", "more_head"])
+        .collect();
     assert_eq!(p.stops(), skin);
     // What only a maker of skins needs is folded away.
     p.click("more_head");
-    assert_eq!(p.stops()[skin.len()..], ["edit", "folder", "share"]);
+    assert_eq!(p.stops()[skin.len()..], ["edit", "folder", "live", "share"]);
     // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
     let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
-    let settings = settings.chain(["update_check", "setting_switch", "setting_button"]);
+    let settings =
+        settings.chain(["all_less", "all_more"]).chain(["update_check", "setting_switch", "setting_switch"]);
+    let settings = settings.chain(["language_choice"; 5]).chain(["setting_button"]);
     assert_eq!(p.stops(), settings.collect::<Vec<_>>());
     // The shortcut of a skin leads there.
     p.go("skin");
@@ -369,8 +380,9 @@ fn a_newer_version_has_its_buttons_for_the_keyboard() {
         p.session.my.extend(crate::update::Updates::with_newer().values());
         p.click("to_settings");
         let stops = p.stops();
-        let ours = ["update_page", "update_skip", "update_check", "setting_switch", "setting_button"];
-        assert_eq!(stops[stops.len() - 5..], ours);
+        let ours = ["update_page", "update_skip", "update_check", "setting_switch", "setting_switch"];
+        // After them only the languages and the way out.
+        assert_eq!(stops[stops.len() - 11..][..5], ours);
         p.all_in_reach();
     }
 }
@@ -436,80 +448,6 @@ fn layouts_have_their_buttons() {
 }
 
 #[test]
-fn connections_have_their_buttons() {
-    let mut p = Page::new(&full(&[]), LARGE);
-    p.click("to_connections");
-    let new = ["connect_field", "sign_service", "connect_paste", "connect_file"];
-    let rows = ["connect_again", "connect_remove", "connect_again", "connect_remove", "connect_keep"];
-    let all = SIDE.into_iter().chain(FRAME).chain(new).chain(rows).chain(["connect_sure"]);
-    assert_eq!(p.stops(), all.collect::<Vec<_>>());
-    // Where it can be put right, but not while it is asked about.
-    let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
-    rows.iter_mut().for_each(|r| _ = r.insert("mend".into(), Val::Text("help.example.org".into())));
-    assert_eq!(p.stops().iter().filter(|s| *s == "connect_mend").count(), 2);
-}
-
-#[test]
-fn a_package_is_looked_at_before_its_button() {
-    let mut p = Page::new(&full(&[]), LARGE);
-    p.click("add_skins");
-    let all = |more: &[&'static str]| {
-        SIDE.into_iter()
-            .chain(FRAME)
-            .chain(["package_open", "skins_folder"])
-            .chain(more.iter().copied())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(p.stops(), all(&["package_update", "package_beside", "package_drop"]));
-    for area in [LARGE, SMALL, LEAST] {
-        p.area = area;
-        p.all_in_reach();
-    }
-    p.session.my.insert("package_old".into(), Val::Text(String::new()));
-    assert_eq!(p.stops(), all(&["package_install", "package_drop"]));
-    p.session.my.insert("package".into(), Val::Flag(false));
-    assert_eq!(p.stops(), all(&[]));
-}
-
-#[test]
-fn a_skin_is_passed_on_from_its_page() {
-    let mut p = Page::new(&full(&[]), LARGE);
-    p.click("more_head");
-    p.click("share");
-    let fields = ["share_field_name", "share_field_author", "share_field_version", "share_field_licence"];
-    let all = |first: &[&'static str], last: &[&'static str]| {
-        let all = SIDE.into_iter().chain(FRAME).chain(first.iter().copied()).chain(fields);
-        all.chain(["share_save"]).chain(last.iter().copied()).collect::<Vec<_>>()
-    };
-    assert_eq!(p.stops(), all(&["share_one", "share_all"], &["share_show"]));
-    for area in [LARGE, SMALL, LEAST] {
-        p.area = area;
-        p.all_in_reach();
-    }
-    p.session.my.insert("share_in_pack".into(), Val::Flag(false));
-    p.session.my.insert("share_made".into(), Val::Text(String::new()));
-    assert_eq!(p.stops(), all(&[], &[]));
-}
-
-#[test]
-fn a_sign_in_has_its_buttons() {
-    let mut p = Page::new(&full(&[]), LARGE);
-    p.click("to_connections");
-    let turn = |p: &mut Page, client: bool, waits: bool| {
-        for (n, on) in [("sign_client", client), ("sign_page", client), ("sign_waits", waits)] {
-            p.session.my.insert(n.into(), Val::Flag(on));
-        }
-        p.stops().into_iter().filter(|s| s.starts_with("sign_")).collect::<Vec<_>>()
-    };
-    let client = ["sign_service", "sign_register", "sign_file", "sign_paste", "sign_cancel"];
-    assert_eq!(turn(&mut p, true, false), client);
-    assert_eq!(turn(&mut p, false, true), ["sign_service", "sign_open", "sign_other", "sign_cancel"]);
-    let Some(Val::List(rows)) = p.session.my.get_mut("connections") else { panic!() };
-    rows[0].insert("sign".into(), Val::Flag(true));
-    assert_eq!(turn(&mut p, false, false), ["sign_service", "sign_again"]);
-}
-
-#[test]
 fn a_copy_changes_nothing_of_windows() {
     use crate::file_type::State as Type;
     let switches = |startup: &State, file_type: &Type| {
@@ -526,25 +464,31 @@ fn a_copy_changes_nothing_of_windows() {
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[..HEAD.len()], HEAD);
-    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "look", "copy", "more_head"]);
+    // Its size, what the mouse does, and what only a maker needs are at the end of every page.
+    let and = |first: &[&'static str]| {
+        let end = ["zoom_less", "zoom_more", "mouse_through", "more_head"];
+        first.iter().copied().chain(end).collect::<Vec<_>>()
+    };
+    assert_eq!(p.stops()[HEAD.len()..], and(&["screen_switch", "look", "copy"]));
     // There is nothing to remove yet.
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[HEAD.len() + 1..][..4], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // One that wants nothing but to show what was copied has that one question.
     let p =
         Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
-    let one = ["screen_switch", "look", "copy", "refuse_change", "allow_change", "more_head"];
+    let one = and(&["screen_switch", "look", "copy", "refuse_change", "allow_change"]);
     assert_eq!(p.stops()[HEAD.len()..], one);
     let folders = ["Music".to_string()];
     let p =
         Page::new(&Facts { ever: true, opens: false, search: (&folders, None), ..facts(&[], None) }, LARGE);
     // Without an answer yet, it comes first.
-    let first = ["screen_switch", "refuse_change", "allow_change", "look", "copy", "more_head"];
+    let first = and(&["screen_switch", "refuse_change", "allow_change", "look", "copy"]);
     assert_eq!(p.stops()[HEAD.len()..], first);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);
-    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "edit", "folder", "look", "copy"]);
+    let first = and(&["screen_switch", "edit", "folder", "look", "copy"]);
+    assert_eq!(p.stops()[HEAD.len()..], first[..first.len() - 1], "and is not folded away");
 }
 
 #[test]

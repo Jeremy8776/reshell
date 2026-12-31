@@ -1,5 +1,5 @@
 //! What stands after `when`: `hover`, `cpu > 80`, `calendar.open and not hover`.
-use crate::value::{Name, Scope, Val};
+use crate::value::{Name, Scope, Val, came_later};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cond {
@@ -78,6 +78,31 @@ impl Cond {
             Cond::Not(c) => !c.holds(state, scope),
             Cond::And(a, b) => a.holds(state, scope) && b.holds(state, scope),
             Cond::Or(a, b) => a.holds(state, scope) || b.holds(state, scope),
+        }
+    }
+
+    /// A panel can be called `battery` and have a state `left`. Where there is nothing of that name, `battery.left` is the
+    /// value. `known`: whether there is.
+    pub fn settled(self, known: &dyn Fn(&str) -> bool) -> Cond {
+        let both = |a: Box<Cond>, b: Box<Cond>| (Box::new(a.settled(known)), Box::new(b.settled(known)));
+        match self {
+            Cond::State(Some(of), s) if !known(&of) => {
+                let whole = format!("{of}.{s}");
+                match Name::parse(&whole) {
+                    Ok(n) if came_later(&whole) => Cond::Value(n),
+                    _ => Cond::State(Some(of), s),
+                }
+            }
+            Cond::Not(c) => Cond::Not(Box::new(c.settled(known))),
+            Cond::And(a, b) => {
+                let (a, b) = both(a, b);
+                Cond::And(a, b)
+            }
+            Cond::Or(a, b) => {
+                let (a, b) = both(a, b);
+                Cond::Or(a, b)
+            }
+            c => c,
         }
     }
 
@@ -254,7 +279,7 @@ impl Parser<'_> {
         let Word::Name(n) = first else {
             return Err(format!("{} is not a condition by itself", first.text()));
         };
-        if let Ok(v) = Name::parse(&n) {
+        if let Some(v) = Name::parse(&n).ok().filter(|_| !came_later(&n)) {
             return Ok(Cond::Value(v));
         }
         if ["my.", "item.", "data.", "ask."].iter().any(|p| n.starts_with(p)) {

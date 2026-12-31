@@ -1,4 +1,5 @@
 //! What goes into a package comes out of it, and what a stranger may have put there does not.
+mod fonts;
 mod renew;
 
 use super::install::install;
@@ -133,6 +134,29 @@ fn a_pack_goes_in_and_comes_out() {
     assert_eq!(packs::icon_of(&new[1]), Some(p.0.join("skins/neon/icon.png")));
 }
 
+/// It is a matter of its maker, and a Reshell that does not know it would refuse the package.
+#[test]
+fn what_a_skin_was_made_from_stays_out_without_a_word() {
+    let p = Place::new();
+    for f in ["one/", "pack/clock/", "pack/base/"] {
+        p.put(&format!("{f}skin.toml"), CLOCK);
+    }
+    for f in ["one/", "pack/clock/"] {
+        p.put(&format!("{f}base/base.toml"), "format = 1");
+        p.put(&format!("{f}base/skin.toml"), CLOCK);
+        p.put(&format!("{f}base/conflicts.txt"), "x");
+        p.put(&format!("{f}base/themes/mint/theme.toml"), COLOURS);
+    }
+    let (bytes, left_out) = packed(&p.0.join("one"), &about(), &|_| None).unwrap();
+    assert_eq!((read(&bytes).unwrap().skins.len(), left_out.len()), (1, 0), "{left_out:?}");
+    // A skin of a pack can be called like that.
+    let (bytes, left_out) = packed(&p.0.join("pack"), &about(), &|_| None).unwrap();
+    let got = read(&bytes).unwrap();
+    let folders: Vec<&str> = got.skins.iter().map(|s| &s.folder[..]).collect();
+    assert_eq!((folders, left_out.len()), (vec!["base", "clock"], 0), "{left_out:?}");
+    assert!(got.files.keys().all(|n| !n.contains("base/base")), "{:?}", got.files.keys());
+}
+
 #[test]
 fn the_icon_of_a_pack_is_a_picture_or_it_is_refused() {
     let of = |icon: &[u8]| {
@@ -217,7 +241,6 @@ fn only_what_a_skin_needs_is_taken() {
         "a.url",
         "a.bat",
         "a.ps1",
-        "a.svg",
         "a.html",
         "noending",
         "readme.exe",
@@ -227,6 +250,11 @@ fn only_what_a_skin_needs_is_taken() {
         "themes/a/b/theme.toml",
         "themes/a/x.luau",
         "settings.toml",
+        // A skin never brings a program along, and no list of what to run either.
+        "helper.toml",
+        "helpers/gpu/helper.toml",
+        "themes/a/helper.toml",
+        "gpu.py",
         "Skin.toml",
         "desktop.ini",
     ] {
@@ -240,6 +268,23 @@ fn only_what_a_skin_needs_is_taken() {
     }
     assert!(refused(&with(&[("a.png", PNG), ("A.PNG", PNG)])).contains("twice"));
     assert!(refused(&with(&[("skin.toml", b"")])).contains("twice"));
+}
+
+#[test]
+fn a_drawing_goes_through_the_check_of_the_format() {
+    let of = |drawing: &str| with(&[("heart.svg", drawing.as_bytes())]);
+    let made = read(&of("<svg viewBox='0 0 1 1'><path d='M0 0h1v1z'/></svg>"));
+    assert!(made.is_ok(), "{:?}", made.err());
+    // Also when no skin shows it: the file would lie on the disk, and a browser does what is in it.
+    let told = refused(&of("<svg viewBox='0 0 1 1'>\n<script>x()</script></svg>"));
+    assert!(
+        told.contains("heart.svg cannot be used") && told.contains("line 2: <script> is not allowed"),
+        "{told}"
+    );
+    assert!(refused(&of("PNG")).contains("no SVG drawing"));
+    let large = format!("<svg viewBox='0 0 1 1'><!--{}--></svg>", " ".repeat(1 << 20));
+    assert!(refused(&of(&large)).contains("larger than 1024 KB"));
+    assert!(!rules::belongs("themes/ice/a.svg", false), "a theme has only photos");
 }
 
 #[test]
@@ -315,6 +360,7 @@ fn its_folder_has_a_plain_name() {
         ("Neon: \"Blue\" ../..", "neon-blue"),
         ("Con", "skin-con"),
         ("Themes", "skin-themes"),
+        ("Fonts", "skin-fonts"),
         ("時計", "skin"),
     ] {
         let pack = Pack { name: name.into(), ..about() };

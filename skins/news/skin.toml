@@ -1,0 +1,155 @@
+# News: the newest from a site of your choice, on the desktop. Click one to read it in your browser.
+# Shows: a feed from an address that the person fills in, a list of its entries, and a click that opens a page.
+
+format = 2
+name = "News"
+about = "The newest from any site with a feed. Fill in the address of the feed, allow it once, and click what you want to read."
+kind = "widget"
+
+# The host of the address that you fill in stands here then. Reshell asks you about exactly that one, and again when
+# you choose another site. The site sees your internet address.
+[permissions]
+web = ["{ask.feed}"]
+
+# This is on the page of the skin in Reshell's control panel. What you answer is not in this file.
+[ask.feed]
+label = "Address of the feed (RSS or Atom)"
+kind = "address"
+
+[data.news]
+from = "web"
+read = "feed"
+address = "{ask.feed}"
+every = 1800
+
+[colors]
+paper = "#1b2430d9"
+raised = "#ffffff14"
+ink = "#ffffff"
+quiet = "#ffffffb0"
+accent = "#8fb8ff"
+call = "#ffbdb6"
+glint = "#ffffff8c"                         # the light on the upper edge
+shade = "#ffffff14"                         # and what is left of it below
+
+[springs]
+calm = { speed = 24, damping = 1 }
+settle = { speed = 16, damping = 0.75 }
+
+[panel.news]
+place = "free"
+x = 780                                     # beside the tasks
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+width = 340
+padding = [16, 16]
+gap = 8
+radius = 26
+background = "paper"
+border = ["glint", "shade"]
+text_color = "ink"
+label = "News"
+move = "calm"
+content = ["head", "list"]
+when."data.news.failed" = { content = ["head", "list", "old"] }
+when."data.news.waiting" = { content = ["head", "waits"] }
+when."not ask.feed" = { content = ["head", "hint"] }
+
+[part.head]
+text = "{data.news.title}"
+width = "fill"
+padding = [0, 8]
+text_align = "left"
+text_size = 17
+text_weight = 700
+wrap = false
+when."not data.news.title" = { text = "News" }
+
+[part.hint]
+text = "Hold Shift and right-click here, open the control panel, and fill in the address of a feed. Many sites show it as RSS."
+width = "fill"
+padding = [0, 8]
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.waits]
+text = "Waiting for the news..."
+width = "fill"
+padding = [0, 8]
+text_align = "left"
+wrap = true
+color = "quiet"
+when."data.news.failed" = { text = "Nothing came from this address. The control panel says why, and Reshell tries again by itself.", color = "call" }
+
+[part.old]
+text = "From {data.news.age} minutes ago"
+width = "fill"
+padding = [0, 8]
+text_align = "left"
+text_size = 11.5
+color = "call"
+
+[part.list]
+type = "list"
+of = "data.news"
+each = "entry"
+direction = "column"
+width = "fill"
+most = 20
+scroll = true
+most_height = 460
+gap = 2
+
+[part.entry]
+type = "row"
+width = "fill"
+gap = 12
+padding = [7, 8]
+radius = 12
+move = "settle"
+label = "{item.title}. Click to read it"
+content = ["words"]
+when."item.picture" = { content = ["picture", "words"] }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.98 }
+when.focus = { border = "accent" }
+when.new = { opacity = 0, y = -12 }
+when.gone = { opacity = 0 }
+on.click = "visit item"
+
+# Only a picture that lies at the same host as the feed, because no other host was allowed.
+[part.picture]
+type = "image"
+of = "item.picture"
+size = 44
+radius = 8
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["title", "text"]
+when."item.when" = { content = ["title", "date"] }
+
+[part.title]
+text = "{item.title}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.text]                                 # for a feed that has no times
+text = "{item.text}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = false
+color = "quiet"
+
+[part.date]
+text = "{item.when:ddd d MMM, HH:mm}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"

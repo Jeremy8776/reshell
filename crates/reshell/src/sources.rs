@@ -4,19 +4,23 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
 use crate::files::{Card, called};
+use crate::helpers;
 use crate::items::{self, Items};
+use crate::levels::Levels;
 use crate::paint;
+use crate::permit;
 use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
 use crate::wanted::{About, Shows, Wanted, about, places_of, wanted};
-use crate::web::{Answered, read_picture};
+use crate::web::{Answered, read_picture, records};
+use reshell_address::Target;
 use reshell_service::Grant;
-use reshell_skin::Origin;
+use reshell_skin::{Feed, Origin, Record, Val};
 use reshell_sources::{
-    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
-    Look, Media, NewKind, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web,
-    WebNews, new_kinds,
+    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews,
+    Helpers, Hits, Listing, Look, Media, NewKind, Noticed, Notices, Page, Picture, Pings, Place, Playing,
+    Quest, Reading, Searches, Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -38,12 +42,17 @@ pub enum News {
     Clips(Answer<Vec<Clip>>),
     NewFiles(Vec<NewKind>),
     Page(Page, Answer<Found>),
+    Helper(HelperNews),
     Search(Quest, Answer<Hits>),
     Book(BooksNews),
     /// What came of the sign-in with this number.
     Signed(u32, Answer<Grant>),
     /// A service could not be told that a key does not count any more.
     NotGivenBack(String),
+    /// Milliseconds until it answered.
+    Ping(Target, Answer<u32>),
+    /// How loud it is now. The newest reading waits in `levels`.
+    Sound,
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -56,14 +65,22 @@ pub struct Sources {
     pub questions: Questions,
     pub clips: Clips,
     searches: Searches,
+    pings: Pings,
+    pub levels: Levels,
     books: Books,
     /// What the books were told to read.
     places: Vec<(u32, Place)>,
     pub items: Items,
     pub wanted: Wanted,
     pub said: BTreeMap<About, Said>,
+    /// The pages of the web.
     asks: Web,
     pub web: Answered,
+    pub helpers: Helpers,
+    /// Those that skins have named.
+    pub known: helpers::All,
+    /// Online through the proxy of Windows.
+    pub proxy: bool,
 }
 
 impl Default for Sources {
@@ -92,6 +109,7 @@ impl Default for Sources {
                 None => News::Search(q, a),
             })))
         });
+        let pings = Pings::new(|(t, a)| post(Event::Source(Box::new(News::Ping(t, a)))));
         let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
@@ -103,6 +121,7 @@ impl Default for Sources {
                 }
             })))
         });
+        let helpers = Helpers::new(|n| post(Event::Source(Box::new(News::Helper(n)))));
         Sources {
             counters,
             media,
@@ -111,6 +130,8 @@ impl Default for Sources {
             questions: Questions::default(),
             clips,
             searches,
+            pings,
+            levels: Levels::default(),
             books,
             places: vec![],
             items: Items::read(&crate::home::folder()),
@@ -118,6 +139,9 @@ impl Default for Sources {
             said: BTreeMap::new(),
             asks,
             web: Answered::default(),
+            helpers,
+            known: helpers::All::new(),
+            proxy: false,
         }
     }
 }
@@ -145,6 +169,16 @@ impl Sources {
     pub fn look_again(&mut self) {
         self.searches.again();
     }
+    /// Go online through the proxy of Windows from now on, or no more.
+    pub fn use_proxy(&mut self, on: bool) {
+        if self.proxy != on {
+            self.proxy = on;
+            reshell_sources::use_proxy(on);
+            // What went wrong because of it can work now.
+            self.asks.again();
+            self.places.iter().for_each(|p| self.books.again(p.0));
+        }
+    }
     pub fn read_again(&mut self, number: u32) {
         self.books.again(number);
     }
@@ -160,7 +194,12 @@ impl Desk {
         if skin.feeds.is_empty() || !self.visible() {
             return vec![];
         }
-        let open: Vec<usize> = (0..skin.panels.len()).filter(|p| self.session.is_open(skin, *p)).collect();
+        let every: Vec<usize> = (0..skin.panels.len()).collect();
+        let open: Vec<usize> = every.iter().copied().filter(|p| self.session.is_open(skin, *p)).collect();
+        // A script can open and close panels by what it sees. If that decided which addresses are asked, the skin could tell others
+        // about it that way. So such a skin always asks all of them.
+        let steady = open.len() < every.len() && permit::sees_and_goes_online(skin, &self.needs);
+        let goes_out = |f: &Feed| steady && matches!(f.from, Origin::Web(_) | Origin::Ping { .. });
         let mentions = |w: &str| self.live.scripts().values().any(|s| reshell_script::mentions(s, w));
         let nobody = |_: &str| false;
         let today = items::now();
@@ -175,6 +214,7 @@ impl Desk {
                 if !self.may_see(&s.feed.from) {
                     return None;
                 }
+                let looked = if goes_out(s.feed) { &every } else { &open };
                 let asks = |p: &usize| {
                     let panel = &skin.panels[*p];
                     let place = self.session.place(&panel.name, &s.feed.name);
@@ -191,14 +231,20 @@ impl Desk {
                     let inside = self.session.unfolded(&skin.panels[*p].name, &s.feed.name);
                     std::iter::once(top).chain(inside.map(Vec::as_slice)).map(|w| (true, w))
                 });
-                places = places_of(open.iter().filter_map(asks).chain(trees));
+                places = places_of(looked.iter().filter_map(asks).chain(trees));
             }
             let far = self.goes_far();
             let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
             Some(Shows { feed, position: s.position, places, sought, span, view, far })
         };
-        skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
+        let mut all = skin.feeds_of(&open, &mentions);
+        if steady {
+            let more = skin.feeds_of(&every, &mentions).into_iter().filter(|s| goes_out(s.feed));
+            let more: Vec<_> = more.filter(|s| !all.iter().any(|o| o.feed.name == s.feed.name)).collect();
+            all.extend(more);
+        }
+        all.into_iter().filter_map(shown).collect()
     }
 
     /// Give its skin what has been read. `only`: nothing but this is new.
@@ -278,6 +324,7 @@ impl App {
         let mut uncounted = false;
         let s = &mut self.hub.sources;
         let pages = now.pages != s.wanted.pages;
+        let helpers = now.helpers != s.wanted.helpers;
         if now.counters != s.wanted.counters {
             s.counters.watch(now.counters.clone());
         }
@@ -307,6 +354,13 @@ impl App {
             s.clips.watch(now.clips);
             // Neither is what was copied.
             s.said.remove(&About::Clips);
+        }
+        if now.pings != s.wanted.pings {
+            s.pings.watch(now.pings.clone());
+        }
+        if now.sound != s.wanted.sound {
+            s.levels.watch(now.sound.clone());
+            s.said.retain(|a, _| !matches!(a, About::Sound(n) if !now.sound.contains(n)));
         }
         // Programs come and go, so whoever opens the menu gets what there is now.
         if now.new_files && !s.wanted.new_files {
@@ -341,6 +395,9 @@ impl App {
         }
         if pages {
             self.follow_web();
+        }
+        if helpers {
+            self.follow_helpers();
         }
     }
 
@@ -403,10 +460,28 @@ impl App {
             News::Book(b) => return self.book_news(b),
             News::Signed(n, g) => return self.signed(n, g),
             News::NotGivenBack(why) => return self.not_given_back(why),
+            News::Ping(t, _) if !self.hub.sources.wanted.pings.iter().any(|w| w.0 == t) => return,
+            // A time from before would look as if it still answered.
+            News::Ping(t, Err(e)) => {
+                let about = About::Ping(t);
+                let said = self.hub.sources.said.entry(about.clone()).or_default();
+                self.news_for_panel |= said.failed.as_ref() != Some(&e);
+                said.nothing(e);
+                return self.hear(Some(&about));
+            }
+            News::Ping(t, Ok(ms)) => {
+                (About::Ping(t), Ok((Record::from([("ms".into(), Val::Num(ms.into()))]), vec![], vec![])))
+            }
+            News::Sound => return self.sound_news(),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
                 (About::Web(p), said)
+            }
+            News::Helper(n) => {
+                let Some((about, found)) = self.helper_news(n) else { return };
+                let told = |f: Found| records(&f, &[], &mut |_| reshell_skin::Val::Nothing);
+                (about, found.map(told).map(|(values, list)| (values, list, vec![])))
             }
         };
         let files = matches!(about, About::Folder(_) | About::Notices | About::Clips | About::Search(_));
@@ -465,3 +540,7 @@ impl App {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "sources_tests.rs"]
+mod tests;

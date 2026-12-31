@@ -9,10 +9,11 @@ use super::theme_facts::wall_text;
 use super::{shelf, shelves};
 use crate::file_type;
 use crate::startup::{self, State};
+use crate::words::{self, say};
 use reshell_skin::{Record, SkinKind, Val};
 
 /// What a click on a row can order.
-pub const ORDERS: [&str; 14] = [
+pub const ORDERS: [&str; 15] = [
     "taskbar",
     "startup",
     "icons",
@@ -25,6 +26,7 @@ pub const ORDERS: [&str; 14] = [
     "grid_lines",
     "wallpaper",
     "update_daily",
+    "proxy",
     "quit",
     "themes",
 ];
@@ -32,10 +34,10 @@ pub const ORDERS: [&str; 14] = [
 /// So many letters of a path have room.
 const PATH: usize = 56;
 
-fn row(id: &str, name: &str, says: impl Into<String>) -> Record {
+fn row(id: &str, name: String, says: impl Into<String>) -> Record {
     Record::from([
         ("id".into(), text(id)),
-        ("name".into(), text(name)),
+        ("name".into(), text(&name)),
         ("says".into(), text(says)),
         ("switch".into(), Val::Flag(false)),
         ("on".into(), Val::Flag(false)),
@@ -44,40 +46,42 @@ fn row(id: &str, name: &str, says: impl Into<String>) -> Record {
     ])
 }
 
-fn switch(id: &str, name: &str, on: bool, says: impl Into<String>) -> Record {
+fn switch(id: &str, name: String, on: bool, says: impl Into<String>) -> Record {
+    let label = if on { say!("{name}, on", name = name) } else { say!("{name}, off", name = name) };
     let mut r = row(id, name, says);
     r.insert("switch".into(), Val::Flag(true));
     r.insert("on".into(), Val::Flag(on));
-    r.insert("label".into(), text(format!("{name}, {}", if on { "on" } else { "off" })));
+    r.insert("label".into(), text(label));
     r
 }
 
-fn button(id: &str, name: &str, does: &str, says: impl Into<String>) -> Record {
+fn button(id: &str, name: String, does: String, says: impl Into<String>) -> Record {
+    let label = format!("{name}: {does}");
     let mut r = row(id, name, says);
     r.insert("button".into(), text(does));
-    r.insert("label".into(), text(format!("{name}: {does}")));
+    r.insert("label".into(), text(label));
     r
 }
 
 fn windows(f: &Facts) -> Vec<Record> {
     let taskbar = if f.hidden {
-        "It is hidden for as long as Reshell runs. Ctrl and Esc show it for a moment."
+        say!("It is hidden for as long as Reshell runs. Ctrl and Esc show it for a moment.")
     } else {
-        "On every screen, for as long as Reshell runs. You are asked before it goes."
+        say!("On every screen, for as long as Reshell runs. You are asked before it goes.")
     };
     let icons = if f.icons_hidden {
-        "They are hidden for as long as Reshell runs. Your files are still in the folder Desktop."
+        say!("They are hidden for as long as Reshell runs. Your files are still in the folder Desktop.")
     } else {
-        "Your files stay where they are. Handy with the skin Desktop, which shows them itself."
+        say!("Your files stay where they are. Handy with the skin Desktop, which shows them itself.")
     };
-    let start = "Start with Windows";
+    let start = say!("Start with Windows");
     let (says, does) = startup::words(f.startup, |p| shelf::short(p, PATH));
     let startup = match f.startup {
         State::Off | State::On => switch("startup", start, *f.startup == State::On, says),
         State::NotOurs => row("startup", start, says),
         State::OffInWindows | State::Other(_) => button("startup", start, does, says),
     };
-    let double = "Open skins with a double-click";
+    let double = say!("Open skins with a double-click");
     let (says, does) = file_type::words(f.file_type, |p| shelf::short(p, PATH));
     let file_type = match f.file_type {
         file_type::State::Off | file_type::State::On => {
@@ -87,29 +91,38 @@ fn windows(f: &Facts) -> Vec<Record> {
         _ => button("file_type", double, does, says),
     };
     vec![
-        switch("taskbar", "Hide the Windows taskbar", f.hidden, taskbar),
+        switch("taskbar", say!("Hide the Windows taskbar"), f.hidden, taskbar),
         startup,
-        switch("icons", "Hide the icons on the desktop", f.icons_hidden, icons),
-        switch("folders", "Open folders in Reshell", f.folders, folder_text(f)),
+        switch("icons", say!("Hide the icons on the desktop"), f.icons_hidden, icons),
+        switch("folders", say!("Open folders in Reshell"), f.folders, folder_text(f)),
         file_type,
         button(
             "light_page",
-            "Light or dark",
-            "Open Windows Settings",
-            "Windows decides this for all programs. A theme does not change it, but skins can follow it.",
+            say!("Light or dark"),
+            say!("Open Windows Settings"),
+            say!(
+                "Windows decides this for all programs. A theme does not change it, but skins can follow it."
+            ),
         ),
     ]
 }
 
 fn drag(f: &Facts) -> Vec<Record> {
     vec![
-        switch("grid", "Snap to a grid", f.on_grid, "What you drag lines up by itself."),
-        switch("grid_lines", "Show the grid", f.grid_lines, "Lines on every screen, to line things up by."),
+        switch("grid", say!("Snap to a grid"), f.on_grid, say!("What you drag lines up by itself.")),
+        switch(
+            "grid_lines",
+            say!("Show the grid"),
+            f.grid_lines,
+            say!("Lines on every screen, to line things up by."),
+        ),
         row(
             "join",
-            "Join and pin",
-            "Drop a bar close to another one, and the two become one. Shift keeps it apart, or pulls it out again. \
-             Shift and right click on anything of Reshell to pin it.",
+            say!("Join and pin"),
+            say!(
+                "Drop a bar close to another one, and the two become one. Shift keeps it apart, or pulls it out again. \
+                 Shift and right click on anything of Reshell to pin it."
+            ),
         ),
     ]
 }
@@ -121,26 +134,37 @@ fn steps(f: &Facts) -> Vec<Record> {
     }
     let bar = f.skins.iter().any(|s| s.kind == Some(SkinKind::Bar) && f.on.contains(&s.file));
     let colours = (f.theme.is_none() && f.picked == 0 && !f.themes.is_empty())
-        .then(|| button("themes", "Choose your colours", "See the themes", "One click changes everything."));
+        .then(|| (say!("Choose your colours"), say!("See the themes"), say!("One click changes everything.")))
+        .map(|(name, does, says)| button("themes", name, does, says));
     let taskbar = (bar && !f.hidden).then(|| {
-        let says = "You have a bar of your own now. Ctrl and Esc bring the old one back.";
-        button("taskbar", "Hide the Windows taskbar", "Hide it...", says)
+        let says = say!("You have a bar of your own now. Ctrl and Esc bring the old one back.");
+        button("taskbar", say!("Hide the Windows taskbar"), say!("Hide it..."), says)
     });
     let startup = (*f.startup == State::Off).then(|| {
-        button("startup", "Start with Windows", "Switch it on", "Then all this is there when you sign in.")
+        let says = say!("Then all this is there when you sign in.");
+        button("startup", say!("Start with Windows"), say!("Switch it on"), says)
     });
     [colours, taskbar, startup].into_iter().flatten().collect()
 }
 
 pub fn values(f: &Facts) -> Record {
     let keys = vec![
-        switch("windows_key", "Windows key", f.windows_key, key_text(f)),
-        switch("alt_tab", "Alt + Tab", f.alt_tab, tab_text(f)),
+        switch("windows_key", say!("Windows key"), f.windows_key, key_text(f)),
+        switch("alt_tab", words::keys("Alt + Tab"), f.alt_tab, tab_text(f)),
     ];
-    let daily = "Asks GitHub once a day, and tells you. It never installs anything by itself.";
-    let hides = f.hidden || f.icons_hidden;
-    let back = if hides { " What it hides of Windows comes back." } else { "" };
-    let quit = format!("Everything of Reshell goes away.{back} The same skins are on when it starts again.");
+    let daily = say!("Asks GitHub once a day, and tells you. It never installs anything by itself.");
+    let proxy = say!(
+        "For what skins, calendars and updates get online. The proxy then sees which sites are asked. Reshell can no longer \
+         see for itself that a name on the internet does not lead into your home network. It gives the proxy no name and no password."
+    );
+    let quit = if f.hidden || f.icons_hidden {
+        say!(
+            "Everything of Reshell goes away. What it hides of Windows comes back. The same skins are on when it starts \
+             again."
+        )
+    } else {
+        say!("Everything of Reshell goes away. The same skins are on when it starts again.")
+    };
     let steps = steps(f);
     Record::from([
         ("set_windows".into(), Val::List(windows(f))),
@@ -148,12 +172,15 @@ pub fn values(f: &Facts) -> Record {
         ("set_drag".into(), Val::List(drag(f))),
         (
             "set_daily".into(),
-            Val::List(vec![switch("update_daily", "Look for new versions", f.daily, daily)]),
+            Val::List(vec![
+                switch("update_daily", say!("Look for new versions"), f.daily, daily),
+                switch("proxy", words::of(reshell_sources::PROXY_SETTING), f.proxy, proxy),
+            ]),
         ),
-        ("set_quit".into(), Val::List(vec![button("quit", "Quit", "Quit Reshell", quit)])),
+        ("set_quit".into(), Val::List(vec![button("quit", say!("Quit"), say!("Quit Reshell"), quit)])),
         (
             "set_wall".into(),
-            Val::List(vec![switch("wallpaper", "Themes change the wallpaper", f.wall.0, wall_text(f))]),
+            Val::List(vec![switch("wallpaper", say!("Themes change the wallpaper"), f.wall.0, wall_text(f))]),
         ),
         ("has_steps".into(), Val::Flag(!steps.is_empty())),
         ("steps".into(), Val::List(steps)),

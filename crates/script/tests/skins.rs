@@ -129,7 +129,7 @@ fn calendar(year: u16, month: u16, day: u16, weekday: u16) -> Desk {
     d
 }
 
-/// The name of the page, the figure in its first field, where its first day is, and where today is.
+/// The first day of the month on the page, the figure in its first field, where its first day is, and where today is.
 fn page(d: &Desk) -> (String, String, usize, Option<usize>) {
     let Some(Val::List(l)) = d.my.get("days") else { panic!() };
     assert_eq!(l.len(), 42);
@@ -143,27 +143,27 @@ fn page(d: &Desk) -> (String, String, usize, Option<usize>) {
 fn the_calendar_knows_its_months() {
     // 28/12/2026 is a Monday, and 1 December was a Tuesday.
     let mut d = calendar(2026, 12, 28, 1);
-    assert_eq!(page(&d), ("December 2026".into(), "30".into(), 1, Some(28)));
+    assert_eq!(page(&d), ("2026-12-01".into(), "30".into(), 1, Some(28)));
     d.call("next").unwrap();
-    assert_eq!(page(&d), ("January 2027".into(), "28".into(), 4, None), "a Friday");
+    assert_eq!(page(&d), ("2027-01-01".into(), "28".into(), 4, None), "a Friday");
     for _ in 0..13 {
         d.call("next").unwrap();
     }
-    assert_eq!(page(&d), ("February 2028".into(), "31".into(), 1, None), "a Tuesday");
+    assert_eq!(page(&d), ("2028-02-01".into(), "31".into(), 1, None), "a Tuesday");
     d.call("next").unwrap();
-    assert_eq!(page(&d), ("March 2028".into(), "28".into(), 2, None), "after a leap day: a Wednesday");
+    assert_eq!(page(&d), ("2028-03-01".into(), "28".into(), 2, None), "after a leap day: a Wednesday");
     d.call("today").unwrap();
     d.call("back").unwrap();
-    assert_eq!(page(&d), ("November 2026".into(), "26".into(), 6, None), "a Sunday");
+    assert_eq!(page(&d), ("2026-11-01".into(), "26".into(), 6, None), "a Sunday");
     for _ in 0..11 {
         d.call("back").unwrap();
     }
-    assert_eq!(page(&d), ("December 2025".into(), "1".into(), 0, None), "a Monday");
+    assert_eq!(page(&d), ("2025-12-01".into(), "1".into(), 0, None), "a Monday");
     // It has an end, and stays quick on the way there.
     for _ in 0..1300 {
         d.call("back").unwrap();
     }
-    assert_eq!(page(&d).0, "January 1926");
+    assert_eq!(page(&d).0, "1926-01-01");
 }
 
 #[test]
@@ -182,19 +182,28 @@ fn the_calendar_marks_the_days_on_which_something_is() {
     };
     assert_eq!(on(&d, "busy"), ["2026-12-30", "2026-12-31", "2027-01-01"]);
     assert_eq!((text(&d, "first"), text(&d, "day")), ("2026-11-30".into(), "2026-12-28".into()));
-    assert_eq!(
-        (on(&d, "chosen"), text(&d, "day_name")),
-        (vec!["2026-12-28".into()], "Monday 28 December".into())
-    );
+    assert_eq!(on(&d, "chosen"), ["2026-12-28"]);
     // A click on a day of the next month, which is on the same page.
     let Some(Val::List(l)) = d.my.get("days").cloned() else { panic!() };
     let new_year = l.iter().find(|r| r["day"].show() == "2027-01-01").unwrap();
-    assert_eq!(new_year["label"].show(), "Friday 1, something is on");
     d.call_with("choose", &Record::new(), Some(new_year)).unwrap();
-    assert_eq!(
-        (on(&d, "chosen"), text(&d, "day_name")),
-        (vec!["2027-01-01".into()], "Friday 1 January".into())
-    );
+    assert_eq!((on(&d, "chosen"), text(&d, "day")), (vec!["2027-01-01".into()], "2027-01-01".into()));
+}
+
+#[test]
+fn the_calendar_begins_its_weeks_where_windows_does() {
+    let mut d = calendar(2026, 12, 28, 1);
+    let week = |d: &Desk| {
+        let Some(Val::List(l)) = d.my.get("week") else { panic!() };
+        (l.len(), l[0]["day"].show())
+    };
+    assert_eq!(week(&d), (7, "2026-11-30".into()), "a Monday, when nobody says otherwise");
+    d.data.week_first = Some(0);
+    d.call("page").unwrap();
+    assert_eq!((page(&d).2, week(&d)), (2, (7, "2026-11-29".into())));
+    d.data.week_first = Some(6);
+    d.call("page").unwrap();
+    assert_eq!((page(&d).2, week(&d)), (3, (7, "2026-11-28".into())), "a Saturday, as in Egypt");
 }
 
 /// The states that the script switches on.

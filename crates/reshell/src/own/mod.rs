@@ -8,6 +8,7 @@
 //! words calls a function in its own script.
 mod add_page;
 mod ask_facts;
+mod base_page;
 mod connect_page;
 mod contrast;
 mod dialog;
@@ -19,17 +20,21 @@ mod edits;
 mod facts;
 mod folder_facts;
 pub mod frame;
+mod helper_facts;
 mod key_facts;
+mod language_page;
 mod layout_page;
+pub mod live_page;
 pub mod packs;
 #[cfg(test)]
 mod pages;
 mod pointing;
 pub mod room;
 pub mod save;
+mod seeing;
 mod setting_facts;
 mod share_page;
-mod shelf;
+pub mod shelf;
 mod shelves;
 mod sign_page;
 mod skin_themes;
@@ -39,6 +44,7 @@ mod theme_facts;
 mod theme_groups;
 mod theme_page;
 mod trail;
+mod withheld;
 
 use crate::alt_tab;
 use crate::app::App;
@@ -49,12 +55,15 @@ use crate::desk::Desk;
 use crate::file_type;
 use crate::menu;
 use crate::permit::Wish;
+use crate::safe;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
 use crate::theme;
 use crate::winkey;
+use crate::words::say;
 pub use add_page::Shown as AddPage;
+pub use base_page::Shown as BasePage;
 pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
 use key_facts::OWN;
@@ -69,11 +78,12 @@ pub use theme_page::Shown as ThemePage;
 use windows::Win32::Foundation::HWND;
 use windows::core::Result;
 
-const SKIN: &str = concat!(
+pub const SKIN: &str = concat!(
     include_str!("panel.toml"),
     include_str!("home.toml"),
     include_str!("gallery.toml"),
     include_str!("page.toml"),
+    include_str!("seeing.toml"),
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
@@ -85,6 +95,8 @@ const SKIN: &str = concat!(
     include_str!("connections.toml"),
     include_str!("add_page.toml"),
     include_str!("share_page.toml"),
+    include_str!("base_page.toml"),
+    include_str!("live_page.toml"),
     include_str!("sign_in.toml"),
     include_str!("editor.toml"),
     include_str!("picker.toml"),
@@ -137,9 +149,11 @@ impl App {
     /// Open the control panel, or bring it to the front.
     pub fn open_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
+            self.follow_words();
             let skin = match dress::skin(&self.panel_colors()) {
                 Ok(s) => s,
                 Err(e) => {
+                    self.language.rest();
                     menu::tell(self.control.0, &e);
                     return Ok(());
                 }
@@ -156,6 +170,7 @@ impl App {
         }
         // Somebody may have switched them on in Windows' own menu, which tells nobody.
         self.takeover.check_icons();
+        self.forget_base();
         self.show_facts();
         self.show_editor();
         let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
@@ -197,12 +212,20 @@ impl App {
         }
     }
 
+    /// About each helper that the chosen skin reads.
+    fn helper_rows(&self) -> Vec<Record> {
+        let known = &self.hub.sources.known;
+        let one = |n: &String| known.get(n).map(|k| helper_facts::row(n, k));
+        self.desk.helpers().iter().filter_map(one).collect()
+    }
+
     /// Tell the control panel how things are.
     fn show_facts(&mut self) {
         self.news_for_panel = false;
         if self.panel.is_none() {
             return;
         }
+        self.keep_words();
         (self.startup, self.file_type) = (startup::state(), file_type::state());
         self.browse.about(&self.desk.file);
         let on = self.switched_on();
@@ -236,13 +259,20 @@ impl App {
             problems: self.desk.live.problems(),
             left_out: self.desk.live.left_out(),
             ever: self.desk.ever,
-            stopped: self.desk.scripts.stopped.first().map(|(panel, p)| format!("{p} (panel \"{panel}\")")),
+            stopped: self
+                .desk
+                .scripts
+                .stopped
+                .first()
+                .map(|(panel, p)| say!("{mistake} (panel \"{panel}\")", mistake = p, panel = panel)),
             silent: self.desk.silent_sources(),
             name: &skin.name,
             about: &skin.about,
+            hears: skin.feeds.iter().any(|f| matches!(f.from, reshell_skin::Origin::Sound { .. })),
             asks: &skin.asks,
             answer: said(Wish::Skin(skin.asks.clone())),
             changes: &changes,
+            helpers: self.helper_rows(),
             fills: self.fills(),
             clips: skin.clipboard.then(|| said(Wish::Clips)),
             search: (&skin.search, said(Wish::Search(skin.search.clone()))),
@@ -259,7 +289,11 @@ impl App {
             folders: self.folders.wanted,
             folder_opener: self.folder_opener(),
             on_grid: self.grid.snaps,
+            zooms: &self.zooms,
+            passing: skin.passing(),
+            through: self.goes_through(&self.desk.file),
             grid_lines: self.grid.shown,
+            proxy: self.hub.sources.proxy,
             themes: &themes,
             theme: self.themes.chosen().map(PathBuf::as_path),
             theme_name: self.themes.name(),
@@ -288,6 +322,11 @@ impl App {
         values.extend(self.connect_values());
         values.extend(self.add_values());
         values.extend(self.share_values());
+        values.extend(self.base_values());
+        values.extend(self.live_values());
+        values.extend(language_page::values(&self.language));
+        let called = |f: &Path| skins.iter().find(|s| s.file == f).map(|s| s.name.clone());
+        values.extend(safe::values(self.safe.as_ref(), &on, called));
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
         // See `room.rs`.
@@ -302,6 +341,7 @@ impl App {
     pub fn refresh_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
             (self.news_for_panel, self.risen) = (false, false);
+            self.follow_live();
             return Ok(());
         }
         self.follow_editor();
@@ -328,15 +368,18 @@ impl App {
         self.risen = false;
         self.reveal_choice()?;
         self.reveal_used()?;
+        self.reveal_language()?;
         let gone = |p: &Desk| !p.session.is_open(p.live.skin(), MAIN) && !p.visible();
         if self.panel.as_deref().is_some_and(gone) {
             self.end_editor();
             self.listen(false);
             (self.panel, self.listed, self.browse) = (None, None, Browse::default());
-            (self.add_page, self.share_page) = Default::default();
+            (self.add_page, self.share_page, self.base_page) = Default::default();
+            self.language.rest();
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
         }
+        self.follow_live();
         Ok(())
     }
 
@@ -394,6 +437,11 @@ impl App {
                 || self.obey_connect(&order, &who)
                 || self.obey_add(&order, &who)
                 || self.obey_share(&order, &who)
+                || self.obey_base(&order)
+                || self.obey_live(&order)
+                || self.obey_seeing(&order)
+                || self.obey_language(&order, &who)
+                || self.obey_safe(&order)
             {
                 continue;
             }
@@ -447,6 +495,7 @@ impl App {
     }
 
     fn page_is_new(&mut self) {
+        self.forget_base();
         self.page_begins_at_its_top();
         if self.browse.page == Page::Skin {
             // Its folder is open on the left, so that one sees where it is.
@@ -558,6 +607,7 @@ impl App {
             "folders" => return Ok(self.choose_folders(!self.folders.wanted)),
             "grid" => return Ok(self.choose_grid(!self.grid.snaps)),
             "grid_lines" => return Ok(self.show_grid(!self.grid.shown)),
+            "proxy" => return Ok(self.choose_proxy(!self.hub.sources.proxy)),
             "skin_theme" => return Ok(self.pick_clicked(who)),
             "wallpaper" => return Ok(self.allow_wallpaper(!self.wall.on)),
             "light_page" => self.open_own(reshell_skin::COLORS),
@@ -573,6 +623,15 @@ impl App {
             }
             "allow_change" | "refuse_change" => {
                 let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
+                if let Some((name, mark)) = helper_facts::row_of(&id) {
+                    let yes = order == "allow_change";
+                    let Some(wish) = self.helper_pressed(name, mark, yes) else { return Ok(Ok(())) };
+                    let kept = self.answer_here(wish.clone(), yes);
+                    if let (Ok(()), Wish::Helper(p)) = (&kept, &wish) {
+                        self.helper_answered(p, yes);
+                    }
+                    return Ok(kept);
+                }
                 let wish = match &id[..] {
                     facts::SEARCH => Wish::Search(self.desk.live.skin().search.clone()),
                     facts::CLIPS => Wish::Clips,

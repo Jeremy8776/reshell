@@ -2,6 +2,7 @@
 use super::facts::Facts;
 use crate::app::App;
 use crate::explorer::{STAYS, UNCHANGED};
+use crate::words::{self, say};
 
 /// The skin with a window for folders.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,26 +23,32 @@ impl App {
 pub fn folder_text(f: &Facts) -> String {
     match (f.folders, &f.folder_opener) {
         (false, None) => {
-            "Folders open in Windows Explorer. A skin can have a window for them, such as the skin \
-                          Explorer. No skin that is on has one."
-                .into()
+            say!(
+                "Folders open in Windows Explorer. A skin can have a window for them, such as the skin Explorer. No skin \
+                 that is on has one."
+            )
         }
-        (false, Some(o)) => format!(
-            "Folders open in Windows Explorer. The window that the skin {} has for them can open in its place. \
-             {UNCHANGED}",
-            o.name
+        (false, Some(o)) => say!(
+            "Folders open in Windows Explorer. The window that the skin {name} has for them can open in its place. {more}",
+            name = o.name,
+            more = words::of(UNCHANGED)
         ),
         (true, None) => {
-            "No skin that is on has a window for folders, so they open in Windows Explorer. Switch one on."
-                .into()
+            say!(
+                "No skin that is on has a window for folders, so they open in Windows Explorer. Switch one on."
+            )
         }
-        (true, Some(o)) if !o.may => format!(
-            "The skin {} has a window for folders, but may not see them yet. So they open in Windows Explorer. Allow \
+        (true, Some(o)) if !o.may => say!(
+            "The skin {name} has a window for folders, but may not see them yet. So they open in Windows Explorer. Allow \
              it on the page of the skin.",
-            o.name
+            name = o.name
         ),
         (true, Some(o)) => {
-            format!("Folders open in the window that the skin {} has for them. {STAYS}", o.name)
+            say!(
+                "Folders open in the window that the skin {name} has for them. {more}",
+                name = o.name,
+                more = words::of(STAYS)
+            )
         }
     }
 }

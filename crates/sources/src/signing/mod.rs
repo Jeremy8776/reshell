@@ -17,6 +17,7 @@ pub(crate) use account::{given, read};
 pub use back::{SigningIn, sign_in};
 pub(crate) use keys::Keys;
 pub use keys::{client_in, withdraw};
+pub(crate) use random::mark;
 
 #[cfg(test)]
 mod tests;

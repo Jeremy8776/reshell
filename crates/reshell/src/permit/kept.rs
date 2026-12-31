@@ -51,6 +51,16 @@ pub struct ServerAnswer {
     pub allowed: bool,
 }
 
+/// And for running a helper. That belongs to no skin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HelperAnswer {
+    /// The name of its folder.
+    pub name: String,
+    /// What it was that the person has read. See `helpers.rs`.
+    pub mark: String,
+    pub allowed: bool,
+}
+
 /// All answers in the file.
 #[derive(Debug, Default, PartialEq)]
 pub struct Kept {
@@ -59,6 +69,7 @@ pub struct Kept {
     pub clips: Vec<ClipAnswer>,
     pub searches: Vec<SearchAnswer>,
     pub servers: Vec<ServerAnswer>,
+    pub helpers: Vec<HelperAnswer>,
 }
 
 /// An answer that cannot be understood allows nothing, so the person is asked again. The others stay.
@@ -97,6 +108,7 @@ fn parse(text: &str) -> (Kept, bool) {
             items: kinds(t.get("items"))?,
             keep: kinds(t.get("keep"))?,
             web: t.get("web").map_or(Some(vec![]), |w| texts(w.get_ref()))?,
+            helpers: t.get("helpers").map_or(Some(vec![]), |h| texts(h.get_ref()))?,
         };
         Some(Answer {
             folder: t.get("folder")?.get_ref().as_str()?.into(),
@@ -128,12 +140,20 @@ fn parse(text: &str) -> (Kept, bool) {
         let allowed = t.get("allowed")?.get_ref().as_bool()?;
         Some(ServerAnswer { skin: text("skin")?, server: text("name")?, allowed })
     };
+    let helper = |v: &toml::de::DeValue| {
+        let t = v.as_table()?;
+        let text = |n| Some(t.get(n)?.get_ref().as_str()?.to_string());
+        let allowed = t.get("allowed")?.get_ref().as_bool()?;
+        Some(HelperAnswer { name: text("name")?, mark: text("mark")?, allowed })
+    };
     let (skins, whole) = list(all.get_ref(), "skin", one);
     let (changes, also) = list(all.get_ref(), "change", change);
     let (clips, too) = list(all.get_ref(), "clipboard", clip);
     let (searches, more) = list(all.get_ref(), "search", search);
-    let (servers, last) = list(all.get_ref(), "computer", server);
-    (Kept { skins, changes, clips, searches, servers }, whole && also && too && more && last)
+    let (servers, nearly) = list(all.get_ref(), "computer", server);
+    let (helpers, last) = list(all.get_ref(), "helper", helper);
+    let kept = Kept { skins, changes, clips, searches, servers, helpers };
+    (kept, whole && also && too && more && nearly && last)
 }
 
 /// All in this list that make sense, and whether that is all of them.
@@ -156,9 +176,10 @@ pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
         let programs: Vec<String> = a.asks.programs.iter().map(|p| quoted(p)).collect();
         let folders: Vec<String> = a.asks.folders.iter().map(|f| quoted(f)).collect();
         let web: Vec<String> = a.asks.web.iter().map(|h| quoted(h)).collect();
+        let helpers: Vec<String> = a.asks.helpers.iter().map(|h| quoted(h)).collect();
         let controls: Vec<String> = a.asks.controls.iter().map(|c| quoted(c.name())).collect();
         text += &format!(
-            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nweb = [{}]\nitems = [{}]\nkeep = [{}]\nallowed = {}\n",
+            "\n[[skin]]\nfolder = {}\nprograms = [{}]\ncontrol = [{}]\nlaunch = {}\ntray = {}\nfolders = [{}]\nnotifications = {}\nwindows = {}\nweb = [{}]\nhelpers = [{}]\nitems = [{}]\nkeep = [{}]\nallowed = {}\n",
             quoted(&a.folder),
             programs.join(", "),
             controls.join(", "),
@@ -168,6 +189,7 @@ pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
             a.asks.notifications,
             a.asks.windows,
             web.join(", "),
+            helpers.join(", "),
             kinds(&a.asks.items),
             kinds(&a.asks.keep),
             a.allowed
@@ -188,6 +210,10 @@ pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
     for s in &all.servers {
         let (skin, name) = (quoted(&s.skin), quoted(&s.server));
         text += &format!("\n[[computer]]\nskin = {skin}\nname = {name}\nallowed = {}\n", s.allowed);
+    }
+    for h in &all.helpers {
+        let (name, mark) = (quoted(&h.name), quoted(&h.mark));
+        text += &format!("\n[[helper]]\nname = {name}\nmark = {mark}\nallowed = {}\n", h.allowed);
     }
     store::write(place, NAME, &text, |old| parse(old).1)
 }
@@ -211,6 +237,7 @@ mod tests {
                 notifications: allowed,
                 windows: !allowed,
                 web: vec!["api.example.org".into(), "localhost:8085".into()],
+                helpers: vec!["gpu".into()],
                 items: vec![ItemKind::Event, ItemKind::Task],
                 keep: vec![ItemKind::Task],
             },
@@ -228,6 +255,7 @@ mod tests {
                 allowed: false,
             }],
             servers: vec![ServerAnswer { skin: r"E:\it's".into(), server: r"\\nas".into(), allowed: true }],
+            helpers: vec![HelperAnswer { name: "gpu".into(), mark: "a-b_c".into(), allowed: true }],
         };
         write(&place, &all).unwrap();
         assert_eq!(answers(&place), Ok(all));
@@ -249,6 +277,8 @@ mod tests {
             "[[clipboard]]\nskin='a'",
             "[[computer]]\nskin='a'\nallowed=true",
             "[[search]]\nskin='a'\nallowed=true",
+            "[[helper]]\nname='gpu'\nallowed=true",
+            "[[skin]]\nfolder='a'\nprograms=[]\nhelpers=[1]\nallowed=true",
             "[[search]]\nskin='a'\nfolders=[1]\nallowed=true",
         ] {
             assert_eq!(parse(text), (Kept::default(), false), "{text}");

@@ -15,6 +15,7 @@ use crate::package::{self, Inside, Older, Package};
 use crate::permit::{Permits, Wish, name};
 use crate::theme::Pick;
 use crate::watch::plain;
+use crate::words::{self, say};
 use crate::{args, home};
 use reshell_skin::{Record, Val, Who};
 use std::path::{Path, PathBuf};
@@ -81,51 +82,96 @@ impl Looked {
     }
 }
 
+impl Shown {
+    /// The control panel speaks another language now.
+    pub fn say_again(&mut self) {
+        if let Some(l) = &mut self.package {
+            let old = l.old.take();
+            l.compare(old);
+        }
+    }
+}
+
 /// What this skin will ask for, and what of it when it takes the place of the one that is there.
 fn wants(skin: &Inside, old: Option<&Older>) -> String {
-    let list = |all: &[Wish]| all.iter().flat_map(Wish::lines).collect::<Vec<_>>().join("\n•  ");
+    let list =
+        |all: &[Wish]| all.iter().flat_map(|w| words::all(&w.lines())).collect::<Vec<_>>().join("\n•  ");
     let all = skin.wishes();
     if all.is_empty() {
-        return "It asks for nothing.".into();
+        return say!("It asks for nothing.");
     }
-    let says = format!("When you switch it on, it will ask to\n•  {}", list(&all));
+    let says = say!("When you switch it on, it will ask to") + "\n•  " + &list(&all);
     let Some(old) = old else { return says };
     let permits = Permits::new(&old.folder().join(&skin.folder));
     let new: Vec<Wish> = all.iter().filter(|w| !matches!(permits.said(w), Ok(Some(_)))).cloned().collect();
-    match new.len() {
-        0 => format!("{says}\nAs an update, it asks for nothing new."),
-        n if n == all.len() => format!("{says}\nAs an update, it asks for all of this."),
-        _ => format!("{says}\nAs an update, it only asks to\n•  {}", list(&new)),
-    }
+    let new = match new.len() {
+        0 => say!("As an update, it asks for nothing new."),
+        n if n == all.len() => say!("As an update, it asks for all of this."),
+        _ => say!("As an update, it only asks to") + "\n•  " + &list(&new),
+    };
+    format!("{says}\n{new}")
 }
 
 /// What is there already, and what an update does to it.
 fn told(old: &Older, new: &str) -> String {
     let folder = old.folder().file_name().unwrap_or_default().to_string_lossy();
-    let which =
-        if old.version() == new { "this version".into() } else { format!("version {}", name(old.version())) };
-    let mut out = format!(
-        "You have {which} already, in the folder {folder}. \"Update\" puts this one in its place. It stays on or off, and keeps what you \
-         have filled in, allowed and arranged. Nobody has checked that both are from the same person."
+    let mut out = if old.version() == new {
+        say!("You have this version already, in the folder {folder}.", folder = folder)
+    } else {
+        say!(
+            "You have version {version} already, in the folder {folder}.",
+            version = name(old.version()),
+            folder = folder
+        )
+    };
+    out += " ";
+    out += &say!(
+        "\"Update\" puts this one in its place. It stays on or off, and keeps what you have filled in, allowed and arranged. \
+         Nobody has checked that both are from the same person."
     );
     if !old.changed.is_empty() {
         let more = old.changed.len().saturating_sub(MOST_NAMED);
-        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
         let first: Vec<&str> = old.changed.iter().take(MOST_NAMED).map(String::as_str).collect();
-        out += &format!(
-            "\n\nYou have changed it since you installed it: {}{more}. The new version does not have your changes. The old files will be \
-             kept in {}.",
-            first.join(", "),
-            old.kept.display()
+        out += "\n\n";
+        out += &say!(
+            "You have changed it since you installed it: {files}. The new version does not have your changes. The old files will \
+             be kept in {folder}.",
+            files = and_more(first.join(", "), more),
+            folder = old.kept.display()
         );
     }
     out
 }
 
+/// These, and so many that are not named.
+pub(super) fn and_more(first: String, more: usize) -> String {
+    if more == 0 { first } else { say!("{some} and {n} more", some = first, n = more) }
+}
+
+/// Of a package. A person should know that there is more than colours and pictures in it.
+fn fonts(all: &[&str]) -> String {
+    const MOST: usize = 4;
+    match all.len() {
+        0 => String::new(),
+        n if n <= MOST => {
+            say!(" It brings fonts, which only it uses: {names}.", names = all.join(", "))
+        }
+        n => say!(
+            " It brings {n} fonts, which only it uses: {names}.",
+            n = n,
+            names = and_more(all[..MOST].join(", "), n - MOST)
+        ),
+    }
+}
+
+fn online(what: Option<String>) -> String {
+    what.map(|o| say!("It goes online.") + " " + &words::of(&o)).unwrap_or_default()
+}
+
 /// Everything the page shows.
 pub fn values(shown: &Shown) -> Record {
     let mut out = Record::from([
-        ("add_note".into(), text(&shown.note)),
+        ("add_note".into(), text(words::of(&shown.note))),
         ("package".into(), Val::Flag(shown.package.is_some())),
     ]);
     let looked = shown.package.as_ref();
@@ -137,22 +183,29 @@ pub fn values(shown: &Shown) -> Record {
             ("name".into(), text(s.name())),
             ("about".into(), text(s.about())),
             ("wants".into(), text(wants)),
-            ("online".into(), text(s.online().map(|o| format!("It goes online. {o}")).unwrap_or_default())),
+            ("online".into(), text(online(s.online()))),
             ("picture".into(), path(picture.as_ref())),
         ])
     };
     let rows =
         looked.map(|l| l.package.skins.iter().zip(&l.pictures).zip(&l.wants).map(row).collect::<Vec<_>>());
     let rows = rows.unwrap_or_default();
-    let what = if several { format!("A pack with {} skins", rows.len()) } else { "One skin".into() };
+    let what = if several { say!("A pack with {n} skins", n = rows.len()) } else { say!("One skin") };
     let says = |t: &str| if t.is_empty() { String::new() } else { name(t) };
     out.extend(Record::from([
         ("package_name".into(), text(says(&pack.name))),
         ("package_icon".into(), path(looked.and_then(|l| l.icon.as_ref()))),
-        ("package_by".into(), text(format!("by {}", says(&pack.author)))),
+        ("package_by".into(), text(say!("by {author}", author = says(&pack.author)))),
         (
             "package_says".into(),
-            text(format!("{what}. Version {}. Licence: {}.", says(&pack.version), says(&pack.licence))),
+            text(
+                say!(
+                    "{what}. Version {version}. Licence: {licence}.",
+                    what = what,
+                    version = says(&pack.version),
+                    licence = says(&pack.licence)
+                ) + &fonts(&looked.map(|l| l.package.fonts()).unwrap_or_default()),
+            ),
         ),
         (
             "package_old".into(),
@@ -318,7 +371,10 @@ pub fn made() -> Record {
         ("package_by".into(), text("by somebody with a name that is long as well")),
         (
             "package_says".into(),
-            text("A pack with 2 skins. Version 1.0. Licence: something that takes long."),
+            text(format!(
+                "A pack with 2 skins. Version 1.0. Licence: something that takes long.{}",
+                fonts(&["A font with a long name-SemiBoldItalic.ttf"; 6])
+            )),
         ),
         ("package_old".into(), text("What is there, what is changed in it and where that goes. ".repeat(9))),
         ("package_skins".into(), Val::List(vec![row(0), row(1)])),

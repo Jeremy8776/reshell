@@ -4,12 +4,12 @@
 //!
 //! What is behind a panel is a plain wallpaper, and a blurred or bent backdrop is that wallpaper again. Only on a real picture, and behind
 //! frosted glass, it is softened as Windows does it. Panels behind other panels are not in that.
-use crate::draw::{Images, figure};
+use crate::draw::{Images, drawing, figure};
 use crate::events::Image;
+use crate::fonts::Lettering;
 use crate::frost;
-use crate::paint;
 use reshell_skin::frost::Light;
-use reshell_skin::{Arrangement, Art, Backdrop, Node, Scene};
+use reshell_skin::{Arrangement, Art, Backdrop, Node, Scene, Text};
 use smooth_compose::{Align, Gfx, Painter, TextStyle};
 use smooth_shapes::color::{Color, rgb};
 use smooth_shapes::{Rect, rect};
@@ -30,6 +30,7 @@ pub struct Flat<'a> {
     to: ID2D1RenderTarget,
     gfx: &'a Rc<Gfx>,
     images: &'a Images,
+    letters: &'a Lettering,
     /// The first letter on the picture for a window or a program. Its real icon is not looked up.
     letter: &'a dyn Fn(u64) -> char,
     /// Behind a panel that is not frosted, and behind one that is.
@@ -65,7 +66,7 @@ pub fn paint(
     scenes: &[Scene],
     places: Option<(&Arrangement, Vec<Rect>)>,
     Desk { size, scale, wall }: Desk,
-    images: &Images,
+    (images, letters): (&Images, &Lettering),
     letter: &dyn Fn(u64) -> char,
 ) -> Result<IWICBitmap> {
     unsafe {
@@ -112,7 +113,7 @@ pub fn paint(
                 behind = filled(&to, &px, size)?;
             }
         }
-        let flat = Flat { to, gfx, images, letter, behind, frosted, scale };
+        let flat = Flat { to, gfx, images, letters, letter, behind, frosted, scale };
         flat.to.BeginDraw();
         places.iter().try_for_each(|(how, all)| flat.arranged(how, all, size))?;
         let done = scenes.iter().try_for_each(|s| flat.panel(s));
@@ -292,7 +293,38 @@ impl Flat<'_> {
                 }
                 Ok(())
             },
-            Art::Text(t) => self.painted(n, |p| paint::text(p, t, ink)),
+            Art::Curve { runs, line } => unsafe {
+                let shape = figure::runs(&self.gfx.factory, runs, *line <= 0.0, self.scale)?;
+                let brush = self.to.CreateSolidColorBrush(&color(ink), None)?;
+                if *line > 0.0 {
+                    let how = D2D1_STROKE_STYLE_PROPERTIES {
+                        startCap: D2D1_CAP_STYLE_ROUND,
+                        endCap: D2D1_CAP_STYLE_ROUND,
+                        lineJoin: D2D1_LINE_JOIN_ROUND,
+                        ..Default::default()
+                    };
+                    let how = self.gfx.factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(&how, None)?;
+                    self.to.DrawGeometry(&shape, &brush, line * self.scale, &how);
+                } else {
+                    self.to.FillGeometry(&shape, &brush, None);
+                }
+                Ok(())
+            },
+            Art::Drawing { file, tint } => {
+                let Some(svg) = self.images.drawing(file) else { return Ok(()) };
+                let size = (self.px(n.rect.w).max(1.0), self.px(n.rect.h).max(1.0));
+                let Ok(b) = drawing::paint(self.gfx, &svg, size, tint.then_some(ink)) else { return Ok(()) };
+                let b = bitmap(&self.to, &b.bgra, (b.w, b.h))?;
+                let to = edges(rect(0.0, 0.0, size.0, size.1));
+                unsafe {
+                    self.to.DrawBitmap(&b, Some(&to), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None)
+                };
+                Ok(())
+            }
+            Art::Text(t) => {
+                self.under(n, t)?;
+                self.painted(n, |p| self.letters.text(self.gfx, p, t, ink))
+            }
             Art::Symbol { symbol, size } => self.painted(n, |p| p.icon(*symbol, p.area(), *size, ink)),
             Art::Window { app } => self.painted(n, |p| stand_in_window(p, *app, (self.letter)(*app))),
             Art::Icon { app, .. } => self.painted(n, |p| stand_in(p, *app, (self.letter)(*app))),
@@ -307,11 +339,28 @@ impl Flat<'_> {
                     p.image_fit(&b, p.area(), 1.0);
                 }
             }),
-            Art::Ring { width, value } => self.painted(n, |p| {
+            Art::Ring { width, value, from, sweep } => self.painted(n, |p| {
                 let a = p.area();
-                p.arc(a.cx(), a.cy(), (a.w.min(a.h) - width).max(0.0) / 2.0, *width, 0.0, *value, ink);
+                let (from, to) = (from / 360.0, (from + sweep * value) / 360.0);
+                let radius = (a.w.min(a.h) - width).max(0.0) / 2.0;
+                p.arc(a.cx(), a.cy(), radius, *width, from.min(to), from.max(to), ink);
             }),
         }
+    }
+
+    /// The shadow and the outline of a text.
+    fn under(&self, n: &Node, t: &Text) -> Result<()> {
+        let Some(u) = self.letters.under(self.gfx, t, (n.rect.w, n.rect.h), self.scale) else {
+            return Ok(());
+        };
+        let all = rect(-u.margin, -u.margin, n.rect.w + 2.0 * u.margin, n.rect.h + 2.0 * u.margin);
+        for (stencil, c, by) in [(u.shadow, n.look.shade, u.by), (u.outline, n.look.rim, (0.0, 0.0))] {
+            if let Some(s) = stencil.filter(|_| c.a > 0.0) {
+                let b = s.stained(c);
+                self.painted_at(all.offset(by.0, by.1), |p| crate::fonts::lay(p, &b))?;
+            }
+        }
+        Ok(())
     }
 
     /// Paint with the painter that the screen uses, and lay the result in the box.

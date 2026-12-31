@@ -1,20 +1,5 @@
 //! Clock formats such as `HH:mm` and `ddd d MMM`, and when the next change is due.
-
-const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
+use crate::day_names::DayNames;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LocalTime {
@@ -113,7 +98,8 @@ impl TimeFormat {
         }
     }
 
-    pub fn show(&self, t: &LocalTime, out: &mut String) {
+    pub fn show(&self, t: &LocalTime, names: &DayNames, out: &mut String) {
+        let beside = self.0.iter().any(|p| matches!(p, Piece::Code('d', 1 | 2)));
         for p in &self.0 {
             let (c, n) = match p {
                 Piece::Text(s) => {
@@ -122,8 +108,6 @@ impl TimeFormat {
                 }
                 Piece::Code(c, n) => (*c, *n),
             };
-            let day = DAYS[t.weekday as usize % 7];
-            let month = MONTHS[(t.month.max(1) as usize - 1) % 12];
             let num = |v: u16| if n >= 2 { format!("{v:02}") } else { v.to_string() };
             out.push_str(&match (c, n) {
                 ('H', _) => num(t.hour),
@@ -131,11 +115,9 @@ impl TimeFormat {
                 ('m', _) => num(t.minute),
                 ('s', _) => num(t.second),
                 ('t', _) => if t.hour < 12 { "AM" } else { "PM" }.into(),
-                ('d', 4) => day.into(),
-                ('d', 3) => day[..3].into(),
+                ('d', 3 | 4) => names.day(t.weekday, n == 3).into(),
                 ('d', _) => num(t.day),
-                ('M', 4) => month.into(),
-                ('M', 3) => month[..3].into(),
+                ('M', 3 | 4) => names.month(t.month, n == 3, beside).into(),
                 ('M', _) => num(t.month),
                 ('y', 2) => format!("{:02}", t.year % 100),
                 _ => t.year.to_string(),
@@ -159,9 +141,23 @@ mod tests {
         millisecond: 250,
     };
     fn show(f: &str, t: &LocalTime) -> String {
+        show_in(f, t, DayNames::english())
+    }
+    fn show_in(f: &str, t: &LocalTime, names: &DayNames) -> String {
         let mut s = String::new();
-        TimeFormat::parse(f).unwrap().show(t, &mut s);
+        TimeFormat::parse(f).unwrap().show(t, names, &mut s);
         s
+    }
+
+    #[test]
+    fn a_month_has_another_form_beside_the_number_of_a_day() {
+        let mut polish = DayNames::english().clone();
+        polish.months[11] = "grudzień".into();
+        polish.months_of[11] = "grudnia".into();
+        polish.days[0] = "niedziela".into();
+        assert_eq!(show_in("dddd d MMMM", &T, &polish), "niedziela 6 grudnia");
+        assert_eq!(show_in("MMMM yyyy", &T, &polish), "grudzień 2026");
+        assert_eq!(show_in("dddd MMMM", &T, &polish), "niedziela grudzień", "a weekday is no number");
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! The look, the content and the name of every node, from settings that hold and sizes that are known.
 use crate::build::{ACCENT, GLIDE, LEAVE, PAPER, PART, Stage, TRACK, motion};
 use crate::entry::Thing;
+use crate::graph;
 use crate::layout::fills;
+use crate::lettering::{self, Case};
 use crate::long::Rows;
 use crate::photos::Photo;
 use crate::places::panel_of;
@@ -9,6 +11,7 @@ use crate::props::*;
 use crate::pull;
 use crate::scene::*;
 use crate::skin::*;
+use crate::svg::is_drawing;
 use crate::tree::{Inst, Root};
 use crate::value::{Name, Scope, Val};
 use smooth_shapes::color::Color;
@@ -50,6 +53,8 @@ impl Nodes<'_, '_> {
             border,
             under: self.paint(&under, s).unwrap_or(border),
             ink,
+            shade: NONE,
+            rim: NONE,
         }
     }
 
@@ -113,7 +118,7 @@ impl Nodes<'_, '_> {
             Kind::Shape(Shape::Circle) => (NONE, half),
             _ => (NONE, 0.0),
         };
-        let look = self.look(p, s, k.size, k.letters.color, back, radius);
+        let look = self.around(self.look(p, s, k.size, k.letters.color, back, radius), p, k);
         let motion = motion(p, PART);
         let mut n = Node {
             part: Some(k.index),
@@ -132,6 +137,7 @@ impl Nodes<'_, '_> {
             ..plain(k.key.clone(), r, look, motion)
         };
         self.content(k, &mut n);
+        around_on_the_way(k, &mut n);
         n.kids.extend(self.kids(&k.kids, &k.glides, (on_screen.x, on_screen.y), Some(k)));
         n.kids.extend(self.seams(k, &n, on_screen));
         n.kids.extend(self.bar(k, &n));
@@ -149,12 +155,22 @@ impl Nodes<'_, '_> {
     fn other(&self, k: &Inst, more: &Props, usual: crate::Spring) -> (Look, Motion) {
         let mut p = k.props.clone();
         p.lay(more);
-        let look = self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0);
+        let look = self.around(self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0), &p, k);
         let mut m = motion(&p, usual);
         if more.movement.is_none() && usual == LEAVE {
             m.spring = m.spring.and(Some(LEAVE));
         }
         (look, m)
+    }
+
+    /// With the colours of what is around the letters of a text.
+    fn around(&self, l: Look, p: &Props, k: &Inst) -> Look {
+        if !matches!(k.part.kind, Kind::Text | Kind::Field(_)) {
+            return l;
+        }
+        let tone = |own, passed_on| self.paint(own, &k.scope).unwrap_or(passed_on);
+        let a = &k.letters.around;
+        Look { shade: tone(&p.text_shadow, a.shade), rim: tone(&p.text_outline, a.rim), ..l }
     }
 
     /// Where the mouse finds it: where it lies at rest and where its state has moved it, so it does not
@@ -204,7 +220,10 @@ impl Nodes<'_, '_> {
                 n.art = match of.as_ref().map(|o| o.get(s)) {
                     Some(Val::Picture(app, version)) => Art::Icon { app, version },
                     Some(Val::Text(file)) if *files && !file.is_empty() => Art::Photo(file),
-                    _ => p.file.clone().map_or(Art::None, Art::Picture),
+                    _ => match p.file.clone() {
+                        Some(file) if is_drawing(&file) => Art::Drawing { file, tint: p.color.is_some() },
+                        file => file.map_or(Art::None, Art::Picture),
+                    },
                 }
             }
             Kind::Window => n.art = k.thing.map_or(Art::None, |t| Art::Window { app: t.id }),
@@ -220,24 +239,33 @@ impl Nodes<'_, '_> {
                 (n.look.top, n.look.bottom) = (NONE, NONE);
                 n.art = Art::Figure { points: points.clone(), line: p.line.unwrap_or(0.0) };
             }
-            Kind::Meter { value, ring: true } => {
+            Kind::Meter { value, shape: Gauge::Round { from, sweep } } => {
+                let (from, sweep) = (*from, *sweep);
                 let width = p.thickness.unwrap_or(3.0).min(w.min(h) / 2.0);
                 let track = n.look.top;
                 n.look.ink = fill;
                 (n.look.top, n.look.bottom) = (NONE, NONE);
-                n.art = Art::Ring { width, value: value.share(s) };
+                n.art = Art::Ring { width, value: value.share(s), from, sweep };
                 let look = Look { ink: track, ..still(n.look) };
                 let r = rect(0.0, 0.0, w, h);
                 let under = Node {
-                    art: Art::Ring { width, value: 1.0 },
+                    art: Art::Ring { width, value: 1.0, from, sweep },
                     ..plain(format!("{}/~track", k.key), r, look, n.motion)
                 };
                 n.kids.push(under);
             }
-            Kind::Meter { value, .. } => n.kids.push(self.filled(k, n, value.share(s), fill)),
+            Kind::Meter { value, shape: Gauge::Bar(way) } => {
+                n.kids.push(self.filled(k, n, value.share(s), fill, *way))
+            }
+            Kind::Graph(g) => {
+                let trails = self.0.session.trails_of(self.0.skin, &k.key, g);
+                let one = |p: &Paint| p.get(s, &|n| self.0.skin.color(n));
+                let fills = p.fills.iter().flat_map(|f| f.iter()).map(one).collect();
+                n.kids.extend(graph::drawn(g, k, n, &trails, (self.paint(&p.fill, s), fills)));
+            }
             Kind::Slider(name) => {
                 let v = name.share(s);
-                n.kids.push(self.filled(k, n, v, fill));
+                n.kids.push(self.filled(k, n, v, fill, Toward::Right));
                 let d = p.knob.unwrap_or(16.0);
                 let look = Look { top: fill, bottom: fill, radius: d / 2.0, ..still(n.look) };
                 let r = rect(v * w - d / 2.0, (h - d) / 2.0, d, d);
@@ -251,7 +279,9 @@ impl Nodes<'_, '_> {
                 let hint;
                 (n.art, hint) = self.field(k, name);
                 if hint {
-                    n.look.ink = n.look.ink.alpha(n.look.ink.a * 0.5);
+                    for c in [&mut n.look.ink, &mut n.look.shade, &mut n.look.rim] {
+                        *c = c.alpha(c.a * 0.5);
+                    }
                 }
             }
             _ => {}
@@ -298,13 +328,19 @@ impl Nodes<'_, '_> {
         Some(plain(format!("{}/~bar", k.key), r, look, n.motion))
     }
 
-    fn filled(&self, k: &Inst, n: &Node, v: f32, fill: Color) -> Node {
+    fn filled(&self, k: &Inst, n: &Node, v: f32, fill: Color, way: Toward) -> Node {
         let (w, h) = k.size;
-        // Never shorter than it is high, or the round ends would look squashed.
-        let long = if v > 0.0 { (w * v).max(h.min(w)) } else { 0.0 };
+        // Never shorter than it is thick, or the round ends would look squashed.
+        let long = |all: f32| if v > 0.0 { (all * v).max(h.min(w)) } else { 0.0 };
+        let r = match way {
+            Toward::Right => rect(0.0, 0.0, long(w), h),
+            Toward::Left => rect(w - long(w), 0.0, long(w), h),
+            Toward::Down => rect(0.0, 0.0, w, long(h)),
+            Toward::Up => rect(0.0, h - long(h), w, long(h)),
+        };
         let look = Look { top: fill, bottom: fill, radius: n.look.radius, ..still(n.look) };
         let look = Look { opacity: if v > 0.0 { 1.0 } else { 0.0 }, ..look };
-        plain(format!("{}/~fill", k.key), rect(0.0, 0.0, long, h), look, n.motion)
+        plain(format!("{}/~fill", k.key), r, look, n.motion)
     }
 
     fn text(&self, k: &Inst) -> Art {
@@ -317,11 +353,25 @@ impl Nodes<'_, '_> {
             y += *high;
             (!t.is_empty()).then(|| (t.clone(), r))
         });
+        let (l, align) = (&k.letters, k.props.text_align.unwrap_or(Align::At(0.5, 0.5)));
+        let spread = if align == Align::Fill {
+            let own = |t: &'_ str| self.0.m.faced(t, l.size, l.weight, &l.face).0;
+            let lines = k.lines.iter().map(|x| (&x.0[..], own(&x.0)));
+            // As they are painted, so without the empty ones.
+            let all = lettering::spread(&l.case.of(&crate::layout::shown(k)), lines, w);
+            all.into_iter().zip(&k.lines).filter(|x| !x.1.0.is_empty()).map(|x| x.0).collect()
+        } else {
+            vec![]
+        };
         Art::Text(Text {
             lines: lines.collect(),
-            size: k.letters.size,
-            weight: k.letters.weight,
-            align: k.props.text_align.unwrap_or(Align::At(0.5, 0.5)),
+            size: l.size,
+            weight: l.weight,
+            face: l.face.clone(),
+            align,
+            spread,
+            shadow: l.around.shadow(),
+            outline: l.around.outline(),
             scroll: 0.0,
             caret: None,
             selected: None,
@@ -330,19 +380,23 @@ impl Nodes<'_, '_> {
 
     /// Also whether it shows the hint, because nothing is typed.
     fn field(&self, k: &Inst, name: &Name) -> (Art, bool) {
-        let l = k.letters;
+        let l = &k.letters;
         let focus = self.0.session.focus.as_ref().filter(|f| f.key == k.key);
         let value = name.show(&k.scope);
         let shown = focus.map_or(value, |f| f.edit.text.clone());
         let p = k.props.padding.unwrap_or([0.0; 4]);
         let (w, h) = crate::layout::inner(k.size, p);
         let r = rect(p[3], p[0], w, h);
-        let wide = |t: &str| if t.is_empty() { 0.0 } else { self.0.m.line(t, l.size, l.weight).0 };
+        let wide = |t: &str| if t.is_empty() { 0.0 } else { self.0.m.faced(t, l.size, l.weight, &l.face).0 };
         let mut text = Text {
             lines: vec![(shown.clone(), r)],
             size: l.size,
             weight: l.weight,
+            face: l.face.clone(),
             align: k.props.text_align.unwrap_or(Align::At(0.0, 0.5)),
+            spread: vec![],
+            shadow: l.around.shadow(),
+            outline: l.around.outline(),
             scroll: 0.0,
             caret: None,
             selected: None,
@@ -380,6 +434,10 @@ impl Nodes<'_, '_> {
             _ => Role::Text,
         };
         let own = match &k.part.kind {
+            // Said as it was written, or words in capitals would be spelt out.
+            Kind::Text if k.letters.case != Case::None => {
+                crate::layout::shown(k).split_whitespace().collect::<Vec<_>>().join(" ")
+            }
             Kind::Text => k.lines.iter().map(|l| l.0.as_str()).collect::<Vec<_>>().join(" "),
             Kind::Meter { value, .. } => {
                 let what = match value {
@@ -392,6 +450,7 @@ impl Nodes<'_, '_> {
                     None => format!("{what} not known yet"),
                 }
             }
+            Kind::Graph(g) => graph::says(g, &self.0.session.trails_of(self.0.skin, &k.key, g)),
             Kind::Slider(Name::Volume) => "Volume".into(),
             Kind::Slider(Name::Brightness) => "Brightness".into(),
             Kind::Field(_) => p.placeholder.as_ref().map(|t| t.show(s)).unwrap_or_default(),
@@ -412,8 +471,23 @@ impl Nodes<'_, '_> {
     }
 }
 
+/// A shadow or an outline that a text only has while it comes or goes needs its form from the start.
+fn around_on_the_way(k: &Inst, n: &mut Node) {
+    let Art::Text(t) = &mut n.art else { return };
+    let ways = [(&n.from, &k.part.new), (&n.to, &k.part.gone)];
+    for (look, more) in ways.iter().filter_map(|w| Some((w.0.as_ref()?.0, w.1.as_ref()?))) {
+        let a = &k.letters.around;
+        if look.shade.a > 0.0 {
+            t.shadow.get_or_insert(more.text_cast.unwrap_or(a.cast));
+        }
+        if look.rim.a > 0.0 {
+            t.outline.get_or_insert(more.text_outline_width.unwrap_or(a.width));
+        }
+    }
+}
+
 /// Without place, turn or size of its own.
-fn still(l: Look) -> Look {
+pub(crate) fn still(l: Look) -> Look {
     Look { x: 0.0, y: 0.0, scale: 1.0, rotate: 0.0, opacity: 1.0, border: NONE, under: NONE, ..l }
 }
 
@@ -459,7 +533,11 @@ fn letter(title: &str, k: &Inst) -> Art {
         lines: vec![(first.to_uppercase().collect(), rect(0.0, 0.0, w, h))],
         size: (h * 0.6).max(6.0),
         weight: 600,
+        face: Default::default(),
         align: Align::At(0.5, 0.5),
+        spread: vec![],
+        shadow: None,
+        outline: None,
         scroll: 0.0,
         caret: None,
         selected: None,

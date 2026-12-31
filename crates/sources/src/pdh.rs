@@ -151,4 +151,11 @@ mod tests {
         assert!(!rest(r"\Processor(*)\% User Time"));
         assert!(!rest(r"\Memory\Available MBytes"));
     }
+
+    #[test]
+    fn the_free_room_of_a_disk_is_known_at_the_first_look() {
+        let path = r"\LogicalDisk(C:)\% Free Space";
+        let all = Query::new(path).unwrap().read(path).unwrap().expect("no second look is needed");
+        assert!(all.len() == 1 && (0.0..=100.0).contains(&all[0].1), "{all:?}");
+    }
 }

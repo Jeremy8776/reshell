@@ -55,7 +55,7 @@ impl App {
 
     /// Have the key only while it is wanted and a skin has a use for it.
     pub fn follow_windows_key(&mut self) -> Result<(), String> {
-        let want = self.windows_key.wanted && self.answers_windows_key().is_some();
+        let want = self.windows_key.wanted && !self.holds_back() && self.answers_windows_key().is_some();
         if !want {
             self.windows_key.taken = None;
         } else if self.windows_key.taken.is_none() {

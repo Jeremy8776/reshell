@@ -1,0 +1,13 @@
+{
+  "ask": { "feed": "https://news.example.org/feed.xml" },
+  "news": {
+    "title": "The Harbour Post",
+    "entries": [
+      { "id": "1", "title": "The old ferry is back, and it is electric now", "text": "After two years in the yard.", "when": "2026-06-18T09:40:00", "link": "https://news.example.org/1" },
+      { "id": "2", "title": "Market moves to Saturday", "text": "Traders asked for it.", "when": "2026-06-18T08:15:00", "link": "https://news.example.org/2" },
+      { "id": "3", "title": "Why the lighthouse keeper paints every boat that passes, and has done for forty years", "text": "A visit.", "when": "2026-06-17T18:30:00", "link": "https://news.example.org/3" },
+      { "id": "4", "title": "Swimmers find a bell from 1782", "text": "It still rings.", "when": "2026-06-17T12:05:00", "link": "https://news.example.org/4" },
+      { "id": "5", "title": "Library stays open until ten", "text": "From July on.", "when": "2026-06-16T16:20:00", "link": "https://news.example.org/5" }
+    ]
+  }
+}

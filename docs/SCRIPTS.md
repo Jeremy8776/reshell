@@ -29,12 +29,16 @@ With `on.click = "run add"` on a part, each click counts one more. `{my.count}` 
 | `set("loud")`, `clear("loud")`, `flip("loud")` | Switches a state of its panel. `set("clock.loud")` of a part or another panel. |
 | `open("today")`, `close("today")`, `toggle("today")` | Opens or closes a panel. |
 | `after(500, function() ... end)` | Calls the function after so many milliseconds, also while the panel is closed. |
-| `print("hello")` | Writes to the terminal that Reshell was started from. |
+| `print("hello")` | Writes to the terminal that Reshell was started from. The last 50 lines are also in "Live values" on the page of the skin. |
 | `math`, `string`, `table`, `bit32`, `utf8` | The usual libraries. |
 
 `data` has `cpu`, `memory`, `memory_used`, `memory_free`, `memory_total`, `year`, `month`, `day`, `weekday`, `hour`,
-`minute`, `second`, `volume`, `muted`, `sound_output`, `battery`, `battery_charging`, `power_plugged`, `power_mode`, `brightness`, `brightness_screen`, `network`, `network_kind`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
+`minute`, `second`, `volume`, `muted`, `sound_output`, `battery`, `battery_charging`, `power_plugged`, `power_mode`, `brightness`, `brightness_screen`, `battery_left`, `network`, `network_kind`, `network_address`, `network_address6`, `uptime`, `computer`, `user`, `week_first`, `wifi`, `bluetooth`, `language`, `language_name`, `apps` (each with `id`, `title`, `minimised`, `active` and `attention`) and `seconds`, which counts from the
 start of Reshell. A reading that is not there yet is `nil`, so write `(data.cpu or 0)`.
+
+`uptime` and `battery_left` are minutes. `week_first` is the day a week begins with in Windows, counted as `weekday` is: 0 is Sunday. Write `data.user` and `data.computer` out:
+they are only read for a script that names them so. A source of yours that is called `uptime`, `computer`, `user`, `week_first`, `battery_left`, `network_address` or `network_address6` is meant in place of the value.
+For the names of days and months, keep a date such as `"2026-12-27"` in a value of your own and let a text show it: `{my.day:dddd}`. That is in the [language of the person](SKIN-SETTINGS.md#days-and-months-in-your-language).
 
 ### Data sources
 
@@ -61,6 +65,8 @@ end
 - Of notifications you get `data.news.count`, `data.news.fresh` and the entries: `data.news[1].title`. A script cannot open or dismiss one.
 - Of [questions](SKIN-SETTINGS.md#questions-from--questions) you get `data.asks.count` and the entries: `data.asks[1].title`. A script cannot answer one.
 - Of what was copied you get `data.copied.count` and the entries: `data.copied[1].text`. A script cannot put one back or take one out.
+- Of a ping you get `data.home.ms`, and `data.home.failed` when nothing answers. A script cannot say what is pinged.
+- Of the sound you get `data.sound.level` and the bands: `data.sound[1].value`. They change up to 30 times a second, and so often runs what is called by `on.change` of them.
 - Of a source from the web you get the names in `pick`, and the entries of `rows` by number: `data.weather.temp`, `data.weather[1].high`. What the person filled in
   (`ask`) a script does not get.
 - **Write the name out in the script**, as `data.song`. A source that is only reached through `data[name]` is not read, and the script stops with a message.

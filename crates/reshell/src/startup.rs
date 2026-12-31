@@ -12,6 +12,7 @@
 use crate::home;
 use crate::registry::{self, done, line, program};
 use crate::watch::plain;
+use crate::words::say;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::System::Registry::*;
@@ -63,6 +64,11 @@ pub fn repair() {
     if let Some(l) = real() {
         l.repair();
     }
+}
+
+/// Reshell goes from this computer, or its folder does. False: there was nothing of ours.
+pub fn leave() -> Result<bool, String> {
+    real().map_or(Ok(false), |l| l.leave())
 }
 
 /// The button in the settings.
@@ -130,37 +136,51 @@ impl List {
             let _ = self.write();
         }
     }
+
+    /// Our line goes, and so does one whose program is gone. That of another copy which is still there stays.
+    fn leave(&self) -> Result<bool, String> {
+        let ours = |p: PathBuf| plain(&p) == plain(&self.me) || !p.exists();
+        if !self.read().and_then(|l| program(&l, OPTION)).is_some_and(ours) {
+            return Ok(false);
+        }
+        self.remove().map(|_| true)
+    }
 }
 
 /// What the settings say about it, and what their button does. Without a button there is nothing to do.
-pub fn words(state: &State, short: impl Fn(&Path) -> String) -> (String, &'static str) {
+pub fn words(state: &State, short: impl Fn(&Path) -> String) -> (String, String) {
     match state {
         State::Off => (
-            "Reshell does not start with Windows. It can start each time you sign in, with the skins and settings \
-             that it had last."
-                .into(),
-            "Start with Windows",
+            say!(
+                "Reshell does not start with Windows. It can start each time you sign in, with the skins and settings that \
+                 it had last."
+            ),
+            say!("Start with Windows"),
         ),
         State::On => (
-            "Reshell starts each time you sign in, with the skins and settings that it had last. Windows has a switch \
-             for it as well: Settings, Apps, Startup."
-                .into(),
-            "Do not start with Windows",
+            say!(
+                "Reshell starts each time you sign in, with the skins and settings that it had last. Windows has a switch \
+                 for it as well: Settings, Apps, Startup."
+            ),
+            say!("Do not start with Windows"),
         ),
         State::OffInWindows => (
-            "Windows does not start Reshell, because it is switched off in Windows Settings, Apps, Startup. Only there \
-             can it be switched on again."
-                .into(),
-            "Open Windows Settings",
+            say!(
+                "Windows does not start Reshell, because it is switched off in Windows Settings, Apps, Startup. Only there \
+                 can it be switched on again."
+            ),
+            say!("Open Windows Settings"),
         ),
-        State::Other(p) => {
-            (format!("Windows starts another Reshell when you sign in: {}", short(p)), "Start this one instead")
-        }
+        State::Other(p) => (
+            say!("Windows starts another Reshell when you sign in: {file}", file = short(p)),
+            say!("Start this one instead"),
+        ),
         State::NotOurs => (
-            "This is a copy with a settings folder of its own. Only Reshell with its usual folder can start with \
-             Windows."
-                .into(),
-            "",
+            say!(
+                "This is a copy with a settings folder of its own. Only Reshell with its usual folder can start with \
+                 Windows."
+            ),
+            String::new(),
         ),
     }
 }
@@ -240,6 +260,27 @@ mod tests {
         assert_eq!(new.state(), State::Other("C:\\gone\\tool.exe /x".into()));
         new.write().unwrap();
         assert_eq!(new.state(), State::On);
+    }
+
+    #[test]
+    fn it_leaves_with_its_own_line_and_no_other() {
+        let t = Try::new("startup-leave");
+        let (mine, other) = (list(&t, "reshell.exe"), list(&t, "other.exe"));
+        assert_eq!(mine.leave(), Ok(false), "it was never switched on");
+        mine.write().unwrap();
+        decide(&t, 3);
+        assert_eq!(other.leave(), Ok(false), "the first one is still there");
+        assert_eq!(mine.state(), State::OffInWindows);
+        assert_eq!(mine.leave(), Ok(true), "also when it is switched off in Windows");
+        assert_eq!(mine.read(), None);
+        // One that nobody can start any more.
+        mine.write().unwrap();
+        std::fs::remove_file(&mine.me).unwrap();
+        assert_eq!((other.leave(), other.read()), (Ok(true), None));
+        // It has our name, and is not ours.
+        assert_eq!(registry::write(t.root, LIST, NAME, "C:\\gone\\tool.exe /x"), ERROR_SUCCESS);
+        assert_eq!(mine.leave(), Ok(false));
+        assert!(mine.read().is_some());
     }
 
     #[test]

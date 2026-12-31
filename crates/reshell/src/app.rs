@@ -29,11 +29,14 @@ use crate::load::{self, Cpu};
 use crate::menu;
 use crate::open_windows::Known;
 use crate::own::editor::Editor;
+use crate::own::live_page::LIVE;
 use crate::own::room::Room;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
+use crate::region;
 use crate::remembered::Remembered;
+use crate::safe::Safe;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::startup;
@@ -48,7 +51,7 @@ use crate::update::{UPDATE, Updates};
 use crate::wallpaper::Walls;
 use crate::window::{self, Window};
 use crate::winkey::WindowsKey;
-use reshell_skin::{App as Button, Data, Skin, Who};
+use reshell_skin::{App as Button, Data, DayNames, Skin, Who};
 use smooth_compose::Gfx;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -120,9 +123,20 @@ pub struct App {
     pub theme_page: crate::own::ThemePage,
     pub connect_page: crate::own::ConnectPage,
     pub add_page: crate::own::AddPage,
+    /// What the control panel speaks.
+    pub language: crate::words::Choice,
     pub share_page: crate::own::SharePage,
+    pub base_page: crate::own::BasePage,
+    /// The page with the live values of a skin can be seen, and its timer runs.
+    pub live: bool,
     pub sign: crate::own::Sign,
     pub grid: Grid,
+    /// How large the person wants to see the skins.
+    pub zooms: crate::zoom::Zooms,
+    /// The files of the skins that the mouse goes through.
+    pub through: Vec<PathBuf>,
+    /// Reshell came up without skins, and something still waits.
+    pub safe: Option<Safe>,
     /// The first page of the control panel is not to say what to do next.
     pub no_steps: bool,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
@@ -155,6 +169,8 @@ pub struct App {
     pub covered: Vec<isize>,
     pub effects: Effects,
     pub data: Data,
+    /// The days and months in the language of the person.
+    pub names: &'static DayNames,
     pub hub: Hub,
     pub reads: Reads,
     pub cpu: Cpu,
@@ -207,11 +223,11 @@ pub struct App {
 }
 
 impl App {
-    /// `files` are the skins that are on, the first one first.
-    pub fn new(files: Vec<PathBuf>, fallback: Skin) -> Result<App> {
+    /// `files` are the skins that are on, the first one first. With `safe` there are none.
+    pub fn new(files: Vec<PathBuf>, fallback: Skin, safe: Option<Safe>) -> Result<App> {
         window::register()?;
         let failed = |e: String| windows::core::Error::new(windows::Win32::Foundation::E_FAIL, e);
-        let (takeover, wrong) = Takeover::new().map_err(failed)?;
+        let (takeover, wrong) = Takeover::new(safe.is_some()).map_err(failed)?;
         let control = window::control_window()?;
         let effects = screens::effects();
         let mut app = App {
@@ -238,9 +254,15 @@ impl App {
             theme_page: Default::default(),
             connect_page: Default::default(),
             add_page: Default::default(),
+            language: Default::default(),
             share_page: Default::default(),
+            base_page: Default::default(),
+            live: false,
             sign: Default::default(),
             grid: Grid::new(true, false),
+            zooms: Default::default(),
+            through: vec![],
+            safe,
             no_steps: false,
             hauled: vec![],
             keeps_apart: false,
@@ -262,7 +284,13 @@ impl App {
             screens: screens::list(),
             covered: vec![],
             effects,
-            data: Data { time: load::time(), taste: effects.taste, ..Default::default() },
+            data: Data {
+                time: load::time(),
+                taste: effects.taste,
+                week_first: region::week_first(),
+                ..Default::default()
+            },
+            names: region::own(),
             hub: Hub::default(),
             reads: Reads::default(),
             cpu: Cpu::default(),
@@ -303,6 +331,8 @@ impl App {
         app.look_at_windows();
         app.focus();
         let settings = app.takeover.settings().unwrap_or_default();
+        // Before anything goes online.
+        app.hub.sources.use_proxy(settings.use_proxy);
         app.begin_updates(&settings);
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         app.shortcut.of_skins = settings.skin_shortcuts;
@@ -310,9 +340,11 @@ impl App {
         app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         app.no_steps = settings.no_steps;
+        app.language.wanted = settings.language.clone();
+        (app.zooms, app.through) = (settings.zooms, settings.click_through);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::new(settings.theme, settings.skin_themes);
-        app.begin_wallpaper(settings.theme_wallpaper);
+        app.begin_wallpaper(settings.theme_wallpaper && !app.holds_back());
         for file in files {
             let mut new = app.new_desk(file, true);
             new.quiet = app.folders.wanted;
@@ -325,8 +357,8 @@ impl App {
         } else {
             app.rest.remove(0)
         };
-        if let Some(problem) = wrong {
-            menu::tell(app.control.0, &problem);
+        for text in wrong.into_iter().chain(crate::setup::begin()) {
+            menu::tell(app.control.0, &text);
         }
         Ok(app)
     }
@@ -410,6 +442,7 @@ impl App {
                 self.come_back();
                 self.open_package(&file)?;
             }
+            Event::Command(what, from) => self.commanded(what, from)?,
             Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.
@@ -420,6 +453,7 @@ impl App {
                 self.renew_alt_tab();
             }
             Event::File { file, read } if self.themes.follows(&file) => self.theme_read(&file, &read.skin),
+            Event::File { file, read } if self.is_helper(&file) => self.helper_read(&file, &read.skin),
             Event::File { file, read } => self.skin_read(&file, read)?,
             Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),
@@ -504,6 +538,7 @@ impl App {
             }
             SETTINGS => {
                 self.stop(SETTINGS);
+                self.look_at_region();
                 self.check_taskbar()?;
             }
             EXPLORER => {
@@ -520,6 +555,7 @@ impl App {
             KEEP => self.keep_values(),
             EDITED | SWING => self.editor_tick(id)?,
             UPDATE => self.update_due()?,
+            LIVE => self.live_again(),
             LEAVE => self.leave_gathered(),
             _ => match self.seat(|d| d.timer() == id) {
                 Some(s) => self.at(s, App::wake)?,

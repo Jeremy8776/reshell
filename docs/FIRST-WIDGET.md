@@ -207,6 +207,7 @@ To pass it on, open "For makers of skins" on its page and click "Make a package.
 
 | You want | Look at |
 |---|---|
+| More small skins to copy | [Recipes](RECIPES.md) |
 | Music, with its cover and buttons | [What is playing](SKIN-SETTINGS.md#what-is-playing-from--media), and the skin [player](../skins/player/skin.toml) |
 | The weather, or anything else from the web | [Web](SKIN-SETTINGS.md#web-from--web), and the skin [weather](../skins/weather/skin.toml) |
 | A calendar, tasks or notes | [Events, tasks and notes](SKIN-SETTINGS.md#events-tasks-and-notes-from--items), and the skin [tasks](../skins/tasks/skin.toml) |
@@ -217,6 +218,7 @@ To pass it on, open "For makers of skins" on its page and click "Make a package.
 | A panel that a click opens | The skin [bubble](../skins/bubble/skin.toml) |
 | To let people fill in a town or a key | [What the person fills in](SKIN-SETTINGS.md#what-the-person-fills-in-ask) |
 | Sums, lists and timers | [Scripts](SCRIPTS.md) |
+| To bring a skin over from Rainmeter | [From Rainmeter](FROM-RAINMETER.md) |
 
 A skin that starts a program, sees files or goes online says so under `[permissions]`, and Reshell asks the person first.
 

@@ -28,6 +28,17 @@ const FOLLOW: Duration = Duration::from_millis(16);
 /// How often the pictures of windows do so. Windows rounds it up to a sixtieth of a second.
 const FOLLOW_PICTURES: Duration = Duration::from_millis(10);
 
+/// Who gets what the mouse does on a panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Taker {
+    /// The panel itself.
+    Panel,
+    /// It has a button on the taskbar as well. `files`: and is the window for folders.
+    Framed { files: bool },
+    /// What is below. See `through.rs`.
+    Nobody,
+}
+
 pub struct View {
     /// Panel and screen, as in the scene.
     pub key: String,
@@ -37,6 +48,8 @@ pub struct View {
     layer: Layer,
     /// An ordinary window. A full-screen program lies above it, so it does not have to go.
     pub window: bool,
+    /// The mouse goes through it. Its window for the mouse is there all the same, because screen readers find the panel in it.
+    pub through: bool,
     /// What its button on the taskbar says.
     title: String,
     /// Before its window, so it goes first.
@@ -89,18 +102,20 @@ pub fn attach(gfx: &Gfx, w: &Window, root: &Visual, top: bool) -> Result<Desktop
 }
 
 impl View {
-    /// `framed`: it has a button on the taskbar. `files`: and is the window for folders.
     pub fn new(
         key: String,
         panel: usize,
         layer: Layer,
-        framed: bool,
-        files: bool,
+        taker: Taker,
         screen: Screen,
         c: &Ctx,
     ) -> Result<View> {
         let show = window::glass_window(layer)?;
-        let input = if framed { window::frame_window(layer, files)? } else { window::input_window(layer)? };
+        let input = match taker {
+            Taker::Framed { files } => window::frame_window(layer, files)?,
+            Taker::Panel => window::input_window(layer)?,
+            Taker::Nobody => window::silent_window(layer)?,
+        };
         let sheet = Sheet::new(c)?;
         let origin = c.gfx.compositor.CreateContainerVisual()?;
         origin.Children()?.InsertAtTop(&sheet.root)?;
@@ -113,6 +128,7 @@ impl View {
             scene: None,
             layer,
             window: false,
+            through: taker == Taker::Nobody,
             title: String::new(),
             pad: Pad::new(input.0),
             show,
@@ -408,7 +424,7 @@ impl View {
 
     /// The part under a point of the desktop, or the panel itself. A panel that flies is where it is now.
     pub fn hit(&self, x: i32, y: i32, now: Instant) -> Option<&Node> {
-        let s = self.scene.as_ref().filter(|s| s.open || s.seen())?;
+        let s = self.scene.as_ref().filter(|s| !self.through && (s.open || s.seen()))?;
         let (mut x, mut y) = self.to_scene(x, y);
         if self.flying(now) {
             let at = self.moved(now);

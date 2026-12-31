@@ -121,7 +121,8 @@ impl App {
 
     /// Have the chosen keys only while a skin has a use for them.
     pub fn follow_shortcut(&mut self) -> Result<(), String> {
-        let wanted: Vec<Combo> = self.openers().into_iter().map(|o| o.1).collect();
+        let wanted: Vec<Combo> =
+            if self.holds_back() { vec![] } else { self.openers().into_iter().map(|o| o.1).collect() };
         self.shortcut.set(self.control.0, &wanted)
     }
 

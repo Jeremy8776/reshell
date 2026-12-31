@@ -1,9 +1,9 @@
 //! What a second Reshell tells the one that runs already, before it ends: that the person wants the control panel, or has
-//! opened a package, for example with a double-click.
+//! opened a package, for example with a double-click. Commands come in the same way, see `commanding.rs`.
 //!
 //! Any program of the person can send this. So nothing comes of it but the page on which the package is looked at.
 use crate::events::{Event, post};
-use crate::{package, window};
+use crate::{command, commanding, package, window};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -15,6 +15,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const PACKAGE: usize = 0x5265_736b;
 /// Windows has no longer paths.
 const LONGEST: usize = 32_767;
+/// The same for a command, in bytes.
+const SHORT: usize = 4 * command::LONGEST;
 /// It may be busy, for example with painting the pictures of another one.
 const PATIENCE_MS: u32 = 10_000;
 
@@ -47,12 +49,23 @@ pub fn pass_on(file: &Path) -> Option<Result<(), String>> {
     })
 }
 
-/// What the window of the first one got. 1: it was a package, and its page comes.
+/// What the window of the first one got. 1: it was a package, and its page comes. For a command `commanding.rs` says what it means.
+/// `from` is the window that Windows gives along with it.
 ///
 /// # Safety
 /// `at` is what Windows gives with `WM_COPYDATA`. It copies the data into this process and says rightly how long it is.
-pub unsafe fn take(at: LPARAM) -> isize {
+pub unsafe fn take(from: WPARAM, at: LPARAM) -> isize {
     let Some(d) = (unsafe { (at.0 as *const COPYDATASTRUCT).as_ref() }) else { return 0 };
+    if commanding::is_ours(d.dwData) {
+        // Longer than any command, so it is not even read. One without text has no place for it either.
+        let bytes = match d.cbData as usize {
+            n if n > SHORT => return 0,
+            0 => &[],
+            _ if d.lpData.is_null() => return 0,
+            n => unsafe { std::slice::from_raw_parts(d.lpData as *const u8, n) },
+        };
+        return commanding::take(d.dwData, from, bytes);
+    }
     if d.dwData != PACKAGE || d.lpData.is_null() || d.cbData as usize > LONGEST * 2 {
         return 0;
     }
@@ -88,9 +101,9 @@ mod tests {
     fn what_others_send_is_left_alone() {
         let send = |kind: usize, bytes: &[u8], len: u32| {
             let d = COPYDATASTRUCT { dwData: kind, cbData: len, lpData: bytes.as_ptr() as *mut _ };
-            unsafe { take(LPARAM(&raw const d as isize)) }
+            unsafe { take(WPARAM(0), LPARAM(&raw const d as isize)) }
         };
-        assert_eq!(unsafe { take(LPARAM(0)) }, 0);
+        assert_eq!(unsafe { take(WPARAM(0), LPARAM(0)) }, 0);
         assert_eq!(send(1, b"abcd", 4), 0);
         assert_eq!(send(PACKAGE, b"abcd", 4), 0);
         assert_eq!(send(PACKAGE, b"abcd", u32::MAX), 0, "it is not even read");
