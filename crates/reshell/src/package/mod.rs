@@ -15,9 +15,10 @@ mod record;
 mod renew;
 mod rules;
 
-pub use install::install;
+pub use install::{install, plain_name};
 pub use make::{Made, file_name, keep, make, said_by};
 pub use renew::{Older, older, update};
+pub use rules::{belongs, is_picture};
 
 use crate::permit::{self, Wish};
 use crate::scripts;

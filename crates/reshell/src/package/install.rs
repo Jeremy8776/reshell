@@ -9,7 +9,8 @@
 use super::record::{self, Installed};
 use super::{Package, SKIN, last};
 use crate::own::packs;
-use std::io::{ErrorKind, Write};
+use crate::swap;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// More of one name are no accident.
@@ -26,7 +27,7 @@ pub fn install(p: &Package, root: &Path, own: &Path) -> Result<Vec<PathBuf>, Str
     let mut all: Vec<_> = p.files.iter().collect();
     all.sort_by_key(|f| last(f.0) == SKIN);
     for (name, bytes) in all {
-        if let Err(e) = put(&to.join(name), bytes) {
+        if let Err(e) = swap::new(&to.join(name), bytes) {
             // It is the new one from a moment ago.
             let _ = std::fs::remove_dir_all(&to);
             return Err(format!("The package cannot be installed, so nothing of it is there: {e}"));
@@ -44,17 +45,8 @@ pub(super) fn file_of(package: &Path, skin: &str) -> PathBuf {
     if skin.is_empty() { package.join(SKIN) } else { package.join(skin).join(SKIN) }
 }
 
-pub(super) fn put(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let mut f = std::fs::File::create_new(file)?;
-    f.write_all(bytes)?;
-    f.sync_all()
-}
-
 /// Plain letters, so that it is easy to type and the same everywhere.
-pub(super) fn plain_name(name: &str) -> String {
+pub fn plain_name(name: &str) -> String {
     let plain = |c: char| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { ' ' };
     let words: String = name.chars().map(plain).take(LONGEST).collect();
     words.split_whitespace().collect::<Vec<_>>().join("-")

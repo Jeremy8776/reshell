@@ -1,7 +1,8 @@
 //! Writing a skin file without ever leaving half of one behind, and copying a skin.
 use super::packs::root_of;
-use crate::theme;
+use crate::{base, theme};
 use reshell_skin::MAX_BYTES;
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -82,40 +83,43 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
         }
     }
     let to = to.ok_or("There are too many copies of this skin")?;
-    let mut all = vec![file.to_path_buf()];
-    for e in std::fs::read_dir(from).map_err(fail)?.flatten().take(MOST_FILES) {
-        let kind = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let sample = e.file_name() == crate::render::SAMPLE;
-        if (sample || matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg")) && e.path().is_file() {
-            all.push(e.path());
-        }
+    for (name, f) in parts(file).map_err(fail)? {
+        let new = to.join(name);
+        std::fs::create_dir_all(new.parent().unwrap_or(&to)).map_err(fail)?;
+        std::fs::copy(f, new).map_err(fail)?;
     }
-    for f in &all {
-        let Some(name) = f.file_name() else { continue };
-        std::fs::copy(f, to.join(name)).map_err(fail)?;
-    }
-    // Its own come first, so one of the pack with the same folder is not taken.
-    for theme in theme::places_of(file).iter().flat_map(|p| theme::files_in(p)) {
-        copy_theme(&theme, &to.join("themes")).map_err(fail)?;
+    // The copy is there and works, also when it cannot follow what it was made from.
+    if let Err(e) = base::take_along(file, &to) {
+        eprintln!("{} does not follow {}: {e}", to.display(), file.display());
     }
     Ok(to.join(file.file_name().unwrap_or_default()))
 }
 
-/// The file of a theme and the pictures beside it, to a folder of the same name in here.
-fn copy_theme(theme: &Path, into: &Path) -> std::io::Result<()> {
-    let Some(from) = theme.parent() else { return Ok(()) };
-    let to = into.join(from.file_name().unwrap_or_default());
-    if to.exists() {
-        return Ok(());
-    }
-    std::fs::create_dir_all(&to)?;
+/// Everything that a skin is made of: its file, the scripts, pictures and `sample.json` beside it, and its themes with those of its
+/// pack. With the name of each in a folder that has nothing else, with `/` between folders.
+pub fn parts(file: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
+    let kind = |f: &Path| f.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let called = |f: &Path| f.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let from = file.parent().unwrap_or(Path::new(""));
+    let mut out = vec![(called(file), file.to_path_buf())];
     for f in std::fs::read_dir(from)?.flatten().take(MOST_FILES).map(|e| e.path()).filter(|f| f.is_file()) {
-        let kind = f.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
-        if (f == theme || matches!(&kind[..], "png" | "jpg" | "jpeg")) && f.file_name().is_some() {
-            std::fs::copy(&f, to.join(f.file_name().unwrap_or_default()))?;
+        let sample = called(&f) == crate::render::SAMPLE;
+        if sample || matches!(&kind(&f)[..], "luau" | "png" | "jpg" | "jpeg") {
+            out.push((called(&f), f));
         }
     }
-    Ok(())
+    // Its own come first, so one of the pack with the same folder is not taken.
+    let mut been = HashSet::new();
+    for theme in theme::places_of(file).iter().flat_map(|p| theme::files_in(p)) {
+        let Some(from) = theme.parent().filter(|f| been.insert(called(f).to_lowercase())) else { continue };
+        for f in std::fs::read_dir(from)?.flatten().take(MOST_FILES).map(|e| e.path()).filter(|f| f.is_file())
+        {
+            if f == theme || matches!(&kind(&f)[..], "png" | "jpg" | "jpeg") {
+                out.push((format!("themes/{}/{}", called(from), called(&f)), f));
+            }
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

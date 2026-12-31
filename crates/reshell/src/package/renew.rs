@@ -4,23 +4,16 @@
 //! Invariants:
 //! - Nothing that the person has changed is lost. The old files are kept in Reshell's own folder first, and the person is told
 //!   before. What they have put there themselves, such as a theme, is not touched.
-//! - All of it or nothing: when one file cannot be written, the others get back what was in them.
-//! - Files are replaced one by one and the folder stays, because Windows gives no other name to one that is being watched.
+//! - All of it or nothing, see `swap.rs`.
 //! - An update gives no permission. What a skin wants for the first time is asked as ever.
 use super::install::{file_of, plain_name};
 use super::record::{self, Installed};
 use super::{Package, SKIN, last};
 use crate::home;
-use crate::own::save;
+use crate::swap::{self, KEPT, there};
 use crate::watch::plain;
 use std::collections::HashSet;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-
-/// Where old versions with changes in them are kept, in Reshell's own folder.
-const KEPT: &str = "replaced";
-/// More copies of one version are no accident.
-const MOST: usize = 99;
 
 /// The version that is there, and what an update would do to it.
 #[derive(Debug, PartialEq)]
@@ -71,21 +64,9 @@ fn touched(p: &Package, old: &Installed) -> Vec<String> {
     all
 }
 
-/// What is in the file, if there is one.
-fn there(file: &Path) -> Result<Option<Vec<u8>>, String> {
-    match std::fs::read(file) {
-        Ok(b) => Ok(Some(b)),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{} cannot be read: {e}", file.display())),
-    }
-}
-
 fn free(place: &Path, old: &Installed) -> Result<PathBuf, String> {
     let folder = old.folder.file_name().unwrap_or_default().to_string_lossy();
-    let name = plain_name(&format!("{folder} {}", old.version));
-    let one = |i: usize| place.join(if i == 1 { name.clone() } else { format!("{name}-{i}") });
-    let free = (1..=MOST).map(one).find(|f| !f.exists());
-    free.ok_or(format!("There are too many old versions in {}. Delete some of them first.", place.display()))
+    swap::free(place, &plain_name(&format!("{folder} {}", old.version)))
 }
 
 /// Do what [`older`] has found. Gives the files of the skins.
@@ -97,63 +78,11 @@ pub fn update(p: &Package, old: &Older, own: &Path) -> Result<Vec<PathBuf>, Stri
         was.push((name, before));
     }
     if !old.changed.is_empty() {
-        keep(&old.kept, &was).map_err(|e| {
-            let _ = std::fs::remove_dir_all(&old.kept);
-            format!("Your changes cannot be kept in {}, so nothing was updated: {e}", old.kept.display())
-        })?;
+        swap::keep(&old.kept, &was)?;
     }
-    for (i, (name, before)) in was.iter().enumerate() {
-        let new = p.files.get(name).map(Vec::as_slice);
-        if new != before.as_deref()
-            && let Err(e) = set(folder, name, new)
-        {
-            return Err(undone(folder, &was[..=i], &format!("{name} cannot be replaced: {e}")));
-        }
-    }
+    swap::swap(folder, &was, &|name| p.files.get(name).cloned())?;
     if let Err(e) = record::add(own, Installed::new(folder, p.several, &p.pack, &p.files)) {
-        return Err(undone(folder, &was, &e));
+        return Err(swap::undone(folder, &was, &e));
     }
     Ok(p.skins.iter().map(|s| file_of(folder, &s.folder)).collect())
-}
-
-fn keep(to: &Path, was: &[(String, Option<Vec<u8>>)]) -> std::io::Result<()> {
-    for (name, bytes) in was {
-        if let Some(bytes) = bytes {
-            super::install::put(&to.join(name), bytes)?;
-        }
-    }
-    Ok(())
-}
-
-/// Put this into the file, or take the file away, with its folder when nothing else is in there.
-fn set(folder: &Path, name: &str, bytes: Option<&[u8]>) -> std::io::Result<()> {
-    let file = folder.join(name);
-    let Some(bytes) = bytes else {
-        match std::fs::remove_file(&file) {
-            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-        let inside = file.ancestors().skip(1).take_while(|f| *f != folder);
-        // Fails when there is still something in it, and then it stays.
-        inside.take_while(|f| std::fs::remove_dir(f).is_ok()).for_each(drop);
-        return Ok(());
-    };
-    std::fs::create_dir_all(file.parent().unwrap_or(folder))?;
-    save::put(&file, bytes)
-}
-
-/// The files get back what was in them. Says how that went.
-fn undone(folder: &Path, was: &[(String, Option<Vec<u8>>)], why: &str) -> String {
-    let mut lost = vec![];
-    for (name, before) in was {
-        let file = folder.join(name);
-        if there(&file).ok().as_ref() != Some(before) && set(folder, name, before.as_deref()).is_err() {
-            lost.push(&name[..]);
-        }
-    }
-    if lost.is_empty() {
-        format!("The update did not work, so the old version is there as before. {why}")
-    } else {
-        format!("The update did not work, and these files could not be put back: {}. {why}", lost.join(", "))
-    }
 }
