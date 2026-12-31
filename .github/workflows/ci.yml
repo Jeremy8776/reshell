@@ -17,11 +17,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: python tools/check-docs.py
       - run: rustup update stable --no-self-update
       - run: rustup component add rustfmt clippy
       # Not the crates in vendor: they are unchanged copies.
       - run: cargo fmt -p reshell -p reshell-skin -p reshell-script -p reshell-sources -p reshell-files -p reshell-taskbar -p reshell-tray -p reshell-winkey -p reshell-service --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --no-fail-fast
+      # Every skin in the pages is checked by the program that the tests have built. Nothing is shown.
+      - run: python tools/check-recipes.py target/debug/reshell.exe
       - run: python tools/claude-code/test_permission.py
       - run: python tools/test_release.py

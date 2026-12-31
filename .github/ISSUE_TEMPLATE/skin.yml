@@ -1,0 +1,34 @@
+name: A question about a skin
+description: You are making or changing a skin and got stuck.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Quick answers: [recipes](https://github.com/Jeremy8776/reshell/blob/main/docs/RECIPES.md), [every setting](https://github.com/Jeremy8776/reshell/blob/main/docs/SKIN-SETTINGS.md),
+        [from Rainmeter](https://github.com/Jeremy8776/reshell/blob/main/docs/FROM-RAINMETER.md).
+  - type: textarea
+    id: want
+    attributes:
+      label: What should it do?
+      placeholder: A click on the clock should open a panel above it, and a second click should close it.
+    validations:
+      required: true
+  - type: textarea
+    id: skin
+    attributes:
+      label: The skin so far
+      description: Paste skin.toml, or the smallest part that shows the problem. Take out keys and addresses that are only yours.
+      render: toml
+  - type: textarea
+    id: check
+    attributes:
+      label: What does the check say?
+      description: 'In a terminal in the folder of Reshell: .\reshell.exe --check my-skin'
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version of Reshell
+      description: In the control panel, Settings, Version.
+      placeholder: "0.2.1"

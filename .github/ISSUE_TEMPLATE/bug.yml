@@ -1,0 +1,59 @@
+name: Something is wrong
+description: Reshell or one of its skins does not do what it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Taskbar gone? Press Ctrl and Esc. More is in [help](https://github.com/Jeremy8776/reshell/blob/main/docs/HELP.md).
+        Everybody can read this. Look at your pictures before you add them, and never paste `answers.toml`, `connections.toml` or the address of a calendar.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what came instead.
+      placeholder: |
+        1. I switched on "dock" and "tray".
+        2. I pulled the dock to the left screen.
+        3. I expected it to stay there. It went back to the main screen.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Reshell
+      description: In the control panel, Settings, Version.
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Version of Windows
+      description: Press the Windows key and R, type winver, and press Enter.
+      placeholder: Windows 11, 25H2
+    validations:
+      required: true
+  - type: input
+    id: screens
+    attributes:
+      label: Screens
+      description: How many, and the scale of each in Windows Settings, System, Display.
+      placeholder: "Two: 100% and 150%"
+  - type: input
+    id: skins
+    attributes:
+      label: Skins that were on
+      description: Is it a skin of somebody else, say where it is from.
+      placeholder: dock, tray
+  - type: textarea
+    id: crash
+    attributes:
+      label: crash.txt
+      description: Only if Reshell ended by itself. The file is in %LOCALAPPDATA%\Reshell. It holds no names, titles or texts of yours, but read it before you paste it.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Pictures, the skin file, or what you have tried already.

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Taskbar gone? Something does not show?
+    url: https://github.com/Jeremy8776/reshell/blob/main/docs/HELP.md
+    about: Press Ctrl and Esc. The help page has the most common problems and what to do.
+  - name: A security hole
+    url: https://github.com/Jeremy8776/reshell/security/advisories/new
+    about: Please tell us in private, and not in an issue.

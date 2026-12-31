@@ -1,6 +1,6 @@
 # Panels: the design of the skin format
 
-**Agreed with Jeremy on 26/12/2026, and built.** Every setting is in [SKIN-SETTINGS.md](SKIN-SETTINGS.md). Examples to
+**Agreed with Jeremy on 26/12/2026, and built.** This page is the idea, and much was added since. The reference with every setting is [skin settings](SKIN-SETTINGS.md). Examples to
 read along: [the bar](../skins/starter/skin.toml), [a bubble out of the bar](../skins/bubble/skin.toml),
 [a widget you throw](../skins/toss/skin.toml).
 
@@ -35,6 +35,16 @@ them. The design is in [WINDOWS.md](WINDOWS.md).
 
 `slide_away = true` is for a bar that keeps no room: it slides out when nobody needs it, and the edge calls it back.
 
+Came later:
+
+| Setting | What it is |
+|---|---|
+| `window = true` | [An ordinary window](SKIN-SETTINGS.md#an-ordinary-window) with a button on the taskbar, for a file window |
+| `keys = true`, `on.key` | The panel has the keyboard, and [keys of its own](SKIN-SETTINGS.md#keys-of-your-own) |
+| `shortcut`, `windows_key`, `alt_tab` | The panel can open with a shortcut, the Windows key or Alt+Tab. The person decides whether it does |
+| `peek`, `of = "item"` | A panel about one entry of a list: [a look at a window](SKIN-SETTINGS.md#a-look-at-a-window), or [a menu for a file](SKIN-SETTINGS.md#a-menu-for-a-file) |
+| `handle` | Only this part of the panel moves it |
+
 ## Parts
 
 | `type` | What it is |
@@ -44,6 +54,7 @@ them. The design is in [WINDOWS.md](WINDOWS.md).
 | `list` | One copy of a part for every entry in data, such as the open windows. In a row, column or grid |
 | `window` | In a list of windows: a live picture of it |
 | `icon`, `image` | The icon of a window, a symbol from Windows' icon font, or a picture beside the skin file. A drawing, `.svg`, is sharp at any size and can take a colour |
+| `preview` | In a list of files: [what is in the file](SKIN-SETTINGS.md#what-is-in-a-file-preview) |
 | `shape` | A box, circle, or a figure from points |
 | `meter` | A bar, a ring or an arc that shows a value from data |
 | `graph` | How values went over time: a line, an area or bars |
@@ -57,7 +68,8 @@ them. The design is in [WINDOWS.md](WINDOWS.md).
     [part.cpu.when."cpu > 80"]
     [part.clock.when."calendar.open and not hover"]
 
-- Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus`, `first`, `last`.
+- Built in: `hover`, `pressed`, `dragged`, `open`, `closed`, `focus`, `first`, `last`. Later came `picked`, `chosen`, `undoable`, `receiving`, `maximised` and `takes_folders`, see
+  [states](SKIN-SETTINGS.md#states-when).
 - Your own: any other name. Switch it with `on.click = "flip loud"` or from a script.
 - `name.state` looks at a panel, or at a part around this one.
 - When two apply, the later one in the file wins.
@@ -79,10 +91,11 @@ everything arrives at once.
 
 ## Triggers and actions: `on`
 
-`click`, `right_click`, `scroll_up`, `scroll_down`, `hover`, `leave`, `drag`, `drop`, `wall`, `slide`, `enter`,
-`open`, `close`, `click_outside`, `timer = { every = 5, do = "..." }` and `change = { of = "cpu", do = "..." }`.
+`click`, `right_click`, `middle_click`, `scroll_up`, `scroll_down`, `hover`, `leave`, `drag`, `drop`, `wall`, `slide`, `enter`,
+`open`, `close`, `click_outside`, `space`, `made`, `key`, `timer = { every = 5, do = "..." }` and `change = { of = "cpu", do = "..." }`.
 
-Each does one action or a list of them, one after the other: `["set shaking", "wait 300", "clear shaking"]`.
+Each does one action or a list of them, one after the other: `["set shaking", "wait 300", "clear shaking"]`. These are the ones of the first design. All of them, with those for files, tasks,
+notifications and music, are in [triggers](SKIN-SETTINGS.md#triggers-on).
 
 | Action | Does |
 |---|---|
@@ -103,7 +116,8 @@ Reshell's own as well: a skin can neither open nor change it. The skin editor is
 
 `{cpu}`, `{memory}`, `{time:HH:mm}`, `{volume}`, `{network}`, the list `apps`, and `item.` for the entry of a list. `my.` values belong to
 the skin: sliders, fields and scripts write them. A value can be used in text, in conditions, and for any number
-or colour that glides: `rotate = "{my.angle}"`. Only what a skin uses is read from the system.
+or colour that glides: `rotate = "{my.angle}"`. Only what a skin uses is read from the system. What Reshell does not have by itself comes from
+[data sources](SOURCES.md), such as `{data.weather.temp}`, and what the person fills in is `{ask.town}`.
 
 ## Scripts
 
@@ -114,8 +128,8 @@ switch states, open panels, and set a timer with `after`.
 - **Limits**: 50 ms for each call and 16 MB of memory for each panel. A script that goes over them is stopped. Its panel
   shows the last good content with a small warning, the message names file and line, and all others carry on.
 - **Permissions**: `[permissions] programs = ["notepad"]` asks for exactly those. The person is asked once by
-  Reshell itself, not by the skin. Another list means another question. Files and network come with the step
-  that first needs them, in the same way.
+  Reshell itself, not by the skin. Another list means another question. Folders, web
+  addresses, tasks and the clipboard history are asked for in the same way.
 
 ## What stays as it is
 

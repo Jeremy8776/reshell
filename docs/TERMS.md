@@ -21,7 +21,7 @@ Write "Windows shell" for that one.
 
 ## The skins that come with Reshell
 
-All 24 are one pack, called **Default**. They are the base skins (Jeremy, 30/12/2026).
+All of them are one pack, called **Default**. They are the base skins (Jeremy, 30/12/2026). There are 24 in version 0.2.1.
 
 Sorted by what each one stands in for. `kind` in a skin says something close to it: a bar, a panel, a widget, a window or a demo.
 
@@ -29,17 +29,19 @@ Sorted by what each one stands in for. `kind` in a skin says something close to 
 |---|---|
 | **Widgets** | `calendar`, `files`, `notes`, `player`, `tasks`, `toss`, `weather` |
 | **Shells** | Taskbar: `bubble`, `dock`, `stack`, `starter`, `tuck`. Start and search: `launcher`, `start`. Beside the clock: `controls`, `island`, `notices`, `quick`, `tray`. Files: `desktop`, `explorer`. Windows: `overview`, `tiles`, `zones` |
+| **New after 0.2.1** | `news`, `sound`, `system` <!-- check after merge --> |
 
 ## What the foundation lacks
 
-The words are ahead of the program. This is how it is on 30/12/2026:
+The words are ahead of the program. This is how it is on 31/12/2026:
 
 | | Today | Missing |
 |---|---|---|
 | **Skin** | A folder with a `skin.toml`, which says `format = 2` and what `kind` it is | Which part of Windows it stands in for. The control panel could then offer one Start menu in place of another |
-| **Pack** | A folder of skins. `pack.toml` has a name, an author, a version, a licence and a format number, and `icon.png` beside it is its icon. Our own is "Default" | A new version that takes the place of the old one |
+| **Copy** | "Make a copy" makes a skin of your own. How it hears of changes in the one that it came from is in [bases](BASES.md) <!-- check after merge --> | |
+| **Pack** | A folder of skins. `pack.toml` has a name, an author, a version, a licence and a format number, and `icon.png` beside it is its icon. Our own is "Default". A new version takes the place of the old one and keeps files that the person changed | A line in it that says what other pack or skin it needs |
 | **Theme** | Colours by name, for all skins or for one. A skin or a pack can bring its own, and the editor saves new ones, see [themes](SKIN-SETTINGS.md#themes) | A format number, and changing a saved theme in the editor |
-| **Sharing** | One file to pass on, a [package](SHARING.md), made, installed and updated in the control panel | A place of our own to find them, and a double-click that opens one |
+| **Sharing** | One file to pass on, a [package](SHARING.md), made, installed and updated in the control panel. A double-click opens one, when that is switched on | A place of our own to find them |
 | **Chrome and other programs** | Only File Explorer, by a window of our own that opens in its place | A way in. We put no code into other programs, see the [brief](../BRIEF.md#what-windows-does-not-allow), so each program needs a route that it offers itself. None has been looked into |
 
 What must stay true when these are built:

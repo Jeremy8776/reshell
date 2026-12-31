@@ -1,11 +1,25 @@
 # Data sources: a design
 
-**Agreed with Jeremy on 27/12/2026. Steps 1 to 3 are built: `counter`, `media`, `folder`, `web` and `ask`. So are `notifications`, `questions`, `clipboard`, `search` and `items`, which this design had left out.** Helpers are still a design. His three
-decisions are at the end. How to use what is there: [skin settings](SKIN-SETTINGS.md#data-sources).
+**This page is the design: what was decided on 27/12/2026, and why.** To make a skin, use [skin settings](SKIN-SETTINGS.md#data-sources). It is the reference, and where the two differ, it is right.
 
-What step 3 decided beyond this design is in the [decisions](DECISIONS.md#the-web), and so is [looking for files](DECISIONS.md#looking-for-files).
+What is built, and where each is described:
 
-Today a skin can only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
+| `from` | Built | How to use it | Why it is as it is |
+|---|---|---|---|
+| `"counter"` | 27/12/2026 | [Counters](SKIN-SETTINGS.md#counters-from--counter) | [Below](#counter) |
+| `"media"` | 27/12/2026 | [What is playing](SKIN-SETTINGS.md#what-is-playing-from--media) | [Below](#media) |
+| `"folder"` | 27/12/2026, and much since | [Files](SKIN-SETTINGS.md#files-from--folder) | [Below](#folder), then [files and menus](FILES.md) and [in place of Explorer](EXPLORER.md) |
+| `"web"`, with `ask` | Yes | [Web](SKIN-SETTINGS.md#web-from--web), [ask](SKIN-SETTINGS.md#what-the-person-fills-in-ask) | [Below](#web), then [decisions](DECISIONS.md#the-web) |
+| `"search"` | Yes. Not in this design | [Files by a part of their name](SKIN-SETTINGS.md#files-by-a-part-of-their-name-from--search) | [Decisions](DECISIONS.md#looking-for-files) |
+| `"notifications"` | Yes. Not in this design | [Notifications](SKIN-SETTINGS.md#notifications-from--notifications) | [Decisions](DECISIONS.md) |
+| `"questions"` | Yes. Not in this design | [Questions](SKIN-SETTINGS.md#questions-from--questions) | [Answer programs](ASK.md) |
+| `"clipboard"` | Yes. Not in this design | [What you have copied](SKIN-SETTINGS.md#what-you-have-copied-from--clipboard) | [Decisions](DECISIONS.md) |
+| `"items"` | Yes. Not in this design | [Events, tasks and notes](SKIN-SETTINGS.md#events-tasks-and-notes-from--items) | [Connect anything](CONNECTIONS.md) |
+| `"new_files"` | Yes. Not in this design | [New files](SKIN-SETTINGS.md#new-files) | [Files and menus](FILES.md) |
+| `"helper"` | After version 0.2.1 <!-- check after merge --> | [Helpers](HELPERS.md) | [Below](#helper) |
+| Feeds, ping, levels of the sound | After version 0.2.1. Not in this design <!-- check after merge --> | [Data sources](SKIN-SETTINGS.md#data-sources) | |
+
+Before there were sources, a skin could only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
 anything: the weather, the song that is playing, the load of the graphics card, a folder, or what a program of your own says.
 
 ## The idea in six lines
@@ -56,6 +70,8 @@ text = "{item.day:ddd} {item.high:0}°"
 ```
 
 ## The five kinds
+
+These five were agreed. The table above has the ones that came later.
 
 | `from` | Reads | Asks the person | New reading |
 |---|---|---|---|
@@ -140,7 +156,7 @@ on.click = "open item"
   and no preview is made.
 - At most 20,000 entries are kept. `{data.desk.more}` says how many are left out.
 
-Moving, renaming, deleting and dragging files is not in here. That is step 7 of the [brief](../BRIEF.md) and needs undo and questions of its own.
+Moving, renaming, deleting and dragging files was left out of this design. It is built since, with undo and questions of its own, see [files and menus](FILES.md).
 
 ### Web
 
@@ -286,7 +302,7 @@ skin shows, as any web page does.
    Skin: a player with the graphics card's load beside it.
 2. **Built.** **Folder.** Skins: `files`, the files of the desktop, and `stack`, which opens from a dock.
 3. **Built.** **`ask` and web**, with `pick`, `rows` and `sample.json`. Skin: `weather`.
-4. **Helper.** Skin: temperatures.
+4. **Helper.** It has [a page of its own](HELPERS.md), which says what is built. <!-- check after merge -->
 
 Signing should come before step 4 reaches other people: an unsigned program that starts hidden programs looks bad to virus scanners.
 
@@ -299,9 +315,9 @@ Signing should come before step 4 reaches other people: an unsigned program that
 - Helpers: one that hangs, floods, ends at once, starts others, and one whose Reshell is ended by force.
 - A secret in no message, no file and no picture.
 
-## Left out for now
+## Left out on 27/12/2026
 
-RSS, sending data (POST), orders to a helper, and reading what is in a file. Calendars, and files with events, tasks and notes, are in: the person
+RSS, which has come since <!-- check after merge -->. Sending data (POST), orders to a helper, and reading what is in a file are still left out. Calendars, and files with events, tasks and notes, are in: the person
 [connects](CONNECTIONS.md) them, and a skin sees only what is in them.
 
 ## Decided by Jeremy on 27/12/2026
