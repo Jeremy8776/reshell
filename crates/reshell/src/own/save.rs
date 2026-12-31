@@ -1,6 +1,6 @@
 //! Writing a skin file without ever leaving half of one behind, and copying a skin.
 use super::packs::root_of;
-use crate::{base, theme};
+use crate::{base, fonts, theme};
 use reshell_skin::MAX_BYTES;
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -62,7 +62,7 @@ pub fn put(file: &Path, new: &[u8]) -> std::io::Result<()> {
 const MOST: usize = 99;
 const MOST_FILES: usize = 500;
 
-/// Copy the skin with its scripts, pictures and `sample.json` to a new folder beside it, or beside its pack: the copy is
+/// Copy the skin with its scripts, pictures, fonts and `sample.json` to a new folder beside it, or beside its pack: the copy is
 /// the person's own. Returns the new skin file.
 pub fn copy(file: &Path) -> Result<PathBuf, String> {
     let fail = |e: std::io::Error| format!("The skin cannot be copied: {e}");
@@ -95,8 +95,8 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
     Ok(to.join(file.file_name().unwrap_or_default()))
 }
 
-/// Everything that a skin is made of: its file, the scripts, pictures and `sample.json` beside it, and its themes with those of its
-/// pack. With the name of each in a folder that has nothing else, with `/` between folders.
+/// Everything that a skin is made of: its file, the scripts, pictures, fonts and `sample.json` beside it, and the
+/// themes and fonts of its pack. With the name of each in a folder that has nothing else, with `/` between folders.
 pub fn parts(file: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let kind = |f: &Path| f.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
     let called = |f: &Path| f.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -104,8 +104,15 @@ pub fn parts(file: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let mut out = vec![(called(file), file.to_path_buf())];
     for f in std::fs::read_dir(from)?.flatten().take(MOST_FILES).map(|e| e.path()).filter(|f| f.is_file()) {
         let sample = called(&f) == crate::render::SAMPLE;
-        if sample || matches!(&kind(&f)[..], "luau" | "png" | "jpg" | "jpeg") {
+        if sample || matches!(&kind(&f)[..], "luau" | "png" | "jpg" | "jpeg" | "ttf" | "otf") {
             out.push((called(&f), f));
+        }
+    }
+    // The fonts of the pack lie beside a skin that has left it. One of its own with the same name counts for more.
+    for f in fonts::own::folders(file).iter().skip(1).flat_map(|p| fonts::own::files_in(p)) {
+        let name = called(&f);
+        if !out.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+            out.push((name, f));
         }
     }
     // Its own come first, so one of the pack with the same folder is not taken.
@@ -189,6 +196,28 @@ mod tests {
         assert_eq!(got, Some(pick(new.parent().unwrap().join("themes/mint/theme.toml"))));
         let all = pick(top.join("themes/moss/theme.toml"));
         assert_eq!(theme::copied(Some(&all), &from, &new), Some(all));
+        std::fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn a_copy_brings_its_fonts_and_those_of_its_pack() {
+        let top = std::env::temp_dir().join(format!("reshell-copy-fonts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        let pack = top.join("skins/neon");
+        for (f, text) in [
+            ("clock/skin.toml", "a"),
+            ("clock/one.ttf", "own"),
+            ("fonts/one.ttf", "of the pack"),
+            ("fonts/two.OTF", "two"),
+            ("fonts/OFL.txt", "a licence"),
+        ] {
+            std::fs::create_dir_all(pack.join(f).parent().unwrap()).unwrap();
+            std::fs::write(pack.join(f), text).unwrap();
+        }
+        let new = copy(&pack.join("clock/skin.toml")).unwrap();
+        let its = |f: &str| std::fs::read_to_string(new.parent().unwrap().join(f)).ok();
+        assert_eq!((its("one.ttf").as_deref(), its("two.OTF").as_deref()), (Some("own"), Some("two")));
+        assert!(fonts::own::folders(&new).len() == 1, "it is in no pack any more");
         std::fs::remove_dir_all(top).unwrap();
     }
 

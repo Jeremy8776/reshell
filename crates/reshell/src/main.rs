@@ -36,6 +36,7 @@ mod file_icons;
 mod file_type;
 mod files;
 mod flat;
+mod fonts;
 mod front;
 mod frost;
 mod going;
@@ -199,6 +200,9 @@ fn check(file: PathBuf) -> Result<(), String> {
         None => {
             println!("{}\nNo mistakes. The skin is called \"{}\".", file.display(), live.skin().name);
             live.left_out().iter().for_each(|l| println!("  {}", l.what));
+            let letters = fonts::Lettering::new(file);
+            letters.missing(live.skin()).iter().for_each(|f| println!("{}", fonts::Lettering::lacks(f)));
+            letters.bad().iter().for_each(|b| println!("{b}."));
             let feeds = &live.skin().feeds;
             if !feeds.is_empty() {
                 println!("It reads these, which was not done now:");

@@ -122,6 +122,20 @@ fn told(old: &Older, new: &str) -> String {
     out
 }
 
+/// Of a package. A person should know that there is more than colours and pictures in it.
+fn fonts(all: &[&str]) -> String {
+    const MOST: usize = 4;
+    match all.len() {
+        0 => String::new(),
+        n if n <= MOST => format!(" It brings fonts, which only it uses: {}.", all.join(", ")),
+        n => format!(
+            " It brings {n} fonts, which only it uses: {} and {} more.",
+            all[..MOST].join(", "),
+            n - MOST
+        ),
+    }
+}
+
 /// Everything the page shows.
 pub fn values(shown: &Shown) -> Record {
     let mut out = Record::from([
@@ -152,7 +166,12 @@ pub fn values(shown: &Shown) -> Record {
         ("package_by".into(), text(format!("by {}", says(&pack.author)))),
         (
             "package_says".into(),
-            text(format!("{what}. Version {}. Licence: {}.", says(&pack.version), says(&pack.licence))),
+            text(format!(
+                "{what}. Version {}. Licence: {}.{}",
+                says(&pack.version),
+                says(&pack.licence),
+                fonts(&looked.map(|l| l.package.fonts()).unwrap_or_default())
+            )),
         ),
         (
             "package_old".into(),
@@ -318,7 +337,10 @@ pub fn made() -> Record {
         ("package_by".into(), text("by somebody with a name that is long as well")),
         (
             "package_says".into(),
-            text("A pack with 2 skins. Version 1.0. Licence: something that takes long."),
+            text(format!(
+                "A pack with 2 skins. Version 1.0. Licence: something that takes long.{}",
+                fonts(&["A font with a long name-SemiBoldItalic.ttf"; 6])
+            )),
         ),
         ("package_old".into(), text("What is there, what is changed in it and where that goes. ".repeat(9))),
         ("package_skins".into(), Val::List(vec![row(0), row(1)])),

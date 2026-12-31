@@ -1,4 +1,5 @@
 //! What goes into a package comes out of it, and what a stranger may have put there does not.
+mod fonts;
 mod renew;
 
 use super::install::install;
@@ -338,6 +339,7 @@ fn its_folder_has_a_plain_name() {
         ("Neon: \"Blue\" ../..", "neon-blue"),
         ("Con", "skin-con"),
         ("Themes", "skin-themes"),
+        ("Fonts", "skin-fonts"),
         ("時計", "skin"),
     ] {
         let pack = Pack { name: name.into(), ..about() };

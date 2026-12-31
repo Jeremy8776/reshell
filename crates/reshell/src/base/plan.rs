@@ -9,6 +9,7 @@
 use super::find::Changed;
 use super::record::{CONFLICTS, FOLDER, Kept, mark, picture, text};
 use super::tell;
+use crate::fonts::shape::is_font;
 use crate::permit::Wish;
 use crate::scripts;
 use crate::swap;
@@ -196,7 +197,8 @@ impl Work<'_> {
         }
         let used = |name: &String| {
             let last = name.rsplit('/').next().unwrap_or_default().to_lowercase();
-            last != theme::FILE && says.iter().any(|t| t.contains(&last))
+            // A skin names a font by its family and not by its file, so nobody can tell from here.
+            last != theme::FILE && (is_font(&last) || says.iter().any(|t| t.contains(&last)))
         };
         let (stay, go): (Vec<String>, Vec<String>) =
             std::mem::take(&mut self.gone).into_iter().partition(used);
@@ -225,7 +227,9 @@ impl Work<'_> {
                 Theme::read(&Ok(bytes.clone())).map_err(|p| self.fails(name, &p))?;
             } else if name.contains('/') {
                 // The picture of a theme.
-            } else if package::is_picture(name) {
+            } else if is_font(name) {
+                // No mistake of a skin comes from a font.
+            } else if package::is_whole(name) {
                 files.pictures.insert(there(name), 1);
             } else if name.ends_with(".luau") {
                 files.scripts.insert(there(name), Ok(bytes.clone()));

@@ -208,15 +208,20 @@ impl App {
 
     /// The place between two letters that is nearest to a point of the desktop.
     fn letter(&mut self, key: &str, x: i32, y: i32) -> Option<usize> {
-        self.use_font(&self.desk.live.skin().font.clone());
+        self.use_fonts();
         let v = self.desk.views.iter().find(|v| within(key, &v.key))?;
         let s = v.scene.as_ref()?;
         let n = s.body.find(key)?;
         let Art::Text(t) = &n.art else { return None };
         let text = &self.desk.session.focus.as_ref()?.edit.text;
         let at = v.to_scene(x, y).0 - v.moved(Instant::now()).0 - n.touch.x - t.lines.first()?.1.x + t.scroll;
-        let wide =
-            |s: &str| if s.is_empty() { 0.0 } else { self.gfx.shared.measure(s, t.size, t.weight, None).0 };
+        let wide = |s: &str| {
+            if s.is_empty() {
+                0.0
+            } else {
+                self.desk.letters.measure(&self.gfx, s, t.size, t.weight, &t.face).0
+            }
+        };
         Some(nearest(text, at, &wide))
     }
 

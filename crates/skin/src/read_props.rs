@@ -136,14 +136,16 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     if letters {
         p.text_size = s.number("text_size", 6.0..=400.0);
         p.text_weight = s.number("text_weight", 100.0..=900.0).map(|w| w.round() as u16);
+        crate::lettering::read(s, &mut p, sort == Field);
     }
     if letters || sort == Icon {
         p.color = paint(s, if sort == Panel { "text_color" } else { "color" });
     }
-    if is(&[Text, Field]) {
+    if sort == Field {
         p.text_align = s.choice("text_align", &SIDES[..3]);
     }
     if sort == Text {
+        p.text_align = s.choice("text_align", &TEXT_SIDES);
         p.text = s.template("text");
         p.wrap = s.flag("wrap");
     }
@@ -238,7 +240,7 @@ fn size(s: &Section, key: &'static str, all: &str) -> Option<Size> {
     }
 }
 
-fn color(s: &Section, key: &str, text: &str, at: usize) -> Option<Paint> {
+pub(crate) fn color(s: &Section, key: &str, text: &str, at: usize) -> Option<Paint> {
     if text.starts_with('{') {
         return live(s, key, text, at).map(Paint::Live);
     }
@@ -251,7 +253,7 @@ fn color(s: &Section, key: &str, text: &str, at: usize) -> Option<Paint> {
         }
     }
 }
-fn paint(s: &Section, key: &'static str) -> Option<Paint> {
+pub(crate) fn paint(s: &Section, key: &'static str) -> Option<Paint> {
     let (text, at) = s.text(key)?;
     color(s, key, text, at)
 }
@@ -309,6 +311,9 @@ const SIDES: [(&str, Align); 12] = [
     ("start", Align::At(0.0, 0.0)),
     ("end", Align::At(1.0, 1.0)),
 ];
+
+/// Where the lines of a text begin and end.
+const TEXT_SIDES: [(&str, Align); 4] = [SIDES[0], SIDES[1], SIDES[2], ("justify", Align::Fill)];
 
 fn align(s: &Section, key: &'static str) -> Option<Align> {
     s.choice(key, &SIDES)

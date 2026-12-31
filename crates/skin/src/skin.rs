@@ -20,7 +20,7 @@ pub struct Skin {
     pub about: String,
     /// What it is for, which decides the folder that it is in in the control panel.
     pub kind: Option<SkinKind>,
-    /// Empty: the Windows typeface.
+    /// For all text that has none of its own. Empty: the Windows typeface.
     pub font: String,
     /// Seconds between two readings of processor and memory load.
     pub load_every: f32,
@@ -502,6 +502,14 @@ impl Skin {
             crate::check::parts_of(self, i).into_iter().for_each(|p| self.parts[p].names(&mut out));
         }
         out
+    }
+
+    /// Every font that it names, for all of it or for a part.
+    pub fn fonts(&self) -> BTreeSet<&str> {
+        let panels = self.panels.iter().flat_map(Panel::every);
+        let all = panels.chain(self.parts.iter().flat_map(Part::every));
+        let own = all.filter_map(|(p, _)| p.font.as_deref());
+        std::iter::once(&self.font[..]).chain(own).filter(|f| !f.is_empty()).collect()
     }
 
     /// The functions that a panel and everything in it calls.

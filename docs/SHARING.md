@@ -91,6 +91,9 @@ windows and nothing of yours. A pack takes its [icon](SKIN-SETTINGS.md) along, i
 - What you filled in on the page of the skin, such as your town or a key, is not in the package. What you wrote into the skin file itself is. Look for names, addresses and
   the paths of your own folders.
 - Use only pictures and code that you may pass on. Name their makers in a `credits.txt` beside the skin.
+- **A font needs the right to pass it on.** You may use many fonts on your computer and still not give them away, and that goes for those of Windows and of most programs. Fonts under the
+  SIL Open Font License are fine: put their `OFL.txt` beside them.
+- A font in the folder `fonts` of a pack goes with the whole pack only. To pass on one skin of it alone, put the font beside that skin first, or use "Make a copy", which does so.
 - If you changed a skin that somebody else made, keep their name and follow their licence.
 
 **In a terminal** it is one line. The folder needs a `pack.toml` first:
@@ -151,11 +154,12 @@ Neon_1.0.reskin
   sample.json          made-up answers of the web, for that picture
   dock.luau            scripts
   glow.png             pictures: .png, .jpg, .jpeg
-  readme.txt           also licence, license and credits, as .txt, .md or without an ending
+  Neon.ttf             fonts: .ttf, .otf
+  readme.txt           also licence, license, credits and OFL, as .txt, .md or without an ending
   themes/ice/theme.toml, and pictures beside it
 ```
 
-Or a pack, with a folder for each skin and themes for all of them:
+Or a pack, with a folder for each skin, and themes and fonts for all of them:
 
 ```text
 Neon_1.0.reskin
@@ -165,6 +169,7 @@ Neon_1.0.reskin
   clock/skin.toml ...
   dock/skin.toml ...
   themes/ice/theme.toml ...
+  fonts/Neon.ttf ...   and the licence of the fonts
 ```
 
 Anything else makes Reshell refuse the package. There are limits too:
@@ -174,6 +179,7 @@ Anything else makes Reshell refuse the package. There are limits too:
 | Files, with folders | 600 |
 | All of it, unpacked | 64 MB |
 | One picture | 16 MB |
+| One font | 16 MB |
 | One other file | 256 KB |
 | Skins | 50 |
 | One name | 80 letters |
@@ -181,7 +187,10 @@ Anything else makes Reshell refuse the package. There are limits too:
 `pack.toml` has the four lines from above. Reshell adds two when it makes the package: `format`, the number of this format, and `reshell`, the version it was made with. An older Reshell
 says that it is too old, and does not guess.
 
-Reshell 0.2.1 and older do not know the icon of a pack. They refuse a package that has one, and name `icon.png` as something that no skin needs.
+Reshell 0.2.1 and older do not know the icon of a pack, and no fonts. They refuse a package that has one of them, and name the file as something that no skin needs.
+
+A font is more than its name: Reshell looks at how the file begins and at its table of contents before it takes the package. Such a [font](SKIN-SETTINGS.md#fonts-that-a-skin-brings)
+is only for the skins of the package, and nothing is installed in Windows. The page of the package says which fonts it brings, and `--check` also names those that a skin uses and the package does not have.
 
 A package made with another ZIP program works as well, if it keeps to all of this and is neither encrypted nor split.
 

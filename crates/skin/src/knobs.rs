@@ -50,12 +50,22 @@ impl Knob {
         let typed = typed.trim();
         match (self.means, typed.parse::<f32>()) {
             (Means::Slider { .. }, Ok(n)) if n.is_finite() => number(n),
+            (Means::Choice, _) if self.is_flag() => typed.into(),
             _ => quoted(typed, self.written.as_deref()),
         }
     }
+    /// Its words are true and false, which have no quotes.
+    fn is_flag(&self) -> bool {
+        self.path.last().is_some_and(|k| k == "italic")
+    }
     /// Can go back to its default.
     pub fn optional(&self) -> bool {
-        self.written.is_some() && self.path[0] != "colors" && self.path.last().is_some_and(|l| !is_index(l))
+        // A shadow that says more than its colour cannot do without the colour.
+        let bound = self.path.ends_with(&["text_shadow".into(), "color".into()]);
+        self.written.is_some()
+            && self.path[0] != "colors"
+            && !bound
+            && self.path.last().is_some_and(|l| !is_index(l))
     }
 }
 
@@ -81,10 +91,12 @@ const PLACES: &str = "Place";
 const MOVES: &str = "Movement";
 
 /// Setting, what people read, heading, how it is changed. In the order in which they are shown.
-const ALL: [(&str, &str, &str, Means); 32] = [
+const ALL: [(&str, &str, &str, Means); 37] = [
     ("background", "Background", COLORS, Means::Color),
     ("text_color", "Text", COLORS, Means::Color),
     ("color", "Text, symbols", COLORS, Means::Color),
+    ("text_shadow", "Shadow of the text", COLORS, Means::Color),
+    ("text_outline", "Outline of the text", COLORS, Means::Color),
     ("fill", "Filled part", COLORS, Means::Color),
     ("border", "Outline", COLORS, Means::Color),
     ("bar", "Scroll bar", COLORS, Means::Color),
@@ -99,6 +111,9 @@ const ALL: [(&str, &str, &str, Means); 32] = [
     ("border_width", "Outline thickness", SIZES, slider(0.0, 10.0, 0.5)),
     ("text_size", "Text size", SIZES, slider(6.0, 80.0, 0.5)),
     ("text_weight", "Text weight", SIZES, slider(100.0, 900.0, 100.0)),
+    ("italic", "Italic", SIZES, Means::Choice),
+    ("letter_spacing", "Space between letters", SIZES, slider(-2.0, 20.0, 0.5)),
+    ("text_outline_width", "Thickness of the text outline", SIZES, slider(0.5, 8.0, 0.5)),
     ("thickness", "Ring thickness", SIZES, slider(0.5, 20.0, 0.5)),
     ("most_height", "Highest, then it scrolls", SIZES, slider(20.0, 1000.0, 5.0)),
     ("line", "Line thickness", SIZES, slider(0.0, 20.0, 0.5)),
@@ -136,11 +151,21 @@ const NESTED: [(&str, Pair); 3] = [
     ),
 ];
 
+/// The shadow of a text when it says more than its colour.
+const SHADOW: [(&str, &str, Means, &str); 4] = [
+    ("color", "Shadow of the text", Means::Color, ""),
+    ("blur", "Its softness", slider(0.0, 20.0, 0.5), "4"),
+    ("x", "Shadow moved right", slider(-20.0, 20.0, 0.5), "0"),
+    ("y", "Shadow moved down", slider(-20.0, 20.0, 0.5), "1"),
+];
+
 /// What counts when a setting is left out. Empty: it depends on what is in it or around it.
 fn default_of(key: &str, sort: &str) -> &'static str {
     let panel = sort == "panel";
     match key {
-        "opacity" | "scale" | "border_width" | "damping" => "1",
+        "opacity" | "scale" | "border_width" | "text_outline_width" | "damping" => "1",
+        "italic" => "false",
+        "text_shadow" | "text_outline" => "none",
         "shadow" => "0.5",
         "bounce" => "0.6",
         "friction" => "1.6",
@@ -173,7 +198,7 @@ fn default_of(key: &str, sort: &str) -> &'static str {
         "text_align" if sort == "field" => "left",
         "text_align" => "center",
         "margin" => "8",
-        "x" | "y" | "rotate" | "radius" | "line" | "delay" | "stagger" => "0",
+        "x" | "y" | "rotate" | "radius" | "line" | "letter_spacing" | "delay" | "stagger" => "0",
         _ => "",
     }
 }
@@ -247,6 +272,7 @@ impl Page<'_, '_> {
             Some(DeValue::String(s)) => s.to_string(),
             Some(DeValue::Integer(i)) => i.as_str().parse().map(number).unwrap_or_default(),
             Some(DeValue::Float(f)) => f.as_str().parse().map(number).unwrap_or_default(),
+            Some(DeValue::Boolean(b)) => b.to_string(),
             Some(DeValue::Table(_)) => "its own".into(),
             Some(_) => String::new(),
         };
@@ -268,11 +294,20 @@ impl Page<'_, '_> {
             if key == "size" && v.is_none() && (there("width") || there("height")) {
                 continue;
             }
+            if key == "text_outline_width" && v.is_none() && !there("text_outline") {
+                continue;
+            }
             let group = heading.unwrap_or(group);
             let sides: &[&str] = match (key, v) {
                 ("background" | "border", Some(DeValue::Array(_))) => &["top", "bottom"],
                 ("padding", Some(DeValue::Array(a))) if a.len() == 2 => &["above, below", "left, right"],
                 ("padding", Some(DeValue::Array(_))) => &["above", "right", "below", "left"],
+                ("text_shadow", Some(DeValue::Table(_))) => {
+                    for (key, label, means, default) in SHADOW {
+                        self.add(with(&at, key), label, group, means, default);
+                    }
+                    &[]
+                }
                 _ => {
                     self.add(at, label, group, means, default_of(key, sort));
                     &[]
@@ -380,7 +415,12 @@ pub fn choices(src: &str, path: &[String]) -> Vec<String> {
             words(&PLACE).into_iter().chain(others.map(|p| format!("beside {p}"))).collect()
         }
         Some("align") => [words(&PLACE[..9]), words(&["fill"])].concat(),
-        Some("text_align") => words(&["left", "center", "right"]),
+        Some("text_align") => {
+            let text = path.get(..2).is_some_and(|p| word(doc.get_ref(), p, "type", "text") == "text");
+            let sides = ["left", "center", "right", "justify"];
+            words(&sides[..if text { 4 } else { 3 }])
+        }
+        Some("italic") => words(&["true", "false"]),
         Some("move") => [all("springs"), words(&["none"])].concat(),
         _ => vec![],
     }
@@ -411,6 +451,30 @@ mod tests {
         found
             .unwrap_or_else(|| panic!("no {p} in {:?}", all.iter().map(|k| &k.path).collect::<Vec<_>>()))
             .clone()
+    }
+
+    #[test]
+    fn letters_can_be_slanted_and_have_a_shadow() {
+        let src =
+            "[panel.p]\ncontent = ['t']\n[part.t]\ntext = 'x'\ntext_shadow = { color = '#000', blur = 6 }\n";
+        let t = path("part/t");
+        let all = knobs(src, &t);
+        let one = |last: &str| all.iter().find(|k| k.path.last().unwrap() == last);
+        let italic = one("italic").unwrap();
+        assert_eq!((&italic.shown[..], italic.literal("true")), ("false", "true".into()));
+        let made = write::set(src, &italic.path, &italic.literal("true")).unwrap();
+        assert_eq!(crate::parse(&made).unwrap().parts[0].base.italic, Some(true), "{made}");
+        let shadow = |last: &str| {
+            all.iter().find(|k| k.path == [&t[..], &path(&format!("text_shadow/{last}"))].concat()).unwrap()
+        };
+        assert!(shadow("blur").optional() && !shadow("color").optional());
+        assert!(
+            one("text_outline").is_some() && one("text_outline_width").is_none(),
+            "no line, no thickness"
+        );
+        let side = path("part/t/text_align");
+        assert_eq!(choices(src, &side).last().unwrap(), "justify");
+        assert_eq!(choices("[part.t]\ntype = 'field'\nvalue = 'my.x'\n", &side).last().unwrap(), "right");
     }
 
     #[test]

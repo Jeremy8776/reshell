@@ -113,7 +113,7 @@ impl App {
     }
 
     fn build(&mut self) -> Result<()> {
-        self.use_font(&self.desk.live.skin().font.clone());
+        self.use_fonts();
         let places = self.places();
         let now = Instant::now();
         self.desk.session.follow_hiding(self.desk.live.skin(), &places, now);
@@ -167,7 +167,7 @@ impl App {
             pins: &self.bar.pins,
             notices: self.bar.notices(&self.desk),
         };
-        let fonts = Fonts(&self.gfx);
+        let fonts = Fonts(&self.gfx, &self.desk.letters);
         let mut done: BTreeMap<isize, Vec<Scene>> = BTreeMap::new();
         for (p, id) in places {
             let Some(screen) = self.screens.iter().find(|s| s.id == id).copied() else { continue };
@@ -193,6 +193,7 @@ impl App {
                     effects: self.desk.hold.effects(&key, self.effects),
                     pictures: &self.pictures,
                     images: &self.desk.images,
+                    letters: &self.desk.letters,
                     wall: wall.as_deref().map(|w| (w, off)),
                     first: false,
                     repaint: self.desk.repaint,
@@ -383,7 +384,6 @@ impl App {
     }
 
     fn message(&self) -> Option<Message> {
-        let font = &self.desk.live.skin().font;
         let stopped = self.desk.scripts.stopped.first();
         match self.desk.live.problems() {
             Some(p) => {
@@ -399,10 +399,12 @@ impl App {
             }
             // The first window says the rest.
             _ if self.desk.twin.is_some() => None,
-            None if !font.is_empty() && !self.gfx.shared.has_family(font) => {
-                Some(Message::font_missing(&self.desk.file_name, font))
+            None => {
+                let (letters, skin) = (&self.desk.letters, self.desk.live.skin());
+                let font = letters.missing(skin).into_iter().next();
+                font.map(|f| Message::font_missing(&self.desk.file_name, &f, letters.bad()))
+                    .or_else(|| Message::left_out(&self.desk.file_name, self.desk.live.left_out()))
             }
-            None => Message::left_out(&self.desk.file_name, self.desk.live.left_out()),
         }
     }
 }

@@ -1,5 +1,5 @@
 //! The folder `base` in a skin: what its base was when it was copied, or updated the last time. `base.toml` says which one it is, and
-//! beside it lie its texts as they were. Of pictures only a mark is kept, because two versions of one cannot be made into one.
+//! beside it lie its texts as they were. Of pictures and fonts only a mark is kept, because two versions of one cannot be made into one.
 //!
 //! Invariants:
 //! - The files are plain and unchanged, so git, an editor and a language model can compare them.
@@ -8,7 +8,7 @@
 //! - Line endings do not count for that: git changes them on the way from one computer to another.
 use crate::home;
 use crate::own::save;
-use crate::package::{PACK, belongs, is_picture};
+use crate::package::{PACK, belongs, is_whole};
 use crate::settings::quoted;
 use crate::update::Version;
 use reshell_skin::MAX_BYTES;
@@ -132,7 +132,7 @@ impl Kept {
         let mut out = Kept { record, texts: BTreeMap::new(), places: BTreeMap::new() };
         let all = save::parts(skin).map_err(|e| format!("{} cannot be read: {e}", skin.display()))?;
         for (name, file) in all.into_iter().filter(|p| counts(&p.0)).take(MOST_FILES) {
-            if is_picture(&name) {
+            if is_whole(&name) {
                 if let Some(mark) = picture(&file)? {
                     out.record.pictures.insert(name.clone(), mark);
                     out.places.insert(name, file);
@@ -250,7 +250,7 @@ impl Record {
                 let name: &std::borrow::Cow<str> = name.get_ref();
                 let mark = mark.get_ref().as_str().and_then(|m| u64::from_str_radix(m, 16).ok());
                 // These get read, written over and deleted.
-                let mark = mark.filter(|_| counts(name) && is_picture(name) == pictures);
+                let mark = mark.filter(|_| counts(name) && is_whole(name) == pictures);
                 Ok((name.to_string(), mark.ok_or(format!("{} does not belong there", name.escape_debug()))?))
             };
             t.iter().map(one).collect()
