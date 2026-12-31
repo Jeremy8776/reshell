@@ -5,6 +5,7 @@ use crate::base;
 use crate::load;
 use crate::programs::{self, is_program};
 use crate::region;
+use crate::terminal;
 use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
 use reshell_skin::{Action, Data, Fed, LiveSkin, Problem, Problems, Record, Session, Skin, Who, World};
@@ -48,7 +49,7 @@ impl Scripts {
     }
     fn stop(&mut self, panel: &str, why: Problem) {
         self.running.remove(panel);
-        eprintln!("The script of \"{panel}\" was stopped: {why}");
+        terminal::complain(format!("The script of \"{panel}\" was stopped: {why}"));
         self.stopped.push((panel.into(), why));
         self.news = true;
     }
@@ -238,7 +239,7 @@ impl App {
     fn obey(&mut self, out: Outcome, who: &Who) {
         for line in &out.said {
             let panel = &self.desk.live.skin().panels[who.panel].name;
-            println!("{panel}: {line}");
+            terminal::say(format!("{panel}: {line}"));
             let said = &mut self.desk.scripts.said;
             if said.len() == MOST_SAID {
                 said.pop_front();

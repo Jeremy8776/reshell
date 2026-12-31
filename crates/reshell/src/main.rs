@@ -106,6 +106,7 @@ mod store;
 mod strip;
 mod swap;
 mod takeover;
+mod terminal;
 mod theme;
 mod theme_wall;
 mod through;
@@ -176,7 +177,7 @@ fn main() -> ExitCode {
         Ok(Todo::BeforeUpdate(folder)) => setup::before_update(&folder).map(|told| println!("{told}")),
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
         Ok(Todo::Check(file)) if words::is_language(Path::new(&file)) => {
-            words::check(Path::new(&file)).map(|told| println!("{told}"))
+            words::check(Path::new(&file)).map(terminal::say)
         }
         Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
         Ok(Todo::Base { skin, what }) => return ExitCode::from(base::run(&skin, &what)),
@@ -187,7 +188,7 @@ fn main() -> ExitCode {
             let _queue = ready().map_err(|e| e.to_string())?;
             let (theme, wall) = (theme.unwrap_or_default(), wallpaper.as_deref());
             for text in render::render(&file, &to, open, &theme, wall, zoom)? {
-                println!("Does not fit: {text}");
+                terminal::say(format!("Does not fit: {text}"));
             }
             println!("{}", std::path::absolute(&to).unwrap_or(to).display());
             Ok(())
@@ -204,7 +205,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("{e}");
+            terminal::complain(e);
             ExitCode::FAILURE
         }
     }
@@ -222,15 +223,16 @@ fn check(file: PathBuf) -> Result<(), String> {
     match wrong {
         Some(p) => Err(format!("{}\n{p}", file.display())),
         None => {
-            println!("{}\nNo mistakes. The skin is called \"{}\".", file.display(), live.skin().name);
-            live.left_out().iter().for_each(|l| println!("  {}", l.what));
+            let name = &live.skin().name;
+            terminal::say(format!("{}\nNo mistakes. The skin is called \"{name}\".", file.display()));
+            live.left_out().iter().for_each(|l| terminal::say(format!("  {}", l.what)));
             let letters = fonts::Lettering::new(file);
-            letters.missing(live.skin()).iter().for_each(|f| println!("{}", fonts::Lettering::lacks(f)));
-            letters.bad().iter().for_each(|b| println!("{b}."));
+            letters.missing(live.skin()).iter().for_each(|f| terminal::say(fonts::Lettering::lacks(f)));
+            letters.bad().iter().for_each(|b| terminal::say(format!("{b}.")));
             let feeds = &live.skin().feeds;
             if !feeds.is_empty() {
                 println!("It reads these, which was not done now:");
-                feeds.iter().for_each(|f| println!("  {}", wanted::explained(f)));
+                feeds.iter().for_each(|f| terminal::say(format!("  {}", wanted::explained(f))));
             }
             Ok(())
         }
@@ -240,7 +242,7 @@ fn check(file: PathBuf) -> Result<(), String> {
 fn check_package(file: &Path) -> Result<(), String> {
     let p = package::open(file)?;
     p.try_out()?;
-    println!("{}\nNo mistakes. {}", file.display(), p.told());
+    terminal::say(format!("{}\nNo mistakes. {}", file.display(), p.told()));
     Ok(())
 }
 
@@ -263,8 +265,9 @@ fn pack(from: &Path, to: Option<PathBuf>) -> Result<(), String> {
     }
     let _queue = ready().map_err(|e| e.to_string())?;
     let made = package::make(from, &about, &to)?;
-    made.left_out.iter().for_each(|f| println!("Left out, because no skin needs it: {f}"));
-    println!("{}\n{}", made.package.told(), std::path::absolute(&to).unwrap_or(to).display());
+    made.left_out.iter().for_each(|f| terminal::say(format!("Left out, because no skin needs it: {f}")));
+    let to = std::path::absolute(&to).unwrap_or(to);
+    terminal::say(format!("{}\n{}", made.package.told(), to.display()));
     Ok(())
 }
 

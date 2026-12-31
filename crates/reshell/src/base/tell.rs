@@ -4,6 +4,7 @@
 //! Invariant: lines of a base can be a stranger's. They are shown without anything that a terminal would obey.
 use super::plan::{Change, Place, Plan};
 use super::record::Record;
+use crate::terminal::shown;
 use reshell_skin::merge::Spot;
 
 /// Lines of one place. The rest is in the files.
@@ -20,12 +21,6 @@ pub fn clean(line: &str) -> String {
         return good;
     }
     good.chars().take(LONGEST).collect::<String>() + "…"
-}
-
-/// Not the signs that move the cursor, or turn the direction of writing round.
-pub fn shown(c: char) -> bool {
-    !c.is_control()
-        && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// Where it is, such as `skin.toml, line 12, in [part.clock]`.

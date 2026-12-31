@@ -7,7 +7,7 @@ use crate::events::Image;
 use crate::flat::{self, Desk};
 use crate::fonts::Lettering;
 use crate::paint::{Fonts, painter, picture_in};
-use crate::{scripts, watch};
+use crate::{scripts, terminal, watch};
 use reshell_skin::*;
 use smooth_compose::Gfx;
 use std::collections::{BTreeMap, BTreeSet};
@@ -235,9 +235,9 @@ fn painted(
     if let Some(p) = live.problems() {
         return Err(wrong(p));
     }
-    live.left_out().iter().for_each(|l| println!("{}", l.what));
+    live.left_out().iter().for_each(|l| terminal::say(&l.what));
     let (given, note) = sample::read(live.skin(), file.parent().unwrap_or(Path::new("")))?;
-    note.iter().for_each(|n| println!("{n}"));
+    note.iter().for_each(terminal::say);
     live.set_answers(given.ask.clone());
     let mut skin = live.skin().clone();
     if open {
@@ -253,8 +253,8 @@ fn painted(
     letters.cut();
     // A font of the skin is not for the plain painter, which takes that of Windows then.
     gfx.shared.set_family(&skin.font);
-    letters.missing(&skin).iter().for_each(|f| println!("{}", Lettering::lacks(f)));
-    letters.bad().iter().for_each(|b| println!("{b}."));
+    letters.missing(&skin).iter().for_each(|f| terminal::say(Lettering::lacks(f)));
+    letters.bad().iter().for_each(|b| terminal::say(format!("{b}.")));
     let fonts = Fonts(gfx, &letters);
     session.make_up_graphs(&skin, &world);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
