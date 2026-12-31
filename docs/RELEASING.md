@@ -1,6 +1,7 @@
 # Making a release
 
 1. Set `version` in `Cargo.toml`, let `cargo check` write it to `Cargo.lock`, and write `docs/releases/VERSION.md`. That becomes the text of the release.
+   `python tools/base-changes.py LAST-TAG HEAD` lists what has changed in the default skins. Put it in, because people [build on them](BASES.md). Say it in words where a name is gone.
 2. Merge that into `main` and wait until CI is green.
 3. Put the tag on that commit and push it: `git tag vVERSION`, then `git push origin vVERSION`.
 4. GitHub runs the tests, builds `reshell.exe`, packs it and makes a **draft** ([release.yml](../.github/workflows/release.yml)). Nobody but us sees a draft.

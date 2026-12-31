@@ -66,6 +66,8 @@ Open the package with the new version in the same way. If you installed an older
 Reshell takes two packages for the same skin when their name and author are the same. Anybody can type a name, so get an update from where you got the skin.
 A skin that you made yourself, or copied into the folder by hand, is never offered for an update.
 
+**If you make skins:** a copy of another skin can take over what that one has got since. See [keep a skin up to date with its base](BASES.md).
+
 ## Make a package
 
 1. Open the page of your skin in the control panel. At the bottom, open "For makers of skins" and click "Make a package...".
