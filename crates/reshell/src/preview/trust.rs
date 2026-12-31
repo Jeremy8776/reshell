@@ -3,8 +3,10 @@
 //! Invariants:
 //! - A file that is only online is not fetched, and nothing that stands for another file or place is followed.
 //! - A file from the internet gets no preview handler, only the picture of it, as Explorer has done since October 2025.
-//! - When it cannot be told where a file is from, it counts as one from the internet.
+//! - When it cannot be told where a file is from, it counts as one from the internet. So does one on another computer, also when
+//!   that is a disk with a letter here: many of those keep no mark of the internet.
 use crate::file_icons::is_link;
+use reshell_sources::is_far;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -29,8 +31,13 @@ pub fn may(p: &Path) -> May {
     if SIGNPOSTS.contains(&&ending[..]) || is_link(p) || !on_disk(p) {
         return May::Nothing;
     }
-    let far = p.as_os_str().to_string_lossy().starts_with(r"\\");
-    if far || from_internet(p) { May::Picture } else { May::All }
+    if elsewhere(p, |disk| is_far(&[disk.into()])) || from_internet(p) { May::Picture } else { May::All }
+}
+
+/// Whether it is on another computer. `far`: whether this disk, such as `Z:`, is one of its folders.
+fn elsewhere(p: &Path, far: impl Fn(&str) -> bool) -> bool {
+    let p = p.to_string_lossy();
+    p.starts_with(r"\\") || p.get(..2).is_some_and(far)
 }
 
 fn on_disk(p: &Path) -> bool {
@@ -69,6 +76,16 @@ fn zone(mark: &str) -> Option<u32> {
 mod tests {
     use super::*;
     use std::fs::write;
+
+    #[test]
+    fn a_disk_can_be_on_another_computer() {
+        let is = |p: &str| elsewhere(Path::new(p), |disk| disk == "Z:");
+        assert!(is(r"\\server\share\a.pdf") && is(r"Z:\a.pdf"));
+        assert!(!is(r"C:\Z:\a.pdf") && !is("a"));
+        // As Windows says it of the disk that it is on itself.
+        let here = std::env::var("SystemRoot").unwrap();
+        assert!(!elsewhere(Path::new(&here), |disk| is_far(&[disk.into()])));
+    }
 
     #[test]
     fn a_file_from_the_internet_only_shows_its_picture() {
