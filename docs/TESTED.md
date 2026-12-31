@@ -63,6 +63,19 @@ And quick ones, with any setting:
 - The power buttons of the `start` skin: only the questions were tried, nothing was really locked or shut down.
 - Quick settings: the pages of Windows Settings.
 
+What came on 31/12/2026, with your own things. What a script tried of it is below:
+
+- **The `sound` skin** while music plays, after changing to other headphones, and when the output is muted. A script saw it only at rest. Also whether the computer still goes to sleep by itself after the music has ended.
+- **Size and clicks:** a skin at 150% on a screen that has a scale of its own, a larger bar beside a joined one, and clicks through a skin with your real mouse.
+- **How it looks:** outlines and shadows of text while a panel glides, meters as arcs, and your own SVG files.
+- **Helpers:** a real program for temperatures, such as LibreHardwareMonitor, and Reshell itself as administrator, where none should run.
+- **"Use the proxy of Windows"** behind a real proxy, at work or at school.
+- **The safe start** with the taskbar hidden and the Windows key taken over. A script tried it with neither.
+- **Installing:** the installer, installing over an older version while Reshell runs, removing it, and `reshell --remove`. The installer is built for the first time on GitHub, and so is the site.
+- **Packs with fonts** through "Add skins". Only skins with a font beside them were tried.
+- `{battery.left}` on a laptop, and another Windows region while Reshell runs.
+- `reshell --do` from a terminal that runs as administrator.
+
 ## Tested
 
 Tested on 26/12/2026: a restart of Explorer, a plain full-screen window (the panels and the strips hide and come
@@ -195,6 +208,17 @@ harmless script in place of the real one: Windows refused it at first, which is 
 A bar over a full-screen window, seen with a video on 27/12/2026, has two causes that are mended: another screen was filled already, or the
 window kept moving. It is not certain that the video had one of these, because that try could not be repeated. If it happens again, note
 which programs were open on the other screens.
+
+By a script on 31/12/2026, on a separate copy with settings of its own, on a hidden desktop, with messages in place of the real mouse and keyboard:
+
+- **The skins `system`, `news` and `notes`.** `system` uses less than 1% of one core. `news` names the site in its question, and shows its stories after the yes.
+- **Commands:** each of them, with the right words and exit code, wrong names, and 16 at once, of which 11 came through. An answer takes 20 to 45 ms.
+- **Size:** one skin larger and back, and all of them together. **Clicks through a skin** go to the window below, and "Take clicks again" brings them back.
+- **The safe start:** one crash is followed by an ordinary start. After two, no skin is on and the settings are untouched. "Switch them on again" and "Leave the others off" do so, and `--safe` does the same as two crashes. Ending Reshell twice from outside is no crash.
+- **A copy and its base:** "Make a copy", what is new, "Update", and `--base` in a terminal. A change of yours stays, old files are kept, a line that both have changed is yours and is named, and "Not now" holds after a restart.
+- **Live values** follow what a skin reads, do not show who and where you are, and cost nothing once they are closed. A drawing with a mistake is named with its line while the last good one stays. A font beside a skin shows, and deleting it does no harm.
+- **Ping:** the router, with its question. **A helper:** both questions, its lines, a mistake in its file, a change that asks again, its end 10 seconds after the last panel, and its end when Reshell is ended by force.
+- **What goes out:** a skin that shows `{user}` asked the addresses of its closed panel too, and one that sees nothing did not. A script got no name that nobody was asked about.
 
 ## Known limits
 
