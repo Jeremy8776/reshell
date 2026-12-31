@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn only_what_it_uses_is_there() {
-        let text = "[panel.a]\ncontent = ['b']\n[part.b]\ntext = '{cpu} {time:HH} {my.x}'\nwhen.\"hour > 3\" = { opacity = 0.5 }\n";
+        let text = "[my]\nx = 0\n[panel.a]\ncontent = ['b']\n[part.b]\ntext = '{cpu} {time:HH} {my.x}'\nwhen.\"hour > 3\" = { color = '#fff' }\n";
         let skin = crate::parse(text).unwrap();
         let data = Data { cpu: Some(7), ..Data::default() };
         let world = World::of(&data);
