@@ -41,6 +41,7 @@ mod live;
 mod long;
 mod looks;
 mod memo;
+pub mod merge;
 mod near;
 mod nodes;
 mod order;
