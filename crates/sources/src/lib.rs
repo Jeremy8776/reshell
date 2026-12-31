@@ -1,5 +1,5 @@
 //! Asks Windows for what the data sources of skins show: performance counters, what is playing,
-//! the names in folders, files by a part of their name, notifications, and the texts in Windows' clipboard history. JSON, feeds and pictures from the web it gets itself.
+//! the names in folders, files by a part of their name, notifications, and the texts in Windows' clipboard history. JSON, feeds and pictures from the web it gets itself, and it runs the programs of the person that say something.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
@@ -8,6 +8,7 @@
 //! - Only `web`, `books` and `signing` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], from [`Notices::dismiss`] and [`press_notice`], and from what [`Clips`] does when it is told to.
+//! - Only `helper` starts a program: one that it is given by its whole path, and that ends with Reshell in any case.
 //! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
@@ -26,6 +27,7 @@ mod feed;
 mod fetch;
 mod folders;
 mod groups;
+mod helper;
 mod json;
 mod lanes;
 mod listing;
@@ -59,6 +61,7 @@ pub use drives::{COMPUTER, Disk};
 pub use fetch::Trouble;
 pub use folders::Folders;
 pub use groups::FILTERS;
+pub use helper::{Doing, Helper, HelperNews, HelperProgram, HelperState, Helpers, mark, program};
 pub use json::{Cut, Fact, Facts, Found, Path};
 pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, local, path_of, plain};
 pub use media::{Button, Media, Player, Playing};
