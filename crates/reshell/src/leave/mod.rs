@@ -354,7 +354,10 @@ impl App {
                 }
                 Ok(())
             })?;
-            self.tell_other_windows(r.desk, &r.wish, allowed);
+            // What could not be kept is no answer, for its other windows neither.
+            if kept {
+                self.tell_other_windows(r.desk, &r.wish, allowed);
+            }
             let same = |d: usize| d == r.desk || r.is_program();
             self.leave.asked.retain(|(d, w)| !(same(*d) && *w == r.wish));
             // Without a word of it on the disk no program is run.
@@ -363,7 +366,10 @@ impl App {
             {
                 self.helper_answered(p, allowed);
             }
-            done.push((r.desk, r.wish));
+            // After a no the click is forgotten in any case.
+            if kept || !allowed {
+                done.push((r.desk, r.wish));
+            }
         }
         (self.leave.stale, self.news_for_panel) = (true, true);
         // Only now, because one of them may need two answers.
