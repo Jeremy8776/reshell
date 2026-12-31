@@ -1,14 +1,15 @@
 //! Asks Windows for what the data sources of skins show: performance counters, what is playing,
-//! the names in folders, files by a part of their name, notifications, and the texts in Windows' clipboard history. JSON and pictures from the web it gets itself.
+//! the names in folders, files by a part of their name, notifications, the texts in Windows' clipboard history, how loud the sound is, and whether something answers a ping. JSON and pictures from the web it gets itself.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
 //!
 //! Invariants:
-//! - Only `web`, `books` and `signing` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
+//! - Only `web`, `books`, `signing` and `ping` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], from [`Notices::dismiss`] and [`press_notice`], and from what [`Clips`] does when it is told to.
 //! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
+//! - Of the sound of the computer only numbers from 0 to 1 leave `sound`. It is never kept.
 //! - A player that hangs holds up its own kind for a few seconds at most, and nobody else.
 //! - What is playing is told to whoever asked and to nobody else. It is in no message about an error. The same for
 //!   the names of files, for what notifications say and for what was copied.
@@ -34,10 +35,14 @@ mod notices;
 mod order;
 mod pdh;
 mod person;
+mod ping;
 mod players;
 mod pressing;
 mod search;
 mod signing;
+mod sound;
+mod sound_out;
+mod spectrum;
 mod stamp;
 mod toast_buttons;
 mod toast_press;
@@ -62,9 +67,11 @@ pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hol
 pub use media::{Button, Media, Player, Playing};
 pub use new_files::{NewKind, Start, new_kinds, new_name, start_of};
 pub use notices::{Notice, Noticed, Notices, Program, clock};
+pub use ping::Pings;
 pub use pressing::press_notice;
 pub use search::{Hit, Hits, MOST_BELOW, MOST_HITS, Quest, Rank, Searches};
 pub use signing::{Account, SigningIn, client_in, sign_in, withdraw};
+pub use sound::{Loudness, MOST_BANDS, Sound};
 pub use stamp::Stamp;
 pub use toast_buttons::{Answers, MOST_BUTTONS, ToastButton, Way, answers};
 pub use toast_press::{activator, press};
