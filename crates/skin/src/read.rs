@@ -111,7 +111,9 @@ pub fn known_settings() -> Vec<(String, String)> {
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
-        src += &format!("[part.{t}]\ntype='{t}'\nnear={{}}\n[part.{t}.on]\n[part.{t}.when.new]\n");
+        src += &format!(
+            "[part.{t}]\ntype='{t}'\nnear={{}}\ntext_shadow={{}}\n[part.{t}.on]\n[part.{t}.when.new]\n"
+        );
     }
     src += "[part.figure]\ntype='shape'\nshape='figure'\n[part.ring]\ntype='meter'\nshape='ring'\n";
     let rd = Reader::new(&src);

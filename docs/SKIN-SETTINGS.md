@@ -122,7 +122,7 @@ text_size = 30
 | `name` | Name of the skin. | "Unnamed" |
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
 | `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins of the pack "Default" into folders by it, and marks demos wherever they are. | none |
-| `font` | Name of an installed font. Empty for the Windows font. | "" |
+| `font` | Name of a font for all text: one that is installed, or one that the skin [brings](#fonts-that-a-skin-brings). Empty for the Windows font. | "" |
 | `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 
 | Section | Holds |
@@ -281,13 +281,45 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `text_size` | 6 to 400. | 13 |
 | `text_weight` | 100 to 900. 400 is normal, 700 bold. | 400 |
 | `color` | Colour of the text. | the panel's `text_color` |
-| `text_align` | "left", "center" or "right". | "center" |
+| `text_align` | "left", "center" or "right". "justify" lets all lines of wrapped text end at both sides, except the last one of a paragraph. | "center" |
+| `font`, `italic`, `text_shadow` and more | [How letters look](#how-letters-look). | |
 | `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. With false and `width = "fill"` one line takes what the others leave, and ends in dots when that is too little. | true in a column |
 | `pull` | true lets the person pull the edge of this part to make it wider or narrower, such as the side of a window. It is for something with a `width` in a row, and the edge is the one towards what fills the row (`width = "fill"`). Reshell keeps the width for the next time, and a double-click brings back yours. When the window or the screen gets smaller, the part gets narrower by itself, so that what fills the row keeps some room. Tab goes to the edge as well, and the arrows move it. | false |
 | `least_width` | The part with `pull = true` gets no narrower than this by hand, 20 to 800. Without `pull`, a part or a field with a `width` gets narrower by itself, down to about this, when the row that it is in has something that fills it and too little room. | 120 |
 | `shrink` | true shortens the text when a list runs out of room. A row or column with a `width` can have it too: then it gets narrower, such as tabs. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
+
+#### How letters look
+
+These work on text, on text fields, and on panels and holders, where they count for everything inside. They also work in states.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `font` | Name of a font for this text. | the `font` of the skin |
+| `italic` | true for slanted letters. A font that has none is slanted by Windows. | false |
+| `letter_spacing` | More room between letters, or less: -5 to 50. | 0 |
+| `text_case` | "upper" or "lower" shows all of it in capitals or in small letters. A screen reader says the words as you wrote them. "none" in something that has another one from its holder. Not for text fields. | "none" |
+| `text_shadow` | A colour for a soft shadow that keeps text readable on a wallpaper, or more: `{ color = "#000000c0", x = 0, y = 1, blur = 4 }`. `x` and `y` move it, -20 to 20. `blur` is how soft it is, 0 to 20. | "none" |
+| `text_outline` | Colour of a line around the letters. It lies behind them. | "none" |
+| `text_outline_width` | How thick that line is, 0.5 to 8. | 1 |
+
+- **For text on the wallpaper** a dark shadow helps light letters: `text_shadow = "#000000c0"`.
+- A shadow and an outline take no room, so nothing moves when they come and go. Their colours glide, as `color` does. The rest of them changes at once.
+- With only a colour, a state keeps the softness and the place that the part gave its shadow.
+- A panel cuts off what is outside of it. A shadow that is to stick out needs `clip = false` there, or some `padding`.
+
+#### Fonts that a skin brings
+
+Put the `.ttf` or `.otf` file beside your `skin.toml`, as you do with a picture. Then use the name of the family, as Windows shows it when you open the file: `font = "Inter"`.
+In a [pack](#default-packs-and-your-own), fonts for all of its skins go into a folder called `fonts`, beside the folders of the skins.
+
+- Only this skin sees them. Nothing is installed in Windows, and two skins can bring different fonts with the same name.
+- The nearest one counts: a font beside the skin, then one of the pack, then one that is installed.
+- Save the file again and the text changes. Switch the skin off and the font is gone.
+- A file has at most 16 MB, and all fonts of a skin together 64 MB. There can be 40 of them. A file with several fonts in it (`.ttc`) or one made for websites (`.woff2`) does not work.
+- `reshell --check` says when a font is neither with the skin nor installed. The Windows font takes its place then.
+- You need the right to pass a font on. Many free ones have it in their licence, such as the SIL Open Font License. The fonts of Windows do not.
 
 ### Holders: `"row"`, `"column"`, `"grid"`, `"stack"`
 
@@ -641,7 +673,7 @@ In a list of your own, `value = "item.level"` sets that field of the entry. A te
 ### Text field: `"field"`
 
 `value = "my.name"` is the text that is typed. `placeholder` is a faint hint while it is empty. Click it to
-type. Esc leaves it. Enter does `on.enter`, or leaves when there is none. Text settings work as for text.
+type. Esc leaves it. Enter does `on.enter`, or leaves when there is none. Text settings work as for text, except `text_case` and "justify".
 
 ### Room: `"space"`
 

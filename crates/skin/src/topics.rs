@@ -34,7 +34,7 @@ impl Topic {
     pub fn says(self) -> &'static str {
         match self {
             Topic::Colors => "Background, text and outlines",
-            Topic::Text => "How large and how bold",
+            Topic::Text => "How large, how bold, and its shadow",
             Topic::Shape => "Corners, outlines, shadow",
             Topic::Place => "How large, and where",
             Topic::Movement => "Springs and delays",
@@ -63,10 +63,20 @@ impl Topic {
             Topic::All => true,
             Topic::Colors => matches!(
                 key,
-                "background" | "text_color" | "color" | "fill" | "border" | "bar" | "opacity" | "shadow"
+                "background"
+                    | "text_color"
+                    | "color"
+                    | "fill"
+                    | "border"
+                    | "bar"
+                    | "opacity"
+                    | "shadow"
+                    | "text_shadow"
+                    | "text_outline"
             ),
             Topic::Text => match key {
-                "text_size" | "text_weight" | "text_align" => true,
+                "text_size" | "text_weight" | "text_align" | "italic" | "letter_spacing" => true,
+                "text_shadow" | "text_outline" | "text_outline_width" => true,
                 "color" | "text_color" => writes,
                 _ => false,
             },

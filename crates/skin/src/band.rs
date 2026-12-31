@@ -117,6 +117,8 @@ impl Session {
             border: line,
             under: line,
             ink: line,
+            shade: line.alpha(0.0),
+            rim: line.alpha(0.0),
         };
         let key = format!("{}/~band", body.key);
         Some(Node { steady: true, through: true, ..plain(key, place, look, Motion::default()) })

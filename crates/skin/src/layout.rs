@@ -1,5 +1,6 @@
 //! Sizes and places inside a panel. First every part says how large it wants to be (`measure`), then each
 //! holder shares out what there is (`arrange`).
+use crate::lettering::Letters;
 use crate::long::Rows;
 use crate::props::{AS_FIT, Align, Num, Size};
 use crate::pull;
@@ -105,8 +106,8 @@ impl<'a> Layout<'_, 'a> {
             }
             Kind::Text => self.text(n, room, w, h.map(|_| room.1), around),
             Kind::Field(_) => {
-                let l = n.letters;
-                (LEAST_FILL, self.m.line("Ag", l.size, l.weight).1.ceil())
+                let l = &n.letters;
+                (LEAST_FILL, self.m.faced("Ag", l.size, l.weight, &l.face).1.ceil())
             }
             Kind::Slider(_) => (LEAST_FILL, 8.0),
             Kind::Icon { window: true, .. } => (24.0, 24.0),
@@ -237,14 +238,15 @@ impl<'a> Layout<'_, 'a> {
 
     /// `width` and `high`: the ones that the skin gives it.
     fn text(&self, n: &mut Inst, room: Pair, width: Option<f32>, high: Option<f32>, around: Flow) -> Pair {
-        let shown = n.props.text.as_ref().map(|t| t.show(&n.scope)).unwrap_or_default();
-        let l = n.letters;
+        let shown = shown(n);
+        let l = n.letters.clone();
+        let shown = l.case.of(&shown);
         let wrap = wraps(n, around);
         let mut most = width.map_or(room.0, |w| w.min(room.0));
         if let Some(cap) = n.cap {
             most = most.min(cap);
         }
-        n.lines = lines(&shown, l.size, l.weight, wrap.then_some(most), self.m);
+        n.lines = lines(&shown, &l, wrap.then_some(most), self.m);
         if let (true, Some(high), Some(one)) = (wrap, high, n.lines.first().map(|x| x.1)) {
             // Lines without room would lie over other parts. The last one gets the rest, and ends with dots.
             let fits = ((high / one.max(1.0)) as usize).max(1);
@@ -254,8 +256,8 @@ impl<'a> Layout<'_, 'a> {
                 n.lines.push((rest.join(" "), one));
             }
         }
-        let w =
-            n.lines.iter().map(|x| self.m.line(&x.0, l.size, l.weight).0.ceil() + 1.0).fold(0.0, f32::max);
+        let wide = |t: &str| self.m.faced(t, l.size, l.weight, &l.face).0.ceil() + 1.0;
+        let w = n.lines.iter().map(|x| wide(&x.0)).fold(0.0, f32::max);
         let h = n.lines.iter().map(|x| x.1).sum();
         (if n.cap.is_some() || wrap || cut_short(n) { w.min(most) } else { w }, h)
     }
@@ -524,8 +526,14 @@ fn widest(n: &Inst) -> f32 {
     n.kids.iter().map(widest).fold(own, f32::max)
 }
 
+/// The words of a text, as they were written.
+pub(crate) fn shown(n: &Inst) -> String {
+    n.props.text.as_ref().map(|t| t.show(&n.scope)).unwrap_or_default()
+}
+
 /// Break text at line breaks and, when `width` is given, also at spaces. Each line with its height.
-pub fn lines(text: &str, size: f32, weight: u16, width: Option<f32>, m: &dyn Measure) -> Vec<(String, f32)> {
+fn lines(text: &str, l: &Letters, width: Option<f32>, m: &dyn Measure) -> Vec<(String, f32)> {
+    let size = |t: &str| m.faced(t, l.size, l.weight, &l.face);
     let mut all: Vec<String> = vec![];
     for line in text.split('\n') {
         let Some(max) = width else {
@@ -535,7 +543,7 @@ pub fn lines(text: &str, size: f32, weight: u16, width: Option<f32>, m: &dyn Mea
         let mut now = String::new();
         for word in line.split(' ') {
             let longer = if now.is_empty() { word.to_string() } else { format!("{now} {word}") };
-            if !now.is_empty() && m.line(&longer, size, weight).0 > max {
+            if !now.is_empty() && size(&longer).0 > max {
                 all.push(std::mem::replace(&mut now, word.into()));
             } else {
                 now = longer;
@@ -544,6 +552,6 @@ pub fn lines(text: &str, size: f32, weight: u16, width: Option<f32>, m: &dyn Mea
         all.push(now);
     }
     // An empty line still takes its height.
-    let high = |l: &str| m.line(if l.is_empty() { " " } else { l }, size, weight).1.ceil();
+    let high = |l: &str| size(if l.is_empty() { " " } else { l }).1.ceil();
     all.into_iter().map(|l| (l.clone(), high(&l))).collect()
 }

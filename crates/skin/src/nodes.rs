@@ -2,6 +2,7 @@
 use crate::build::{ACCENT, GLIDE, LEAVE, PAPER, PART, Stage, TRACK, motion};
 use crate::entry::Thing;
 use crate::layout::fills;
+use crate::lettering::{self, Case};
 use crate::long::Rows;
 use crate::photos::Photo;
 use crate::places::panel_of;
@@ -50,6 +51,8 @@ impl Nodes<'_, '_> {
             border,
             under: self.paint(&under, s).unwrap_or(border),
             ink,
+            shade: NONE,
+            rim: NONE,
         }
     }
 
@@ -113,7 +116,7 @@ impl Nodes<'_, '_> {
             Kind::Shape(Shape::Circle) => (NONE, half),
             _ => (NONE, 0.0),
         };
-        let look = self.look(p, s, k.size, k.letters.color, back, radius);
+        let look = around(self.look(p, s, k.size, k.letters.color, back, radius), k);
         let motion = motion(p, PART);
         let mut n = Node {
             part: Some(k.index),
@@ -149,7 +152,7 @@ impl Nodes<'_, '_> {
     fn other(&self, k: &Inst, more: &Props, usual: crate::Spring) -> (Look, Motion) {
         let mut p = k.props.clone();
         p.lay(more);
-        let look = self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0);
+        let look = around(self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0), k);
         let mut m = motion(&p, usual);
         if more.movement.is_none() && usual == LEAVE {
             m.spring = m.spring.and(Some(LEAVE));
@@ -251,7 +254,9 @@ impl Nodes<'_, '_> {
                 let hint;
                 (n.art, hint) = self.field(k, name);
                 if hint {
-                    n.look.ink = n.look.ink.alpha(n.look.ink.a * 0.5);
+                    for c in [&mut n.look.ink, &mut n.look.shade, &mut n.look.rim] {
+                        *c = c.alpha(c.a * 0.5);
+                    }
                 }
             }
             _ => {}
@@ -317,11 +322,25 @@ impl Nodes<'_, '_> {
             y += *high;
             (!t.is_empty()).then(|| (t.clone(), r))
         });
+        let (l, align) = (&k.letters, k.props.text_align.unwrap_or(Align::At(0.5, 0.5)));
+        let spread = if align == Align::Fill {
+            let own = |t: &'_ str| self.0.m.faced(t, l.size, l.weight, &l.face).0;
+            let lines = k.lines.iter().map(|x| (&x.0[..], own(&x.0)));
+            // As they are painted, so without the empty ones.
+            let all = lettering::spread(&l.case.of(&crate::layout::shown(k)), lines, w);
+            all.into_iter().zip(&k.lines).filter(|x| !x.1.0.is_empty()).map(|x| x.0).collect()
+        } else {
+            vec![]
+        };
         Art::Text(Text {
             lines: lines.collect(),
-            size: k.letters.size,
-            weight: k.letters.weight,
-            align: k.props.text_align.unwrap_or(Align::At(0.5, 0.5)),
+            size: l.size,
+            weight: l.weight,
+            face: l.face.clone(),
+            align,
+            spread,
+            shadow: l.around.shadow(),
+            outline: l.around.outline(),
             scroll: 0.0,
             caret: None,
             selected: None,
@@ -330,19 +349,23 @@ impl Nodes<'_, '_> {
 
     /// Also whether it shows the hint, because nothing is typed.
     fn field(&self, k: &Inst, name: &Name) -> (Art, bool) {
-        let l = k.letters;
+        let l = &k.letters;
         let focus = self.0.session.focus.as_ref().filter(|f| f.key == k.key);
         let value = name.show(&k.scope);
         let shown = focus.map_or(value, |f| f.edit.text.clone());
         let p = k.props.padding.unwrap_or([0.0; 4]);
         let (w, h) = crate::layout::inner(k.size, p);
         let r = rect(p[3], p[0], w, h);
-        let wide = |t: &str| if t.is_empty() { 0.0 } else { self.0.m.line(t, l.size, l.weight).0 };
+        let wide = |t: &str| if t.is_empty() { 0.0 } else { self.0.m.faced(t, l.size, l.weight, &l.face).0 };
         let mut text = Text {
             lines: vec![(shown.clone(), r)],
             size: l.size,
             weight: l.weight,
+            face: l.face.clone(),
             align: k.props.text_align.unwrap_or(Align::At(0.0, 0.5)),
+            spread: vec![],
+            shadow: l.around.shadow(),
+            outline: l.around.outline(),
             scroll: 0.0,
             caret: None,
             selected: None,
@@ -380,6 +403,10 @@ impl Nodes<'_, '_> {
             _ => Role::Text,
         };
         let own = match &k.part.kind {
+            // Said as it was written, or words in capitals would be spelt out.
+            Kind::Text if k.letters.case != Case::None => {
+                crate::layout::shown(k).split_whitespace().collect::<Vec<_>>().join(" ")
+            }
             Kind::Text => k.lines.iter().map(|l| l.0.as_str()).collect::<Vec<_>>().join(" "),
             Kind::Meter { value, .. } => {
                 let what = match value {
@@ -410,6 +437,14 @@ impl Nodes<'_, '_> {
         }
         (!name.is_empty()).then_some((role, name))
     }
+}
+
+/// The colours of what is around letters, for a part that has any.
+fn around(l: Look, k: &Inst) -> Look {
+    if !matches!(k.part.kind, Kind::Text | Kind::Field(_)) {
+        return l;
+    }
+    Look { shade: k.letters.around.shade, rim: k.letters.around.rim, ..l }
 }
 
 /// Without place, turn or size of its own.
@@ -459,7 +494,11 @@ fn letter(title: &str, k: &Inst) -> Art {
         lines: vec![(first.to_uppercase().collect(), rect(0.0, 0.0, w, h))],
         size: (h * 0.6).max(6.0),
         weight: 600,
+        face: Default::default(),
         align: Align::At(0.5, 0.5),
+        spread: vec![],
+        shadow: None,
+        outline: None,
         scroll: 0.0,
         caret: None,
         selected: None,

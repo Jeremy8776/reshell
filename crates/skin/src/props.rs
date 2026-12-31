@@ -1,6 +1,7 @@
 //! The settings that a state can change. A panel or part has a base set, and one more for each `when`;
 //! those that hold are laid over the base, the later one in the file on top.
 use crate::Template;
+use crate::lettering::{Case, Cast};
 use crate::value::{Name, Scope, Val};
 use smooth_motion::Spring;
 use smooth_shapes::color::Color;
@@ -171,15 +172,24 @@ props! {
     least_width: f32,
     bar: Paint,
     label: Template,
-    // Text. Holders pass size, weight and colour on to what is in them.
+    // Text. Holders pass size, weight, colour and all about the letters on to what is in them.
     text: Template,
     text_size: f32,
     text_weight: u16,
     color: Paint,
+    /// [`Align::Fill`]: to both sides.
     text_align: Align,
     wrap: bool,
     shrink: bool,
     placeholder: Template,
+    font: Rc<str>,
+    italic: bool,
+    letter_spacing: f32,
+    text_case: Case,
+    text_shadow: Paint,
+    text_cast: Cast,
+    text_outline: Paint,
+    text_outline_width: f32,
     // Icons, pictures, shapes, meters and sliders.
     symbol: char,
     file: String,
@@ -211,7 +221,9 @@ impl Props {
         }
         let (top, bottom) = self.background.as_ref().map_or((None, None), |b| (Some(&b.0), Some(&b.1)));
         let (over, under) = self.border.as_ref().map_or((None, None), |b| (Some(&b.0), b.1.as_ref()));
-        for p in [top, bottom, over, under, self.color.as_ref(), self.fill.as_ref(), self.bar.as_ref()] {
+        let around = [self.text_shadow.as_ref(), self.text_outline.as_ref()];
+        let own = [top, bottom, over, under, self.color.as_ref(), self.fill.as_ref(), self.bar.as_ref()];
+        for p in own.into_iter().chain(around) {
             if let Some(Paint::Live(n)) = p {
                 out.push(n);
             }
