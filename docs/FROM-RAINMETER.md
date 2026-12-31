@@ -136,14 +136,14 @@ What you see in it:
 | `Power` | `{battery}`, `{battery.charging}`, `{power.plugged}`, `{power.mode}` |
 | `NowPlaying`, `MediaKey` | [`from = "media"`](SKIN-SETTINGS.md#what-is-playing-from--media) with the cover, and `"media play"`, `"media next"`, `"media previous"`. It works with every player that Windows knows of |
 | `WebParser` | [`from = "web"`](SKIN-SETTINGS.md#web-from--web). It reads JSON and picks by name, not with a regular expression. Each address needs a yes |
-| `WebParser` on an RSS feed | A source for feeds <!-- check after merge --> |
+| `WebParser` on an RSS feed | [`read = "feed"`](SKIN-SETTINGS.md#news-read--feed), for RSS and Atom. The skin `news` shows it |
 | `FileView`, `FolderInfo` | [`from = "folder"`](SKIN-SETTINGS.md#files-from--folder), with filters and groups. It shows the names, and never what is in the files |
 | `RecycleManager` | The same source, with [the Recycle Bin](SKIN-SETTINGS.md#the-recycle-bin) |
 | `DragDrop` | [Dragging files](SKIN-SETTINGS.md#dragging-files) into a list |
 | `InputText` | A part with `type = "field"`, inside the skin |
 | `Win7Audio` and others for the volume | `{volume}`, `{muted}`, and `value = "volume"` in a slider |
-| `AudioLevel` | The levels of the sound <!-- check after merge --> |
-| `Ping`, `Uptime` | They are new after 0.2.1 <!-- check after merge --> |
+| `AudioLevel` | [`from = "sound"`](SKIN-SETTINGS.md#how-loud-it-is-from--sound), with 1 to 64 bands. The skin `sound` shows it |
+| `Ping`, `Uptime` | [`from = "ping"`](SKIN-SETTINGS.md#whether-something-answers-from--ping), and `{uptime:span}` |
 | `SysInfo` | Its most used ones: `{network}`, `{system.light}`, `{system.accent}`, `{language}`. A list with [`of = "screens"`](SKIN-SETTINGS.md#the-screens) for the screens |
 | `WiFiStatus` | `{network}` for the name, `{network.kind}`, `{wifi}` for on or off. Not the strength |
 | `Process` | `of = "apps"` has every window. For the number of processes there is the counter `\System\Processes` |
@@ -168,8 +168,8 @@ What you see in it:
 | `Rotator` | `rotate = "{my.angle}"` on any part |
 | `Shape` | `type = "shape"`: a box, a circle, or a figure of points. Any part also has `background`, `border` and `radius` |
 | `Button` | Any part with `on.click`. How it looks is in `when.hover` and `when.pressed` |
-| `Line`, `Histogram` | Graphs <!-- check after merge --> |
-| `SVG` | Pictures of this kind <!-- check after merge --> |
+| `Line`, `Histogram` | [`type = "graph"`](SKIN-SETTINGS.md#graph-graph), as a line, an area or bars |
+| `SVG` | A [picture](SKIN-SETTINGS.md#picture-image) can be an `.svg` |
 | `TextEdit` | `type = "field"` |
 | A meter for each entry, such as `MeterFile1` to `MeterFile20` | **One** part, and a part of `type = "list"` that makes a copy for each entry |
 | `Container` | `content` of a panel or a holder. What sticks out of a panel is cut off, unless it has `clip = false` |
@@ -180,7 +180,7 @@ What you see in it:
 | `FontFace`, `FontSize` | `font` at the top of the file, `text_size` in pixels |
 | `FontColor=255,255,255,150` | `color = "#ffffff96"`, or a name from `[colors]` |
 | `StringStyle=Bold` | `text_weight = 700`, or any other weight |
-| `StringStyle=Italic`, `StringEffect=Shadow` | Settings of their own <!-- check after merge --> |
+| `StringStyle=Italic`, `StringEffect=Shadow` | `italic = true`, `text_shadow`, and `text_outline` for a line around the [letters](SKIN-SETTINGS.md#how-letters-look) |
 | `ClipString` | `wrap`, with `width` or `height` |
 | `SolidColor`, `GradientAngle` | `background`, also with two colours from top to bottom |
 | `Hidden` | `when` with another `content`, or `opacity = 0` with `mouse = false` |
@@ -231,9 +231,9 @@ What you see in it:
 | `AlwaysOnTop` from -2 to 2 | `layer = "desktop"`, `"normal"` or `"top"` |
 | `Draggable` | `drag`, and "Pin it here" for the person |
 | `SnapEdges` | Snap to a grid, and bars that join: see [move things](GUIDE.md#move-things) |
-| `ClickThrough` | `mouse = false` for a part. For a whole skin, a setting <!-- check after merge --> |
+| `ClickThrough` | `mouse = false` for a part or a panel. For a whole skin, the person chooses it on its page |
 | `AlphaValue`, `OnHover` | `opacity`, and `when.hover` |
-| Zoom | A setting for each skin <!-- check after merge --> |
+| Zoom | "Size" on the page of a skin, 50% to 300%. The settings have one for all skins |
 | `Blur`, `BlurRegion` and other glass | `backdrop = "blur"`, `"bent"` or `"frost"` |
 | Leaving room for a bar, by hand in Windows | `reserve = true` |
 
@@ -271,7 +271,7 @@ A script is [Luau](https://luau.org), a Lua of today with `+=` and `//`. It is t
 | Can bring plugins, which are programs | Can bring no program at all |
 | Can switch on a skin or a layout after it is installed | Everything starts switched off, and the person sees first what it will ask for |
 | Keeps files of variables at an update | What you filled in stays. So do your own copies. More in [pass on a skin](SHARING.md) |
-| Can bring fonts | Fonts in packages <!-- check after merge --> |
+| Can bring fonts | Can [bring fonts](SKIN-SETTINGS.md#fonts-that-a-skin-brings) too. Only its skins see them, and nothing is installed |
 
 ## Different on purpose
 
@@ -292,7 +292,7 @@ A script is [Luau](https://luau.org), a Lua of today with `+=` and `//`. It is t
 Think of these before you begin:
 
 - **Sums in the skin file.** `width = "{my.size}"` works, `width = "{my.size} * 2"` does not. That needs a script.
-- **Curves, arcs and gradients at an angle** as `Shape` has them. A figure has straight lines, and a gradient goes from top to bottom.
+- **Curves and gradients at an angle** as `Shape` has them. A figure has straight lines, and a gradient goes from top to bottom. An `.svg` drawing can have both, but does not change its form. Arcs are [meters](SKIN-SETTINGS.md#meter-meter).
 - **Reading web pages** with a regular expression, and reading text files. A source from the web can bring pictures, but only from addresses that the person allowed.
 - **Temperatures and fans**, and the values of tools such as HWiNFO, except through [helpers](HELPERS.md).
 - **Strips of frames** for animation, and playing sounds.

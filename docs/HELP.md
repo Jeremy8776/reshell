@@ -95,7 +95,7 @@ A source gives a skin its data, such as the weather. When it says nothing:
 3. **Read what the page says.** The reason stands there, such as "no connection" or "no such counter".
 4. **Notifications** can be switched off for all programs in Windows: Settings, Privacy and security, Notifications.
 5. **What you have copied:** the history has to be on in Windows Settings, System, Clipboard.
-6. **At work or at school** a proxy can stand between you and the internet. Up to version 0.2.1 Reshell cannot go through one. <!-- check after merge -->
+6. **At work or at school** a proxy can stand between you and the internet. Switch on "Use the proxy of Windows" in the settings. Version 0.2.1 does not have that yet.
 
 When a source fails, the last good answer stays. It tries again by itself.
 
@@ -140,7 +140,8 @@ GitHub builds the file from the source that everybody can read. See the [code si
 - **"Reshell does not find its folder "skins""**: you have started it from inside the ZIP file. Extract the whole file first, then start it from there.
 - **Nothing happens at a double-click:** it may run already. Look for its icon beside the clock.
 - **It ended by itself:** start it again. What happened is in `crash.txt`. Please send us [a report](#report-a-problem).
-- **It ends again at each start:** move `settings.toml` out of `%LOCALAPPDATA%\Reshell`. Then it starts with only the skin `starter`, and you can switch your skins on one by one until you know which one it was.
+- **It started without your skins:** Reshell crashed twice within five minutes, so it left them off. The control panel shows them. Switch them on one by one until you know which one it was. `reshell --safe` starts it like that when you want it.
+- **It still ends at each start:** move `settings.toml` out of `%LOCALAPPDATA%\Reshell`. Then it starts with only the skin `starter`, and you can switch your skins on one by one until you know which one it was.
 
 ## Start afresh
 
@@ -203,7 +204,7 @@ They do not know of each other, so both can run. Skins of Rainmeter do not run i
 
 ### Will an update delete my skins?
 
-No. It replaces only the skins that come with Reshell. What you copied or made stays.
+No. It replaces only the skins that come with Reshell. What you copied or made stays, and an [old version of a skin that you changed](INSTALL.md#update) is kept.
 
 ### What does it cost?
 

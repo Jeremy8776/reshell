@@ -6,7 +6,7 @@ Your bar, dock, Start panel, launcher and widgets, made of text files that you c
 once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
 
 **One system for all of it.** A bar from here, a dock from there and a widget from somewhere else are each a program of their own. In
-Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 24 that come with it, or
+Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 27 that come with it, or
 [build your own](#build-your-own) and [share it](#submit-your-skin).
 
 <p align="center">
@@ -52,16 +52,15 @@ Have you built a bar or a widget of your own? [Bring the idea over](docs/FIRST-W
 
 You need Windows 11.
 
-1. Download the ZIP file from the [newest release](https://github.com/Jeremy8776/reshell/releases/latest).
-2. Extract all of it to a folder that may stay, for example in your user folder.
-3. Double-click `reshell.exe`.
+1. Download `reshell-VERSION-setup.exe` from the [newest release](https://github.com/Jeremy8776/reshell/releases/latest) and run it. It needs no administrator rights.
+2. No installer there, as for version 0.2.1, or do you want none? Take the ZIP file, extract all of it to a folder that may stay, and double-click `reshell.exe`.
 
 The control panel opens. What to do next is in [everyday use](docs/GUIDE.md). Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
 side. Later you find the control panel behind Reshell's icon beside the clock.
 
-To quit, use the control panel or right-click that icon. To update, quit and extract the new ZIP file to the same place. That replaces the
-skins that come with Reshell, also one that you have changed, but not your own copies. Reshell can tell you when there is a new version. It asks you first
-whether it may look.
+To quit, use the control panel or right-click that icon. To update, run the new installer, or quit and extract the new ZIP file to the same place. Your own copies stay, and what you
+changed in a skin that comes with Reshell is kept in the folder `replaced`. Reshell can tell you when there is a new version. It asks you first
+whether it may look. Each step, and how to remove it again, is in [install, update, remove](docs/INSTALL.md).
 
 <details>
 <summary><b>Build it yourself</b></summary>
@@ -115,6 +114,7 @@ cargo run -p reshell -- --panel
 There are also `controls` with sound, screens, network and power in one panel, `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
 `desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification, the volume, or a program that asks you something,
 `calendar` with the month on the desktop and what is on, `tasks` with what there is to do today, `weather` with the days to come,
+`system` with how busy the computer is and graphs of the last minutes, `sound` with bars that move with whatever plays, `news` with the headlines of a site that you choose,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `explorer`, a file window that can open in place of Windows Explorer,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
@@ -127,6 +127,7 @@ Everything on this page is a skin, and you can open, copy and change each one. B
 |---|---|
 | **Change the colours of everything** | Click a theme on the page "Themes" of the control panel. Ten come with it, light and dark, and your own is [one small file](docs/SKIN-SETTINGS.md#themes) |
 | **Change one skin** | "Make a copy" on its page, then "Change its look": sliders and colour pickers, no typing |
+| **Keep a copy up to date** | When the skin that yours was made from gets better, its page shows what is new and takes it over with one press. Your changes stay. See [bases](docs/BASES.md) |
 | **Build one from nothing** | Follow [your first widget](docs/FIRST-WIDGET.md): from an empty file to a widget of your own in four small steps |
 
 <p align="center">
@@ -187,6 +188,8 @@ color = "#17181d"
 - **A mistake breaks nothing.** The last good version stays on the screen, and a message names the line and what you may have meant.
 - **Everything moves on springs**, and you can interrupt any movement.
 - **It can show nearly anything**: your windows, what is playing, files, calendars, the load of the computer, or [JSON from the web](docs/SKIN-SETTINGS.md#web-from--web).
+- **Graphs, arcs, SVG drawings and fonts of your own** are a few lines in the skin file, with no script.
+- **"Live values"** on the page of a skin shows what it reads while it runs, which states are on, and what its scripts print.
 - **Scripts are optional.** Small ones in Luau can calculate and react. Most of the skins above have none.
 - **An assistant can help.** Give it [skin settings](docs/SKIN-SETTINGS.md) and a skin that you like. `.\reshell.exe --check hello` tells it what is wrong.
 
@@ -231,11 +234,13 @@ A program or an assistant asks, and you press its button on the island. Any prog
 | **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
 | **The icons on the desktop** | Reshell can hide them, which is off until you switch it on. It is the same as "Show desktop icons" in Windows' own menu of the desktop, so that always brings them back. Reshell does it by itself when it quits, crashes or is ended |
 | **Skins** | A skin cannot hide the taskbar or the icons on the desktop, or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
+| **Commands from outside** | Programs that run as you can open panels and switch skins, layouts and themes with `reshell --do`. They can allow nothing and change no other setting. [More](docs/COMMANDS.md) |
 | **Skins of other people** | A package is looked at as a whole before anything is installed, and can hold no programs. It is installed switched off, with nothing allowed. A new version can take the place of the old one, and files that you changed are kept. [More](docs/SHARING.md#install-a-package) |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one. It goes to another computer only after a yes for just that one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
 | **What you have copied** | A skin sees it only after a yes to a question of its own. It is the history of Windows itself: Reshell saves nothing of it, and never switches it on. What a password manager keeps out of that history is never shown |
 | **Your calendars** | Their addresses, and the key that a sign-in gives, are encrypted for your Windows account and never shown. You sign in in your browser, so Reshell never sees your password. A skin sees events, tasks and notes only after you allowed it, and never an address. Reshell reads what you connect and changes nothing there |
+| **Helpers** | A program of your own can hand data to a skin. No skin can bring one along or choose one. Reshell shows you the whole command and asks before it runs it the first time. A helper can do all that you can do, so allow only one that you trust. [More](docs/HELPERS.md) |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
 | **The Windows key** | Off until you choose it. It needs a keyboard hook, which only looks for that one key and passes every key on |
 | **Alt+Tab** | Off until you choose it. Its hook holds back Tab and Esc while Alt is down, and only when Reshell has just said that it will act on them. When Reshell quits, hangs or crashes, Windows' own is back |
@@ -277,7 +282,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 |---|---|
 | `crates/skin` | The format: checking, states, layout and movement. No Windows code |
 | `crates/script` | Runs the scripts of a skin and holds them to their limits |
-| `crates/sources` | Reads counters, what is playing, the names in folders, files by a part of their name, notifications, the clipboard history, JSON from the web, connected calendars and accounts, for the data sources of skins |
+| `crates/sources` | Reads counters, what is playing, the names in folders, files by a part of their name, notifications, the clipboard history, JSON and feeds from the web, how loud the sound is, pings, what helpers say, connected calendars and accounts, for the data sources of skins |
 | `crates/service` | What a service with a sign-in is, from a small description in TOML. No Windows code |
 | `crates/items` | Events, tasks and notes: days, time zones, what repeats, and calendar files. No Windows code |
 | `crates/address` | Which web addresses a skin may name, and what may be behind them |

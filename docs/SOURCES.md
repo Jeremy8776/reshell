@@ -16,8 +16,9 @@ What is built, and where each is described:
 | `"clipboard"` | Yes. Not in this design | [What you have copied](SKIN-SETTINGS.md#what-you-have-copied-from--clipboard) | [Decisions](DECISIONS.md) |
 | `"items"` | Yes. Not in this design | [Events, tasks and notes](SKIN-SETTINGS.md#events-tasks-and-notes-from--items) | [Connect anything](CONNECTIONS.md) |
 | `"new_files"` | Yes. Not in this design | [New files](SKIN-SETTINGS.md#new-files) | [Files and menus](FILES.md) |
-| `"helper"` | After version 0.2.1 <!-- check after merge --> | [Helpers](HELPERS.md) | [Below](#helper) |
-| Feeds, ping, levels of the sound | After version 0.2.1. Not in this design <!-- check after merge --> | [Data sources](SKIN-SETTINGS.md#data-sources) | |
+| `"helper"` | 31/12/2026 | [Helpers](HELPERS.md) | [Below](#helper) |
+| Feeds, with `"web"` | 31/12/2026. Not in this design | [News](SKIN-SETTINGS.md#news-read--feed) | [Decisions](DECISIONS.md) |
+| `"ping"`, `"sound"` | 31/12/2026. Not in this design | [Ping](SKIN-SETTINGS.md#whether-something-answers-from--ping), [sound](SKIN-SETTINGS.md#how-loud-it-is-from--sound) | [Decisions](DECISIONS.md) |
 
 Before there were sources, a skin could only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show
 anything: the weather, the song that is playing, the load of the graphics card, a folder, or what a program of your own says.
@@ -302,9 +303,9 @@ skin shows, as any web page does.
    Skin: a player with the graphics card's load beside it.
 2. **Built.** **Folder.** Skins: `files`, the files of the desktop, and `stack`, which opens from a dock.
 3. **Built.** **`ask` and web**, with `pick`, `rows` and `sample.json`. Skin: `weather`.
-4. **Helper.** It has [a page of its own](HELPERS.md), which says what is built. <!-- check after merge -->
+4. **Built.** **Helper.** It has [a page of its own](HELPERS.md). Example: `examples`, with temperatures.
 
-Signing should come before step 4 reaches other people: an unsigned program that starts hidden programs looks bad to virus scanners.
+Step 4 is not in a release yet. Signing should come before it reaches other people: an unsigned program that starts hidden programs looks bad to virus scanners.
 
 ### Tests that must be there
 
@@ -317,7 +318,7 @@ Signing should come before step 4 reaches other people: an unsigned program that
 
 ## Left out on 27/12/2026
 
-RSS, which has come since <!-- check after merge -->. Sending data (POST), orders to a helper, and reading what is in a file are still left out. Calendars, and files with events, tasks and notes, are in: the person
+RSS, which has come since. Sending data (POST), orders to a helper, and reading what is in a file are still left out. Calendars, and files with events, tasks and notes, are in: the person
 [connects](CONNECTIONS.md) them, and a skin sees only what is in them.
 
 ## Decided by Jeremy on 27/12/2026

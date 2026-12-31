@@ -17,6 +17,7 @@ fn wrong(src: &str) -> String {
 fn follow(d: &mut Desk, seen: &[usize], now: Instant) -> bool {
     let world = World {
         data: &d.data,
+        names: DayNames::english(),
         apps: &[],
         programs: &[],
         tray: &[],
@@ -214,6 +215,7 @@ fn a_picture_of_a_skin_has_the_same_past_each_time() {
         let mut d = Desk::new(&panel("'g'", "[part.g]\ntype='graph'\nvalue='cpu'\nsmooth=true"));
         let world = World {
             data: &d.data,
+            names: DayNames::english(),
             apps: &[],
             programs: &[],
             tray: &[],

@@ -562,7 +562,7 @@ the theme. That is for drawings of one colour, such as icons. Without `color` a 
 - Scripts, links, a DOCTYPE and entities are refused, because a drawing can come from anybody. Titles and the notes of drawing programs are left out.
 - It can have 1 MB, 2,000 shapes that are 32 deep inside each other, and 50 uses of a `clipPath`.
 
-Animated GIFs are not supported, and will not be: one that moves keeps the computer busy as long as it can be seen, and looks the same in every theme. Use [movement](#movement) or a [script](#scripts) with shapes, drawings and symbols.
+Animated GIFs are not supported, and will not be: one that moves keeps the computer busy as long as it can be seen, and looks the same in every theme. Use [movement](#movement) or a [script](SCRIPTS.md) with shapes, drawings and symbols.
 
 ### Live picture of a window: `"window"`
 

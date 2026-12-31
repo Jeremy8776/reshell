@@ -6,7 +6,7 @@ Reshell is a desktop for Windows 11 made of text files. Choose what you want to 
 
 | Page | What is in it |
 |---|---|
-| [Install, update, remove](INSTALL.md) | From the ZIP file to the first start, a new version, and taking it away again <!-- check after merge --> |
+| [Install, update, remove](INSTALL.md) | From the ZIP file to the first start, a new version, and taking it away again |
 | [Everyday use](GUIDE.md) | The control panel, skins, bars, themes, layouts, and Reshell in place of parts of Windows |
 | [Help](HELP.md) | When something is not as you expect, and questions that people ask |
 | [Connect anything](CONNECTIONS.md) | Your calendars, tasks and notes in every skin |
@@ -24,7 +24,7 @@ Reshell is a desktop for Windows 11 made of text files. Choose what you want to 
 | [Skin settings](SKIN-SETTINGS.md) | The reference: every setting, with defaults and limits |
 | [Scripts](SCRIPTS.md) | What a script can do and what it cannot |
 | [Frosted glass](FROST.md) | A real glass for your panels |
-| [Bases](BASES.md) | Your copy keeps up with the skin that it came from <!-- check after merge --> |
+| [Bases](BASES.md) | Your copy keeps up with the skin that it came from |
 | [Pass on a skin](SHARING.md) | One file for other people |
 | [Words](TERMS.md) | Widget, shell, skin and theme |
 
@@ -32,8 +32,8 @@ Reshell is a desktop for Windows 11 made of text files. Choose what you want to 
 
 | Page | What is in it |
 |---|---|
-| [Commands](COMMANDS.md) | Tell a running Reshell something from outside <!-- check after merge --> |
-| [Helpers](HELPERS.md) | A program of your own hands data to a skin <!-- check after merge --> |
+| [Commands](COMMANDS.md) | Tell a running Reshell something from outside |
+| [Helpers](HELPERS.md) | A program of your own hands data to a skin |
 | [Services](SERVICES.md) | Describe a service with a sign-in |
 
 ## How it is built

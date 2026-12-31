@@ -17,20 +17,31 @@ An update replaces the skins that come with Reshell, but never your copies, your
 - **For skin makers:** `heads` over the groups of a list of your own, and a grid whose parts share the room, with `columns = "fit"` and `align = "fill"`.
 - **Documentation:** [everyday use](docs/GUIDE.md), [help](docs/HELP.md), [recipes](docs/RECIPES.md) and a page for people who come [from Rainmeter](docs/FROM-RAINMETER.md), all with a list of [contents](docs/README.md).
 
-<!-- check after merge: the lines from here to the next heading are from the other branches of this round -->
+- **An installer.** It needs no administrator rights, and you can remove Reshell in the settings of Windows. The ZIP file stays. [Install, update, remove](docs/INSTALL.md).
+- **`reshell --remove`** takes back everything that Reshell has changed in Windows.
+- **A copy of a skin follows its base.** When the skin that yours was made from gets better, you see what is new and take it over with "Update" or `reshell --base`. Nothing changes by itself, and your old files are kept. [Bases](docs/BASES.md).
+- **Three new skins:** `system` with graphs of how busy the computer is, `sound` with bars that move with the music, and `news` with the headlines of a site that you choose.
+- **The size of a skin,** from 50% to 300%, for one or for all. And clicks can go through a skin that is only there to look at.
+- **A safe start.** After two crashes within five minutes Reshell starts without skins and shows how to switch them on again. `reshell --safe` does the same.
+- **Telling Reshell something from outside:** `reshell --do` and `--list`, for scripts, macro keys and assistants. [Commands](docs/COMMANDS.md).
+- **Helpers:** a skin can show what a program of your own says, such as temperatures. Reshell asks before it runs one, and no skin can bring one along. [Helpers](docs/HELPERS.md).
+- **The proxy of Windows.** Reshell can go online through it. That is off until you switch it on.
 
-- **A copy of a skin keeps up with the one that it came from.** [Bases](docs/BASES.md).
-- **Three new skins:** `system`, `sound` and `news`.
-- **Telling Reshell something from outside:** `reshell --do` and `--list`. [Commands](docs/COMMANDS.md).
-- **Helpers:** programs of your own that hand data to a skin, after a yes. [Helpers](docs/HELPERS.md).
-- **For skin makers:** graphs, SVG pictures, italic text, shadows and outlines of text, fonts in a package, sources for feeds, ping and the levels of the sound, and values for the uptime and the addresses of the computer.
-- **For each skin:** its size, and letting clicks through it.
-- **A safe start,** for when a skin brings Reshell down each time.
-- **A proxy** between you and the internet.
-- **Installing, updating and removing** has [a page of its own](docs/INSTALL.md).
+New for skin makers, all in [skin settings](docs/SKIN-SETTINGS.md):
+
+- **Text** can be italic, spaced, in capitals and even at both sides, with a shadow or an outline.
+- **Fonts:** a skin or a pack can bring its own. Nothing is installed in Windows.
+- **Graphs** as lines, areas or bars. Meters can be arcs, and bars can fill in any direction.
+- **SVG drawings** stay sharp at any size and can follow the theme.
+- **Sources:** `ping`, `sound`, `helper`, and `read = "feed"` for RSS and Atom.
+- **Values:** `uptime`, `computer`, `user`, `network.address`, `network.address6`, `battery.left` and `week.first`, and the format `:span`.
+- **"Live values",** a page that shows what a skin reads and does at this moment. `--render` has `--zoom`, and `--check` names a font that is missing.
+- **`mouse = false`** lets clicks through one panel.
 
 ### Changed
 
+- **Days and months have their names in the language of your Windows region,** and calendars begin the week as Windows does. A skin that should stay English needs `language = "en"`.
+- **An update keeps what you changed.** If you changed a skin that comes with Reshell, your old files go to the folder `replaced`, and Reshell tells you. With the ZIP file this works from this version on.
 - **The island shows the newest notification.** One with buttons that you have not answered makes room after 15 seconds, and a number says that it waits.
 - **Joined bars** are one sheet of glass, so nobody sees where they meet.
 - **The control panel** takes the theme that most of your skins have.

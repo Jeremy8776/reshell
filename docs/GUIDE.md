@@ -82,8 +82,9 @@ Click a pack, and every skin in it has a picture. **The switch on a picture puts
 | `tray` | Click the arrow on the bar: the icons of programs beside the clock. Click one, right-click it, or hold the mouse on it. The first click asks for your permission. A few programs do not answer to it, such as EarTrumpet |
 | `start` | Click "Start" on the bar. Right-click a program to pin it. [The Windows key](#the-windows-key) can open it |
 | `starter` | Your windows, the load of the computer and the clock. A good one to copy for your own |
-
-New since 0.2.1, and with a line of their own on their pages in the control panel: `system`, `sound` and `news`. <!-- check after merge -->
+| `system` | Look at the desktop: processor, memory, graphics card, network and disk, with graphs of the last minutes. New after 0.2.1 |
+| `sound` | Play music: bars on the desktop move with it. New after 0.2.1 |
+| `news` | On its page, fill in the address of a feed, then allow it once: the newest headlines of that site. A click opens one in your browser. New after 0.2.1 |
 
 ### The launcher
 
@@ -118,7 +119,9 @@ edge stays at such an edge. Only when an edge is full does a bar stand in a seco
 **Widgets** go anywhere on the desktop. Pull them by any place that is no button.
 
 - Reshell remembers where you put things. **"Put it back"** on the page of the skin undoes that.
-- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. Both are in the settings under "Moving things", and in the menu of Shift and right click.
+- **Larger or smaller.** Hold Shift, right-click the skin and choose "Larger" or "Smaller". For all skins at once: the settings, "Moving and size".
+- **Clicks go through it.** The page of a skin has that under "Mouse". You cannot click the skin then. To take it back, click Reshell's icon beside the clock and open the page of the skin.
+- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. Both are in the settings under "Moving and size", and in the menu of Shift and right click.
 - **"Pin it here"** in the menu of Shift and right click keeps a panel where it is.
 - **Another order.** Pull the icons beside the clock in `tray`, and the pinned programs in `stack` and `start`, to where you want them. With the keyboard: Alt, Shift and an arrow.
 

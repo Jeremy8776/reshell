@@ -25,6 +25,7 @@ You need Rust and Microsoft's C++ build tools: the two commands are in the [READ
 | Paint a picture of a skin without showing it | `cargo run -p reshell -- --render mine mine.png --open` |
 | Make a package | `cargo run -p reshell -- --pack mine`, or `--pack packs/frosted-glass` |
 | Give the taskbar back | `target\debug\reshell.exe --restore` |
+| Take back all that Reshell changed in Windows | `target\debug\reshell.exe --remove`. With `--everything` your own skins and settings go to the Recycle Bin too |
 | Run the tests of one package | `cargo test --locked -p reshell-skin` |
 
 - **Pictures.** The windows, programs and readings in them are made up. Without `--open` they have only the panels that are open from the start. `--theme paper` paints them in the colours of that theme, and `--wallpaper lake.jpg` puts a picture of yours behind them.
@@ -52,9 +53,10 @@ Build output stays in `target` and is ignored by Git. GitHub checks format, lint
 | [Scripts](docs/SCRIPTS.md) | What a script can do and what it cannot |
 | [Panels](docs/PANELS.md) | The design of the format |
 | [Data sources](docs/SOURCES.md) | The design of what a skin can read, and which parts are built |
-| [Helpers](docs/HELPERS.md) | Programs of your own that hand data to a skin <!-- check after merge --> |
-| [Commands](docs/COMMANDS.md) | Telling a running Reshell something from outside <!-- check after merge --> |
-| [Bases](docs/BASES.md) | How a copy of a skin hears of changes in the one that it came from <!-- check after merge --> |
+| [Helpers](docs/HELPERS.md) | Programs of your own that hand data to a skin. An example is in `examples`, which nothing installs |
+| [Commands](docs/COMMANDS.md) | Telling a running Reshell something from outside |
+| [Install, update, remove](docs/INSTALL.md) | The installer and the ZIP file. Their code is in `packaging` and `crates/reshell/src/setup` |
+| [Bases](docs/BASES.md) | How a copy of a skin follows the one that it came from. `python tools/base-changes.py v0.2.1 HEAD` lists what changed in the default skins, for the text of a release |
 | [Pass on a skin](docs/SHARING.md) | Making, submitting and installing a package, and what may be in one |
 | [Connect anything](docs/CONNECTIONS.md), [Services](docs/SERVICES.md) | Calendars, files, and services with a sign-in |
 | [Answer programs](docs/ASK.md) | How a program, a script or an assistant asks something, and the hook for Claude Code |
