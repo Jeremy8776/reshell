@@ -4,7 +4,7 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
-## Unreleased
+## 0.3.0 (31/12/2026)
 
 ### New
 
@@ -52,6 +52,7 @@ New for skin makers, all in [skin settings](docs/SKIN-SETTINGS.md):
 - **Another computer is only asked after your yes.** An address with too many `\` in front, such as `\\\server\share`, reached that computer without the question, and Windows signs in there as you.
 - **Nothing is lost when a file is busy.** When another program held one of Reshell's own files for a moment, such as your answers or your pinned programs, the next change could write over all that was in it.
 - **An answer that could not be saved** counts for no window of the skin, and what you clicked is not done.
+- **No name in a skin can steer the terminal** in which you check, pack or paint that skin.
 - **An SVG drawing** whose gradients refer to each other in a ring is refused however their names are written. Two gradients that go on from another one cannot have the same `id`.
 
 ## 0.2.1 (30/12/2026)

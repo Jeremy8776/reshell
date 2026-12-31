@@ -53,7 +53,7 @@ Have you built a bar or a widget of your own? [Bring the idea over](docs/FIRST-W
 You need Windows 11.
 
 1. Download `reshell-VERSION-setup.exe` from the [newest release](https://github.com/Jeremy8776/reshell/releases/latest) and run it. It needs no administrator rights.
-2. No installer there, as for version 0.2.1, or do you want none? Take the ZIP file, extract all of it to a folder that may stay, and double-click `reshell.exe`.
+2. Or without an installer: take the ZIP file, extract all of it to a folder that may stay, and double-click `reshell.exe`.
 
 The control panel opens. What to do next is in [everyday use](docs/GUIDE.md). Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
 side. Later you find the control panel behind Reshell's icon beside the clock.
