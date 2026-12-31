@@ -64,7 +64,11 @@ pub fn group_of(file: &Path) -> Group {
 /// What the pack calls itself with its maker, or else its folder.
 fn title(pack: &Path) -> String {
     let (name, author) = said(pack);
-    if author.is_empty() { name } else { format!("{name}, by {author}") }
+    if author.is_empty() {
+        name
+    } else {
+        crate::words::say!("{name}, by {author}", name = name, author = author)
+    }
 }
 
 /// The same without the maker.

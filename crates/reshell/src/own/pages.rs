@@ -1,5 +1,6 @@
 //! Tests of the pages of the control panel without a window: what is on which page, and that all of it can be
 //! reached on a small screen as well.
+mod german;
 mod single;
 
 use super::facts::{Facts, tests::facts, values};
@@ -40,6 +41,7 @@ impl Page {
         session.my.extend(super::share_page::made());
         session.my.extend(super::base_page::values(&Default::default()));
         session.my.extend(super::live_page::made());
+        session.my.extend(super::language_page::made());
         session.my.extend(crate::safe::values(None, &[], |_| None));
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
@@ -273,12 +275,9 @@ fn each_page_has_what_belongs_to_it() {
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
     let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
-    let settings = settings.chain(["all_less", "all_more"]).chain([
-        "update_check",
-        "setting_switch",
-        "setting_switch",
-        "setting_button",
-    ]);
+    let settings =
+        settings.chain(["all_less", "all_more"]).chain(["update_check", "setting_switch", "setting_switch"]);
+    let settings = settings.chain(["language_choice"; 5]).chain(["setting_button"]);
     assert_eq!(p.stops(), settings.collect::<Vec<_>>());
     // The shortcut of a skin leads there.
     p.go("skin");
@@ -381,15 +380,9 @@ fn a_newer_version_has_its_buttons_for_the_keyboard() {
         p.session.my.extend(crate::update::Updates::with_newer().values());
         p.click("to_settings");
         let stops = p.stops();
-        let ours = [
-            "update_page",
-            "update_skip",
-            "update_check",
-            "setting_switch",
-            "setting_switch",
-            "setting_button",
-        ];
-        assert_eq!(stops[stops.len() - 6..], ours);
+        let ours = ["update_page", "update_skip", "update_check", "setting_switch", "setting_switch"];
+        // After them only the languages and the way out.
+        assert_eq!(stops[stops.len() - 11..][..5], ours);
         p.all_in_reach();
     }
 }

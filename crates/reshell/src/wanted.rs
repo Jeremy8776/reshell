@@ -1,5 +1,6 @@
 //! Which data sources the open panels of all skins want to have read: each thing once, whatever a skin calls it, and as often
 //! as the one that wants it most often. `sources.rs` has it read.
+use crate::words::{self, say};
 use reshell_address::Target;
 use reshell_items::Span;
 use reshell_skin::{Feed, FileSort, FolderView, Origin, Reads, Skin};
@@ -109,54 +110,71 @@ fn sort(s: FileSort) -> Sort {
     }
 }
 
-/// A line for `--check`: the source was found, and this is what it would read.
+/// A line for `--check` and for the page with the live values: the source was found, and this is what it would read.
 pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
-        Origin::Media => "what is playing, when it changes".to_string(),
-        Origin::Ping { host, every } => format!("whether {host} answers a ping, every {every} s"),
+        Origin::Media => say!("what is playing, when it changes"),
+        Origin::Ping { host, every } => {
+            say!("whether {host} answers a ping, every {n} s", host = host, n = every)
+        }
         Origin::Sound { bands } => {
-            format!("how loud the sound of this computer is, in {bands} bands, while something plays")
+            say!("how loud the sound of this computer is, in {n} bands, while something plays", n = bands)
         }
-        Origin::Notices => "the notifications of Windows, looked for every 3 s".to_string(),
+        Origin::Notices => say!("the notifications of Windows, looked for every 3 s"),
         Origin::Questions => {
-            "notifications with buttons, looked for every 3 s, and what programs ask Reshell".to_string()
+            say!("notifications with buttons, looked for every 3 s, and what programs ask Reshell")
         }
-        Origin::Clips => "the texts in the clipboard history of Windows, when it changes".to_string(),
-        Origin::NewFiles => "the kinds of new files that Windows and your programs offer, once".to_string(),
+        Origin::Clips => say!("the texts in the clipboard history of Windows, when it changes"),
+        Origin::NewFiles => say!("the kinds of new files that Windows and your programs offer, once"),
         Origin::Search { folders, find } => {
-            let all = folders.join(", ");
-            format!("files by their names in {all} and all folders inside, while my.{find} has letters")
+            say!(
+                "files by their names in {folders} and all folders inside, while my.{name} has letters",
+                folders = folders.join(", "),
+                name = find
+            )
         }
-        Origin::Folder { folder, .. } => format!("the names in the folder {folder}, when they change"),
+        Origin::Folder { folder, .. } => {
+            say!("the names in the folder {folder}, when they change", folder = folder)
+        }
         Origin::Items(i) => items(i),
         Origin::Counter { path, every, .. } if f.from.lists() => {
-            format!("the counters {path}, as a list every {every} s")
+            say!("the counters {path}, as a list every {n} s", path = path, n = every)
         }
-        Origin::Counter { path, every, .. } => format!("the counter {path}, every {every} s"),
+        Origin::Counter { path, every, .. } => {
+            say!("the counter {path}, every {n} s", path = path, n = every)
+        }
         Origin::Web(w) => {
             let whole = w.whole();
             let asks: Vec<&str> = w.asks().into_iter().filter(|n| Some(*n) != whole).collect();
             let asks = asks.join(", ");
-            let when = if asks.is_empty() { asks } else { format!(", with what is filled in for {asks}") };
-            let host = whole.map_or(w.host.clone(), |n| format!("the address that is filled in for {n}"));
-            let what = if w.form == Reads::Feed { "the news" } else { "an answer" };
-            format!("{what} from {host}, every {} s{when}", w.every)
+            let host =
+                whole.map_or(w.host.clone(), |n| say!("the address that is filled in for {name}", name = n));
+            let what = match w.form {
+                Reads::Feed => say!("the news from {host}, every {n} s", host = host, n = w.every),
+                _ => say!("an answer from {host}, every {n} s", host = host, n = w.every),
+            };
+            match &asks[..] {
+                "" => what,
+                asks => say!("{what}, with what is filled in for {names}", what = what, names = asks),
+            }
         }
-        Origin::Helper(h) => format!("what your helper {} says, when it says something new", h.helper),
+        Origin::Helper(h) => {
+            say!("what your helper {name} says, when it says something new", name = h.helper)
+        }
     };
     format!("data.{}: {what}", f.name)
 }
 
 fn items(i: &reshell_skin::Items) -> String {
-    let kinds = i.kinds.iter().map(|k| format!("{}s", k.name())).collect::<Vec<_>>().join(", ");
-    let day = i.day.as_ref().map_or("today".into(), |d| format!("the day in my.{d}"));
-    let around = match (i.back, i.ahead) {
-        (0, 0) => String::new(),
-        (0, ahead) => format!(" and {ahead} days after it"),
-        (back, 0) => format!(" and {back} days before it"),
-        (back, ahead) => format!(", {back} days before it and {ahead} after"),
+    let kinds = i.kinds.iter().map(|k| words::of(&format!("{}s", k.name()))).collect::<Vec<_>>().join(", ");
+    let day = i.day.as_ref().map_or_else(|| say!("today"), |d| say!("the day in my.{name}", name = d));
+    let days = match (i.back, i.ahead) {
+        (0, 0) => day,
+        (0, n) => say!("{day} and {n} days after it", day = day, n = n),
+        (n, 0) => say!("{day} and {n} days before it", day = day, n = n),
+        (n, m) => say!("{day}, {n} days before it and {m} after", day = day, n = n, m = m),
     };
-    format!("{kinds} of {day}{around}, when they change")
+    say!("{kinds} of {days}, when they change", kinds = kinds, days = days)
 }
 
 /// A source that open panels show.

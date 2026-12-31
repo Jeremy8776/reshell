@@ -12,6 +12,7 @@
 //! - A copy with its own `RESHELL_HOME` neither reads nor writes any of it.
 use crate::registry::{self, done, line, program};
 use crate::watch::plain;
+use crate::words::say;
 use crate::{home, icons, package};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{ERROR_SUCCESS, S_OK};
@@ -211,26 +212,30 @@ impl Types {
 }
 
 /// What the settings say about it, and what their button does. Without a button there is a switch, or nothing to do.
-pub fn words(state: &State, short: impl Fn(&Path) -> String) -> (String, &'static str) {
+pub fn words(state: &State, short: impl Fn(&Path) -> String) -> (String, String) {
     match state {
         State::Off | State::On => (
-            "A double-click on a .reskin file shows it under \"Add skins\". Nothing is installed before you click there."
-                .into(),
-            "",
+            say!(
+                "A double-click on a .reskin file shows it under \"Add skins\". Nothing is installed before you click there."
+            ),
+            String::new(),
         ),
         State::OtherInWindows => (
-            "You have chosen another program for .reskin files in Windows. Only there can you choose Reshell again."
-                .into(),
-            "Open Windows Settings",
+            say!(
+                "You have chosen another program for .reskin files in Windows. Only there can you choose Reshell again."
+            ),
+            say!("Open Windows Settings"),
         ),
-        State::Another(p) => {
-            (format!("Another Reshell opens .reskin files: {}", short(p)), "Use this one instead")
-        }
+        State::Another(p) => (
+            say!("Another Reshell opens .reskin files: {file}", file = short(p)),
+            say!("Use this one instead"),
+        ),
         State::NotOurs => (
-            "This is a copy with a settings folder of its own. Only Reshell with its usual folder can open .reskin files \
-             with a double-click."
-                .into(),
-            "",
+            say!(
+                "This is a copy with a settings folder of its own. Only Reshell with its usual folder can open .reskin files \
+                 with a double-click."
+            ),
+            String::new(),
         ),
     }
 }
@@ -349,7 +354,7 @@ mod tests {
     #[test]
     fn only_what_can_be_done_has_a_button() {
         let of = |s| words(&s, |p| p.display().to_string());
-        assert_eq!((of(State::Off).1, of(State::On).1, of(State::NotOurs).1), ("", "", ""));
+        assert_eq!([of(State::Off).1, of(State::On).1, of(State::NotOurs).1], [""; 3]);
         assert_eq!(of(State::OtherInWindows).1, "Open Windows Settings");
         assert!(of(State::Another("C:/a.exe".into())).0.ends_with("C:/a.exe"));
     }

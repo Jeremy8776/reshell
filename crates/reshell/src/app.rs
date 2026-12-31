@@ -123,6 +123,8 @@ pub struct App {
     pub theme_page: crate::own::ThemePage,
     pub connect_page: crate::own::ConnectPage,
     pub add_page: crate::own::AddPage,
+    /// What the control panel speaks.
+    pub language: crate::words::Choice,
     pub share_page: crate::own::SharePage,
     pub base_page: crate::own::BasePage,
     /// The page with the live values of a skin can be seen, and its timer runs.
@@ -252,6 +254,7 @@ impl App {
             theme_page: Default::default(),
             connect_page: Default::default(),
             add_page: Default::default(),
+            language: Default::default(),
             share_page: Default::default(),
             base_page: Default::default(),
             live: false,
@@ -337,6 +340,7 @@ impl App {
         app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         app.no_steps = settings.no_steps;
+        app.language.wanted = settings.language.clone();
         (app.zooms, app.through) = (settings.zooms, settings.click_through);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::new(settings.theme, settings.skin_themes);

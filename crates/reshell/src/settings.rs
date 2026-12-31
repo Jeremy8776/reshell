@@ -4,6 +4,7 @@ use crate::combo::Combo;
 use crate::store::{self, broken_name, line};
 use crate::theme::{Pick, Picks, picks_in};
 use crate::update::Version;
+use crate::words;
 use crate::zoom::{self, Zooms};
 use std::path::{Path, PathBuf};
 
@@ -35,6 +36,8 @@ pub struct Settings {
     pub zooms: Zooms,
     /// The files of the skins that the mouse goes through.
     pub click_through: Vec<PathBuf>,
+    /// The language of the control panel, such as "de". `None`: that of Windows.
+    pub language: Option<String>,
     /// The first page of the control panel does not say what to do next.
     pub no_steps: bool,
     /// The file of the theme that lies over all skins.
@@ -135,6 +138,11 @@ impl Settings {
             "snap_to_grid" => self.off_grid = !yes_or_no()?,
             "show_grid" => self.grid_lines = yes_or_no()?,
             "next_steps" => self.no_steps = !yes_or_no()?,
+            "language" => {
+                let code = value.as_str().filter(|c| words::valid(c));
+                let wrong = "language must be the name of a language file, such as \"de\", or \"en\"";
+                self.language = Some(code.ok_or(wrong)?.to_lowercase());
+            }
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
             "use_proxy" => self.use_proxy = yes_or_no()?,
@@ -266,6 +274,10 @@ impl Settings {
             );
             text += &format!("zoom = {p}\n");
         }
+        if let Some(code) = &self.language {
+            text += "\n# The language of the control panel. Without this line it is that of Windows, or English.\n";
+            text += &format!("language = {}\n", quoted(code));
+        }
         if self.no_steps {
             text +=
                 "\n# The first page of the control panel does not say what to do next.\nnext_steps = false\n";
@@ -342,6 +354,7 @@ mod tests {
                         vec![]
                     },
                 },
+                language: hide_taskbar.then(|| "pt-br".into()),
                 no_steps: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 skin_themes: if hide_taskbar {
@@ -401,6 +414,7 @@ mod tests {
             ("skin_zoom = { 'a' = 301 }", "the zoom of a"),
             ("use_proxy = 'yes'", "true or false"),
             ("look_for_updates = 'daily'", "true or false"),
+            ("language = '../de'", "language file"),
             ("skip_version = 'new'", "0.2.0"),
             ("skip_version = 2", "0.2.0"),
             // Neither would be the same after the next writing.

@@ -3,6 +3,7 @@
 //!
 //! The line in the picker is always one line high, so that no slider moves away while it is pulled.
 use super::editor::{Editor, id_of};
+use crate::words::{number, say};
 use reshell_skin::topics::Topic;
 use reshell_skin::words::{self, plain};
 use reshell_skin::{Color, Faint, Record, Skin, Val, faint};
@@ -12,16 +13,16 @@ const MOST_ROWS: usize = 3;
 
 /// "2.9 to 1, needs 4.5". Rounded down, so that it never looks like enough.
 fn says(f: &Faint) -> String {
-    let mut out = format!("{:.1} to 1, needs {}", (f.contrast * 10.0).floor() / 10.0, f.least);
+    let contrast = number(format!("{:.1}", (f.contrast * 10.0).floor() / 10.0));
+    let mut out = say!("{contrast} to 1, needs {least}", contrast = contrast, least = number(f.least));
     if let Some(state) = &f.state {
-        out += &format!(", when {}", plain(state));
+        out = say!("{contrast}, when {state}", contrast = out, state = plain(state));
     }
     match f.on_light {
-        Some(true) => out += ", on a light wallpaper",
-        Some(false) => out += ", on a dark wallpaper",
-        None => {}
+        Some(true) => say!("{contrast}, on a light wallpaper", contrast = out),
+        Some(false) => say!("{contrast}, on a dark wallpaper", contrast = out),
+        None => out,
     }
-    out
 }
 
 /// Each part once, with its worst.
@@ -49,17 +50,18 @@ impl Editor {
             None => true,
         }));
         let line = match its.split_first() {
-            None => "No contrast problem found with this colour".to_string(),
+            None => say!("No contrast problem found with this colour"),
             Some((f, more)) => {
-                let more = if more.is_empty() { String::new() } else { format!(" ({} more)", more.len()) };
-                format!("Hard to read: {}, {}{more}", plain(&f.part), says(f))
+                let line =
+                    say!("Hard to read: {name}, {contrast}", name = plain(&f.part), contrast = says(f));
+                if more.is_empty() { line } else { say!("{line} ({n} more)", line = line, n = more.len()) }
             }
         };
         let title = match its.len() {
-            0 => "No contrast problem found".to_string(),
-            1 => "1 part is hard to read".into(),
-            n if n > MOST_ROWS => format!("{n} parts are hard to read. The worst:"),
-            n => format!("{n} parts are hard to read"),
+            0 => say!("No contrast problem found"),
+            1 => say!("1 part is hard to read"),
+            n if n > MOST_ROWS => say!("{n} parts are hard to read. The worst:", n = n),
+            n => say!("{n} parts are hard to read", n = n),
         };
         let row = |f: &&Faint| {
             Record::from([

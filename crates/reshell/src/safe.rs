@@ -9,6 +9,7 @@
 use crate::app::App;
 use crate::menu;
 use crate::skins::MOST;
+use crate::words::say;
 use reshell_skin::{Record, Val};
 use std::path::{Path, PathBuf};
 
@@ -50,17 +51,21 @@ impl Safe {
     fn text(&self) -> String {
         let why = match self.why {
             Why::Crashes => {
-                "Reshell ended by itself twice within five minutes, so it started without skins this time. What went wrong \
-                 is in crash.txt, beside the settings."
+                say!(
+                    "Reshell ended by itself twice within five minutes, so it started without skins this time. What went \
+                     wrong is in crash.txt, beside the settings."
+                )
             }
-            Why::ByHand => "Reshell started without skins, because you asked for that.",
+            Why::ByHand => say!("Reshell started without skins, because you asked for that."),
         };
-        let rest = "The Windows taskbar and your keys are as without Reshell until then. Nothing is lost: if you do \
-                    nothing, all of it is back at the next start.";
         if self.were.is_empty() {
-            return format!("{why} No skin was on.");
+            return why + " " + &say!("No skin was on.");
         }
-        format!("{why} Switch them on one by one to find the one that does it, or all at once. {rest}")
+        why + " "
+            + &say!(
+                "Switch them on one by one to find the one that does it, or all at once. The Windows taskbar and your keys are \
+                 as without Reshell until then. Nothing is lost: if you do nothing, all of it is back at the next start."
+            )
     }
 }
 
@@ -76,10 +81,13 @@ pub fn values(safe: Option<&Safe>, on: &[PathBuf], name: impl Fn(&Path) -> Optio
     let text = |t: String| Val::Text(t);
     let row = |f: &PathBuf| {
         let label = name(f).unwrap_or_else(|| called(f));
-        let to = if on.contains(f) { "off" } else { "on" };
+        let switch = match on.contains(f) {
+            true => say!("Switch {name} off", name = label),
+            false => say!("Switch {name} on", name = label),
+        };
         Record::from([
             ("id".into(), text(f.to_string_lossy().into_owned())),
-            ("switch".into(), text(format!("Switch {label} {to}"))),
+            ("switch".into(), text(switch)),
             ("label".into(), text(label)),
             ("on".into(), Val::Flag(on.contains(f))),
         ])
@@ -90,7 +98,7 @@ pub fn values(safe: Option<&Safe>, on: &[PathBuf], name: impl Fn(&Path) -> Optio
         ("safe".into(), Val::Flag(safe.is_some())),
         ("safe_text".into(), text(safe.map(Safe::text).unwrap_or_default())),
         ("safe_some".into(), Val::Flag(!none)),
-        ("safe_on".into(), text(if none { "Go on as usual".into() } else { "Switch them on again".into() })),
+        ("safe_on".into(), text(if none { say!("Go on as usual") } else { say!("Switch them on again") })),
         ("safe_skins".into(), Val::List(rows)),
     ])
 }

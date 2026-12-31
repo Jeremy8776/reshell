@@ -10,6 +10,7 @@ use crate::app::App;
 use crate::base::{self, Change, Place, Plan, State, at, brings, later, sides};
 use crate::home;
 use crate::watch::plain;
+use crate::words::{self, say};
 use reshell_skin::{Record, Val};
 use std::path::PathBuf;
 
@@ -42,16 +43,21 @@ impl Shown {
         let mut out = Shown { skin: Some(skin.into()), ..Shown::default() };
         match base::look(skin) {
             State::Free => {}
-            State::Fault(why) => out.follows = why,
+            State::Fault(why) => out.follows = words::of(&why),
             State::Same(r) => {
-                out.follows = format!("It follows {}. That has not changed since.", r.called());
+                out.follows =
+                    say!("It follows {base}. That has not changed since.", base = words::of(&r.called()));
                 if base::has_conflicts(skin) {
-                    out.follows += " Where you and the base had both changed the same, the last update has left it to you: \
-                                    see base/conflicts.txt in its folder.";
+                    out.follows += " ";
+                    out.follows += &say!(
+                        "Where you and the base had both changed the same, the last update has left it to you: see \
+                         base/conflicts.txt in its folder."
+                    );
                 }
             }
             State::Changed(c) => {
-                out.follows = format!("It follows {}. That has changed since.", c.old.record.called());
+                let base = words::of(&c.old.record.called());
+                out.follows = say!("It follows {base}. That has changed since.", base = base);
                 let mark = c.now.mark();
                 (out.news, out.quiet) = (Some(mark), later::is_put_off(&home::folder(), skin, mark));
             }
@@ -68,7 +74,7 @@ pub fn values(shown: &Shown) -> Record {
         let row = |(i, p): (usize, &Place)| {
             Record::from([
                 ("id".into(), text(i.to_string())),
-                ("at".into(), text(at(p))),
+                ("at".into(), text(words::of(&at(p)))),
                 ("says".into(), text(says(p))),
             ])
         };
@@ -77,13 +83,15 @@ pub fn values(shown: &Shown) -> Record {
     let (taken, hits) = plan.map_or((&[][..], &[][..]), |p| (&p.taken, &p.collisions));
     let more = taken.len().saturating_sub(MOST) + hits.len().saturating_sub(MOST);
     let wants = plan.filter(|p| !p.wants.is_empty()).map(|p| {
-        format!("After this update the skin will ask you for the first time to\n•  {}", p.wants.join("\n•  "))
+        let wants = words::all(&p.wants).join("\n•  ");
+        say!("After this update the skin will ask you for the first time to") + "\n•  " + &wants
     });
     let nothing = plan.is_some_and(|p| p.taken.is_empty() && p.collisions.is_empty());
     let says = match (more, nothing) {
-        (_, true) => "Nothing of what has changed makes a difference to your skin.".into(),
+        (_, true) => say!("Nothing of what has changed makes a difference to your skin."),
         (0, _) => String::new(),
-        (n, _) => format!("There are {n} more places. reshell --base shows all of them."),
+        (1, _) => say!("There is 1 more place. reshell --base shows all of them."),
+        (n, _) => say!("There are {n} more places. reshell --base shows all of them.", n = n),
     };
     let news = shown.news.is_some() && shown.done.is_empty();
     Record::from([
@@ -92,21 +100,36 @@ pub fn values(shown: &Shown) -> Record {
         // After "Not now", for who has changed their mind.
         ("base_quiet".into(), Val::Flag(news && shown.quiet)),
         ("base_can".into(), Val::Flag(news && plan.is_some())),
-        ("base_note".into(), text(why.unwrap_or(&shown.note))),
+        ("base_note".into(), text(words::of(why.unwrap_or(&shown.note)))),
         ("base_done".into(), text(&shown.done)),
-        ("base_taken".into(), rows(taken, &|p| brings(p).join("\n"))),
+        ("base_taken".into(), rows(taken, &new)),
         ("base_hits".into(), rows(hits, &hit)),
         ("base_more".into(), text(says)),
         ("base_wants".into(), text(wants.unwrap_or_default())),
     ])
 }
 
+/// The lines of a skin stay as they are, but for the one that Reshell puts below them when there are more.
+fn lines(all: &[String]) -> Vec<String> {
+    let ours = |l: &String| ["", "- ", "+ "].iter().any(|s| l.starts_with(&format!("{s}… ")));
+    all.iter().map(|l| if ours(l) { words::of(l) } else { l.clone() }).collect()
+}
+
+fn new(p: &Place) -> String {
+    match &p.what {
+        Change::Whole(says) => words::of(says),
+        Change::Lines(_) => lines(&brings(p)).join("\n"),
+    }
+}
+
 fn hit(p: &Place) -> String {
     match &p.what {
-        Change::Whole(says) => format!("{says}."),
+        Change::Whole(says) => format!("{}.", words::of(says)),
         Change::Lines(s) => {
-            let one =
-                |(title, lines): &(&str, Vec<String>)| format!("{title}:\n    {}", lines.join("\n    "));
+            let one = |(title, its): &(&str, Vec<String>)| {
+                let its = if its.len() == 1 { vec![words::of(&its[0])] } else { lines(its) };
+                format!("{}:\n    {}", words::of(title), its.join("\n    "))
+            };
             sides(s).iter().map(one).collect::<Vec<_>>().join("\n")
         }
     }
@@ -153,7 +176,7 @@ impl App {
                     self.base_page.news.map(|m| later::put_off(&home::folder(), &self.desk.file, m));
                 self.base_page.quiet = true;
                 if let Some(Err(e)) = put_off {
-                    self.base_page.note = format!("That is not remembered: {e}");
+                    self.base_page.note = say!("That is not remembered: {why}", why = words::of(&e));
                 } else if self.browse.page != Page::Skin {
                     self.turn_to(Page::Skin);
                 }
@@ -168,11 +191,14 @@ impl App {
         let Some(Ok(plan)) = &self.base_page.plan else { return };
         match plan.update(&home::folder()) {
             Ok(kept) => {
-                let mut done = String::from("Your skin has the new version of its base now.");
+                let mut done = vec![say!("Your skin has the new version of its base now.")];
                 if !plan.collisions.is_empty() {
-                    done += " Where both had changed the same, yours stayed. These places are in base/conflicts.txt too.";
+                    done.push(say!(
+                        "Where both had changed the same, yours stayed. These places are in base/conflicts.txt too."
+                    ));
                 }
-                self.base_page.done = format!("{done} The files from before are in {}.", kept.display());
+                done.push(say!("The files from before are in {folder}.", folder = kept.display()));
+                self.base_page.done = done.join(" ");
             }
             Err(e) => {
                 // It was changed in between, so what the page says may be wrong.

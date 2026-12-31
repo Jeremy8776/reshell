@@ -3,38 +3,50 @@
 use super::facts::{Facts, text};
 use crate::app::App;
 use crate::menu;
+use crate::words::say;
 use crate::zoom;
 use reshell_skin::{Passing, Record, Val};
 
 /// What its buttons can order. The last two are about all skins.
 pub const ORDERS: [&str; 6] = ["zoom_less", "zoom_more", "zoom_usual", "through", "all_less", "all_more"];
 
-const BACK: &str =
-    "To get back, click the icon of Reshell beside the clock, open this page and press the button below.";
+fn back() -> String {
+    say!(
+        "To get back, click the icon of Reshell beside the clock, open this page and press the button below."
+    )
+}
 
 fn size(f: &Facts) -> String {
     let (all, now) = (f.zooms.for_all(), f.zooms.of(f.chosen));
     match f.zooms.own(f.chosen) {
-        Some(_) => format!("{now}%. All others without a size of their own are at {all}%."),
-        None => format!("{now}%, like all skins. It can have a size of its own."),
+        Some(_) => {
+            say!("{now}%. All others without a size of their own are at {all}%.", now = now, all = all)
+        }
+        None => say!("{now}%, like all skins. It can have a size of its own.", now = now),
     }
 }
 
 /// What the page says about the mouse, and whether it has the button.
 fn mouse(passing: Passing, on: bool) -> (String, bool) {
     if on {
-        return (format!("Clicks go through it to what is below. {BACK}"), true);
+        return (say!("Clicks go through it to what is below.") + " " + &back(), true);
     }
-    let no = |why: &str| (format!("Clicks cannot go through it: {why}"), false);
+    let can =
+        |lost: String| ([say!("Clicks can go through it to what is below."), lost, back()].join(" "), true);
     match passing {
-        Passing::Fine | Passing::Loses => {
-            let lost = if passing == Passing::Loses { "Its buttons do nothing then, and i" } else { "I" };
-            let what = "Clicks can go through it to what is below.";
-            (format!("{what} {lost}ts own menu cannot be reached. {BACK}"), true)
+        Passing::Fine => can(say!("Its own menu cannot be reached.")),
+        Passing::Loses => can(say!("Its buttons do nothing then, and its own menu cannot be reached.")),
+        Passing::Bar => (say!("Clicks cannot go through it: its bar has something to press."), false),
+        Passing::Hides => (
+            say!("Clicks cannot go through it: its bar slides away, and only the mouse calls it back."),
+            false,
+        ),
+        Passing::Window => {
+            let why = say!(
+                "Clicks cannot go through it: it has a window of its own, which has to be moved and closed."
+            );
+            (why, false)
         }
-        Passing::Bar => no("its bar has something to press."),
-        Passing::Hides => no("its bar slides away, and only the mouse calls it back."),
-        Passing::Window => no("it has a window of its own, which has to be moved and closed."),
     }
 }
 
@@ -42,10 +54,13 @@ pub fn values(f: &Facts) -> Record {
     let now = f.zooms.of(f.chosen);
     let (says, can) = mouse(f.passing, f.through);
     let others = match f.zooms.skins.len() {
-        0 => "On top of the scale of the screen. The page of a skin can give it another size.".to_string(),
-        1 => "On top of the scale of the screen. One skin has a size of its own, on its page.".into(),
+        0 => say!("On top of the scale of the screen. The page of a skin can give it another size."),
+        1 => say!("On top of the scale of the screen. One skin has a size of its own, on its page."),
         n => {
-            format!("On top of the scale of the screen. {n} skins have a size of their own, on their pages.")
+            say!(
+                "On top of the scale of the screen. {n} skins have a size of their own, on their pages.",
+                n = n
+            )
         }
     };
     Record::from([
@@ -57,7 +72,10 @@ pub fn values(f: &Facts) -> Record {
         ("zoom_all_text".into(), text(others)),
         ("through_text".into(), text(says)),
         ("through_can".into(), Val::Flag(can)),
-        ("through_button".into(), text(if f.through { "Take clicks again" } else { "Let clicks through" })),
+        (
+            "through_button".into(),
+            text(if f.through { say!("Take clicks again") } else { say!("Let clicks through") }),
+        ),
     ])
 }
 

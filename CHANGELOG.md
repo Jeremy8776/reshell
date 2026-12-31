@@ -16,7 +16,7 @@ An update replaces the skins that come with Reshell, but never your copies, your
 - **A picture of a skin on your wallpaper:** `--render` with `--wallpaper`.
 - **For skin makers:** `heads` over the groups of a list of your own, and a grid whose parts share the room, with `columns = "fit"` and `align = "fill"`.
 - **Documentation:** [everyday use](docs/GUIDE.md), [help](docs/HELP.md), [recipes](docs/RECIPES.md) and a page for people who come [from Rainmeter](docs/FROM-RAINMETER.md), all with a list of [contents](docs/README.md).
-
+- **The control panel in German.** It takes the language of Windows, and you can choose another one in the settings. A new language is one file with texts: [translate the control panel](docs/TRANSLATING.md). No native speaker has checked the German yet. Questions, menus and skins stay in English.
 - **An installer.** It needs no administrator rights, and you can remove Reshell in the settings of Windows. The ZIP file stays. [Install, update, remove](docs/INSTALL.md).
 - **`reshell --remove`** takes back everything that Reshell has changed in Windows.
 - **A copy of a skin follows its base.** When the skin that yours was made from gets better, you see what is new and take it over with "Update" or `reshell --base`. Nothing changes by itself, and your old files are kept. [Bases](docs/BASES.md).

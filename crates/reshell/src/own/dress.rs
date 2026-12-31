@@ -7,6 +7,7 @@
 use super::packs::pack_of;
 use crate::app::App;
 use crate::watch::plain;
+use crate::words;
 use reshell_skin::{Color, Colors, LEAST_TEXT, Skin, parse_own_under};
 
 /// Less than this, and what lies behind the window gets in the way of the text.
@@ -70,9 +71,14 @@ pub fn under(theme: &Colors) -> Colors {
     .into()
 }
 
-/// The control panel under this theme.
+/// The control panel under this theme, in the language that is in use.
 pub fn skin(theme: &Colors) -> Result<Skin, String> {
-    parse_own_under(super::SKIN, &under(theme)).map_err(|e| format!("The control panel is broken: {e}"))
+    let colors = under(theme);
+    // Whatever stands in a file with a language, the panel is there.
+    if let Ok(skin) = parse_own_under(&words::whole(super::SKIN), &colors) {
+        return Ok(skin);
+    }
+    parse_own_under(super::SKIN, &colors).map_err(|e| format!("The control panel is broken: {e}"))
 }
 
 /// Where a skin has its colours from.

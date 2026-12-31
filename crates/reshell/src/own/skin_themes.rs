@@ -12,6 +12,7 @@ use crate::layouts::name_of;
 use crate::settings::quoted;
 use crate::theme::{self, FILE, Found, MOST, Pick};
 use crate::watch::plain;
+use crate::words::say;
 use reshell_skin::{Colors, Record, Theme, Val, Who, write};
 use std::path::{Path, PathBuf};
 
@@ -35,28 +36,29 @@ pub fn fitting(skin: &Path, all: &[Found], colors: &Colors, pick: Option<&Pick>)
 /// is one.
 pub fn skin_themes(f: &Facts) -> Vec<Record> {
     let its = f.skins.iter().find(|s| s.file == f.chosen).and_then(|s| s.tile);
-    let own = "Its own colours";
+    let own = || say!("Its own colours");
     let mut out = vec![];
     if let Some(pack) = f.pack_pick {
         let theme =
             f.skin_themes.iter().find(|t| matches!(pack, Pick::File(p) if plain(p) == plain(&t.file)));
-        let name = theme.map_or("its own colours", |t| &t.name);
+        let name = theme.map_or_else(|| say!("its own colours"), |t| t.name.clone());
         let colours = if *pack == Pick::Own { its } else { theme.and_then(three) };
-        out.push(button("all", "Like its pack", format!("Like its pack, {name}"), f.pick.is_none(), colours));
-        out.push(button("none", own, own.into(), f.pick == Some(&Pick::Own), its));
+        let label = say!("Like its pack, {theme}", theme = name);
+        out.push(button("all", &say!("Like its pack"), label, f.pick.is_none(), colours));
+        out.push(button("none", &own(), own(), f.pick == Some(&Pick::Own), its));
     } else if let Some(all) = &f.theme_name {
         let colours = f.themes.iter().find(|t| f.theme == Some(&t.file)).and_then(three);
         out.push(button(
             "all",
-            "Like all skins",
-            format!("Like all skins, {all}"),
+            &say!("Like all skins"),
+            say!("Like all skins, {theme}", theme = all),
             f.pick.is_none(),
             colours,
         ));
-        out.push(button("none", own, own.into(), f.pick == Some(&Pick::Own), its));
+        out.push(button("none", &own(), own(), f.pick == Some(&Pick::Own), its));
     } else {
         // Then both are the same, and one that comes later may lie over it.
-        out.push(button("all", own, own.into(), !matches!(f.pick, Some(Pick::File(_))), its));
+        out.push(button("all", &own(), own(), !matches!(f.pick, Some(Pick::File(_))), its));
     }
     let picked = |t: &Found| matches!(f.pick, Some(Pick::File(p)) if plain(p) == plain(&t.file));
     out.extend(f.skin_themes.iter().map(|t| found(t, picked(t))));
@@ -66,25 +68,25 @@ pub fn skin_themes(f: &Facts) -> Vec<Record> {
 pub fn skin_theme_text(f: &Facts) -> String {
     match (f.pick, &f.skin_theme_name, &f.theme_name) {
         (Some(Pick::File(_)), Some(name), _) => {
-            format!("It has the theme {name}. Only its colours are different.")
+            say!("It has the theme {name}. Only its colours are different.", name = name)
         }
-        (Some(Pick::File(_)), None, _) => "Its theme cannot be used, so it has its own colours.".into(),
+        (Some(Pick::File(_)), None, _) => say!("Its theme cannot be used, so it has its own colours."),
         (Some(Pick::Own), ..) if f.pack_pick.is_some() => {
-            "It has its own colours, whatever its pack has.".into()
+            say!("It has its own colours, whatever its pack has.")
         }
         (Some(Pick::Own), _, Some(all)) => {
-            format!("It has its own colours. {all} lies over the other skins.")
+            say!("It has its own colours. {theme} lies over the other skins.", theme = all)
         }
         (None, Some(name), _) if matches!(f.pack_pick, Some(Pick::File(_))) => {
-            format!("It goes with its pack, which has the theme {name}. A click gives it another.")
+            say!("It goes with its pack, which has the theme {name}. A click gives it another.", name = name)
         }
         (None, ..) if f.pack_pick.is_some() => {
-            "It goes with its pack, where each skin has its own colours. A click gives it others.".into()
+            say!("It goes with its pack, where each skin has its own colours. A click gives it others.")
         }
         (None, _, Some(all)) => {
-            format!("It goes with {all}, the theme for all skins. A click gives it another.")
+            say!("It goes with {theme}, the theme for all skins. A click gives it another.", theme = all)
         }
-        _ => "It has its own colours. A theme gives it others, and nothing else changes.".into(),
+        _ => say!("It has its own colours. A theme gives it others, and nothing else changes."),
     }
 }
 
@@ -111,7 +113,7 @@ fn text_of(name: &str, colors: &Colors, whose: &str) -> String {
 
 /// Write a new theme into the folder of this skin. Nothing is ever written over.
 fn save(skin: &Path, typed: &str, colors: &Colors) -> Result<PathBuf, String> {
-    let place = skin.parent().ok_or("The skin has no folder")?.join("themes");
+    let place = skin.parent().ok_or_else(|| say!("The skin has no folder"))?.join("themes");
     save_in(&place, &theme::list_of(skin), typed, colors, "the skin in whose folder this is")
 }
 
@@ -131,26 +133,30 @@ fn save_in(
 ) -> Result<PathBuf, String> {
     let name = name_of(typed)?;
     if colors.is_empty() {
-        return Err(
-            "This skin has no colours with names, so there is nothing that a theme could change.".into()
-        );
+        return Err(say!(
+            "This skin has no colours with names, so there is nothing that a theme could change."
+        ));
     }
     if there.len() >= MOST {
-        return Err(format!(
-            "There are {MOST} themes, and that is the most. Delete the folder of one first."
+        return Err(say!(
+            "There are {n} themes, and that is the most. Delete the folder of one first.",
+            n = MOST
         ));
     }
     if there.iter().any(|t| t.name.to_lowercase() == name.to_lowercase()) {
-        return Err(format!("There is a theme called {name} already. Give this one another name."));
+        return Err(say!("There is a theme called {name} already. Give this one another name.", name = name));
     }
     let text = text_of(&name, colors, whose);
     Theme::parse(&text).map_err(|p| p.to_string())?;
-    let fail = |e: std::io::Error| format!("The theme cannot be saved: {e}");
+    let fail = |e: std::io::Error| say!("The theme cannot be saved: {why}", why = e);
     std::fs::create_dir_all(place).map_err(fail)?;
     let folder = place.join(folder_for(&name));
     std::fs::create_dir(&folder).map_err(|e| match e.kind() {
         std::io::ErrorKind::AlreadyExists => {
-            format!("There is a folder {} already. Give the theme another name.", folder.display())
+            say!(
+                "There is a folder {folder} already. Give the theme another name.",
+                folder = folder.display()
+            )
         }
         _ => fail(e),
     })?;
