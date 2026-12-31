@@ -9,6 +9,7 @@
 ; - Everything that needs to know Reshell is done by reshell.exe itself: "--before-update" and "--remove", see
 ;   `crates/reshell/src/setup`. When one of them says no, nothing is replaced or removed.
 ; - It puts nothing into the registry but its own entry in "Installed apps". The start with Windows is a switch in Reshell.
+; - No line of the code begins with "[" or "#": Inno Setup would take it for a new section or an order. `tools/test_release.py` looks.
 
 #ifndef Version
   #error Use tools/make-installer.py
@@ -271,9 +272,9 @@ begin
     Exit;
   case TaskDialogMsgBox('Keep your own skins and settings?',
     'They are the skins that you have made, changed or installed, and what you have set in Reshell. Kept, they are there again when ' +
-    'you install Reshell again.', mbConfirmation, MB_YESNOCANCEL,
-    ['&Keep them'#13#10'Only the program and its own skins go.',
-     '&Move them to the Recycle Bin'#13#10'You can get them back from there until you empty it.'], 0) of
+    'you install Reshell again.', mbConfirmation, MB_YESNOCANCEL, [
+    '&Keep them'#13#10'Only the program and its own skins go.',
+    '&Move them to the Recycle Bin'#13#10'You can get them back from there until you empty it.'], 0) of
     IDYES: Everything := False;
     IDNO: Everything := True;
   else
@@ -293,8 +294,8 @@ begin
   while FileExists(Exe) and not Ask(Exe, Params, Said) do begin
     if UninstallSilent then
       Abort;
-    case TaskDialogMsgBox('Reshell could not take everything back', Said, mbError, MB_ABORTRETRYIGNORE,
-      ['&Try again', '&Remove it all the same', '&Stop'], 0) of
+    case TaskDialogMsgBox('Reshell could not take everything back', Said, mbError, MB_ABORTRETRYIGNORE, [
+      '&Try again', '&Remove it all the same', '&Stop'], 0) of
       IDRETRY: Log('Once more.');
       IDIGNORE: Exit;
     else

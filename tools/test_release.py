@@ -47,6 +47,13 @@ class Release(unittest.TestCase):
             empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             self.assertEqual(load("make-sums").sums(Path(folder)), [(empty, "a.exe"), (empty, "b.zip")])
 
+    def test_no_line_of_the_installer_s_code_looks_like_something_else(self):
+        # Inno Setup takes any line that begins with "[" for a new section, and one with "#" for an order to its preprocessor, also in [Code].
+        text = (HERE.parent / "packaging/reshell.iss").read_text(encoding="utf-8")
+        code = text.partition("\n[Code]\n")[2]
+        self.assertIn("function PrepareToInstall", code)
+        self.assertEqual([line for line in code.splitlines() if line.lstrip().startswith(("[", "#"))], [])
+
 
 if __name__ == "__main__":
     unittest.main()
