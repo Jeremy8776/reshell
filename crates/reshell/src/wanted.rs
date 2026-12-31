@@ -1,5 +1,6 @@
 //! Which data sources the open panels of all skins want to have read: each thing once, whatever a skin calls it, and as often
 //! as the one that wants it most often. `sources.rs` has it read.
+use reshell_address::Target;
 use reshell_items::Span;
 use reshell_skin::{Feed, FileSort, FolderView, Origin, Skin};
 use reshell_sources::{Counter, Join, Look, Page, Quest, Sort};
@@ -23,6 +24,9 @@ pub enum About {
     Items(Span),
     /// With everything that is asked there.
     Web(Page),
+    Ping(Target),
+    /// With the number of bands.
+    Sound(u8),
 }
 
 /// The pages of one skin, by the names of its sources, and how often it wants them.
@@ -44,6 +48,9 @@ pub struct Wanted {
     pub quests: BTreeSet<Quest>,
     pub items: BTreeSet<Span>,
     pub pages: Vec<(Page, Duration)>,
+    pub pings: Vec<(Target, Duration)>,
+    /// In how many bands.
+    pub sound: BTreeSet<u8>,
 }
 
 /// `inside`: the way from the folder that the skin names to the one that a panel shows. `now`: what is typed and chosen
@@ -52,6 +59,8 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
     Some(match &f.from {
         Origin::Web(_) => About::Web(pages.get(&f.name)?.0.clone()),
         Origin::Media => About::Media,
+        Origin::Ping { host, .. } => About::Ping(host.clone()),
+        Origin::Sound { bands } => About::Sound(*bands),
         Origin::Notices => About::Notices,
         Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
@@ -99,6 +108,10 @@ fn sort(s: FileSort) -> Sort {
 pub fn explained(f: &Feed) -> String {
     let what = match &f.from {
         Origin::Media => "what is playing, when it changes".to_string(),
+        Origin::Ping { host, every } => format!("whether {host} answers a ping, every {every} s"),
+        Origin::Sound { bands } => {
+            format!("how loud the sound of this computer is, in {bands} bands, while something plays")
+        }
         Origin::Notices => "the notifications of Windows, looked for every 3 s".to_string(),
         Origin::Questions => {
             "notifications with buttons, looked for every 3 s, and what programs ask Reshell".to_string()
@@ -181,6 +194,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let (mut questions, mut new_files) = (false, false);
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
+    let (mut pings, mut sound) = (BTreeMap::<Target, f32>::new(), BTreeSet::new());
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
             let Some(what) = about(feed, &[], s, pages) else { continue };
@@ -189,6 +203,11 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     let least = counters.entry(c).or_insert(*every);
                     *least = least.min(*every);
                 }
+                (About::Ping(t), Origin::Ping { every, .. }) => {
+                    let least = pings.entry(t).or_insert(*every);
+                    *least = least.min(*every);
+                }
+                (About::Sound(n), _) => _ = sound.insert(n),
                 (About::Folder(_), _) => {
                     let all = s.places.iter().filter_map(|p| about(feed, p, s, pages));
                     folders.extend(all.filter_map(|a| if let About::Folder(l) = a { Some(l) } else { None }));
@@ -209,6 +228,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         }
     }
     let every = |(c, s)| (c, Duration::from_secs_f32(s));
+    let pings = pings.into_iter().map(|(t, s)| (t, Duration::from_secs_f32(s))).collect();
     let pages = asked.into_iter().collect();
     Wanted {
         counters: counters.into_iter().map(every).collect(),
@@ -221,6 +241,8 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         quests,
         items,
         pages,
+        pings,
+        sound,
     }
 }
 
@@ -250,6 +272,29 @@ mod tests {
         assert_eq!((both.counters.len(), both.counters[0].1.as_secs(), both.media), (1, 2, Some(true)));
         let alone = of(&[one(0, false), one(1, false)], &[]);
         assert_eq!((alone.counters[0].1.as_secs(), alone.media), (5, Some(false)));
+    }
+
+    #[test]
+    fn skins_share_a_ping_and_the_sound() {
+        let skin = |every: u8, bands: u8| {
+            let src = format!(
+                "[permissions]\nweb=['ping 192.168.1.1']\n[data.home]\nfrom='ping'\nhost='192.168.1.1'\nevery={every}\n\
+                 [data.s]\nfrom='sound'\nbands={bands}"
+            );
+            parse(&src).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (a, b, none) = (skin(30, 8), skin(10, 16), Pages::new());
+        let both = [0, 1].map(|feed| Shows { feed, places: vec![vec![]], ..Default::default() });
+        let of = |x: &[Shows], y: &[Shows]| wanted([(&a, &none, x), (&b, &none, y)].into_iter());
+        let all = of(&both, &both);
+        assert_eq!((all.pings.len(), all.pings[0].1.as_secs()), (1, 10));
+        assert_eq!(all.sound, BTreeSet::from([8, 16]));
+        assert_eq!(of(&both[1..], &[]), Wanted { sound: BTreeSet::from([8]), ..Default::default() });
+        assert_eq!(explained(&a.feeds[0]), "data.home: whether 192.168.1.1 answers a ping, every 30 s");
+        assert_eq!(
+            explained(&a.feeds[1]),
+            "data.s: how loud the sound of this computer is, in 8 bands, while something plays"
+        );
     }
 
     #[test]

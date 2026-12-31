@@ -22,6 +22,8 @@ pub struct Skin {
     pub kind: Option<SkinKind>,
     /// For all text that has none of its own. Empty: the Windows typeface.
     pub font: String,
+    /// The language of the days and months, such as "en". `None`: the one that the person has chosen in Windows.
+    pub language: Option<String>,
     /// Seconds between two readings of processor and memory load.
     pub load_every: f32,
     /// Where else it gets values from.

@@ -4,7 +4,7 @@
 use crate::feed::{COMPUTER, FOLDERS, ItemKind, NETWORK, RECENT, RECYCLE_BIN};
 use crate::skin::Switch;
 use crate::value::Name;
-use reshell_address::Host;
+use reshell_address::{Host, Target};
 
 /// What the person is asked about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -68,7 +68,8 @@ pub struct Asks {
     pub tray: bool,
     /// The folders whose names it shows, as the skin writes them.
     pub folders: Vec<String>,
-    /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it.
+    /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it, and what it pings, as
+    /// [`reshell_address::Target::permission`] does.
     pub web: Vec<String>,
     /// The notifications of Windows, with all they say, and what programs ask Reshell.
     pub notifications: bool,
@@ -96,6 +97,17 @@ pub fn whose(folder: &str) -> String {
 
 /// The line about one host.
 fn online(host: &str) -> String {
+    if let Some(Ok(t)) = Target::permitted(host) {
+        return match (t.this_computer(), t.home()) {
+            (true, _) => "ping this computer itself".into(),
+            (_, true) => {
+                format!("ping the device {t} in your home network, to see whether it answers and how fast")
+            }
+            _ => {
+                format!("ping {t}, to see whether it answers and how fast. It will see your internet address")
+            }
+        };
+    }
     match Host::parse(host) {
         Ok(h) if h.this_computer() => {
             format!("get data from a program on this computer, at port {}", h.port())
@@ -322,6 +334,7 @@ pub struct Controls {
     /// The name of the screen that the person has picked for the brightness. `None`: all of them together.
     pub lit: Option<String>,
     pub network: Option<Network>,
+    pub address: Address,
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,
     pub energy: Energy,
@@ -333,6 +346,8 @@ pub struct Energy {
     /// In per cent. `None`: there is no battery.
     pub battery: Option<u8>,
     pub charging: Option<bool>,
+    /// Minutes that it still lasts. `None`: Windows does not say, for example while it charges.
+    pub left: Option<u32>,
     pub plugged: Option<bool>,
     /// One of [`MODES`].
     pub mode: Option<&'static str>,
@@ -348,6 +363,14 @@ pub const MODES: [&str; 7] = [
     "game mode",
     "mixed reality",
 ];
+
+/// The numbers of this computer in the network that it is connected to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Address {
+    /// IPv4, such as "192.168.1.5".
+    pub v4: Option<String>,
+    pub v6: Option<String>,
+}
 
 /// The connection to the internet.
 #[derive(Clone, Debug, PartialEq, Eq)]

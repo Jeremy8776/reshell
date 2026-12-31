@@ -247,6 +247,7 @@ impl App {
             silent: self.desk.silent_sources(),
             name: &skin.name,
             about: &skin.about,
+            hears: skin.feeds.iter().any(|f| matches!(f.from, reshell_skin::Origin::Sound { .. })),
             asks: &skin.asks,
             answer: said(Wish::Skin(skin.asks.clone())),
             changes: &changes,

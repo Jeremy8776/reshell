@@ -55,12 +55,14 @@ impl Sample {
                 brightness: Some(80),
                 lit: None,
                 network: Some(network),
+                address: Address { v4: Some("192.168.1.20".into()), v6: Some("2001:db8::20".into()) },
                 wifi: Some(true),
                 bluetooth: Some(false),
                 output: Some("Speakers".into()),
                 energy: Energy {
                     battery: Some(82),
                     charging: Some(false),
+                    left: Some(247),
                     plugged: Some(false),
                     mode: Some("balanced"),
                 },
@@ -68,6 +70,9 @@ impl Sample {
             screens: made_up::screens(),
             language: Some(Language { short: "EN".into(), name: "English (United Kingdom)".into() }),
             taste: Some(Taste { light: false, accent: [0, 120, 212] }),
+            uptime: Some(3 * 60 + 12),
+            identity: Some(Identity { computer: "Desk".into(), user: "You".into() }),
+            week_first: Some(1),
         };
         let apps = ["Letter to Ada", "Holiday pictures", "Music", "Weather"];
         let programs = [
@@ -128,6 +133,8 @@ impl Sample {
     fn world(&self) -> World<'_> {
         World {
             data: &self.data,
+            // The same everywhere, whoever paints it.
+            names: DayNames::english(),
             apps: &self.apps,
             programs: &self.programs,
             tray: &self.tray,

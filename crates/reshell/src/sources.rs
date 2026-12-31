@@ -5,18 +5,20 @@ use crate::desk::Desk;
 use crate::events::{Event, Image, post};
 use crate::files::{Card, called};
 use crate::items::{self, Items};
+use crate::levels::Levels;
 use crate::paint;
 use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
 use crate::wanted::{About, Shows, Wanted, about, places_of, wanted};
 use crate::web::{Answered, read_picture};
+use reshell_address::Target;
 use reshell_service::Grant;
-use reshell_skin::Origin;
+use reshell_skin::{Origin, Record, Val};
 use reshell_sources::{
     Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
-    Look, Media, NewKind, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web,
-    WebNews, new_kinds,
+    Look, Media, NewKind, Noticed, Notices, Page, Picture, Pings, Place, Playing, Quest, Reading, Searches,
+    Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -44,6 +46,10 @@ pub enum News {
     Signed(u32, Answer<Grant>),
     /// A service could not be told that a key does not count any more.
     NotGivenBack(String),
+    /// Milliseconds until it answered.
+    Ping(Target, Answer<u32>),
+    /// How loud it is now. The newest reading waits in `levels`.
+    Sound,
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -56,6 +62,8 @@ pub struct Sources {
     pub questions: Questions,
     pub clips: Clips,
     searches: Searches,
+    pings: Pings,
+    pub levels: Levels,
     books: Books,
     /// What the books were told to read.
     places: Vec<(u32, Place)>,
@@ -92,6 +100,7 @@ impl Default for Sources {
                 None => News::Search(q, a),
             })))
         });
+        let pings = Pings::new(|(t, a)| post(Event::Source(Box::new(News::Ping(t, a)))));
         let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
@@ -111,6 +120,8 @@ impl Default for Sources {
             questions: Questions::default(),
             clips,
             searches,
+            pings,
+            levels: Levels::default(),
             books,
             places: vec![],
             items: Items::read(&crate::home::folder()),
@@ -308,6 +319,13 @@ impl App {
             // Neither is what was copied.
             s.said.remove(&About::Clips);
         }
+        if now.pings != s.wanted.pings {
+            s.pings.watch(now.pings.clone());
+        }
+        if now.sound != s.wanted.sound {
+            s.levels.watch(now.sound.clone());
+            s.said.retain(|a, _| !matches!(a, About::Sound(n) if !now.sound.contains(n)));
+        }
         // Programs come and go, so whoever opens the menu gets what there is now.
         if now.new_files && !s.wanted.new_files {
             let find = || post(Event::Source(Box::new(News::NewFiles(new_kinds()))));
@@ -403,6 +421,19 @@ impl App {
             News::Book(b) => return self.book_news(b),
             News::Signed(n, g) => return self.signed(n, g),
             News::NotGivenBack(why) => return self.not_given_back(why),
+            News::Ping(t, _) if !self.hub.sources.wanted.pings.iter().any(|w| w.0 == t) => return,
+            // A time from before would look as if it still answered.
+            News::Ping(t, Err(e)) => {
+                let about = About::Ping(t);
+                let said = self.hub.sources.said.entry(about.clone()).or_default();
+                self.news_for_panel |= said.failed.as_ref() != Some(&e);
+                said.nothing(e);
+                return self.hear(Some(&about));
+            }
+            News::Ping(t, Ok(ms)) => {
+                (About::Ping(t), Ok((Record::from([("ms".into(), Val::Num(ms.into()))]), vec![], vec![])))
+            }
+            News::Sound => return self.sound_news(),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));

@@ -1,5 +1,6 @@
 //! How a value is written in a text, when the skin says so after a colon: `{memory.used:0}`, `{item.size:size}`,
-//! `{item.day:ddd d MMM}`. A value that does not fit is shown as it always is.
+//! `{uptime:span}`, `{item.day:ddd d MMM}`. A value that does not fit is shown as it always is.
+use crate::day_names::DayNames;
 use crate::time::{LocalTime, TimeFormat};
 use crate::value::Val;
 
@@ -9,6 +10,8 @@ pub enum How {
     Digits(usize),
     /// Bytes, as KB, MB, GB or TB.
     Size,
+    /// Minutes, as "45 min", "3 h 12 min" or "2 d 4 h".
+    Span,
     Date(TimeFormat),
 }
 
@@ -19,6 +22,9 @@ impl How {
         if s == "size" {
             return Ok(How::Size);
         }
+        if s == "span" {
+            return Ok(How::Span);
+        }
         let after = if s == "0" { Some("") } else { s.strip_prefix("0.") };
         if let Some(n) = after.filter(|a| (s == "0" || !a.is_empty()) && a.chars().all(|c| c == '0')) {
             if n.len() <= MOST_DIGITS {
@@ -28,19 +34,21 @@ impl How {
         }
         TimeFormat::parse(s).map(How::Date).map_err(|e| {
             format!(
-                "\"{s}\" is no way to show a value. Use 0 or 0.0 for a number, size for bytes, or a date: {e}"
+                "\"{s}\" is no way to show a value. Use 0 or 0.0 for a number, size for bytes, span for minutes, or a date: {e}"
             )
         })
     }
 
-    pub fn show(&self, v: &Val) -> Option<String> {
+    /// `names`: the days and months, for dates.
+    pub fn show(&self, v: &Val, names: &DayNames) -> Option<String> {
         match self {
             How::Digits(n) => v.number().map(|v| digits(v, *n)),
             How::Size => v.number().map(size),
+            How::Span => v.number().and_then(span),
             How::Date(f) => {
                 let Val::Text(t) = v else { return None };
                 let mut out = String::new();
-                f.show(&date(t)?, &mut out);
+                f.show(&date(t)?, names, &mut out);
                 Some(out)
             }
         }
@@ -66,6 +74,22 @@ fn size(bytes: f64) -> String {
     }
     // One digit more while the number is short, and none for the smallest unit, as Explorer does.
     format!("{} {unit}", digits(n, if unit == "KB" || n.abs() >= 99.95 { 0 } else { 1 }))
+}
+
+/// The two largest of days, hours and minutes, as people say how long something takes. Whole ones only: nothing is up for
+/// three hours before three hours have passed.
+fn span(minutes: f64) -> Option<String> {
+    if !(0.0..=1e9).contains(&minutes) {
+        return None;
+    }
+    let n = minutes as u64;
+    let (whole, unit, rest, small) = match n {
+        0..60 => return Some(format!("{n} min")),
+        60..1440 => (n / 60, "h", n % 60, "min"),
+        _ => (n / 1440, "d", n % 1440 / 60, "h"),
+    };
+    let rest = if rest == 0 { String::new() } else { format!(" {rest} {small}") };
+    Some(format!("{whole} {unit}{rest}"))
 }
 
 /// `2026-12-27`, or with a time after it: `2026-12-27T12:30`, `2026-12-27 12:30:05.5+01:00`. The zone is left alone.
@@ -125,7 +149,7 @@ mod tests {
     use super::*;
 
     fn show(how: &str, v: impl Into<Val>) -> Option<String> {
-        How::parse(how).unwrap_or_else(|e| panic!("{how}: {e}")).show(&v.into())
+        How::parse(how).unwrap_or_else(|e| panic!("{how}: {e}")).show(&v.into(), DayNames::english())
     }
     impl From<f64> for Val {
         fn from(n: f64) -> Val {
@@ -146,7 +170,7 @@ mod tests {
         }
         assert_eq!(show("0", " 21.4 ").as_deref(), Some("21"));
         assert_eq!(show("0", "warm"), None);
-        assert_eq!(How::Digits(0).show(&Val::Nothing), None);
+        assert_eq!(How::Digits(0).show(&Val::Nothing, DayNames::english()), None);
     }
 
     #[test]
@@ -164,6 +188,23 @@ mod tests {
         ] {
             assert_eq!(show("size", n).as_deref(), Some(want));
         }
+    }
+
+    #[test]
+    fn minutes_read_like_a_length_of_time() {
+        for (n, want) in [
+            (0.0, "0 min"),
+            (59.9, "59 min"),
+            (60.0, "1 h"),
+            (192.0, "3 h 12 min"),
+            (1439.0, "23 h 59 min"),
+            (1440.0, "1 d"),
+            (1499.0, "1 d"),
+            (3120.0, "2 d 4 h"),
+        ] {
+            assert_eq!(show("span", n).as_deref(), Some(want));
+        }
+        assert_eq!((show("span", -1.0), show("span", "long")), (None, None));
     }
 
     #[test]

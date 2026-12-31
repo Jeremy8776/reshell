@@ -107,7 +107,7 @@ fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<Left
 /// Every setting the format has, as (section, name). Used to check that the guide is complete.
 pub fn known_settings() -> Vec<(String, String)> {
     let mut src = String::from(
-        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
+        "[windows.a]\nzones='a'\n[windows.b]\nlayout='main'\n[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n[data.c]\nfrom='folder'\n[data.d]\nfrom='web'\n[data.e]\nfrom='ping'\n[data.f]\nfrom='sound'\n[ask.a]\n[springs.a]\n[panel.p]\ndrag=true\nthrow={}\n",
     );
     src += "[panel.p.on]\ntimer={}\nchange={}\n";
     for t in TYPES {
@@ -167,6 +167,10 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     let about = top.text("about").map_or("", |t| t.0).to_string();
     let kind = top.choice("kind", &crate::sort::KINDS);
     let font = top.text("font").map_or("", |t| t.0).to_string();
+    let language = top.text("language").map(|(t, at)| {
+        crate::day_names::language(t).unwrap_or_else(|e| rd.report(at, e));
+        t.to_string()
+    });
     if let Some(v) = top.get("format") {
         top.as_number("format", v, 2.0..=2.0);
     }
@@ -237,6 +241,7 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
         about,
         kind,
         font,
+        language,
         load_every,
         feeds,
         ask,
@@ -365,7 +370,8 @@ pub fn read_when(s: &Section, sort: Sort, names: &Names, seen: &Seen) -> Vec<(Co
             s.wrong(key, v, &format!("a group of settings, written as [{}.{key}]", s.name));
             continue;
         };
-        let cond = Cond::parse(key).map_err(|e| s.rd.report(span.start, e)).ok();
+        let known = |n: &str| names.panels.contains(&n) || names.parts.contains(&n);
+        let cond = Cond::parse(key).map_err(|e| s.rd.report(span.start, e)).ok().map(|c| c.settled(&known));
         let sub = Section::new(s.rd, &format!("{}.{key}", s.name), span.start, Some(t));
         let props = read_props::read(&sub, sort, names);
         sub.finish();

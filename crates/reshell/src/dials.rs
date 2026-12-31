@@ -3,6 +3,7 @@
 use crate::act::event;
 use crate::app::App;
 use crate::hand::Hold;
+use crate::region;
 use reshell_skin::{Dial, Kind, Name, Scope, Trigger, Val, World, within};
 
 impl App {
@@ -31,6 +32,7 @@ impl App {
         }
         let world = World {
             data: &self.data,
+            names: region::of(self.desk.live.skin(), self.names),
             apps: &self.buttons,
             programs: &self.programs.list,
             tray: &self.tray_icons.list,

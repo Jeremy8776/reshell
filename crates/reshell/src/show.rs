@@ -7,6 +7,7 @@ use crate::hand::Hold;
 use crate::menu;
 use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
+use crate::region;
 use crate::screens;
 use crate::view::View;
 use reshell_skin::{Area, Backdrop, Layer, Place, Rect, Scene, Seat, Session, Stage, World, seats, within};
@@ -160,6 +161,7 @@ impl App {
 
         let world = World {
             data: &self.data,
+            names: region::of(self.desk.live.skin(), self.names),
             apps: &self.buttons,
             programs: &self.programs.list,
             tray: &self.tray_icons.list,

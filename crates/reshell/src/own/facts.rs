@@ -50,6 +50,8 @@ pub struct Facts<'a> {
     pub silent: Vec<String>,
     pub name: &'a str,
     pub about: &'a str,
+    /// It shows how loud the sound is.
+    pub hears: bool,
     pub asks: &'a Asks,
     pub answer: Option<bool>,
     /// What it wants the person to fill in.
@@ -219,6 +221,17 @@ fn change((folder, answer): &(String, Option<bool>)) -> Record {
     apart(folder, what, *answer, "It does so when you click that in it.", "It can only show them.")
 }
 
+/// What it says about itself, and what nobody is asked about but may wonder.
+fn about(f: &Facts) -> String {
+    let hears =
+        "It shows how loud the sound of this computer is. It gets only that, and never the sound itself.";
+    [f.about, if f.hears { hears } else { "" }]
+        .into_iter()
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub fn values(f: &Facts) -> Record {
     let mut lines: Vec<String> =
         f.problems.iter().flat_map(|p| &p.0).take(MOST).map(|p| p.to_string()).collect();
@@ -263,7 +276,7 @@ pub fn values(f: &Facts) -> Record {
     let picture = picture.map(|p| p.display().to_string()).unwrap_or_default();
     let mut out = Record::from([
         ("name".into(), text(if f.ever { f.name } else { &folder })),
-        ("about".into(), text(if f.ever { f.about } else { "" })),
+        ("about".into(), text(if f.ever { about(f) } else { String::new() })),
         ("path".into(), text(f.chosen.display().to_string())),
         ("file".into(), text(shelf::short(f.chosen, PATH))),
         ("state".into(), text(state)),
@@ -360,6 +373,7 @@ pub mod tests {
             silent: vec![],
             name: "Built in",
             about: "Built in",
+            hears: false,
             asks: &NOTHING,
             answer: None,
             changes: &[],

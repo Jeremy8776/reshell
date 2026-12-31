@@ -87,7 +87,7 @@ impl Template {
             .map(|p| match p {
                 Piece::Text(t) => t.clone(),
                 Piece::Value(n, how) => {
-                    how.as_ref().and_then(|h| h.show(&n.get(s))).unwrap_or_else(|| n.show(s))
+                    how.as_ref().and_then(|h| h.show(&n.get(s), s.world.names)).unwrap_or_else(|| n.show(s))
                 }
             })
             .collect()

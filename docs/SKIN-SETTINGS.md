@@ -53,6 +53,7 @@ What each one shows:
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
+| [sound](../skins/sound/skin.toml) | Bars on the desktop that move with whatever plays |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
@@ -125,6 +126,7 @@ text_size = 30
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
 | `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins of the pack "Default" into folders by it, and marks demos wherever they are. | none |
 | `font` | Name of a font for all text: one that is installed, or one that the skin [brings](#fonts-that-a-skin-brings). Empty for the Windows font. | "" |
+| `language` | The language of the names of days and months, such as "en", "de" or "pt-BR", for a skin whose own texts are in it. See [below](#days-and-months-in-your-language). One that Windows does not know gives English. | that of the person |
 | `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 
 | Section | Holds |
@@ -134,7 +136,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -918,11 +920,16 @@ when."not wifi" = { opacity = 0.5 }
 | `{brightness}` | Brightness in per cent, of the main screen if it answers, or of the one that was picked |
 | `{brightness.screen}` | The name of the screen that was picked for it. Empty while it is for all of them, so `not brightness.screen` is true |
 | `{battery}`, `{battery.charging}` | The battery in per cent, and whether it is charging. A dash without one, so `battery >= 0` is true when there is one |
+| `{battery.left}` | How many minutes the battery lasts, as Windows reckons. A dash while it charges and when Windows does not say. `{battery.left:span}` shows "1 h 35 min" |
 | `{power.plugged}`, `{power.mode}` | Whether the computer is plugged in, and the power mode: "battery saver", "best power efficiency", "balanced", "better performance", "best performance", "game mode" or "mixed reality" |
 | `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none". Without the internet behind it, only "wifi" and "mobile" count as a connection |
+| `{network.address}`, `{network.address6}` | The address of this computer in the network that is in use, such as 192.168.1.20, and the one of the newer kind. A dash without one. It is not the address that the internet sees |
 | `{wifi}`, `{bluetooth}` | Whether it is switched on |
 | `{time:HH:mm}` | The time or date in a format of your choice |
 | `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |
+| `{week.first}` | The day that a week begins with in Windows, as a number like `{weekday}`: 1 is Monday |
+| `{uptime}` | Minutes since Windows started, with the time asleep. `{uptime:span}` shows "3 h 12 min" or "2 d 4 h". With "Fast startup", shutting down does not begin it again, a restart does |
+| `{computer}`, `{user}` | The name of this computer, and the name that you sign in to Windows with |
 | `{apps}` | How many windows are open |
 | `{language}`, `{language.name}` | The keyboard language of the program in use, such as "EN" and "English (United Kingdom)" |
 | `{system.light}`, `{system.accent}` | Whether programs are light, and the accent colour, as chosen in Windows Settings under Colours. Such as `when."system.light" = { background = "white" }` and `border = "{system.accent}"` |
@@ -940,9 +947,21 @@ A colon after any other value says how to write it:
 |---|---|
 | `{data.gpu.value:0}`, `{memory.used:0.00}` | A number with so many digits after the point, 6 at most |
 | `{item.value:size}` | Bytes as KB, MB, GB or TB |
+| `{uptime:span}` | Minutes as a length of time: the two largest of days, hours and minutes |
 | `{item.day:ddd d MMM}` | A date in the time codes above, for a text such as `2026-12-27` or `2026-12-27T12:30` |
 
 A value that does not fit, such as a word where a number should be, is shown as it is.
+
+`uptime`, `computer` and `user` alone in a condition are states of a skin, as any word there is: write `uptime >= 60`, or `computer == "Desk"`.
+One with a dot, such as `battery.left`, is a value, unless the skin has a panel or a part of that name.
+
+### Days and months in your language
+
+`{time:dddd d MMMM}` and `{item.day:ddd}` name days and months in the language of the "Regional format" in Windows, as the clock of Windows does.
+The order and the other words are those of the skin. A skin whose texts are English can stay English throughout with `language = "en"` at the top of the file.
+In every kind of English, the short names are those above. `tt` is always AM or PM. Pictures of `--render` are in English.
+
+For a calendar, `{week.first}` says which day comes first. The [calendar](../skins/calendar/calendar.luau) shows how a script lines up its days with it.
 
 Only what the skin shows is read. Showing seconds costs a little work every second instead of every minute.
 
@@ -989,6 +1008,8 @@ text = "Graphics {data.gpu.value:0}%"
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
+| "ping" | Whether something answers in the network, and how fast | `every` so many seconds, 5 to 3600. Default 30 |
+| "sound" | How loud the sound of the computer is now, from low to high tones | About 30 times a second while something plays |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -2047,6 +2068,71 @@ text = "{item.day:ddd} {item.high:0}°"
   "weather": { "current": { "temperature_2m": 11.4 }, "daily": { "time": ["2026-12-28"], "temperature_2m_max": [12.1] } }
 }
 ```
+
+### Whether something answers: `from = "ping"`
+
+```toml
+[permissions]
+web = ["ping 192.168.1.1"]
+
+[data.home]
+from = "ping"
+host = "192.168.1.1"
+every = 30
+
+[part.router]
+text = "Router: {data.home.ms} ms"
+when."data.home.failed" = { text = "The router does not answer" }
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `host` | A number such as "192.168.1.1", or a name such as "example.org". Nothing else, and no live values. | required |
+| `every` | Seconds between two pings, 5 to 3600. | 30 |
+
+- It has one value: `ms`, the milliseconds until the answer came. After 2 seconds without one, `data.home.failed` is true and `ms` is a dash.
+- **It needs permission**: `web = ["ping 192.168.1.1"]`, with the word `ping` before the host. Leave to ping says nothing about getting data from there, and the other way round.
+- As with [web addresses](#web-from--web), something in the home network is only reached by its number. A name on the internet that leads home is refused.
+- A ping carries nothing. The other side sees that this computer asked, and it does not have to answer: many servers and most Windows computers do not.
+- It works with addresses of the usual kind (IPv4) only. Closing and opening a panel does not make it ask more often.
+
+### How loud it is: `from = "sound"`
+
+```toml
+[data.sound]
+from = "sound"
+bands = 24
+
+[part.bars]
+type = "list"
+of = "data.sound"
+each = "bar"
+direction = "row"
+
+[part.bar]
+type = "stack"
+width = 8
+height = 60
+content = ["level"]
+
+[part.level]
+type = "meter"
+value = "item.value"
+width = 60
+height = 8
+rotate = -90
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `bands` | Into how many bands the tones are divided, 1 to 64. | 16 |
+
+- `level` is how loud all of it is, 0 to 1. A list with `of = "data.sound"` has an entry for each band, from low to high tones, with `item.value` from 0 to 1.
+- It is the sound of the output that is in use, whatever plays it, and it follows you to another one. How the volume stands should make little difference, but an output that is muted can show nothing.
+- **It needs no permission.** The skin gets these numbers and never the sound. Nothing is recorded or kept, and as with everything that a skin sees, nothing of it can go online. The page of the skin in the control panel says that it shows this.
+- It costs work only while something plays and an open panel shows it. After two seconds of silence it stops, so it does not keep the computer awake.
+- Bars made of meters or shapes only change their size, which is cheap. A text such as `{data.sound.level}` would be painted again 30 times a second.
+- A meter that stands upright is one that is turned: `rotate = -90` in a stack that is as narrow as the bar. The skin [sound](../skins/sound/skin.toml) does that.
 
 ## What the person fills in: `ask`
 

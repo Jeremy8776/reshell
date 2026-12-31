@@ -7,6 +7,7 @@
 use crate::app::App;
 use crate::blocks::{Laid, Row, lay, rooms};
 use crate::paint::Fonts;
+use crate::region;
 use reshell_skin::{Area, Face, Fused, Stage, Stand, World};
 use windows::core::Result;
 
@@ -87,6 +88,7 @@ impl App {
         let session = self.desk.session.at_rest();
         let world = World {
             data: &self.data,
+            names: region::of(self.desk.live.skin(), self.names),
             apps: &self.buttons,
             programs: &self.programs.list,
             tray: &self.tray_icons.list,

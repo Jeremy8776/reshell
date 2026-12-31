@@ -452,6 +452,20 @@ As built: 50 ms for each call and 16 MB for each panel. The harmful scripts of t
   that dims only that one without a word would surprise people more, so what was picked counts in all skins and has a name to show.
 - News about our own changes to the volume is left out. It would come late and pull the slider back.
 
+## Values of the computer
+
+- **The address is read from Windows and nobody outside is asked**, so it is the one in the home network. What the internet sees would need a server, and a skin can ask one with a web source and a yes. Of the
+  newer kind the one that others can use is shown, then the one of the home network. One that only counts on one cable is as good as none.
+- `uptime` and `battery.left` go on with the clock, once a minute, and only while they are shown.
+- **A new value cannot take the word of an old skin.** `uptime` alone in a condition was a state until now and still is, and `battery.left` could be a part `left` of a panel `battery`. So a name with a dot is only a
+  value when the skin has nothing of that name, and the plain ones need a comparison. A source called `[data.user]` stays the source.
+- **The names of days and months are those of the "Regional format"**, not of the display language, because the clock of Windows takes them from there. `crates/skin` has no Windows code: the names are handed in,
+  and without that they are English. Languages with another form beside a number get it: "1 stycznia", and "styczeń" alone.
+- Every kind of English gives our own names. Windows writes "Sept" for the United Kingdom, and skins were made with "Sep".
+- A tag of a language that Windows does not know is no mistake, because the next Windows may know it. One that cannot be a tag is.
+- The names of the computer and of the person and the addresses are named in the question of a skin that goes online, as the titles of windows are. No web address can hold them.
+- **The skins in `packs` do not use any of this yet.** They are given to people with older versions of Reshell, which would refuse them.
+
 ## Launcher
 
 - **The installed programs are a list like any other**: `of = "programs"`. The search is a setting of every list,
@@ -680,6 +694,29 @@ Built on 28/12/2026, after an idea of Jeremy's inspiration, lickintosh (ideas on
 - A page and what is asked have no way of being printed that shows more than the host. Messages about them name the host only.
 - Pictures are only read when they begin like a PNG, JPEG, GIF, BMP or WebP. Windows can have readers for other kinds from anybody. More than 64 million pixels are refused.
 - `ask.` works in text and conditions. Scripts do not see it: the skin can show an answer, and no script has needed one yet.
+
+### Pings
+
+- **Leave to ping is a thing of its own**: `"ping 192.168.1.1"` in `web`. Asking whether a computer is there is much less than getting something from it, and the question to the person says which one it is.
+- The number that a name leads to is looked at, and the ping goes to that very number, so nothing can change in between. The rules for home and internet are those of web addresses, in the same crate.
+- **A ping that fails clears the time.** Other sources keep their last answer. Here "12 ms" beside a router that is off would be wrong.
+- Each ping waits on a small thread of its own, 8 at once and 2 seconds at most. Windows can call us instead, but only with an event or a thread that waits as well.
+- The time of the last ping outlives the panel, as with web sources.
+
+### How loud it is
+
+Built on 31/12/2026, with a Fourier transform of our own of 40 lines, tested with known tones.
+
+- **No question to the person.** A skin gets a few numbers in hundredths, and nothing that a skin sees can leave the computer. What is playing needs no question either, and says more. Its page in the control panel
+  says it, and so does the question of a skin that goes online.
+- **The sound is let go after two seconds of silence.** Windows counts everybody who holds the output, also a listener, and does not go to sleep. After that Windows calls us when a program begins to play. Some
+  programs hold the output for hours and play nothing. Then the meter of Windows is looked at three times a second, which holds nothing.
+- **Only the newest reading waits for the painter.** 30 a second could pile up on a slow computer.
+- Bars rise at once and fall slowly, in the thread that listens, so a skin needs no script for it. A reading in hundredths that is the same as the last is not told.
+- Only meters and shapes change with it, and those glide on the graphics card without being painted again.
+- **What comes back from Windows can be much quieter than what is played.** Here it was 13.5 dB less at full volume, because of an effect of the output (tried with a tone on 31/12/2026). So the loudest of the last second
+  is compared with the meter of Windows, which is before that, and the difference is made up.
+- High tones get 3 dB more for each octave. Music has about so much less of them, and without it the right half of the bars hardly moves.
 
 ### Notifications
 

@@ -124,6 +124,9 @@ pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
     see(skin.clipboard, "what you copy");
     see(needs.apps || skin.asks.windows, "the titles of your windows");
     see(has(|o| matches!(o, Origin::Media)), "what you are playing");
+    see(has(|o| matches!(o, Origin::Sound { .. })), "how loud the sound of this computer is");
+    see(needs.identity, "your name and the name of this computer in Windows");
+    see(needs.address, "the addresses of this computer in the network");
 
     let web = skin.feeds.iter().filter_map(|f| match &f.from {
         Origin::Web(w) => Some(w),
@@ -202,6 +205,12 @@ mod tests {
             both.contains("the titles of your windows") && both.contains("where this skin comes from"),
             "{both}"
         );
+        let more = "[data.s]\nfrom='sound'\n[panel.p]\ncontent=['a','b']\n[part.a]\ntext='{user}'\n[part.b]\n\
+                    text='{network.address}'\n";
+        let more = online(&skin(&format!("{web}{more}"))).unwrap();
+        for what in ["how loud", "your name", "the addresses of this computer"] {
+            assert!(more.contains(what), "{more}");
+        }
         let clips = web.replace("web=", "clipboard=true\nweb=") + "[data.c]\nfrom='clipboard'";
         assert!(online(&skin(&clips)).unwrap().contains("what you copy"));
         let none = online(&skin("[permissions]\nweb=['a.example']")).unwrap();
