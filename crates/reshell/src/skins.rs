@@ -11,6 +11,7 @@ use crate::hand::Hold;
 use crate::load;
 use crate::menu;
 use crate::permit::Wish;
+use crate::terminal;
 use crate::theme;
 use crate::watch;
 use reshell_skin::{Change, Files};
@@ -63,7 +64,9 @@ impl App {
         (d.read, d.untold) = (true, true);
         d.ever |= d.live.problems().is_none();
         match d.live.problems() {
-            Some(p) if change != Change::Nothing => eprintln!("{} was not applied:\n{p}", d.file_name),
+            Some(p) if change != Change::Nothing => {
+                terminal::complain(format!("{} was not applied:\n{p}", d.file_name));
+            }
             None if change != Change::Nothing => println!("{} applied", d.file_name),
             _ => {}
         }

@@ -5,6 +5,7 @@
 //! - The way is the real one, after all links, so whoever follows it from there finds the same folder.
 //! - A way to another computer comes only from a path that says so: one that begins with `\\`, or with a disk that is such
 //!   a folder. Whoever may not go there can tell by [`server_in`] before anything is asked, and by [`is_far`] after it.
+//! - No computer is asked that [`server_in`] does not name, because Windows signs in there as the person.
 use crate::binned::RECYCLE_BIN;
 use crate::drives::{COMPUTER, begin, is_disk};
 use crate::far;
@@ -44,7 +45,11 @@ fn path_in(typed: &str) -> String {
 
 /// The other computer that this leads to, if it does, such as `\\server`. Nothing is asked there for that.
 pub fn server_in(typed: &str) -> Option<String> {
-    let text = path_in(typed);
+    server_of(&path_in(typed))
+}
+
+/// The one place that says which computer a path names, for the question before and for the way there.
+fn server_of(text: &str) -> Option<String> {
     let server = text.strip_prefix(r"\\")?.split('\\').next()?;
     Some(format!(r"\\{}", server.to_lowercase())).filter(|s| far::is_server(s))
 }
@@ -64,10 +69,8 @@ fn far_way(text: &str) -> Result<Vec<String>, String> {
     let rest = text.trim_start_matches('\\').trim_end_matches('\\');
     let mut way: Vec<String> = rest.split('\\').map(String::from).collect();
     if text.starts_with(r"\\") {
-        way[0] = format!(r"\\{}", way[0].to_lowercase());
-        if !far::is_server(&way[0]) {
-            return Err(NONE.into());
-        }
+        // With a third \ in front it names none, and nobody was asked about it.
+        way[0] = server_of(text).ok_or(NONE)?;
         if way.len() == 1 {
             return far::shares(&way[0], &mut |_| {}).map(|_| way);
         }
@@ -177,6 +180,9 @@ mod tests {
             r"\\?\C:\Windows",
             r"\\localhost\C$\a\..\b",
             r"\\a@SSL\b",
+            r"\\\localhost\C$",
+            "///localhost/C$",
+            r"\\\\localhost",
             r"C:\no such folder",
             r"C:\a\..\b",
             "::{20D04FE0}",
@@ -211,6 +217,10 @@ mod tests {
         }
         for typed in ["", "C:", r"C:\a", "nas", "Computer", "Recycle Bin"] {
             assert_eq!(server_in(typed), None, "{typed}");
+        }
+        // Where no computer is named, none is asked. This one would have answered.
+        for typed in [r"\\\localhost", "///localhost", r"\\\\localhost\C$", r"\/\localhost"] {
+            assert_eq!((server_in(typed), way_of(typed)), (None, Err(NONE.into())), "{typed}");
         }
         assert!(is_far(&[r"\\nas".into(), "a".into()]) && !is_far(&[]) && !is_far(&["Recycle Bin".into()]));
         assert_eq!(way_of("recycle bin"), Ok(vec!["Recycle Bin".into()]));

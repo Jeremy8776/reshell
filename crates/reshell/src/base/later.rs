@@ -28,8 +28,8 @@ pub fn put_off(own: &Path, skin: &Path, mark: u64) -> Result<(), String> {
 
 fn read(own: &Path) -> BTreeMap<String, u64> {
     // Whatever makes no sense in it is asked once more.
-    let text = std::fs::read(own.join(NAME)).unwrap_or_default();
-    parse(&String::from_utf8_lossy(&text)).unwrap_or_default()
+    let text = store::read(own, NAME);
+    parse(&text).unwrap_or_default()
 }
 
 fn parse(text: &str) -> Option<BTreeMap<String, u64>> {

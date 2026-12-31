@@ -5,7 +5,7 @@ use super::plan::{follow, plan};
 use super::tell::{clean, told};
 use super::{is_record, record};
 use crate::own::packs;
-use crate::{args, home};
+use crate::{args, home, terminal};
 use std::path::{Path, PathBuf};
 
 /// What to do with it.
@@ -30,13 +30,13 @@ pub enum Went {
 /// 0: up to date, 2: there is something new, 1: something is in the way.
 pub fn run(name: &str, what: &What) -> u8 {
     let done = args::find_folder(name)
-        .and_then(|folder| go(&folder, what, &home::folder(), &mut |t| println!("{t}")));
+        .and_then(|folder| go(&folder, what, &home::folder(), &mut |t| terminal::say(t)));
     match done {
         Ok(Went::Free | Went::UpToDate) => 0,
         Ok(Went::Waiting) => 2,
         Ok(Went::Fault) => 1,
         Err(e) => {
-            eprintln!("{e}");
+            terminal::complain(e);
             1
         }
     }

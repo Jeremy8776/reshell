@@ -168,7 +168,7 @@ pub fn sure_to_hide(owner: HWND) -> bool {
 
 /// Something about the taskbar did not work.
 pub fn tell(owner: HWND, problem: &str) {
-    eprintln!("{problem}");
+    crate::terminal::complain(problem);
     question::show(owner, problem, w!("Reshell"), MB_OK | MB_ICONWARNING);
 }
 

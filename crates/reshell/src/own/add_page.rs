@@ -281,7 +281,7 @@ impl App {
     fn install_package(&mut self) -> Result<(), String> {
         let Some(looked) = &self.add_page.package else { return Ok(()) };
         let new = package::install(&looked.package, &folder()?, &home::folder())?;
-        println!("Installed {}", looked.package.told());
+        crate::terminal::say(format!("Installed {}", looked.package.told()));
         self.go_to_new(new)
     }
 
@@ -300,7 +300,7 @@ impl App {
             );
         }
         let new = package::update(package, old, &home::folder())?;
-        println!("Updated {} with {}", old.folder().display(), package.told());
+        crate::terminal::say(format!("Updated {} with {}", old.folder().display(), package.told()));
         // A picture is known by the name of its file, and there can be another one in it now.
         if let Some(p) = &mut self.panel {
             p.images.forget();

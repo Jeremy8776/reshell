@@ -66,8 +66,8 @@ pub struct Places(pub(crate) Vec<Kept>);
 impl Places {
     /// A panel that is not in the file, or not in a way that makes sense, is where its skin says.
     pub fn read(folder: &Path) -> Places {
-        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
-        let (places, whole) = Places::parse(&String::from_utf8_lossy(&text));
+        let text = store::read(folder, NAME);
+        let (places, whole) = Places::parse(&text);
         if !whole {
             let file = folder.join(NAME);
             eprintln!("Not all of {} makes sense, so some panels are where their skins say", file.display());

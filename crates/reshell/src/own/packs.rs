@@ -90,7 +90,7 @@ fn said(pack: &Path) -> (String, String) {
         }
         // It is only a name, so the skins are there all the same.
         Err(p) => {
-            eprintln!("{}: {p}", file.display());
+            crate::terminal::complain(format!("{}: {p}", file.display()));
             (folder, String::new())
         }
     }

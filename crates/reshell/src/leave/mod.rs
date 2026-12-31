@@ -133,6 +133,15 @@ impl Leave {
         };
         self.rows.iter().filter(is).cloned().collect()
     }
+
+    /// The person has answered this row, so nobody waits for that any more. Gives whether the click that waited for it can go on, or
+    /// be forgotten. A yes that could not be `kept` is none, so its click stays. After a no it is forgotten in any case.
+    fn answered(&mut self, r: &Row, kept: bool, allowed: bool) -> bool {
+        // One answer about a program is for all skins that read it.
+        let same = |d: usize| d == r.desk || r.is_program();
+        self.asked.retain(|(d, w)| !(same(*d) && *w == r.wish));
+        kept || !allowed
+    }
 }
 
 impl App {
@@ -354,16 +363,20 @@ impl App {
                 }
                 Ok(())
             })?;
-            self.tell_other_windows(r.desk, &r.wish, allowed);
-            let same = |d: usize| d == r.desk || r.is_program();
-            self.leave.asked.retain(|(d, w)| !(same(*d) && *w == r.wish));
+            // What could not be kept is no answer, for its other windows neither.
+            if kept {
+                self.tell_other_windows(r.desk, &r.wish, allowed);
+            }
+            let over = self.leave.answered(&r, kept, allowed);
             // Without a word of it on the disk no program is run.
             if let Wish::Helper(p) = &r.wish
                 && kept
             {
                 self.helper_answered(p, allowed);
             }
-            done.push((r.desk, r.wish));
+            if over {
+                done.push((r.desk, r.wish));
+            }
         }
         (self.leave.stale, self.news_for_panel) = (true, true);
         // Only now, because one of them may need two answers.

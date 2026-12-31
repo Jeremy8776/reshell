@@ -97,8 +97,8 @@ pub fn name_of(typed: &str) -> Result<String, String> {
 
 impl Layouts {
     pub fn read(folder: &Path) -> Layouts {
-        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
-        let (layouts, whole) = Layouts::parse(&String::from_utf8_lossy(&text));
+        let text = store::read(folder, NAME);
+        let (layouts, whole) = Layouts::parse(&text);
         if !whole {
             eprintln!("Not all of {} makes sense, so some layouts are missing", folder.join(NAME).display());
         }
