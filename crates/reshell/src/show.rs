@@ -80,6 +80,7 @@ impl App {
 
     pub fn refresh_desk(&mut self) -> Result<()> {
         if self.desk.shown {
+            self.follow_graphs();
             for round in 0..MOST_ROUNDS {
                 if !std::mem::take(&mut self.desk.changed) {
                     break;
@@ -94,6 +95,7 @@ impl App {
                 self.follow_text();
                 self.follow_controls();
                 self.follow_previews();
+                self.follow_graphs();
             }
             self.schedule()?;
         }

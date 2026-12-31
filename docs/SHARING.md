@@ -149,6 +149,7 @@ Neon_1.0.reskin
   sample.json          made-up answers of the web, for that picture
   dock.luau            scripts
   glow.png             pictures: .png, .jpg, .jpeg
+  heart.svg            drawings, which are checked for scripts, links and more
   readme.txt           also licence, license and credits, as .txt, .md or without an ending
   themes/ice/theme.toml, and pictures beside it
 ```
@@ -172,6 +173,7 @@ Anything else makes Reshell refuse the package. There are limits too:
 | Files, with folders | 600 |
 | All of it, unpacked | 64 MB |
 | One picture | 16 MB |
+| One drawing, `.svg` | 1 MB |
 | One other file | 256 KB |
 | Skins | 50 |
 | One name | 80 letters |
@@ -180,6 +182,7 @@ Anything else makes Reshell refuse the package. There are limits too:
 says that it is too old, and does not guess.
 
 Reshell 0.2.1 and older do not know the icon of a pack. They refuse a package that has one, and name `icon.png` as something that no skin needs.
+It is the same with a drawing, `.svg`: only versions after 0.2.1 take it. Say so where you post a skin that has one.
 
 A package made with another ZIP program works as well, if it keeps to all of this and is neither encrypted nor split.
 

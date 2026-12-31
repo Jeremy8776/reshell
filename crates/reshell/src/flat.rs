@@ -4,7 +4,7 @@
 //!
 //! What is behind a panel is a plain wallpaper, and a blurred or bent backdrop is that wallpaper again. Only on a real picture, and behind
 //! frosted glass, it is softened as Windows does it. Panels behind other panels are not in that.
-use crate::draw::{Images, figure};
+use crate::draw::{Images, drawing, figure};
 use crate::events::Image;
 use crate::frost;
 use crate::paint;
@@ -292,6 +292,34 @@ impl Flat<'_> {
                 }
                 Ok(())
             },
+            Art::Curve { runs, line } => unsafe {
+                let shape = figure::runs(&self.gfx.factory, runs, *line <= 0.0, self.scale)?;
+                let brush = self.to.CreateSolidColorBrush(&color(ink), None)?;
+                if *line > 0.0 {
+                    let how = D2D1_STROKE_STYLE_PROPERTIES {
+                        startCap: D2D1_CAP_STYLE_ROUND,
+                        endCap: D2D1_CAP_STYLE_ROUND,
+                        lineJoin: D2D1_LINE_JOIN_ROUND,
+                        ..Default::default()
+                    };
+                    let how = self.gfx.factory.cast::<ID2D1Factory>()?.CreateStrokeStyle(&how, None)?;
+                    self.to.DrawGeometry(&shape, &brush, line * self.scale, &how);
+                } else {
+                    self.to.FillGeometry(&shape, &brush, None);
+                }
+                Ok(())
+            },
+            Art::Drawing { file, tint } => {
+                let Some(svg) = self.images.drawing(file) else { return Ok(()) };
+                let size = (self.px(n.rect.w).max(1.0), self.px(n.rect.h).max(1.0));
+                let Ok(b) = drawing::paint(self.gfx, &svg, size, tint.then_some(ink)) else { return Ok(()) };
+                let b = bitmap(&self.to, &b.bgra, (b.w, b.h))?;
+                let to = edges(rect(0.0, 0.0, size.0, size.1));
+                unsafe {
+                    self.to.DrawBitmap(&b, Some(&to), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None)
+                };
+                Ok(())
+            }
             Art::Text(t) => self.painted(n, |p| paint::text(p, t, ink)),
             Art::Symbol { symbol, size } => self.painted(n, |p| p.icon(*symbol, p.area(), *size, ink)),
             Art::Window { app } => self.painted(n, |p| stand_in_window(p, *app, (self.letter)(*app))),
@@ -307,9 +335,11 @@ impl Flat<'_> {
                     p.image_fit(&b, p.area(), 1.0);
                 }
             }),
-            Art::Ring { width, value } => self.painted(n, |p| {
+            Art::Ring { width, value, from, sweep } => self.painted(n, |p| {
                 let a = p.area();
-                p.arc(a.cx(), a.cy(), (a.w.min(a.h) - width).max(0.0) / 2.0, *width, 0.0, *value, ink);
+                let (from, to) = (from / 360.0, (from + sweep * value) / 360.0);
+                let radius = (a.w.min(a.h) - width).max(0.0) / 2.0;
+                p.arc(a.cx(), a.cy(), radius, *width, from.min(to), from.max(to), ink);
             }),
         }
     }

@@ -1,6 +1,7 @@
 //! The picture a skin makes of the current state: a tree of nodes with a place, a look, content, a name
 //! and what can be done with it. Drawing, clicking and screen readers all use this one record, so they
 //! cannot disagree. All of it says where things belong; getting there is up to [`Motion`].
+use crate::curve::Run;
 use crate::join::{Glass, Joint};
 use crate::props::{Align, Backdrop};
 use crate::pull::is_seam;
@@ -59,6 +60,11 @@ pub enum Art {
         version: u32,
     },
     Picture(String),
+    /// A drawing beside the skin file, sharp at any size. `tint`: all of it in the colour of the ink.
+    Drawing {
+        file: String,
+        tint: bool,
+    },
     /// A picture file that the control panel names. It fills the box, corners and all.
     Photo(String),
     /// The live picture of this window. Windows itself lays it above everything else in the panel.
@@ -73,10 +79,19 @@ pub enum Art {
         /// Shown until then, and for a file that has none.
         icon: Option<(u64, u32)>,
     },
-    /// `value` is 0 to 1 and glides.
+    /// `value` is 0 to 1 and glides. In degrees: where it begins, clockwise from the top, and how far it goes when it is full,
+    /// which is below 0 for the other way round.
     Ring {
         width: f32,
         value: f32,
+        from: f32,
+        sweep: f32,
+    },
+    /// What a graph is made of.
+    Curve {
+        runs: Vec<Run>,
+        /// 0: it is closed and filled.
+        line: f32,
     },
     Figure {
         points: Vec<(f32, f32)>,

@@ -1,17 +1,20 @@
 //! What a part shows inside its box. Text, symbols, icons and pictures are painted once and moved as they
-//! are; rings and figures are lines that the compositor draws itself.
+//! are; rings, figures and graphs are lines that the compositor draws itself.
 //!
 //! Text is painted white and used as a stencil for its colour, so the colour can glide without painting.
 //! Emoji have colours of their own, so text with any of them is painted as it is.
 use super::drive::{C, N, Numbers, tone};
-use super::{Ctx, Way, figure};
+use super::{Ctx, Way, drawing, figure};
 use crate::paint;
+use reshell_skin::svg;
 use reshell_skin::{Align, Art, Node};
 use smooth_compose::glass::ui_color;
 use smooth_compose::{Bitmap, Layer};
 use smooth_shapes::color::Color;
+use smooth_shapes::rect;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::PathBuf;
 use std::rc::Rc;
 use windows::UI::Composition::*;
@@ -25,14 +28,28 @@ const ICON: (f32, f32) = (48.0, 48.0);
 pub struct Images {
     folder: PathBuf,
     read: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
+    /// Drawings, as `svg` has written them anew. They are painted for each size again.
+    drawings: RefCell<HashMap<String, Option<Rc<str>>>>,
 }
 
 impl Images {
     pub fn new(folder: PathBuf) -> Images {
-        Images { folder, read: RefCell::default() }
+        Images { folder, read: RefCell::default(), drawings: RefCell::default() }
     }
     pub fn forget(&self) {
         self.read.borrow_mut().clear();
+        self.drawings.borrow_mut().clear();
+    }
+    /// The drawing with this name, without anything in it that does not belong there. It is looked at here again: the file can
+    /// be another one than it was when the skin was read.
+    pub fn drawing(&self, name: &str) -> Option<Rc<str>> {
+        let read = || {
+            let mut bytes = vec![];
+            let file = std::fs::File::open(self.folder.join(name)).ok()?;
+            file.take(svg::MOST_DRAWING as u64 + 1).read_to_end(&mut bytes).ok()?;
+            svg::drawing(&bytes).ok().map(Rc::from)
+        };
+        self.drawings.borrow_mut().entry(name.into()).or_insert_with(read).clone()
     }
     pub fn get(&self, name: &str) -> Option<Rc<Bitmap>> {
         let mut read = self.read.borrow_mut();
@@ -57,13 +74,19 @@ enum Kind {
 /// Whether one can take over from the other without new visuals.
 fn alike(a: &Art, b: &Art) -> bool {
     use Art::*;
-    let painted =
-        |x: &Art| matches!(x, Text(_) | Symbol { .. } | Icon { .. } | Picture(_) | Photo(_) | Preview { .. });
+    let painted = |x: &Art| {
+        matches!(
+            x,
+            Text(_) | Symbol { .. } | Icon { .. } | Picture(_) | Drawing { .. } | Photo(_) | Preview { .. }
+        )
+    };
     if painted(a) && painted(b) {
         return stencil(a) == stencil(b);
     }
     match (a, b) {
-        (Ring { .. }, Ring { .. }) => true,
+        (Ring { from, sweep, .. }, Ring { from: f, sweep: s, .. }) => (from, sweep) == (f, s),
+        // Another path in the same shape: that is all there is to do for a new sample.
+        (Curve { line: l, .. }, Curve { line: m, .. }) => (*l > 0.0) == (*m > 0.0),
         (Figure { points: p, line: l }, Figure { points: q, line: m }) => (*l > 0.0) == (*m > 0.0) && p == q,
         _ => false,
     }
@@ -72,7 +95,7 @@ fn alike(a: &Art, b: &Art) -> bool {
 fn stencil(a: &Art) -> bool {
     match a {
         Art::Text(t) => !t.lines.iter().any(|l| l.0.chars().any(colourful)),
-        Art::Symbol { .. } => true,
+        Art::Symbol { .. } | Art::Drawing { tint: true, .. } => true,
         _ => false,
     }
 }
@@ -113,6 +136,13 @@ pub fn show(
             if !same || c.repaint || layer.stale() {
                 let ink = if mask.is_some() { Color::WHITE } else { new.look.ink };
                 let k = c.scale * new.sharp;
+                let drawn = match &new.art {
+                    Art::Drawing { file, tint } => c.images.drawing(file).and_then(|svg| {
+                        let size = (new.rect.w * k, new.rect.h * k);
+                        drawing::paint(c.gfx, &svg, size, tint.then_some(ink)).ok()
+                    }),
+                    _ => None,
+                };
                 layer.paint(new.rect.w, new.rect.h, k, |p| match &new.art {
                     Art::Text(t) => paint::text(p, t, ink),
                     Art::Symbol { symbol, size } => p.icon(*symbol, p.area(), *size, ink),
@@ -139,6 +169,13 @@ pub fn show(
                     Art::Picture(name) => {
                         if let Some(b) = c.images.get(name) {
                             p.image_fit(&b, p.area(), 1.0);
+                        }
+                    }
+                    Art::Drawing { .. } => {
+                        if let Some(b) = &drawn {
+                            // Pixel for pixel, unless it is so large that it was painted smaller.
+                            let k = k.min(b.w as f32 / p.area().w.max(0.001));
+                            p.image_fit(b, rect(0.0, 0.0, b.w as f32 / k, b.h as f32 / k), 1.0);
                         }
                     }
                     _ => {}
@@ -168,6 +205,13 @@ pub fn show(
             if let Art::Figure { line, .. } = new.art {
                 shape.SetStrokeThickness(line * c.scale)?;
             }
+            if let Art::Curve { runs, line } = &new.art
+                && (c.repaint || old.is_none_or(|o| o.art != new.art))
+            {
+                let geo: CompositionPathGeometry = shape.Geometry()?.cast()?;
+                geo.SetPath(&figure::runs_path(&c.gfx.factory, runs, *line <= 0.0, c.scale)?)?;
+                shape.SetStrokeThickness(line * c.scale)?;
+            }
         }
     }
     if let Art::Ring { value, .. } = new.art {
@@ -185,7 +229,7 @@ fn make(new: &Node, nums: &Numbers, c: &Ctx) -> Result<Shown> {
     };
     let k = c.scale;
     Ok(match &new.art {
-        Art::Ring { .. } | Art::Figure { .. } => {
+        Art::Ring { .. } | Art::Figure { .. } | Art::Curve { .. } => {
             let v = comp.CreateShapeVisual()?;
             nums.tie(&v, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
             let shape = if let Art::Figure { points, line } = &new.art {
@@ -199,20 +243,38 @@ fn make(new: &Node, nums: &Numbers, c: &Ctx) -> Result<Shown> {
                     shape.SetFillBrush(&ink()?)?
                 }
                 shape
+            } else if let Art::Curve { line, .. } = &new.art {
+                let shape = comp.CreateSpriteShapeWithGeometry(&comp.CreatePathGeometry()?)?;
+                if *line > 0.0 {
+                    shape.SetStrokeBrush(&ink()?)?;
+                    shape.SetStrokeLineJoin(CompositionStrokeLineJoin::Round)?;
+                    shape.SetStrokeStartCap(CompositionStrokeCap::Round)?;
+                    shape.SetStrokeEndCap(CompositionStrokeCap::Round)?;
+                } else {
+                    shape.SetFillBrush(&ink()?)?;
+                }
+                shape
             } else {
-                let Art::Ring { width, .. } = new.art else { unreachable!("one of the two") };
+                let Art::Ring { width, from, sweep, .. } = new.art else { unreachable!("one of the three") };
                 let geo = comp.CreateEllipseGeometry()?;
                 let r = format!("Max((Min(p.w, p.h) - {}) / 2, 0)", width * k);
                 nums.tie(&geo, h!("Radius"), &format!("Vector2({r}, {r})"))?;
                 nums.tie(&geo, h!("Center"), "Vector2(p.w / 2, p.h / 2)")?;
-                nums.tie(&geo, h!("TrimEnd"), "Clamp(p.v, 0, 1)")?;
+                // The part of the circle that is to be seen. An ellipse is drawn clockwise, so one that goes the other way
+                // round grows from its end.
+                let part = format!("Clamp(p.v, 0, 1) * {:?}", (sweep.abs() / 360.0).min(1.0));
+                if sweep >= 0.0 {
+                    nums.tie(&geo, h!("TrimEnd"), &part)?;
+                } else {
+                    nums.tie(&geo, h!("TrimStart"), &format!("1.0 - {part}"))?;
+                }
                 let shape = comp.CreateSpriteShapeWithGeometry(&geo)?;
                 shape.SetStrokeBrush(&ink()?)?;
                 shape.SetStrokeStartCap(CompositionStrokeCap::Round)?;
                 shape.SetStrokeEndCap(CompositionStrokeCap::Round)?;
                 // An ellipse begins on the right, a meter at the top.
                 nums.tie(&shape, h!("CenterPoint"), "Vector2(p.w / 2, p.h / 2)")?;
-                shape.SetRotationAngleInDegrees(-90.0)?;
+                shape.SetRotationAngleInDegrees(from - 90.0)?;
                 shape
             };
             v.Shapes()?.Append(&shape)?;

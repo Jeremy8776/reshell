@@ -43,9 +43,10 @@ them. The design is in [WINDOWS.md](WINDOWS.md).
 | `row`, `column`, `grid`, `stack` | Hold other parts: beside, below, in a grid, on top of each other |
 | `list` | One copy of a part for every entry in data, such as the open windows. In a row, column or grid |
 | `window` | In a list of windows: a live picture of it |
-| `icon`, `image` | The icon of a window, a symbol from Windows' icon font, or a picture beside the skin file |
+| `icon`, `image` | The icon of a window, a symbol from Windows' icon font, or a picture beside the skin file. A drawing, `.svg`, is sharp at any size and can take a colour |
 | `shape` | A box, circle, or a figure from points |
-| `meter` | A bar or ring that shows a value from data |
+| `meter` | A bar, a ring or an arc that shows a value from data |
+| `graph` | How values went over time: a line, an area or bars |
 | `slider`, `field` | Set a value of your own by hand: a number, or text |
 | `space` | Empty room, or "flex" for all that is left |
 

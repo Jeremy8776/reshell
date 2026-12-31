@@ -8,9 +8,11 @@
 //! - `bent`: glass at whose edge the wallpaper is bent.
 //! - `frost`: frosted glass: stronger colours and evened light.
 //! - `windows`: where the live pictures of windows belong.
-//! - `art`: text, symbols, icons, pictures, rings and figures.
+//! - `art`: text, symbols, icons, pictures, rings, figures and the lines of graphs.
+//! - `drawing`: what is in a `.svg` file.
 mod art;
 mod bent;
+pub mod drawing;
 mod drive;
 pub mod figure;
 mod frost;

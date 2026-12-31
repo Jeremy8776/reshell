@@ -4,7 +4,7 @@ use crate::long::Rows;
 use crate::props::{AS_FIT, Align, Num, Size};
 use crate::pull;
 use crate::scene::Measure;
-use crate::skin::{Flow, Kind, Shape};
+use crate::skin::{Flow, Gauge, Kind, Shape, Toward};
 use crate::tree::{Builder, Inst};
 
 /// Titles narrower than this say nothing, so they are dropped.
@@ -117,8 +117,10 @@ impl<'a> Layout<'_, 'a> {
             Kind::Shape(Shape::Figure(points)) => {
                 points.iter().fold((0.0, 0.0), |s: Pair, p| (s.0.max(p.0), s.1.max(p.1)))
             }
-            Kind::Shape(_) | Kind::Meter { ring: true, .. } => (20.0, 20.0),
+            Kind::Shape(_) | Kind::Meter { shape: Gauge::Round { .. }, .. } => (20.0, 20.0),
+            Kind::Meter { shape: Gauge::Bar(Toward::Up | Toward::Down), .. } => (4.0, 48.0),
             Kind::Meter { .. } => (48.0, 4.0),
+            Kind::Graph(_) => (120.0, 40.0),
             Kind::List { .. } => {
                 if !self.cut {
                     self.fit(n, room);

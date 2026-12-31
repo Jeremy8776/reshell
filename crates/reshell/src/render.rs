@@ -234,6 +234,7 @@ fn painted(
     let mut session =
         scripts::run_once(&skin, live.scripts(), &world, given.ask, given.fed).map_err(|p| wrong(&p))?;
     session.tell_trees(&skin);
+    session.make_up_graphs(&skin, &world);
     let fonts = Fonts(gfx);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
     let mut scenes: Vec<Scene> = vec![];

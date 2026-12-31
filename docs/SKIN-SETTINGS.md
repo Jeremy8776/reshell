@@ -59,6 +59,7 @@ What each one shows:
 | [tasks](../skins/tasks/skin.toml) | What is on today and what there is to do, from Reshell and from connected calendars |
 | [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script, with what is on each day |
 | [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
+| [system](../skins/system/skin.toml) | Processor, memory, graphics card, network and disk on the desktop, with graphs of the last minutes |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
 | [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
@@ -484,10 +485,21 @@ the picture is there, and for files that have none, it is the icon.
 
 ### Picture: `"image"`
 
-`file` is a .png or .jpg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
+`file` is a .png, .jpg or .svg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
 
 `of = "data.song.cover"` shows the picture that a [source](#data-sources) gives, or `of = "item.cover"` in a list of one. So do the `pictures` of a source from the [web](#web-from--web). A `file`
 beside it stands in while there is none.
+
+**A drawing**, a file that ends with .svg, is painted for the size that it has on the screen, so it is sharp however large it gets. `color = "ink"` paints all of it in one colour, and follows
+the theme. That is for drawings of one colour, such as icons. Without `color` a drawing keeps its own colours. For .png and .jpg there is no `color`.
+
+- It can be made of `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `g`, `defs`, `linearGradient`, `radialGradient` and `clipPath`, with colours, lines and opacity.
+- Not supported: text, `<style>`, `use` and `symbol`, patterns, masks, filters, markers, dashed lines, movement and other pictures inside it. Reshell then keeps the last good version of the skin and
+  names the file, the line and what to do. `reshell --check` says the same. In Inkscape "Plain SVG" helps, and in Illustrator "Presentation Attributes". Turn letters into paths first.
+- Scripts, links, a DOCTYPE and entities are refused, because a drawing can come from anybody. Titles and the notes of drawing programs are left out.
+- It can have 1 MB, 2,000 shapes that are 32 deep inside each other, and 50 uses of a `clipPath`.
+
+Animated GIFs are not supported, and will not be: one that moves keeps the computer busy as long as it can be seen, and looks the same in every theme. Use [movement](#movement) or a [script](#scripts) with shapes, drawings and symbols.
 
 ### Live picture of a window: `"window"`
 
@@ -622,11 +634,56 @@ height = 500
 | Setting | Meaning | Default |
 |---|---|---|
 | `value` | "cpu", "memory", a value of a [source](#data-sources) from 0 to 100 such as "data.gpu.value", or a value of your own from 0 to 1. | required |
-| `shape` | "bar" or "ring". | "bar" |
+| `shape` | "bar", "ring" or "arc", a part of a ring. | "bar" |
 | `fill` | Colour of the used part. `background` is the rest. | "#7aa2f7" |
-| `thickness` | Of the line of a ring. | 3 |
+| `direction` | Where a bar gets longer to: "right", "left", "up" or "down". | "right" |
+| `thickness` | Of the line of a ring or an arc. | 3 |
+| `from`, `to` | Where an arc begins and ends, in degrees from -360 to 360. 0 is the top, 90 the right side. When `to` is the smaller one, it goes the other way round. They can be 360 apart at most. | -135, 135 |
 
-A bar is 48 by 4 and a ring 20 by 20 unless you give a size.
+A bar is 48 by 4 unless you give a size, or 4 by 48 when it goes up or down. A ring and an arc are 20 by 20.
+
+### Graph: `"graph"`
+
+It shows how a value went over time:
+
+```toml
+[part.load]
+type = "graph"
+value = "cpu"
+shape = "area"
+width = 200
+height = 40
+fill = "#7aa2f7"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `value` | What to follow, as in a meter: "cpu", "memory", a value of a [source](#data-sources), or one of your own. | required, or `values` |
+| `values` | Up to 4 of them in one graph, such as `["data.down.value", "data.up.value"]`. | none |
+| `shape` | "line", "area", which also fills what is below the line, or "bars". The bars of several values stand beside each other. | "line" |
+| `keep` | How many samples it shows, 10 to 600. | 60 |
+| `every` | Seconds between two samples, 0.5 to 3600. | as often as the value is read, or 2 |
+| `least`, `most` | The values at the bottom and at the top. `most = "fit"` makes the largest one that is shown the top, for a value without a limit, such as network traffic. | 0, and 100, or 1 for `my.`, `item.` and `ask.` |
+| `direction` | Where new samples come in: "right" or "left". | "right" |
+| `smooth` | true draws a curve in place of straight lines. It never goes higher or lower than the samples. | false |
+| `line` | Thickness of the line, 0 to 100. An area with 0 has no line, and then its colour is as you wrote it. With a line it has a quarter of its strength. | 1.5 |
+| `fill` | The colour. | "#7aa2f7" |
+| `fills` | A colour for each of the `values`. Without it each one is fainter than the one before. | none |
+
+It is 120 by 40 unless you give a size. `background`, `border` and `radius` are for the box behind it, and `padding` is the room between the box and the lines.
+With round corners give it some `padding`, because the lines are not cut off at them.
+
+- **It remembers only what could be seen.** While its panel is closed, covered or minimised, or a full-screen program is in front, nothing is sampled and
+  nothing wakes the computer. That time is a hole in the graph afterwards, as long as it was. It is not filled with a line that nobody measured. After a restart, or a change of the skin, a graph begins again.
+- A reading that is missing is a hole as well, and not a zero.
+- Graphs of the same value share their samples, on all screens, and nothing is read twice for them. One that asks more often than the value is read shows
+  the same reading again. For the processor and the memory that is `load_every` under `[data]`.
+- It is painted again only for a new sample. For a line of 60 samples that took 0.01 milliseconds on the PC it was tried on, and 0.08 for 600, besides laying out the panel.
+  It does not slide in between: that would keep the graphics card busy all the time.
+- In a list, `value = "item.value"` gives each entry a graph of its own, such as one for each processor core. It works in a list of a source, of "screens" and of your own. In a list of
+  your own give the entries an `id`, so that each keeps its past when their order changes. A skin can follow 512 values at a time.
+- A screen reader says the `label`, or else the newest sample.
+- `--render` paints a past that is made up from the name of the value and always the same.
 
 ### Slider: `"slider"`
 
@@ -989,7 +1046,9 @@ Every source also has these:
 |---|---|
 | `\GPU Engine(*engtype_3D)\Utilization Percentage` with "sum" | Load of the graphics card in per cent |
 | `\PhysicalDisk(_Total)\Disk Bytes/sec` | What all disks read and write. Show it with `:size` |
-| `\Network Interface(*)\Bytes Total/sec` with "sum" | Network traffic |
+| `\Network Interface(*)\Bytes Total/sec` with "sum" | Network traffic. `Bytes Received/sec` is what comes in, `Bytes Sent/sec` what goes out |
+| `\LogicalDisk(C:)\% Free Space` | How much of a disk is free, in per cent. `every = 60` is often enough |
+| `\LogicalDisk(C:)\Free Megabytes` | The same in megabytes, as a plain number. `:size` counts bytes, so it does not fit here |
 | `\Processor(*)\% Processor Time` | Load of each processor core, as a list |
 | `\System\Processes` | How many programs and services run |
 

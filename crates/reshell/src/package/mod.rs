@@ -127,6 +127,10 @@ fn inside(files: &BTreeMap<String, Vec<u8>>, folder: &str) -> Result<Inside, Str
     for (name, bytes) in &its {
         if rules::ending(name) == "luau" {
             read.scripts.insert(name.to_string(), Ok(bytes.to_vec()));
+        } else if rules::is_drawing(name) {
+            // It would not have come so far with a mistake.
+            read.pictures.insert(name.to_string(), 1);
+            read.drawings.insert(name.to_string(), None);
         } else if rules::is_picture(name) {
             read.pictures.insert(name.to_string(), 1);
         }

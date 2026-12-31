@@ -8,6 +8,7 @@ use super::{ICON, PACK, SKIN, THEME};
 use crate::render::SAMPLE;
 use reshell_files::unzip::Entry;
 use reshell_skin::MAX_BYTES;
+use reshell_skin::svg::{self, MOST_DRAWING};
 use std::collections::HashSet;
 
 /// Folders count as well.
@@ -31,6 +32,10 @@ pub fn ending(name: &str) -> String {
 
 pub fn is_picture(name: &str) -> bool {
     matches!(&ending(name)[..], "png" | "jpg" | "jpeg")
+}
+
+pub fn is_drawing(name: &str) -> bool {
+    ending(name) == "svg"
 }
 
 /// Whether Windows, and a person, take this for what it says.
@@ -64,7 +69,7 @@ pub fn belongs(name: &str, several: bool) -> bool {
 fn in_skin(parts: &[&str]) -> bool {
     match parts {
         [SKIN | SAMPLE] => true,
-        [one] => ending(one) == "luau" || is_picture(one) || is_text(one),
+        [one] => ending(one) == "luau" || is_picture(one) || is_drawing(one) || is_text(one),
         ["themes", _, one] => in_theme(one),
         _ => false,
     }
@@ -94,7 +99,11 @@ pub fn fit(all: &[Entry], several: bool) -> Result<(), String> {
         if !been.insert(e.name.to_lowercase()) {
             return Err(format!("{} is in it twice", e.name));
         }
-        let most = if is_picture(&e.name) { MOST_PICTURE } else { MAX_BYTES };
+        let most = match () {
+            _ if is_picture(&e.name) => MOST_PICTURE,
+            _ if is_drawing(&e.name) => MOST_DRAWING,
+            _ => MAX_BYTES,
+        };
         if e.size > most {
             return Err(format!("{} is larger than {} KB", e.name, most >> 10));
         }
@@ -117,9 +126,15 @@ pub fn fit(all: &[Entry], several: bool) -> Result<(), String> {
 }
 
 /// A picture begins as pictures of its kind do. Windows would look at what is in it and not at its name, and then use any of the
-/// many readers that programs have added to it.
+/// many readers that programs have added to it. A drawing goes through the same check as when it is shown, also one that no
+/// skin in the package shows: a browser would do what is in it.
 pub fn is_what_it_says(name: &str, bytes: &[u8]) -> Result<(), String> {
     let good = match &ending(name)[..] {
+        "svg" => {
+            return svg::drawing(bytes)
+                .map(drop)
+                .map_err(|p| format!("the drawing {name} cannot be used. {p}"));
+        }
         "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "jpg" | "jpeg" => bytes.starts_with(b"\xFF\xD8\xFF"),
         _ => std::str::from_utf8(bytes).is_ok_and(|t| !t.contains('\0')),

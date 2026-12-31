@@ -217,7 +217,6 @@ fn only_what_a_skin_needs_is_taken() {
         "a.url",
         "a.bat",
         "a.ps1",
-        "a.svg",
         "a.html",
         "noending",
         "readme.exe",
@@ -240,6 +239,23 @@ fn only_what_a_skin_needs_is_taken() {
     }
     assert!(refused(&with(&[("a.png", PNG), ("A.PNG", PNG)])).contains("twice"));
     assert!(refused(&with(&[("skin.toml", b"")])).contains("twice"));
+}
+
+#[test]
+fn a_drawing_goes_through_the_check_of_the_format() {
+    let of = |drawing: &str| with(&[("heart.svg", drawing.as_bytes())]);
+    let made = read(&of("<svg viewBox='0 0 1 1'><path d='M0 0h1v1z'/></svg>"));
+    assert!(made.is_ok(), "{:?}", made.err());
+    // Also when no skin shows it: the file would lie on the disk, and a browser does what is in it.
+    let told = refused(&of("<svg viewBox='0 0 1 1'>\n<script>x()</script></svg>"));
+    assert!(
+        told.contains("heart.svg cannot be used") && told.contains("line 2: <script> is not allowed"),
+        "{told}"
+    );
+    assert!(refused(&of("PNG")).contains("no SVG drawing"));
+    let large = format!("<svg viewBox='0 0 1 1'><!--{}--></svg>", " ".repeat(1 << 20));
+    assert!(refused(&of(&large)).contains("larger than 1024 KB"));
+    assert!(!rules::belongs("themes/ice/a.svg", false), "a theme has only photos");
 }
 
 #[test]

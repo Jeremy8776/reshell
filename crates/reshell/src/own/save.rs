@@ -86,7 +86,7 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
     for e in std::fs::read_dir(from).map_err(fail)?.flatten().take(MOST_FILES) {
         let kind = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
         let sample = e.file_name() == crate::render::SAMPLE;
-        if (sample || matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg")) && e.path().is_file() {
+        if (sample || matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg" | "svg")) && e.path().is_file() {
             all.push(e.path());
         }
     }
