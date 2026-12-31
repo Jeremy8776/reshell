@@ -124,7 +124,7 @@ impl LiveSkin {
 
     fn read(&self, text: &str) -> Result<(Skin, Vec<LeftOut>), Problems> {
         let (mut skin, left_out) = parse_telling(text, &self.theme)?;
-        skin.put_folders(&self.answers);
+        skin.put_places(&self.answers);
         Ok((skin, left_out))
     }
 

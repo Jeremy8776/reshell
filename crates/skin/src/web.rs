@@ -4,7 +4,8 @@
 //! Invariants:
 //! - An address and a header hold only what stands in the skin and what the person filled in. A [`Filling`] has no room
 //!   for anything else, so nothing that a skin sees on this computer can go out with it.
-//! - The host always stands in the skin. The person allows exactly that one.
+//! - The host stands in the skin, or in a whole address that the person fills in for it. The person allows exactly that
+//!   one. See `Skin::put_places`.
 //! - What was filled in, secrets among it, is put in at the last moment by whoever asks, and is not kept in here.
 use crate::effect::Effect;
 use crate::feed::Origin;
@@ -13,12 +14,14 @@ use crate::session::Session;
 use crate::skin::{Skin, Source};
 use crate::template::Template;
 use crate::value::{Name, Val};
-use reshell_address::{Host, Url, escaped};
+use reshell_address::{Url, escaped};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Web {
     pub address: Filling,
-    pub host: Host,
+    /// As it stands in `web` of `[permissions]`: a host, or `{ask.feed}` when the person fills in the whole address.
+    pub host: String,
+    pub form: Reads,
     pub headers: Vec<(String, Filling)>,
     /// Seconds.
     pub every: f32,
@@ -32,6 +35,15 @@ pub struct Web {
     pub pictures: Vec<String>,
     /// The one of an entry that is a page.
     pub link: Option<String>,
+}
+
+/// What comes back.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Reads {
+    #[default]
+    Json,
+    /// News in RSS or Atom. It always gives the same names, which are in `pick` and `row` as if the skin had written them.
+    Feed,
 }
 
 /// The names from the outside in. In a list a name is a number, from 0 on. Empty: the thing itself.
@@ -68,6 +80,14 @@ impl Filling {
         })
     }
 
+    /// The name of the answer that is all of it.
+    pub(crate) fn whole(&self) -> Option<&str> {
+        match &self.0[..] {
+            [Piece::Ask(n)] => Some(n),
+            _ => None,
+        }
+    }
+
     /// What stands before the first answer.
     pub(crate) fn before(&self) -> &str {
         match self.0.first() {
@@ -85,9 +105,10 @@ impl Filling {
     }
 
     /// The whole address. `None`: an answer is missing. In an address an answer is only ever a piece of text, so it can
-    /// neither lead to another host nor add a setting.
+    /// neither lead to another host nor add a setting. Only one that is all of it is an address itself.
     pub(crate) fn address(&self, answer: &dyn Fn(&str) -> Option<String>) -> Option<Result<Url, String>> {
-        self.fill(answer, escaped).map(|t| Url::parse(&t))
+        let how = if self.whole().is_some() { str::to_string } else { escaped };
+        self.fill(answer, how).map(|t| Url::parse(&t))
     }
 }
 
@@ -99,6 +120,11 @@ pub struct Request {
 }
 
 impl Web {
+    /// The name of the answer that is the whole address, if one is.
+    pub fn whole(&self) -> Option<&str> {
+        self.address.whole()
+    }
+
     /// The names of the answers that it needs, each once.
     pub fn asks(&self) -> Vec<&str> {
         let mut all: Vec<&str> =

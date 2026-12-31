@@ -130,7 +130,7 @@ pub use tiles::*;
 pub use time::{ClockStep, LocalTime, until_next};
 pub use value::*;
 pub use walk::{Pick, Stride, stride};
-pub use web::{Filling, Path, Request, Web};
+pub use web::{Filling, Path, Reads, Request, Web};
 
 pub use reshell_address::{Host, Url};
 pub use smooth_motion::Spring;

@@ -6,13 +6,15 @@
 //!   into the address or header of a source at the one host that `to` names.
 //! - A folder that was filled in stands in the skin like one that was written there, before the person is asked about it.
 //!   So the question names the real folder, and another folder is another question.
+//! - A web address that was filled in is a whole one, and its host stands in the skin in the same way. It is the only
+//!   answer that decides where something goes. No other answer can.
 use crate::feed::Origin;
 use crate::read::named;
 use crate::read_feed::folder_name;
 use crate::reader::{Reader, Section, did_you_mean};
 use crate::skin::Skin;
 use crate::value::{Name, Record, Val};
-use reshell_address::Host;
+use reshell_address::{Host, Url};
 use toml::de::DeValue;
 
 /// In one skin.
@@ -38,6 +40,8 @@ pub enum AskKind {
     Number,
     Choice(Vec<String>),
     Folder,
+    /// Of something on the web, whole. Its host is a part of the question.
+    Address,
     /// Such as a key. `to`: the only host that gets it, as [`Host`] writes it.
     Secret {
         to: String,
@@ -52,7 +56,11 @@ impl Ask {
     /// What was typed, as it is kept, or why it cannot be the answer. The message never has the answer in it.
     pub fn accept(&self, typed: &str) -> Result<String, String> {
         let t = typed.trim();
-        let most = if self.secret() { LONGEST_SECRET } else { LONGEST };
+        let most = match self.kind {
+            AskKind::Secret { .. } => LONGEST_SECRET,
+            AskKind::Address => reshell_address::LONGEST,
+            _ => LONGEST,
+        };
         if t.is_empty() {
             return Err("It is empty".into());
         }
@@ -73,6 +81,7 @@ impl Ask {
             }
             AskKind::Choice(_) => {}
             AskKind::Folder => folder_name(t)?,
+            AskKind::Address => return address(t),
             AskKind::Secret { .. } if t.chars().any(|c| !c.is_ascii_graphic() && c != ' ') => {
                 return Err("It has letters that no key has".into());
             }
@@ -86,6 +95,16 @@ impl Ask {
         let said = said.and_then(|s| self.accept(s).ok());
         said.or_else(|| Some(self.default.clone()).filter(|d| !d.is_empty()))
     }
+}
+
+/// A whole address, as it is asked. The message does not have it in it.
+fn address(typed: &str) -> Result<String, String> {
+    // People leave out how it begins, as they may in a browser. What comes after # never goes out.
+    let t = typed.split('#').next().unwrap_or("");
+    let whole = if t.contains("://") { t.to_string() } else { format!("https://{t}") };
+    Url::parse(&whole)
+        .map(|u| u.whole())
+        .map_err(|why| format!("It is not an address that can be asked: {why}"))
 }
 
 pub fn read(s: &Section) -> Vec<(Ask, usize)> {
@@ -116,6 +135,7 @@ fn ask(s: &Section, name: &str) -> Ask {
         Number,
         Choice,
         Folder,
+        Address,
         Secret,
     }
     let all = [
@@ -123,6 +143,7 @@ fn ask(s: &Section, name: &str) -> Ask {
         ("number", Sort::Number),
         ("choice", Sort::Choice),
         ("folder", Sort::Folder),
+        ("address", Sort::Address),
         ("secret", Sort::Secret),
     ];
     let sort = s.choice("kind", &all).unwrap_or(Sort::Text);
@@ -143,6 +164,7 @@ fn ask(s: &Section, name: &str) -> Ask {
         Sort::Text => AskKind::Text,
         Sort::Number => AskKind::Number,
         Sort::Folder => AskKind::Folder,
+        Sort::Address => AskKind::Address,
         Sort::Choice => {
             let of = of.unwrap_or_default();
             if of.len() < 2 || of.len() > MOST_CHOICES {
@@ -193,9 +215,9 @@ fn ask(s: &Section, name: &str) -> Ask {
     out
 }
 
-/// The name in `"{ask.place}"`, when a folder is written like that.
-pub(crate) fn placeholder(folder: &str) -> Option<&str> {
-    let n = folder.strip_prefix("{ask.")?.strip_suffix('}')?;
+/// The name in `"{ask.place}"`, when a folder or a host is written like that.
+pub(crate) fn placeholder(written: &str) -> Option<&str> {
+    let n = written.strip_prefix("{ask.")?.strip_suffix('}')?;
     Some(n).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_'))
 }
 
@@ -226,6 +248,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, at: &[usize]) {
             rd.report(*at, format!("this needs permission: add web = [\"{to}\"] under [permissions]"));
         }
     }
+    check_hosts(rd, src, skin);
     for n in skin.names() {
         let Name::Ask(n) = n else { continue };
         let at = mention(src, n);
@@ -250,6 +273,31 @@ pub(crate) fn check_folder(rd: &Reader, skin: &Skin, at: usize, folder: &str) {
     }
 }
 
+/// Those in `web` of `[permissions]`.
+fn check_hosts(rd: &Reader, src: &str, skin: &Skin) {
+    for (host, n) in skin.asks.web.iter().filter_map(|h| Some((h, placeholder(h)?))) {
+        let group = |at: usize| src[..at].lines().rev().find(|l| l.trim_start().starts_with('['));
+        let its = |at: &usize| group(*at).is_some_and(|g| g.contains("permissions"));
+        let at = src.match_indices(&host[..]).map(|m| m.0).find(its).unwrap_or(0);
+        match skin.asked(n).map(|a| &a.kind) {
+            None => rd.report(at, missing(skin, n)),
+            Some(AskKind::Address) => {}
+            Some(_) => rd.report(at, format!("\"ask.{n}\" needs kind = \"address\" to stand here")),
+        }
+    }
+}
+
+/// Each once, in the same order.
+fn once(all: &mut Vec<String>) {
+    let mut seen = vec![];
+    all.retain(|f| {
+        !seen.contains(f) && {
+            seen.push(f.clone());
+            true
+        }
+    });
+}
+
 impl Skin {
     pub fn asked(&self, name: &str) -> Option<&Ask> {
         self.ask.iter().find(|a| a.name == name)
@@ -261,9 +309,9 @@ impl Skin {
         open.filter_map(|a| Some((a.name.clone(), Val::Text(a.answer(said(&a.name).as_deref())?)))).collect()
     }
 
-    /// Put the folders that the person has chosen in their places. One that is not chosen yet stays as it is written,
-    /// and no source is read for it.
-    pub(crate) fn put_folders(&mut self, answers: &Record) {
+    /// Put the folders and the hosts that the person has chosen in their places. One that is not chosen yet stays as it is
+    /// written, and no source is read for it.
+    pub(crate) fn put_places(&mut self, answers: &Record) {
         let real = |f: &mut String| {
             if let Some(Val::Text(t)) = placeholder(f).and_then(|n| answers.get(n)) {
                 *f = t.clone();
@@ -278,14 +326,15 @@ impl Skin {
         }
         for all in [&mut self.asks.folders, &mut self.change, &mut self.search] {
             all.iter_mut().for_each(real);
-            let mut seen = vec![];
-            all.retain(|f| {
-                !seen.contains(f) && {
-                    seen.push(f.clone());
-                    true
-                }
-            });
+            once(all);
         }
+        for h in &mut self.asks.web {
+            let said = placeholder(h).and_then(|n| answers.get(n));
+            if let Some(Ok(u)) = said.map(|a| Url::parse(&a.show())) {
+                *h = u.host.to_string();
+            }
+        }
+        once(&mut self.asks.web);
     }
 
     /// The questions that have to be answered before this source can be read. `has`: whether there is an answer.

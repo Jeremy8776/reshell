@@ -1,5 +1,5 @@
 //! Asks Windows for what the data sources of skins show: performance counters, what is playing,
-//! the names in folders, files by a part of their name, notifications, and the texts in Windows' clipboard history. JSON and pictures from the web it gets itself.
+//! the names in folders, files by a part of their name, notifications, and the texts in Windows' clipboard history. JSON, feeds and pictures from the web it gets itself.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
@@ -22,6 +22,7 @@ mod counters;
 mod drives;
 mod entries;
 mod far;
+mod feed;
 mod fetch;
 mod folders;
 mod groups;
@@ -70,7 +71,7 @@ pub use toast_buttons::{Answers, MOST_BUTTONS, ToastButton, Way, answers};
 pub use toast_press::{activator, press};
 pub use toast_store::{Kept, ToastStore};
 pub use way::{is_bin, is_far, server_in, way_of, written};
-pub use web::{Page, Picture, Web, WebNews, ask_once};
+pub use web::{Page, Picture, Read, Web, WebNews, ask_once};
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 

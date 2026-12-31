@@ -660,6 +660,18 @@ Built on 28/12/2026, after an idea of Jeremy's inspiration, lickintosh (ideas on
 - A copy of a skin gets the answers but not the secrets.
 - A page and what is asked have no way of being printed that shows more than the host. Messages about them name the host only.
 - Pictures are only read when they begin like a PNG, JPEG, GIF, BMP or WebP. Windows can have readers for other kinds from anybody. More than 64 million pixels are refused.
+- **News has names of its own** (30/12/2026). `read = "feed"` takes RSS, Atom and RDF, and a skin gets title, text, when, link and picture from all of them. Paths as for JSON would need
+  a second language for XML, and each skin would have to know how each site writes.
+- **The reader for XML is our own**, about 200 lines in `feed/xml.rs`. A feed needs elements, values and text. What makes XML dangerous are entities and descriptions that lie elsewhere, and
+  ours has neither: a file with rules of its own is refused, and a description that is only named is never loaded. It has bounds for elements (100,000), depth (64) and what an element
+  says about itself, on top of the 1 MB.
+- A feed says itself how it is written. What it says beside that in the header of the answer is not looked at, because it is wrong more often than the file. One that claims UTF-8 and is not
+  is read as windows-1252, as old programs write.
+- `when` is changed to the clock of this computer in one form, so a skin can show it like any other time.
+- **The person may fill in a whole address, and only a whole one** (30/12/2026). Before, a host always had to stand in the skin. A skin for news is no use without this. It works as folders do:
+  `web = ["{ask.feed}"]` becomes the real host before anybody is asked, so the question names it, and another host is another question. It needs a kind of its own, `address`, because then no
+  skin can ask for "your town" and use the answer as a host. No such answer can stand in a header, in a part of an address or in one with another host, and a secret cannot go to a host that is filled in.
+  A name that leads into the home network is still refused, and a device at home is named in the question with its port.
 - `ask.` works in text and conditions. Scripts do not see it: the skin can show an answer, and no script has needed one yet.
 
 ### Notifications

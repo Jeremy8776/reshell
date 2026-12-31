@@ -7,6 +7,7 @@
 //!   server said.
 //! - Four questions at once at most.
 //! - A page can have a key in it, so it cannot be printed.
+use crate::feed;
 use crate::fetch::{Trouble, fetch};
 use crate::json::{Cut, Found};
 use crate::{Answer, TRY_AGAIN, Tell, Worker};
@@ -21,6 +22,14 @@ const LONGEST_REST: Duration = Duration::from_secs(3600);
 /// Pages and pictures that are remembered while nobody wants them.
 const MOST_KEPT: usize = 500;
 
+/// What the answer is, and what to take out of it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Read {
+    Json(Cut),
+    /// News in RSS or Atom. What it gives has names of its own, see `feed`.
+    Feed,
+}
+
 /// What to ask. Whoever wants the same gets the same answer.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Page {
@@ -28,8 +37,8 @@ pub struct Page {
     pub headers: Vec<(String, String)>,
     /// The hosts that this may lead to, the one in `url` among them.
     pub allowed: Vec<Host>,
-    pub cut: Cut,
-    /// Which names in `cut` are addresses of pictures. Whoever watches gets those by asking for them.
+    pub read: Read,
+    /// Which names in the answer are addresses of pictures. Whoever watches gets those by asking for them.
     pub pictures: Vec<String>,
 }
 
@@ -191,7 +200,11 @@ pub fn ask_once(page: Page, tell: impl FnOnce(Result<Found, Trouble>) + Send + '
 }
 
 fn get(p: &Page) -> Result<Found, Trouble> {
-    Ok(p.cut.take(&fetch(&p.url, &p.headers, &p.allowed)?)?)
+    let answer = fetch(&p.url, &p.headers, &p.allowed)?;
+    Ok(match &p.read {
+        Read::Json(cut) => cut.take(&answer)?,
+        Read::Feed => feed::take(&p.url, &answer)?,
+    })
 }
 
 /// On a thread of its own, because one that is slow must not hold up the others.
@@ -228,7 +241,29 @@ mod tests {
     fn page(s: &Server, path: &str) -> Page {
         let url = Url::parse(&format!("{}{path}", s.at)).unwrap();
         let cut = Cut { pick: vec![("x".into(), vec!["a".into()])], rows: None };
-        Page { allowed: vec![url.host.clone()], url, headers: vec![], cut, pictures: vec![] }
+        Page {
+            allowed: vec![url.host.clone()],
+            url,
+            headers: vec![],
+            read: Read::Json(cut),
+            pictures: vec![],
+        }
+    }
+
+    #[test]
+    fn a_feed_comes_through_the_same_door() {
+        let s = Server::new(|q, _| match q.contains("/feed") {
+            true => ok("<rss><channel><title>T</title><item><title>One</title></item></channel></rss>"),
+            false => ok("{\"a\":1}"),
+        });
+        let mut p = page(&s, "/feed");
+        p.read = Read::Feed;
+        let found = get(&p).unwrap_or_else(|t| panic!("{}", t.why));
+        assert_eq!(found.values, [("title".to_string(), crate::Fact::Text("T".into()))]);
+        assert_eq!(found.list[0][1], ("title".to_string(), crate::Fact::Text("One".into())));
+        let mut p = page(&s, "/json");
+        p.read = Read::Feed;
+        assert!(get(&p).is_err_and(|t| t.why.contains("not a feed")));
     }
 
     #[test]

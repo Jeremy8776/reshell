@@ -242,7 +242,7 @@ impl Desk {
     pub fn can_be_asked(&self, wish: &Wish) -> bool {
         let chosen = |f: &String| !f.starts_with("{ask.");
         match wish {
-            Wish::Skin(asks) => asks.folders.iter().all(chosen) && self.can_read(),
+            Wish::Skin(asks) => asks.folders.iter().chain(&asks.web).all(chosen) && self.can_read(),
             Wish::Search(folders) => folders.iter().all(chosen),
             Wish::Change(f) => chosen(f),
             Wish::Clips | Wish::Server(_) => true,

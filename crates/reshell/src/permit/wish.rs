@@ -5,7 +5,7 @@
 //! - The text says all that a yes covers. What is not in it is another question.
 //! - A skin chooses its own name, so a name is shown as a name: on one line, not long, and with nothing in it that hides
 //!   or turns round what stands beside it.
-use reshell_skin::{Asks, COMPUTER, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
+use reshell_skin::{Ask, AskKind, Asks, COMPUTER, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
 
 /// Letters of the name of a skin in a question.
 const LONGEST_NAME: usize = 40;
@@ -130,7 +130,9 @@ pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
         _ => None,
     });
     let mut told: Vec<String> = vec![];
-    for a in web.flat_map(|w| w.asks()).filter_map(|n| skin.asked(n)) {
+    // A whole address is where it asks, which the question says already.
+    let along = |a: &&Ask| a.kind != AskKind::Address;
+    for a in web.flat_map(|w| w.asks()).filter_map(|n| skin.asked(n)).filter(along) {
         let one = format!("\"{}\"", name(&a.label));
         if !told.contains(&one) {
             told.push(one);
@@ -193,6 +195,8 @@ mod tests {
                    [data.w]\nfrom='web'\naddress='https://a.example/{ask.town}'\npick={t='t'}\n";
         let plain = online(&skin(web)).unwrap();
         assert_eq!(plain, "Of yours it sends only what you fill in as \"Your town\".");
+        let feed = "[permissions]\nweb=['{ask.f}']\n[ask.f]\nkind='address'\n[data.w]\nfrom='web'\nread='feed'\naddress='{ask.f}'\n";
+        assert_eq!(online(&skin(feed)).unwrap(), "It sends nothing of yours along.");
         // It shows window titles, for which nobody is asked.
         let both = format!(
             "{web}[panel.p]\ncontent=['l']\n[part.l]\ntype='list'\nof='apps'\neach='x'\n[part.x]\ntext='{{item.title}}'"

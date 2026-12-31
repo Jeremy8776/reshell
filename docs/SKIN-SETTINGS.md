@@ -59,6 +59,7 @@ What each one shows:
 | [tasks](../skins/tasks/skin.toml) | What is on today and what there is to do, from Reshell and from connected calendars |
 | [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script, with what is on each day |
 | [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
+| [news](../skins/news/skin.toml) | The newest from a site of your choice, whose address you fill in, and a click that opens a page |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
 | [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
@@ -954,7 +955,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
-| "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
+| "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -1982,6 +1983,7 @@ text = "{item.day:ddd} {item.high:0}°"
 |---|---|---|
 | `address` | What is asked, beginning with `https://`. Its host has to be in `web` under `permissions`. It can have `{ask.town}` in it, after the host. | required |
 | `every` | Seconds between two times. | 900 |
+| `read` | What the answer is: "json", or "feed" for news in RSS or Atom. See below. | "json" |
 | `pick` | Names of your own, and where each value is in the answer: `{data.weather.temp}`. | |
 | `rows` | Where a list is in the answer. | |
 | `row` | The same as `pick` for each entry of it: `{item.high}`. An `id` lets an entry glide when the order changes. | |
@@ -2004,6 +2006,9 @@ text = "{item.day:ddd} {item.high:0}°"
 - Limits: 1 MB and 10 seconds for an answer, 500 entries, 5,000 characters for a text, 40 names in `pick` and in `row`, 100 pictures. After a failure
   Reshell waits a minute, then twice as long each time, up to an hour, or as long as the server says.
 - When Windows is told to use a proxy, sources on the internet have `failed`. Reshell cannot go through one yet.
+- **A whole address can be filled in** instead: `address = "{ask.feed}"` with `kind = "address"`, and `web = ["{ask.feed}"]` under `permissions`. Reshell
+  then asks you about the host of that address, by its name, and asks again when you fill in one at another host. Nothing else can stand
+  beside it, and no other kind of answer can be an address or a host.
 - **`--check` and `--render` never go online.** For a picture, put an answer in `sample.json` beside the skin: a group with the name of each source, and
   in it what the server would say. What is filled in goes under `ask`:
 
@@ -2014,6 +2019,55 @@ text = "{item.day:ddd} {item.high:0}°"
 }
 ```
 
+#### News: `read = "feed"`
+
+Many sites offer their news as a feed. Reshell reads RSS (0.9 to 2.0), Atom and RDF, and gives all of them the same names:
+
+```toml
+[permissions]
+web = ["{ask.feed}"]
+
+[ask.feed]
+label = "Address of the feed"
+kind = "address"
+
+[data.news]
+from = "web"
+read = "feed"
+address = "{ask.feed}"
+
+[panel.news]
+content = ["name", "list"]
+
+[part.name]
+text = "{data.news.title}"
+
+[part.list]
+type = "list"
+of = "data.news"
+each = "entry"
+
+[part.entry]
+text = "{item.when:d MMM} {item.title}"
+on.click = "visit item"
+```
+
+| Value | Meaning |
+|---|---|
+| `{data.news.title}` | What the feed calls itself, up to 300 characters |
+| `{item.title}` | Up to 300 characters. An entry without one gets the beginning of its text |
+| `{item.text}` | What it is about, up to 1,000 characters. Empty when it only says the title again |
+| `{item.when}` | When it came out, on the clock of this computer: `{item.when:ddd d MMM, HH:mm}` |
+| `{item.link}` | Its page, for `"visit item"`. Only with `https://`, otherwise empty |
+| `item.picture` | A picture that the feed names for it, for `type = "image"`. Only from a host in `web` |
+| `{item.id}` | Its own mark, so it glides when the order changes |
+
+- These names are always the same, so `pick`, `rows`, `row`, `pictures` and `link` do not go with it. Everything else is as for JSON: the permission,
+  `every`, `header`, the limits, and up to 500 entries.
+- All texts are plain. Tags, scripts and pictures in a text are left out.
+- A feed can be in UTF-8, UTF-16 or windows-1252. One that brings rules of its own for its text (a DTD) is refused.
+- In `sample.json` the source has `title`, and `entries` with these names. See the skin [news](../skins/news/sample.json).
+
 ## What the person fills in: `ask`
 
 A town, an address or a key does not belong in a skin that is passed on. Each `[ask.name]` is a line on the page of the skin in Reshell's control
@@ -2022,7 +2076,7 @@ panel.
 | Setting | Meaning | Default |
 |---|---|---|
 | `label` | What the person reads, up to 60 characters. | the name |
-| `kind` | "text", "number", "choice", "folder" or "secret". | "text" |
+| `kind` | "text", "number", "choice", "folder", "address" or "secret". | "text" |
 | `of` | Choice only: what there is to choose from, such as `["celsius", "fahrenheit"]`. 2 to 50. | |
 | `default` | Until somebody says otherwise. Not for a secret. | none |
 | `to` | Secret only: the one host that gets it. | required |
@@ -2032,6 +2086,9 @@ panel.
 - A source that needs an answer that is not there does not run. The control panel says what is missing.
 - A folder can stand in a source and in the permission: `folder = "{ask.place}"` and `folders = ["{ask.place}"]`. Reshell asks you about the
   folder that you chose.
+- **An address** is a whole one on the web, such as `news.example.org/feed.xml`. `https://` may be left out. It stands in a source and in the permission:
+  `address = "{ask.feed}"` and `web = ["{ask.feed}"]`. Reshell asks you about the host that is in it. One at home needs `http://` or `https://` and the number
+  of the device, and the question says so.
 - **A secret**, such as a key, works only in `address` and `header` of a source whose host is the one in `to`. No text, condition or script can have it. Reshell keeps it
   encrypted for your Windows account, and never shows it again.
 

@@ -1,7 +1,7 @@
 //! Which data sources the open panels of all skins want to have read: each thing once, whatever a skin calls it, and as often
 //! as the one that wants it most often. `sources.rs` has it read.
 use reshell_items::Span;
-use reshell_skin::{Feed, FileSort, FolderView, Origin, Skin};
+use reshell_skin::{Feed, FileSort, FolderView, Origin, Reads, Skin};
 use reshell_sources::{Counter, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -116,9 +116,13 @@ pub fn explained(f: &Feed) -> String {
         }
         Origin::Counter { path, every, .. } => format!("the counter {path}, every {every} s"),
         Origin::Web(w) => {
-            let asks = w.asks().join(", ");
+            let whole = w.whole();
+            let asks: Vec<&str> = w.asks().into_iter().filter(|n| Some(*n) != whole).collect();
+            let asks = asks.join(", ");
             let when = if asks.is_empty() { asks } else { format!(", with what is filled in for {asks}") };
-            format!("an answer from {}, every {} s{when}", w.host, w.every)
+            let host = whole.map_or(w.host.clone(), |n| format!("the address that is filled in for {n}"));
+            let what = if w.form == Reads::Feed { "the news" } else { "an answer" };
+            format!("{what} from {host}, every {} s{when}", w.every)
         }
     };
     format!("data.{}: {what}", f.name)

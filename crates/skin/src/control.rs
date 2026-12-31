@@ -103,6 +103,9 @@ fn online(host: &str) -> String {
         Ok(h) if h.home() => {
             format!("get data from the device {} in your home network, at port {}", h.name(), h.port())
         }
+        _ if host.starts_with("{ask.") => {
+            "get data from the address that you fill in for it, which will see your internet address".into()
+        }
         _ => format!("get data from {host}, which will see your internet address"),
     }
 }

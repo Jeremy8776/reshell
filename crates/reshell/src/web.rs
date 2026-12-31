@@ -9,8 +9,8 @@ use crate::desk::Desk;
 use crate::events::Image;
 use crate::paint;
 use crate::watch::plain;
-use reshell_skin::{Ask, Feed, MOST_ENTRIES, Record, Skin, Val, Web};
-use reshell_sources::{Cut, Fact, Facts, Found, Page, Picture};
+use reshell_skin::{Ask, Feed, MOST_ENTRIES, Reads, Record, Skin, Val, Web};
+use reshell_sources::{Cut, Fact, Facts, Found, Page, Picture, Read};
 use smooth_compose::Bitmap;
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -115,10 +115,18 @@ pub fn filled(skin: &Skin, said: &dyn Fn(&Ask) -> Option<String>) -> Filled {
             None => {}
             Some(Err(e)) => out.wrong.push(format!("[data.{}]: {e}", f.name)),
             Some(Ok(r)) => {
-                let allowed =
+                let allowed: Vec<_> =
                     skin.asks.web.iter().filter_map(|h| reshell_skin::Host::parse(h).ok()).collect();
-                let (cut, pictures) = (cut(w, &[]), w.pictures.clone());
-                let page = Page { url: r.url, headers: r.headers, allowed, cut, pictures };
+                let read = match w.form {
+                    Reads::Json => Read::Json(cut(w, &[])),
+                    Reads::Feed => Read::Feed,
+                };
+                // An address that was filled in has its host in there. Without it nobody was asked about it.
+                if !allowed.contains(&r.url.host) {
+                    continue;
+                }
+                let page =
+                    Page { url: r.url, headers: r.headers, allowed, read, pictures: w.pictures.clone() };
                 out.pages.insert(f.name.clone(), (page, Duration::from_secs_f32(w.every)));
             }
         }
@@ -298,11 +306,30 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_address_is_asked_only_when_its_host_was_in_the_question() {
+        let src = "[permissions]\nweb=['{ask.feed}']\n[ask.feed]\nkind='address'\n[data.f]\nfrom='web'\nread='feed'\naddress='{ask.feed}'";
+        let mut skin = reshell_skin::parse(src).unwrap_or_else(|e| panic!("{e}"));
+        let said = |t: &'static str| move |_: &Ask| Some(t.to_string());
+        assert!(filled(&skin, &|_| None).missing.contains("feed"));
+        // The question still says nothing about this host.
+        assert!(filled(&skin, &said("https://a.example/f")).pages.is_empty());
+        skin.asks.web = vec!["a.example".into()];
+        let f = filled(&skin, &said("https://a.example/f?x=1&y=2"));
+        let page = &f.pages["f"].0;
+        assert_eq!((page.url.whole().as_str(), &page.read), ("https://a.example/f?x=1&y=2", &Read::Feed));
+        assert_eq!(page.allowed, vec![page.url.host.clone()]);
+        assert!(filled(&skin, &said("https://b.example/f")).pages.is_empty());
+        // One that no longer fits counts for nothing.
+        assert!(filled(&skin, &said("http://a.example/f")).missing.contains("feed"));
+    }
+
+    #[test]
     fn pictures_come_from_allowed_hosts_only() {
         let page = full().pages["w"].0.clone();
         let answer = r#"{"t":3,"i":"/sun.png","days":[{"p":"https://img.example/a.png"},{"p":"https://evil.example/b.png"},
             {"p":"http://a.example/c.png"},{"p":"https://img.example/a.png"},{"p":"file:///C:/d.png"},{"p":7}]}"#;
-        let found = page.cut.take(answer.as_bytes()).unwrap();
+        let Read::Json(cut) = &page.read else { panic!() };
+        let found = cut.take(answer.as_bytes()).unwrap();
         let mut all = Answered::default();
         all.found.insert(page.clone(), found);
         let want = all.lacking([&page].into_iter(), &|_| false);
