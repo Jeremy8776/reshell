@@ -29,6 +29,7 @@ use crate::load::{self, Cpu};
 use crate::menu;
 use crate::open_windows::Known;
 use crate::own::editor::Editor;
+use crate::own::live_page::LIVE;
 use crate::own::room::Room;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
@@ -121,6 +122,9 @@ pub struct App {
     pub connect_page: crate::own::ConnectPage,
     pub add_page: crate::own::AddPage,
     pub share_page: crate::own::SharePage,
+    pub base_page: crate::own::BasePage,
+    /// The page with the live values of a skin can be seen, and its timer runs.
+    pub live: bool,
     pub sign: crate::own::Sign,
     pub grid: Grid,
     /// The first page of the control panel is not to say what to do next.
@@ -239,6 +243,8 @@ impl App {
             connect_page: Default::default(),
             add_page: Default::default(),
             share_page: Default::default(),
+            base_page: Default::default(),
+            live: false,
             sign: Default::default(),
             grid: Grid::new(true, false),
             no_steps: false,
@@ -520,6 +526,7 @@ impl App {
             KEEP => self.keep_values(),
             EDITED | SWING => self.editor_tick(id)?,
             UPDATE => self.update_due()?,
+            LIVE => self.live_again(),
             LEAVE => self.leave_gathered(),
             _ => match self.seat(|d| d.timer() == id) {
                 Some(s) => self.at(s, App::wake)?,

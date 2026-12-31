@@ -8,6 +8,7 @@
 //! words calls a function in its own script.
 mod add_page;
 mod ask_facts;
+mod base_page;
 mod connect_page;
 mod contrast;
 mod dialog;
@@ -21,6 +22,7 @@ mod folder_facts;
 pub mod frame;
 mod key_facts;
 mod layout_page;
+pub mod live_page;
 pub mod packs;
 #[cfg(test)]
 mod pages;
@@ -39,6 +41,7 @@ mod theme_facts;
 mod theme_groups;
 mod theme_page;
 mod trail;
+mod withheld;
 
 use crate::alt_tab;
 use crate::app::App;
@@ -55,6 +58,7 @@ use crate::startup;
 use crate::theme;
 use crate::winkey;
 pub use add_page::Shown as AddPage;
+pub use base_page::Shown as BasePage;
 pub use connect_page::Shown as ConnectPage;
 use facts::{Facts, values};
 use key_facts::OWN;
@@ -85,6 +89,8 @@ const SKIN: &str = concat!(
     include_str!("connections.toml"),
     include_str!("add_page.toml"),
     include_str!("share_page.toml"),
+    include_str!("base_page.toml"),
+    include_str!("live_page.toml"),
     include_str!("sign_in.toml"),
     include_str!("editor.toml"),
     include_str!("picker.toml"),
@@ -156,6 +162,7 @@ impl App {
         }
         // Somebody may have switched them on in Windows' own menu, which tells nobody.
         self.takeover.check_icons();
+        self.forget_base();
         self.show_facts();
         self.show_editor();
         let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
@@ -288,6 +295,8 @@ impl App {
         values.extend(self.connect_values());
         values.extend(self.add_values());
         values.extend(self.share_values());
+        values.extend(self.base_values());
+        values.extend(self.live_values());
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
         // See `room.rs`.
@@ -302,6 +311,7 @@ impl App {
     pub fn refresh_panel(&mut self) -> Result<()> {
         if self.panel.is_none() {
             (self.news_for_panel, self.risen) = (false, false);
+            self.follow_live();
             return Ok(());
         }
         self.follow_editor();
@@ -333,10 +343,11 @@ impl App {
             self.end_editor();
             self.listen(false);
             (self.panel, self.listed, self.browse) = (None, None, Browse::default());
-            (self.add_page, self.share_page) = Default::default();
+            (self.add_page, self.share_page, self.base_page) = Default::default();
             self.stop(crate::app::OWN_WAKE);
             self.forget_skin_that_is_off();
         }
+        self.follow_live();
         Ok(())
     }
 
@@ -394,6 +405,8 @@ impl App {
                 || self.obey_connect(&order, &who)
                 || self.obey_add(&order, &who)
                 || self.obey_share(&order, &who)
+                || self.obey_base(&order)
+                || self.obey_live(&order)
             {
                 continue;
             }
@@ -447,6 +460,7 @@ impl App {
     }
 
     fn page_is_new(&mut self) {
+        self.forget_base();
         self.page_begins_at_its_top();
         if self.browse.page == Page::Skin {
             // Its folder is open on the left, so that one sees where it is.

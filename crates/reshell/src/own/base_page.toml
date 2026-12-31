@@ -1,0 +1,290 @@
+# ---- What the skin that this one was made from has changed since. See own/base_page.rs. ----
+
+# On the page of the skin, only when there is something new.
+
+[part.base_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.base_news" = { content = ["rule", "base_row"] }
+
+[part.base_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["base_label", "base_side"]
+
+[part.base_label]
+text = "Its base"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.base_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["base_says", "base_buttons"]
+
+[part.base_says]
+text = "{my.base_follows}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.base_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["base_see", "base_quiet"]
+
+[part.base_see]
+text = "See what is new"
+label = "See what is new in the skin that this one was made from"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run base"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.base_quiet]
+text = "Not now"
+label = "Say no more about its base until that changes again"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run base_later"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# For makers: which one it is, also when there is nothing new, or when something is wrong with it.
+
+[part.origin_part]
+type = "column"
+width = "fill"
+gap = 0
+content = []
+when."my.base_follows" = { content = ["origin_row"] }
+
+[part.origin_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["base_label", "origin_side"]
+
+[part.origin_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["base_says"]
+when."my.base_quiet" = { content = ["base_says", "base_see"] }
+
+# The page.
+
+[part.base_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["base_head", "base_body"]
+
+[part.base_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["base_title", "flex", "frame"]
+
+[part.base_title]
+type = "column"
+gap = 2
+content = ["base_heading", "base_about"]
+
+[part.base_heading]
+text = "New in its base"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.base_about]
+text = "What you have changed stays. Your old files are kept."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.base_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+gap = 10
+align = "top"
+scroll = true
+content = ["base_said", "base_ready", "base_hits_part", "base_taken_part", "base_end"]
+
+[part.base_said]
+type = "column"
+width = "fill"
+content = []
+when."my.base_note" = { content = ["base_note"] }
+
+[part.base_note]
+text = "{my.base_note}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "bad"
+
+[part.base_ready]
+type = "column"
+width = "fill"
+gap = 10
+padding = [14, 14]
+radius = 12
+background = "side"
+content = ["base_says"]
+when."my.base_can" = { content = ["base_says", "base_go"] }
+when."my.base_done" = { content = ["base_done"], border = "accent" }
+
+[part.base_done]
+text = "{my.base_done}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.base_go]
+type = "row"
+align = "left"
+gap = 8
+content = ["base_update", "base_not_now"]
+
+[part.base_update]
+text = "Update"
+label = "Take over what is new in the base"
+padding = [8, 18]
+radius = 9
+background = "accent"
+color = "on_accent"
+text_weight = 600
+border = "none"
+move = "calm"
+on.click = "run base_update"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.base_not_now]
+text = "Not now"
+label = "Say no more about its base until that changes again"
+padding = [8, 14]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run base_later"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.base_hits_part]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.base_hits" = { content = ["base_hits_head", "base_hits"] }
+
+[part.base_hits_head]
+text = "Both you and the base have changed these. Yours stays, unless you change it by hand."
+width = "fill"
+padding = [8, 0, 0, 0]
+text_align = "left"
+text_weight = 600
+wrap = true
+
+[part.base_hits]
+type = "list"
+of = "my.base_hits"
+each = "base_place"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.base_taken_part]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.base_taken" = { content = ["base_taken_head", "base_taken"] }
+
+[part.base_taken_head]
+text = "What the base brings"
+width = "fill"
+padding = [8, 0, 0, 0]
+text_align = "left"
+text_weight = 600
+
+[part.base_taken]
+type = "list"
+of = "my.base_taken"
+each = "base_place"
+direction = "column"
+width = "fill"
+gap = 8
+
+[part.base_place]
+type = "column"
+width = "fill"
+gap = 4
+padding = [10, 12]
+radius = 10
+background = "side"
+content = ["base_place_at", "base_place_says"]
+
+[part.base_place_at]
+text = "{item.at}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+wrap = true
+color = "quiet"
+
+[part.base_place_says]
+text = "{item.says}"
+width = "fill"
+text_align = "left"
+text_size = 12
+wrap = true
+
+[part.base_end]
+type = "column"
+width = "fill"
+gap = 8
+content = []
+when."my.base_more" = { content = ["base_more"] }
+when."my.base_wants" = { content = ["base_more", "base_wants"] }
+
+[part.base_more]
+text = "{my.base_more}"
+width = "fill"
+text_align = "left"
+wrap = true
+color = "quiet"
+
+[part.base_wants]
+text = "{my.base_wants}"
+width = "fill"
+text_align = "left"
+wrap = true

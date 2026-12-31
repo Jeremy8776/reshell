@@ -72,6 +72,8 @@ when."my.page == \"layouts\"" = { content = ["side", "layouts_page"] }
 when."my.page == \"connections\"" = { content = ["side", "connect_page"] }
 when."my.page == \"add\"" = { content = ["side", "add_page"] }
 when."my.page == \"share\"" = { content = ["side", "share_page"] }
+when."my.page == \"base\"" = { content = ["side", "base_page"] }
+when."my.page == \"live\"" = { content = ["side", "live_page"] }
 when."my.editing" = { content = ["things_page", "editor"] }
 
 [part.flex]

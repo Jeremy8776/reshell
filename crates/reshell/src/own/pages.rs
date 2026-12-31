@@ -36,6 +36,8 @@ impl Page {
         session.my.extend(super::connect_page::made());
         session.my.extend(super::add_page::made());
         session.my.extend(super::share_page::made());
+        session.my.extend(super::base_page::values(&Default::default()));
+        session.my.extend(super::live_page::made());
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -75,9 +77,8 @@ impl Page {
             // These orders of the program do nothing but show another page.
             if let Effect::Run(order, _) = &effect {
                 match &order[..] {
-                    "home" | "settings" | "themes" | "layouts" | "connections" | "add" | "share" => {
-                        self.go(order)
-                    }
+                    "home" | "settings" | "themes" | "layouts" | "connections" | "add" | "share" | "base"
+                    | "live" => self.go(order),
                     "crumb" => self.go("home"),
                     "pick" => self.go("skin"),
                     "open_folder" => self.go("folder"),
@@ -261,7 +262,7 @@ fn each_page_has_what_belongs_to_it() {
     assert_eq!(p.stops(), skin);
     // What only a maker of skins needs is folded away.
     p.click("more_head");
-    assert_eq!(p.stops()[skin.len()..], ["edit", "folder", "share"]);
+    assert_eq!(p.stops()[skin.len()..], ["edit", "folder", "live", "share"]);
     // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
@@ -489,6 +490,54 @@ fn a_skin_is_passed_on_from_its_page() {
     p.session.my.insert("share_in_pack".into(), Val::Flag(false));
     p.session.my.insert("share_made".into(), Val::Text(String::new()));
     assert_eq!(p.stops(), all(&[], &[]));
+}
+
+/// Quiet as long as there is nothing new, and then a line with a way to the page.
+#[test]
+fn news_of_the_base_lead_to_a_page_with_the_button() {
+    let mut p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
+    let before = p.stops();
+    p.session.my.extend(super::base_page::made());
+    let after = p.stops();
+    let new: Vec<&String> = after.iter().filter(|s| !before.contains(s)).collect();
+    assert_eq!(new, ["base_see", "base_quiet"]);
+    p.click("base_see");
+    let ends = |p: &Page| p.stops()[SIDE.len() + FRAME.len()..].to_vec();
+    assert_eq!(ends(&p), ["base_update", "base_not_now"]);
+    for area in [LARGE, SMALL, LEAST] {
+        p.area = area;
+        p.all_in_reach();
+    }
+    // Without a plan there is nothing to press, and after an update neither.
+    p.session.my.insert("base_can".into(), Val::Flag(false));
+    assert!(ends(&p).is_empty());
+    p.session.my.insert("base_can".into(), Val::Flag(true));
+    p.session.my.insert("base_done".into(), Val::Text("It is done. ".repeat(20)));
+    assert!(ends(&p).is_empty());
+    // After "Not now" only the part for makers has the way.
+    p.go("skin");
+    p.session.my.insert("base_news".into(), Val::Flag(false));
+    p.session.my.insert("base_quiet".into(), Val::Flag(true));
+    assert_eq!(p.stops(), before);
+    p.click("more_head");
+    assert!(p.stops().contains(&"base_see".into()));
+}
+
+#[test]
+fn live_values_can_be_read_to_the_end() {
+    let mut p = Page::new(&full(&[]), LARGE);
+    p.click("more_head");
+    p.click("live");
+    assert_eq!(p.stops(), SIDE.into_iter().chain(FRAME).collect::<Vec<_>>());
+    for area in [LARGE, SMALL, LEAST] {
+        p.area = area;
+        p.all_in_reach();
+        let mut lines = 0;
+        p.scene().body.walk(&mut |n| {
+            lines += usize::from(n.part.is_some_and(|i| p.skin.parts[i].name == "live_line"));
+        });
+        assert_eq!(lines, 40);
+    }
 }
 
 #[test]
