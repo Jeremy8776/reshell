@@ -18,7 +18,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// Where old versions with changes in them are kept, in Reshell's own folder.
-const KEPT: &str = "replaced";
+pub const KEPT: &str = "replaced";
 /// More copies of one version are no accident.
 const MOST: usize = 99;
 
@@ -57,7 +57,8 @@ pub fn older(p: &Package, root: &Path, own: &Path, on: &[PathBuf]) -> Result<Opt
             changed.push(name);
         }
     }
-    let kept = free(&own.join(KEPT), &installed)?;
+    let its = installed.folder.file_name().unwrap_or_default().to_string_lossy();
+    let kept = room_for(own, &format!("{its} {}", installed.version))?;
     Ok(Some(Older { installed, changed, kept }))
 }
 
@@ -80,9 +81,9 @@ fn there(file: &Path) -> Result<Option<Vec<u8>>, String> {
     }
 }
 
-fn free(place: &Path, old: &Installed) -> Result<PathBuf, String> {
-    let folder = old.folder.file_name().unwrap_or_default().to_string_lossy();
-    let name = plain_name(&format!("{folder} {}", old.version));
+/// A folder for old files that is not there yet, called after what they are, such as `dock 1.0`.
+pub fn room_for(own: &Path, what: &str) -> Result<PathBuf, String> {
+    let (place, name) = (own.join(KEPT), plain_name(what));
     let one = |i: usize| place.join(if i == 1 { name.clone() } else { format!("{name}-{i}") });
     let free = (1..=MOST).map(one).find(|f| !f.exists());
     free.ok_or(format!("There are too many old versions in {}. Delete some of them first.", place.display()))

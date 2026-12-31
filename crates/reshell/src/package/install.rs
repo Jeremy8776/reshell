@@ -44,7 +44,8 @@ pub(super) fn file_of(package: &Path, skin: &str) -> PathBuf {
     if skin.is_empty() { package.join(SKIN) } else { package.join(skin).join(SKIN) }
 }
 
-pub(super) fn put(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+/// A new file, with its folder. It fails when there is one already.
+pub fn put(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }

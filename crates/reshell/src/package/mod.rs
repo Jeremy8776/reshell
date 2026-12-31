@@ -15,9 +15,10 @@ mod record;
 mod renew;
 mod rules;
 
-pub use install::install;
+pub use install::{install, put};
 pub use make::{Made, file_name, keep, make, said_by};
-pub use renew::{Older, older, update};
+pub use renew::{KEPT, Older, older, room_for, update};
+pub use rules::sound;
 
 use crate::permit::{self, Wish};
 use crate::scripts;

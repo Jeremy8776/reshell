@@ -81,6 +81,7 @@ mod scripts;
 mod sealed;
 mod searches;
 mod settings;
+mod setup;
 mod shortcut;
 mod show;
 mod sides;
@@ -152,6 +153,8 @@ fn main() -> ExitCode {
         Ok(Todo::Ask) => asking::ask(),
         Ok(Todo::Restore) => takeover::restore()
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
+        Ok(Todo::Remove { everything }) => setup::remove(everything).map(|told| println!("{told}")),
+        Ok(Todo::BeforeUpdate(folder)) => setup::before_update(&folder).map(|told| println!("{told}")),
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
         Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
@@ -364,6 +367,7 @@ fn start(files: Vec<PathBuf>, first: First) -> Result<(), String> {
     let done = run(files, fallback, first);
     // Everything of ours is gone, and the taskbar is back. A file that is just being copied is not left half done.
     changes::finish();
+    setup::finish();
     done.map_err(|e| {
         crash::stopped(e.code().0);
         format!("Reshell stopped: {e}")
