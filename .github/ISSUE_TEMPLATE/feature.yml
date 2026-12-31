@@ -1,0 +1,22 @@
+name: Something is missing
+description: A setting, a source, an action or a whole feature that you need.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to make or do?
+      description: Tell us the goal, not only the setting. Often there is a way already, or a better one than the first idea.
+      placeholder: I want a clock that turns red five minutes before my next meeting.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How far do you get today?
+      description: What you have tried, or how you do it in another program. A link or a picture helps.
+  - type: textarea
+    id: safe
+    attributes:
+      label: Does it need something new from the computer?
+      description: Such as reading a file, going online or starting a program. Then a skin of a stranger could use it as well, so say what should stay forbidden.
