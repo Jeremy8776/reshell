@@ -1,0 +1,55 @@
+# The documentation as a site. Each pull request that touches it is built, to find mistakes.
+# It goes online only when somebody starts this workflow by hand on main: Actions, Documentation, "Run workflow".
+# That needs GitHub Pages: Settings, Pages, Source "GitHub Actions".
+name: Documentation
+
+on:
+  pull_request:
+    paths: ["docs/**", "**/*.md", "book.toml", "tools/*.py", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MDBOOK: 0.5.4
+  # Of mdbook-v0.5.4-x86_64-pc-windows-msvc.zip. A new version needs a new one.
+  MDBOOK_SHA256: 8a6b2421aa522de06d746871d2b8fff9c8d71773467e310a4516d2566e7f2de4
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python tools/check-docs.py
+      - name: Fetch mdBook and check that it is the one we know
+        run: |
+          $zip = "$env:RUNNER_TEMP\mdbook.zip"
+          Invoke-WebRequest "https://github.com/rust-lang/mdBook/releases/download/v$env:MDBOOK/mdbook-v$env:MDBOOK-x86_64-pc-windows-msvc.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:MDBOOK_SHA256) { throw "This is another mdBook than expected." }
+          Expand-Archive $zip "$env:RUNNER_TEMP\mdbook"
+      - run: '& "$env:RUNNER_TEMP\mdbook\mdbook.exe" build'
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: target/book
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - id: site
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

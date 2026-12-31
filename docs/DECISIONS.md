@@ -1034,6 +1034,17 @@ How to use them is in [pass on a skin](SHARING.md).
   when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.
 - Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
 
+## Documentation
+
+- **The pages in `docs` are the one source.** They read well on GitHub, and [mdBook](https://rust-lang.github.io/mdBook/) makes a site with a search from the same files. A site with files of its own would soon say something else.
+  mdBook is one program of the Rust project without further parts, and the site needs no server and nobody's service but GitHub's.
+- **It is put online by hand only.** Pages about something that no release has yet would confuse people. So the workflow builds the site for each pull request and publishes when somebody starts it.
+- **mdBook is fetched with a fixed version and a known hash**, so nobody can slip another program into the build.
+- **Links are written for GitHub.** `tools/site-links.py` changes those that leave the folder while the site is built. The files stay as they are.
+- **What a page says is run, where that is possible.** `tools/check-recipes.py` gives every whole skin in the pages to `--check`, and `tools/check-docs.py` follows every link and anchor. Both are in CI, need only Python, and never go online.
+  The scripts of three recipes have [tests](../crates/script/tests/recipes.rs) as well, because `--check` presses no button. Links to other websites are not followed: a site that is down would stop our build.
+- **A guide for people and a page for makers are apart.** `START HERE.md` had been both, and what was tested as well. Now they are [everyday use](GUIDE.md), [START HERE](../START%20HERE.md) and [what is tested](TESTED.md).
+
 ## Known limits
 
 - A colour that a skin writes out in place of a name does not follow a theme. Of ours that is the violet at the top of `bubble`, the folded
