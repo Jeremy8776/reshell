@@ -1,6 +1,6 @@
 //! What was asked for on the command line, and where skins are found.
 use crate::theme::places_of;
-use crate::{helper, package, startup};
+use crate::{base, helper, package, startup};
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
@@ -16,6 +16,10 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell --pack skin [file.reskin]
                             make a package out of a skin, or out of a folder with several, to pass it on. Its pack.toml says
                             the name, author, version and licence. See docs/SHARING.md
+  reshell --base skin [--update] [--on base]
+                            what the skin that this one was made from has changed since, and where that collides with your
+                            changes. --update: take it over. --on: follow this skin from now on. Also for a folder with several
+                            skins. Exit code 0: up to date, 2: there is something new, 1: fault. See docs/BASES.md
   reshell --render skin [file.png] [--open] [--theme name] [--wallpaper file]
                             paint a picture of a skin without showing it, with made-up windows and programs.
                             --open: also the panels that a click opens. --theme: in the colours of this theme.
@@ -47,6 +51,11 @@ pub enum Todo {
         /// None: called after what it is, in the current folder.
         to: Option<PathBuf>,
     },
+    /// The skin that this one was made from. See `base`.
+    Base {
+        skin: String,
+        what: base::What,
+    },
     Render {
         skin: String,
         to: PathBuf,
@@ -70,13 +79,16 @@ pub enum Todo {
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
     let (mut theme, mut wallpaper) = (None, None);
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
-    let mut pack = false;
+    let (mut pack, mut follows, mut update, mut on) = (false, false, false, None);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--check" => check = true,
             "--panel" => panel = true,
             "--render" => render = true,
             "--pack" => pack = true,
+            "--base" => follows = true,
+            "--update" => update = true,
+            "--on" => on = Some(args.next().ok_or("--on wants the name of the skin to follow")?),
             "--open" => open = true,
             "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--wallpaper" => wallpaper = Some(args.next().ok_or("--wallpaper wants a picture")?.into()),
@@ -105,6 +117,25 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--theme belongs to --render. The control panel chooses the theme of the skins that are on"
                 .into(),
         );
+    }
+    if follows {
+        let what =
+            match (update, on) {
+                (false, None) => base::What::Look,
+                (true, None) => base::What::Update,
+                (false, Some(base)) => base::What::On(base),
+                _ => return Err(
+                    "--update and --on do not go together: a skin that follows something new has all of it"
+                        .into(),
+                ),
+            };
+        return match &skins[..] {
+            [skin] if !(check || panel || render || pack) => Ok(Todo::Base { skin: skin.clone(), what }),
+            _ => Err("--base wants one skin, or one folder with several".into()),
+        };
+    }
+    if update || on.is_some() {
+        return Err("--update and --on belong to --base".into());
     }
     if pack {
         return match &skins[..] {
@@ -168,7 +199,7 @@ pub fn find_folder(name: &str) -> Result<PathBuf, String> {
     }
     let holds = |p: &PathBuf| {
         let mut all = std::fs::read_dir(p).into_iter().flatten().flatten();
-        all.any(|e| e.path().join("skin.toml").is_file())
+        all.any(|e| e.path().join("skin.toml").is_file() && !base::is_record(&e.path()))
     };
     std::iter::once(PathBuf::from(name))
         .chain(places().into_iter().map(|p| p.join(name)))
@@ -228,6 +259,22 @@ mod tests {
         let pack = |to: Option<&str>| Ok(Todo::Pack { skin: "neon".into(), to: to.map(PathBuf::from) });
         assert_eq!((p("--pack neon"), p("neon --pack a.reskin")), (pack(None), pack(Some("a.reskin"))));
         assert!(p("--pack").is_err() && p("--pack a b c").is_err() && p("--pack a --check").is_err());
+        let base = |what| Ok(Todo::Base { skin: "mine".into(), what });
+        assert_eq!(
+            (p("--base mine"), p("mine --base --update")),
+            (base(base::What::Look), base(base::What::Update))
+        );
+        assert_eq!(p("--base mine --on dock"), base(base::What::On("dock".into())));
+        for bad in [
+            "--base",
+            "--base a b",
+            "--base a --on",
+            "--base a --update --on b",
+            "a --update",
+            "--base a --check",
+        ] {
+            assert!(p(bad).is_err(), "{bad}");
+        }
         assert_eq!(p(r"C:\a\Neon_1.0.RESKIN"), Ok(Todo::Open(r"C:\a\Neon_1.0.RESKIN".into())));
         assert_eq!(p("--check a.reskin"), Ok(Todo::Check("a.reskin".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));

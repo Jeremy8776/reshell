@@ -253,6 +253,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   slider.
 - A place that was dragged by hand is forgotten when the place is changed in the editor. Otherwise nothing would be seen.
 - "Make a copy" is there because the skins of this folder are under version control. A copy is called `bubble-mine`.
+- That copy knows what it was made from: see [following a base](#following-a-base).
 - Contents, actions and texts are not in the editor. Those are easier to write than to click together.
 - **Contrast is counted while colours change**, as WCAG 2 does at level AA: 4.5 to 1 for text, 3 to 1 for large text, symbols and the
   filled part of a meter. The picker says it about the colour in it, and the topic "Colours" lists the worst of the whole skin. It only
@@ -982,6 +983,43 @@ How to use them is in [pass on a skin](SHARING.md).
   - **What the person has chosen in Windows counts more.** Windows guards that choice, so we ask Windows which program it would start, say so, and lead to Windows Settings.
   - **It only shows the page.** The second Reshell gives the path to the first one with `WM_COPYDATA` (`passed_on.rs`). Any program of the person could send one, and all it gets is a page on which nothing happens without a click.
   - **Explorer starts us in the folder of the package.** So skins are looked for from the folder of the program then, or a folder `skins` beside a download could bring the first skin.
+
+## Following a base
+
+How to use it is in [keep a skin up to date with its base](BASES.md). `crates/reshell/src/base` and `crates/skin/src/merge.rs`.
+
+- **Jeremy asked for it:** "if a skin uses a default base and a default base gets updated we should provide a path for skin makers to update their skins accordingly".
+- **There is no live `extends`.** A skin that takes parts from another while it runs would look different after an update of that one, and nobody would have seen it before. It could also break, or want something new.
+  A skin that is passed on would need its base on every other computer, in the right version. So a skin stays whole and a copy, and following is something that its maker does and looks at.
+- **The base as it was lies in the skin**, as plain files in `base`. Without it nobody can tell what the base has changed from what the maker has. Marks alone would not do, because a merge needs the old text. As files it works with git and on
+  another computer, and a person or a language model can read it. Of pictures there is only a mark: two versions of one cannot be made into one.
+- **A copy of a copy follows the base of the first copy**, not the first copy. The person's own skins change with every try, and a chain of bases would have to be updated in the right order. For the same reason a skin of one's own is no base.
+- **The merge is of lines, and knows the sections of the file** (`merge.rs`). Merging the settings themselves would lose comments, order and spaces, which are the maker's too. Lines alone would put a setting into the wrong section or write
+  one twice. What comes out is read as a skin before anything is written, so what the merge cannot see is caught there.
+- **The maker's change wins, always**, and the place is told. Signs of a collision in the file, as git makes them, would break the skin until each is solved.
+- Two additions at the same place collide, even when they do not touch each other. A merge that guesses their order is wrong half of the time.
+- **A file that the base has deleted stays as long as the skin still uses it.** Otherwise the update would fail, and the maker could do nothing about it.
+- **All files or none, and the old ones are kept first**, in `replaced`, with the same code as an update of a package (`swap.rs`).
+- **Packages are still not merged** when a newer version is installed. There the person did not write the changes to look at, and wants what the maker has made. Here the maker is the one who presses, sees each place, and tries the skin after it.
+- **No new permission comes with it.** What a skin may do is asked when it wants it, as ever. The page only says it before.
+- The folder is left out of packages without a word. Who installs a skin follows its maker, and a Reshell from before it would refuse the package. A skin that lies in a folder `base` itself is still a skin: only `base.toml` makes the difference.
+- A pack that calls itself "Default" cannot be a base, because a record could not tell it from ours.
+- **"Not now" is kept in Reshell's own folder** (`bases.toml`), with the state that the base had. So another change is news again, and the wish of one person does not travel with the skin.
+- The base is read when the page of a skin opens, and never in between. So it costs nothing while Reshell only runs.
+- The list of skins has no mark for it. The marks there are for mistakes and for what is on, and a new version of a base is neither.
+- `--base` has three exit codes, so a script can tell "there is something new" from a fault.
+
+## Live values
+
+The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_page.rs`.
+
+- **It only looks.** It reads nothing that the open panels of the skin do not read anyway, so what a maker sees is what the skin gets. A source that no open panel shows is "not read", which is often the answer to the question.
+- **Twice a second, and only while the page can be seen.** The timer stops with the page, also when a window lies over it.
+- **What is the person's own is counted and not shown**: files, notifications, copied texts, searches, calendars. The skin may see them, but this page is what people show others when they ask for help. Secrets are not in it at all, because a session never has them.
+- **Nobody can follow what a script does with such a word**, and half a file name is still one. So in a skin that reads anything of the kind, values and printed lines show only the words that are written in the skin itself, and "…" for all others (`withheld.rs`).
+  A skin that reads nothing of the kind shows everything.
+- The last 50 lines that its scripts printed are kept in memory and go with the scripts.
+- The limit of 2000 parts in one panel is not for the control panel any more, like the one of 400 parts. It counts all states together, and the pages of the control panel are such states: only one is there at a time.
 
 ## A picture of a skin
 

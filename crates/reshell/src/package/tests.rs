@@ -133,6 +133,29 @@ fn a_pack_goes_in_and_comes_out() {
     assert_eq!(packs::icon_of(&new[1]), Some(p.0.join("skins/neon/icon.png")));
 }
 
+/// It is a matter of its maker, and a Reshell that does not know it would refuse the package.
+#[test]
+fn what_a_skin_was_made_from_stays_out_without_a_word() {
+    let p = Place::new();
+    for f in ["one/", "pack/clock/", "pack/base/"] {
+        p.put(&format!("{f}skin.toml"), CLOCK);
+    }
+    for f in ["one/", "pack/clock/"] {
+        p.put(&format!("{f}base/base.toml"), "format = 1");
+        p.put(&format!("{f}base/skin.toml"), CLOCK);
+        p.put(&format!("{f}base/conflicts.txt"), "x");
+        p.put(&format!("{f}base/themes/mint/theme.toml"), COLOURS);
+    }
+    let (bytes, left_out) = packed(&p.0.join("one"), &about(), &|_| None).unwrap();
+    assert_eq!((read(&bytes).unwrap().skins.len(), left_out.len()), (1, 0), "{left_out:?}");
+    // A skin of a pack can be called like that.
+    let (bytes, left_out) = packed(&p.0.join("pack"), &about(), &|_| None).unwrap();
+    let got = read(&bytes).unwrap();
+    let folders: Vec<&str> = got.skins.iter().map(|s| &s.folder[..]).collect();
+    assert_eq!((folders, left_out.len()), (vec!["base", "clock"], 0), "{left_out:?}");
+    assert!(got.files.keys().all(|n| !n.contains("base/base")), "{:?}", got.files.keys());
+}
+
 #[test]
 fn the_icon_of_a_pack_is_a_picture_or_it_is_refused() {
     let of = |icon: &[u8]| {

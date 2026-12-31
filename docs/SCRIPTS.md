@@ -29,7 +29,7 @@ With `on.click = "run add"` on a part, each click counts one more. `{my.count}` 
 | `set("loud")`, `clear("loud")`, `flip("loud")` | Switches a state of its panel. `set("clock.loud")` of a part or another panel. |
 | `open("today")`, `close("today")`, `toggle("today")` | Opens or closes a panel. |
 | `after(500, function() ... end)` | Calls the function after so many milliseconds, also while the panel is closed. |
-| `print("hello")` | Writes to the terminal that Reshell was started from. |
+| `print("hello")` | Writes to the terminal that Reshell was started from. The last 50 lines are also in "Live values" on the page of the skin. |
 | `math`, `string`, `table`, `bit32`, `utf8` | The usual libraries. |
 
 `data` has `cpu`, `memory`, `memory_used`, `memory_free`, `memory_total`, `year`, `month`, `day`, `weekday`, `hour`,

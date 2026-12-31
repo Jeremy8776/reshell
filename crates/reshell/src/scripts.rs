@@ -1,13 +1,17 @@
 //! The scripts of the panels that have one: starting them, calling them, and doing what they ask for.
 //! A script with a fault is stopped until the next save. Its panel keeps what it shows, and all others go on.
 use crate::app::App;
+use crate::base;
 use crate::load;
 use crate::programs::{self, is_program};
 use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
-use reshell_skin::{Action, Data, Fed, Problem, Problems, Record, Session, Skin, Who, World};
-use std::collections::BTreeMap;
+use reshell_skin::{Action, Data, Fed, LiveSkin, Problem, Problems, Record, Session, Skin, Who, World};
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Instant;
+
+/// Lines that scripts have printed and that are kept.
+const MOST_SAID: usize = 50;
 
 type Script = Machine<Who>;
 type Done = Result<(Who, Outcome), Problem>;
@@ -19,12 +23,20 @@ pub struct Scripts {
     pub stopped: Vec<(String, Problem)>,
     /// One was stopped just now, and nobody has been told yet.
     pub news: bool,
+    /// What they have printed last, with the panel. For their maker, see `own/live_page.rs`.
+    pub said: VecDeque<(String, String)>,
     began: Instant,
 }
 
 impl Default for Scripts {
     fn default() -> Self {
-        Scripts { running: BTreeMap::new(), stopped: vec![], news: false, began: Instant::now() }
+        Scripts {
+            running: BTreeMap::new(),
+            stopped: vec![],
+            news: false,
+            said: VecDeque::new(),
+            began: Instant::now(),
+        }
     }
 }
 
@@ -63,6 +75,17 @@ fn itself(skin: &Skin, panel: usize, screen: isize) -> Who {
     Who { panel, screen, key, app: None, event: Record::new() }
 }
 
+/// Read a skin as if it were to be shown, and run each script once. With what is wrong in it.
+pub fn look(files: reshell_skin::Files) -> (LiveSkin, Option<Problems>) {
+    let mut live = LiveSkin::new(Skin::default());
+    live.offer(files, &reshell_script::check);
+    let wrong = match live.problems() {
+        None => try_out(live.skin(), live.scripts()),
+        Some(p) => Some(p.clone()),
+    };
+    (live, wrong)
+}
+
 /// For `--check`: run each script once, with nothing on the screen.
 pub fn try_out(skin: &Skin, sources: &BTreeMap<String, String>) -> Option<Problems> {
     let data = Data { time: load::time(), memory: load::memory(), ..Default::default() };
@@ -98,6 +121,7 @@ impl App {
     pub fn start_scripts(&mut self) {
         self.desk.scripts.running.clear();
         self.desk.scripts.stopped.clear();
+        self.desk.scripts.said.clear();
         let home = self.screens.iter().find(|s| s.primary).or(self.screens.first()).map_or(0, |s| s.id);
         for i in 0..self.desk.live.skin().panels.len() {
             let skin = self.desk.live.skin();
@@ -210,7 +234,13 @@ impl App {
 
     fn obey(&mut self, out: Outcome, who: &Who) {
         for line in &out.said {
-            println!("{}: {line}", self.desk.live.skin().panels[who.panel].name);
+            let panel = &self.desk.live.skin().panels[who.panel].name;
+            println!("{panel}: {line}");
+            let said = &mut self.desk.scripts.said;
+            if said.len() == MOST_SAID {
+                said.pop_front();
+            }
+            said.push_back((panel.clone(), base::clean(line)));
         }
         if self.desk.session.my != out.my {
             self.desk.session.my = out.my;

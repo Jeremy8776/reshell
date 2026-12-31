@@ -37,7 +37,9 @@ A copy of a skin takes the picture along, so take a new one when it looks differ
 
 "Add skins" in the control panel installs a [package](SHARING.md#install-a-package), and opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
 
-To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
+To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you, and puts a folder `base` into the copy. With it you can take over later what the original has got since: see [keep a skin up to date with its base](BASES.md).
+"Live values" on its page, under "For makers of skins", shows what the skin reads while it runs.
+
 What each one shows:
 
 | Skin | Shows |

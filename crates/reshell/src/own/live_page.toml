@@ -1,0 +1,126 @@
+# ---- Live values: what a skin knows and does at this moment, for whoever makes it. See own/live_page.rs. ----
+
+# On the page of the skin, among what is for makers.
+
+[part.live_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0]
+content = ["live_label", "live_side"]
+
+[part.live_label]
+text = "Now"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.live_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["live_text", "live"]
+
+[part.live_text]
+text = "See what it reads, its own values, which states are on, and what its scripts print, while it runs."
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.live]
+text = "Live values"
+label = "Show the live values of {my.name}"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run live"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# The page.
+
+[part.live_page]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [12, 10, 0, 24]
+gap = 14
+content = ["live_head", "live_body"]
+
+[part.live_head]
+type = "row"
+width = "fill"
+gap = 14
+content = ["live_title", "flex", "frame"]
+
+[part.live_title]
+type = "column"
+gap = 2
+content = ["live_heading", "live_about"]
+
+[part.live_heading]
+text = "Live values"
+text_size = 21
+text_weight = 600
+align = "left"
+
+[part.live_about]
+text = "Of {my.name}, as it is now. What is yours, such as files, is only counted."
+align = "left"
+text_align = "left"
+color = "quiet"
+
+[part.live_body]
+type = "column"
+width = "fill"
+height = "fill"
+padding = [0, 10, 14, 0]
+align = "top"
+scroll = true
+content = ["live_rows"]
+
+[part.live_rows]
+type = "list"
+of = "my.live"
+each = "live_line"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.live_line]
+type = "row"
+width = "fill"
+gap = 14
+content = ["live_name", "live_says"]
+when."not item.name" = { content = ["live_says"] }
+when."item.head" = { content = ["live_part"] }
+
+[part.live_part]
+text = "{item.name}"
+width = "fill"
+padding = [12, 0, 2, 0]
+text_align = "left"
+text_weight = 600
+
+[part.live_name]
+text = "{item.name}"
+width = 190
+align = "top"
+text_align = "left"
+text_size = 12
+wrap = true
+color = "quiet"
+
+[part.live_says]
+text = "{item.says}"
+width = "fill"
+align = "top"
+text_align = "left"
+text_size = 12
+wrap = true

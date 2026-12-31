@@ -80,6 +80,10 @@ impl LiveSkin {
     pub fn scripts(&self) -> &BTreeMap<String, String> {
         &self.scripts
     }
+    /// The text of the skin in use. The fallback has none.
+    pub fn text(&self) -> Option<&str> {
+        self.good.as_deref()
+    }
     pub fn problems(&self) -> Option<&Problems> {
         self.problems.as_ref()
     }

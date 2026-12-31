@@ -13,6 +13,7 @@ mod attention;
 mod band;
 mod bar_pins;
 mod bars;
+mod base;
 mod blocks;
 mod bonds;
 mod carry;
@@ -92,6 +93,7 @@ mod startup;
 mod stepping;
 mod store;
 mod strip;
+mod swap;
 mod takeover;
 mod theme;
 mod theme_wall;
@@ -154,6 +156,7 @@ fn main() -> ExitCode {
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
         Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
+        Ok(Todo::Base { skin, what }) => return ExitCode::from(base::run(&skin, &what)),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
         Ok(Todo::Render { skin, to, open, theme, wallpaper }) => args::find(&skin).and_then(|file| {
             let theme =
@@ -190,13 +193,8 @@ fn only_windows_dlls() {
 }
 
 fn check(file: PathBuf) -> Result<(), String> {
-    let mut live = reshell_skin::LiveSkin::new(reshell_skin::parse("").map_err(|e| e.to_string())?);
-    live.offer(watch::folder(&file), &reshell_script::check);
-    let tried = match live.problems() {
-        None => scripts::try_out(live.skin(), live.scripts()),
-        Some(p) => Some(p.clone()),
-    };
-    match tried {
+    let (live, wrong) = scripts::look(watch::folder(&file));
+    match wrong {
         Some(p) => Err(format!("{}\n{p}", file.display())),
         None => {
             println!("{}\nNo mistakes. The skin is called \"{}\".", file.display(), live.skin().name);
