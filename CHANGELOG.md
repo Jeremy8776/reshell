@@ -43,7 +43,7 @@ New for skin makers, all in [skin settings](docs/SKIN-SETTINGS.md):
 
 - **Days and months have their names in the language of your Windows region,** and calendars begin the week as Windows does. A skin that should stay English needs `language = "en"`.
 - **An update keeps what you changed.** If you changed a skin that comes with Reshell, your old files go to the folder `replaced`, and Reshell tells you. With the ZIP file this works from this version on.
-- **The island shows the newest notification.** One with buttons that you have not answered makes room after 15 seconds, and a number says that it waits.
+- **The island shows the newest notification.** One with buttons that you have not answered makes room after 15 seconds, and a number says that it waits. A minute after it came it waits no more. Programs that ask still wait for your answer.
 - **Joined bars** are one sheet of glass, so nobody sees where they meet.
 - **The control panel** takes the theme that most of your skins have.
 
