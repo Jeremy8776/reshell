@@ -312,7 +312,7 @@ These work on text, on text fields, and on panels and holders, where they count 
 #### Fonts that a skin brings
 
 Put the `.ttf` or `.otf` file beside your `skin.toml`, as you do with a picture. Then use the name of the family, as Windows shows it when you open the file: `font = "Inter"`.
-In a [pack](#default-packs-and-your-own), fonts for all of its skins go into a folder called `fonts`, beside the folders of the skins.
+In a pack, fonts for all of its skins go into a folder called `fonts`, beside the folders of the skins.
 
 - Only this skin sees them. Nothing is installed in Windows, and two skins can bring different fonts with the same name.
 - The nearest one counts: a font beside the skin, then one of the pack, then one that is installed.

@@ -301,13 +301,22 @@ mod tests {
         e.turn(Topic::Text);
         assert_eq!(
             list(&mut e, "knobs", "label"),
-            ["Text, symbols", "Text size", "Text weight", "Text starts"]
+            [
+                "Text, symbols",
+                "Shadow of the text",
+                "Outline of the text",
+                "Text size",
+                "Text weight",
+                "Italic",
+                "Space between letters",
+                "Text starts"
+            ]
         );
         assert_eq!(list(&mut e, "knobs", "heading"), ["When hover"]);
         assert_eq!(list(&mut e, "knobs", "number"), ["1"]);
         let state = list(&mut e, "knobs", "state")[0].clone();
         e.unfold(&state);
-        assert_eq!(list(&mut e, "knobs", "label").len(), 5);
+        assert_eq!(list(&mut e, "knobs", "label").len(), 9);
         // It stays open in another topic, and is closed again for another thing.
         e.turn(Topic::Place);
         assert_eq!(list(&mut e, "knobs", "label").last().unwrap(), "Scale");

@@ -84,6 +84,17 @@ fn a_state_changes_the_colour_and_leaves_the_rest() {
 }
 
 #[test]
+fn a_shadow_that_is_only_there_on_the_way_out_has_a_form_from_the_start() {
+    let d = one("when.gone={text_shadow='#ff0000'}\n");
+    let n = d.node("p@7/t");
+    let Art::Text(t) = &n.art else { panic!() };
+    assert_eq!(
+        (t.shadow, n.look.shade.a, n.to.unwrap().0.shade.hex()),
+        (Some(Cast::default()), 0.0, "#ff0000".into())
+    );
+}
+
+#[test]
 fn both_sides_are_for_text_that_goes_on_in_a_new_line() {
     let d = Desk::new(
         "[panel.p]\ncontent=['t']\n[part.t]\ntext='aa bb cc dd'\nwidth=60\nwrap=true\ntext_align='justify'\n",

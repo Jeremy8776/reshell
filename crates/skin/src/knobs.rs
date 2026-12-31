@@ -60,7 +60,12 @@ impl Knob {
     }
     /// Can go back to its default.
     pub fn optional(&self) -> bool {
-        self.written.is_some() && self.path[0] != "colors" && self.path.last().is_some_and(|l| !is_index(l))
+        // A shadow that says more than its colour cannot do without the colour.
+        let bound = self.path.ends_with(&["text_shadow".into(), "color".into()]);
+        self.written.is_some()
+            && self.path[0] != "colors"
+            && !bound
+            && self.path.last().is_some_and(|l| !is_index(l))
     }
 }
 
@@ -289,6 +294,9 @@ impl Page<'_, '_> {
             if key == "size" && v.is_none() && (there("width") || there("height")) {
                 continue;
             }
+            if key == "text_outline_width" && v.is_none() && !there("text_outline") {
+                continue;
+            }
             let group = heading.unwrap_or(group);
             let sides: &[&str] = match (key, v) {
                 ("background" | "border", Some(DeValue::Array(_))) => &["top", "bottom"],
@@ -443,6 +451,30 @@ mod tests {
         found
             .unwrap_or_else(|| panic!("no {p} in {:?}", all.iter().map(|k| &k.path).collect::<Vec<_>>()))
             .clone()
+    }
+
+    #[test]
+    fn letters_can_be_slanted_and_have_a_shadow() {
+        let src =
+            "[panel.p]\ncontent = ['t']\n[part.t]\ntext = 'x'\ntext_shadow = { color = '#000', blur = 6 }\n";
+        let t = path("part/t");
+        let all = knobs(src, &t);
+        let one = |last: &str| all.iter().find(|k| k.path.last().unwrap() == last);
+        let italic = one("italic").unwrap();
+        assert_eq!((&italic.shown[..], italic.literal("true")), ("false", "true".into()));
+        let made = write::set(src, &italic.path, &italic.literal("true")).unwrap();
+        assert_eq!(crate::parse(&made).unwrap().parts[0].base.italic, Some(true), "{made}");
+        let shadow = |last: &str| {
+            all.iter().find(|k| k.path == [&t[..], &path(&format!("text_shadow/{last}"))].concat()).unwrap()
+        };
+        assert!(shadow("blur").optional() && !shadow("color").optional());
+        assert!(
+            one("text_outline").is_some() && one("text_outline_width").is_none(),
+            "no line, no thickness"
+        );
+        let side = path("part/t/text_align");
+        assert_eq!(choices(src, &side).last().unwrap(), "justify");
+        assert_eq!(choices("[part.t]\ntype = 'field'\nvalue = 'my.x'\n", &side).last().unwrap(), "right");
     }
 
     #[test]

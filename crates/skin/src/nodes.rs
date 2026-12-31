@@ -116,7 +116,7 @@ impl Nodes<'_, '_> {
             Kind::Shape(Shape::Circle) => (NONE, half),
             _ => (NONE, 0.0),
         };
-        let look = around(self.look(p, s, k.size, k.letters.color, back, radius), k);
+        let look = self.around(self.look(p, s, k.size, k.letters.color, back, radius), p, k);
         let motion = motion(p, PART);
         let mut n = Node {
             part: Some(k.index),
@@ -135,6 +135,7 @@ impl Nodes<'_, '_> {
             ..plain(k.key.clone(), r, look, motion)
         };
         self.content(k, &mut n);
+        around_on_the_way(k, &mut n);
         n.kids.extend(self.kids(&k.kids, &k.glides, (on_screen.x, on_screen.y), Some(k)));
         n.kids.extend(self.seams(k, &n, on_screen));
         n.kids.extend(self.bar(k, &n));
@@ -152,12 +153,22 @@ impl Nodes<'_, '_> {
     fn other(&self, k: &Inst, more: &Props, usual: crate::Spring) -> (Look, Motion) {
         let mut p = k.props.clone();
         p.lay(more);
-        let look = around(self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0), k);
+        let look = self.around(self.look(&p, &k.scope, k.size, k.letters.color, NONE, 0.0), &p, k);
         let mut m = motion(&p, usual);
         if more.movement.is_none() && usual == LEAVE {
             m.spring = m.spring.and(Some(LEAVE));
         }
         (look, m)
+    }
+
+    /// With the colours of what is around the letters of a text.
+    fn around(&self, l: Look, p: &Props, k: &Inst) -> Look {
+        if !matches!(k.part.kind, Kind::Text | Kind::Field(_)) {
+            return l;
+        }
+        let tone = |own, passed_on| self.paint(own, &k.scope).unwrap_or(passed_on);
+        let a = &k.letters.around;
+        Look { shade: tone(&p.text_shadow, a.shade), rim: tone(&p.text_outline, a.rim), ..l }
     }
 
     /// Where the mouse finds it: where it lies at rest and where its state has moved it, so it does not
@@ -439,12 +450,19 @@ impl Nodes<'_, '_> {
     }
 }
 
-/// The colours of what is around letters, for a part that has any.
-fn around(l: Look, k: &Inst) -> Look {
-    if !matches!(k.part.kind, Kind::Text | Kind::Field(_)) {
-        return l;
+/// A shadow or an outline that a text only has while it comes or goes needs its form from the start.
+fn around_on_the_way(k: &Inst, n: &mut Node) {
+    let Art::Text(t) = &mut n.art else { return };
+    let ways = [(&n.from, &k.part.new), (&n.to, &k.part.gone)];
+    for (look, more) in ways.iter().filter_map(|w| Some((w.0.as_ref()?.0, w.1.as_ref()?))) {
+        let a = &k.letters.around;
+        if look.shade.a > 0.0 {
+            t.shadow.get_or_insert(more.text_cast.unwrap_or(a.cast));
+        }
+        if look.rim.a > 0.0 {
+            t.outline.get_or_insert(more.text_outline_width.unwrap_or(a.width));
+        }
     }
-    Look { shade: k.letters.around.shade, rim: k.letters.around.rim, ..l }
 }
 
 /// Without place, turn or size of its own.
