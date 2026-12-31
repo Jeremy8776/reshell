@@ -1,18 +1,19 @@
 //! The connection to the internet, and the radios for Wi-Fi and Bluetooth. Windows says when they change.
+use super::address::address;
 use super::{News, Same, latest, tell};
 use reshell_skin::Network;
 use std::sync::mpsc::{Receiver, Sender};
 use windows::Devices::Radios::{Radio, RadioKind, RadioState};
 use windows::Foundation::TypedEventHandler;
 use windows::Networking::Connectivity::{
-    NetworkConnectivityLevel, NetworkInformation, NetworkStatusChangedEventHandler,
+    ConnectionProfile, NetworkConnectivityLevel, NetworkInformation, NetworkStatusChangedEventHandler,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::Result;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Todo {
-    Watch { network: bool, radios: bool },
+    Watch { network: bool, address: bool, radios: bool },
     Switch { wifi: bool, on: bool },
     NetworkChanged,
     RadioChanged,
@@ -39,18 +40,24 @@ fn kind(wifi: bool, mobile: bool, adapter: Option<u32>, internet: bool) -> &'sta
     }
 }
 
-fn network() -> Network {
-    let none = || Network { name: String::new(), kind: "none" };
-    let read = || -> Result<Network> {
+/// The connection that is in use, and its kind.
+pub(super) fn in_use() -> Option<(ConnectionProfile, &'static str)> {
+    let read = || -> Result<_> {
         // An error as well when there is no connection.
         let p = NetworkInformation::GetInternetConnectionProfile()?;
         let adapter = p.NetworkAdapter().and_then(|a| a.IanaInterfaceType()).ok();
         let level = p.GetNetworkConnectivityLevel()?;
         let internet = level.0 >= NetworkConnectivityLevel::ConstrainedInternetAccess.0;
         let kind = kind(p.IsWlanConnectionProfile()?, p.IsWwanConnectionProfile()?, adapter, internet);
-        Ok(if kind == "none" { none() } else { Network { name: p.ProfileName()?.to_string(), kind } })
+        Ok((p, kind))
     };
-    read().unwrap_or_else(|_| none())
+    read().ok().filter(|c| c.1 != "none")
+}
+
+fn network() -> Network {
+    let named =
+        |(p, kind): (ConnectionProfile, _)| Some(Network { name: p.ProfileName().ok()?.to_string(), kind });
+    in_use().and_then(named).unwrap_or(Network { name: String::new(), kind: "none" })
 }
 
 /// The radios of this computer, with the number under which each tells its news.
@@ -102,10 +109,23 @@ impl Drop for Radios {
 pub fn work(line: Receiver<Todo>, own: Sender<Todo>) {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let (mut listening, mut radios): (Option<i64>, Option<Radios>) = (None, None);
+    // Who wants to know: the name of the connection, and the numbers in it.
+    let mut wanted = (false, false);
+    let say = |(network, address): (bool, bool)| {
+        if network {
+            tell(News::Network(self::network()));
+        }
+        if address {
+            tell(News::Address(self::address()));
+        }
+    };
     while let Ok(first) = line.recv() {
         for t in latest(first, &line) {
             match t {
-                Todo::Watch { network: net, radios: air } => {
+                Todo::Watch { network, address, radios: air } => {
+                    let net = network || address;
+                    let new = (network && !wanted.0, address && !wanted.1);
+                    wanted = (network, address);
                     if net && listening.is_none() {
                         let own = own.clone();
                         let changed = NetworkStatusChangedEventHandler::new(move |_| {
@@ -113,10 +133,10 @@ pub fn work(line: Receiver<Todo>, own: Sender<Todo>) {
                             Ok(())
                         });
                         listening = NetworkInformation::NetworkStatusChanged(&changed).ok();
-                        tell(News::Network(network()));
                     } else if !net && let Some(number) = listening.take() {
                         let _ = NetworkInformation::RemoveNetworkStatusChanged(number);
                     }
+                    say(new);
                     if air && radios.is_none() {
                         let found = Radios::find(&own);
                         found.tell();
@@ -125,8 +145,7 @@ pub fn work(line: Receiver<Todo>, own: Sender<Todo>) {
                         radios = None;
                     }
                 }
-                Todo::NetworkChanged if listening.is_some() => tell(News::Network(network())),
-                Todo::NetworkChanged => {}
+                Todo::NetworkChanged => say(wanted),
                 Todo::RadioChanged => radios.iter().for_each(Radios::tell),
                 Todo::Switch { wifi, on } => match &radios {
                     Some(r) => r.switch(wifi, on),

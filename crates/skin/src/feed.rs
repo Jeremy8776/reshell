@@ -9,6 +9,7 @@ use crate::go::{STEPS, steps_name};
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
+use reshell_address::Target;
 pub use reshell_items::Kind as ItemKind;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -21,7 +22,7 @@ pub const MOST_ENTRIES: usize = 500;
 /// The same for a folder, where people have more.
 pub const MOST_FILES: usize = 20_000;
 
-/// The names that `data` has in scripts by itself, so no source can have one of them.
+/// The names that `data` had in scripts by itself from the start, so no source can have one of them.
 pub const SCRIPT_DATA: [&str; 29] = [
     "cpu",
     "memory",
@@ -53,6 +54,10 @@ pub const SCRIPT_DATA: [&str; 29] = [
     "second",
     "seconds",
 ];
+
+/// Those that came later. A skin from before can have a source with such a name, and then that one counts.
+pub const LATER_DATA: [&str; 7] =
+    ["uptime", "computer", "user", "network_address", "network_address6", "battery_left", "week_first"];
 
 /// What every source knows about itself.
 pub const STATES: [&str; 3] = ["waiting", "failed", "age"];
@@ -160,6 +165,14 @@ pub enum Origin {
     Items(Items),
     /// JSON from one web address.
     Web(Box<Web>),
+    /// Whether something answers, and how fast.
+    Ping {
+        host: Target,
+        /// Seconds.
+        every: f32,
+    },
+    /// How loud the sound of the computer is, in so many bands from low to high tones.
+    Sound { bands: u8 },
 }
 
 /// Which of them a skin shows.
@@ -204,6 +217,8 @@ impl Origin {
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec![],
             Origin::Counter { .. } => vec!["value"],
+            Origin::Ping { .. } => vec!["ms"],
+            Origin::Sound { .. } => vec!["level"],
         }
     }
     /// What each of its entries knows. Empty when it is no list.
@@ -225,7 +240,8 @@ impl Origin {
             Origin::Items(_) => ITEM_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
-            Origin::Counter { .. } => vec![],
+            Origin::Counter { .. } | Origin::Ping { .. } => vec![],
+            Origin::Sound { .. } => vec!["value"],
         }
     }
     /// Those of both that are pictures.
@@ -246,14 +262,17 @@ impl Origin {
             | Origin::Questions
             | Origin::Items(_)
             | Origin::NewFiles
+            | Origin::Sound { .. }
             | Origin::Clips => true,
+            Origin::Ping { .. } => false,
             Origin::Web(w) => w.rows.is_some(),
             Origin::Counter { path, join, .. } => join.is_none() && path.contains('*'),
         }
     }
-    /// Whether nothing of it may be read for a skin before the person has said yes.
+    /// Whether nothing of it may be read for a skin before the person has said yes. How loud it is says no more than what is
+    /// playing does, and neither can leave the computer.
     pub fn private(&self) -> bool {
-        !matches!(self, Origin::Media | Origin::NewFiles | Origin::Counter { .. })
+        !matches!(self, Origin::Media | Origin::NewFiles | Origin::Counter { .. } | Origin::Sound { .. })
     }
 }
 
@@ -263,6 +282,8 @@ pub struct Answer {
     pub values: Record,
     /// An `id` in them tells them apart. Nobody sees it but scripts.
     pub list: Vec<Record>,
+    /// Its numbers go from 0 to 1, and not from 0 to 100 as those of most sources. A meter wants to know.
+    pub shares: bool,
     /// There was an answer. It stays when a later try goes wrong.
     pub known: bool,
     /// Why the last try went wrong. Only for the person, not for the skin.

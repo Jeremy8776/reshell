@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::apps;
 use crate::permit;
 use crate::programs::is_program;
+use crate::region;
 use reshell_skin::{Action, Effect, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -222,6 +223,7 @@ impl App {
         let now = Instant::now();
         let world = World {
             data: &self.data,
+            names: region::of(self.desk.live.skin(), self.names),
             apps: &self.buttons,
             programs: &self.programs.list,
             tray: &self.tray_icons.list,

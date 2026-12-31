@@ -25,6 +25,8 @@ pub struct Said {
     pub failed: Option<String>,
     /// The same for a skin, when it is a folder. It can be long, and most of the time nothing in it is new.
     ready: Option<Rc<Told>>,
+    /// Its values are shares of a whole, from 0 to 1.
+    shares: bool,
 }
 
 fn text(t: &str) -> Val {
@@ -104,6 +106,14 @@ impl Said {
             Err(e) => (self.failed, self.ready) = (Some(e), None),
         }
     }
+    /// How loud it is: the whole, and each band.
+    pub fn levels(&mut self, (values, list): (Record, Vec<Record>)) {
+        *self = Said { values, list, at: Some(Instant::now()), shares: true, ..Default::default() };
+    }
+    /// It says nothing now, and what it said last does not hold any more.
+    pub fn nothing(&mut self, why: String) {
+        *self = Said { failed: Some(why), at: self.at, shares: self.shares, ..Default::default() };
+    }
     /// For a skin. One that does not show how far the song is does not hear about it, or it would paint every second
     /// because another one does. `icon` gives the version of a picture.
     pub fn told(&self, position: bool, icon: &dyn Fn(u64) -> Option<u32>) -> Told {
@@ -128,6 +138,7 @@ impl Said {
             list: self.list.iter().map(without).collect(),
             known: self.at.is_some(),
             failed: self.failed.clone(),
+            shares: self.shares,
             age: self.at.map_or(0, |t| (t.elapsed().as_secs() / 60) as u32),
             ..Default::default()
         }

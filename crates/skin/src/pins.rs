@@ -3,6 +3,7 @@
 //!
 //! Invariant: the button of a pinned program and that of its first window are the same one, so it stays where it is when the
 //! program starts or ends.
+use crate::day_names::DayNames;
 use crate::entry::{App, Entry};
 use crate::value::{Data, World};
 use std::collections::BTreeMap;
@@ -23,7 +24,17 @@ pub static NO_NOTICES: BTreeMap<u64, u32> = BTreeMap::new();
 impl<'a> World<'a> {
     /// These readings, and nothing else.
     pub fn of(data: &'a Data) -> World<'a> {
-        World { data, apps: &[], programs: &[], tray: &[], active: None, pins: &[], notices: &NO_NOTICES }
+        let names = DayNames::english();
+        World {
+            data,
+            names,
+            apps: &[],
+            programs: &[],
+            tray: &[],
+            active: None,
+            pins: &[],
+            notices: &NO_NOTICES,
+        }
     }
 
     fn waiting(&self, id: u64) -> u32 {

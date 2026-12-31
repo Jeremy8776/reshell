@@ -1,5 +1,6 @@
 //! Values: what the system reports, what a skin keeps for itself (`my.`), and the names for both.
 use crate::control::Controls;
+use crate::day_names::DayNames;
 use crate::entry::{App, Entry, Program, TrayIcon};
 use crate::feed::{self, Fed};
 use crate::pins::Pin;
@@ -80,6 +81,18 @@ pub struct Data {
     pub taste: Option<Taste>,
     /// From left to right, each with the fields of `screens`.
     pub screens: Vec<Record>,
+    /// Whole minutes since Windows started.
+    pub uptime: Option<u32>,
+    pub identity: Option<Identity>,
+    /// The day that a week begins with, counted as `weekday`. `None`: nobody has said so, and it is Monday.
+    pub week_first: Option<u16>,
+}
+
+/// What this computer and the account of the person are called in Windows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Identity {
+    pub computer: String,
+    pub user: String,
 }
 
 /// The colours that the person has chosen in Windows.
@@ -100,6 +113,8 @@ pub struct Language {
 
 pub struct World<'a> {
     pub data: &'a Data,
+    /// The days and months in the language of the skin.
+    pub names: &'a DayNames,
     pub apps: &'a [App],
     /// Those used last come first, then by name.
     pub programs: &'a [Program],
@@ -138,6 +153,14 @@ pub struct Needs {
     pub energy: bool,
     /// The list of screens.
     pub screens: bool,
+    /// How long Windows is up.
+    pub uptime: bool,
+    /// The names of the computer and of the person.
+    pub identity: bool,
+    /// The numbers of this computer in the network.
+    pub address: bool,
+    /// How long the battery lasts. Windows tells nobody when that changes, so it is asked with the clock.
+    pub left: bool,
 }
 
 impl Needs {
@@ -156,6 +179,10 @@ impl Needs {
         self.language |= o.language;
         self.energy |= o.energy;
         self.screens |= o.screens;
+        self.uptime |= o.uptime;
+        self.identity |= o.identity;
+        self.address |= o.address;
+        self.left |= o.left;
     }
     pub fn load(&self) -> bool {
         self.cpu || self.memory
@@ -189,6 +216,8 @@ pub enum Name {
     Output,
     Battery,
     Charging,
+    /// Minutes.
+    BatteryLeft,
     Plugged,
     PowerMode,
     Brightness,
@@ -196,6 +225,8 @@ pub enum Name {
     BrightnessScreen,
     Network,
     NetworkKind,
+    Address,
+    Address6,
     Wifi,
     Bluetooth,
     Apps,
@@ -203,11 +234,15 @@ pub enum Name {
     LanguageName,
     Light,
     Accent,
+    Uptime,
+    Computer,
+    User,
     Hour,
     Minute,
     Weekday,
     Day,
     Month,
+    WeekFirst,
     Time(TimeFormat),
     Item(String),
     My(String),
@@ -220,10 +255,20 @@ pub enum Name {
 
 /// For error messages.
 pub const NAMES: &str = "cpu, memory, memory.used, memory.free, memory.total, volume, muted, sound.output, brightness, brightness.screen, \
-                         battery, battery.charging, power.plugged, power.mode, \
-                         network, network.kind, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
-                         hour, minute, weekday, day, month, time:HH:mm, item. and a name in a list, my. and a name of your own, \
+                         battery, battery.charging, battery.left, power.plugged, power.mode, \
+                         network, network.kind, network.address, network.address6, wifi, bluetooth, apps, language, language.name, system.light, system.accent, \
+                         uptime, computer, user, hour, minute, weekday, day, month, week.first, time:HH:mm, item. and a name in a list, my. and a name of your own, \
                          ask. and what the person fills in, or data. with a source and what it says, such as data.song.title";
+
+/// Values that came after people had written skins. One of these words alone in a condition was a state of theirs until then, and
+/// `set user` switched it, so that is what it still is.
+const LATER: [&str; 7] =
+    ["uptime", "computer", "user", "network.address", "network.address6", "battery.left", "week.first"];
+
+/// Whether this value could be a state of a skin as well.
+pub(crate) fn came_later(name: &str) -> bool {
+    LATER.contains(&name)
+}
 
 impl Name {
     pub fn parse(s: &str) -> Result<Name, String> {
@@ -244,12 +289,15 @@ impl Name {
             "sound.output" => Name::Output,
             "battery" => Name::Battery,
             "battery.charging" => Name::Charging,
+            "battery.left" => Name::BatteryLeft,
             "power.plugged" => Name::Plugged,
             "power.mode" => Name::PowerMode,
             "brightness" => Name::Brightness,
             "brightness.screen" => Name::BrightnessScreen,
             "network" => Name::Network,
             "network.kind" => Name::NetworkKind,
+            "network.address" => Name::Address,
+            "network.address6" => Name::Address6,
             "wifi" => Name::Wifi,
             "bluetooth" => Name::Bluetooth,
             "apps" => Name::Apps,
@@ -257,11 +305,15 @@ impl Name {
             "language.name" => Name::LanguageName,
             "system.light" => Name::Light,
             "system.accent" => Name::Accent,
+            "uptime" => Name::Uptime,
+            "computer" => Name::Computer,
+            "user" => Name::User,
             "hour" => Name::Hour,
             "minute" => Name::Minute,
             "weekday" => Name::Weekday,
             "day" => Name::Day,
             "month" => Name::Month,
+            "week.first" => Name::WeekFirst,
             "more" => Name::More,
             "time" => Name::Time(TimeFormat::parse("HH:mm")?),
             _ if s.starts_with("data.") => match s[5..].split_once('.') {
@@ -294,6 +346,10 @@ impl Name {
             Name::Battery | Name::Charging | Name::Plugged | Name::PowerMode => {
                 Needs { energy: true, ..Default::default() }
             }
+            Name::BatteryLeft => Needs { energy: true, left: true, ..clock(ClockStep::Minute) },
+            Name::Uptime => Needs { uptime: true, ..clock(ClockStep::Minute) },
+            Name::Computer | Name::User => Needs { identity: true, ..Default::default() },
+            Name::Address | Name::Address6 => Needs { address: true, ..Default::default() },
             Name::Volume | Name::Muted | Name::Output => Needs { sound: true, ..Default::default() },
             Name::Brightness | Name::BrightnessScreen => Needs { brightness: true, ..Default::default() },
             Name::Network | Name::NetworkKind => Needs { network: true, ..Default::default() },
@@ -312,6 +368,7 @@ impl Name {
         };
         let num = |n: Option<f64>| n.map_or(Val::Nothing, Val::Num);
         let flag = |b: Option<bool>| b.map_or(Val::Nothing, Val::Flag);
+        let text = |t: Option<&String>| t.map_or(Val::Nothing, |t| Val::Text(t.clone()));
         let c = &d.controls;
         let net = c.network.as_ref();
         match self {
@@ -325,12 +382,15 @@ impl Name {
             Name::Output => c.output.as_ref().map_or(Val::Nothing, |o| Val::Text(o.clone())),
             Name::Battery => num(c.energy.battery.map(f64::from)),
             Name::Charging => flag(c.energy.charging),
+            Name::BatteryLeft => num(c.energy.left.map(f64::from)),
             Name::Plugged => flag(c.energy.plugged),
             Name::PowerMode => c.energy.mode.map_or(Val::Nothing, |m| Val::Text(m.into())),
             Name::Brightness => num(c.brightness.map(f64::from)),
             Name::BrightnessScreen => c.lit.as_ref().map_or(Val::Nothing, |n| Val::Text(n.clone())),
             Name::Network => net.map_or(Val::Nothing, |n| Val::Text(n.name.clone())),
             Name::NetworkKind => net.map_or(Val::Nothing, |n| Val::Text(n.kind.into())),
+            Name::Address => text(c.address.v4.as_ref()),
+            Name::Address6 => text(c.address.v6.as_ref()),
             Name::Wifi => flag(c.wifi),
             Name::Bluetooth => flag(c.bluetooth),
             Name::Apps => Val::Num(s.world.apps.len() as f64),
@@ -341,14 +401,18 @@ impl Name {
                 Val::Text(format!("#{r:02x}{g:02x}{b:02x}"))
             }),
             Name::LanguageName => d.language.as_ref().map_or(Val::Nothing, |l| Val::Text(l.name.clone())),
+            Name::Uptime => num(d.uptime.map(f64::from)),
+            Name::Computer => text(d.identity.as_ref().map(|i| &i.computer)),
+            Name::User => text(d.identity.as_ref().map(|i| &i.user)),
             Name::Hour => Val::Num(d.time.hour as f64),
             Name::Minute => Val::Num(d.time.minute as f64),
             Name::Weekday => Val::Num(d.time.weekday as f64),
             Name::Day => Val::Num(d.time.day as f64),
             Name::Month => Val::Num(d.time.month as f64),
+            Name::WeekFirst => Val::Num(d.week_first.unwrap_or(1) as f64),
             Name::Time(f) => {
                 let mut out = String::new();
-                f.show(&d.time, &mut out);
+                f.show(&d.time, s.world.names, &mut out);
                 Val::Text(out)
             }
             Name::Item(n) => s.item.map_or(Val::Nothing, |i| i.get(n)),
@@ -365,6 +429,7 @@ impl Name {
         let v = self.get(s).number().unwrap_or(0.0) as f32;
         match self {
             Name::My(_) | Name::Item(_) | Name::Ask(_) => v,
+            Name::Data(source, _) if s.fed.get(source).is_some_and(|a| a.shares) => v,
             // Whole per cent, as with the other readings: a bar need not move for less.
             Name::Data(..) => v.round() / 100.0,
             _ => v / 100.0,

@@ -33,6 +33,7 @@ use crate::own::room::Room;
 use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
+use crate::region;
 use crate::remembered::Remembered;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
@@ -48,7 +49,7 @@ use crate::update::{UPDATE, Updates};
 use crate::wallpaper::Walls;
 use crate::window::{self, Window};
 use crate::winkey::WindowsKey;
-use reshell_skin::{App as Button, Data, Skin, Who};
+use reshell_skin::{App as Button, Data, DayNames, Skin, Who};
 use smooth_compose::Gfx;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -155,6 +156,8 @@ pub struct App {
     pub covered: Vec<isize>,
     pub effects: Effects,
     pub data: Data,
+    /// The days and months in the language of the person.
+    pub names: &'static DayNames,
     pub hub: Hub,
     pub reads: Reads,
     pub cpu: Cpu,
@@ -262,7 +265,13 @@ impl App {
             screens: screens::list(),
             covered: vec![],
             effects,
-            data: Data { time: load::time(), taste: effects.taste, ..Default::default() },
+            data: Data {
+                time: load::time(),
+                taste: effects.taste,
+                week_first: region::week_first(),
+                ..Default::default()
+            },
+            names: region::own(),
             hub: Hub::default(),
             reads: Reads::default(),
             cpu: Cpu::default(),
@@ -504,6 +513,7 @@ impl App {
             }
             SETTINGS => {
                 self.stop(SETTINGS);
+                self.look_at_region();
                 self.check_taskbar()?;
             }
             EXPLORER => {

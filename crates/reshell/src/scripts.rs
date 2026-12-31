@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::load;
 use crate::programs::{self, is_program};
+use crate::region;
 use crate::tray_icons::{self, is_tray};
 use reshell_script::{Given, Machine, Outcome};
 use reshell_skin::{Action, Data, Fed, Problem, Problems, Record, Session, Skin, Who, World};
@@ -111,6 +112,7 @@ impl App {
             self.desk.session.forget_states(&name);
             let world = World {
                 data: &self.data,
+                names: region::of(self.desk.live.skin(), self.names),
                 apps: &self.buttons,
                 programs: &self.programs.list,
                 tray: &self.tray_icons.list,
@@ -182,6 +184,7 @@ impl App {
         let data = Data { time: load::time(), ..self.data.clone() };
         let world = World {
             data: &data,
+            names: region::of(self.desk.live.skin(), self.names),
             apps: &self.buttons,
             programs: &self.programs.list,
             tray: &self.tray_icons.list,

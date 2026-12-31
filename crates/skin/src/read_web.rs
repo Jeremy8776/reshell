@@ -5,7 +5,7 @@ use crate::read::named;
 use crate::reader::{Reader, Section, did_you_mean};
 use crate::skin::Skin;
 use crate::web::{Filling, Path, Web};
-use reshell_address::Host;
+use reshell_address::{Host, Target};
 use toml::de::DeValue;
 
 /// Names in `pick` or in `row`.
@@ -31,7 +31,7 @@ const TAKEN: [&str; 14] = [
     "range",
 ];
 
-/// What the skin wants to be allowed, each as [`Host`] writes it.
+/// What the skin wants to be allowed, each as [`Host`] or [`Target::permission`] writes it.
 pub fn hosts(s: &Section) -> Vec<String> {
     let all = s.texts("web").unwrap_or_default();
     if let Some(h) = all.get(MOST_FEEDS) {
@@ -39,8 +39,12 @@ pub fn hosts(s: &Section) -> Vec<String> {
     }
     let mut out: Vec<String> = vec![];
     for (h, at) in all {
-        match Host::parse(h) {
-            Ok(h) if !out.contains(&h.to_string()) => out.push(h.to_string()),
+        let read = match Target::permitted(h) {
+            Some(t) => t.map(|t| t.permission()),
+            None => Host::parse(h).map(|h| h.to_string()),
+        };
+        match read {
+            Ok(h) if !out.contains(&h) => out.push(h),
             Ok(_) => {}
             Err(e) => s.rd.report(at, e),
         }

@@ -2,7 +2,7 @@
 //! None of them does anything itself, and all of them are quick, because Luau cannot stop them halfway.
 use crate::{Given, sources};
 use mlua::{Error, Function, Lua, Result, Table, Value, Variadic};
-use reshell_skin::{Action, SCRIPT_DATA, Skin, Switch, did_you_mean, state_name};
+use reshell_skin::{Action, LATER_DATA, SCRIPT_DATA, Skin, Switch, did_you_mean, state_name};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -137,11 +137,16 @@ fn unknown(name: &Value, feeds: &[String]) -> Result<Value> {
     if SCRIPT_DATA.contains(&name.as_str()) {
         return Ok(Value::Nil);
     }
+    // Before the later names, which a source can have too.
     if feeds.contains(&name) {
         // Only sources whose name stands in the script are read, or a script would have to run before anybody knows.
         return Err(Error::runtime(format!("Write data.{name} out in the script, or it is not read")));
     }
-    let hint = did_you_mean(&name, SCRIPT_DATA.into_iter().chain(feeds.iter().map(String::as_str)));
+    if LATER_DATA.contains(&name.as_str()) {
+        return Ok(Value::Nil);
+    }
+    let own = SCRIPT_DATA.into_iter().chain(LATER_DATA);
+    let hint = did_you_mean(&name, own.chain(feeds.iter().map(String::as_str)));
     Err(Error::runtime(format!("There is no data.{name}{hint}")))
 }
 
@@ -179,16 +184,22 @@ pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
     data.raw_set("sound_output", c.output.as_deref())?;
     data.raw_set("battery", c.energy.battery)?;
     data.raw_set("battery_charging", c.energy.charging)?;
+    data.raw_set("battery_left", c.energy.left)?;
     data.raw_set("power_plugged", c.energy.plugged)?;
     data.raw_set("power_mode", c.energy.mode)?;
     data.raw_set("brightness", c.brightness)?;
     data.raw_set("brightness_screen", c.lit.as_deref())?;
     data.raw_set("network", c.network.as_ref().map(|n| n.name.as_str()))?;
     data.raw_set("network_kind", c.network.as_ref().map(|n| n.kind))?;
+    data.raw_set("network_address", c.address.v4.as_deref())?;
+    data.raw_set("network_address6", c.address.v6.as_deref())?;
     data.raw_set("wifi", c.wifi)?;
     data.raw_set("bluetooth", c.bluetooth)?;
     data.raw_set("language", d.language.as_ref().map(|l| l.short.as_str()))?;
     data.raw_set("language_name", d.language.as_ref().map(|l| l.name.as_str()))?;
+    data.raw_set("uptime", d.uptime)?;
+    data.raw_set("computer", d.identity.as_ref().map(|i| i.computer.as_str()))?;
+    data.raw_set("user", d.identity.as_ref().map(|i| i.user.as_str()))?;
     let clock = [
         ("year", t.year),
         ("month", t.month),
@@ -197,6 +208,7 @@ pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
         ("hour", t.hour),
         ("minute", t.minute),
         ("second", t.second),
+        ("week_first", d.week_first.unwrap_or(1)),
     ];
     for (name, n) in clock {
         data.raw_set(name, n)?;

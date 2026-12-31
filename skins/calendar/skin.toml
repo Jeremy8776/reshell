@@ -41,10 +41,10 @@ turn = { speed = 20, damping = 0.8 }
 
 [my]
 days = []
-month = ""
+week = []                                   # the first seven of them, for the names of the weekdays
+month = ""                                  # the first day of the month on the page
 first = ""                                  # the first day on the page, such as "2027-01-03"
 day = ""                                    # the one that was clicked
-day_name = ""
 line = ""
 
 [panel.calendar]
@@ -121,7 +121,7 @@ width = 210
 content = ["title", "back", "next"]
 
 [part.title]
-text = "{my.month}"
+text = "{my.month:MMMM yyyy}"
 width = "fill"
 padding = [0, 0, 0, 8]
 text_align = "left"
@@ -161,46 +161,20 @@ type = "icon"
 symbol = "E76C"
 size = 10
 
+# Which day comes first is chosen in Windows, under Time & language, Language & region.
 [part.names]
-type = "row"
+type = "list"
+of = "my.week"
+each = "name"
+direction = "row"
 gap = 0
-content = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+on.change = { of = "week.first", do = "run page" }
 
-# To begin the week on Sunday, put "su" first above and change FIRST in the script.
-[part.mo]
-text = "M"
+[part.name]
+text = "{item.day:ddd}"
 width = 30
 text_size = 11
-color = "quiet"
-[part.tu]
-text = "T"
-width = 30
-text_size = 11
-color = "quiet"
-[part.we]
-text = "W"
-width = 30
-text_size = 11
-color = "quiet"
-[part.th]
-text = "T"
-width = 30
-text_size = 11
-color = "quiet"
-[part.fr]
-text = "F"
-width = 30
-text_size = 11
-color = "quiet"
-[part.sa]
-text = "S"
-width = 30
-text_size = 11
-color = "quiet"
-[part.su]
-text = "S"
-width = 30
-text_size = 11
+wrap = false
 color = "quiet"
 
 [part.days]
@@ -218,10 +192,10 @@ height = 24
 radius = 12
 move = "turn"
 border = "none"
-label = "{item.label}"
+label = "{item.day:dddd d}"
 content = ["figure"]
 on.click = "run choose"
-when."item.busy" = { content = ["figure", "dot"] }
+when."item.busy" = { content = ["figure", "dot"], label = "{item.day:dddd d}, something is on" }
 when.hover = { background = "raised" }
 when."item.chosen" = { border = "quiet" }
 when."item.today" = { background = "today" }
@@ -262,11 +236,11 @@ content = ["plan_name"]
 when."data.chosen.removed" = { content = ["plan_name", "undo"] }
 
 [part.plan_name]
-text = "{my.day_name}"
+text = "{my.day:dddd d MMMM}"
 width = "fill"
 text_align = "left"
 text_weight = 600
-when."not data.chosen.count" = { text = "{my.day_name}: nothing planned" }
+when."not data.chosen.count" = { text = "{my.day:dddd d MMMM}: nothing planned" }
 
 [part.undo]                                 # only there after a task was removed
 text = "Put it back"
@@ -328,7 +302,7 @@ when."item.late" = { color = "call" }
 type = "field"
 value = "my.line"
 placeholder = "Add a task, then Enter"
-label = "Add a task on {my.day_name}"
+label = "Add a task on {my.day:dddd d MMMM}"
 width = "fill"
 padding = [6, 10]
 radius = 9

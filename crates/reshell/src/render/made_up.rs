@@ -292,11 +292,26 @@ fn song(i: usize) -> Record {
     ])
 }
 
+/// How loud each band is. Music has more of the low tones, and no two bands beside each other are alike.
+fn levels(bands: u8) -> (Record, Vec<Record>) {
+    let one = |i: u8| {
+        let at = f32::from(i) / f32::from(bands);
+        let wave = (at * 21.0).sin() * 0.2 + (at * 47.0).cos() * 0.14;
+        (0.72 - at * 0.42 + wave).clamp(0.05, 1.0)
+    };
+    crate::levels::from_levels(0.62, &(0..bands).map(one).collect::<Vec<_>>())
+}
+
 /// What a source says. One of the web says nothing by itself, because only its skin knows what it is about.
 pub fn answer(from: &Origin) -> Answer {
     let (mut values, mut list, mut marks, mut way) = (Record::new(), vec![], vec![], vec![]);
     match from {
         Origin::Web(_) => return Answer::default(),
+        Origin::Ping { .. } => _ = values.insert("ms".into(), Val::Num(12.0)),
+        Origin::Sound { bands } => {
+            let (values, list) = levels(*bands);
+            return Answer { values, list, known: true, shares: true, ..Default::default() };
+        }
         Origin::Media => {
             values = song(0);
             values.remove("id");
@@ -395,7 +410,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.p]\nfrom='ping'\nhost='1.1.1.1'\n[data.s]\nfrom='sound'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nweb=['ping 1.1.1.1']\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =
