@@ -48,7 +48,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
     ]
     .concat();
     // These are only on rows of the settings, which `setting_facts` looks after.
-    known.retain(|o| *o != "update_daily");
+    known.retain(|o| !["update_daily", "proxy"].contains(o));
     known.sort();
     assert_eq!(used, known);
     // Every value it shows is filled in.

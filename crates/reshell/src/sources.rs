@@ -62,8 +62,11 @@ pub struct Sources {
     pub items: Items,
     pub wanted: Wanted,
     pub said: BTreeMap<About, Said>,
+    /// The pages of the web.
     asks: Web,
     pub web: Answered,
+    /// Online through the proxy of Windows.
+    pub proxy: bool,
 }
 
 impl Default for Sources {
@@ -118,6 +121,7 @@ impl Default for Sources {
             said: BTreeMap::new(),
             asks,
             web: Answered::default(),
+            proxy: false,
         }
     }
 }
@@ -144,6 +148,16 @@ impl Sources {
     /// Reshell has changed files.
     pub fn look_again(&mut self) {
         self.searches.again();
+    }
+    /// Go online through the proxy of Windows from now on, or no more.
+    pub fn use_proxy(&mut self, on: bool) {
+        if self.proxy != on {
+            self.proxy = on;
+            reshell_sources::use_proxy(on);
+            // What went wrong because of it can work now.
+            self.asks.again();
+            self.places.iter().for_each(|p| self.books.again(p.0));
+        }
     }
     pub fn read_again(&mut self, number: u32) {
         self.books.again(number);

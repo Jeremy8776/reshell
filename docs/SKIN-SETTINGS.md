@@ -2005,7 +2005,7 @@ text = "{item.day:ddd} {item.high:0}°"
   A name on the internet that leads into the home network is refused.
 - Limits: 1 MB and 10 seconds for an answer, 500 entries, 5,000 characters for a text, 40 names in `pick` and in `row`, 100 pictures. After a failure
   Reshell waits a minute, then twice as long each time, up to an hour, or as long as the server says.
-- When Windows is told to use a proxy, sources on the internet have `failed`. Reshell cannot go through one yet.
+- When Windows is told to use a proxy, sources on the internet have `failed` until "Use the proxy of Windows" is on in the settings of the control panel. The page of the skin says so.
 - **A whole address can be filled in** instead: `address = "{ask.feed}"` with `kind = "address"`, and `web = ["{ask.feed}"]` under `permissions`. Reshell
   then asks you about the host of that address, by its name, and asks again when you fill in one at another host. Nothing else can stand
   beside it, and no other kind of answer can be an address or a host.

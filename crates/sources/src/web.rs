@@ -71,6 +71,8 @@ enum What {
 enum Order {
     /// These, each this often, and nothing else.
     Watch(Vec<(What, Duration)>),
+    /// Ask again for what went wrong, and do not wait.
+    Again,
     /// It is over. The time that a server wants to be left alone, when it went wrong.
     Done(Box<(What, Result<(), Option<Duration>>, WebNews)>),
 }
@@ -89,6 +91,13 @@ impl Web {
         let all: Vec<_> = pages.chain(pictures).collect();
         if !all.is_empty() || self.0.started() {
             self.0.send(Order::Watch(all));
+        }
+    }
+
+    /// Something has changed that can make those work that did not.
+    pub fn again(&mut self) {
+        if self.0.started() {
+            self.0.send(Order::Again);
         }
     }
 }
@@ -178,6 +187,9 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<WebNews>) {
         };
         match order {
             Some(Order::Watch(wanted)) => follow(&mut all, wanted),
+            Some(Order::Again) => {
+                all.values_mut().filter(|k| !k.busy && k.failures > 0).for_each(|k| *k = k.anew());
+            }
             Some(Order::Done(done)) => {
                 let (what, how, news) = *done;
                 if let Some(k) = all.get_mut(&what) {
@@ -264,6 +276,25 @@ mod tests {
         let mut p = page(&s, "/json");
         p.read = Read::Feed;
         assert!(get(&p).is_err_and(|t| t.why.contains("not a feed")));
+    }
+
+    #[test]
+    fn what_went_wrong_can_be_asked_again_at_once() {
+        let s = Server::new(|q, _| match q.contains("/good") {
+            true => ok("{\"a\":1}"),
+            false => b"HTTP/1.1 500 No\r\nContent-Length: 0\r\n\r\n".to_vec(),
+        });
+        let (tell, news) = channel();
+        let mut w = Web::new(move |n| drop(tell.send(n)));
+        w.again();
+        let every = Duration::from_secs(900);
+        w.watch(vec![(page(&s, "/good"), every), (page(&s, "/bad"), every)], vec![]);
+        let next = || news.recv_timeout(Duration::from_secs(5));
+        next().unwrap();
+        next().unwrap();
+        w.again();
+        assert!(matches!(next(), Ok(WebNews::Page(_, Err(_)))));
+        assert!(news.recv_timeout(Duration::from_millis(200)).is_err() && s.asked().len() == 3);
     }
 
     #[test]

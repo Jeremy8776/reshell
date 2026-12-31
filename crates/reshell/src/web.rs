@@ -236,6 +236,16 @@ impl App {
         d.fill(&said);
     }
 
+    /// Go online through the proxy of Windows from now on, or no more.
+    pub fn choose_proxy(&mut self, on: bool) -> Result<(), String> {
+        self.news_for_panel = true;
+        let mut settings = self.takeover.settings()?;
+        settings.use_proxy = on;
+        self.takeover.write(&settings)?;
+        self.hub.sources.use_proxy(on);
+        Ok(())
+    }
+
     /// Open a page that an answer named, in the browser. The skin was checked for it, and the address again.
     pub fn visit(&mut self, address: &str) {
         if self.allowed() {
@@ -350,6 +360,9 @@ mod tests {
 
     #[test]
     fn only_pictures_are_read_as_pictures() {
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        // Windows' reader needs it, and this test can run without the others.
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         for file in [&b""[..], b"<html>", b"RIFF1234WAVE", b"\x89PNG\r\n\x1a\nbroken", b"II*\0"] {
             assert!(read_picture(file).is_none());
         }

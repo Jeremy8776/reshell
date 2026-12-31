@@ -668,6 +668,13 @@ Built on 28/12/2026, after an idea of Jeremy's inspiration, lickintosh (ideas on
 - A feed says itself how it is written. What it says beside that in the header of the answer is not looked at, because it is wrong more often than the file. One that claims UTF-8 and is not
   is read as windows-1252, as old programs write.
 - `when` is changed to the clock of this computer in one form, so a skin can show it like any other time.
+- **A proxy is a choice of the person, off at first** (30/12/2026). Reshell looks at the number behind each name before and while it connects, so no name on the internet leads into the home network. A proxy looks
+  for the name itself, and that protection is gone. So the person switches it on, in the settings of Reshell and for everything that goes online, and the sentence there says what is given up. Until then
+  a source that meets a proxy has `failed` with the name of the setting.
+- With it on, Windows says which way to take: it looks for a script in the network, then takes the script it was given, then the fixed one with its list of exceptions, as other programs do. WinHTTP runs the script, in a process of Windows. When a script
+  that is set cannot be read, nothing goes out: going past a proxy that somebody wants is worse than no news. That Windows looks for one is on in nearly every Windows, so finding none counts as none, for ten minutes.
+- What is left of the protection: a name that leads home as far as this computer knows is refused, after 2 seconds at most, and devices at home are always asked straight. Hosts of a home network cannot be written as names anyway.
+- **A proxy never gets a name and a password.** Signing in is switched off in WinHTTP, and for the script as well, so a proxy that asks for the Windows account gets no answer to that and the source says why. A test has one that offers Negotiate, NTLM and Basic.
 - **The person may fill in a whole address, and only a whole one** (30/12/2026). Before, a host always had to stand in the skin. A skin for news is no use without this. It works as folders do:
   `web = ["{ask.feed}"]` becomes the real host before anybody is asked, so the question names it, and another host is another question. It needs a kind of its own, `address`, because then no
   skin can ask for "your town" and use the answer as a host. No such answer can stand in a header, in a part of an address or in one with another host, and a secret cannot go to a host that is filled in.
@@ -1051,7 +1058,7 @@ How to use them is in [pass on a skin](SHARING.md).
 - A colour that a skin writes out in place of a name does not follow a theme. Of ours that is the violet at the top of `bubble`, the folded
   papers of `stack`, and the thin outline of a few buttons.
 
-- **No proxy.** When Windows is told to use one, web sources on the internet have `failed`. Behind a proxy Reshell could not see where a name leads.
+- **A proxy only sees to it that things work, not that they are as safe.** With "Use the proxy of Windows" on, Reshell cannot see where a name leads behind it. No SOCKS proxy, and none that wants a sign-in.
 - An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
 - What was filled in stays in `answers.toml` when a skin is deleted.
 - A calendar is not kept on the disk either, so after a start its events come a moment later than the tasks of Reshell.

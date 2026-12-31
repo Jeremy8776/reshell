@@ -88,6 +88,8 @@ pub struct Facts<'a> {
     pub on_grid: bool,
     /// Its lines are on every screen.
     pub grid_lines: bool,
+    /// Online through the proxy of Windows.
+    pub proxy: bool,
     /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
     /// wrong with the file.
     pub themes: &'a [theme::Found],
@@ -384,6 +386,7 @@ pub mod tests {
             folder_opener: None,
             on_grid: true,
             grid_lines: false,
+            proxy: false,
             themes: &[],
             theme: None,
             theme_name: None,

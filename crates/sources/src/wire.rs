@@ -1,13 +1,16 @@
 //! One question to one host over WinHTTP, and nothing more: no way on to another address, no cookies, no sign-in by Windows, no
-//! certificate of the person, no proxy. What to make of the answer is up to `fetch`.
+//! certificate of the person, and a proxy only when the person wants it. What to make of the answer is up to `fetch`.
 //!
 //! Invariants:
 //! - Where a host is gets looked at before anything goes there, and again when Windows connects. A host may only be where [`Host::connects`] says, whatever the name
 //!   server claims. When Windows does not say where it goes, nothing is taken from there.
+//! - Through a proxy that cannot be seen, because the proxy looks for the name. Then only what this computer finds out by itself counts,
+//!   and a name that leads home as far as it knows is not asked. The proxy sees the host, and gets no name and no password.
 //! - Each question has a connection of its own, because the look above happens when one is made.
 //! - Nothing takes longer than `until`, however slowly the other side talks.
 //! - What Windows may still write to belongs to [`Ear`], and lives until Windows has let go of the request.
 //! - No message has the address, a header or a piece of the answer in it.
+use crate::proxy::{self, PROXY_SETTING, Way};
 use reshell_address::{Host, Url};
 use std::ffi::c_void;
 use std::net::{IpAddr, ToSocketAddrs};
@@ -15,14 +18,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
-use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::Networking::WinHttp::*;
-use windows::core::{HSTRING, PCWSTR, PWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
 /// Read at a time.
 const PIECE: usize = 16 * 1024;
 /// For what a server says when it says no. That it does is known by then, so nobody waits long for it.
 const LONGEST_NO: Duration = Duration::from_secs(5);
+/// For a name that a proxy looks for as well. Many networks with one do not know the names of the internet themselves.
+const LONGEST_LOOK: Duration = Duration::from_secs(2);
+
+/// The number with which a proxy asks who is there.
+const PROXY_WANTS: u32 = 407;
 
 /// Bytes of an answer.
 #[derive(Clone, Copy)]
@@ -58,6 +65,8 @@ enum Step {
 struct Ear {
     tell: Sender<Step>,
     host: Host,
+    /// What it connects to is a proxy, which Windows has named.
+    through: bool,
     /// A connection has been looked at.
     seen: AtomicBool,
     closed: Arc<AtomicBool>,
@@ -126,7 +135,7 @@ unsafe extern "system" fn heard(
             // SAFETY: for these two it is the number of the other side as text.
             let to = unsafe { PCWSTR(info.cast()).to_string() }.unwrap_or_default();
             let to = to.trim_start_matches('[').split([']', '%']).next().unwrap_or("").parse::<IpAddr>();
-            if to.is_ok_and(|ip| ear.host.connects(ip)) {
+            if to.is_ok_and(|ip| ear.through || ear.host.connects(ip)) {
                 ear.seen.store(true, SeqCst);
                 return;
             }
@@ -163,21 +172,6 @@ fn look_up(host: &Host, name: &str, until: Instant) -> Result<(), String> {
     }
 }
 
-/// Whether Windows is told to go through something else, which would then see what is asked.
-fn proxied() -> bool {
-    let mut c = WINHTTP_CURRENT_USER_IE_PROXY_CONFIG::default();
-    // SAFETY: the texts in it belong to us, and are freed below.
-    if unsafe { WinHttpGetIEProxyConfigForCurrentUser(&mut c) }.is_err() {
-        return false;
-    }
-    let has = |p: PWSTR| !p.is_null() && !unsafe { p.is_empty() };
-    let yes = has(c.lpszProxy) || has(c.lpszAutoConfigUrl);
-    for p in [c.lpszProxy, c.lpszProxyBypass, c.lpszAutoConfigUrl].into_iter().filter(|p| !p.is_null()) {
-        let _ = unsafe { GlobalFree(Some(HGLOBAL(p.0.cast()))) };
-    }
-    yes
-}
-
 /// Plain words for what went wrong. `host` is named in the skin, so it is no secret.
 fn words(host: &Host, code: u32) -> String {
     match code {
@@ -203,6 +197,10 @@ fn slow(host: &Host) -> String {
     format!("{host} takes longer than 10 seconds")
 }
 
+pub fn late(what: &str) -> String {
+    format!("{what} takes too long")
+}
+
 fn code(e: windows::core::Error) -> u32 {
     e.code().0 as u32 & 0xffff
 }
@@ -217,14 +215,50 @@ pub fn ask(
     resolve: Option<&str>,
 ) -> Result<Reply, String> {
     let host = &url.host;
-    if !host.home() && proxied() {
-        return Err("Windows is set to go online through a proxy, which Reshell cannot do yet".into());
+    let name = resolve.unwrap_or(host.name());
+    match proxy::way(host, until)? {
+        Way::Straight => {
+            look_up(host, name, until)?;
+            go(url, headers, form, most, until, resolve, None)
+        }
+        Way::Through(proxies) => {
+            // Whether it can be found here says nothing. That it leads home does.
+            let soon = until.min(Instant::now() + LONGEST_LOOK);
+            look_up(host, name, soon).or_else(|e| if e == refused(host) { Err(e) } else { Ok(()) })?;
+            through(url, headers, form, most, until, &proxies)
+        }
     }
-    look_up(host, resolve.unwrap_or(host.name()), until)?;
-    go(url, headers, form, most, until, resolve)
 }
 
-/// The same without the first look.
+/// Through one of these, with words that say so when it goes wrong.
+pub fn through(
+    url: &Url,
+    headers: &[(String, String)],
+    form: Option<&str>,
+    most: Most,
+    until: Instant,
+    proxies: &str,
+) -> Result<Reply, String> {
+    let host = &url.host;
+    let see = format!("See \"{PROXY_SETTING}\" in the settings of Reshell");
+    match go(url, headers, form, most, until, None, Some(proxies)) {
+        Ok(r) if r.status == PROXY_WANTS => {
+            Err(format!("The proxy of Windows wants a name and a password, which Reshell never gives. {see}"))
+        }
+        // Whoever was looked for, it was the proxy.
+        Err(e)
+            if [ERROR_WINHTTP_NAME_NOT_RESOLVED, ERROR_WINHTTP_CANNOT_CONNECT]
+                .iter()
+                .any(|c| words(host, *c) == e) =>
+        {
+            Err(format!("The proxy of Windows does not answer. {see}"))
+        }
+        Err(e) => Err(format!("{e}. It was asked through the proxy of Windows. {see}")),
+        good => good,
+    }
+}
+
+/// The same without the first look. `proxies`: to go through, as Windows wants them.
 pub fn go(
     url: &Url,
     headers: &[(String, String)],
@@ -232,6 +266,7 @@ pub fn go(
     most: Most,
     until: Instant,
     resolve: Option<&str>,
+    proxies: Option<&str>,
 ) -> Result<Reply, String> {
     let host = &url.host;
     let failed = |e| words(host, code(e));
@@ -239,12 +274,14 @@ pub fn go(
         // SAFETY: the option copies what it is given.
         unsafe { WinHttpSetOption(Some(h.0), option, Some(to)) }.map_err(failed)
     };
+    let way = if proxies.is_some() { WINHTTP_ACCESS_TYPE_NAMED_PROXY } else { WINHTTP_ACCESS_TYPE_NO_PROXY };
+    let named = proxies.map(HSTRING::from);
     // SAFETY: all handles are checked, and closed when they go out of sight.
     let session = Handle::new(unsafe {
         WinHttpOpen(
             w!("Reshell"),
-            WINHTTP_ACCESS_TYPE_NO_PROXY,
-            PCWSTR::null(),
+            way,
+            named.as_ref().map_or(PCWSTR::null(), |n| PCWSTR(n.as_ptr())),
             PCWSTR::null(),
             WINHTTP_FLAG_ASYNC,
         )
@@ -301,6 +338,7 @@ pub fn go(
     let ear = Ear {
         tell,
         host: host.clone(),
+        through: proxies.is_some(),
         seen: AtomicBool::new(false),
         closed: closed.clone(),
         _buffer: buffer.clone(),

@@ -12,7 +12,7 @@ use crate::startup::{self, State};
 use reshell_skin::{Record, SkinKind, Val};
 
 /// What a click on a row can order.
-pub const ORDERS: [&str; 14] = [
+pub const ORDERS: [&str; 15] = [
     "taskbar",
     "startup",
     "icons",
@@ -25,6 +25,7 @@ pub const ORDERS: [&str; 14] = [
     "grid_lines",
     "wallpaper",
     "update_daily",
+    "proxy",
     "quit",
     "themes",
 ];
@@ -138,6 +139,8 @@ pub fn values(f: &Facts) -> Record {
         switch("alt_tab", "Alt + Tab", f.alt_tab, tab_text(f)),
     ];
     let daily = "Asks GitHub once a day, and tells you. It never installs anything by itself.";
+    let proxy = "For what skins, calendars and updates get online. The proxy then sees which sites are asked. Reshell can no longer \
+                 see for itself that a name on the internet does not lead into your home network. It gives the proxy no name and no password.";
     let hides = f.hidden || f.icons_hidden;
     let back = if hides { " What it hides of Windows comes back." } else { "" };
     let quit = format!("Everything of Reshell goes away.{back} The same skins are on when it starts again.");
@@ -148,7 +151,10 @@ pub fn values(f: &Facts) -> Record {
         ("set_drag".into(), Val::List(drag(f))),
         (
             "set_daily".into(),
-            Val::List(vec![switch("update_daily", "Look for new versions", f.daily, daily)]),
+            Val::List(vec![
+                switch("update_daily", "Look for new versions", f.daily, daily),
+                switch("proxy", reshell_sources::PROXY_SETTING, f.proxy, proxy),
+            ]),
         ),
         ("set_quit".into(), Val::List(vec![button("quit", "Quit", "Quit Reshell", quit)])),
         (
