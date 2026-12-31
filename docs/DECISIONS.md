@@ -711,6 +711,10 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
 - **A question that waits is only a number on the island** (30/12/2026). Before, it rested there as one line until it was answered, and that line came before everything else. So a screenshot, whose
   notification has buttons, hid every notification after it: Snipping Tool stood there and not the new one. Now a question shows its buttons for 15 seconds, then a number stands beside the time, and the
   mouse brings it back. A newer notification ends the 15 seconds of an older one, but not those of a program that asks.
+- **A notification with buttons waits for one minute** (31/12/2026). Windows keeps them for three days, and one counted as waiting until its program came to the front, which Snipping Tool never does. So the
+  number stayed for hours, and the mouse on the island brought back a screenshot of 14 minutes ago. The log of Windows and the time of Jeremy's picture show it. The minute counts from when it came, so
+  nothing old comes up after the screen was locked either. A look every 3 seconds ends it, also under the mouse. Programs that ask through `reshell --ask` still wait until they have an answer.
+- When a question is answered, an older notification no longer takes the rest of its 15 seconds.
 - One that was dismissed and stayed came back as new when it was the newest. Now the time of the newest that was ever there is kept.
 - The list of programs is read as soon as a skin shows questions. Before, the icon was missing when no other skin had a list of programs.
 

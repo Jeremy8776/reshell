@@ -49,37 +49,38 @@ function go()
 end
 
 -- A question that has just come shows its buttons at once. After that only a number says that it waits, and the mouse opens it again.
--- When the question is a notification itself, its time is over as soon as a newer one comes, or that one would not be seen. A program
--- that asks keeps its time.
+-- When the question is a notification itself, its time is over as soon as a newer one comes, or that one would not be seen. The time is
+-- only for the question that came, so when that one is gone, an older notification does not take its place. A program that asks keeps
+-- its time.
 local SHOWS = 15000 -- milliseconds
 local LOOKS = 500 -- how often to look for a newer one meanwhile
 local waited = data.asks.count or 0
 local asked = 0
 
 -- Both lists have the newest first, and a notification has the same id in both.
-local function overtaken()
+local function overtaken(id)
 	local question = data.asks[1]
 	if question then
 		for i, notice in data.news do
 			if notice.id == question.id then
-				return i > 1
+				return i > 1 or question.id ~= id
 			end
 		end
 	end
 	return false
 end
 
-local function watch(mine, left)
+local function watch(mine, id, left)
 	if mine ~= asked then
 		return
 	end
 	-- Nothing goes away under the mouse.
-	if left <= 0 or (overtaken() and not over) then
+	if left <= 0 or (overtaken(id) and not over) then
 		clear("asking")
 		return
 	end
 	after(LOOKS, function()
-		watch(mine, left - LOOKS)
+		watch(mine, id, left - LOOKS)
 	end)
 end
 
@@ -91,5 +92,6 @@ function wonder()
 	end
 	asked += 1
 	set("asking")
-	watch(asked, SHOWS)
+	local newest = data.asks[1]
+	watch(asked, newest and newest.id, SHOWS)
 end

@@ -1805,6 +1805,7 @@ on.click = "answer 2"
 
 - **Show all of the text.** Nobody should allow what they cannot read. A long one can [scroll](#holders-row-column-grid-stack).
 - Show every button that there is, as the [island](../skins/island/skin.toml) does with `item.buttons`.
+- **A notification waits for one minute.** After that it is only in the list of [notifications](#notifications-from--notifications). A program that asks waits until it has an answer or ends.
 - `"open item"` goes to the program that asks. `"dismiss item"` puts the question away: a program that asked directly hears that nobody has answered, and a notification is dismissed.
 - A press in the first 0.6 seconds of a question does not count, so that nobody answers what has only just come under the mouse.
 - Reshell asks you once for the skin, as for notifications.

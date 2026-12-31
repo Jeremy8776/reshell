@@ -3,8 +3,9 @@
 //! Invariants:
 //! - A button is only told when a press would get somewhere: at its program, or at an address.
 //! - Nothing is pressed but what [`Buttons::press`] and [`press_notice`] name. Whoever calls it has to be sure that the person wants it.
+//! - A button is told only while its notification is new, for [`WAITS`]. Windows keeps notifications for days.
 //! - One press answers a notification. A second one before its program has changed it does nothing.
-use crate::notices::{Notice, Todo};
+use crate::notices::{Notice, Todo, clock};
 use crate::toast_buttons::{Answers, Way, answers, body};
 use crate::toast_press::{activator, press};
 use crate::toast_store::ToastStore;
@@ -14,6 +15,9 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
 /// Windows can tell of one a moment before it has written it down.
 const TRIES: u8 = 3;
+/// How long after it came a notification still asks for an answer: a minute, in the steps of [`clock`]. After that it is only one of
+/// the list.
+const WAITS: i64 = 60 * 10_000_000;
 
 /// The number of a notification and when it came. A number can be used again.
 type Which = (u32, i64);
@@ -37,10 +41,10 @@ impl Buttons {
         Buttons { since, held: HashMap::new() }
     }
 
-    /// Write the words on the buttons into those that have some.
+    /// Write the words on the buttons into those that are new and have some.
     pub fn dress(&mut self, all: &mut [Notice]) {
         let mut store = None;
-        self.fill(all, &mut |(id, came)| {
+        self.fill(all, clock(), &mut |(id, came)| {
             let kept = store.get_or_insert_with(ToastStore::open).as_ref()?.find(id, came)?;
             let mut a = answers(&kept.xml);
             let told = |w: &Way| matches!(w, Way::Tell(_));
@@ -51,9 +55,14 @@ impl Buttons {
         });
     }
 
-    fn fill(&mut self, all: &mut [Notice], find: &mut dyn FnMut(Which) -> Option<(String, Answers)>) {
+    fn fill(
+        &mut self,
+        all: &mut [Notice],
+        now: i64,
+        find: &mut dyn FnMut(Which) -> Option<(String, Answers)>,
+    ) {
         self.held.retain(|w, _| all.iter().any(|n| (n.id, n.came) == *w));
-        for n in all.iter_mut().filter(|n| n.came > self.since) {
+        for n in all.iter_mut().filter(|n| n.came > self.since && now - n.came < WAITS) {
             let h = self.held.entry((n.id, n.came)).or_default();
             if h.found.is_none() && h.vain < TRIES {
                 h.found = find((n.id, n.came));
@@ -121,7 +130,7 @@ mod tests {
         let mut all = [notice(1, 100), notice(2, 101), notice(3, 102)];
         let mut asked = vec![];
         for turn in 0..5 {
-            b.fill(&mut all, &mut |w| {
+            b.fill(&mut all, 103, &mut |w| {
                 asked.push(w.0);
                 // The second comes late, the third never.
                 (w.0 == 2 && turn == 1).then(yes).flatten()
@@ -131,8 +140,26 @@ mod tests {
         assert_eq!(all.map(|n| n.buttons.len()), [0, 1, 0]);
         // The same number belongs to another one now.
         let mut other = [notice(2, 200)];
-        b.fill(&mut other, &mut |_| None);
+        b.fill(&mut other, 201, &mut |_| None);
         assert!(other[0].buttons.is_empty() && b.held.len() == 1);
+    }
+
+    #[test]
+    fn an_old_one_asks_no_more() {
+        let mut b = Buttons::new(0);
+        let mut words = |now| {
+            // As each look makes them: without buttons.
+            let mut all = [notice(1, 5), notice(2, 5 + WAITS / 2)];
+            b.fill(&mut all, now, &mut |_| yes());
+            all.map(|n| n.buttons.len())
+        };
+        assert_eq!(words(4 + WAITS), [1, 1]);
+        assert_eq!(words(5 + WAITS), [0, 1], "a minute after it came");
+        assert_eq!(words(5 + 2 * WAITS), [0, 0]);
+        // Also when it is seen for the first time, as after the screen was locked.
+        let (mut late, mut all) = (Buttons::new(0), [notice(1, 5)]);
+        late.fill(&mut all, 5 + WAITS, &mut |_| yes());
+        assert!(all[0].buttons.is_empty());
     }
 
     #[test]
@@ -140,7 +167,7 @@ mod tests {
         let (mut b, mut all) = (Buttons::new(0), [notice(1, 5)]);
         let (tx, line) = std::sync::mpsc::channel();
         let words = |b: &mut Buttons, all: &mut [Notice]| {
-            b.fill(all, &mut |_| yes());
+            b.fill(all, 6, &mut |_| yes());
             all[0].buttons.clone()
         };
         assert_eq!(words(&mut b, &mut all), ["Yes"]);

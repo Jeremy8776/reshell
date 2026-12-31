@@ -312,6 +312,11 @@ fn a_newer_notification_ends_the_time_of_an_older_one_with_buttons() {
         assert!(!ends_within(&mut d, 4));
         d.call("go").unwrap();
         assert!(ends_within(&mut d, 2));
+        // The new one is answered. An older one that is left does not take its time.
+        let mut d = ask(&["7", "3"]);
+        wait_for(&mut d, "asks", &["3"]);
+        wait_for(&mut d, "news", &["3"]);
+        assert!(ends_within(&mut d, 1));
         // A program that asks is no notification, and waits for its answer.
         let mut d = ask(&["3"]);
         wait_for(&mut d, "news", &["8", "3"]);
