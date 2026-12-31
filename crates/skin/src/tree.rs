@@ -3,22 +3,12 @@
 use crate::condition::Cond;
 use crate::entry::{App, Entry, Program, Thing};
 use crate::feed::{Answer, Fed};
+use crate::lettering::{LETTERS, Letters, letters};
 use crate::long::{Long, MOST_MADE, Rows, fits};
 use crate::props::{Props, Size};
 use crate::session::Session;
 use crate::skin::*;
 use crate::value::{Scope, Val, World};
-use smooth_shapes::color::{Color, rgb};
-
-/// What holders pass on to the text in them.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Letters {
-    pub size: f32,
-    pub weight: u16,
-    pub color: Color,
-}
-
-pub const LETTERS: Letters = Letters { size: 13.0, weight: 400, color: rgb(0xf4f4f6) };
 
 pub struct Inst<'a> {
     pub key: String,
@@ -222,8 +212,8 @@ impl<'a> Builder<'a> {
                 closed_look.1 |= more.opacity.is_some();
             }
         }
-        let letters = letters(&open, LETTERS, &scope, self.skin);
-        let kids = self.kids(&open, panel.flow, letters, item, None);
+        let letters = letters(&open, &LETTERS, &scope, self.skin);
+        let kids = self.kids(&open, panel.flow, &letters, item, None);
         let count = kids.len();
         let glides = self.glides(&panel.glide, &kids, &|i| Place::of(i, count, None));
         Root { key: self.key.clone(), now, open, scope, flow: panel.flow, kids, glides, closed_look }
@@ -233,7 +223,7 @@ impl<'a> Builder<'a> {
         &mut self,
         p: &Props,
         flow: Flow,
-        l: Letters,
+        l: &Letters,
         item: Option<Entry<'a>>,
         turn: Turn,
     ) -> Vec<Inst<'a>> {
@@ -256,7 +246,7 @@ impl<'a> Builder<'a> {
         index: usize,
         piece: String,
         around: Flow,
-        l: Letters,
+        l: &Letters,
         item: Option<Entry<'a>>,
         turn: Turn,
         more: usize,
@@ -271,7 +261,7 @@ impl<'a> Builder<'a> {
         if let (Some(by), Some(Val::Num(level))) = (indent, item.map(|i| i.get("level"))) {
             props.padding.get_or_insert_default()[3] += level as f32 * by;
         }
-        let l = letters(&props, l, &scope, self.skin);
+        let l = &letters(&props, l, &scope, self.skin);
         let flow = match &part.kind {
             Kind::Holder(f) => *f,
             Kind::List { flow: Some(f), .. } => *f,
@@ -295,7 +285,7 @@ impl<'a> Builder<'a> {
             part,
             width: props.width.clone(),
             props,
-            letters: l,
+            letters: l.clone(),
             scope,
             thing: item.and_then(|i| i.thing()),
             flow,
@@ -321,7 +311,7 @@ impl<'a> Builder<'a> {
         list: &'a Part,
         props: &Props,
         flow: Flow,
-        l: Letters,
+        l: &Letters,
         picked: usize,
     ) -> (Vec<Inst<'a>>, Option<Long<'a>>) {
         let Kind::List { of, each, heads, none, find, most, .. } = &list.kind else { return (vec![], None) };
@@ -371,7 +361,7 @@ impl<'a> Builder<'a> {
                         order: None,
                         count,
                         each: *each,
-                        letters: l,
+                        letters: l.clone(),
                         picked: None,
                         heads: Some(h),
                         groups: Long::groups(all, count),
@@ -411,13 +401,13 @@ impl<'a> Builder<'a> {
         }
         let (id, e) = long.entry(0)?;
         let key = format!("{}:{id}", self.skin.parts[long.each].name);
-        let first = self.part(long.each, key, flow, long.letters, Some(e), None, 0);
+        let first = self.part(long.each, key, flow, &long.letters, Some(e), None, 0);
         let fit = fits(&first, flow, props.columns);
-        fit.then(|| std::iter::once(first).chain(self.head(long, 0, long.letters)).collect())
+        fit.then(|| std::iter::once(first).chain(self.head(long, 0, &long.letters)).collect())
     }
 
     /// What is there instead of entries.
-    fn none(&mut self, none: Option<usize>, flow: Flow, l: Letters) -> Vec<Inst<'a>> {
+    fn none(&mut self, none: Option<usize>, flow: Flow, l: &Letters) -> Vec<Inst<'a>> {
         let part = none.map(|p| (p, self.skin.parts[p].name.clone()));
         part.map(|(p, name)| self.part(p, name, flow, l, None, None, 0)).into_iter().collect()
     }
@@ -427,7 +417,7 @@ impl<'a> Builder<'a> {
         &self,
         a: &'a Answer,
         each: usize,
-        letters: Letters,
+        letters: &Letters,
         find: Option<&str>,
         (most, picked): (usize, usize),
     ) -> Long<'a> {
@@ -441,7 +431,7 @@ impl<'a> Builder<'a> {
             order,
             count,
             each,
-            letters,
+            letters: letters.clone(),
             picked,
             heads: None,
             groups: [].into(),
@@ -449,7 +439,7 @@ impl<'a> Builder<'a> {
     }
 
     /// The part above the group with this number.
-    fn head(&mut self, long: &Long<'a>, n: usize, l: Letters) -> Option<Inst<'a>> {
+    fn head(&mut self, long: &Long<'a>, n: usize, l: &Letters) -> Option<Inst<'a>> {
         let (part, entry) = (long.heads?, long.entry(*long.groups.get(n)?)?.1);
         let name = entry.get("group").show().replace(['/', ':', '#'], "_");
         let piece = format!("{}#{name}", self.skin.parts[part].name);
@@ -482,14 +472,14 @@ impl<'a> Builder<'a> {
             let key = format!("{name}:{id}");
             out.push(Inst {
                 steady: long.steady(),
-                ..self.part(long.each, key, list.flow, long.letters, Some(e), turn, 0)
+                ..self.part(long.each, key, list.flow, &long.letters, Some(e), turn, 0)
             });
         }
         list.kids = out;
         let all: Vec<usize> = which.iter().copied().collect();
         let turn = |i: usize| all.get(i).and_then(|n| Place::of(*n, long.count, long.picked));
         list.glides = self.glides(&list.part.glide, &list.kids, &turn);
-        for h in heads.filter_map(|n| self.head(long, n, long.letters)).collect::<Vec<_>>() {
+        for h in heads.filter_map(|n| self.head(long, n, &long.letters)).collect::<Vec<_>>() {
             list.kids.push(Inst { steady: long.steady(), ..h });
         }
         self.path.clear();
@@ -499,7 +489,7 @@ impl<'a> Builder<'a> {
     pub fn rest(&mut self, list: &Inst<'a>, more: usize, count: usize) -> Inst<'a> {
         self.path = vec![Step { name: &list.part.name, key: list.key.clone() }];
         let name = self.skin.parts[more].name.clone();
-        let made = self.part(more, name, list.flow, list.letters, None, None, count);
+        let made = self.part(more, name, list.flow, &list.letters, None, None, count);
         self.path.clear();
         made
     }
@@ -523,13 +513,5 @@ impl<'a> Builder<'a> {
                 (at, props)
             })
             .collect()
-    }
-}
-
-fn letters(p: &Props, l: Letters, s: &Scope, skin: &Skin) -> Letters {
-    Letters {
-        size: p.text_size.unwrap_or(l.size),
-        weight: p.text_weight.unwrap_or(l.weight),
-        color: p.color.as_ref().and_then(|c| c.get(s, &|n| skin.color(n))).unwrap_or(l.color),
     }
 }

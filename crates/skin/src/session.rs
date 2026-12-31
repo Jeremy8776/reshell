@@ -117,6 +117,10 @@ pub struct Session {
     pub joins: BTreeMap<(String, isize), Fused>,
     /// Panels that the person has dragged stand on the grid.
     pub on_grid: bool,
+    /// How the values of graphs went. See `trail.rs`.
+    pub(crate) trails: crate::trail::Trails,
+    /// How many times as large the person wants to see the skin. The grid does not grow with it. `None`: as it is.
+    pub zoom: Option<f32>,
     /// Which bars that hide themselves are there, by their key. See `hide.rs`.
     pub(crate) stays: BTreeMap<String, crate::hide::Stay>,
     waiting: Vec<Waiting>,
@@ -226,6 +230,7 @@ impl Session {
         self.about.clear();
         self.windows.clear();
         self.peeks.clear();
+        self.trails.clear();
         self.chosen.clear();
         (self.receiving, self.band) = (None, None);
         self.waiting.clear();
@@ -457,7 +462,8 @@ impl Session {
         }
     }
     pub fn next(&self) -> Option<Instant> {
-        self.waiting.iter().map(|w| w.due).chain(self.next_to_hide()).chain(self.next_peek()).min()
+        let waits = self.waiting.iter().map(|w| w.due).chain(self.trails.due());
+        waits.chain(self.next_to_hide()).chain(self.next_peek()).min()
     }
     pub fn effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.effects)

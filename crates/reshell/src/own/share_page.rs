@@ -4,12 +4,14 @@
 //! What the person says about it is kept in the `pack.toml` of the folder, so the next version only needs a new number. A skin that
 //! comes with Reshell gets no such file.
 use super::MAIN;
+use super::add_page::and_more;
 use super::dialog::save_package;
 use super::facts::text;
 use super::packs::{self, Group};
 use super::shelves::Page;
 use crate::app::App;
 use crate::package::{self, Made};
+use crate::words::{self, say};
 use crate::{menu, permit};
 use reshell_skin::{Pack, Record, Val, Who};
 use std::path::{Path, PathBuf};
@@ -46,22 +48,26 @@ pub fn values(shown: &Shown) -> Record {
     let pack = packs::pack_of(&shown.skin).and_then(Path::file_name);
     let folder = shown.folder().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
     Record::from([
-        ("share_what".into(), text(format!("Everything that a skin needs, from the folder {folder}."))),
+        (
+            "share_what".into(),
+            text(say!("Everything that a skin needs, from the folder {folder}.", folder = folder)),
+        ),
         ("share_in_pack".into(), Val::Flag(pack.is_some())),
         ("share_whole".into(), Val::Flag(shown.whole)),
-        ("share_note".into(), text(&shown.note)),
+        ("share_note".into(), text(words::of(&shown.note))),
         ("share_made".into(), text(shown.made.as_ref().map(|m| m.1.clone()).unwrap_or_default())),
     ])
 }
 
 fn told(made: &Made, to: &Path) -> String {
     let file = to.file_name().unwrap_or_default().to_string_lossy();
-    let mut out = format!("{file} is ready. Send it to anybody, or put it where people look for skins.");
+    let mut out =
+        say!("{file} is ready. Send it to anybody, or put it where people look for skins.", file = file);
     if !made.left_out.is_empty() {
         let names = made.left_out.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
         let more = made.left_out.len().saturating_sub(NAMED);
-        let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-        out += &format!(" Not in it, because no skin needs it: {names}{more}.");
+        out += " ";
+        out += &say!("Not in it, because no skin needs it: {files}.", files = and_more(names, more));
     }
     out
 }
@@ -163,7 +169,10 @@ impl App {
             return Ok(());
         }
         package::keep(&folder, &pack).map_err(|e| {
-            format!("The package is ready, but what you typed is not kept for the next one: {e}")
+            say!(
+                "The package is ready, but what you typed is not kept for the next one: {why}",
+                why = words::of(&e)
+            )
         })
     }
 }

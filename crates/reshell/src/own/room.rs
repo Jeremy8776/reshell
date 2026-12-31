@@ -91,6 +91,11 @@ fn place(v: &View) -> Option<Rect> {
     Some(s.body.rect.offset(s.body.look.x, s.body.look.y))
 }
 
+/// The same in pixels of the editor, when the person sees the skin of the panel this many times as large.
+fn seen(v: &View, zoom: f32) -> Option<Rect> {
+    place(v).map(|r| r.scale(zoom))
+}
+
 /// The room for the panel inside the editor. The program has said how wide it is, and the skin where.
 fn well(v: &View) -> Option<Rect> {
     find(v, "/dock_room")
@@ -257,11 +262,14 @@ impl App {
         let Some((editor, screen)) = own.views.first().and_then(|v| Some((place(v)?, v.screen))) else {
             return Ok(());
         };
-        let its = self.desk.views.iter().find(|v| v.panel == p && v.screen.id == screen.id).and_then(place);
+        let zoom = self.desk.zoom;
+        let its = self.desk.views.iter().find(|v| v.panel == p && v.screen.id == screen.id);
+        let its = its.and_then(|v| seen(v, zoom));
         let Some((to, by)) = its.and_then(|r| make_way(editor, r, screen.area(), !stays)) else {
             return Ok(());
         };
         if by != (0.0, 0.0) {
+            let by = (by.0 / zoom, by.1 / zoom);
             self.desk.session.aside.insert(name, Aside { screen: screen.id, by, ..Default::default() });
             self.desk.changed = true;
         }
@@ -313,7 +321,10 @@ impl App {
         else {
             return Ok(());
         };
-        let (real, size) = ((real.x - was.by.0, real.y - was.by.1), (real.w, real.h));
+        // From here on all of it is in pixels of the editor, until it goes back into the skin.
+        let zoom = self.desk.zoom;
+        let real = real.offset(-was.by.0, -was.by.1).scale(zoom);
+        let (real, size) = ((real.x, real.y), (real.w, real.h));
 
         let Some(own) = self.panel.as_deref_mut() else { return Ok(()) };
         let room = &mut self.room;
@@ -346,7 +357,8 @@ impl App {
         };
         // Too wide for this screen: it is in its own place.
         let (by, tuck) = to.map_or(((0.0, 0.0), 0.0), |(at, tuck)| ((at.0 - real.0, at.1 - real.1), tuck));
-        let new = Aside { screen: screen.id, by, tuck, held };
+        let by = (by.0 / zoom, by.1 / zoom);
+        let new = Aside { screen: screen.id, by, tuck: tuck / zoom, held };
         view.anew = std::mem::take(&mut room.fresh);
         if new != was || view.anew {
             self.desk.session.aside.insert(name, new);

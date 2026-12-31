@@ -16,7 +16,7 @@ pub use fault::missing;
 use fault::problem;
 use mlua::{Function, Lua, LuaOptions, StdLib, Table, Value, VmState};
 use reach::Desk;
-use reshell_skin::{Action, Fed, Needs, Problem, Record, Skin, World};
+use reshell_skin::{Action, ClockStep, Fed, Needs, Problem, Record, Skin, World};
 pub use sources::MOST_GIVEN;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -57,6 +57,8 @@ pub struct Machine<T> {
     my: Table,
     /// What `my` held when the script last let go of it. Only differences are handed in again, so tables
     /// that the script keeps hold of stay the same ones.
+    /// What the skin and this script say that they read.
+    asks: Needs,
     last: Record,
     ends: Rc<Cell<Instant>>,
     desk: Rc<RefCell<Desk>>,
@@ -84,10 +86,14 @@ pub fn mentions(source: &str, word: &str) -> bool {
 }
 
 /// The readings from the system that a script asks for. Only the words count, so a comment can ask too;
-/// that costs one reading more and does no harm.
+/// that costs one reading more and does no harm. `user` and `computer` are such common words that `data` has to stand before
+/// them: a skin that goes online has to say what it sees, and would say too much.
 pub fn needs(source: &str) -> Needs {
     let mut n = Needs::default();
+    let mut before = "";
     for word in words(source) {
+        n.identity |= before == "data" && ["user", "computer"].contains(&word);
+        before = word;
         n.cpu |= word == "cpu";
         n.memory |= word == "memory" || word.starts_with("memory_");
         n.sound |= word == "volume" || word == "muted" || word == "sound_output";
@@ -95,7 +101,14 @@ pub fn needs(source: &str) -> Needs {
         n.brightness |= word == "brightness" || word == "brightness_screen";
         n.network |= word == "network" || word == "network_kind";
         n.language |= word == "language" || word == "language_name";
+        n.address |= word == "network_address" || word == "network_address6";
+        n.uptime |= word == "uptime";
+        n.left |= word == "battery_left";
         n.radios |= word == "wifi" || word == "bluetooth";
+    }
+    if n.uptime || n.left {
+        // They go on with the clock.
+        n.clock = Some(ClockStep::Minute);
     }
     n
 }
@@ -141,7 +154,10 @@ impl<T: Clone> Machine<T> {
         // Only now, because the sandbox locks every table it finds.
         let my = lua.create_table()?;
         lua.globals().raw_set("my", &my)?;
-        Ok(Machine { lua, file: file.into(), feeds, my, last: Record::new(), ends, desk, waiting: vec![] })
+        let mut asks = skin.needs();
+        asks.add(needs(source));
+        let (file, last) = (file.into(), Record::new());
+        Ok(Machine { lua, file, feeds, my, asks, last, ends, desk, waiting: vec![] })
     }
 
     /// Whether the script has a function with this name.
@@ -208,7 +224,7 @@ impl<T: Clone> Machine<T> {
     }
 
     fn hand_in(&mut self, given: &Given) -> mlua::Result<()> {
-        reach::set_data(&self.lua, given, &self.feeds)?;
+        reach::set_data(&self.lua, given, &self.feeds, &self.asks)?;
         for name in self.last.keys().filter(|n| !given.my.contains_key(*n)) {
             self.my.raw_set(name.as_str(), Value::Nil)?;
         }

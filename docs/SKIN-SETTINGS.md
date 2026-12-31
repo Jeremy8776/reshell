@@ -1,6 +1,20 @@
 # Skin settings
 
-**New to this? Begin with [your first widget](FIRST-WIDGET.md).** This page is for looking things up.
+**New to this? Begin with [your first widget](FIRST-WIDGET.md).** This page is for looking things up. Small whole skins to copy are in the [recipes](RECIPES.md).
+
+| You want to | Look at |
+|---|---|
+| Begin a file, or change one without writing | [Top of the file](#top-of-the-file), [without writing](#changing-a-skin-without-writing) |
+| Put a panel somewhere, on some screens | [Panels](#panels), [an ordinary window](#an-ordinary-window), [beside other skins](#beside-other-skins) |
+| Show a text, picture, ring, slider or list | [Kinds of parts](#kinds-of-parts-type), [what all parts have](#settings-that-all-parts-have) |
+| Change the look when something is so | [States](#states-when), [movement](#movement) |
+| Do something at a click, a key or a time | [Triggers and actions](#triggers-on) |
+| Show the time, the load, the battery or the network | [Live values](#live-values) |
+| Change the volume, Wi-Fi or power | [The computer itself](#the-computer-itself) |
+| Show music, files, notifications, tasks or the web | [Data sources](#data-sources) |
+| Show, arrange or picture open windows | [Lists](#list-list), [live pictures](#live-picture-of-a-window-window), [the windows of your programs](#the-windows-of-your-programs) |
+| Let people fill something in | [Ask](#what-the-person-fills-in-ask) |
+| Colours for all skins, or several for one | [Themes](#themes), [the usual names](#the-usual-names) |
 
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
 It is a widget on the desktop, or a shell for a part of Windows such as the taskbar. See [the words we use](TERMS.md).
@@ -37,7 +51,9 @@ A copy of a skin takes the picture along, so take a new one when it looks differ
 
 "Add skins" in the control panel installs a [package](SHARING.md#install-a-package), and opens the folder where packs and skins go. Each skin of a pack asks for what it may do like any other.
 
-To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you.
+To start your own, copy a folder in `skins` and change it. "Make a copy" in the control panel does that for you, and puts a folder `base` into the copy. With it you can take over later what the original has got since: see [keep a skin up to date with its base](BASES.md).
+"Live values" on its page, under "For makers of skins", shows what the skin reads while it runs.
+
 What each one shows:
 
 | Skin | Shows |
@@ -51,6 +67,7 @@ What each one shows:
 | [tray](../skins/tray/skin.toml) | The icons of programs beside the clock, with tooltips |
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
+| [sound](../skins/sound/skin.toml) | Bars on the desktop that move with whatever plays |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
@@ -59,6 +76,8 @@ What each one shows:
 | [tasks](../skins/tasks/skin.toml) | What is on today and what there is to do, from Reshell and from connected calendars |
 | [calendar](../skins/calendar/skin.toml) | The day and its month on the desktop, from a script, with what is on each day |
 | [weather](../skins/weather/skin.toml) | The weather of your town on the desktop, from the web |
+| [system](../skins/system/skin.toml) | Processor, memory, graphics card, network and disk on the desktop, with graphs of the last minutes |
+| [news](../skins/news/skin.toml) | The newest from a site of your choice, whose address you fill in, and a click that opens a page |
 | [notices](../skins/notices/skin.toml) | Your notifications behind a bell on the bar, to open or dismiss |
 | [zones](../skins/zones/skin.toml) | Zones that you drop the windows of your programs into |
 | [tiles](../skins/tiles/skin.toml) | Windows of your programs that arrange themselves |
@@ -122,7 +141,8 @@ text_size = 30
 | `name` | Name of the skin. | "Unnamed" |
 | `about` | What it is and what to do with it, in a sentence or two. The control panel shows it. | "" |
 | `kind` | What it is for: "bar", "panel" (a button with a panel), "widget" (on the desktop all the time), "window", or "demo" for one that only shows what a skin can do. The control panel puts the skins of the pack "Default" into folders by it, and marks demos wherever they are. | none |
-| `font` | Name of an installed font. Empty for the Windows font. | "" |
+| `font` | Name of a font for all text: one that is installed, or one that the skin [brings](#fonts-that-a-skin-brings). Empty for the Windows font. | "" |
+| `language` | The language of the names of days and months, such as "en", "de" or "pt-BR", for a skin whose own texts are in it. See [below](#days-and-months-in-your-language). One that Windows does not know gives English. | that of the person |
 | `remember` | Names in `[my]` that are there again after a restart, such as `["view"]`. At most 30, a text of 2,000 characters, and a list of 200 entries. Reshell keeps them in `remembered.toml` beside your settings. A skin that sees your notifications or what you have copied cannot have any. | none |
 
 | Section | Holds |
@@ -132,7 +152,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -157,6 +177,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
+| `mouse` | false lets the mouse through to what is below, for a panel that only decorates. Nothing in it can be pressed, and `hover` does not come on. Screen readers still find it. It cannot have `drag`, `slide_away` or `window`. The person can choose the same [for a whole skin](#how-the-person-sees-it). | true |
 | `handle` | The name of a part in the panel, such as `"strip"`: only pulling there moves the panel. Buttons in it still work. In a list with `choose = "click"` pulling beside the files then [draws a box](#several-files-at-once) that chooses them. | none: any place that does nothing else |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
@@ -176,6 +197,17 @@ solid), `"none"`, or a name from `[colors]`.
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
 
 A panel has a dark see-through `background` and a `radius` of 14 unless you say otherwise.
+
+### How the person sees it
+
+Two things are not in the skin, because they belong to whoever uses it. Both are on the page of the skin in the control panel, take effect at once
+and are kept in Reshell's `settings.toml`.
+
+- **Size**, 50% to 300%, on top of the scale of the screen. It is also in Reshell's own menu, with Shift and a right click on a panel. The settings have one size
+  for all skins, and a skin with a size of its own does not follow it. Your skin sees a smaller or larger screen: 1920 by 1080 pixels are 1280 by 720 at 150%.
+  So let wide things use `"fill"`, and look at it once in another size: `cargo run -p reshell -- --render starter starter.png --zoom 150`.
+- **Clicks go through** to what is below, off by default. It is not offered for a skin that has a bar with something to press, a bar with `slide_away`, or a window with `window = true`.
+  The way back is the icon beside the clock, and then the page of the skin.
 
 ### An ordinary window
 
@@ -281,13 +313,45 @@ They also count for panels, except `align`, `near` and `mouse`.
 | `text_size` | 6 to 400. | 13 |
 | `text_weight` | 100 to 900. 400 is normal, 700 bold. | 400 |
 | `color` | Colour of the text. | the panel's `text_color` |
-| `text_align` | "left", "center" or "right". | "center" |
+| `text_align` | "left", "center" or "right". "justify" lets all lines of wrapped text end at both sides, except the last one of a paragraph. | "center" |
+| `font`, `italic`, `text_shadow` and more | [How letters look](#how-letters-look). | |
 | `wrap` | true breaks long text into lines. With a `height` it gets as many lines as fit, and then dots. With false and `width = "fill"` one line takes what the others leave, and ends in dots when that is too little. | true in a column |
 | `pull` | true lets the person pull the edge of this part to make it wider or narrower, such as the side of a window. It is for something with a `width` in a row, and the edge is the one towards what fills the row (`width = "fill"`). Reshell keeps the width for the next time, and a double-click brings back yours. When the window or the screen gets smaller, the part gets narrower by itself, so that what fills the row keeps some room. Tab goes to the edge as well, and the arrows move it. | false |
 | `least_width` | The part with `pull = true` gets no narrower than this by hand, 20 to 800. Without `pull`, a part or a field with a `width` gets narrower by itself, down to about this, when the row that it is in has something that fills it and too little room. | 120 |
 | `shrink` | true shortens the text when a list runs out of room. A row or column with a `width` can have it too: then it gets narrower, such as tabs. | false |
 
 `text_size`, `text_weight` and `color` on a holder count for everything in it.
+
+#### How letters look
+
+These work on text, on text fields, and on panels and holders, where they count for everything inside. They also work in states.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `font` | Name of a font for this text. | the `font` of the skin |
+| `italic` | true for slanted letters. A font that has none is slanted by Windows. | false |
+| `letter_spacing` | More room between letters, or less: -5 to 50. | 0 |
+| `text_case` | "upper" or "lower" shows all of it in capitals or in small letters. A screen reader says the words as you wrote them. "none" in something that has another one from its holder. Not for text fields. | "none" |
+| `text_shadow` | A colour for a soft shadow that keeps text readable on a wallpaper, or more: `{ color = "#000000c0", x = 0, y = 1, blur = 4 }`. `x` and `y` move it, -20 to 20. `blur` is how soft it is, 0 to 20. | "none" |
+| `text_outline` | Colour of a line around the letters. It lies behind them. | "none" |
+| `text_outline_width` | How thick that line is, 0.5 to 8. | 1 |
+
+- **For text on the wallpaper** a dark shadow helps light letters: `text_shadow = "#000000c0"`.
+- A shadow and an outline take no room, so nothing moves when they come and go. Their colours glide, as `color` does. The rest of them changes at once.
+- With only a colour, a state keeps the softness and the place that the part gave its shadow.
+- A panel cuts off what is outside of it. A shadow that is to stick out needs `clip = false` there, or some `padding`.
+
+#### Fonts that a skin brings
+
+Put the `.ttf` or `.otf` file beside your `skin.toml`, as you do with a picture. Then use the name of the family, as Windows shows it when you open the file: `font = "Inter"`.
+In a pack, fonts for all of its skins go into a folder called `fonts`, beside the folders of the skins.
+
+- Only this skin sees them. Nothing is installed in Windows, and two skins can bring different fonts with the same name.
+- The nearest one counts: a font beside the skin, then one of the pack, then one that is installed.
+- Save the file again and the text changes. Switch the skin off and the font is gone.
+- A file has at most 16 MB, and all fonts of a skin together 64 MB. There can be 40 of them. A file with several fonts in it (`.ttc`) or one made for websites (`.woff2`) does not work.
+- `reshell --check` says when a font is neither with the skin nor installed. The Windows font takes its place then.
+- You need the right to pass a font on. Many free ones have it in their licence, such as the SIL Open Font License. The fonts of Windows do not.
 
 ### Holders: `"row"`, `"column"`, `"grid"`, `"stack"`
 
@@ -484,10 +548,21 @@ the picture is there, and for files that have none, it is the icon.
 
 ### Picture: `"image"`
 
-`file` is a .png or .jpg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
+`file` is a .png, .jpg or .svg picture in the folder of the skin, such as "cat.png". `size`, or `width` and `height`. Default 64.
 
 `of = "data.song.cover"` shows the picture that a [source](#data-sources) gives, or `of = "item.cover"` in a list of one. So do the `pictures` of a source from the [web](#web-from--web). A `file`
 beside it stands in while there is none.
+
+**A drawing**, a file that ends with .svg, is painted for the size that it has on the screen, so it is sharp however large it gets. `color = "ink"` paints all of it in one colour, and follows
+the theme. That is for drawings of one colour, such as icons. Without `color` a drawing keeps its own colours. For .png and .jpg there is no `color`.
+
+- It can be made of `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `g`, `defs`, `linearGradient`, `radialGradient` and `clipPath`, with colours, lines and opacity.
+- Not supported: text, `<style>`, `use` and `symbol`, patterns, masks, filters, markers, dashed lines, movement and other pictures inside it. Reshell then keeps the last good version of the skin and
+  names the file, the line and what to do. `reshell --check` says the same. In Inkscape "Plain SVG" helps, and in Illustrator "Presentation Attributes". Turn letters into paths first.
+- Scripts, links, a DOCTYPE and entities are refused, because a drawing can come from anybody. Titles and the notes of drawing programs are left out.
+- It can have 1 MB, 2,000 shapes that are 32 deep inside each other, 200 settings for each, and 50 uses of a `clipPath`.
+
+Animated GIFs are not supported, and will not be: one that moves keeps the computer busy as long as it can be seen, and looks the same in every theme. Use [movement](#movement) or a [script](SCRIPTS.md) with shapes, drawings and symbols.
 
 ### Live picture of a window: `"window"`
 
@@ -622,11 +697,56 @@ height = 500
 | Setting | Meaning | Default |
 |---|---|---|
 | `value` | "cpu", "memory", a value of a [source](#data-sources) from 0 to 100 such as "data.gpu.value", or a value of your own from 0 to 1. | required |
-| `shape` | "bar" or "ring". | "bar" |
+| `shape` | "bar", "ring" or "arc", a part of a ring. | "bar" |
 | `fill` | Colour of the used part. `background` is the rest. | "#7aa2f7" |
-| `thickness` | Of the line of a ring. | 3 |
+| `direction` | Where a bar gets longer to: "right", "left", "up" or "down". | "right" |
+| `thickness` | Of the line of a ring or an arc. | 3 |
+| `from`, `to` | Where an arc begins and ends, in degrees from -360 to 360. 0 is the top, 90 the right side. When `to` is the smaller one, it goes the other way round. They can be 360 apart at most. | -135, 135 |
 
-A bar is 48 by 4 and a ring 20 by 20 unless you give a size.
+A bar is 48 by 4 unless you give a size, or 4 by 48 when it goes up or down. A ring and an arc are 20 by 20.
+
+### Graph: `"graph"`
+
+It shows how a value went over time:
+
+```toml
+[part.load]
+type = "graph"
+value = "cpu"
+shape = "area"
+width = 200
+height = 40
+fill = "#7aa2f7"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `value` | What to follow, as in a meter: "cpu", "memory", a value of a [source](#data-sources), or one of your own. | required, or `values` |
+| `values` | Up to 4 of them in one graph, such as `["data.down.value", "data.up.value"]`. | none |
+| `shape` | "line", "area", which also fills what is below the line, or "bars". The bars of several values stand beside each other. | "line" |
+| `keep` | How many samples it shows, 10 to 600. | 60 |
+| `every` | Seconds between two samples, 0.5 to 3600. | as often as the value is read, or 2 |
+| `least`, `most` | The values at the bottom and at the top. `most = "fit"` makes the largest one that is shown the top, for a value without a limit, such as network traffic. | 0, and 100, or 1 for `my.`, `item.`, `ask.` and the values of `sound` |
+| `direction` | Where new samples come in: "right" or "left". | "right" |
+| `smooth` | true draws a curve in place of straight lines. It never goes higher or lower than the samples. | false |
+| `line` | Thickness of the line, 0 to 100. An area with 0 has no line, and then its colour is as you wrote it. With a line it has a quarter of its strength. | 1.5 |
+| `fill` | The colour. | "#7aa2f7" |
+| `fills` | A colour for each of the `values`. Without it each one is fainter than the one before. | none |
+
+It is 120 by 40 unless you give a size. `background`, `border` and `radius` are for the box behind it, and `padding` is the room between the box and the lines.
+With round corners give it some `padding`, because the lines are not cut off at them.
+
+- **It remembers only what could be seen.** While its panel is closed, covered or minimised, or a full-screen program is in front, nothing is sampled and
+  nothing wakes the computer. That time is a hole in the graph afterwards, as long as it was. It is not filled with a line that nobody measured. After a restart, or a change of the skin, a graph begins again.
+- A reading that is missing is a hole as well, and not a zero.
+- Graphs of the same value share their samples, on all screens, and nothing is read twice for them. One that asks more often than the value is read shows
+  the same reading again. For the processor and the memory that is `load_every` under `[data]`.
+- It is painted again only for a new sample. For a line of 60 samples that took 0.01 milliseconds on the PC it was tried on, and 0.08 for 600, besides laying out the panel.
+  It does not slide in between: that would keep the graphics card busy all the time.
+- In a list, `value = "item.value"` gives each entry a graph of its own, such as one for each processor core. It works in a list of a source, of "screens" and of your own. In a list of
+  your own give the entries an `id`, so that each keeps its past when their order changes. A skin can follow 512 values at a time.
+- A screen reader says the `label`, or else the newest sample.
+- `--render` paints a past that is made up from the name of the value and always the same.
 
 ### Slider: `"slider"`
 
@@ -641,7 +761,7 @@ In a list of your own, `value = "item.level"` sets that field of the entry. A te
 ### Text field: `"field"`
 
 `value = "my.name"` is the text that is typed. `placeholder` is a faint hint while it is empty. Click it to
-type. Esc leaves it. Enter does `on.enter`, or leaves when there is none. Text settings work as for text.
+type. Esc leaves it. Enter does `on.enter`, or leaves when there is none. Text settings work as for text, except `text_case` and "justify".
 
 ### Room: `"space"`
 
@@ -673,6 +793,7 @@ color = "#ff7a90"
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
   and brackets. Put anything with more than a name in quotes.
 - When two apply, the later one in the file wins.
+- A panel that gets out of the way when the mouse comes: `when.hover = { opacity = 0.1 }`. It still takes the clicks. For one that never does, use `mouse = false`.
 - `when.closed` of a panel is where it comes from as it opens, and where it goes as it closes.
 - `new` is where a part comes from as it appears, `gone` where it goes as it leaves: `[part.app.when.new]`.
 
@@ -719,7 +840,7 @@ opacity = 0.5
 | `hover`, `leave` | The mouse comes and goes. |
 | `timer` | Again and again: `every` is the number of seconds (at least 0.1), `do` the action. Only while it can be seen. |
 | `change` | The value in `of` is different: `do` is the action. |
-| `open`, `close` | Panel only: it opens or closes. |
+| `open`, `close` | Panel only: it opens or closes. When it then does something outside of the skin, such as starting a program, [commands from other programs](COMMANDS.md) cannot open it. |
 | `click_outside` | Panel only: a click somewhere else while it is open. |
 | `drag`, `drop`, `wall` | Panel only: it is picked up, let go, or hits the edge of the screen in flight. |
 | `slide` | Slider only: its value changes. |
@@ -884,11 +1005,16 @@ when."not wifi" = { opacity = 0.5 }
 | `{brightness}` | Brightness in per cent, of the main screen if it answers, or of the one that was picked |
 | `{brightness.screen}` | The name of the screen that was picked for it. Empty while it is for all of them, so `not brightness.screen` is true |
 | `{battery}`, `{battery.charging}` | The battery in per cent, and whether it is charging. A dash without one, so `battery >= 0` is true when there is one |
+| `{battery.left}` | How many minutes the battery lasts, as Windows reckons. A dash while it charges and when Windows does not say. `{battery.left:span}` shows "1 h 35 min" |
 | `{power.plugged}`, `{power.mode}` | Whether the computer is plugged in, and the power mode: "battery saver", "best power efficiency", "balanced", "better performance", "best performance", "game mode" or "mixed reality" |
 | `{network}`, `{network.kind}` | The name of the connection, and "wifi", "cable", "mobile", "other" or "none". Without the internet behind it, only "wifi" and "mobile" count as a connection |
+| `{network.address}`, `{network.address6}` | The address of this computer in the network that is in use, such as 192.168.1.20, and the one of the newer kind. A dash without one. It is not the address that the internet sees |
 | `{wifi}`, `{bluetooth}` | Whether it is switched on |
 | `{time:HH:mm}` | The time or date in a format of your choice |
 | `{hour}`, `{minute}`, `{weekday}`, `{day}`, `{month}` | Numbers, for conditions. Sunday is weekday 0 |
+| `{week.first}` | The day that a week begins with in Windows, as a number like `{weekday}`: 1 is Monday |
+| `{uptime}` | Minutes since Windows started, with the time asleep. `{uptime:span}` shows "3 h 12 min" or "2 d 4 h". With "Fast startup", shutting down does not begin it again, a restart does |
+| `{computer}`, `{user}` | The name of this computer, and the name that you sign in to Windows with |
 | `{apps}` | How many windows are open |
 | `{language}`, `{language.name}` | The keyboard language of the program in use, such as "EN" and "English (United Kingdom)" |
 | `{system.light}`, `{system.accent}` | Whether programs are light, and the accent colour, as chosen in Windows Settings under Colours. Such as `when."system.light" = { background = "white" }` and `border = "{system.accent}"` |
@@ -906,9 +1032,21 @@ A colon after any other value says how to write it:
 |---|---|
 | `{data.gpu.value:0}`, `{memory.used:0.00}` | A number with so many digits after the point, 6 at most |
 | `{item.value:size}` | Bytes as KB, MB, GB or TB |
+| `{uptime:span}` | Minutes as a length of time: the two largest of days, hours and minutes |
 | `{item.day:ddd d MMM}` | A date in the time codes above, for a text such as `2026-12-27` or `2026-12-27T12:30` |
 
 A value that does not fit, such as a word where a number should be, is shown as it is.
+
+`uptime`, `computer` and `user` alone in a condition are states of a skin, as any word there is: write `uptime >= 60`, or `computer == "Desk"`.
+One with a dot, such as `battery.left`, is a value, unless the skin has a panel or a part of that name.
+
+### Days and months in your language
+
+`{time:dddd d MMMM}` and `{item.day:ddd}` name days and months in the language of the "Regional format" in Windows, as the clock of Windows does.
+The order and the other words are those of the skin. A skin whose texts are English can stay English throughout with `language = "en"` at the top of the file.
+In every kind of English, the short names are those above. `tt` is always AM or PM. Pictures of `--render` are in English.
+
+For a calendar, `{week.first}` says which day comes first. The [calendar](../skins/calendar/calendar.luau) shows how a script lines up its days with it.
 
 Only what the skin shows is read. Showing seconds costs a little work every second instead of every minute.
 
@@ -954,7 +1092,10 @@ text = "Graphics {data.gpu.value:0}%"
 | "clipboard" | The texts in Windows' clipboard history | When it changes |
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
-| "web" | JSON from one web address | `every` so many seconds, 60 to 86400. Default 900 |
+| "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
+| "ping" | Whether something answers in the network, and how fast | `every` so many seconds, 5 to 3600. Default 30 |
+| "sound" | How loud the sound of the computer is now, from low to high tones | About 30 times a second while something plays |
+| "helper" | What a [program of yours](HELPERS.md) says | When it says something new, 10 times a second at most |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -989,7 +1130,9 @@ Every source also has these:
 |---|---|
 | `\GPU Engine(*engtype_3D)\Utilization Percentage` with "sum" | Load of the graphics card in per cent |
 | `\PhysicalDisk(_Total)\Disk Bytes/sec` | What all disks read and write. Show it with `:size` |
-| `\Network Interface(*)\Bytes Total/sec` with "sum" | Network traffic |
+| `\Network Interface(*)\Bytes Total/sec` with "sum" | Network traffic. `Bytes Received/sec` is what comes in, `Bytes Sent/sec` what goes out |
+| `\LogicalDisk(C:)\% Free Space` | How much of a disk is free, in per cent. `every = 60` is often enough |
+| `\LogicalDisk(C:)\Free Megabytes` | The same in megabytes, as a plain number. `:size` counts bytes, so it does not fit here |
 | `\Processor(*)\% Processor Time` | Load of each processor core, as a list |
 | `\System\Processes` | How many programs and services run |
 
@@ -1983,6 +2126,7 @@ text = "{item.day:ddd} {item.high:0}°"
 |---|---|---|
 | `address` | What is asked, beginning with `https://`. Its host has to be in `web` under `permissions`. It can have `{ask.town}` in it, after the host. | required |
 | `every` | Seconds between two times. | 900 |
+| `read` | What the answer is: "json", or "feed" for news in RSS or Atom. See below. | "json" |
 | `pick` | Names of your own, and where each value is in the answer: `{data.weather.temp}`. | |
 | `rows` | Where a list is in the answer. | |
 | `row` | The same as `pick` for each entry of it: `{item.high}`. An `id` lets an entry glide when the order changes. | |
@@ -1997,6 +2141,8 @@ text = "{item.day:ddd} {item.high:0}°"
   nothing goes out. Another host is another question.
 - **Nothing else goes out.** An address and a header can only have fixed text and what you filled in. Anything else in them, such as `{cpu}` or a value
   of a script, is a mistake with its line.
+- **A skin that also sees something of the person's own**, such as titles of windows or `{user}`, asks all its web sources and pings while it is on the screen, also those of closed panels. Otherwise it could tell others what it sees
+  by opening panels.
 - An answer that sends Reshell on to another host is followed only when that one is in `web` too. Headers never go along to another host.
 - Pictures come from hosts in `web` only, without the headers. A page opens only when it begins with `https://`.
 - Reshell sends no cookies and no Windows sign-in. It calls itself `Reshell`. The server sees your internet address, as with any page.
@@ -2004,7 +2150,10 @@ text = "{item.day:ddd} {item.high:0}°"
   A name on the internet that leads into the home network is refused.
 - Limits: 1 MB and 10 seconds for an answer, 500 entries, 5,000 characters for a text, 40 names in `pick` and in `row`, 100 pictures. After a failure
   Reshell waits a minute, then twice as long each time, up to an hour, or as long as the server says.
-- When Windows is told to use a proxy, sources on the internet have `failed`. Reshell cannot go through one yet.
+- When Windows is told to use a proxy, sources on the internet have `failed` until "Use the proxy of Windows" is on in the settings of the control panel. The page of the skin says so.
+- **A whole address can be filled in** instead: `address = "{ask.feed}"` with `kind = "address"`, and `web = ["{ask.feed}"]` under `permissions`. Reshell
+  then asks you about the host of that address, by its name, and asks again when you fill in one at another host. Nothing else can stand
+  beside it, and no other kind of answer can be an address or a host.
 - **`--check` and `--render` never go online.** For a picture, put an answer in `sample.json` beside the skin: a group with the name of each source, and
   in it what the server would say. What is filled in goes under `ask`:
 
@@ -2015,6 +2164,165 @@ text = "{item.day:ddd} {item.high:0}°"
 }
 ```
 
+#### News: `read = "feed"`
+
+Many sites offer their news as a feed. Reshell reads RSS (0.9 to 2.0), Atom and RDF, and gives all of them the same names:
+
+```toml
+[permissions]
+web = ["{ask.feed}"]
+
+[ask.feed]
+label = "Address of the feed"
+kind = "address"
+
+[data.news]
+from = "web"
+read = "feed"
+address = "{ask.feed}"
+
+[panel.news]
+content = ["name", "list"]
+
+[part.name]
+text = "{data.news.title}"
+
+[part.list]
+type = "list"
+of = "data.news"
+each = "entry"
+
+[part.entry]
+text = "{item.when:d MMM} {item.title}"
+on.click = "visit item"
+```
+
+| Value | Meaning |
+|---|---|
+| `{data.news.title}` | What the feed calls itself, up to 300 characters |
+| `{item.title}` | Up to 300 characters. An entry without one gets the beginning of its text |
+| `{item.text}` | What it is about, up to 1,000 characters. Empty when it only says the title again |
+| `{item.when}` | When it came out, on the clock of this computer: `{item.when:ddd d MMM, HH:mm}` |
+| `{item.link}` | Its page, for `"visit item"`. Only with `https://`, otherwise empty |
+| `item.picture` | A picture that the feed names for it, for `type = "image"`. Only from a host in `web` |
+| `{item.id}` | Its own mark, so it glides when the order changes |
+
+- These names are always the same, so `pick`, `rows`, `row`, `pictures` and `link` do not go with it. Everything else is as for JSON: the permission,
+  `every`, `header`, the limits, and up to 500 entries.
+- All texts are plain. Tags, scripts and pictures in a text are left out.
+- A feed can be in UTF-8, UTF-16 or windows-1252. One that brings rules of its own for its text (a DTD) is refused.
+- In `sample.json` the source has `title`, and `entries` with these names. See the skin [news](../skins/news/sample.json).
+
+### Helpers: `from = "helper"`
+
+What no other source knows, a small program of your own can find out, such as a temperature. How to make one and what to know before: [helpers](HELPERS.md). A skin
+names it, and says what to take out of each line that it writes:
+
+```toml
+[permissions]
+helpers = ["gpu"]
+
+[data.card]
+from = "helper"
+helper = "gpu"
+pick = { heat = "temperature", name = "card.name" }
+rows = "fans"
+row = { id = "id", speed = "rpm" }
+
+[panel.card]
+content = ["heat", "fans"]
+
+[part.heat]
+text = "{data.card.name} {data.card.heat:0}°"
+when."data.card.waiting" = { text = "Waits for the helper" }
+
+[part.fans]
+type = "list"
+of = "data.card"
+each = "fan"
+
+[part.fan]
+text = "{item.speed} rpm"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `helper` | The name of its folder in `%LOCALAPPDATA%\Reshell\helpers`: letters from a to z, digits, _ and -, up to 40. It has to be in `helpers` under `permissions`. | required |
+| `pick` | Names of your own, and where each value is in the line, as for the [web](#web-from--web). | |
+| `rows` | Where a list is in the line. | |
+| `row` | The same as `pick` for each entry of it. | |
+
+- **A skin only names a helper.** What is run stands in the `helper.toml` of the person. A skin cannot bring a program along, choose it, start it at another time or tell it anything.
+- Reshell asks two questions. Whether the program may run is asked once, with the whole command. Whether this skin may read it is asked with the other permissions of the skin.
+- Until then, and when there is no such helper, the source is `waiting` or has `failed`. The page of the skin says why. So say in `about` which helper your skin needs.
+- It has no pictures, no `link` and no `every`. Limits: 256 KB for a line, 500 entries, 5,000 characters for a text.
+- `--check` and `--render` run no helper. For a picture, put a line of it in `sample.json`, under the name of the source.
+
+### Whether something answers: `from = "ping"`
+
+```toml
+[permissions]
+web = ["ping 192.168.1.1"]
+
+[data.home]
+from = "ping"
+host = "192.168.1.1"
+every = 30
+
+[part.router]
+text = "Router: {data.home.ms} ms"
+when."data.home.failed" = { text = "The router does not answer" }
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `host` | A number such as "192.168.1.1", or a name such as "example.org". Nothing else, and no live values. | required |
+| `every` | Seconds between two pings, 5 to 3600. | 30 |
+
+- It has one value: `ms`, the milliseconds until the answer came. After 2 seconds without one, `data.home.failed` is true and `ms` is a dash.
+- **It needs permission**: `web = ["ping 192.168.1.1"]`, with the word `ping` before the host. Leave to ping says nothing about getting data from there, and the other way round.
+- As with [web addresses](#web-from--web), something in the home network is only reached by its number. A name on the internet that leads home is refused.
+- A ping carries nothing. The other side sees that this computer asked, and it does not have to answer: many servers and most Windows computers do not.
+- It works with addresses of the usual kind (IPv4) only. Closing and opening a panel does not make it ask more often.
+
+### How loud it is: `from = "sound"`
+
+```toml
+[data.sound]
+from = "sound"
+bands = 24
+
+[part.bars]
+type = "list"
+of = "data.sound"
+each = "bar"
+direction = "row"
+
+[part.bar]
+type = "stack"
+width = 8
+height = 60
+content = ["level"]
+
+[part.level]
+type = "meter"
+value = "item.value"
+width = 60
+height = 8
+rotate = -90
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `bands` | Into how many bands the tones are divided, 1 to 64. | 16 |
+
+- `level` is how loud all of it is, 0 to 1. A list with `of = "data.sound"` has an entry for each band, from low to high tones, with `item.value` from 0 to 1.
+- It is the sound of the output that is in use, whatever plays it, and it follows you to another one. How the volume stands should make little difference, but an output that is muted can show nothing.
+- **It needs no permission.** The skin gets these numbers and never the sound. Nothing is recorded or kept, and as with everything that a skin sees, nothing of it can go online. The page of the skin in the control panel says that it shows this.
+- It costs work only while something plays and an open panel shows it. After two seconds of silence it stops, so it does not keep the computer awake.
+- Bars made of meters or shapes only change their size, which is cheap. A text such as `{data.sound.level}` would be painted again 30 times a second.
+- A meter that stands upright is one that is turned: `rotate = -90` in a stack that is as narrow as the bar. The skin [sound](../skins/sound/skin.toml) does that.
+
 ## What the person fills in: `ask`
 
 A town, an address or a key does not belong in a skin that is passed on. Each `[ask.name]` is a line on the page of the skin in Reshell's control
@@ -2023,7 +2331,7 @@ panel.
 | Setting | Meaning | Default |
 |---|---|---|
 | `label` | What the person reads, up to 60 characters. | the name |
-| `kind` | "text", "number", "choice", "folder" or "secret". | "text" |
+| `kind` | "text", "number", "choice", "folder", "address" or "secret". | "text" |
 | `of` | Choice only: what there is to choose from, such as `["celsius", "fahrenheit"]`. 2 to 50. | |
 | `default` | Until somebody says otherwise. Not for a secret. | none |
 | `to` | Secret only: the one host that gets it. | required |
@@ -2033,6 +2341,9 @@ panel.
 - A source that needs an answer that is not there does not run. The control panel says what is missing.
 - A folder can stand in a source and in the permission: `folder = "{ask.place}"` and `folders = ["{ask.place}"]`. Reshell asks you about the
   folder that you chose.
+- **An address** is a whole one on the web, such as `news.example.org/feed.xml`. `https://` may be left out. It stands in a source and in the permission:
+  `address = "{ask.feed}"` and `web = ["{ask.feed}"]`. Reshell asks you about the host that is in it. One at home needs `http://` or `https://` and the number
+  of the device, and the question says so.
 - **A secret**, such as a key, works only in `address` and `header` of a source whose host is the one in `to`. No text, condition or script can have it. Reshell keeps it
   encrypted for your Windows account, and never shows it again.
 
@@ -2180,6 +2491,7 @@ Text on `accent`, `glow` or `call` is easy to read in every theme when it has th
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see
+It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, read what a [helper](HELPERS.md) of yours says, see
 their names or look for them, rename or move them, put them into the Recycle Bin, see your notifications or what you have copied, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+It never brings a program along, and it can tell one nothing.
 Hiding the taskbar, giving the Windows key or Alt+Tab to Reshell and starting with Windows are in the settings of Reshell's own control panel, which no skin can change or use.

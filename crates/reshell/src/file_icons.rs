@@ -6,16 +6,17 @@
 //! - A file that really is somewhere else gets the icon of its kind, because only opening it would tell where.
 //! - A package of skins has our icon here, also while Windows does not open it with Reshell and has only an empty sheet for it.
 //! - Nothing is fetched from another computer. An icon that is said to be there is replaced by the one of the kind.
+//! - What is looked at is what Windows would go to. A shortcut can name one place and lead to another.
 use crate::events::Image;
 use crate::icons::{PACKAGE, PIXELS, ask, from_icon, installed, ours, picture};
 use crate::package;
-use reshell_sources::path_of;
+use reshell_sources::{is_far, path_of};
 use std::path::Path;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
-use windows::Win32::System::WindowsProgramming::{DRIVE_REMOTE, GetPrivateProfileStringW};
+use windows::Win32::System::WindowsProgramming::GetPrivateProfileStringW;
 use windows::Win32::UI::Controls::{IImageList, ILD_TRANSPARENT};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
@@ -127,7 +128,9 @@ fn stays_here(p: &Path, folder: bool, ending: &str) -> bool {
                 && ["IconResource", "IconFile", "Logo"].iter().all(|n| says(&look, ".ShellClassInfo", n))
         }
         "url" => says(p, "InternetShortcut", "IconFile"),
-        "lnk" => shortcut(p).is_some_and(|all| all.iter().all(|f| here(f))),
+        // What has no path, such as "This PC", begins with two colons.
+        "lnk" => shortcut(p)
+            .is_some_and(|all| all.iter().all(|f| here(f) || f.starts_with("::") && !f.contains(r"\\"))),
         _ => true,
     }
 }
@@ -139,26 +142,37 @@ pub fn is_link(p: &Path) -> bool {
 
 /// Whether what stands there means a file on this computer, or none at all. What is behind it is not opened.
 fn here(place: &str) -> bool {
-    // A number after a comma says which of the icons in it.
-    let place = place.rsplit_once(',').filter(|p| p.1.trim().parse::<i32>().is_ok()).map_or(place, |p| p.0);
-    let place = expanded(place.trim().trim_matches('"').trim_start_matches('@'));
-    if place.starts_with(['\\', '/']) || place.contains("://") {
+    let whole = expanded(bare(place));
+    let place = bare(&whole);
+    // A : anywhere but behind the letter of a disk makes an address of it, such as `file:\\server\a.ico`.
+    if place.starts_with(['\\', '/']) || place.find(':').is_some_and(|i| i != 1) {
         return false;
     }
     if place.is_empty() {
         return true;
     }
-    if let Some(drive) = place.get(..2).filter(|d| d.ends_with(':'))
-        && unsafe { GetDriveTypeW(&HSTRING::from(format!("{drive}\\"))) } == DRIVE_REMOTE
-    {
+    if place.get(..2).is_some_and(|disk| is_far(&[disk.into()])) {
         return false;
     }
     let away = FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE;
-    if is_link(Path::new(&place)) {
+    if is_link(Path::new(place)) {
         return false;
     }
     let is = unsafe { GetFileAttributesW(&HSTRING::from(place)) };
     is == INVALID_FILE_ATTRIBUTES || is & away.0 == 0
+}
+
+/// Without all that Windows takes away before it goes there, however often it is around it: blanks, quotes, an @, and the number
+/// after a comma that says which of the icons in it.
+fn bare(mut s: &str) -> &str {
+    loop {
+        let was = s;
+        s = s.trim_matches(|c: char| c.is_whitespace() || c == '"').trim_start_matches('@');
+        s = s.rsplit_once(',').filter(|p| p.1.trim().parse::<i32>().is_ok()).map_or(s, |p| p.0);
+        if s == was {
+            return s;
+        }
+    }
 }
 
 fn expanded(s: &str) -> String {
@@ -176,8 +190,9 @@ fn said(file: &Path, group: &str, name: &str) -> String {
     String::from_utf16_lossy(&buf[..n as usize])
 }
 
-/// Where a shortcut leads, and where its icon is. `None`: it cannot be read.
-fn shortcut(p: &Path) -> Option<[String; 2]> {
+/// Where a shortcut says that it leads, where it really leads, and where its icon is. Windows takes the icon from the second one,
+/// and the first can be anything. `None`: it cannot be read.
+fn shortcut(p: &Path) -> Option<[String; 3]> {
     let text = |b: &[u16]| String::from_utf16_lossy(b.split(|c| *c == 0).next().unwrap_or_default());
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
@@ -186,7 +201,18 @@ fn shortcut(p: &Path) -> Option<[String; 2]> {
         // Neither of them looks for anything.
         let _ = link.GetPath(&mut to, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32);
         let _ = link.GetIconLocation(&mut icon, &mut which);
-        Some([text(&to), text(&icon)])
+        let real = match link.GetIDList() {
+            Ok(id) if !id.is_null() => {
+                let name = SHGetNameFromIDList(id, SIGDN_DESKTOPABSOLUTEPARSING);
+                ILFree(Some(id));
+                let name = name.ok()?;
+                let real = name.to_string();
+                CoTaskMemFree(Some(name.0 as _));
+                real.ok()?
+            }
+            _ => String::new(),
+        };
+        Some([text(&to), real, text(&icon)])
     }
 }
 
@@ -203,6 +229,7 @@ mod tests {
             r"C:\Windows\explorer.exe",
             "shell32.dll",
             r#""C:\a b.exe",0"#,
+            r#" "C:\a b.exe" , -3 "#,
         ] {
             assert!(here(good), "{good}");
         }
@@ -214,6 +241,12 @@ mod tests {
             r"@\\server\a.dll,-1",
             r#""\\server\a.ico""#,
             "file://server/a.ico",
+            // Windows takes the blanks and the quotes away, and then goes to the server.
+            r#""  \\server\a.ico",0"#,
+            r#"" "\\server\a.ico" ",0"#,
+            r"@ \\server\a.dll,-1",
+            r"file:\\server\a.ico",
+            r"FILE:/\server\a.ico",
         ] {
             assert!(!here(bad), "{bad}");
         }
@@ -232,6 +265,7 @@ mod tests {
         };
         assert!(url(r"C:\Windows\explorer.exe") && url(""));
         assert!(!url("https://example.com/favicon.ico") && !url(r"\\server\a.ico"));
+        assert!(!url(r"file:\\server\a.ico"));
         let ini = |line: &str| {
             write(p.join("in/desktop.ini"), format!("[.ShellClassInfo]\r\n{line}\r\n")).unwrap();
             stays_here(&p.join("in"), true, "")
@@ -248,6 +282,39 @@ mod tests {
         };
         assert!(link(r"C:\Windows\explorer.exe", ""));
         assert!(!link(r"C:\Windows\explorer.exe", r"\\server\a.ico"));
+        // It says that it leads to a program here, and leads to another computer. There is none at this address.
+        let twofold = |to: &str| unsafe {
+            assert!(link(r"C:\Windows\explorer.exe", ""));
+            let mut b = std::fs::read(p.join("a.lnk")).unwrap()[..76].to_vec();
+            // It has a list of places, texts in UTF-16, and a path with variables.
+            b[20..24].copy_from_slice(&0x281u32.to_le_bytes());
+            let id = SHSimpleIDListFromPath(&HSTRING::from(to));
+            let size = ILGetSize(Some(id)) as usize;
+            b.extend((size as u16).to_le_bytes());
+            b.extend(std::slice::from_raw_parts(id as *const u8, size));
+            ILFree(Some(id));
+            b.extend([0x314u32.to_le_bytes(), 0xA000_0001u32.to_le_bytes()].concat());
+            let says = r"C:\Windows\explorer.exe";
+            let wide: Vec<u8> = says.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            for (text, room) in [(says.as_bytes(), 260), (&wide, 520)] {
+                b.extend(text);
+                b.resize(b.len() + room - text.len(), 0);
+            }
+            b.extend([0; 4]);
+            write(p.join("a.lnk"), b).unwrap();
+            stays_here(&p.join("a.lnk"), false, "lnk")
+        };
+        assert!(twofold(r"C:\Windows\notepad.exe") && !twofold(r"\\192.0.2.1\share\a.exe"));
+        // One to a thing that is no file.
+        unsafe {
+            let made: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            let id = SHGetKnownFolderIDList(&FOLDERID_ComputerFolder, 0, None).unwrap();
+            made.SetIDList(id).unwrap();
+            ILFree(Some(id));
+            let f = HSTRING::from(p.join("a.lnk").as_path());
+            made.cast::<IPersistFile>().unwrap().Save(&f, true).unwrap();
+        }
+        assert!(stays_here(&p.join("a.lnk"), false, "lnk"));
         write(p.join("a.lnk"), "this is no shortcut").unwrap();
         assert!(!stays_here(&p.join("a.lnk"), false, "lnk"));
         std::fs::remove_dir_all(p).unwrap();

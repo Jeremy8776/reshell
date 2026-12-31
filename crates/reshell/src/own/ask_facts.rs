@@ -9,6 +9,7 @@ use crate::app::App;
 use crate::clipboard;
 use crate::menu;
 use crate::watch::plain;
+use crate::words::say;
 use reshell_skin::{Ask, AskKind, Record, Val, Who};
 use std::path::Path;
 
@@ -37,9 +38,11 @@ pub fn fields(f: &Facts) -> Vec<Record> {
         let (a, is) = (q.ask, |k: bool| Val::Flag(k));
         let shown = if a.secret() { String::new() } else { q.answer.clone().unwrap_or_default() };
         let says = match &a.kind {
-            AskKind::Secret { to } if q.answer.is_some() => format!("It is filled in. Only {to} gets it."),
-            AskKind::Secret { to } => format!("Copy it, then paste it here. Only {to} gets it."),
-            _ if q.waits => "Not filled in yet.".into(),
+            AskKind::Secret { to } if q.answer.is_some() => {
+                say!("It is filled in. Only {host} gets it.", host = to)
+            }
+            AskKind::Secret { to } => say!("Copy it, then paste it here. Only {host} gets it.", host = to),
+            _ if q.waits => say!("Not filled in yet."),
             _ => String::new(),
         };
         Record::from([
@@ -58,11 +61,13 @@ pub fn fields(f: &Facts) -> Vec<Record> {
     f.fills.iter().map(one).collect()
 }
 
-pub fn note(f: &Facts) -> &'static str {
+pub fn note(f: &Facts) -> String {
     match f.fills.iter().any(|q| q.waits) {
-        true => "Some of what this skin shows waits until this is filled in.",
+        true => say!("Some of what this skin shows waits until this is filled in."),
         false => {
-            "This stays on this computer. It is not in the skin, so whoever gets a copy of it does not see it."
+            say!(
+                "This stays on this computer. It is not in the skin, so whoever gets a copy of it does not see it."
+            )
         }
     }
 }
@@ -109,7 +114,7 @@ impl App {
         };
         match done {
             Ok(()) => self.answers_changed(),
-            Err(e) => menu::tell(self.control.0, &format!("{}: {e}.", ask.label)),
+            Err(e) => menu::tell(self.control.0, &format!("{}: {}.", ask.label, e)),
         }
     }
 

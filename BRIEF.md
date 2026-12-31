@@ -67,20 +67,28 @@ acceptance list below. **4. Control panel, quick settings, launcher, skin editor
 - Start panel: pinned, recent and all programs, and power. The Windows key opens it if you choose so.
 - Skin editor: change colours, sizes, places and movement with sliders and colour pickers, saved into the skin file.
 
-Next:
+Built after that:
 
 5. **Tray and notifications.** Done: the tray icons (26/12/2026) and the notifications (27/12/2026). Daily use without the Windows taskbar is possible.
 6. **Windows.** Tiling, gaps, movement, our own Alt+Tab and overview. Agreed on 27/12/2026, see `docs/WINDOWS.md`. Done: the overview, tiling with gaps, Alt+Tab and windows that glide (28/12/2026).
-7. **Files and menus.** Our own file manager and the menus in it and on the desktop. Going on since 28/12/2026 with a window in place of Explorer's, see `docs/EXPLORER.md`.
+7. **Files and menus.** Our own file manager and the menus in it and on the desktop. Done: files in a skin, the desktop, and a window in place of Explorer's, see `docs/FILES.md` and `docs/EXPLORER.md`. For later:
+   entries of other programs inside our own menu. Windows' menu with all of them opens from it.
 8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
-   that changes everything at once.
-9. **True shell mode.** Optional.
+   that changes everything at once. Done: the settings page, the editor, themes and layouts (29/12/2026), see `docs/THEMES.md`.
+
+Beside the steps, all built by 31/12/2026: packages (`docs/SHARING.md`), connections to calendars and services (`docs/CONNECTIONS.md`), questions of programs (`docs/ASK.md`), asking for new versions, copies that follow their base (`docs/BASES.md`), helpers (`docs/HELPERS.md`), commands from outside (`docs/COMMANDS.md`), and an installer (`docs/INSTALL.md`).
+
+Next:
+
+- What a skin maker coming from Rainmeter misses, see "What is missing" in `docs/FROM-RAINMETER.md`. Going on since 30/12/2026.
+
+9. **True shell mode.** Optional, and last.
 
 Each step ends with something Jeremy uses daily, made of skin files he can open and change.
 
 ### Step 3 is done when
 
-Gone through point by point on 26/12/2026: every point holds. What only Jeremy can test is in `START HERE.md`.
+Gone through point by point on 26/12/2026: every point holds. What only Jeremy can test is in `docs/TESTED.md`.
 
 - A skin holds any number of panels. Each has a shape, a place (screen edge, corner, free, next to another
   panel, at the mouse), a layer (desktop, normal, on top) and a choice of screens.

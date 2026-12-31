@@ -77,7 +77,12 @@ impl App {
         if let Err(e) = self.switch_skin(&self.desk.file.clone(), true) {
             return menu::tell(self.control.0, &e);
         }
-        let area = self.screens.iter().find(|s| s.primary).or(self.screens.first()).map(|s| s.area());
+        let area = self
+            .screens
+            .iter()
+            .find(|s| s.primary)
+            .or(self.screens.first())
+            .map(|s| s.zoomed(self.desk.zoom).area());
         match save::read(&self.desk.file) {
             Ok(b) => self.editor = Editor::new(b, area.unwrap_or((1920.0, 1080.0))),
             Err(e) => menu::tell(self.control.0, &format!("The skin file cannot be read: {e}")),

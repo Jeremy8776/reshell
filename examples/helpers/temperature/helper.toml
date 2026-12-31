@@ -1,0 +1,5 @@
+# Temperatures of this computer. How to put it in its place: docs/HELPERS.md
+format = 1
+name = "Temperature"
+run = "powershell"
+args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", "temperature.ps1"]

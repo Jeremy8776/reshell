@@ -65,7 +65,7 @@ impl App {
 
     /// Have the keys only while they are wanted and a skin has a use for them.
     pub fn follow_alt_tab(&mut self) -> Result<(), String> {
-        let want = self.alt_tab.wanted && self.answers_alt_tab().is_some();
+        let want = self.alt_tab.wanted && !self.holds_back() && self.answers_alt_tab().is_some();
         if !want {
             (self.alt_tab.taken, self.alt_tab.round) = (None, None);
         } else if self.alt_tab.taken.is_none() {

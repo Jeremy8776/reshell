@@ -1,6 +1,7 @@
 //! One part on the screen, with everything in it. It is told what the part was and what it is now, paints
 //! what has new content, and sends the rest on its way.
 use super::art::{self, Shown};
+use super::below::Below;
 use super::drive::{C, N, Numbers, tone};
 use super::{Ctx, Lies, Way};
 use reshell_skin::{Art, Look, Motion, Node, Spring};
@@ -29,6 +30,8 @@ pub struct Piece {
     /// Thickness of the border as it is drawn now.
     line: f32,
     art: Option<Shown>,
+    /// The shadow and the outline of its text.
+    below: Option<Below>,
     pub(super) nums: Numbers,
     pub kids: Kids,
 }
@@ -136,6 +139,7 @@ impl Piece {
             lies: None,
             line: -1.0,
             art: None,
+            below: None,
             nums,
             kids: Kids::new(inside),
         })
@@ -183,11 +187,14 @@ impl Piece {
             _ => None,
         };
         let place = art::show(&mut self.art, old, n, &mut self.nums, way, c)?;
-        if place {
+        if place | Below::show(&mut self.below, old, n, &self.nums, way, c)? {
             let all = self.root.Children()?;
             all.RemoveAll()?;
             if let Some(b) = &self.boxed {
                 all.InsertAtTop(b)?;
+            }
+            if let Some(b) = &self.below {
+                all.InsertAtTop(&b.visual)?;
             }
             if let Some(a) = &self.art {
                 all.InsertAtTop(&a.visual)?;
@@ -206,6 +213,7 @@ impl Piece {
         self.nums.set(N::Turn, l.rotate, way)?;
         self.nums.set(N::Opacity, l.opacity, calm)?;
         self.nums.set(N::Radius, l.radius * k, calm)?;
+        self.below.iter_mut().try_for_each(|b| b.look(l, calm))?;
         let edge = [(C::Border, l.border), (C::Under, l.under)];
         edge.into_iter().try_for_each(|(c, to)| self.nums.color(c, to, calm))?;
         let colours = [(C::Top, l.top), (C::Bottom, l.bottom), (C::Ink, l.ink)];

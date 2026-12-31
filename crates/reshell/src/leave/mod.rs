@@ -14,6 +14,7 @@ mod values;
 
 use crate::app::App;
 use crate::desk::{Desk, Seat};
+use crate::helpers::Plan;
 use crate::menu;
 use crate::permit::{self, Wish};
 use reshell_skin::{Action, Record, Skin, Switch, Who};
@@ -54,7 +55,11 @@ pub struct Row {
 
 impl Row {
     pub fn covered(&self) -> bool {
-        ALL_COVERS_ONLINE || self.online.is_none()
+        !self.is_program() && (ALL_COVERS_ONLINE || self.online.is_none())
+    }
+    /// It is about a program that can do everything, so nobody says yes to it together with something else.
+    pub fn is_program(&self) -> bool {
+        matches!(self.wish, Wish::Helper(_))
     }
 }
 
@@ -106,8 +111,8 @@ impl Leave {
             );
             rows.push(r);
         }
-        // What goes online stands below the others, with a heading of its own.
-        rows.sort_by_key(|r| r.online.is_some());
+        // Programs come first. What goes online stands below the others, with a heading of its own.
+        rows.sort_by_key(|r| (r.online.is_some(), !r.is_program()));
         let ids = |all: &[Row]| all.iter().map(|r| r.id).collect::<Vec<_>>();
         if ids(&rows) != ids(&self.rows) {
             self.since = Some(now);
@@ -127,6 +132,15 @@ impl Leave {
             _ => Some(r.id) == id,
         };
         self.rows.iter().filter(is).cloned().collect()
+    }
+
+    /// The person has answered this row, so nobody waits for that any more. Gives whether the click that waited for it can go on, or
+    /// be forgotten. A yes that could not be `kept` is none, so its click stays. After a no it is forgotten in any case.
+    fn answered(&mut self, r: &Row, kept: bool, allowed: bool) -> bool {
+        // One answer about a program is for all skins that read it.
+        let same = |d: usize| d == r.desk || r.is_program();
+        self.asked.retain(|(d, w)| !(same(*d) && *w == r.wish));
+        kept || !allowed
     }
 }
 
@@ -180,12 +194,18 @@ impl App {
         for d in seats.filter(|d| d.shown && !d.vain) {
             let skin = d.live.skin();
             let mine = self.leave.asked.iter().any(|a| a.0 == d.number);
-            // Another computer is only known once the person has named it.
-            let its = self.leave.asked.iter().filter(|a| a.0 == d.number && matches!(a.1, Wish::Server(_)));
+            // Another computer is only known once the person has named it, and a helper once its file was read.
+            let late = |w: &Wish| matches!(w, Wish::Server(_) | Wish::Helper(_));
+            let its = self.leave.asked.iter().filter(|a| a.0 == d.number && late(&a.1));
             for wish in Wish::all(skin).into_iter().chain(its.map(|a| a.1.clone())) {
                 let asked = self.leave.waits(d.number, &wish);
                 // What it wants may have been answered in the control panel meanwhile.
                 let first = d.twin.is_none();
+                // Several skins can read the same helper, and one answer is for all of them.
+                let program = matches!(wish, Wish::Helper(_));
+                if program && out.iter().any(|r: &Row| r.wish == wish) {
+                    continue;
+                }
                 if (asked || (self.leave.all || mine) && first && d.can_be_asked(&wish))
                     && d.permits.said(&wish) == Ok(None)
                 {
@@ -195,7 +215,7 @@ impl App {
                         name: permit::name(&skin.name),
                         folder: d.permits.folder().into(),
                         wish,
-                        online: permit::online(skin, &d.needs),
+                        online: if program { None } else { permit::online(skin, &d.needs) },
                         asked,
                     });
                 }
@@ -310,6 +330,13 @@ impl App {
         Ok(true)
     }
 
+    /// The file of a helper is another one now, so nobody is asked about the old one any more.
+    pub fn forget_helper_question(&mut self, id: &str, now: Option<&Plan>) {
+        let old = |w: &Wish| matches!(w, Wish::Helper(p) if p.id == id && now != Some(p));
+        self.leave.asked.retain(|(_, w)| !old(w));
+        self.leave.stale = true;
+    }
+
     /// What was said about a skin holds for all its windows.
     pub fn tell_other_windows(&mut self, desk: usize, wish: &Wish, allowed: bool) {
         let Some(file) = self.skins().find(|d| d.number == desk).map(|d| d.file.clone()) else { return };
@@ -322,9 +349,13 @@ impl App {
         let mut done = vec![];
         for r in rows {
             let Some(seat) = self.seat(|d| !d.own && d.number == r.desk) else { continue };
+            let mut kept = false;
             self.at(seat, |a| {
                 match a.desk.permits.say(&r.wish, allowed) {
-                    Ok(()) => a.desk.heard(&r.wish, allowed),
+                    Ok(()) => {
+                        a.desk.heard(&r.wish, allowed);
+                        kept = true;
+                    }
                     Err(e) => {
                         a.desk.vain = true;
                         menu::tell(a.control.0, &e);
@@ -332,9 +363,20 @@ impl App {
                 }
                 Ok(())
             })?;
-            self.tell_other_windows(r.desk, &r.wish, allowed);
-            self.leave.asked.retain(|(d, w)| (*d, w) != (r.desk, &r.wish));
-            done.push((r.desk, r.wish));
+            // What could not be kept is no answer, for its other windows neither.
+            if kept {
+                self.tell_other_windows(r.desk, &r.wish, allowed);
+            }
+            let over = self.leave.answered(&r, kept, allowed);
+            // Without a word of it on the disk no program is run.
+            if let Wish::Helper(p) = &r.wish
+                && kept
+            {
+                self.helper_answered(p, allowed);
+            }
+            if over {
+                done.push((r.desk, r.wish));
+            }
         }
         (self.leave.stale, self.news_for_panel) = (true, true);
         // Only now, because one of them may need two answers.

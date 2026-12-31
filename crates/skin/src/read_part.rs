@@ -39,7 +39,10 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
             }
             other => other,
         },
-        "meter" => s.choice("shape", &[("bar", Sort::Bar), ("ring", Sort::Ring)]).unwrap_or(Sort::Bar),
+        "meter" => s
+            .choice("shape", &[("bar", Sort::Bar), ("ring", Sort::Ring), ("arc", Sort::Arc)])
+            .unwrap_or(Sort::Bar),
+        "graph" => Sort::Graph,
         "slider" => Sort::Slider,
         "field" => Sort::Field,
         "space" => Sort::Space,
@@ -61,7 +64,11 @@ pub fn read_part(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Opti
         ("preview", _) => Kind::Preview,
         ("shape", Sort::Figure) => Kind::Shape(Shape::Figure(points(&s))),
         ("shape", _) => Kind::Shape(if circle { Shape::Circle } else { Shape::Box }),
-        ("meter", _) => Kind::Meter { value: name_of(&s, "value")?, ring: sort == Sort::Ring },
+        ("meter", _) => {
+            let shape = gauge(&s, sort);
+            Kind::Meter { value: name_of(&s, "value")?, shape }
+        }
+        ("graph", _) => Kind::Graph(Box::new(crate::graph::read(&s)?)),
         ("slider", _) => Kind::Slider(dial(&s)?),
         ("field", _) => Kind::Field(own(&s)?),
         ("space", _) => Kind::Space,
@@ -196,6 +203,25 @@ fn icon(s: &Section) -> Kind {
         s.rd.report(s.at, "thumbnail = true needs of = \"item\", in a list of files");
     }
     Kind::Icon { window, thumbnail }
+}
+
+/// How a meter is drawn.
+fn gauge(s: &Section, sort: Sort) -> Gauge {
+    let ways = [("right", Toward::Right), ("left", Toward::Left), ("up", Toward::Up), ("down", Toward::Down)];
+    match sort {
+        Sort::Ring => Gauge::Round { from: 0.0, sweep: 360.0 },
+        Sort::Arc => {
+            let from = s.number("from", -360.0..=360.0).unwrap_or(-135.0);
+            let to = s.number("to", -360.0..=360.0).unwrap_or(135.0);
+            let sweep = to - from;
+            if sweep == 0.0 || sweep.abs() > 360.0 {
+                let what = "from and to must differ, by 360 degrees at most";
+                s.rd.report(s.at, format!("{what}. They are {from} and {to}"));
+            }
+            Gauge::Round { from, sweep }
+        }
+        _ => Gauge::Bar(s.choice("direction", &ways).unwrap_or(Toward::Right)),
+    }
 }
 
 fn name_of(s: &Section, key: &'static str) -> Option<Name> {

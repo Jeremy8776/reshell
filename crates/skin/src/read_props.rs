@@ -26,6 +26,8 @@ pub enum Sort {
     Figure,
     Bar,
     Ring,
+    Arc,
+    Graph,
     Slider,
     Field,
     Space,
@@ -96,7 +98,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
         p.width = size(s, "size", "flex");
         return p;
     }
-    if is(&[Icon, Image, Shape, Figure, Ring]) {
+    if is(&[Icon, Image, Shape, Figure, Ring, Arc]) {
         p.width = size(s, "size", "fill");
         p.height = p.width.clone();
     }
@@ -136,14 +138,16 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     if letters {
         p.text_size = s.number("text_size", 6.0..=400.0);
         p.text_weight = s.number("text_weight", 100.0..=900.0).map(|w| w.round() as u16);
+        crate::lettering::read(s, &mut p, sort == Field);
     }
-    if letters || sort == Icon {
+    if letters || is(&[Icon, Image]) {
         p.color = paint(s, if sort == Panel { "text_color" } else { "color" });
     }
-    if is(&[Text, Field]) {
+    if sort == Field {
         p.text_align = s.choice("text_align", &SIDES[..3]);
     }
     if sort == Text {
+        p.text_align = s.choice("text_align", &TEXT_SIDES);
         p.text = s.template("text");
         p.wrap = s.flag("wrap");
     }
@@ -165,16 +169,19 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     if sort == Image {
         p.file = file(s);
     }
-    if is(&[Bar, Ring, Slider]) {
+    if is(&[Bar, Ring, Arc, Slider, Graph]) {
         p.fill = paint(s, "fill");
     }
-    if sort == Ring {
+    if sort == Graph {
+        p.fills = fills(s);
+    }
+    if is(&[Ring, Arc]) {
         p.thickness = s.number("thickness", 0.5..=200.0);
     }
     if sort == Slider {
         p.knob = s.number("knob", 0.0..=200.0);
     }
-    if sort == Figure {
+    if is(&[Figure, Graph]) {
         p.line = s.number("line", 0.0..=100.0);
     }
     p
@@ -238,7 +245,7 @@ fn size(s: &Section, key: &'static str, all: &str) -> Option<Size> {
     }
 }
 
-fn color(s: &Section, key: &str, text: &str, at: usize) -> Option<Paint> {
+pub(crate) fn color(s: &Section, key: &str, text: &str, at: usize) -> Option<Paint> {
     if text.starts_with('{') {
         return live(s, key, text, at).map(Paint::Live);
     }
@@ -251,7 +258,7 @@ fn color(s: &Section, key: &str, text: &str, at: usize) -> Option<Paint> {
         }
     }
 }
-fn paint(s: &Section, key: &'static str) -> Option<Paint> {
+pub(crate) fn paint(s: &Section, key: &'static str) -> Option<Paint> {
     let (text, at) = s.text(key)?;
     color(s, key, text, at)
 }
@@ -274,6 +281,15 @@ fn paints(s: &Section, key: &'static str) -> Option<(Paint, Paint)> {
         }
     });
     Some((both.next()??, both.next()??))
+}
+
+/// One colour for each value of a graph.
+fn fills(s: &Section) -> Option<Rc<[Paint]>> {
+    let all = s.texts("fills")?;
+    if let Some(e) = all.get(crate::graph::MOST_VALUES) {
+        s.rd.report(e.1, format!("fills can have at most {} colours", crate::graph::MOST_VALUES));
+    }
+    Some(all.into_iter().filter_map(|(t, at)| color(s, "fills", t, at)).collect())
 }
 
 /// One number for all sides, two for above and below and for left and right, or four, clockwise from the top.
@@ -309,6 +325,9 @@ const SIDES: [(&str, Align); 12] = [
     ("start", Align::At(0.0, 0.0)),
     ("end", Align::At(1.0, 1.0)),
 ];
+
+/// Where the lines of a text begin and end.
+const TEXT_SIDES: [(&str, Align); 4] = [SIDES[0], SIDES[1], SIDES[2], ("justify", Align::Fill)];
 
 fn align(s: &Section, key: &'static str) -> Option<Align> {
     s.choice(key, &SIDES)
@@ -378,9 +397,14 @@ pub fn picture(s: &Section, name: &'static str, whose: &str) -> Option<String> {
     let plain = !t.is_empty()
         && !t.starts_with('.')
         && t.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'));
-    let picture = [".png", ".jpg", ".jpeg"].iter().any(|e| t.to_lowercase().ends_with(e));
-    if !plain || !picture {
-        let what = format!("{name} must be the name of a .png or .jpg picture in the folder of the {whose}");
+    let ends = |e: &str| t.to_lowercase().ends_with(e);
+    // A wallpaper is a photo. Only a skin can have drawings.
+    let drawing = whose == "skin" && crate::svg::is_drawing(t);
+    if !plain || !(drawing || [".png", ".jpg", ".jpeg"].into_iter().any(ends)) {
+        let kinds = if whose == "skin" { ".png, .jpg or .svg" } else { ".png or .jpg" };
+        let still = if ends(".gif") { ". Pictures that move by themselves are not supported" } else { "" };
+        let what =
+            format!("{name} must be the name of a {kinds} picture in the folder of the {whose}{still}");
         s.rd.report(at, what);
         return None;
     }

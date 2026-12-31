@@ -1,0 +1,23 @@
+# The documentation as a site with a search, made by mdBook from the same files that people read on GitHub.
+# How it is built and put online: docs/README.md, "The site".
+
+[book]
+title = "Reshell"
+description = "A desktop for Windows 11 made of text files"
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "target/book"
+create-missing = false                      # a page that is not there is a mistake, not an empty page
+
+# Links to files outside of docs go to GitHub.
+[preprocessor.site-links]
+command = "python tools/site-links.py"
+
+[output.html]
+site-url = "/reshell/"
+git-repository-url = "https://github.com/Jeremy8776/reshell"
+edit-url-template = "https://github.com/Jeremy8776/reshell/edit/main/{path}"
+smart-punctuation = false                   # quotes stay as they are, because people copy them
+definition-lists = false

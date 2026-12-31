@@ -235,17 +235,17 @@ impl Desk {
                 self.answered_search(Some(allowed))
             }
             Wish::Clips => self.answered_clips(Some(allowed)),
-            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) | Wish::Server(_) => {}
+            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) | Wish::Server(_) | Wish::Helper(_) => {}
         }
     }
     /// Whether it makes sense to ask about this before the skin does. Not while it waits for something to be filled in.
     pub fn can_be_asked(&self, wish: &Wish) -> bool {
         let chosen = |f: &String| !f.starts_with("{ask.");
         match wish {
-            Wish::Skin(asks) => asks.folders.iter().all(chosen) && self.can_read(),
+            Wish::Skin(asks) => asks.folders.iter().chain(&asks.web).all(chosen) && self.can_read(),
             Wish::Search(folders) => folders.iter().all(chosen),
             Wish::Change(f) => chosen(f),
-            Wish::Clips | Wish::Server(_) => true,
+            Wish::Clips | Wish::Server(_) | Wish::Helper(_) => true,
         }
     }
     /// Whether the skin may be told what this source says.
@@ -267,7 +267,7 @@ impl Desk {
     fn asks_by_itself(&self) -> bool {
         let asks = &self.live.skin().asks;
         let shows = !asks.folders.is_empty() || !asks.items.is_empty();
-        let reads = shows || asks.notifications || !asks.web.is_empty();
+        let reads = shows || asks.notifications || !asks.web.is_empty() || !asks.helpers.is_empty();
         self.leave.is_none() && !self.vain && (reads && self.can_read() || asks.windows)
     }
     /// Something that it would read is ready, or it reads nothing.
@@ -302,6 +302,11 @@ impl App {
         if self.desk.asks_for_search() && self.desk.visible() {
             let folders = self.desk.live.skin().search.clone();
             self.may(Wish::Search(folders), true);
+        }
+        if self.desk.visible() {
+            for w in self.unasked_helpers() {
+                self.may(w, true);
+            }
         }
     }
 

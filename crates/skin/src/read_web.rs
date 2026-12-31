@@ -1,11 +1,11 @@
 //! Reads `[data.name]` with `from = "web"`, and what a skin wants to be allowed on the web.
-use crate::ask::AskKind;
+use crate::ask::{AskKind, placeholder};
 use crate::feed::{MOST_FEEDS, STATES};
 use crate::read::named;
 use crate::reader::{Reader, Section, did_you_mean};
 use crate::skin::Skin;
-use crate::web::{Filling, Path, Web};
-use reshell_address::Host;
+use crate::web::{Filling, Path, Reads, Web};
+use reshell_address::{Host, Target};
 use toml::de::DeValue;
 
 /// Names in `pick` or in `row`.
@@ -31,7 +31,7 @@ const TAKEN: [&str; 14] = [
     "range",
 ];
 
-/// What the skin wants to be allowed, each as [`Host`] writes it.
+/// What the skin wants to be allowed, each as [`Host`] or [`Target::permission`] writes it.
 pub fn hosts(s: &Section) -> Vec<String> {
     let all = s.texts("web").unwrap_or_default();
     if let Some(h) = all.get(MOST_FEEDS) {
@@ -39,8 +39,19 @@ pub fn hosts(s: &Section) -> Vec<String> {
     }
     let mut out: Vec<String> = vec![];
     for (h, at) in all {
-        match Host::parse(h) {
-            Ok(h) if !out.contains(&h.to_string()) => out.push(h.to_string()),
+        if placeholder(h).is_some() {
+            // Its host stands here as soon as the person has filled it in. See `Skin::put_places`.
+            if !out.iter().any(|o| o == h) {
+                out.push(h.into());
+            }
+            continue;
+        }
+        let read = match Target::permitted(h) {
+            Some(t) => t.map(|t| t.permission()),
+            None => Host::parse(h).map(|h| h.to_string()),
+        };
+        match read {
+            Ok(h) if !out.contains(&h) => out.push(h),
             Ok(_) => {}
             Err(e) => s.rd.report(at, e),
         }
@@ -48,11 +59,47 @@ pub fn hosts(s: &Section) -> Vec<String> {
     out
 }
 
+/// What a feed gives, from the feed itself and from each of its entries. The crate `sources` uses the very same names.
+const FEED: [&str; 1] = ["title"];
+const FEED_ENTRY: [&str; 6] = ["id", "title", "text", "when", "link", "picture"];
+
 pub fn read(s: &Section) -> Option<Web> {
+    match s.choice("read", &[("json", Reads::Json), ("feed", Reads::Feed)]).unwrap_or_default() {
+        Reads::Json => json(s),
+        Reads::Feed => feed(s),
+    }
+}
+
+fn feed(s: &Section) -> Option<Web> {
+    for name in ["pick", "rows", "row", "pictures", "link"] {
+        if let Some(v) = s.get(name) {
+            let all = format!("{} and in its entries {}", FEED.join(", "), FEED_ENTRY[1..].join(", "));
+            s.rd.report(v.span().start, format!("a feed always gives {all}, so leave {name} out"));
+        }
+    }
     let every = s.number("every", 60.0..=86400.0).unwrap_or(900.0);
     let headers = headers(&s.sub("header"));
-    let (pick, row) = (names(&s.sub("pick")), names(&s.sub("row")));
-    let rows = s.text("rows").and_then(|(t, at)| path(t).map_err(|e| s.rd.report(at, e)).ok());
+    let (address, host) = place(s)?;
+    let all = |names: &[&str]| names.iter().map(|n| (n.to_string(), vec![n.to_string()])).collect();
+    Some(Web {
+        address,
+        host,
+        form: Reads::Feed,
+        headers,
+        every,
+        pick: all(&FEED),
+        // In sample.json. The feed itself has no such name.
+        rows: Some(vec!["entries".into()]),
+        row: all(&FEED_ENTRY),
+        pictures: vec!["picture".into()],
+        link: Some("link".into()),
+    })
+}
+
+fn json(s: &Section) -> Option<Web> {
+    let every = s.number("every", 60.0..=86400.0).unwrap_or(900.0);
+    let headers = headers(&s.sub("header"));
+    let Taken { pick, rows, row } = taken(s);
     let near = |n: &str, all: &[(String, Path)]| did_you_mean(n, all.iter().map(|p| p.0.as_str()));
     let mut pictures = vec![];
     for (n, at) in s.texts("pictures").unwrap_or_default() {
@@ -70,6 +117,24 @@ pub fn read(s: &Section) -> Option<Web> {
         }
         n.to_string()
     });
+    let (address, host) = place(s)?;
+    Some(Web { address, host, form: Reads::Json, headers, every, pick, rows, row, pictures, link })
+}
+
+/// What to take out of an answer in JSON, by names of one's own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Taken {
+    /// Single values, and where they are.
+    pub pick: Vec<(String, Path)>,
+    /// Where the list is.
+    pub rows: Option<Path>,
+    /// The same as `pick` for each entry, from there on.
+    pub row: Vec<(String, Path)>,
+}
+
+pub(crate) fn taken(s: &Section) -> Taken {
+    let (pick, row) = (names(&s.sub("pick")), names(&s.sub("row")));
+    let rows = s.text("rows").and_then(|(t, at)| path(t).map_err(|e| s.rd.report(at, e)).ok());
     match (s.has("rows"), s.has("row")) {
         (true, false) => s.rd.report(s.at, "rows needs row as well, such as row = { name = \"title\" }"),
         (false, true) => s.rd.report(s.at, "row needs rows as well: where the list is in the answer"),
@@ -79,16 +144,23 @@ pub fn read(s: &Section) -> Option<Web> {
         ),
         _ => {}
     }
+    Taken { pick, rows, row }
+}
+
+fn place(s: &Section) -> Option<(Filling, String)> {
     if !s.has("address") {
         s.rd.report(s.at, "this needs address = and what to ask, such as \"https://api.example.org/now\"");
     }
     let (text, at) = s.text("address")?;
-    let (address, host) = address(text).map_err(|e| s.rd.report(at, format!("address: {e}"))).ok()?;
-    Some(Web { address, host, headers, every, pick, rows, row, pictures, link })
+    address(text).map_err(|e| s.rd.report(at, format!("address: {e}"))).ok()
 }
 
-fn address(text: &str) -> Result<(Filling, Host), String> {
+/// The address, and its host as it stands in `web`.
+fn address(text: &str) -> Result<(Filling, String), String> {
     let f = Filling::parse(text)?;
+    if let Some(n) = f.whole() {
+        return Ok((f.clone(), format!("{{ask.{n}}}")));
+    }
     if text.contains('#') {
         return Err("a server never sees what comes after #, so leave it out".into());
     }
@@ -98,12 +170,13 @@ fn address(text: &str) -> Result<(Filling, Host), String> {
     if f.asks().next().is_some() && !rest.contains(['/', '?']) {
         return Err(
             "the host must stand here itself, because the person allows exactly that one. Answers can \
-                    come after it, as in \"https://api.example.org/{ask.town}\""
+                    come after it, as in \"https://api.example.org/{ask.town}\". Only a whole address can be \
+                    filled in, as in address = \"{ask.feed}\""
                 .into(),
         );
     }
     let whole = f.address(&|_| Some("x".into())).unwrap_or_else(|| Err("it is empty".into()))?;
-    Ok((f, whole.host))
+    Ok((f, whole.host.to_string()))
 }
 
 fn headers(s: &Section) -> Vec<(String, Filling)> {
@@ -177,8 +250,8 @@ fn path(t: &str) -> Result<Path, String> {
 
 /// What only shows when the whole file has been read.
 pub fn check(rd: &Reader, at: usize, skin: &Skin, w: &Web) {
-    let host = w.host.to_string();
-    if !skin.asks.web.contains(&host) {
+    let host = &w.host;
+    if !skin.asks.web.contains(host) {
         rd.report(at, format!("this needs permission: add web = [\"{host}\"] under [permissions]"));
     }
     for n in w.asks() {
@@ -187,7 +260,16 @@ pub fn check(rd: &Reader, at: usize, skin: &Skin, w: &Web) {
             Some(AskKind::Folder) => {
                 rd.report(at, format!("\"ask.{n}\" is a folder on this computer, which cannot go out"));
             }
-            Some(AskKind::Secret { to }) if *to != host => {
+            Some(AskKind::Address)
+                if w.address.whole() != Some(n) || w.headers.iter().any(|h| h.1.asks().any(|a| a == n)) =>
+            {
+                rd.report(at, format!("\"ask.{n}\" is a whole address, so it can only be all of address ="));
+            }
+            Some(k) if *k != AskKind::Address && w.address.whole() == Some(n) => {
+                let how = "needs kind = \"address\" to be the whole address. Otherwise the host must stand here itself";
+                rd.report(at, format!("\"ask.{n}\" {how}"));
+            }
+            Some(AskKind::Secret { to }) if to != host => {
                 rd.report(at, format!("the secret \"ask.{n}\" is only for {to}, and this asks {host}"));
             }
             _ => {}

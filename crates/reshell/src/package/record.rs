@@ -47,8 +47,11 @@ impl Installed {
 
 /// All of them, the last one at the end.
 pub fn read(own: &Path) -> Vec<Installed> {
-    let text = std::fs::read(own.join(NAME)).unwrap_or_default();
-    let (all, whole) = parse(&String::from_utf8_lossy(&text));
+    understood(own, &store::read(own, NAME))
+}
+
+fn understood(own: &Path, text: &str) -> Vec<Installed> {
+    let (all, whole) = parse(text);
     if !whole {
         eprintln!("Not all of {} makes sense, so some skins cannot be updated", own.join(NAME).display());
     }
@@ -57,7 +60,7 @@ pub fn read(own: &Path) -> Vec<Installed> {
 
 /// Remember this one, in place of what was known about its folder.
 pub fn add(own: &Path, new: Installed) -> Result<(), String> {
-    let mut all = read(own);
+    let mut all = understood(own, &store::try_read(own, NAME)?);
     all.retain(|i| plain(&i.folder) != plain(&new.folder));
     all.push(new);
     store::write(own, NAME, &written(&all), |old| parse(old).1)

@@ -42,7 +42,7 @@ pub fn whole_name(s: &Service) -> String {
 
 impl Services {
     pub fn read(folder: &Path) -> Services {
-        let text = std::fs::read_to_string(folder.join(NAME)).unwrap_or_default();
+        let text = store::read(folder, NAME);
         let mut out = Services { folder: folder.into(), clients: parse(&text).0, ..Default::default() };
         out.look();
         out

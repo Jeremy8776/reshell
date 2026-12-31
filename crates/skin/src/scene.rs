@@ -1,7 +1,9 @@
 //! The picture a skin makes of the current state: a tree of nodes with a place, a look, content, a name
 //! and what can be done with it. Drawing, clicking and screen readers all use this one record, so they
 //! cannot disagree. All of it says where things belong; getting there is up to [`Motion`].
+use crate::curve::Run;
 use crate::join::{Glass, Joint};
+use crate::lettering::{Cast, Typeface};
 use crate::props::{Align, Backdrop};
 use crate::pull::is_seam;
 use crate::skin::Trigger;
@@ -11,6 +13,12 @@ use smooth_shapes::{Rect, color::Color};
 pub trait Measure {
     /// Width and height of one line of text.
     fn line(&self, text: &str, size: f32, weight: u16) -> (f32, f32);
+
+    /// The same in a face of its own.
+    fn faced(&self, text: &str, size: f32, weight: u16, face: &Typeface) -> (f32, f32) {
+        let (w, h) = self.line(text, size, weight);
+        (w + face.spacing * text.chars().count().saturating_sub(1) as f32, h)
+    }
 }
 
 /// What can glide, apart from the place in the holder.
@@ -30,6 +38,9 @@ pub struct Look {
     pub under: Color,
     /// Of text, symbols, rings and figures.
     pub ink: Color,
+    /// Of the shadow and the outline of text.
+    pub shade: Color,
+    pub rim: Color,
 }
 
 /// How to get from the look before to this one.
@@ -59,6 +70,11 @@ pub enum Art {
         version: u32,
     },
     Picture(String),
+    /// A drawing beside the skin file, sharp at any size. `tint`: all of it in the colour of the ink.
+    Drawing {
+        file: String,
+        tint: bool,
+    },
     /// A picture file that the control panel names. It fills the box, corners and all.
     Photo(String),
     /// The live picture of this window. Windows itself lays it above everything else in the panel.
@@ -73,10 +89,19 @@ pub enum Art {
         /// Shown until then, and for a file that has none.
         icon: Option<(u64, u32)>,
     },
-    /// `value` is 0 to 1 and glides.
+    /// `value` is 0 to 1 and glides. In degrees: where it begins, clockwise from the top, and how far it goes when it is full,
+    /// which is below 0 for the other way round.
     Ring {
         width: f32,
         value: f32,
+        from: f32,
+        sweep: f32,
+    },
+    /// What a graph is made of.
+    Curve {
+        runs: Vec<Run>,
+        /// 0: it is closed and filled.
+        line: f32,
     },
     Figure {
         points: Vec<(f32, f32)>,
@@ -91,7 +116,13 @@ pub struct Text {
     pub lines: Vec<(String, Rect)>,
     pub size: f32,
     pub weight: u16,
+    pub face: Typeface,
     pub align: Align,
+    /// How much wider each space of these lines is, so that they end at both sides. Empty: none of them.
+    pub spread: Vec<f32>,
+    /// It has a shadow, in the colour `shade` of its look, or an outline as thick as this, in the colour `rim`.
+    pub shadow: Option<Cast>,
+    pub outline: Option<f32>,
     /// Left out where there is no room. A text field scrolls instead, by this much.
     pub scroll: f32,
     /// In a field that has the focus: the place of the caret, and of what is selected.

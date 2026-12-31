@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::apps;
 use crate::permit;
 use crate::programs::is_program;
+use crate::region;
 use reshell_skin::{Action, Effect, Record, Scope, Trigger, Val, Who, World, answers, within};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -222,6 +223,7 @@ impl App {
         let now = Instant::now();
         let world = World {
             data: &self.data,
+            names: region::of(self.desk.live.skin(), self.names),
             apps: &self.buttons,
             programs: &self.programs.list,
             tray: &self.tray_icons.list,
@@ -273,6 +275,29 @@ impl App {
         for (who, todo) in news {
             self.run(&todo, &who);
         }
+    }
+
+    /// Graphs take what they need of the values that are known now, and only those that somebody can see. When the next
+    /// samples are due is part of [`reshell_skin::Session::next`].
+    pub fn follow_graphs(&mut self) {
+        let (skin, session) = (self.desk.live.skin(), &self.desk.session);
+        let seen = |v: &&crate::view::View| {
+            v.shown() && !v.covered() && !v.is_minimised() && session.is_open(skin, v.panel)
+        };
+        let mut seen: Vec<usize> = self.desk.views.iter().filter(seen).map(|v| v.panel).collect();
+        seen.sort_unstable();
+        seen.dedup();
+        let world = World {
+            data: &self.data,
+            apps: &self.buttons,
+            programs: &self.programs.list,
+            tray: &self.tray_icons.list,
+            active: self.active.map(|a| a as u64),
+            pins: &self.bar.pins,
+            notices: self.bar.notices(&self.desk),
+            names: region::of(skin, self.names),
+        };
+        self.desk.changed |= self.desk.session.follow_graphs(skin, &seen, &world, Instant::now());
     }
 
     /// The shared timer went off.

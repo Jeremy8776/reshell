@@ -1,0 +1,74 @@
+# Sound: bars that move with whatever plays on the computer, from low tones on the left to high ones on the right.
+# Shows: a source of sound, a list of it, and a meter that stands upright because it is turned.
+
+format = 2
+name = "Sound"
+about = "Bars on the desktop that move with the music."
+kind = "widget"
+
+# How loud it is now, nothing else. Without sound, and while the desktop cannot be seen, nothing is listened to.
+[data.sound]
+from = "sound"
+bands = 24                                  # 1 to 64
+
+[colors]
+paper = "#14191fec"
+raised = "#ffffff1f"
+ink = "#f1f5f7"
+line = "#ffffff1f"
+accent = "#6fd6c4"
+
+[springs]
+beat = { speed = 45, damping = 1 }          # quick, or it would lag behind the music
+
+[panel.sound]
+place = "free"
+x = 60
+y = 60
+layer = "desktop"                           # below all windows
+drag = true
+padding = [22, 24]
+radius = 24
+background = "paper"
+text_color = "ink"
+border = "line"
+content = ["bars"]
+
+[part.bars]
+type = "list"
+of = "data.sound"
+each = "bar"
+none = "nothing"                            # the computer has no output for sound
+direction = "row"
+gap = 6
+label = "How loud the sound is"
+
+[part.bar]                                  # as high as a bar can be
+type = "stack"
+width = 8
+height = 112
+content = ["rest", "level"]
+
+[part.rest]                                 # what is there in silence
+type = "shape"
+width = 8
+height = 8
+radius = 4
+align = "bottom"
+background = "raised"
+
+[part.level]
+type = "meter"
+value = "item.value"                        # 0 to 1
+width = 112                                 # it lies on its side, so this is how high it is
+height = 8
+radius = 4
+rotate = -90
+fill = "accent"
+background = "none"
+move = "beat"
+
+[part.nothing]
+text = "No sound output"
+opacity = 0
+when."data.sound.failed" = { opacity = 1 }

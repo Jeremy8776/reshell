@@ -1,6 +1,7 @@
 //! One queue for everything that happens. Window procedures, system callbacks and worker threads only
 //! put events in; the main loop takes them out. So no code of ours runs inside a callback of Windows.
 use crate::carry::{Cargo, Step as CargoStep};
+use crate::commanding::Wanted;
 use crate::controls::{News, Seen};
 use crate::owners::Owner;
 use crate::programs::Installed;
@@ -153,6 +154,8 @@ pub enum Event {
     Icon,
     /// This package was opened, for example with a double-click.
     Package(PathBuf),
+    /// Another program wants this. The answer goes to that window.
+    Command(Wanted, isize),
     Timer(usize),
     /// Screens, scaling, the usable area or Windows' own look may have changed.
     Settings,

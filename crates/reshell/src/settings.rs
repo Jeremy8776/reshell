@@ -4,6 +4,8 @@ use crate::combo::Combo;
 use crate::store::{self, broken_name, line};
 use crate::theme::{Pick, Picks, picks_in};
 use crate::update::Version;
+use crate::words;
+use crate::zoom::{self, Zooms};
 use std::path::{Path, PathBuf};
 
 const NAME: &str = "settings.toml";
@@ -30,6 +32,12 @@ pub struct Settings {
     pub off_grid: bool,
     /// The lines of the grid are on every screen.
     pub grid_lines: bool,
+    /// How large the person wants to see all skins, and single ones by their files.
+    pub zooms: Zooms,
+    /// The files of the skins that the mouse goes through.
+    pub click_through: Vec<PathBuf>,
+    /// The language of the control panel, such as "de". `None`: that of Windows.
+    pub language: Option<String>,
     /// The first page of the control panel does not say what to do next.
     pub no_steps: bool,
     /// The file of the theme that lies over all skins.
@@ -40,6 +48,8 @@ pub struct Settings {
     pub theme_wallpaper: bool,
     /// Whether to ask GitHub once a day for a newer Reshell. `None`: the person has not said yet, so nobody asks.
     pub look_for_updates: Option<bool>,
+    /// Go online through the proxy that Windows is told to use.
+    pub use_proxy: bool,
     /// The person does not want to hear of this version again.
     pub skip_version: Option<Version>,
 }
@@ -47,6 +57,29 @@ pub struct Settings {
 /// Text as a TOML file writes it.
 pub fn quoted(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// Those that are paths, and whether all of them were.
+fn paths(name: &str, value: &toml::de::DeValue) -> Result<(Vec<PathBuf>, Result<(), String>), String> {
+    let wrong = || format!("{name} must be a list of paths, such as [\"C:/skins/dock/skin.toml\"]");
+    let all = value.as_array().ok_or_else(wrong)?;
+    let paths: Vec<PathBuf> = all.iter().filter_map(|v| v.get_ref().as_str()).map(PathBuf::from).collect();
+    let whole = if paths.len() == all.len() { Ok(()) } else { Err(wrong()) };
+    Ok((paths, whole))
+}
+
+/// The same as a file has it.
+fn list(name: &str, all: &[PathBuf]) -> String {
+    let lines = all.iter().map(|s| format!("    {},\n", quoted(&s.display().to_string())));
+    let lines = lines.collect::<String>();
+    if all.is_empty() { format!("{name} = []\n") } else { format!("{name} = [\n{lines}]\n") }
+}
+
+fn percent(name: &str, value: &toml::de::DeValue) -> Result<u16, String> {
+    let number = value.as_integer().and_then(|n| i64::from_str_radix(n.as_str(), n.radix()).ok());
+    number.and_then(zoom::valid).ok_or_else(|| {
+        format!("{name} must be a whole number from {} to {}, in percent", zoom::LEAST, zoom::MOST)
+    })
 }
 
 impl Settings {
@@ -105,8 +138,14 @@ impl Settings {
             "snap_to_grid" => self.off_grid = !yes_or_no()?,
             "show_grid" => self.grid_lines = yes_or_no()?,
             "next_steps" => self.no_steps = !yes_or_no()?,
+            "language" => {
+                let code = value.as_str().filter(|c| words::valid(c));
+                let wrong = "language must be the name of a language file, such as \"de\", or \"en\"";
+                self.language = Some(code.ok_or(wrong)?.to_lowercase());
+            }
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
+            "use_proxy" => self.use_proxy = yes_or_no()?,
             "skip_version" => {
                 let version = value.as_str().and_then(Version::of_release);
                 self.skip_version =
@@ -117,13 +156,14 @@ impl Settings {
                 self.theme = Some(file.into());
             }
             "skins" => {
-                let wrong = "skins must be a list of paths, such as [\"C:/skins/dock/skin.toml\"]";
-                let all = value.as_array().ok_or(wrong)?;
-                let paths = all.iter().filter_map(|v| v.get_ref().as_str()).map(PathBuf::from);
-                let paths: Vec<PathBuf> = paths.collect();
-                let whole = paths.len() == all.len();
-                self.skins = (whole || !paths.is_empty()).then_some(paths);
-                return if whole { Ok(()) } else { Err(wrong.into()) };
+                let (all, whole) = paths(name, value)?;
+                self.skins = (whole.is_ok() || !all.is_empty()).then_some(all);
+                return whole;
+            }
+            "click_through" => {
+                let whole;
+                (self.click_through, whole) = paths(name, value)?;
+                return whole;
             }
             // From the time when only one could be on. The next change writes a list.
             "skin" => {
@@ -134,6 +174,20 @@ impl Settings {
                 let keys = value.as_str().ok_or("it has to be a text".to_string()).and_then(Combo::parse);
                 let wrong = |e| format!("shortcut must be keys such as \"ctrl+alt+k\": {e}");
                 self.shortcut = Some(keys.map_err(wrong)?);
+            }
+            "zoom" => self.zooms.all = Some(percent("zoom", value)?),
+            "skin_zoom" => {
+                let all =
+                    value.as_table().ok_or("skin_zoom must be a table of files with a number for each")?;
+                let mut wrong = vec![];
+                for (file, n) in all {
+                    let file = file.get_ref();
+                    match percent(&format!("the zoom of {file}"), n.get_ref()) {
+                        Ok(p) => self.zooms.skins.push((PathBuf::from(&**file), p)),
+                        Err(e) => wrong.push(e),
+                    }
+                }
+                return if wrong.is_empty() { Ok(()) } else { Err(wrong.join(". ")) };
             }
             "skin_shortcuts" => {
                 let all =
@@ -175,9 +229,11 @@ impl Settings {
         }
         if let Some(all) = &self.skins {
             text += "\n# The skins that are on, by their files. The first has the first right to an edge and the shortcut.\n";
-            let lines = all.iter().map(|s| format!("    {},\n", quoted(&s.display().to_string())));
-            let lines = lines.collect::<String>();
-            text += &if all.is_empty() { "skins = []\n".into() } else { format!("skins = [\n{lines}]\n") };
+            text += &list("skins", all);
+        }
+        if !self.click_through.is_empty() {
+            text += "\n# The mouse goes through these skins to what is below them. Their page in the control panel has the switch.\n";
+            text += &list("click_through", &self.click_through);
         }
         if let Some(theme) = &self.theme {
             text += "\n# The colours that lie over all skins that are on. The files of the skins stay as they are.\n";
@@ -210,6 +266,18 @@ impl Settings {
         if self.grid_lines {
             text += "\n# The lines of the grid are on every screen.\nshow_grid = true\n";
         }
+        if let Some(p) = self.zooms.all {
+            text += &format!(
+                "\n# How large all skins are, in percent, from {} to {}. A skin with a line in [skin_zoom] has its own.\n",
+                zoom::LEAST,
+                zoom::MOST
+            );
+            text += &format!("zoom = {p}\n");
+        }
+        if let Some(code) = &self.language {
+            text += "\n# The language of the control panel. Without this line it is that of Windows, or English.\n";
+            text += &format!("language = {}\n", quoted(code));
+        }
         if self.no_steps {
             text +=
                 "\n# The first page of the control panel does not say what to do next.\nnext_steps = false\n";
@@ -217,6 +285,10 @@ impl Settings {
         if let Some(look) = self.look_for_updates {
             text += "\n# Ask GitHub once a day whether there is a newer Reshell. Without this line Reshell asks you first.\n";
             text += &format!("look_for_updates = {look}\n");
+        }
+        if self.use_proxy {
+            text += "\n# Go online through the proxy that Windows is told to use. The proxy sees every host that is asked, and Reshell\n";
+            text += "# cannot see where a name leads behind it.\nuse_proxy = true\n";
         }
         if let Some(v) = self.skip_version {
             text += &format!("\n# Say nothing about this version.\nskip_version = \"{v}\"\n");
@@ -228,6 +300,11 @@ impl Settings {
                 format!("{} = {}\n", quoted(&f.display().to_string()), quoted(&k.name()))
             };
             text += &self.skin_shortcuts.iter().map(one).collect::<String>();
+        }
+        if !self.zooms.skins.is_empty() {
+            text += "\n# How large single skins are, by their files, in percent.\n[skin_zoom]\n";
+            let one = |(f, p): &(PathBuf, u16)| format!("{} = {p}\n", quoted(&f.display().to_string()));
+            text += &self.zooms.skins.iter().map(one).collect::<String>();
         }
         if !self.skin_themes.is_empty() {
             text += "\n# The colours of single skins, by their files: the file of a theme, or \"none\" for those of the skin itself.\n";
@@ -268,6 +345,16 @@ mod tests {
                 replace_explorer: hide_taskbar,
                 off_grid: hide_taskbar,
                 grid_lines: hide_taskbar,
+                click_through: if hide_taskbar { vec!["a/skin.toml".into()] } else { vec![] },
+                zooms: Zooms {
+                    all: hide_taskbar.then_some(125),
+                    skins: if hide_taskbar {
+                        vec![(r"C:\my skins\a.b\skin.toml".into(), 50)]
+                    } else {
+                        vec![]
+                    },
+                },
+                language: hide_taskbar.then(|| "pt-br".into()),
                 no_steps: hide_taskbar,
                 theme: hide_taskbar.then(|| r"E:\it's\themes\paper\theme.toml".into()),
                 skin_themes: if hide_taskbar {
@@ -279,6 +366,7 @@ mod tests {
                     vec![]
                 },
                 theme_wallpaper: hide_taskbar,
+                use_proxy: hide_taskbar,
                 look_for_updates: skins_said.then_some(hide_taskbar),
                 skip_version: Version::parse("0.2.0").filter(|_| hide_taskbar),
             };
@@ -317,7 +405,16 @@ mod tests {
             ("snap_to_grid = 8", "true or false"),
             ("show_grid = 8", "true or false"),
             ("theme_wallpaper = 1", "true or false"),
+            ("click_through = true", "list"),
+            ("click_through = ['a', 1]", "list"),
+            ("zoom = 40", "50 to 300"),
+            ("zoom = 1.5", "whole number"),
+            ("zoom = '100'", "whole number"),
+            ("skin_zoom = 100", "a table"),
+            ("skin_zoom = { 'a' = 301 }", "the zoom of a"),
+            ("use_proxy = 'yes'", "true or false"),
             ("look_for_updates = 'daily'", "true or false"),
+            ("language = '../de'", "language file"),
             ("skip_version = 'new'", "0.2.0"),
             ("skip_version = 2", "0.2.0"),
             // Neither would be the same after the next writing.

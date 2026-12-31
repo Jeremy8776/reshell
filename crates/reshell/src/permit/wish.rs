@@ -5,7 +5,8 @@
 //! - The text says all that a yes covers. What is not in it is another question.
 //! - A skin chooses its own name, so a name is shown as a name: on one line, not long, and with nothing in it that hides
 //!   or turns round what stands beside it.
-use reshell_skin::{Asks, COMPUTER, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
+use crate::helpers::Plan;
+use reshell_skin::{Ask, AskKind, Asks, COMPUTER, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
 
 /// Letters of the name of a skin in a question.
 const LONGEST_NAME: usize = 40;
@@ -22,10 +23,12 @@ pub enum Wish {
     Search(Vec<String>),
     /// Go to this other computer, such as `\\server`. It only comes up when the person names one.
     Server(String),
+    /// Run this program of the person. It is asked once, whichever skins read it.
+    Helper(Box<Plan>),
 }
 
 impl Wish {
-    /// All that this skin can ever ask for, the most general first. But for other computers, which nobody knows before.
+    /// All that this skin can ever ask for, the most general first. But for other computers and helpers, which nobody knows before.
     pub fn all(skin: &Skin) -> Vec<Wish> {
         let first = (!skin.asks.nothing()).then(|| Wish::Skin(skin.asks.clone()));
         let clips = skin.clipboard.then_some(Wish::Clips);
@@ -45,13 +48,20 @@ impl Wish {
                 vec![format!("show the folders that the computer {} shares, and open the files there that you click", name(server))]
             }
             Wish::Change(folder) => {
-                let inside = if [COMPUTER, NETWORK].contains(&&folder[..]) { "" } else { " and in all folders inside it" };
-                vec![format!(
-                    "change files in {}{inside}: give them another name, move them, put them into the Recycle Bin, copy \
-                     files into it and make new files and folders",
-                    whose(folder)
-                )]
+                let whose = whose(folder);
+                vec![if [COMPUTER, NETWORK].contains(&&folder[..]) {
+                    format!(
+                        "change files in {whose}: give them another name, move them, put them into the Recycle Bin, copy \
+                         files into it and make new files and folders"
+                    )
+                } else {
+                    format!(
+                        "change files in {whose} and in all folders inside it: give them another name, move them, put them \
+                         into the Recycle Bin, copy files into it and make new files and folders"
+                    )
+                }]
             }
+            Wish::Helper(p) => vec![format!("run {}", p.command())],
             Wish::Clips => vec![
                 "show the texts that you have copied, in all programs. There can be passwords, codes and private messages \
                  among them"
@@ -75,6 +85,11 @@ impl Wish {
             Wish::Change(_) => "Only when you click that in it, and nothing is deleted for good.",
             Wish::Server(_) => {
                 "Windows signs in there with your account, and that computer sees what you open. Allow it only for one that you know."
+            }
+            Wish::Helper(_) => {
+                "This program can do everything that you can do on this computer: read and change your files, and go online. \
+                 Reshell cannot hold it back, and cannot see what is in it. Allow it only if you know where it comes from. It runs \
+                 while a panel shows what it says."
             }
             Wish::Clips => "Changes only when you click them. Reshell keeps no copy.",
             Wish::Search(_) => {
@@ -106,15 +121,8 @@ pub fn name(given: &str) -> String {
     if short.is_empty() { "A skin without a name".into() } else { short }
 }
 
-/// What the person has to know about a skin that reaches out: where to, what it is told on the way, and what else it
-/// sees on this computer. `None`: it never leaves the computer.
-///
-/// Windows' titles and what is playing need no permission, because without the web nothing can come of it. So they are
-/// named here. `needs`: also those of its scripts.
-pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
-    if skin.asks.web.is_empty() {
-        return None;
-    }
+/// What of the person's own this skin sees on this computer.
+fn sees(skin: &Skin, needs: &Needs) -> Vec<String> {
     let has = |is: fn(&Origin) -> bool| skin.feeds.iter().any(|f| is(&f.from));
     let mut sees: Vec<String> = vec![];
     let mut see = |yes: bool, what: &str| sees.extend(yes.then(|| what.to_string()));
@@ -124,13 +132,37 @@ pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
     see(skin.clipboard, "what you copy");
     see(needs.apps || skin.asks.windows, "the titles of your windows");
     see(has(|o| matches!(o, Origin::Media)), "what you are playing");
+    see(has(|o| matches!(o, Origin::Sound { .. })), "how loud the sound of this computer is");
+    see(needs.identity, "your name and the name of this computer in Windows");
+    see(needs.address, "the addresses of this computer in the network");
+    see(!skin.asks.helpers.is_empty(), "what your helpers say");
+    sees
+}
 
+/// Whether it goes online and sees something of the person's own. Then nothing that it does may change what goes out, see
+/// `Desk::shown_sources`.
+pub fn sees_and_goes_online(skin: &Skin, needs: &Needs) -> bool {
+    !skin.asks.web.is_empty() && !sees(skin, needs).is_empty()
+}
+
+/// What the person has to know about a skin that reaches out: where to, what it is told on the way, and what else it
+/// sees on this computer. `None`: it never leaves the computer.
+///
+/// Windows' titles and what is playing need no permission, because without the web nothing can come of it. So they are
+/// named here. `needs`: also those of its scripts.
+pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
+    if skin.asks.web.is_empty() {
+        return None;
+    }
+    let sees = sees(skin, needs);
     let web = skin.feeds.iter().filter_map(|f| match &f.from {
         Origin::Web(w) => Some(w),
         _ => None,
     });
     let mut told: Vec<String> = vec![];
-    for a in web.flat_map(|w| w.asks()).filter_map(|n| skin.asked(n)) {
+    // A whole address is where it asks, which the question says already.
+    let along = |a: &&Ask| a.kind != AskKind::Address;
+    for a in web.flat_map(|w| w.asks()).filter_map(|n| skin.asked(n)).filter(along) {
         let one = format!("\"{}\"", name(&a.label));
         if !told.contains(&one) {
             told.push(one);
@@ -193,6 +225,8 @@ mod tests {
                    [data.w]\nfrom='web'\naddress='https://a.example/{ask.town}'\npick={t='t'}\n";
         let plain = online(&skin(web)).unwrap();
         assert_eq!(plain, "Of yours it sends only what you fill in as \"Your town\".");
+        let feed = "[permissions]\nweb=['{ask.f}']\n[ask.f]\nkind='address'\n[data.w]\nfrom='web'\nread='feed'\naddress='{ask.f}'\n";
+        assert_eq!(online(&skin(feed)).unwrap(), "It sends nothing of yours along.");
         // It shows window titles, for which nobody is asked.
         let both = format!(
             "{web}[panel.p]\ncontent=['l']\n[part.l]\ntype='list'\nof='apps'\neach='x'\n[part.x]\ntext='{{item.title}}'"
@@ -202,8 +236,17 @@ mod tests {
             both.contains("the titles of your windows") && both.contains("where this skin comes from"),
             "{both}"
         );
+        let more = "[data.s]\nfrom='sound'\n[panel.p]\ncontent=['a','b']\n[part.a]\ntext='{user}'\n[part.b]\n\
+                    text='{network.address}'\n";
+        let more = online(&skin(&format!("{web}{more}"))).unwrap();
+        for what in ["how loud", "your name", "the addresses of this computer"] {
+            assert!(more.contains(what), "{more}");
+        }
         let clips = web.replace("web=", "clipboard=true\nweb=") + "[data.c]\nfrom='clipboard'";
         assert!(online(&skin(&clips)).unwrap().contains("what you copy"));
+        let helps = web.replace("web=", "helpers=['gpu']\nweb=")
+            + "[data.c]\nfrom='helper'\nhelper='gpu'\npick={h='t'}";
+        assert!(online(&skin(&helps)).unwrap().contains("what your helpers say"));
         let none = online(&skin("[permissions]\nweb=['a.example']")).unwrap();
         assert_eq!(none, "It sends nothing of yours along.");
     }

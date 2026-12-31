@@ -1,5 +1,6 @@
 //! What stands in the window: the questions as rows, and the words around them.
 use super::{ALL_COVERS_ONLINE, Row};
+use crate::permit::Wish;
 use reshell_skin::{Record, Val};
 
 fn text(s: impl Into<String>) -> Val {
@@ -7,6 +8,23 @@ fn text(s: impl Into<String>) -> Val {
 }
 
 fn row(r: &Row) -> Record {
+    // A program is no wish of the skin, and the answer counts for all skins.
+    if let Wish::Helper(p) = &r.wish {
+        let (name, run) = (crate::permit::name(&p.name), p.command());
+        return Record::from([
+            ("id".into(), text(r.id.to_string())),
+            ("title".into(), text(format!("Run your helper \"{name}\"?"))),
+            ("what".into(), text(&run)),
+            ("note".into(), text(r.wish.note())),
+            ("reach".into(), text("")),
+            (
+                "folder".into(),
+                text(format!("\"{}\" reads it. It is in {}", r.name, p.program.folder.display())),
+            ),
+            ("yes".into(), text(format!("Allow the helper \"{name}\" to run {run}"))),
+            ("no".into(), text(format!("Do not allow the helper \"{name}\" to run {run}"))),
+        ]);
+    }
     let lines = r.wish.lines();
     let what = match &lines[..] {
         [one] => one.clone(),
@@ -29,13 +47,25 @@ fn row(r: &Row) -> Record {
 fn all(rows: &[Row]) -> Option<String> {
     let n = rows.iter().filter(|r| r.covered()).count();
     let all = n == rows.len();
-    (n > 1).then(|| if all { format!("Allow all {n}") } else { format!("Allow all {n} that stay offline") })
+    // A program can go online by itself, so then nobody can say that these are all that stay offline.
+    let programs = rows.iter().any(Row::is_program);
+    (n > 1).then(|| match (all, programs) {
+        (true, _) => format!("Allow all {n}"),
+        (_, true) => format!("Allow the other {n}"),
+        _ => format!("Allow all {n} that stay offline"),
+    })
 }
 
 pub fn values(rows: &[Row]) -> Record {
     let (online, home): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|r| r.online.is_some());
     let list = |all: Vec<&Row>| Val::List(all.into_iter().map(row).collect());
-    let title = if rows.len() == 1 { "May this skin do that?" } else { "What may your skins do?" };
+    let title = if rows.len() == 1 && rows[0].is_program() {
+        "May this program run?"
+    } else if rows.len() == 1 {
+        "May this skin do that?"
+    } else {
+        "What may your skins do?"
+    };
     let apart = !ALL_COVERS_ONLINE && !online.is_empty() && !home.is_empty();
     let button = all(rows);
     Record::from([

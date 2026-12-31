@@ -1,12 +1,6 @@
 -- Makes the pages of the calendar: six weeks, with the ends of the months beside it, and a dot where something is on.
 -- Days are written as "2027-01-03", as in every list of events and tasks. In that form a later one is a greater text.
-local FIRST = 1 -- the day a week begins with: 1 is Monday, 0 is Sunday
-local NAMES = {
-	"January", "February", "March", "April", "May", "June",
-	"July", "August", "September", "October", "November", "December",
-}
-
-local WEEK = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
+-- The names of days and months are not here: the skin writes dates in the language of the person.
 
 local year, month = 0, 0 -- of the page that is open
 
@@ -63,7 +57,8 @@ local function busy(days)
 end
 
 function page()
-	local before = (weekday_of_first(year, month) - FIRST) % 7
+	-- The day a week begins with, as chosen in Windows: 1 is Monday, 0 is Sunday. For one of your own write it here instead.
+	local before = (weekday_of_first(year, month) - data.week_first) % 7
 	local last = length(year, month)
 	local all, days = {}, {}
 	for i = 1, 42 do
@@ -79,7 +74,6 @@ function page()
 			id = i,
 			text = tostring(number),
 			day = day,
-			label = WEEK[(FIRST + i - 1) % 7 + 1] .. " " .. number .. (if full[day] then ", something is on" else ""),
 			other = other,
 			today = not other and day == now,
 			busy = full[day] or false,
@@ -88,7 +82,13 @@ function page()
 	end
 	my.first = all[1]
 	my.days = days
-	my.month = NAMES[month] .. " " .. year
+	my.month = written(year, month, 1)
+	-- The first row, for the names of the weekdays above it.
+	local week = {}
+	for i = 1, 7 do
+		week[i] = { id = i, day = all[i] }
+	end
+	my.week = week
 end
 
 local function go(by)
@@ -109,20 +109,14 @@ function next()
 	go(1)
 end
 
-local function choose_day(day, weekday)
-	my.day = day
-	local m, d = tonumber(string.sub(day, 6, 7)), tonumber(string.sub(day, 9, 10))
-	my.day_name = WEEK[weekday + 1] .. " " .. d .. " " .. NAMES[m]
-end
-
 function choose(event)
-	choose_day(event.item.day, (FIRST + event.item.id - 1) % 7)
+	my.day = event.item.day
 	page()
 end
 
 function today()
 	year, month = data.year, data.month
-	choose_day(written(data.year, data.month, data.day), data.weekday)
+	my.day = written(data.year, data.month, data.day)
 	page()
 end
 

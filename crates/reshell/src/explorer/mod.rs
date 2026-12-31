@@ -111,7 +111,8 @@ impl App {
 
     /// Watch only while it is wanted and a skin has a use for it.
     fn watch_folders(&mut self) {
-        let want = self.folders.wanted && !self.folders.failed && self.answers_folders().is_some();
+        let wanted = self.folders.wanted && !self.folders.failed && !self.holds_back();
+        let want = wanted && self.answers_folders().is_some();
         if want == self.folders.watch.is_some() {
             return;
         }

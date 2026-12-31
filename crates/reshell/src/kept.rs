@@ -15,7 +15,8 @@ const EDGES: [(&str, Edge); 4] =
 pub enum At {
     /// A bar: its edge, and its middle as a share of that edge.
     Edge(Edge, f32),
-    /// The upper left corner of a free panel, in pixels of the skin.
+    /// The upper left corner of a free panel, in device-independent pixels of its screen, whatever the zoom of its skin is. So it
+    /// stays where it is when the person changes that.
     Free(f32, f32),
     /// The same of an ordinary window, and its size.
     Window(Rect),
@@ -23,6 +24,19 @@ pub enum At {
     Full(Rect),
     /// It takes a part of its screen, and this second one is where it goes back to.
     Part(Rect, Rect),
+}
+
+impl At {
+    /// From pixels of a skin to those of the screen, or back.
+    pub fn scaled(self, by: f32) -> At {
+        match self {
+            At::Edge(..) => self,
+            At::Free(x, y) => At::Free(x * by, y * by),
+            At::Window(r) => At::Window(r.scale(by)),
+            At::Full(r) => At::Full(r.scale(by)),
+            At::Part(now, was) => At::Part(now.scale(by), was.scale(by)),
+        }
+    }
 }
 
 /// Four numbers in a row, as a place and a size.
@@ -52,8 +66,8 @@ pub struct Places(pub(crate) Vec<Kept>);
 impl Places {
     /// A panel that is not in the file, or not in a way that makes sense, is where its skin says.
     pub fn read(folder: &Path) -> Places {
-        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
-        let (places, whole) = Places::parse(&String::from_utf8_lossy(&text));
+        let text = store::read(folder, NAME);
+        let (places, whole) = Places::parse(&text);
         if !whole {
             let file = folder.join(NAME);
             eprintln!("Not all of {} makes sense, so some panels are where their skins say", file.display());

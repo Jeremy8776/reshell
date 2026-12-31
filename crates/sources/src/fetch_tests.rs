@@ -118,7 +118,7 @@ fn a_public_name_that_leads_home_is_not_asked() {
     // A name can lead somewhere else a moment later. Then somebody may hear a knock, and nothing is said.
     let u = url(&format!("https://example.org:{}/secret", s.port));
     let until = Instant::now() + Duration::from_secs(5);
-    let e = wire::go(&u, &key(), None, Most { good: MOST, no: 0 }, until, Some("127.0.0.1"))
+    let e = wire::go(&u, &key(), None, Most { good: MOST, no: 0 }, until, Some("127.0.0.1"), None)
         .map(|r| r.status)
         .unwrap_err();
     assert!(e.contains("leads to a device at home"), "{e}");
@@ -252,4 +252,70 @@ fn one_question_after_the_other_to_a_server_that_keeps_connections_open() {
     assert!(all.iter().all(|a| a.as_deref() == Ok(b"hi")), "{all:?}, over {connections} connections");
     // Where it goes is looked at when a connection is made, so each question makes its own.
     assert_eq!(connections, 4);
+}
+
+/// One that goes through a proxy at this server. Its host does not exist, so nothing else could answer.
+fn through(s: &Server, form: Option<&str>) -> Result<u32, String> {
+    let until = Instant::now() + Duration::from_secs(5);
+    let most = Most { good: MOST, no: 0 };
+    wire::through(
+        &url("https://nobody.example/secret?key=1"),
+        &key(),
+        form,
+        most,
+        until,
+        &format!("127.0.0.1:{}", s.port),
+    )
+    .map(|r| r.status)
+}
+
+#[test]
+fn a_proxy_hears_the_host_and_no_sign_in() {
+    let s = Server::new(|_, _| {
+        b"HTTP/1.1 407 Who\r\nProxy-Authenticate: Negotiate\r\nProxy-Authenticate: NTLM\r\nProxy-Authenticate: Basic realm=\"x\"\r\n\
+          Content-Length: 0\r\n\r\n"
+            .to_vec()
+    });
+    for form in [None, Some("a=b")] {
+        let e = through(&s, form).unwrap_err();
+        assert!(e.contains("name and a password") && e.contains(crate::proxy::PROXY_SETTING), "{e}");
+    }
+    let asked = s.asked();
+    // Once each. A second try would be one with the account of the person.
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    for q in asked {
+        let low = q.to_ascii_lowercase();
+        assert!(low.starts_with("connect nobody.example:443"), "{q}");
+        assert!(!low.contains("authorization") && !low.contains("secret") && !low.contains("key"), "{q}");
+    }
+}
+
+#[test]
+fn a_proxy_that_is_in_the_way_is_named() {
+    let s = Server::new(|_, _| b"HTTP/1.1 200 OK\r\n\r\nnot what was promised".to_vec());
+    let e = through(&s, None).unwrap_err();
+    assert!(e.contains("nobody.example") && e.contains("through the proxy of Windows"), "{e}");
+    // One that was there a moment ago.
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let until = Instant::now() + Duration::from_secs(8);
+    let e = wire::through(
+        &url("https://nobody.example/"),
+        &[],
+        None,
+        Most { good: MOST, no: 0 },
+        until,
+        &format!("127.0.0.1:{}", gone),
+    );
+    assert!(e.map(|r| r.status).unwrap_err().contains("proxy of Windows"));
+}
+
+#[test]
+fn what_a_proxy_brings_is_read_like_any_answer() {
+    let s =
+        Server::new(|q, _| ok(if q.starts_with("GET http://192.168.77.77/x ") { "through" } else { "?" }));
+    let until = Instant::now() + Duration::from_secs(5);
+    // `ask` never takes this way for a device at home. Here it saves a server with a certificate.
+    let u = url("http://192.168.77.77:80/x");
+    let r = wire::through(&u, &[], None, Most { good: MOST, no: 0 }, until, &format!("127.0.0.1:{}", s.port));
+    assert_eq!(r.map(|r| r.body), Ok(b"through".to_vec()));
 }

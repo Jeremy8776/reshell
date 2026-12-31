@@ -6,15 +6,15 @@
 //!     skins/neon/clock/skin.toml    `clock` of the pack `neon`, which skins/neon/pack.toml may give a name
 use super::save;
 use super::shelf::folder_of;
-use crate::{package, permit};
+use crate::{base, package, permit};
 use reshell_skin::Pack;
 use std::path::{Path, PathBuf};
 
 /// The folders that come with Reshell.
-const DEFAULT: [&str; 24] = [
-    "bubble", "calendar", "controls", "desktop", "dock", "explorer", "files", "island", "launcher", "notes",
-    "notices", "overview", "player", "quick", "stack", "start", "starter", "tasks", "tiles", "toss", "tray",
-    "tuck", "weather", "zones",
+const DEFAULT: [&str; 27] = [
+    "bubble", "calendar", "controls", "desktop", "dock", "explorer", "files", "island", "launcher", "news",
+    "notes", "notices", "overview", "player", "quick", "sound", "stack", "start", "starter", "system",
+    "tasks", "tiles", "toss", "tray", "tuck", "weather", "zones",
 ];
 
 /// In the order of the list.
@@ -61,23 +61,37 @@ pub fn group_of(file: &Path) -> Group {
     if ours { Group::Default } else { Group::Yours }
 }
 
-/// What the pack calls itself, or else its folder.
+/// What the pack calls itself with its maker, or else its folder.
 fn title(pack: &Path) -> String {
+    let (name, author) = said(pack);
+    if author.is_empty() {
+        name
+    } else {
+        crate::words::say!("{name}, by {author}", name = name, author = author)
+    }
+}
+
+/// The same without the maker.
+pub fn name_of(pack: &Path) -> String {
+    said(pack).0
+}
+
+fn said(pack: &Path) -> (String, String) {
     let folder = pack.file_name().unwrap_or_default().to_string_lossy().to_string();
     let file = pack.join("pack.toml");
     if !file.is_file() {
-        return folder;
+        return (folder, String::new());
     }
     match Pack::read(&save::read(&file).map_err(|e| e.to_string())) {
         Ok(p) => {
             // Both can be a stranger's.
             let name = if p.name.is_empty() { folder } else { permit::name(&p.name) };
-            if p.author.is_empty() { name } else { format!("{name}, by {}", permit::name(&p.author)) }
+            (name, if p.author.is_empty() { String::new() } else { permit::name(&p.author) })
         }
         // It is only a name, so the skins are there all the same.
         Err(p) => {
-            eprintln!("{}: {p}", file.display());
-            folder
+            crate::terminal::complain(format!("{}: {p}", file.display()));
+            (folder, String::new())
         }
     }
 }
@@ -92,7 +106,9 @@ pub fn files_in(root: &Path, most: usize) -> Vec<PathBuf> {
         if file.is_file() {
             out.push(file);
         } else if is_skins(root) {
-            out.extend(folders(&one).map(|f| f.join("skin.toml")).filter(|f| f.is_file()).take(most));
+            // What a skin was made from is none itself.
+            let skins = folders(&one).filter(|f| !base::is_record(f)).map(|f| f.join("skin.toml"));
+            out.extend(skins.filter(|f| f.is_file()).take(most));
         }
     }
     out

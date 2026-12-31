@@ -1,0 +1,272 @@
+# System: how busy the computer is, on the desktop.
+# Shows: graphs with one value and with two, counters of Windows, and arcs.
+
+format = 2
+name = "System"
+about = "Processor, memory, graphics card, network and disk, with how they went over the last minutes."
+kind = "widget"
+
+# How often the processor and the memory are read. A new sample gets into their graphs just as often.
+[data]
+load_every = 2
+
+[data.gpu]
+from = "counter"
+counter = '\GPU Engine(*engtype_3D)\Utilization Percentage'
+join = "sum"                                # each program has a number of its own: add them up
+every = 2
+
+[data.down]
+from = "counter"
+counter = '\Network Interface(*)\Bytes Received/sec'
+join = "sum"
+every = 2
+
+[data.up]
+from = "counter"
+counter = '\Network Interface(*)\Bytes Sent/sec'
+join = "sum"
+every = 2
+
+# For another disk, change the letter here and in "disk_name".
+[data.free]
+from = "counter"
+counter = '\LogicalDisk(C:)\% Free Space'
+every = 60
+
+[colors]
+paper = "#16191fe0"
+ink = "#f2f4f8"
+quiet = "#f2f4f8a6"
+raised = "#ffffff0f"
+line = "#ffffff1f"
+accent = "#6cc7ff"
+glow = "#ffc46b"
+call = "#ff8a80"                            # the disk is nearly full
+
+[springs]
+calm = { speed = 24, damping = 1 }
+
+[panel.system]
+place = "free"
+x = 400
+y = 340
+layer = "desktop"                           # below all windows
+drag = true
+direction = "column"
+width = 320
+padding = 14
+gap = 10
+radius = 24
+background = "paper"
+border = "line"
+text_color = "ink"
+label = "System"
+move = "calm"
+content = ["loads", "network", "disk"]
+
+[part.loads]
+type = "row"
+width = "fill"
+gap = 10
+content = ["cpu", "side"]
+
+[part.cpu]
+type = "column"
+background = "raised"
+radius = 14
+padding = 12
+gap = 8
+width = "fill"
+height = 136
+label = "Processor {cpu} per cent"
+content = ["cpu_name", "cpu_number", "cpu_graph"]
+[part.cpu_name]
+align = "start"
+text_size = 12
+color = "quiet"
+wrap = false
+text = "Processor"
+[part.cpu_number]
+align = "start"
+text = "{cpu}%"
+text_size = 28
+text_weight = 300
+[part.cpu_graph]
+type = "graph"
+value = "cpu"
+shape = "area"
+smooth = true
+keep = 60
+width = "fill"
+height = "fill"
+fill = "accent"
+label = "Load of the processor in the last two minutes"
+
+[part.side]
+type = "column"
+width = 126
+gap = 10
+content = ["memory", "gpu"]
+
+[part.memory]
+type = "row"
+background = "raised"
+radius = 14
+padding = 12
+width = "fill"
+height = 63
+gap = 10
+label = "Memory {memory} per cent, {memory.used:0.0} of {memory.total:0} GB"
+content = ["memory_arc", "memory_words"]
+[part.memory_arc]
+type = "meter"
+shape = "arc"
+value = "memory"
+width = 36
+height = 36
+thickness = 4
+fill = "accent"
+background = "line"
+[part.memory_words]
+type = "column"
+gap = 2
+content = ["memory_name", "memory_number"]
+[part.memory_name]
+align = "start"
+text_size = 12
+color = "quiet"
+wrap = false
+text = "Memory"
+[part.memory_number]
+align = "start"
+text_size = 13
+text_weight = 600
+wrap = false
+text = "{memory}%"
+
+[part.gpu]
+type = "row"
+background = "raised"
+radius = 14
+padding = 12
+width = "fill"
+height = 63
+gap = 10
+label = "Graphics card {data.gpu.value:0} per cent"
+content = ["gpu_arc", "gpu_words"]
+when."data.gpu.failed" = { opacity = 0.4 }
+[part.gpu_arc]
+type = "meter"
+shape = "arc"
+value = "data.gpu.value"
+width = 36
+height = 36
+thickness = 4
+fill = "glow"
+background = "line"
+[part.gpu_words]
+type = "column"
+gap = 2
+content = ["gpu_name", "gpu_number"]
+[part.gpu_name]
+align = "start"
+text_size = 12
+color = "quiet"
+wrap = false
+text = "Graphics"
+[part.gpu_number]
+align = "start"
+text_size = 13
+text_weight = 600
+wrap = false
+text = "{data.gpu.value:0}%"
+
+[part.network]
+type = "column"
+background = "raised"
+radius = 14
+padding = 12
+gap = 8
+width = "fill"
+label = "Network: {data.down.value:size} down and {data.up.value:size} up in a second"
+content = ["network_words", "network_graph"]
+[part.network_words]
+type = "row"
+width = "fill"
+gap = 6
+content = ["network_name", "space", "down_sign", "down", "up_sign", "up"]
+[part.network_name]
+text_size = 12
+color = "quiet"
+wrap = false
+text = "Network"
+[part.space]
+type = "space"
+[part.down_sign]
+type = "icon"
+symbol = "E74B"
+size = 11
+color = "accent"
+[part.down]
+text_size = 13
+text_weight = 600
+wrap = false
+text = "{data.down.value:size}/s"
+[part.up_sign]
+type = "icon"
+symbol = "E74A"
+size = 11
+color = "glow"
+[part.up]
+text_size = 13
+text_weight = 600
+wrap = false
+text = "{data.up.value:size}/s"
+# Nobody knows how fast the line is, so the largest value that can be seen is at the top.
+[part.network_graph]
+type = "graph"
+values = ["data.down.value", "data.up.value"]
+fills = ["accent", "glow"]
+shape = "area"
+most = "fit"
+smooth = true
+keep = 90
+width = "fill"
+height = 48
+label = "Network traffic in the last three minutes"
+
+[part.disk]
+type = "column"
+background = "raised"
+radius = 14
+padding = 12
+gap = 8
+width = "fill"
+label = "Disk C: {data.free.value:0} per cent free"
+content = ["disk_words", "disk_bar"]
+when."data.free.failed" = { opacity = 0.4 }
+[part.disk_words]
+type = "row"
+width = "fill"
+content = ["disk_name", "space", "disk_number"]
+[part.disk_name]
+text_size = 12
+color = "quiet"
+wrap = false
+text = "Disk C:"
+[part.disk_number]
+text_size = 13
+text_weight = 600
+wrap = false
+text = "{data.free.value:0}% free"
+# The bar is what is free, as the number above it says.
+[part.disk_bar]
+type = "meter"
+value = "data.free.value"
+width = "fill"
+height = 6
+radius = 3
+fill = "accent"
+background = "line"
+when."data.free.value < 10" = { fill = "call" }

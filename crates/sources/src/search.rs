@@ -157,6 +157,7 @@ impl Start {
                 let disks = drives::read(false).items.into_iter();
                 disks.filter_map(|d| Start::at(&Look { inside: vec![d.file], ..l.clone() })).collect()
             }
+            Some(l) if l.is_far() && !l.far => vec![],
             Some(l) if l.is_server() => {
                 let mut all = vec![];
                 let _ = far::shares(&l.inside[0], &mut |r| {
@@ -167,7 +168,6 @@ impl Start {
                 let one = |share| Start::at(&Look { inside: vec![l.inside[0].clone(), share], ..l.clone() });
                 all.into_iter().filter_map(one).collect()
             }
-            Some(l) if l.is_far() && !l.far => vec![],
             Some(l) => Start::at(l).into_iter().collect(),
             None => {
                 let one = |r: &String| Start::at(&Look { root: r.clone(), ..Default::default() });

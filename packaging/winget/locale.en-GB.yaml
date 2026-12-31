@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+PackageIdentifier: Jeremy8776.Reshell
+PackageVersion: @VERSION@
+PackageLocale: en-GB
+Publisher: Jeremy8776
+PublisherUrl: https://github.com/Jeremy8776
+PublisherSupportUrl: https://github.com/Jeremy8776/reshell/issues
+PrivacyUrl: https://github.com/Jeremy8776/reshell/blob/main/docs/CODE-SIGNING-POLICY.md#privacy
+PackageName: Reshell
+PackageUrl: https://github.com/Jeremy8776/reshell
+License: MIT OR Apache-2.0
+LicenseUrl: https://github.com/Jeremy8776/reshell/blob/main/LICENSE-MIT
+ShortDescription: A desktop for Windows 11 that you can shape in any way.
+Description: |-
+  Reshell puts panels of your own on the desktop of Windows 11: a dock, a launcher, widgets, and a control panel for all of it. Each
+  skin is a text file that you can read and change, and a change shows as soon as you save it. It can take the place of the taskbar
+  when you say so, and gives it back when it ends.
+Moniker: reshell
+Tags:
+- customization
+- desktop
+- dock
+- launcher
+- shell
+- skins
+- taskbar
+- widgets
+ReleaseNotesUrl: https://github.com/Jeremy8776/reshell/releases/tag/v@VERSION@
+Documentations:
+- DocumentLabel: Install, update, remove
+  DocumentUrl: https://github.com/Jeremy8776/reshell/blob/main/docs/INSTALL.md
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

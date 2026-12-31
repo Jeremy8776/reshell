@@ -41,8 +41,8 @@ pub struct Answers {
 
 impl Answers {
     pub fn read(folder: &Path) -> Answers {
-        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
-        let (all, whole) = parse(&String::from_utf8_lossy(&text));
+        let text = store::read(folder, NAME);
+        let (all, whole) = parse(&text);
         if !whole {
             eprintln!(
                 "Not all of {} makes sense, so some of it has to be filled in again",

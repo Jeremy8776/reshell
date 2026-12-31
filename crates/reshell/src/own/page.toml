@@ -95,9 +95,9 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["photo_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "more_part"]
-when."my.waits" = { content = ["photo_part", "screen_part", "fill_part", "asks_part", "skin_theme_part", "look_part", "keys_part", "more_part"] }
-when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part"] }
+content = ["photo_part", "screen_part", "skin_theme_part", "look_part", "base_part", "fill_part", "asks_part", "keys_part", "seeing_part", "more_part"]
+when."my.waits" = { content = ["photo_part", "screen_part", "fill_part", "asks_part", "skin_theme_part", "look_part", "base_part", "keys_part", "seeing_part", "more_part"] }
+when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "seeing_part"] }
 
 [part.photo_part]
 type = "column"
@@ -401,7 +401,7 @@ type = "column"
 width = "fill"
 gap = 0
 content = ["rule", "more_head"]
-when."more_part.unfolded" = { content = ["rule", "more_head", "file_row", "share_row"] }
+when."more_part.unfolded" = { content = ["rule", "more_head", "file_row", "live_row", "origin_part", "share_row"] }
 
 [part.more_head]
 type = "row"
@@ -412,7 +412,7 @@ border = "none"
 radius = 8
 move = "calm"
 color = "quiet"
-label = "Open For makers of skins: the file, and passing it on"
+label = "Open For makers of skins: the file, live values, its base, and passing it on"
 content = ["more_name", "more_arrow", "flex"]
 on.click = "flip more_part.unfolded"
 when."more_part.unfolded" = { label = "Close For makers of skins" }

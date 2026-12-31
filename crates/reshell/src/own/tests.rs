@@ -45,10 +45,15 @@ fn its_skin_works_and_every_button_has_an_answer() {
         &sign_page::ORDERS,
         &add_page::ORDERS,
         &share_page::ORDERS,
+        &base_page::ORDERS,
+        &live_page::ORDERS,
+        &seeing::ORDERS,
+        &language_page::ORDERS,
+        &crate::safe::ORDERS,
     ]
     .concat();
     // These are only on rows of the settings, which `setting_facts` looks after.
-    known.retain(|o| *o != "update_daily");
+    known.retain(|o| !["update_daily", "proxy"].contains(o));
     known.sort();
     assert_eq!(used, known);
     // Every value it shows is filled in.
@@ -60,6 +65,10 @@ fn its_skin_works_and_every_button_has_an_answer() {
     given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
     given.extend(add_page::values(&Default::default()));
     given.extend(share_page::values(&Default::default()));
+    given.extend(base_page::values(&Default::default()));
+    given.extend(live_page::made());
+    given.extend(crate::safe::values(None, &[], |_| None));
+    given.extend(language_page::values(&Default::default()));
     given.extend(share_page::FIELDS.map(|n| (n.into(), Val::Text(String::new()))));
     given.extend(["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))));
     given.extend(["room", "column"].map(|n| (n.into(), Val::Num(0.0))));

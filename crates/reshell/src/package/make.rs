@@ -5,6 +5,8 @@
 //! - It is read again like the one of a stranger before it gets its name, so nobody passes on one that does not work.
 //! - The same folder always gives the same bytes. When something was made is nobody's business.
 use super::{ENDING, PACK, PICTURE, Package, SKIN, read, rules};
+use crate::base;
+use crate::fonts::own::FOLDER as FONTS;
 use crate::render;
 use crate::store;
 use crate::update::Version;
@@ -90,9 +92,15 @@ pub(super) fn packed(
     let (mut all, mut left_out) = (vec![], vec![]);
     find(folder, "", 0, &mut 0, &mut all)?;
     all.sort();
+    // What a skin was made from is a matter of its maker. It stays out without a word, because it is meant to.
+    let records = all.iter().filter_map(|n| n.strip_suffix("/base.toml"));
+    let records: Vec<String> =
+        records.filter(|f| base::is_record(&folder.join(f))).map(|f| format!("{f}/")).collect();
+    all.retain(|n| !records.iter().any(|f| n.starts_with(f)));
     let is_skin = |f: &str| f == "themes" || folder.join(f).join(SKIN).is_file();
     all.retain(|n| {
-        let lost = several && n.split_once('/').is_some_and(|(f, _)| !is_skin(f));
+        let shared = |f: &str, one: &str| f == FONTS && rules::with_fonts(one);
+        let lost = several && n.split_once('/').is_some_and(|(f, one)| !is_skin(f) && !shared(f, one));
         let stays = n != PACK && !lost && rules::belongs(n, several);
         if !stays && n != PACK {
             left_out.push(n.clone());

@@ -55,11 +55,14 @@ impl Message {
             lines: vec![p.to_string()],
         }
     }
-    pub fn font_missing(file: &str, font: &str) -> Message {
+    /// `bad`: font files of the skin that cannot be used, and why. One of them may be the one.
+    pub fn font_missing(file: &str, font: &str, bad: Vec<String>) -> Message {
         Message {
-            title: format!("The font \"{font}\" is not installed"),
-            help: format!("Using the Windows font instead. Change font at the top of {file}."),
-            lines: vec![],
+            title: format!("The font \"{font}\" is not here"),
+            help: format!(
+                "Windows does not have it, and the skin does not bring it. Using the Windows font instead. Change font in {file}, or put its file beside the skin."
+            ),
+            lines: bad.into_iter().take(MOST).collect(),
         }
     }
     pub fn text(&self) -> String {

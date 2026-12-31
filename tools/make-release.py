@@ -6,6 +6,7 @@
 It writes target/package/reshell-VERSION-windows-x64.zip and a .sha256 beside it. Only files that git knows get in, so a
 skin of your own does not. The licences of all libraries in the program go along. A library without one stops the build.
 The same commit and program give the same ZIP file. GitHub does all this in .github/workflows/release.yml.
+tools/make-installer.py makes the installer out of the ZIP file.
 """
 import argparse
 import hashlib
@@ -44,12 +45,18 @@ TASKBAR GONE?
 
 UPDATE
   Quit Reshell, and extract the new ZIP file to the same place. That replaces the skins that come with Reshell. Your own
-  copies stay. So press "Make a copy" in the control panel before you change one.
+  copies stay. So press "Make a copy" in the control panel before you change one. If you did not, the new Reshell puts your
+  old files into %LOCALAPPDATA%\\Reshell\\replaced when it starts, and tells you.
   Reshell can tell you when there is a new version. It asks you first whether it may look.
 
 REMOVE
-  Switch off "Start with Windows" and "Open skins with a double-click" in the settings, quit Reshell, and delete this
-  folder. Its settings are in %LOCALAPPDATA%\\Reshell, which you can delete as well.
+  With the installer: in the settings of Windows, Apps, Installed apps.
+  With the ZIP file: open a terminal in this folder and run
+
+    .\\reshell --remove
+
+  It quits Reshell, gives the taskbar back and takes away the start with Windows and the type of .reskin files. Then delete
+  this folder. Your own skins are in it. Your settings are in %LOCALAPPDATA%\\Reshell, which you can delete as well.
 
 Guide and source: https://github.com/Jeremy8776/reshell
 Licence: MIT or Apache-2.0, at your choice. Those of the libraries are in LICENSES-OF-LIBRARIES.txt.
@@ -106,6 +113,21 @@ def licences():
     return "\n".join(out) + "\n"
 
 
+def mark(bytes_):
+    """What tells files apart, as `home::mark_in` in the program makes it. 64 bits of FNV-1a. It proves nothing."""
+    h = 0xCBF29CE484222325
+    for b in bytes_:
+        h = (h ^ b) * 0x100000001B3 & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def shipped(files, version):
+    """The list by which Reshell knows what came with it and what the person has changed. crates/reshell/src/setup reads it."""
+    lines = [f"{mark(b):016x} {name}" for name, b in sorted(files.items()) if name.split("/")[0] in FOLDERS]
+    return "\n".join(["# What came with this version, and a mark of what was in it. Reshell keeps what you have changed.",
+                      f"version {version}", *lines]).encode() + b"\n"
+
+
 def contents(program, version):
     """What gets into the package: path to bytes."""
     lines = lambda text: "\r\n".join(text.splitlines()).encode() + b"\r\n"
@@ -113,6 +135,7 @@ def contents(program, version):
     out = {f: (ROOT / f).read_bytes() for f in [*known, *FILES]}
     out["restore-taskbar.cmd"] = lines(out["restore-taskbar.cmd"].decode())
     out["reshell.exe"] = program.read_bytes()
+    out["shipped.txt"] = shipped(out, version)
     out["README.txt"] = lines(README.format(version=version))
     out["LICENSES-OF-LIBRARIES.txt"] = lines(licences())
     return out

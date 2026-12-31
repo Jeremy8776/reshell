@@ -36,7 +36,7 @@ impl App {
         let Some(said) = skin.edge(panel) else { return };
         let name = skin.panels[panel].name.clone();
         let once = self.places().iter().filter(|p| p.0 == panel).count() == 1;
-        let to = self.screens.iter().find(|s| once && s.holds(x, y)).copied().unwrap_or(here);
+        let to = self.its_screen_at(x, y).filter(|_| once).unwrap_or(here);
         let share = |v: i32, from: i32, to: i32| (v - from) as f32 / (to - from).max(1) as f32;
         let f = to.full;
         let edge = edge_for(said, (share(x, f.left, f.right), share(y, f.top, f.bottom)));
@@ -76,7 +76,7 @@ impl App {
             return;
         }
         let is_bar = matches!(at, At::Edge(..));
-        self.kept.keep(&self.desk.file, &name, v.screen.name, at);
+        self.kept.keep(&self.desk.file, &name, v.screen.name, at.scaled(self.desk.zoom));
         if is_bar {
             self.join_what_meets(&name);
         }
@@ -138,7 +138,8 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
     s.full.clear();
     for (turn, k) in kept.of(&desk.file) {
         let Some(screen) = screens.iter().find(|s| s.name == k.screen) else { continue };
-        match k.at {
+        let at = k.at.scaled(1.0 / desk.zoom);
+        match at {
             At::Edge(edge, along) => {
                 s.moved.insert(k.panel.clone(), Moved { screen: screen.id, edge, along, turn });
             }
@@ -147,10 +148,10 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
             | At::Window(Rect { x, y, .. })
             | At::Full(Rect { x, y, .. })
             | At::Part(Rect { x, y, .. }, _) => {
-                if let At::Window(r) | At::Full(r) | At::Part(r, _) = k.at {
+                if let At::Window(r) | At::Full(r) | At::Part(r, _) = at {
                     s.sizes.insert(k.panel.clone(), (r.w, r.h));
                 }
-                match k.at {
+                match at {
                     At::Full(_) => _ = s.full.insert(k.panel.clone()),
                     At::Part(_, b) => _ = desk.snapped.insert(k.panel.clone(), ((b.x, b.y), (b.w, b.h))),
                     _ => _ = desk.snapped.remove(&k.panel),

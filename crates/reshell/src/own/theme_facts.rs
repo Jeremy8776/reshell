@@ -3,6 +3,7 @@ use super::facts::{Facts, count, text, tile};
 use super::shelf::Tile;
 use crate::theme::Found;
 use crate::theme_wall::Heard;
+use crate::words::{self, say};
 use reshell_skin::{Record, Val};
 
 /// A button for a choice of colours of one skin.
@@ -36,38 +37,54 @@ pub fn three(t: &Found) -> Option<Tile> {
 pub fn theme_text(f: &Facts) -> String {
     let first = f.theme_problems.and_then(|p| p.0.first());
     match (&f.theme_name, first) {
-        (Some(name), None) => {
-            let again = |n: &str| format!("Click {name} again to lay it over {n} too.");
-            match f.picked {
-                0 => format!("{name} lies over the skins that are on. Their files stay as they are."),
-                n if n >= f.on.len() => {
-                    format!("{name} is the theme for all skins, but those that are on have another choice.")
-                }
-                1 => format!("{name} lies over the skins that are on, but for one with another choice. {}", again("that one")),
-                n => format!("{name} lies over the skins that are on, but for {n} with another choice. {}", again("those")),
+        (Some(name), None) => match f.picked {
+            0 => say!("{name} lies over the skins that are on. Their files stay as they are.", name = name),
+            n if n >= f.on.len() => {
+                say!(
+                    "{name} is the theme for all skins, but those that are on have another choice.",
+                    name = name
+                )
             }
+            1 => say!(
+                "{name} lies over the skins that are on, but for one with another choice. Click {name} again to lay it \
+                     over that one too.",
+                name = name
+            ),
+            n => say!(
+                "{name} lies over the skins that are on, but for {n} with another choice. Click {name} again to lay it \
+                     over those too.",
+                name = name,
+                n = n
+            ),
+        },
+        (Some(name), Some(p)) => say!(
+            "There is a mistake in the theme, so the last good version of {name} stays: {mistake}",
+            name = name,
+            mistake = p
+        ),
+        (None, Some(p)) => {
+            say!("The chosen theme cannot be used, so each skin has its own colours: {mistake}", mistake = p)
         }
-        (Some(name), Some(p)) => format!("There is a mistake in the theme, so the last good version of {name} stays: {p}"),
-        (None, Some(p)) => format!("The chosen theme cannot be used, so each skin has its own colours: {p}"),
-        (None, None) if f.themes.is_empty() => {
+        (None, None) if f.themes.is_empty() => say!(
             "Each skin has its own colours. A theme lays one set over all of them, but there is no folder with themes \
              beside the skins."
-                .into()
+        ),
+        (None, None) if f.themed == 1 => {
+            say!("One skin has a theme of its own. One that you choose here lies over all skins that are on.")
         }
-        (None, None) if f.themed > 0 => {
-            let some = match f.themed {
-                1 => "One skin has a theme of its own".into(),
-                n => format!("{n} skins have themes of their own"),
-            };
-            format!("{some}. One that you choose here lies over all skins that are on.")
+        (None, None) if f.themed > 1 => say!(
+            "{n} skins have themes of their own. One that you choose here lies over all skins that are on.",
+            n = f.themed
+        ),
+        (None, None) => {
+            say!("Each skin has its own colours. A theme lays one set over all skins that are on.")
         }
-        (None, None) => "Each skin has its own colours. A theme lays one set over all skins that are on.".into(),
     }
 }
 
 /// The same in the editor, where the skin shows its own.
 pub fn theme_note(f: &Facts) -> String {
-    let off = |name| format!("The theme {name} is off this skin while you change it.");
+    let off = |name: &String| say!("The theme {name} is off this skin while you change it.", name = name);
     f.skin_theme_name.as_ref().map(off).unwrap_or_default()
 }
 
@@ -75,22 +92,27 @@ pub fn theme_note(f: &Facts) -> String {
 pub fn wall_text(f: &Facts) -> String {
     let name = f.theme_name.as_deref().unwrap_or_default();
     match f.wall {
-        (_, _, Some(Heard::Refused(why))) => format!("{why} So it stays as it is."),
-        (_, _, Some(Heard::Failed(why))) => why.clone(),
+        (_, _, Some(Heard::Refused(why))) => say!("{why} So it stays as it is.", why = words::of(why)),
+        (_, _, Some(Heard::Failed(why))) => words::of(why),
         (_, _, Some(Heard::Theirs)) => {
-            "Another wallpaper was chosen outside Reshell. That one stays, and themes leave it alone.".into()
+            say!("Another wallpaper was chosen outside Reshell. That one stays, and themes leave it alone.")
         }
         (true, true, _) => {
-            format!("{name} brings its own. Yours comes back with another theme, and when Reshell quits.")
+            say!(
+                "{name} brings its own. Yours comes back with another theme, and when Reshell quits.",
+                name = name
+            )
         }
-        (true, false, _) if name.is_empty() => "A theme that brings one may lay it on your screens.".into(),
-        (true, false, _) => format!("{name} brings none, so yours stays."),
-        (false, true, _) => format!(
-            "{name} brings its own, but yours stays until you say otherwise. Reshell gives it back afterwards."
+        (true, false, _) if name.is_empty() => say!("A theme that brings one may lay it on your screens."),
+        (true, false, _) => say!("{name} brings none, so yours stays.", name = name),
+        (false, true, _) => say!(
+            "{name} brings its own, but yours stays until you say otherwise. Reshell gives it back afterwards.",
+            name = name
         ),
         (false, false, _) => {
-            "Some themes bring one, but yours stays until you say otherwise. Reshell gives it back afterwards."
-                .into()
+            say!(
+                "Some themes bring one, but yours stays until you say otherwise. Reshell gives it back afterwards."
+            )
         }
     }
 }

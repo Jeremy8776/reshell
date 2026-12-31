@@ -1,19 +1,20 @@
-//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, look for files, move windows, go to web addresses, and change things on the computer. Reshell
+//! What a skin may do outside its own panels: start programs, show the names of files, notifications and copied texts, look for files, move windows, go to web addresses, read what programs of the person say, and change things on the computer. Reshell
 //! itself asks the person first, once for each skin and each [`Wish`]. `kept.rs` has the file with the answers, and `leave` the window that asks.
 //!
 //! Invariant: an answer counts for exactly the wish it was given to. A skin that asks for one thing more has another wish.
 mod kept;
 mod wish;
 
+use crate::helpers::Plan;
 use crate::home;
-use kept::{Answer, ChangeAnswer, ClipAnswer, SearchAnswer, ServerAnswer, answers, write};
+use kept::{Answer, ChangeAnswer, ClipAnswer, HelperAnswer, SearchAnswer, ServerAnswer, answers, write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, w};
-pub use wish::{Wish, name, online};
+pub use wish::{Wish, name, online, sees_and_goes_online};
 
 /// A timer that starts programs or switches radios must not bury the screen: this many in this time.
 const MOST: usize = 5;
@@ -23,6 +24,17 @@ pub struct Permits {
     place: PathBuf,
     folder: String,
     started: Vec<Instant>,
+}
+
+/// What the person has said about running just this. `None`: nobody has asked yet.
+pub fn helper(p: &Plan) -> Result<Option<bool>, String> {
+    Ok(answers(&home::folder())?.helper(p))
+}
+
+impl kept::Kept {
+    fn helper(&self, p: &Plan) -> Option<bool> {
+        self.helpers.iter().find(|a| a.name == p.id && a.mark == p.mark).map(|a| a.allowed)
+    }
 }
 
 impl Permits {
@@ -73,6 +85,7 @@ impl Permits {
             Wish::Server(s) => {
                 all.servers.iter().find(|a| a.skin == *me && a.server == *s).map(|a| a.allowed)
             }
+            Wish::Helper(p) => all.helper(p),
         })
     }
 
@@ -84,7 +97,7 @@ impl Permits {
 
     /// Remember an answer in place of any earlier one of the same kind. Of changes there is one for each folder, and of other computers one for each.
     pub fn say(&self, wish: &Wish, allowed: bool) -> Result<(), String> {
-        let mut all = answers(&self.place).unwrap_or_default();
+        let mut all = answers(&self.place)?;
         let me = &self.folder;
         match wish {
             Wish::Skin(asks) => {
@@ -106,6 +119,11 @@ impl Permits {
             Wish::Server(s) => {
                 all.servers.retain(|a| a.skin != *me || a.server != *s);
                 all.servers.push(ServerAnswer { skin: me.clone(), server: s.clone(), allowed });
+            }
+            // The same for all skins.
+            Wish::Helper(p) => {
+                all.helpers.retain(|a| a.name != p.id);
+                all.helpers.push(HelperAnswer { name: p.id.clone(), mark: p.mark.clone(), allowed });
             }
         }
         write(&self.place, &all)
@@ -178,6 +196,20 @@ mod tests {
         assert_eq!([a.said(&to(r"\\nas")), a.said(&to(r"\\old"))], [Ok(Some(true)), Ok(Some(false))]);
         assert_eq!([a.said(&to(r"\\new")), b.said(&to(r"\\nas"))], [Ok(None), Ok(None)]);
         assert_eq!((a.servers().len(), b.servers().len()), (2, 0));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn an_answer_takes_none_away_that_cannot_be_read_now() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let place = std::env::temp_dir().join(format!("reshell-held-{}", std::process::id()));
+        let a = Permits { place: place.clone(), folder: "a".into(), started: vec![] };
+        a.say(&change("Desktop"), false).unwrap();
+        let file = std::fs::read_dir(&place).unwrap().next().unwrap().unwrap().path();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(file).unwrap();
+        assert!(a.said(&change("Desktop")).is_err() && a.say(&change("Music"), true).is_err());
+        drop(held);
+        assert_eq!([a.said(&change("Desktop")), a.said(&change("Music"))], [Ok(Some(false)), Ok(None)]);
         std::fs::remove_dir_all(place).unwrap();
     }
 

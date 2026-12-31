@@ -20,8 +20,10 @@ pub struct Skin {
     pub about: String,
     /// What it is for, which decides the folder that it is in in the control panel.
     pub kind: Option<SkinKind>,
-    /// Empty: the Windows typeface.
+    /// For all text that has none of its own. Empty: the Windows typeface.
     pub font: String,
+    /// The language of the days and months, such as "en". `None`: the one that the person has chosen in Windows.
+    pub language: Option<String>,
     /// Seconds between two readings of processor and memory load.
     pub load_every: f32,
     /// Where else it gets values from.
@@ -60,6 +62,8 @@ pub struct Panel {
     pub reserve: bool,
     /// A bar that is only there while somebody needs it.
     pub slide_away: bool,
+    /// False: the mouse goes through it, to what is below. See `through.rs`.
+    pub mouse: bool,
     pub drag: bool,
     /// The part that the mouse has to take to move it. `None`: any place that does nothing else.
     pub handle: Option<String>,
@@ -152,16 +156,37 @@ pub enum Kind {
     /// What is in the file that the panel is about. See `preview.rs`.
     Preview,
     Shape(Shape),
-    /// `ring`, or a straight bar.
     Meter {
         value: Name,
-        ring: bool,
+        shape: Gauge,
     },
+    /// How values went over time. See `graph.rs`.
+    Graph(Box<crate::graph::Graph>),
     /// Sets this value: one of the skin's own or of its list entry, the volume or the brightness.
     Slider(Name),
     /// The same for text.
     Field(Name),
     Space,
+}
+
+/// What a meter looks like.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gauge {
+    Bar(Toward),
+    /// A part of a circle, or all of it. In degrees, clockwise from the top. Below 0 it goes the other way round.
+    Round {
+        from: f32,
+        sweep: f32,
+    },
+}
+
+/// Where a bar gets longer to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toward {
+    Up,
+    Down,
+    Left,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -504,6 +529,14 @@ impl Skin {
         out
     }
 
+    /// Every font that it names, for all of it or for a part.
+    pub fn fonts(&self) -> BTreeSet<&str> {
+        let panels = self.panels.iter().flat_map(Panel::every);
+        let all = panels.chain(self.parts.iter().flat_map(Part::every));
+        let own = all.filter_map(|(p, _)| p.font.as_deref());
+        std::iter::once(&self.font[..]).chain(own).filter(|f| !f.is_empty()).collect()
+    }
+
     /// The functions that a panel and everything in it calls.
     pub fn runs(&self, panel: usize) -> BTreeSet<&str> {
         let parts = crate::check::parts_of(self, panel).into_iter().map(|p| &self.parts[p].on);
@@ -562,6 +595,9 @@ impl Part {
         }
         if let Kind::Image { of: Some(n), .. } = &self.kind {
             out.push(n);
+        }
+        if let Kind::Graph(g) = &self.kind {
+            out.extend(&g.values);
         }
     }
 }

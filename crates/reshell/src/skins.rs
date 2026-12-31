@@ -11,6 +11,7 @@ use crate::hand::Hold;
 use crate::load;
 use crate::menu;
 use crate::permit::Wish;
+use crate::terminal;
 use crate::theme;
 use crate::watch;
 use reshell_skin::{Change, Files};
@@ -43,7 +44,7 @@ impl App {
         self.numbers += 1;
         let colors = self.themes.colors_for(&file);
         let mut d = Desk::new(file, self.fallback.clone(), self.numbers);
-        d.on = on;
+        (d.on, d.zoom, d.through) = (on, self.zooms.factor(&d.file), self.goes_through(&d.file));
         d.live.set_theme(&colors);
         // The skin file with everything beside it is read now, and again after each change.
         match watch::start(d.file.clone()) {
@@ -63,7 +64,9 @@ impl App {
         (d.read, d.untold) = (true, true);
         d.ever |= d.live.problems().is_none();
         match d.live.problems() {
-            Some(p) if change != Change::Nothing => eprintln!("{} was not applied:\n{p}", d.file_name),
+            Some(p) if change != Change::Nothing => {
+                terminal::complain(format!("{} was not applied:\n{p}", d.file_name));
+            }
             None if change != Change::Nothing => println!("{} applied", d.file_name),
             _ => {}
         }
@@ -75,6 +78,7 @@ impl App {
         }
         if change == Change::Skin {
             self.desk.images.forget();
+            self.desk.letters.forget();
             self.desk.look_up_needs();
             if self.desk.shown {
                 self.start_skin();
@@ -203,7 +207,10 @@ impl App {
             }
         }
         (self.settle, self.news_for_panel) = (true, true);
-        self.remember_skins()
+        self.decided(file);
+        let kept = self.remember_skins();
+        self.follow_safe();
+        kept
     }
 
     /// Look at this skin in the control panel. Nothing changes on the screens.
@@ -248,6 +255,11 @@ impl App {
         if let Some(pick) = its {
             self.themes.set_pick(&copy, Some(pick));
         }
+        let from = self.desk.file.clone();
+        let seen = self.copy_zoom(&from, &copy).and(self.choose_through(&copy, self.goes_through(&from)));
+        if let Err(e) = seen {
+            menu::tell(self.control.0, &e);
+        }
         let mut new = self.new_desk(copy, self.desk.on);
         new.number = self.desk.number;
         self.stop(new.timer());
@@ -257,9 +269,9 @@ impl App {
         self.remember_skins()
     }
 
-    fn remember_skins(&self) -> Result<(), String> {
+    pub fn remember_skins(&self) -> Result<(), String> {
         let mut settings = self.takeover.settings()?;
-        settings.skins = Some(self.switched_on());
+        settings.skins = Some(self.skins_to_keep());
         self.takeover.write(&settings)
     }
 }

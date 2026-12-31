@@ -14,7 +14,8 @@ const MAIN: usize = 0;
 
 /// Whoever has changed one of them has to know before the update.
 pub const REPLACES: &str = "An update replaces the skins that come with Reshell. If you have changed one of them, press \
-                            \"Make a copy\" on its page in the control panel first. Copies stay.";
+                            \"Make a copy\" on its page in the control panel first. Copies stay. Without one, your old \
+                            files go into the folder \"replaced\" of Reshell's own folder.";
 
 fn skin() -> std::result::Result<Skin, String> {
     reshell_skin::parse(SKIN).map_err(|e| format!("The window about new versions is broken: {e}"))

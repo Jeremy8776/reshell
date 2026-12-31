@@ -7,6 +7,7 @@
 //! - Frame: the same for the control panel and other ordinary windows, which have a button on the taskbar.
 //! - News: never shown. Holds the room for a bar and hears about other bars and the taskbar.
 //! - Cover: shows nothing and lies where the hidden taskbar waits for the mouse.
+//! - Answer: never shown. In the process of `reshell --do`, it hears how a command went.
 //! - Marker: never shown. Its place among the windows tells whether Windows shows the desktop.
 use crate::events::{Event, Held, Mouse, post};
 use crate::explorer::entry;
@@ -33,6 +34,7 @@ const FRAME: &str = "Frame";
 const NEWS: &str = "News";
 const COVER: &str = "Cover";
 const MARKER: &str = "Marker";
+const ANSWER: &str = "Answer";
 
 /// The name of this kind of window, such as `Reshell.Control`. A copy with a folder of its own has other names, or it
 /// would be taken for the one with the usual folder.
@@ -152,6 +154,24 @@ pub fn control_window() -> Result<Window> {
     Ok(w)
 }
 
+/// A window that nobody sees, for the answer to a command. It is there for a moment, in a process of its own. See `commanding.rs`.
+pub fn answer_window(hear: extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT) -> Result<Window> {
+    unsafe {
+        let instance: HINSTANCE = GetModuleHandleW(None)?.into();
+        let name = class(ANSWER);
+        let kind = WNDCLASSW {
+            lpfnWndProc: Some(hear),
+            hInstance: instance,
+            lpszClassName: PCWSTR(name.as_ptr()),
+            ..Default::default()
+        };
+        // The second one in a process finds it there. If anything else is wrong, the window says so.
+        RegisterClassW(&kind);
+        let (ex, style, us) = (WINDOW_EX_STYLE(0), WINDOW_STYLE(0), Some(HWND_MESSAGE));
+        CreateWindowExW(ex, &name, None, style, 0, 0, 0, 0, us, None, Some(instance), None).map(Window)
+    }
+}
+
 /// Whether this is our own window with the icon beside the clock.
 pub fn is_control(window: isize) -> bool {
     unsafe { FindWindowW(&class(CONTROL), None) }.is_ok_and(|h| h.0 as isize == window)
@@ -176,6 +196,15 @@ pub fn glass_window(layer: Layer) -> Result<Window> {
 
 pub fn input_window(layer: Layer) -> Result<Window> {
     create(INPUT, above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
+}
+
+/// The same for a panel that lets the mouse through. Windows gives the mouse to the window below one that is both layered and
+/// transparent, also when that belongs to another program. It cannot be seen either way, as it has no picture of its own.
+pub fn silent_window(layer: Layer) -> Result<Window> {
+    let ex = above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP;
+    let w = create(INPUT, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT)?;
+    unsafe { SetLayeredWindowAttributes(w.0, COLORREF(0), 255, LWA_ALPHA)? };
+    Ok(w)
 }
 
 /// The same with a button on the taskbar. `files`: it is the window for folders, which has an icon of its own.
@@ -285,7 +314,7 @@ extern "system" fn control(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
         TRAY_NEWS if lp.0 as u32 == WM_LBUTTONUP => post(Event::Icon),
         PANEL_WANTED => post(Event::Icon),
-        WM_COPYDATA => return LRESULT(unsafe { crate::passed_on::take(lp) }),
+        WM_COPYDATA => return LRESULT(unsafe { crate::passed_on::take(wp, lp) }),
         TRAY_NEWS if lp.0 as u32 == WM_RBUTTONUP => post(Event::Menu(None)),
         // Raw mouse input, only while a panel wants to know about clicks beside it.
         WM_INPUT => {

@@ -1,5 +1,5 @@
 
-# ---- The settings: the shortcut. The Windows key and Alt+Tab are rows like the others. ----
+# ---- The settings: the shortcut, and the language of the control panel. The Windows key and Alt+Tab are rows like the others. ----
 
 [part.choice_row]
 type = "column"
@@ -50,6 +50,60 @@ align = "fill"
 wrap = false
 label = "{item.name}"
 on.click = "run shortcut"
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "{item.name}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.language_row]
+type = "column"
+width = "fill"
+gap = 10
+padding = [11, 14, 13, 14]
+radius = 12
+background = "side"
+content = ["language_words", "languages"]
+
+[part.language_words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["language_name", "language_text"]
+
+[part.language_name]
+text = "Language"
+width = "fill"
+text_align = "left"
+
+[part.language_text]
+text = "{my.language_text}"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = true
+
+[part.languages]
+type = "list"
+of = "my.languages"
+each = "language_choice"
+direction = "grid"
+columns = "fit"
+align = "left"
+gap = 6
+
+[part.language_choice]
+text = "{item.name}"
+text_size = 12.5
+padding = [7, 6]
+radius = 8
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+wrap = false
+label = "{item.name}"
+on.click = "run language"
 when.hover = { background = "lit" }
 when."item.active" = { background = "accent", color = "on_accent", label = "{item.name}, chosen" }
 when.pressed = { scale = 0.97 }
