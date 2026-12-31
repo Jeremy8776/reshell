@@ -30,11 +30,13 @@ pub struct Files {
     pub scripts: BTreeMap<String, Read>,
     /// By name, with a number that changes when the picture does.
     pub pictures: BTreeMap<String, u64>,
+    /// Drawings, by name, with what is wrong with each. They are among the pictures as well. See `svg.rs`.
+    pub drawings: BTreeMap<String, Option<Problem>>,
 }
 
 impl Files {
     pub fn only(skin: Read) -> Files {
-        Files { skin, scripts: BTreeMap::new(), pictures: BTreeMap::new() }
+        Files { skin, scripts: BTreeMap::new(), pictures: BTreeMap::new(), drawings: BTreeMap::new() }
     }
 }
 
@@ -138,6 +140,7 @@ impl LiveSkin {
         let read = Files { skin: Ok(text), ..self.last.clone().unwrap_or(Files::only(Ok(vec![]))) };
         let (skin, _) = self.read(&self::text(&read.skin)?)?;
         scripts(&skin, &read, check)?;
+        crate::drawings::wrong(&skin, &read)?;
         Ok(self.offer(read, check))
     }
 
@@ -148,6 +151,7 @@ impl LiveSkin {
         let result = text(&read.skin).and_then(|text| {
             let (skin, left_out) = self.read(&text)?;
             let scripts = scripts(&skin, &read, check)?;
+            crate::drawings::wrong(&skin, &read)?;
             Ok((text, skin, left_out, scripts))
         });
         let pictures = read.pictures.clone();

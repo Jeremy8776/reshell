@@ -194,6 +194,8 @@ props! {
     symbol: char,
     file: String,
     fill: Paint,
+    /// Of a graph, for each of its values.
+    fills: Rc<[Paint]>,
     thickness: f32,
     knob: f32,
     line: f32,
@@ -228,6 +230,8 @@ impl Props {
                 out.push(n);
             }
         }
+        let fills = self.fills.iter().flat_map(|f| f.iter());
+        out.extend(fills.filter_map(|p| if let Paint::Live(n) = p { Some(n) } else { None }));
         for t in [&self.text, &self.label, &self.placeholder].into_iter().flatten() {
             out.extend(t.names());
         }

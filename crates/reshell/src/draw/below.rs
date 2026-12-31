@@ -155,6 +155,7 @@ mod tests {
         let (data, notices) = (Data::default(), Default::default());
         let world = World {
             data: &data,
+            names: reshell_skin::DayNames::english(),
             apps: &[],
             programs: &[],
             tray: &[],

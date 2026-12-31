@@ -394,6 +394,18 @@ impl<'a, 'f> Walk<'a, 'f> {
     }
 
     fn judge(&mut self, name: &str, kind: &Kind, p: &Props, air: &Air) {
+        if let Kind::Graph(_) = kind {
+            let all = crate::graph::paints(p);
+            if all.is_empty() {
+                self.compare(name, Some(ACCENT), LEAST_LARGE, air);
+            }
+            for paint in all {
+                if let Paint::Is(c) = paint {
+                    self.compare(name, Some(*c), LEAST_LARGE, air);
+                }
+            }
+            return;
+        }
         let large = air.size >= LARGE || air.size >= LARGE_BOLD && air.weight >= BOLD;
         let text = if large { LEAST_LARGE } else { LEAST_TEXT };
         let (ink, least) = match kind {
@@ -407,6 +419,11 @@ impl<'a, 'f> Walk<'a, 'f> {
             },
             _ => return,
         };
+        self.compare(name, ink, least, air);
+    }
+
+    /// Something in this colour, and what it lies on.
+    fn compare(&mut self, name: &str, ink: Option<Color>, least: f32, air: &Air) {
         // One that is not there at all is left out on purpose.
         let Some(ink) = ink.filter(|i| i.a > 0.0) else { return };
         let on = |light: bool| {

@@ -156,6 +156,7 @@ Neon_1.0.reskin
   glow.png             pictures: .png, .jpg, .jpeg
   Neon.ttf             fonts: .ttf, .otf
   readme.txt           also licence, license, credits and OFL, as .txt, .md or without an ending
+  heart.svg            drawings, which are checked for scripts, links and more
   themes/ice/theme.toml, and pictures beside it
 ```
 
@@ -180,6 +181,7 @@ Anything else makes Reshell refuse the package. There are limits too:
 | All of it, unpacked | 64 MB |
 | One picture | 16 MB |
 | One font | 16 MB |
+| One drawing, `.svg` | 1 MB |
 | One other file | 256 KB |
 | Skins | 50 |
 | One name | 80 letters |
@@ -187,7 +189,8 @@ Anything else makes Reshell refuse the package. There are limits too:
 `pack.toml` has the four lines from above. Reshell adds two when it makes the package: `format`, the number of this format, and `reshell`, the version it was made with. An older Reshell
 says that it is too old, and does not guess.
 
-Reshell 0.2.1 and older do not know the icon of a pack, and no fonts. They refuse a package that has one of them, and name the file as something that no skin needs.
+Reshell 0.2.1 and older do not know the icon of a pack, fonts or drawings (`.svg`). They refuse a package that has one of them, and name the file as something that no skin needs.
+Say so where you post a skin that has one.
 
 A font is more than its name: Reshell looks at how the file begins and at its table of contents before it takes the package. Such a [font](SKIN-SETTINGS.md#fonts-that-a-skin-brings)
 is only for the skins of the package, and nothing is installed in Windows. The page of the package says which fonts it brings, and `--check` also names those that a skin uses and the package does not have.

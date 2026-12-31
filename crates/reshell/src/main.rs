@@ -390,6 +390,10 @@ fn only_one() -> Result<reshell_taskbar::Claim, String> {
 /// Get this thread ready for the compositor, which needs a queue, and for COM. Screen readers reach us through it.
 fn ready() -> windows::core::Result<DispatcherQueueController> {
     unsafe {
+        // Each test has a thread of its own. When the last one with COM ends, Windows unloads what the crate `windows` still
+        // remembers, and the next test falls over it. So COM stays, for as long as the tests run.
+        #[cfg(test)]
+        windows::Win32::System::Com::CoIncrementMTAUsage()?;
         CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
         CreateDispatcherQueueController(DispatcherQueueOptions {
             dwSize: size_of::<DispatcherQueueOptions>() as u32,

@@ -623,6 +623,17 @@ Measured on 27/12/2026 on Jeremy's PC in use, for 20 seconds each, with the proc
   the counters, so nothing waits for it. The question stays open after that.
 - Memory of its own: 14 MB with the `player` skin, 23 MB with a song and its cover, 7 MB for a skin without a source.
 
+### Graphs
+
+- **What went on while nobody looked is a hole.** A graph samples only while its panel can be seen, so it wakes nothing in the background. A line across the hole would show something that nobody measured.
+- **The samples belong to the skin, not to a part** (`crates/skin/src/trail.rs`). So two graphs of one value, or one graph on two screens, share them. In a list they are kept by the `id` of the entry, so
+  they stay with it when the order changes. All samples are taken in steps from one start, so graphs that are due together share one update.
+- **It does not slide between two samples.** That would make the graphics card compose the desktop all the time, for a movement that says nothing.
+- **A curve never goes higher or lower than its samples.** The usual smooth ones do, and show a load of 104 per cent.
+- **A sample changes the path of a shape, and paints nothing.** The compositor draws the line, as it does with a ring. Measured on 31/12/2026 on Jeremy's PC for one new sample:
+  0.01 ms for the path of a smooth line with 60 samples, 0.08 ms with 600, and 0.06 ms to lay out the whole `system` skin once. It has a sample every 2 seconds. What the compositor needs for that one frame is not measured.
+- **Pictures of it are made up from the name of the value**, so they are the same each time and the graphs in one picture differ.
+
 ### Folders
 
 - **The question comes as soon as the panel is there**, not at a click as for everything else, because the panel would be empty without an answer. Until then
@@ -1075,6 +1086,16 @@ The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_pa
   A skin that reads nothing of the kind shows everything.
 - The last 50 lines that its scripts printed are kept in memory and go with the scripts.
 - The limit of 2000 parts in one panel is not for the control panel any more, like the one of 400 parts. It counts all states together, and the pages of the control panel are such states: only one is there at a time.
+
+## Drawings in a skin
+
+- **An SVG file is written anew before Windows sees it** (`crates/skin/src/svg.rs`). The format can hold scripts, addresses, other files and letters, and a list of what is forbidden always misses something. So there is a short
+  list of shapes and settings that are kept, and the reader makes a new text of them. Notes of drawing programs are left out. What would change the picture and is not in the list refuses the file, with the line.
+- **No `use`, patterns, masks or filters.** With them a small file can ask for endless work. A test paints the slowest file that gets through.
+- **A mistake in a drawing is a mistake in the skin.** The last good version stays, as with a script. In a package it refuses the package, also when no skin shows it, because the file would lie on the disk.
+- **Direct2D's own SVG support paints it**, on the processor, once for each size. So it is sharp at any size, and a drawing that upsets a driver cannot take the panels with it.
+- **`color` makes a stencil of it**, as for a symbol. So it follows the theme, and glides to another colour without being painted again.
+- **No animated GIF.** It would keep the computer busy for as long as it is seen, cannot follow a theme, and has edges that are not smooth. Movement in a skin comes from springs and scripts.
 
 ## A picture of a skin
 

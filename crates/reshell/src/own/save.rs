@@ -104,7 +104,7 @@ pub fn parts(file: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let mut out = vec![(called(file), file.to_path_buf())];
     for f in std::fs::read_dir(from)?.flatten().take(MOST_FILES).map(|e| e.path()).filter(|f| f.is_file()) {
         let sample = called(&f) == crate::render::SAMPLE;
-        if sample || matches!(&kind(&f)[..], "luau" | "png" | "jpg" | "jpeg" | "ttf" | "otf") {
+        if sample || matches!(&kind(&f)[..], "luau" | "png" | "jpg" | "jpeg" | "svg" | "ttf" | "otf") {
             out.push((called(&f), f));
         }
     }

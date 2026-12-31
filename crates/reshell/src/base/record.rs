@@ -1,5 +1,5 @@
 //! The folder `base` in a skin: what its base was when it was copied, or updated the last time. `base.toml` says which one it is, and
-//! beside it lie its texts as they were. Of pictures and fonts only a mark is kept, because two versions of one cannot be made into one.
+//! beside it lie its texts as they were. Of pictures, drawings and fonts only a mark is kept, because two versions of one cannot be made into one.
 //!
 //! Invariants:
 //! - The files are plain and unchanged, so git, an editor and a language model can compare them.

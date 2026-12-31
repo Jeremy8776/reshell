@@ -2,8 +2,7 @@
 use crate::events::{Event, post};
 use crate::fonts;
 use crate::own::packs::pack_of;
-use reshell_skin::{Files, MAX_BYTES, Read as Got};
-use std::collections::BTreeMap;
+use reshell_skin::{Files, MAX_BYTES, Problem, Read as Got, svg};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -146,7 +145,7 @@ const MOST_FILES: usize = 500;
 
 /// The skin file, the scripts beside it, and when each picture and font was last changed, also the fonts of its pack.
 pub fn folder(file: &Path) -> Files {
-    let mut out = Files { skin: read(file), scripts: BTreeMap::new(), pictures: BTreeMap::new() };
+    let mut out = Files::only(read(file));
     let all = file.parent().and_then(|p| std::fs::read_dir(p).ok());
     for e in all.into_iter().flatten().flatten().take(MOST_FILES) {
         let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
@@ -155,7 +154,10 @@ pub fn folder(file: &Path) -> Files {
             "luau" => {
                 out.scripts.insert(name, read(&path));
             }
-            "png" | "jpg" | "ttf" | "otf" => {
+            "png" | "jpg" | "svg" | "ttf" | "otf" => {
+                if kind == "svg" {
+                    out.drawings.insert(name.clone(), look_at(&path));
+                }
                 out.pictures.insert(name, stamp(e.metadata()));
             }
             _ => {}
@@ -178,11 +180,23 @@ pub fn stamp(of: std::io::Result<std::fs::Metadata>) -> u64 {
     time.map_or(0, |(n, t)| t.as_nanos() as u64 ^ n.rotate_left(40))
 }
 
-/// Never reads more than one byte past the limit. A file that is being written is tried again.
+/// What is wrong with a drawing. The skin that shows it says so, and keeps what it had.
+fn look_at(file: &Path) -> Option<Problem> {
+    match read_most(file, svg::MOST_DRAWING) {
+        Ok(bytes) => svg::drawing(&bytes).err(),
+        Err(message) => Some(Problem { file: String::new(), line: 0, column: 0, message }),
+    }
+}
+
 pub fn read(file: &Path) -> Got {
+    read_most(file, MAX_BYTES)
+}
+
+/// Never reads more than one byte past the limit. A file that is being written is tried again.
+fn read_most(file: &Path, most: usize) -> Got {
     let once = || -> std::io::Result<Vec<u8>> {
         let mut out = vec![];
-        std::fs::File::open(file)?.take(MAX_BYTES as u64 + 1).read_to_end(&mut out)?;
+        std::fs::File::open(file)?.take(most as u64 + 1).read_to_end(&mut out)?;
         Ok(out)
     };
     let mut tries = 0;
@@ -201,6 +215,7 @@ pub fn read(file: &Path) -> Got {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     #[test]
     fn a_font_of_the_pack_is_seen_also_when_its_folder_is_new() {

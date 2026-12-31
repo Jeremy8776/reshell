@@ -1,6 +1,7 @@
 //! The look, the content and the name of every node, from settings that hold and sizes that are known.
 use crate::build::{ACCENT, GLIDE, LEAVE, PAPER, PART, Stage, TRACK, motion};
 use crate::entry::Thing;
+use crate::graph;
 use crate::layout::fills;
 use crate::lettering::{self, Case};
 use crate::long::Rows;
@@ -10,6 +11,7 @@ use crate::props::*;
 use crate::pull;
 use crate::scene::*;
 use crate::skin::*;
+use crate::svg::is_drawing;
 use crate::tree::{Inst, Root};
 use crate::value::{Name, Scope, Val};
 use smooth_shapes::color::Color;
@@ -218,7 +220,10 @@ impl Nodes<'_, '_> {
                 n.art = match of.as_ref().map(|o| o.get(s)) {
                     Some(Val::Picture(app, version)) => Art::Icon { app, version },
                     Some(Val::Text(file)) if *files && !file.is_empty() => Art::Photo(file),
-                    _ => p.file.clone().map_or(Art::None, Art::Picture),
+                    _ => match p.file.clone() {
+                        Some(file) if is_drawing(&file) => Art::Drawing { file, tint: p.color.is_some() },
+                        file => file.map_or(Art::None, Art::Picture),
+                    },
                 }
             }
             Kind::Window => n.art = k.thing.map_or(Art::None, |t| Art::Window { app: t.id }),
@@ -234,24 +239,33 @@ impl Nodes<'_, '_> {
                 (n.look.top, n.look.bottom) = (NONE, NONE);
                 n.art = Art::Figure { points: points.clone(), line: p.line.unwrap_or(0.0) };
             }
-            Kind::Meter { value, ring: true } => {
+            Kind::Meter { value, shape: Gauge::Round { from, sweep } } => {
+                let (from, sweep) = (*from, *sweep);
                 let width = p.thickness.unwrap_or(3.0).min(w.min(h) / 2.0);
                 let track = n.look.top;
                 n.look.ink = fill;
                 (n.look.top, n.look.bottom) = (NONE, NONE);
-                n.art = Art::Ring { width, value: value.share(s) };
+                n.art = Art::Ring { width, value: value.share(s), from, sweep };
                 let look = Look { ink: track, ..still(n.look) };
                 let r = rect(0.0, 0.0, w, h);
                 let under = Node {
-                    art: Art::Ring { width, value: 1.0 },
+                    art: Art::Ring { width, value: 1.0, from, sweep },
                     ..plain(format!("{}/~track", k.key), r, look, n.motion)
                 };
                 n.kids.push(under);
             }
-            Kind::Meter { value, .. } => n.kids.push(self.filled(k, n, value.share(s), fill)),
+            Kind::Meter { value, shape: Gauge::Bar(way) } => {
+                n.kids.push(self.filled(k, n, value.share(s), fill, *way))
+            }
+            Kind::Graph(g) => {
+                let trails = self.0.session.trails_of(self.0.skin, &k.key, g);
+                let one = |p: &Paint| p.get(s, &|n| self.0.skin.color(n));
+                let fills = p.fills.iter().flat_map(|f| f.iter()).map(one).collect();
+                n.kids.extend(graph::drawn(g, k, n, &trails, (self.paint(&p.fill, s), fills)));
+            }
             Kind::Slider(name) => {
                 let v = name.share(s);
-                n.kids.push(self.filled(k, n, v, fill));
+                n.kids.push(self.filled(k, n, v, fill, Toward::Right));
                 let d = p.knob.unwrap_or(16.0);
                 let look = Look { top: fill, bottom: fill, radius: d / 2.0, ..still(n.look) };
                 let r = rect(v * w - d / 2.0, (h - d) / 2.0, d, d);
@@ -314,13 +328,19 @@ impl Nodes<'_, '_> {
         Some(plain(format!("{}/~bar", k.key), r, look, n.motion))
     }
 
-    fn filled(&self, k: &Inst, n: &Node, v: f32, fill: Color) -> Node {
+    fn filled(&self, k: &Inst, n: &Node, v: f32, fill: Color, way: Toward) -> Node {
         let (w, h) = k.size;
-        // Never shorter than it is high, or the round ends would look squashed.
-        let long = if v > 0.0 { (w * v).max(h.min(w)) } else { 0.0 };
+        // Never shorter than it is thick, or the round ends would look squashed.
+        let long = |all: f32| if v > 0.0 { (all * v).max(h.min(w)) } else { 0.0 };
+        let r = match way {
+            Toward::Right => rect(0.0, 0.0, long(w), h),
+            Toward::Left => rect(w - long(w), 0.0, long(w), h),
+            Toward::Down => rect(0.0, 0.0, w, long(h)),
+            Toward::Up => rect(0.0, h - long(h), w, long(h)),
+        };
         let look = Look { top: fill, bottom: fill, radius: n.look.radius, ..still(n.look) };
         let look = Look { opacity: if v > 0.0 { 1.0 } else { 0.0 }, ..look };
-        plain(format!("{}/~fill", k.key), rect(0.0, 0.0, long, h), look, n.motion)
+        plain(format!("{}/~fill", k.key), r, look, n.motion)
     }
 
     fn text(&self, k: &Inst) -> Art {
@@ -430,6 +450,7 @@ impl Nodes<'_, '_> {
                     None => format!("{what} not known yet"),
                 }
             }
+            Kind::Graph(g) => graph::says(g, &self.0.session.trails_of(self.0.skin, &k.key, g)),
             Kind::Slider(Name::Volume) => "Volume".into(),
             Kind::Slider(Name::Brightness) => "Brightness".into(),
             Kind::Field(_) => p.placeholder.as_ref().map(|t| t.show(s)).unwrap_or_default(),
@@ -466,7 +487,7 @@ fn around_on_the_way(k: &Inst, n: &mut Node) {
 }
 
 /// Without place, turn or size of its own.
-fn still(l: Look) -> Look {
+pub(crate) fn still(l: Look) -> Look {
     Look { x: 0.0, y: 0.0, scale: 1.0, rotate: 0.0, opacity: 1.0, border: NONE, under: NONE, ..l }
 }
 

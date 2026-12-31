@@ -219,6 +219,7 @@ impl Work<'_> {
         for name in &self.gone {
             files.scripts.remove(name);
             files.pictures.remove(name);
+            files.drawings.remove(name);
         }
         for (name, bytes) in &self.new {
             if name == SKIN {
@@ -227,8 +228,9 @@ impl Work<'_> {
                 Theme::read(&Ok(bytes.clone())).map_err(|p| self.fails(name, &p))?;
             } else if name.contains('/') {
                 // The picture of a theme.
-            } else if is_font(name) {
-                // No mistake of a skin comes from a font.
+            } else if name.to_lowercase().ends_with(".svg") {
+                files.pictures.insert(there(name), 1);
+                files.drawings.insert(there(name), reshell_skin::svg::drawing(bytes).err());
             } else if package::is_whole(name) {
                 files.pictures.insert(there(name), 1);
             } else if name.ends_with(".luau") {

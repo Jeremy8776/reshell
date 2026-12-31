@@ -253,6 +253,7 @@ fn painted(
     letters.missing(&skin).iter().for_each(|f| println!("{}", Lettering::lacks(f)));
     letters.bad().iter().for_each(|b| println!("{b}."));
     let fonts = Fonts(gfx, &letters);
+    session.make_up_graphs(&skin, &world);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
     let mut scenes: Vec<Scene> = vec![];
     for (panel, id) in seats(&skin, &session, &[Seat { id: 1, primary: true }]) {

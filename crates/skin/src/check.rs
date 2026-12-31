@@ -30,6 +30,8 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
     read_feed::check(rd, src, skin, seen);
     crate::ask::check(rd, src, skin, &seen.ask);
     read_tiles::check(rd, skin, &seen.windows);
+    crate::graph::check(rd, skin, seen);
+    crate::drawings::check(rd, skin, seen);
     crate::check_apps::check(rd, src, skin, seen);
     states(rd, skin, seen);
     values(rd, src, skin, seen);

@@ -26,6 +26,8 @@ pub enum Sort {
     Figure,
     Bar,
     Ring,
+    Arc,
+    Graph,
     Slider,
     Field,
     Space,
@@ -96,7 +98,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
         p.width = size(s, "size", "flex");
         return p;
     }
-    if is(&[Icon, Image, Shape, Figure, Ring]) {
+    if is(&[Icon, Image, Shape, Figure, Ring, Arc]) {
         p.width = size(s, "size", "fill");
         p.height = p.width.clone();
     }
@@ -138,7 +140,7 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
         p.text_weight = s.number("text_weight", 100.0..=900.0).map(|w| w.round() as u16);
         crate::lettering::read(s, &mut p, sort == Field);
     }
-    if letters || sort == Icon {
+    if letters || is(&[Icon, Image]) {
         p.color = paint(s, if sort == Panel { "text_color" } else { "color" });
     }
     if sort == Field {
@@ -167,16 +169,19 @@ pub fn read(s: &Section, sort: Sort, names: &Names) -> Props {
     if sort == Image {
         p.file = file(s);
     }
-    if is(&[Bar, Ring, Slider]) {
+    if is(&[Bar, Ring, Arc, Slider, Graph]) {
         p.fill = paint(s, "fill");
     }
-    if sort == Ring {
+    if sort == Graph {
+        p.fills = fills(s);
+    }
+    if is(&[Ring, Arc]) {
         p.thickness = s.number("thickness", 0.5..=200.0);
     }
     if sort == Slider {
         p.knob = s.number("knob", 0.0..=200.0);
     }
-    if sort == Figure {
+    if is(&[Figure, Graph]) {
         p.line = s.number("line", 0.0..=100.0);
     }
     p
@@ -276,6 +281,15 @@ fn paints(s: &Section, key: &'static str) -> Option<(Paint, Paint)> {
         }
     });
     Some((both.next()??, both.next()??))
+}
+
+/// One colour for each value of a graph.
+fn fills(s: &Section) -> Option<Rc<[Paint]>> {
+    let all = s.texts("fills")?;
+    if let Some(e) = all.get(crate::graph::MOST_VALUES) {
+        s.rd.report(e.1, format!("fills can have at most {} colours", crate::graph::MOST_VALUES));
+    }
+    Some(all.into_iter().filter_map(|(t, at)| color(s, "fills", t, at)).collect())
 }
 
 /// One number for all sides, two for above and below and for left and right, or four, clockwise from the top.
@@ -383,9 +397,14 @@ pub fn picture(s: &Section, name: &'static str, whose: &str) -> Option<String> {
     let plain = !t.is_empty()
         && !t.starts_with('.')
         && t.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'));
-    let picture = [".png", ".jpg", ".jpeg"].iter().any(|e| t.to_lowercase().ends_with(e));
-    if !plain || !picture {
-        let what = format!("{name} must be the name of a .png or .jpg picture in the folder of the {whose}");
+    let ends = |e: &str| t.to_lowercase().ends_with(e);
+    // A wallpaper is a photo. Only a skin can have drawings.
+    let drawing = whose == "skin" && crate::svg::is_drawing(t);
+    if !plain || !(drawing || [".png", ".jpg", ".jpeg"].into_iter().any(ends)) {
+        let kinds = if whose == "skin" { ".png, .jpg or .svg" } else { ".png or .jpg" };
+        let still = if ends(".gif") { ". Pictures that move by themselves are not supported" } else { "" };
+        let what =
+            format!("{name} must be the name of a {kinds} picture in the folder of the {whose}{still}");
         s.rd.report(at, what);
         return None;
     }

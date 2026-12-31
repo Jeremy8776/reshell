@@ -1,6 +1,7 @@
 //! What the skin editor offers: everything in a skin that has a look, and for each its colours, sizes, places
 //! and movement, with the value that is in the file now. Which settings a kind of part has comes from the
 //! reader itself, so the two cannot drift apart. Nothing is changed here; that is `write`.
+use crate::svg::is_drawing;
 use crate::topics::Topic;
 use crate::words;
 use crate::write::{find, quoted};
@@ -91,7 +92,7 @@ const PLACES: &str = "Place";
 const MOVES: &str = "Movement";
 
 /// Setting, what people read, heading, how it is changed. In the order in which they are shown.
-const ALL: [(&str, &str, &str, Means); 37] = [
+const ALL: [(&str, &str, &str, Means); 39] = [
     ("background", "Background", COLORS, Means::Color),
     ("text_color", "Text", COLORS, Means::Color),
     ("color", "Text, symbols", COLORS, Means::Color),
@@ -125,6 +126,8 @@ const ALL: [(&str, &str, &str, Means); 37] = [
     ("x", "Moved right", PLACES, slider(-200.0, 200.0, 1.0)),
     ("y", "Moved down", PLACES, slider(-200.0, 200.0, 1.0)),
     ("margin", "Space around", PLACES, slider(0.0, 80.0, 1.0)),
+    ("from", "Begins at, in degrees", PLACES, slider(-360.0, 360.0, 1.0)),
+    ("to", "Ends at, in degrees", PLACES, slider(-360.0, 360.0, 1.0)),
     ("rotate", "Turned", PLACES, slider(-180.0, 180.0, 1.0)),
     ("move", "Spring", MOVES, Means::Choice),
     ("delay", "Waits, in ms", MOVES, slider(0.0, 1000.0, 10.0)),
@@ -174,13 +177,22 @@ fn default_of(key: &str, sort: &str) -> &'static str {
         "speed" => "18",
         "size" => match sort {
             "image" => "64",
-            "ring" => "20",
+            "ring" | "arc" => "20",
             _ => "",
         },
         "width" | "height"
             if matches!(
                 sort,
-                "image" | "window" | "preview" | "icon" | "ring" | "bar" | "meter" | "slider"
+                "image"
+                    | "window"
+                    | "preview"
+                    | "icon"
+                    | "ring"
+                    | "arc"
+                    | "bar"
+                    | "meter"
+                    | "graph"
+                    | "slider"
             ) =>
         {
             ""
@@ -193,6 +205,9 @@ fn default_of(key: &str, sort: &str) -> &'static str {
         "text_size" => "13",
         "text_weight" => "400",
         "thickness" => "3",
+        "from" => "-135",
+        "to" => "135",
+        "line" if sort == "graph" => "1.5",
         "knob" => "16",
         "place" | "align" => "center",
         "text_align" if sort == "field" => "left",
@@ -286,7 +301,9 @@ impl Page<'_, '_> {
         for (key, label, group, means) in ALL {
             let at = with(path, key);
             let v = find(self.doc, &at).map(|v| v.get_ref());
-            if !has(sort, key) || v.is_none() && !all {
+            // Only a drawing takes a colour, not a photo.
+            let photo = sort == "image" && key == "color" && !is_drawing(&word(self.doc, path, "file", ""));
+            if !has(sort, key) || v.is_none() && (!all || photo) {
                 continue;
             }
             // Two names for the same thing: only the one that is used.
@@ -368,7 +385,7 @@ fn of(src: &str, doc: &DeTable, thing: &[String]) -> Vec<Knob> {
         group => {
             let sort = if group == "panel" { "panel".into() } else { word(doc, thing, "type", "text") };
             let sort = match (&sort[..], &word(doc, thing, "shape", "")[..]) {
-                ("meter", "ring") => "ring".into(),
+                ("meter", shape @ ("ring" | "arc")) => shape.into(),
                 ("shape", "figure") => "figure".into(),
                 _ => sort,
             };

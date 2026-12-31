@@ -154,16 +154,37 @@ pub enum Kind {
     /// What is in the file that the panel is about. See `preview.rs`.
     Preview,
     Shape(Shape),
-    /// `ring`, or a straight bar.
     Meter {
         value: Name,
-        ring: bool,
+        shape: Gauge,
     },
+    /// How values went over time. See `graph.rs`.
+    Graph(Box<crate::graph::Graph>),
     /// Sets this value: one of the skin's own or of its list entry, the volume or the brightness.
     Slider(Name),
     /// The same for text.
     Field(Name),
     Space,
+}
+
+/// What a meter looks like.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gauge {
+    Bar(Toward),
+    /// A part of a circle, or all of it. In degrees, clockwise from the top. Below 0 it goes the other way round.
+    Round {
+        from: f32,
+        sweep: f32,
+    },
+}
+
+/// Where a bar gets longer to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toward {
+    Up,
+    Down,
+    Left,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -572,6 +593,9 @@ impl Part {
         }
         if let Kind::Image { of: Some(n), .. } = &self.kind {
             out.push(n);
+        }
+        if let Kind::Graph(g) = &self.kind {
+            out.extend(&g.values);
         }
     }
 }

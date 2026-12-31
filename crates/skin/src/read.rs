@@ -21,9 +21,9 @@ use toml::de::{DeTable, DeValue};
 
 const MOST_PANELS: usize = 32;
 const MOST_PARTS: usize = 400;
-pub const TYPES: [&str; 15] = [
+pub const TYPES: [&str; 16] = [
     "text", "row", "column", "grid", "stack", "list", "icon", "image", "window", "preview", "shape", "meter",
-    "slider", "field", "space",
+    "graph", "slider", "field", "space",
 ];
 
 /// Where things stand in the file, for mistakes that only show when everything has been read.
@@ -91,13 +91,14 @@ fn read_all(mut rd: Reader, src: &str, theme: &Colors) -> Result<(Skin, Vec<Left
         return Err(rd.problems().unwrap_or_else(|| Problems::general("format 1")));
     }
     rd.colors = read_colors(&rd, doc, theme);
-    let (skin, seen) = read_skin(&rd, doc);
+    let (mut skin, seen) = read_skin(&rd, doc);
     if rd.problems().is_none() {
         check::check(&rd, src, &skin, &seen);
     }
     match rd.problems() {
         Some(p) => Err(p),
         None => {
+            crate::graph::settle(&mut skin);
             let left_out = rd.left_out(&check::loose(&skin));
             Ok((skin, left_out))
         }
@@ -116,6 +117,7 @@ pub fn known_settings() -> Vec<(String, String)> {
         );
     }
     src += "[part.figure]\ntype='shape'\nshape='figure'\n[part.ring]\ntype='meter'\nshape='ring'\n";
+    src += "[part.arc]\ntype='meter'\nshape='arc'\n";
     let rd = Reader::new(&src);
     if let Ok(doc) = DeTable::parse(&src) {
         read_skin(&rd, doc.get_ref());
