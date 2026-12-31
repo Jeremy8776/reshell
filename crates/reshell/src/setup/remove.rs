@@ -12,7 +12,7 @@
 //! - Nothing is deleted. With `everything`, the person's skins and settings go to the Recycle Bin, and stay when there is none.
 //! - What could not be taken back is said, and then nothing is moved away that would be needed to try again.
 use super::shipped::{self, FOLDERS};
-use super::{changed, end, here};
+use super::{changed, end, here, memory};
 use crate::{file_type, home, startup, takeover, theme_wall};
 use reshell_files::{Named, Order, Person, Place, carry_out};
 use reshell_sources::Stamp;
@@ -104,6 +104,8 @@ impl Computer for Real {
         let Some(list) = shipped::read(&folder) else { return Ok(None) };
         let own = home::folder();
         let kept = changed::keep(&folder, None, &list, &own)?;
+        // Or a later version would keep the same once more.
+        memory::forget(&folder, &own);
         Ok(kept.first().map(|_| changed::told(&kept, &own)))
     }
 

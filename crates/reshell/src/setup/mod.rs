@@ -69,7 +69,7 @@ const GO_ON: &str = "To go on with one, copy its folder into the folder \"skins\
 
 /// Such as `dock, paper`.
 fn names<'a>(all: impl Iterator<Item = &'a str>) -> String {
-    all.map(|g| shipped::last(g)).collect::<Vec<_>>().join(", ")
+    all.map(shipped::last).collect::<Vec<_>>().join(", ")
 }
 
 /// Something that only tests need: folders with files in them, gone at the end.

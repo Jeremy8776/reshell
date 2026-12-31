@@ -26,7 +26,7 @@ open source programs for free. Three things to know first:
 | Sign-in with a second factor, on GitHub and SignPath | You |
 | Built by GitHub's own machines, from the source in the repository | Done: `.github/workflows/release.yml` |
 | Product name and version written in the program file, the same in every build | Done, in `crates/reshell/build.rs` |
-| Warns before it changes the system, and can be removed | Hiding the taskbar asks first and is undone at the end. An installer, if there is one, needs a way to uninstall |
+| Warns before it changes the system, and can be removed | Done: hiding the taskbar asks first and is undone at the end. The installer has an uninstaller, and `reshell --remove` does the same for the ZIP file |
 | Says what data it sends | It sends none about the person. After a yes it asks GitHub once a day for the newest version, and not without one. The policy says so |
 
 The code from others is no obstacle: Smooth's three crates and all libraries we use have a licence such as MIT or Apache-2.0.
@@ -46,27 +46,52 @@ for a version cannot be taken back for it.
 7. When it is a yes: sign in at SignPath, add "GitHub.com" as trusted build system, and link it to the project Reshell. Make an API token.
 8. On GitHub: Settings, Secrets and variables, Actions, New repository secret. Call it `SIGNPATH_API_TOKEN` and paste the token
    there. Do not paste it in a chat.
-9. For each release: press "Approve" at SignPath. Each one needs a person.
+9. At SignPath, make the two artifact configurations that are below.
+10. Switch it on: Settings, Secrets and variables, Actions, Variables, New repository variable. Call it `SIGNPATH_ORGANIZATION_ID`, with the ID from your page at SignPath. It is no secret.
+11. For each release: press "Approve" at SignPath, twice. First for the program, and a little later for the installer that it is in.
 
-## What we would add to the build
+## The switch
 
-- The publisher inside `reshell.exe`. The icon, product name and version are there.
-- The step for SignPath in `.github/workflows/release.yml`, which builds, tests and packs the release already. It looks like this, where the words in capitals come from your SignPath page:
+[release.yml](../.github/workflows/release.yml) has all the steps. They are left out until the variable `SIGNPATH_ORGANIZATION_ID` is there, and in runs that are started by hand. To switch signing off again, delete the variable.
 
-```yaml
-- id: upload
-  uses: actions/upload-artifact@v7
-  with: { name: reshell, path: dist/ }
-- uses: signpath/github-action-submit-signing-request@v3
-  with:
-    api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-    organization-id: ORGANISATION
-    project-slug: PROJECT
-    signing-policy-slug: POLICY
-    github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    output-artifact-directory: signed
+| Name on GitHub | Kind | What |
+|---|---|---|
+| `SIGNPATH_ORGANIZATION_ID` | Variable | The switch, and the ID of the organisation |
+| `SIGNPATH_API_TOKEN` | Secret | The token. Only the two steps that sign can read it |
+| `SIGNPATH_PROJECT` | Variable | The slug of the project, if it is not `reshell` |
+| `SIGNPATH_POLICY` | Variable | The slug of the signing policy, if it is not `release-signing` |
+
+The order matters: the program is signed before it is packed, and the installer after it is made. Then both signatures are looked at, the installer is tried out, and the SHA-256 is written down last, because a signature changes a file.
+Each of the two waits up to two hours for your yes. After that the run fails, and "Re-run failed jobs" starts it again. Nothing is released without you.
+
+GitHub hands over each file in a ZIP file, so both artifact configurations have one around them. The slugs have to be `program` and `installer`:
+
+```xml
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="reshell.exe" product-name="Reshell">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
 ```
 
-- The page [Code signing policy](CODE-SIGNING-POLICY.md) is there. After their yes, let it say that releases are signed, with their thanks as a fact and not as a plan.
+```xml
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="reshell-*-setup.exe" product-name="Reshell">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
+```
 
-The skins, the scripts and `restore-taskbar.cmd` are text and stay unsigned.
+These two are written from the documentation of SignPath and were not tried, because there is no account yet.
+
+## What is left to do after their yes
+
+- The publisher inside `reshell.exe`. The icon, product name and version are there.
+- The page [Code signing policy](CODE-SIGNING-POLICY.md): let it say that releases are signed, with their thanks as a fact and not as a plan. Also the lines about the warning in [INSTALL.md](INSTALL.md), the README, and the README of the
+  package in `tools/make-release.py`.
+
+The skins, the scripts and `restore-taskbar.cmd` are text and stay unsigned. So does the uninstaller, see [the decisions](DECISIONS.md#installing-updating-removing).

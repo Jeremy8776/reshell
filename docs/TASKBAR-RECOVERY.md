@@ -11,7 +11,7 @@ Any one of these is enough. They are in order of convenience.
 2. **Right-click the bar, then "Show the Windows taskbar".** This also switches the setting off.
 3. **Double-click `restore-taskbar.cmd`** in this folder. It uses only parts of Windows, so it works when
    `reshell.exe` is gone. `target\debug\reshell.exe --restore` does the same, and also stops the next start
-   from hiding the taskbar again.
+   from hiding the taskbar again. To take Reshell off the computer, use `--remove`, see [remove](INSTALL.md#remove).
 4. **Windows Settings, Personalisation, Taskbar, Taskbar behaviours: untick "Automatically hide the
    taskbar".** This needs nothing of ours, so it works when the whole folder is gone.
 
