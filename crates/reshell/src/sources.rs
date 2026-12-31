@@ -4,19 +4,20 @@ use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
 use crate::files::{Card, called};
+use crate::helpers;
 use crate::items::{self, Items};
 use crate::paint;
 use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
 use crate::wanted::{About, Shows, Wanted, about, places_of, wanted};
-use crate::web::{Answered, read_picture};
+use crate::web::{Answered, read_picture, records};
 use reshell_service::Grant;
 use reshell_skin::Origin;
 use reshell_sources::{
-    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, Hits, Listing,
-    Look, Media, NewKind, Noticed, Notices, Page, Picture, Place, Playing, Quest, Reading, Searches, Web,
-    WebNews, new_kinds,
+    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews,
+    Helpers, Hits, Listing, Look, Media, NewKind, Noticed, Notices, Page, Picture, Place, Playing, Quest,
+    Reading, Searches, Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -38,6 +39,7 @@ pub enum News {
     Clips(Answer<Vec<Clip>>),
     NewFiles(Vec<NewKind>),
     Page(Page, Answer<Found>),
+    Helper(HelperNews),
     Search(Quest, Answer<Hits>),
     Book(BooksNews),
     /// What came of the sign-in with this number.
@@ -65,6 +67,9 @@ pub struct Sources {
     /// The pages of the web.
     asks: Web,
     pub web: Answered,
+    pub helpers: Helpers,
+    /// Those that skins have named.
+    pub known: helpers::All,
     /// Online through the proxy of Windows.
     pub proxy: bool,
 }
@@ -106,6 +111,7 @@ impl Default for Sources {
                 }
             })))
         });
+        let helpers = Helpers::new(|n| post(Event::Source(Box::new(News::Helper(n)))));
         Sources {
             counters,
             media,
@@ -121,6 +127,8 @@ impl Default for Sources {
             said: BTreeMap::new(),
             asks,
             web: Answered::default(),
+            helpers,
+            known: helpers::All::new(),
             proxy: false,
         }
     }
@@ -292,6 +300,7 @@ impl App {
         let mut uncounted = false;
         let s = &mut self.hub.sources;
         let pages = now.pages != s.wanted.pages;
+        let helpers = now.helpers != s.wanted.helpers;
         if now.counters != s.wanted.counters {
             s.counters.watch(now.counters.clone());
         }
@@ -355,6 +364,9 @@ impl App {
         }
         if pages {
             self.follow_web();
+        }
+        if helpers {
+            self.follow_helpers();
         }
     }
 
@@ -421,6 +433,11 @@ impl App {
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
                 (About::Web(p), said)
+            }
+            News::Helper(n) => {
+                let Some((about, found)) = self.helper_news(n) else { return };
+                let told = |f: Found| records(&f, &[], &mut |_| reshell_skin::Val::Nothing);
+                (about, found.map(told).map(|(values, list)| (values, list, vec![])))
             }
         };
         let files = matches!(about, About::Folder(_) | About::Notices | About::Clips | About::Search(_));

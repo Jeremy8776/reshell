@@ -70,6 +70,8 @@ pub struct Asks {
     pub folders: Vec<String>,
     /// The hosts that it gets data from, each as [`reshell_address::Host`] writes it.
     pub web: Vec<String>,
+    /// The programs of the person whose answers it shows, by the names of their folders. Each of them has a question of its own.
+    pub helpers: Vec<String>,
     /// The notifications of Windows, with all they say, and what programs ask Reshell.
     pub notifications: bool,
     /// The windows of all programs, which it moves and gives another size.
@@ -158,6 +160,7 @@ impl Asks {
             .chain(controls)
             .chain(folders)
             .chain(self.web.iter().map(|h| online(h)))
+            .chain(self.helpers.iter().map(|h| format!("read what your helper \"{h}\" says")))
             .chain(self.programs.iter().map(|p| format!("start {p}")))
             .collect()
     }

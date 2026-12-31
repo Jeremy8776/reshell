@@ -133,7 +133,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`. At most 20. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -956,6 +956,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
+| "helper" | What a [program of yours](HELPERS.md) says | When it says something new, 10 times a second at most |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
 
@@ -2068,6 +2069,51 @@ on.click = "visit item"
 - A feed can be in UTF-8, UTF-16 or windows-1252. One that brings rules of its own for its text (a DTD) is refused.
 - In `sample.json` the source has `title`, and `entries` with these names. See the skin [news](../skins/news/sample.json).
 
+### Helpers: `from = "helper"`
+
+What no other source knows, a small program of your own can find out, such as a temperature. How to make one and what to know before: [helpers](HELPERS.md). A skin
+names it, and says what to take out of each line that it writes:
+
+```toml
+[permissions]
+helpers = ["gpu"]
+
+[data.card]
+from = "helper"
+helper = "gpu"
+pick = { heat = "temperature", name = "card.name" }
+rows = "fans"
+row = { id = "id", speed = "rpm" }
+
+[panel.card]
+content = ["heat", "fans"]
+
+[part.heat]
+text = "{data.card.name} {data.card.heat:0}°"
+when."data.card.waiting" = { text = "Waits for the helper" }
+
+[part.fans]
+type = "list"
+of = "data.card"
+each = "fan"
+
+[part.fan]
+text = "{item.speed} rpm"
+```
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `helper` | The name of its folder in `%LOCALAPPDATA%\Reshell\helpers`: letters from a to z, digits, _ and -, up to 40. It has to be in `helpers` under `permissions`. | required |
+| `pick` | Names of your own, and where each value is in the line, as for the [web](#web-from--web). | |
+| `rows` | Where a list is in the line. | |
+| `row` | The same as `pick` for each entry of it. | |
+
+- **A skin only names a helper.** What is run stands in the `helper.toml` of the person. A skin cannot bring a program along, choose it, start it at another time or tell it anything.
+- Reshell asks two questions. Whether the program may run is asked once, with the whole command. Whether this skin may read it is asked with the other permissions of the skin.
+- Until then, and when there is no such helper, the source is `waiting` or has `failed`. The page of the skin says why. So say in `about` which helper your skin needs.
+- It has no pictures, no `link` and no `every`. Limits: 256 KB for a line, 500 entries, 5,000 characters for a text.
+- `--check` and `--render` run no helper. For a picture, put a line of it in `sample.json`, under the name of the source.
+
 ## What the person fills in: `ask`
 
 A town, an address or a key does not belong in a skin that is passed on. Each `[ask.name]` is a line on the page of the skin in Reshell's control
@@ -2236,6 +2282,7 @@ Text on `accent`, `glow` or `call` is easy to read in every theme when it has th
 
 ## What a skin cannot do
 
-It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, see
+It cannot hide the Windows taskbar, take over keys or read what is in your files. It cannot delete them for good, or write over one. Nothing it sees on your computer can go online. Without your permission it cannot get anything from the web, read what a [helper](HELPERS.md) of yours says, see
 their names or look for them, rename or move them, put them into the Recycle Bin, see your notifications or what you have copied, move the windows of your programs, start programs, click icons beside the clock, shut the computer down, or change the volume and the like.
+It never brings a program along, and it can tell one nothing.
 Hiding the taskbar, giving the Windows key or Alt+Tab to Reshell and starting with Windows are in the settings of Reshell's own control panel, which no skin can change or use.

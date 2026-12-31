@@ -162,6 +162,7 @@ static ASKS: LazyLock<Asks> = LazyLock::new(|| Asks {
     notifications: true,
     windows: true,
     web: vec!["api.example.org".into()],
+    helpers: vec!["gpu".into()],
     items: vec![],
     keep: vec![],
 });

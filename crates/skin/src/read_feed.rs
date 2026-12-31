@@ -51,9 +51,10 @@ fn one(s: &Section) -> Option<Origin> {
         NewFiles,
         Items,
         Web,
+        Helper,
     }
     if !s.has("from") {
-        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\" or \"web\"";
+        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\", \"web\" or \"helper\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
@@ -67,6 +68,7 @@ fn one(s: &Section) -> Option<Origin> {
         ("new_files", From::NewFiles),
         ("items", From::Items),
         ("web", From::Web),
+        ("helper", From::Helper),
     ];
     Some(match s.choice("from", &all)? {
         From::Media => Origin::Media,
@@ -76,6 +78,7 @@ fn one(s: &Section) -> Option<Origin> {
         From::NewFiles => Origin::NewFiles,
         From::Items => Origin::Items(crate::items::read(s)?),
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
+        From::Helper => Origin::Helper(Box::new(crate::helper::read(s)?)),
         From::Folder => {
             let manner = crate::read_manner::read(s);
             let only = endings(s);
@@ -346,6 +349,9 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         if let Origin::Web(w) = &f.from {
             read_web::check(rd, *at, skin, w);
         }
+        if let Origin::Helper(h) = &f.from {
+            crate::helper::check(rd, *at, skin, h);
+        }
         if let Origin::Search { folders, .. } = &f.from {
             for folder in folders.iter().filter(|f| !skin.search.contains(f)) {
                 let name = written(folder);
@@ -401,7 +407,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
                         Origin::Counter { join: Some(_), .. } => {
                             "join makes one number of it. Leave join out for a list"
                         }
-                        Origin::Web(_) => "it needs rows and row for that",
+                        Origin::Web(_) | Origin::Helper(_) => "it needs rows and row for that",
                         _ => "it is one number. A list needs a * in the counter",
                     };
                     rd.report(*at, format!("\"data.{n}\" is no list: {why}"));

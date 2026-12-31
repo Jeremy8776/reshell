@@ -95,8 +95,7 @@ fn feed(s: &Section) -> Option<Web> {
 fn json(s: &Section) -> Option<Web> {
     let every = s.number("every", 60.0..=86400.0).unwrap_or(900.0);
     let headers = headers(&s.sub("header"));
-    let (pick, row) = (names(&s.sub("pick")), names(&s.sub("row")));
-    let rows = s.text("rows").and_then(|(t, at)| path(t).map_err(|e| s.rd.report(at, e)).ok());
+    let Taken { pick, rows, row } = taken(s);
     let near = |n: &str, all: &[(String, Path)]| did_you_mean(n, all.iter().map(|p| p.0.as_str()));
     let mut pictures = vec![];
     for (n, at) in s.texts("pictures").unwrap_or_default() {
@@ -114,6 +113,24 @@ fn json(s: &Section) -> Option<Web> {
         }
         n.to_string()
     });
+    let (address, host) = place(s)?;
+    Some(Web { address, host, form: Reads::Json, headers, every, pick, rows, row, pictures, link })
+}
+
+/// What to take out of an answer in JSON, by names of one's own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Taken {
+    /// Single values, and where they are.
+    pub pick: Vec<(String, Path)>,
+    /// Where the list is.
+    pub rows: Option<Path>,
+    /// The same as `pick` for each entry, from there on.
+    pub row: Vec<(String, Path)>,
+}
+
+pub(crate) fn taken(s: &Section) -> Taken {
+    let (pick, row) = (names(&s.sub("pick")), names(&s.sub("row")));
+    let rows = s.text("rows").and_then(|(t, at)| path(t).map_err(|e| s.rd.report(at, e)).ok());
     match (s.has("rows"), s.has("row")) {
         (true, false) => s.rd.report(s.at, "rows needs row as well, such as row = { name = \"title\" }"),
         (false, true) => s.rd.report(s.at, "row needs rows as well: where the list is in the answer"),
@@ -123,8 +140,7 @@ fn json(s: &Section) -> Option<Web> {
         ),
         _ => {}
     }
-    let (address, host) = place(s)?;
-    Some(Web { address, host, form: Reads::Json, headers, every, pick, rows, row, pictures, link })
+    Taken { pick, rows, row }
 }
 
 fn place(s: &Section) -> Option<(Filling, String)> {

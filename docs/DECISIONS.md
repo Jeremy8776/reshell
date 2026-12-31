@@ -818,6 +818,28 @@ Jeremy asked for it on 29/12/2026, and chose Google as the first service. How to
 Tried on 29/12/2026 in a separate copy, with a made-up service that has Google's paths and shapes: signing in, pages, several calendars, saying no, a part that is shut, a sign-in that has ended, signing in again, a restart, and
 giving the key back. **Not tried with Google itself**, because that needs a project of a real person.
 
+### Helpers
+
+Built on 31/12/2026 as [agreed](SOURCES.md#helper). The process is in `crates/sources/src/helper`, what the person says in `crates/reshell/src/helpers.rs`, and how to make one in [helpers](HELPERS.md).
+
+- **A skin has only a name for it.** `helper = "gpu"` is letters, digits, _ and -, so it can never be a path, and there is no setting through which a value could reach the program. `rules::belongs` knows neither
+  `helper.toml` nor any kind of program, so no package has one.
+- **The question about the program is one for all skins**, and "Allow all" leaves it out. It shows the path that `run` led to and all arguments. Letters that nobody can see are a mistake in the file, and the
+  command has a longest length, so nothing in it can hide from the person.
+- **The yes is for a SHA-256 of the file and of the path that it led to**, `[[helper]]` in `permissions.toml`. Another Python that comes earlier in `PATH` is another question. What is in the program is not part of it:
+  we could not see what a script loads, and a mark that covers half would promise too much.
+- **Reshell finds the program itself**, and gives Windows the whole path. Left to Windows, `CreateProcess` looks in the current folder as well. A name alone means a folder in `PATH` that is a whole path on a disk of this computer. A file beside `helper.toml` needs
+  `./`. The empty files of the Store are passed over, because the one called `python.exe` may only open the Store.
+- **Only an `.exe`.** Windows starts a `.bat` through `cmd`, which reads the arguments a second time with rules of its own, and no quoting is right for both.
+- **It is born in its job.** The job is given to `CreateProcessW` itself, so there is no moment in which the program or a child of it is outside. The job ends everything when its last handle is closed, and only Reshell has one, so it also works
+  when Reshell is ended by force. A test does that. Only three handles are inherited, by a list.
+- **Nobody reads for a tenth of a second after a line.** That is the whole limit of speed: the pipe fills up, and a program that floods has to wait. Nothing is counted and nothing piles up.
+- When the program has ended, its children are ended at once, also because one of them can hold the pipe open for ever.
+- After five failures it waits for the person, and opening the panel again does not count as one. A run of a minute with something to say makes up for the failures before.
+- **It does not run when Reshell runs as administrator**, because then it would as well. Taking rights away from a token leaves a kind of account that nobody has tested programs with.
+- The program costs what it costs. Reshell adds three threads that Windows wakes, and one for all helpers. With no panel that shows one, nothing runs.
+- The skin's question names the folder, such as "gpu", not the name in `helper.toml`. The first is what the skin asks for, and it is there when the helper is not.
+
 ### Live pictures of windows
 
 - `DwmRegisterThumbnail`, documented, in `mirror.rs`. The design and what was tried is in `WINDOWS.md`.
@@ -1059,6 +1081,8 @@ How to use them is in [pass on a skin](SHARING.md).
   papers of `stack`, and the thin outline of a few buttons.
 
 - **A proxy only sees to it that things work, not that they are as safe.** With "Use the proxy of Windows" on, Reshell cannot see where a name leads behind it. No SOCKS proxy, and none that wants a sign-in.
+- A helper that asks another program to start something, such as the task scheduler or WMI, has it outside of the job. It is ended without a warning, because Windows has none for a program without a window.
+- After a change of `PATH` a helper is looked for in the old folders until Reshell starts again.
 - An answer from the web is not kept on the disk, so after a start a panel waits for the first one.
 - What was filled in stays in `answers.toml` when a skin is deleted.
 - A calendar is not kept on the disk either, so after a start its events come a moment later than the tasks of Reshell.

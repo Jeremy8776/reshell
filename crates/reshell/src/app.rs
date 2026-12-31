@@ -422,6 +422,7 @@ impl App {
                 self.renew_alt_tab();
             }
             Event::File { file, read } if self.themes.follows(&file) => self.theme_read(&file, &read.skin),
+            Event::File { file, read } if self.is_helper(&file) => self.helper_read(&file, &read.skin),
             Event::File { file, read } => self.skin_read(&file, read)?,
             Event::Owner { window, owner } => self.window_owner(window, owner),
             Event::Picture { of, image } if is_program(of) => self.program_icon(of, image),

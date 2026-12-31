@@ -38,10 +38,16 @@ fn number(p: &Picture) -> u64 {
 
 /// What to take out of the answer. `within`: the way to it, when it is a part of something larger.
 pub fn cut(w: &Web, within: &[String]) -> Cut {
+    cut_of(&w.pick, &w.rows, &w.row, within)
+}
+
+type Named = (String, reshell_skin::Path);
+
+pub fn cut_of(pick: &[Named], rows: &Option<reshell_skin::Path>, row: &[Named], within: &[String]) -> Cut {
     let from = |p: &Vec<String>| [within, p].concat();
     Cut {
-        pick: w.pick.iter().map(|(n, p)| (n.clone(), from(p))).collect(),
-        rows: w.rows.as_ref().map(|r| (from(r), w.row.clone())),
+        pick: pick.iter().map(|(n, p)| (n.clone(), from(p))).collect(),
+        rows: rows.as_ref().map(|r| (from(r), row.to_vec())),
     }
 }
 

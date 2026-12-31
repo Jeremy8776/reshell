@@ -292,11 +292,11 @@ fn song(i: usize) -> Record {
     ])
 }
 
-/// What a source says. One of the web says nothing by itself, because only its skin knows what it is about.
+/// What a source says. One of the web or of a helper says nothing by itself, because only its skin knows what it is about.
 pub fn answer(from: &Origin) -> Answer {
     let (mut values, mut list, mut marks, mut way) = (Record::new(), vec![], vec![], vec![]);
     match from {
-        Origin::Web(_) => return Answer::default(),
+        Origin::Web(_) | Origin::Helper(_) => return Answer::default(),
         Origin::Media => {
             values = song(0);
             values.remove("id");

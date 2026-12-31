@@ -19,6 +19,7 @@ mod edits;
 mod facts;
 mod folder_facts;
 pub mod frame;
+mod helper_facts;
 mod key_facts;
 mod layout_page;
 pub mod packs;
@@ -197,6 +198,13 @@ impl App {
         }
     }
 
+    /// About each helper that the chosen skin reads.
+    fn helper_rows(&self) -> Vec<Record> {
+        let known = &self.hub.sources.known;
+        let one = |n: &String| known.get(n).map(|k| helper_facts::row(n, k));
+        self.desk.helpers().iter().filter_map(one).collect()
+    }
+
     /// Tell the control panel how things are.
     fn show_facts(&mut self) {
         self.news_for_panel = false;
@@ -243,6 +251,7 @@ impl App {
             asks: &skin.asks,
             answer: said(Wish::Skin(skin.asks.clone())),
             changes: &changes,
+            helpers: self.helper_rows(),
             fills: self.fills(),
             clips: skin.clipboard.then(|| said(Wish::Clips)),
             search: (&skin.search, said(Wish::Search(skin.search.clone()))),
@@ -575,6 +584,15 @@ impl App {
             }
             "allow_change" | "refuse_change" => {
                 let Some(id) = self.entry_id(who) else { return Ok(Ok(())) };
+                if let Some((name, mark)) = helper_facts::row_of(&id) {
+                    let yes = order == "allow_change";
+                    let Some(wish) = self.helper_pressed(name, mark, yes) else { return Ok(Ok(())) };
+                    let kept = self.answer_here(wish.clone(), yes);
+                    if let (Ok(()), Wish::Helper(p)) = (&kept, &wish) {
+                        self.helper_answered(p, yes);
+                    }
+                    return Ok(kept);
+                }
                 let wish = match &id[..] {
                     facts::SEARCH => Wish::Search(self.desk.live.skin().search.clone()),
                     facts::CLIPS => Wish::Clips,

@@ -1,0 +1,11 @@
+{
+  "heat": {
+    "source": "LibreHardwareMonitor",
+    "hottest": 62.5,
+    "all": [
+      { "name": "CPU Package", "degrees": 62.5 },
+      { "name": "GPU Core", "degrees": 48 },
+      { "name": "Disk", "degrees": 39 }
+    ]
+  }
+}
