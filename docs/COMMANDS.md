@@ -23,7 +23,7 @@ That is all that it can do. A command never allows a skin something, answers a q
 | `theme none` | Each skin has its own colours again |
 
 - **Names.** A skin is called like its folder, one in a pack like `neon/clock`. What the skin calls itself works too, such as "Quick settings". Capitals do not count.
-  When a name can mean several, nothing happens, and the answer names them.
+  When a name can mean several, nothing happens, and the answer names them. Two skins with the same name in different places are told apart by their whole folder, such as `switch on C:\skins\dock`.
 - **A panel opens only while its skin is on**, on the screen with the mouse if it can be there, as with the shortcut.
 - **Some panels stay closed.** When a skin starts a program or changes something on the computer as a panel opens or closes, only a person can do that.
 - A command has at most 200 letters. Ten can come at once, and five a second after that.

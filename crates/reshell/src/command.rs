@@ -100,19 +100,25 @@ pub struct Names {
     pub folder: String,
     /// What it calls itself. Empty when nobody has looked.
     pub title: String,
+    /// The whole way to its folder. Two skins in different places can have the same of everything else.
+    pub place: String,
 }
 
 /// Which of these is meant. `None`: none of them. The error: it could be several.
 pub fn meant(all: &[Names], name: &str) -> Result<Option<usize>, String> {
-    let same = |a: &str| !a.is_empty() && a.to_lowercase() == name.replace('\\', "/").to_lowercase();
-    let kinds: [fn(&Names) -> &str; 3] = [|n| &n.id, |n| &n.folder, |n| &n.title];
+    let plain = |a: &str| a.replace('\\', "/").to_lowercase();
+    let same = |a: &str| !a.is_empty() && plain(a) == plain(name);
+    let kinds: [fn(&Names) -> &str; 4] = [|n| &n.id, |n| &n.folder, |n| &n.title, |n| &n.place];
     for kind in kinds {
         let fits: Vec<usize> = (0..all.len()).filter(|i| same(kind(&all[*i]))).collect();
         match fits[..] {
             [] => {}
             [one] => return Ok(Some(one)),
             _ => {
-                let ids: Vec<&str> = fits.iter().map(|i| &all[*i].id[..]).collect();
+                let mut ids: Vec<&str> = fits.iter().map(|i| &all[*i].id[..]).collect();
+                if (1..ids.len()).any(|i| ids[..i].contains(&ids[i])) {
+                    ids = fits.iter().map(|i| &all[*i].place[..]).collect();
+                }
                 return Err(format!("{name} can be one of several: {}.", ids.join(", ")));
             }
         }
@@ -199,6 +205,7 @@ mod tests {
             id: id.into(),
             folder: id.rsplit('/').next().unwrap().into(),
             title: title.into(),
+            place: format!(r"C:\skins\{id}"),
         };
         let all = [
             one("dock", "Dock"),
@@ -213,6 +220,20 @@ mod tests {
         assert!(meant(&all, "time").is_err());
         assert_eq!(meant(&all, "../dock"), Ok(None));
         assert_eq!(meant(&[Names::default()], ""), Ok(None));
+    }
+
+    #[test]
+    fn two_skins_with_all_names_the_same_are_told_apart_by_their_places() {
+        let one = |place: &str| Names {
+            id: "dock".into(),
+            folder: "dock".into(),
+            title: "Dock".into(),
+            place: place.into(),
+        };
+        let all = [one(r"C:\a\dock"), one(r"D:\b\dock")];
+        assert_eq!(meant(&all, "dock"), Err(r"dock can be one of several: C:\a\dock, D:\b\dock.".into()));
+        assert_eq!(meant(&all, r"d:\b\dock"), Ok(Some(1)));
+        assert_eq!(meant(&all, "C:/a/dock"), Ok(Some(0)));
     }
 
     #[test]

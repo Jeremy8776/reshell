@@ -116,8 +116,8 @@ fn transform(all: &mut [(f32, f32)], turns: &[(f32, f32)]) {
     }
 }
 
-/// Makes the sound as loud again as the programs play it. What comes to us can be much quieter: the output has effects of its own,
-/// and some have the volume in it. Bars that nearly vanish then would say little about the music.
+/// Makes the sound as loud again as the programs play it. What comes to us can be much quieter, see
+/// `docs/DECISIONS.md`. Bars that nearly vanish then would say little about the music.
 #[derive(Default)]
 pub(crate) struct Evened {
     /// The loudest of about the last second, as it is played and as it comes to us.

@@ -16,9 +16,13 @@ use windows::core::Result as Done;
 
 const LIST: &str = "reshell --list names those that there are.";
 
+fn place(file: &Path) -> String {
+    file.parent().map_or_else(String::new, |p| p.display().to_string())
+}
+
 /// By its folder, and `title` is what it calls itself.
 pub fn names(file: &Path, title: &str) -> Names {
-    Names { id: shelf::id_of(file), folder: shelf::folder_of(file), title: title.into() }
+    Names { id: shelf::id_of(file), folder: shelf::folder_of(file), title: title.into(), place: place(file) }
 }
 
 /// What a command calls this theme.
@@ -28,7 +32,7 @@ pub fn theme_id(t: &theme::Found) -> String {
 
 fn theme_names(t: &theme::Found) -> Names {
     let folder = theme_id(t);
-    Names { id: folder.clone(), folder, title: t.name.clone() }
+    Names { id: folder.clone(), folder, title: t.name.clone(), place: place(&t.file) }
 }
 
 /// `None`: the panel that a key would open, or the only one.

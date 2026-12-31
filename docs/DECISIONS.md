@@ -758,7 +758,7 @@ Built on 31/12/2026, with a Fourier transform of our own of 40 lines, tested wit
 - **Only the newest reading waits for the painter.** 30 a second could pile up on a slow computer.
 - Bars rise at once and fall slowly, in the thread that listens, so a skin needs no script for it. A reading in hundredths that is the same as the last is not told.
 - Only meters and shapes change with it, and those glide on the graphics card without being painted again.
-- **What comes back from Windows can be much quieter than what is played.** Here it was 13.5 dB less at full volume, because of an effect of the output (tried with a tone on 31/12/2026). So the loudest of the last second
+- **What comes back from Windows can be much quieter than what is played.** Here it was 13.5 dB less at full volume (tried with a tone on 31/12/2026). Why is not known: an effect of the output is a guess. So the loudest of the last second
   is compared with the meter of Windows, which is before that, and the difference is made up.
 - High tones get 3 dB more for each octave. Music has about so much less of them, and without it the right half of the bars hardly moves.
 
