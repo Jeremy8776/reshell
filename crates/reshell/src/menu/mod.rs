@@ -26,6 +26,8 @@ pub enum Choice {
     /// Two for the panel that was clicked: pin it where it is or let it go, and take it from those it is joined to.
     Pin(bool),
     Separate,
+    /// How large its skin is, or without a number as large as all others.
+    Zoom(Option<u16>),
     /// Go to the layout with this place in the list, back to how it was, or to the page where they are saved.
     Layout(usize),
     LayoutBefore,
@@ -106,6 +108,11 @@ impl App {
             }
             (Choice::LayoutBefore, _) => self.go_to_layout(None),
             (Choice::Separate, Some(c)) => self.separate(&Bar::new(&c.file, &c.panel)),
+            (Choice::Zoom(to), Some(c)) => {
+                if let Err(e) = self.choose_zoom(&c.file, to) {
+                    tell(self.control.0, &e);
+                }
+            }
             (Choice::Grid(on), _) => {
                 if let Err(e) = self.choose_grid(on) {
                     tell(self.control.0, &e);

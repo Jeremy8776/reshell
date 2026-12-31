@@ -62,6 +62,8 @@ pub struct Panel {
     pub reserve: bool,
     /// A bar that is only there while somebody needs it.
     pub slide_away: bool,
+    /// False: the mouse goes through it, to what is below. See `through.rs`.
+    pub mouse: bool,
     pub drag: bool,
     /// The part that the mouse has to take to move it. `None`: any place that does nothing else.
     pub handle: Option<String>,

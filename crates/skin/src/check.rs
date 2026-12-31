@@ -17,9 +17,14 @@ use crate::tabs::TabDo;
 use crate::value::Name;
 use std::collections::BTreeSet;
 
-/// Parts of one panel in all its states together, not counting how often a list repeats them. Not for the control panel, whose
-/// pages are such states: only one of them is there at a time.
+/// Parts of one panel in all its states together, not counting how often a list repeats them.
 const MOST_AT_ONCE: usize = 2000;
+/// The pages of the control panel are states of one panel, and only one of them is there at a time. It is not a file of somebody else.
+const MOST_OF_OURS: usize = 4 * MOST_AT_ONCE;
+
+fn most(rd: &Reader) -> usize {
+    if rd.own { MOST_OF_OURS } else { MOST_AT_ONCE }
+}
 const DEEPEST: usize = 24;
 
 pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
@@ -103,7 +108,7 @@ impl Walk<'_> {
         for i in inside(self.skin, part) {
             let n = self.size(i, in_list || is_list);
             sum = sum.zip(n).map(|(a, b)| a.saturating_add(b));
-            if sum.is_none_or(|s| s > MOST_AT_ONCE && !self.rd.own) {
+            if sum.is_none_or(|s| s > most(self.rd)) {
                 break;
             }
         }
@@ -124,8 +129,8 @@ fn nesting(rd: &Reader, skin: &Skin, seen: &Seen) -> bool {
     }
     for (p, at) in skin.panels.iter().zip(&seen.panels) {
         let n = panel_content(p).fold(0usize, |n, i| n.saturating_add(w.done[i].unwrap_or(0)));
-        if n > MOST_AT_ONCE && !rd.own {
-            rd.report(*at, format!("[panel.{}] holds more than {MOST_AT_ONCE} parts", p.name));
+        if n > most(rd) {
+            rd.report(*at, format!("[panel.{}] holds more than {} parts", p.name, most(rd)));
             good = false;
         }
     }
@@ -198,6 +203,17 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
         }
         if p.reserve && skin.edge(i).is_none() {
             rd.report(*at, "reserve needs a place at an edge, such as \"bottom\"");
+        }
+        if !p.mouse {
+            let needs = [("drag", p.drag), ("slide_away", p.slide_away), ("window", p.window)];
+            for (n, _) in needs.into_iter().filter(|n| n.1) {
+                rd.report(
+                    *at,
+                    format!(
+                        "with mouse = false the mouse goes through the panel, so it cannot have {n} = true"
+                    ),
+                );
+            }
         }
         if p.slide_away && skin.edge(i).is_none() {
             rd.report(*at, "slide_away needs a place at an edge, such as \"bottom\"");

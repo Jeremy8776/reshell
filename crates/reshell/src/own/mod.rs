@@ -29,9 +29,10 @@ mod pages;
 mod pointing;
 pub mod room;
 pub mod save;
+mod seeing;
 mod setting_facts;
 mod share_page;
-mod shelf;
+pub mod shelf;
 mod shelves;
 mod sign_page;
 mod skin_themes;
@@ -52,6 +53,7 @@ use crate::desk::Desk;
 use crate::file_type;
 use crate::menu;
 use crate::permit::Wish;
+use crate::safe;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
@@ -78,6 +80,7 @@ const SKIN: &str = concat!(
     include_str!("home.toml"),
     include_str!("gallery.toml"),
     include_str!("page.toml"),
+    include_str!("seeing.toml"),
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
@@ -267,6 +270,9 @@ impl App {
             folders: self.folders.wanted,
             folder_opener: self.folder_opener(),
             on_grid: self.grid.snaps,
+            zooms: &self.zooms,
+            passing: skin.passing(),
+            through: self.goes_through(&self.desk.file),
             grid_lines: self.grid.shown,
             themes: &themes,
             theme: self.themes.chosen().map(PathBuf::as_path),
@@ -298,6 +304,8 @@ impl App {
         values.extend(self.share_values());
         values.extend(self.base_values());
         values.extend(self.live_values());
+        let called = |f: &Path| skins.iter().find(|s| s.file == f).map(|s| s.name.clone());
+        values.extend(safe::values(self.safe.as_ref(), &on, called));
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
         // See `room.rs`.
@@ -408,6 +416,8 @@ impl App {
                 || self.obey_share(&order, &who)
                 || self.obey_base(&order)
                 || self.obey_live(&order)
+                || self.obey_seeing(&order)
+                || self.obey_safe(&order)
             {
                 continue;
             }

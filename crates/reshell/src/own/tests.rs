@@ -47,6 +47,8 @@ fn its_skin_works_and_every_button_has_an_answer() {
         &share_page::ORDERS,
         &base_page::ORDERS,
         &live_page::ORDERS,
+        &seeing::ORDERS,
+        &crate::safe::ORDERS,
     ]
     .concat();
     // These are only on rows of the settings, which `setting_facts` looks after.
@@ -64,6 +66,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
     given.extend(share_page::values(&Default::default()));
     given.extend(base_page::values(&Default::default()));
     given.extend(live_page::made());
+    given.extend(crate::safe::values(None, &[], |_| None));
     given.extend(share_page::FIELDS.map(|n| (n.into(), Val::Text(String::new()))));
     given.extend(["layout_name", "connect_name", "theme_name"].map(|n| (n.into(), Val::Text(String::new()))));
     given.extend(["room", "column"].map(|n| (n.into(), Val::Num(0.0))));

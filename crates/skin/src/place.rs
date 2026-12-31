@@ -105,6 +105,13 @@ pub struct Stand {
     pub inward: f32,
 }
 
+impl Stand {
+    /// In pixels of another size.
+    pub fn scaled(self, by: f32) -> Stand {
+        Stand { shift: self.shift * by, inward: self.inward * by }
+    }
+}
+
 /// The place of a bar that makes way like this. It never leaves the screen.
 pub fn stand(edge: Edge, at: (f32, f32), size: (f32, f32), area: (f32, f32), s: Stand) -> (f32, f32) {
     if s == Stand::default() {

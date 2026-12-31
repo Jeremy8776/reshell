@@ -114,6 +114,20 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - `reshell dock notes` shows these two and no others. That is remembered only when something is switched after that.
 - "Make a copy" puts the copy in the place of the original, or there would be two that look the same.
 
+### Size, and clicks that go through
+
+- **The size of a skin belongs to the person** (`zoom.rs`), so no skin can set or read it. It multiplies with the scale of the screen: a desk sees each screen
+  through `Screen::zoomed`, with larger pixels and fewer of them. Nothing is stretched, so text stays sharp, and hit testing, menus "beside" a part and
+  snapping need no sums of their own.
+- **What skins have in common is counted in pixels of the screen**: the bars at an edge, joins, the grid and the places that were made by hand. So bars of
+  two sizes can stand side by side and join, and a panel stays where it is when its size changes.
+- The windows of Reshell itself do not follow it, so the way back can always be read.
+- Icons of programs come from Windows with 48 pixels, so they are soft from about 200% on, as they are on a screen at 200%.
+- **Clicks go through** (`through.rs`) with a window for the mouse that is layered and transparent. Windows then gives the mouse to the window below, also to
+  one of another program, and screen readers still find the panel. We see no mouse there at all, so Shift and right click do nothing either.
+- **It is not offered where the person would be stuck**: a bar with buttons, a bar that slides away, an ordinary window. The file of the skin says so, without a guess.
+  Other skins with buttons get a warning. The page names the way back before and after.
+
 ## Reshell's own files
 
 `settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt`, `pinned.txt` and `pinned-bar.txt`, all in one folder (`store.rs` writes them).
@@ -784,6 +798,20 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
 Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that
 comes too early, put away, the asker ended, the hook ended, and no skin that may show it. The hook also has tests with a stand-in: `python tools/claude-code/test_permission.py`.
 
+### Commands from other programs
+
+`reshell --do` and `reshell --list`, for scripts, macro keys and assistants. How to use them is in [COMMANDS.md](COMMANDS.md).
+
+- **They take the way that a package takes** (`passed_on.rs`): a `WM_COPYDATA` to the hidden window. So there is no server, no port and nothing that waits.
+- **Any program of the person can send one**, so a command can do only what is harmless when a stranger sends it: open and close panels, skins, a layout, a theme. It gives no
+  permission, answers no question, starts no program, presses no button, calls no function of a script and reads nothing. A new command has to keep to that.
+- **A panel that reaches outside as it opens stays closed** (`opens_quietly` in `reshell-skin`), also by way of other panels. Else a command could start the program that the person has allowed for a click.
+  The script of a panel may run as it opens. It can do nothing outside of its skin.
+- **Who sends it.** Windows keeps programs with fewer rights and other desktops away from our window, and we never open that filter. The window that the answer goes to has to belong to the same person with the same rights.
+  Windows does not say who sent a message, so a program of another person on the same desktop could name a window that is not its own. It would get no answer, and could do no more than the list above.
+- **Bounds**: 200 letters, ten at once and five a second after that. The answer is brought by a thread of its own, so nobody can hold up the main loop by not taking it.
+- **Names are looked up among what is there** and are never a path. When one can mean several, nothing happens. Mistakes come back as text and an exit code, never as a dialog on the screen.
+
 ### Clipboard history
 
 Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:
@@ -964,6 +992,13 @@ Looked at on 29/12/2026, with a test for each refusal. Where the tests are: `cra
   put together while running is left out, apart from a few of Rust itself, and those only up to the first quotation mark:
   after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
 - Nothing is sent anywhere. The guard gives the taskbar back as before.
+- **After two crashes within five minutes the next start is a safe one** (`crashes.rs`, `safe.rs`), or by hand with `reshell --safe`. No skin is on, the taskbar, the desktop icons,
+  Windows' folders and the wallpaper are as without Reshell, and no keys are taken. The control panel opens and says why, with a switch for each skin that was on.
+  - **Only what is known to be a crash counts**: a panic that ends the program, a fault, and an error of Windows that ends the main loop. While something is hidden the guard also looks at the number that Reshell
+    ended with, which shows the few faults that a process cannot see itself. Without a guard those do not count.
+  - **Not the way round**, with a mark at the start that is taken away at the end: then a power cut, Task Manager and signing out would look like crashes. Task Manager ends a program with the number 1, which says nothing.
+  - Nothing is lost. The settings stay as they are, also the list of skins, so whoever does nothing finds all of it at the next start. When nothing waits any more, everything that was held back comes too.
+  - The count is in `crashes.txt`: a time and a number of a process for each. What cannot be read there is not there, and then Reshell starts as ever.
 
 ## In place of Explorer
 
@@ -1085,7 +1120,7 @@ The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_pa
 - **Nobody can follow what a script does with such a word**, and half a file name is still one. So in a skin that reads anything of the kind, values and printed lines show only the words that are written in the skin itself, and "…" for all others (`withheld.rs`).
   A skin that reads nothing of the kind shows everything.
 - The last 50 lines that its scripts printed are kept in memory and go with the scripts.
-- The limit of 2000 parts in one panel is not for the control panel any more, like the one of 400 parts. It counts all states together, and the pages of the control panel are such states: only one is there at a time.
+- The control panel may have four times the 2000 parts that one panel of a skin may have. The limit counts all states together, and the pages of the control panel are such states: only one is there at a time.
 
 ## Drawings in a skin
 
@@ -1106,6 +1141,7 @@ The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_pa
   and the same skin always gives the same picture.
 - Known difference: bent glass is painted as plain glass, since there is no wallpaper to bend.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
+- With `--zoom 150` it is painted as the person would have it at that size. The picture keeps its 1920 by 1080 pixels.
 - With `--wallpaper` it lies on a picture of yours, which is then softened behind blurred and frosted panels. Other panels are not in that.
 
 ## Which DLLs it loads

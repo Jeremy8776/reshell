@@ -1,6 +1,7 @@
 //! What the pages of the control panel show, as the values under `my` that its skin uses.
 use super::folder_facts::Opener;
 use super::key_facts::{alt_tab, choice_text, choices, keys, own_button, windows_key};
+use super::seeing;
 use super::setting_facts;
 use super::shelf::{self, Found, Tile};
 use super::shelves::{self, Browse};
@@ -13,7 +14,8 @@ use crate::permit::Wish;
 use crate::startup;
 use crate::theme::{self, Pick};
 use crate::theme_wall::Heard;
-use reshell_skin::{Asks, Edge, LeftOut, Problems, RECYCLE_BIN, Record, Val, whose};
+use crate::zoom::Zooms;
+use reshell_skin::{Asks, Edge, LeftOut, Passing, Problems, RECYCLE_BIN, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
@@ -90,6 +92,11 @@ pub struct Facts<'a> {
     pub on_grid: bool,
     /// Its lines are on every screen.
     pub grid_lines: bool,
+    /// How large all skins are, and which have a size of their own.
+    pub zooms: &'a Zooms,
+    /// Whether clicks could go through it, and whether they do.
+    pub passing: Passing,
+    pub through: bool,
     /// The themes there are, the file of the chosen one, the name of the one that lies over the skins, and what is
     /// wrong with the file.
     pub themes: &'a [theme::Found],
@@ -323,6 +330,7 @@ pub fn values(f: &Facts) -> Record {
     ]);
     out.extend(shelves::values(f.skins, f.on, f.chosen, f.at));
     out.extend(setting_facts::values(f));
+    out.extend(seeing::values(f));
     let now = setting_facts::now(f);
     out.insert("has_now".into(), Val::Flag(!now.is_empty()));
     out.insert("now".into(), Val::List(now));
@@ -350,6 +358,8 @@ pub mod tests {
     };
 
     static NONE: Groups = Groups { packs: vec![], single: vec![] };
+
+    static USUAL: Zooms = Zooms { all: None, skins: vec![] };
 
     static ON: LazyLock<[PathBuf; 1]> = LazyLock::new(|| ["skins/mine/skin.toml".into()]);
 
@@ -397,6 +407,9 @@ pub mod tests {
             folders: false,
             folder_opener: None,
             on_grid: true,
+            zooms: &USUAL,
+            passing: Passing::Fine,
+            through: false,
             grid_lines: false,
             themes: &[],
             theme: None,

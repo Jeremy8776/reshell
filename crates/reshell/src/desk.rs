@@ -99,6 +99,10 @@ pub struct Desk {
     /// Its bars, in the size they have at rest, and whether that is still right.
     pub rows: Vec<Row>,
     pub measured: bool,
+    /// How many times as large the person wants to see it. See `zoom.rs`.
+    pub zoom: f32,
+    /// The person wants the mouse to go through all of it. See `through.rs`.
+    pub through: bool,
     /// Higher than that of every desk whose panels were used or came up before.
     pub used: u64,
 }
@@ -152,6 +156,8 @@ impl Desk {
             listens: false,
             rows: vec![],
             measured: false,
+            zoom: 1.0,
+            through: false,
             used: 0,
         };
         desk.session.adopt(desk.live.skin());

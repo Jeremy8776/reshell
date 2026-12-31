@@ -119,6 +119,8 @@ pub struct Session {
     pub on_grid: bool,
     /// How the values of graphs went. See `trail.rs`.
     pub(crate) trails: crate::trail::Trails,
+    /// How many times as large the person wants to see the skin. The grid does not grow with it. `None`: as it is.
+    pub zoom: Option<f32>,
     /// Which bars that hide themselves are there, by their key. See `hide.rs`.
     pub(crate) stays: BTreeMap<String, crate::hide::Stay>,
     waiting: Vec<Waiting>,

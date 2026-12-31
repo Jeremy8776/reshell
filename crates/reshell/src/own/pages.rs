@@ -38,6 +38,7 @@ impl Page {
         session.my.extend(super::share_page::made());
         session.my.extend(super::base_page::values(&Default::default()));
         session.my.extend(super::live_page::made());
+        session.my.extend(crate::safe::values(None, &[], |_| None));
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -258,7 +259,9 @@ fn each_page_has_what_belongs_to_it() {
     // It waits for some answers, so its questions come before its looks.
     let skin = skin.chain(fill).chain(["refuse", "allow"]).chain([change; 4].into_iter().flatten());
     let skin = skin.chain(["skin_theme"; 4]).chain(["look", "copy"]);
-    let skin: Vec<&str> = skin.chain(["keys_change", "own_keys", "more_head"]).collect();
+    let skin: Vec<&str> = skin
+        .chain(["keys_change", "own_keys", "zoom_less", "zoom_more", "mouse_through", "more_head"])
+        .collect();
     assert_eq!(p.stops(), skin);
     // What only a maker of skins needs is folded away.
     p.click("more_head");
@@ -267,7 +270,8 @@ fn each_page_has_what_belongs_to_it() {
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
     let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
-    let settings = settings.chain(["update_check", "setting_switch", "setting_button"]);
+    let settings =
+        settings.chain(["all_less", "all_more"]).chain(["update_check", "setting_switch", "setting_button"]);
     assert_eq!(p.stops(), settings.collect::<Vec<_>>());
     // The shortcut of a skin leads there.
     p.go("skin");
@@ -575,25 +579,31 @@ fn a_copy_changes_nothing_of_windows() {
 fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[..HEAD.len()], HEAD);
-    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "look", "copy", "more_head"]);
+    // Its size, what the mouse does, and what only a maker needs are at the end of every page.
+    let and = |first: &[&'static str]| {
+        let end = ["zoom_less", "zoom_more", "mouse_through", "more_head"];
+        first.iter().copied().chain(end).collect::<Vec<_>>()
+    };
+    assert_eq!(p.stops()[HEAD.len()..], and(&["screen_switch", "look", "copy"]));
     // There is nothing to remove yet.
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[HEAD.len() + 1..][..4], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // One that wants nothing but to show what was copied has that one question.
     let p =
         Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
-    let one = ["screen_switch", "look", "copy", "refuse_change", "allow_change", "more_head"];
+    let one = and(&["screen_switch", "look", "copy", "refuse_change", "allow_change"]);
     assert_eq!(p.stops()[HEAD.len()..], one);
     let folders = ["Music".to_string()];
     let p =
         Page::new(&Facts { ever: true, opens: false, search: (&folders, None), ..facts(&[], None) }, LARGE);
     // Without an answer yet, it comes first.
-    let first = ["screen_switch", "refuse_change", "allow_change", "look", "copy", "more_head"];
+    let first = and(&["screen_switch", "refuse_change", "allow_change", "look", "copy"]);
     assert_eq!(p.stops()[HEAD.len()..], first);
     // With a mistake the file comes first.
     let wrong = parse("[panel.a]\nplace = 'up'\n").unwrap_err();
     let p = Page::new(&Facts { opens: false, ..facts(&[], Some(&wrong)) }, LARGE);
-    assert_eq!(p.stops()[HEAD.len()..], ["screen_switch", "edit", "folder", "look", "copy"]);
+    let first = and(&["screen_switch", "edit", "folder", "look", "copy"]);
+    assert_eq!(p.stops()[HEAD.len()..], first[..first.len() - 1], "and is not folded away");
 }
 
 #[test]
@@ -670,4 +680,17 @@ fn everything_can_be_reached_on_every_screen() {
             p.all_in_reach();
         }
     }
+}
+
+#[test]
+fn a_safe_start_shows_its_skins_first() {
+    use crate::safe::{Safe, Why, values};
+    let at = super::Browse::default();
+    let mut p = Page::new(&Facts { at: &at, ..full(&[]) }, LEAST);
+    let usual = p.stops();
+    let were = vec![PathBuf::from("skins/a/skin.toml"), PathBuf::from("skins/b/skin.toml")];
+    p.session.my.extend(values(Some(&Safe::new(Why::Crashes, were)), &[], |_| None));
+    let more: Vec<_> = p.stops().into_iter().skip(SIDE.len() + FRAME.len()).take(4).collect();
+    assert_eq!(more, ["switch", "switch", "safe_again", "safe_leave"]);
+    assert_eq!(p.stops().len(), usual.len() + 4, "the rest is there as well");
 }

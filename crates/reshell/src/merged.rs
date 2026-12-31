@@ -103,6 +103,7 @@ impl App {
                     let Some(j) = d.session.joins.get_mut(&(its[i].1.panel.clone(), screen)) else {
                         continue;
                     };
+                    let (push, glass) = (push / d.zoom, glass.scaled(1.0 / d.zoom));
                     if (j.push, j.glass) != (push, glass) {
                         *j = Fused { push, glass, ..*j };
                         (d.changed, news) = (true, true);
@@ -144,7 +145,8 @@ fn view<'a>(d: &'a Desk, r: &Row) -> Option<&'a View> {
 
 fn part(d: &Desk, r: &Row) -> Part {
     let v = view(d, r);
-    let join = d.session.join(&r.panel, r.screen);
+    // The bars can belong to skins with another zoom, so all of it is in pixels of the screen, as the rows are.
+    let join = d.session.join(&r.panel, r.screen).scaled(d.zoom);
     let whole = |v: f32| (v * r.scale).round() / r.scale;
     let now = v.and_then(|v| v.scene.as_ref()).map(|s| s.glass);
     Part {
@@ -162,9 +164,10 @@ fn part(d: &Desk, r: &Row) -> Part {
 /// How far a bar goes over its place at rest, before it and after it, on whole pixels of the screen.
 fn swell(d: &Desk, r: &Row, v: &View) -> Option<[f32; 2]> {
     let s = v.scene.as_ref().filter(|s| s.open)?;
-    let body = s.body.rect.offset(s.by.0, s.by.1);
+    let body = s.body.rect.offset(s.by.0, s.by.1).scale(d.zoom);
     let (from, to) = if s.upright { (body.y, body.bottom()) } else { (body.x, body.right()) };
     let by = d.session.stand(&r.panel, r.screen).shift + d.session.join(&r.panel, r.screen).push;
+    let by = by * d.zoom;
     let whole = |v: f32| (v * r.scale).round() / r.scale;
     Some([whole(r.span.0 + by - from), whole(to - r.span.1 - by)])
 }

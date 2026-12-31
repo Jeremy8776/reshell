@@ -417,6 +417,7 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
     });
     let peek = s.flag("peek").unwrap_or(false);
     let open = s.flag("open").unwrap_or(!peek);
+    let mouse = s.flag("mouse").unwrap_or(true);
     let panel = Panel {
         name: name.into(),
         screens: screens(&s),
@@ -425,7 +426,8 @@ fn read_panel(name: &str, s: Section, names: &Names, seen: &mut Seen) -> Panel {
         reserve: s.flag("reserve").unwrap_or(false),
         slide_away: s.flag("slide_away").unwrap_or(false),
         // A bar belongs where the person wants it.
-        drag: s.flag("drag").unwrap_or(window || at_edge && open),
+        drag: s.flag("drag").unwrap_or(window || at_edge && open && mouse),
+        mouse,
         handle: s.text("handle").map(|t| t.0.to_string()),
         window,
         explorer: s.text("explorer").map(|t| t.0.to_string()),

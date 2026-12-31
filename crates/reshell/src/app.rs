@@ -36,6 +36,7 @@ use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
 use crate::region;
 use crate::remembered::Remembered;
+use crate::safe::Safe;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::startup;
@@ -128,6 +129,12 @@ pub struct App {
     pub live: bool,
     pub sign: crate::own::Sign,
     pub grid: Grid,
+    /// How large the person wants to see the skins.
+    pub zooms: crate::zoom::Zooms,
+    /// The files of the skins that the mouse goes through.
+    pub through: Vec<PathBuf>,
+    /// Reshell came up without skins, and something still waits.
+    pub safe: Option<Safe>,
     /// The first page of the control panel is not to say what to do next.
     pub no_steps: bool,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
@@ -214,11 +221,11 @@ pub struct App {
 }
 
 impl App {
-    /// `files` are the skins that are on, the first one first.
-    pub fn new(files: Vec<PathBuf>, fallback: Skin) -> Result<App> {
+    /// `files` are the skins that are on, the first one first. With `safe` there are none.
+    pub fn new(files: Vec<PathBuf>, fallback: Skin, safe: Option<Safe>) -> Result<App> {
         window::register()?;
         let failed = |e: String| windows::core::Error::new(windows::Win32::Foundation::E_FAIL, e);
-        let (takeover, wrong) = Takeover::new().map_err(failed)?;
+        let (takeover, wrong) = Takeover::new(safe.is_some()).map_err(failed)?;
         let control = window::control_window()?;
         let effects = screens::effects();
         let mut app = App {
@@ -250,6 +257,9 @@ impl App {
             live: false,
             sign: Default::default(),
             grid: Grid::new(true, false),
+            zooms: Default::default(),
+            through: vec![],
+            safe,
             no_steps: false,
             hauled: vec![],
             keeps_apart: false,
@@ -325,9 +335,10 @@ impl App {
         app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         app.no_steps = settings.no_steps;
+        (app.zooms, app.through) = (settings.zooms, settings.click_through);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::new(settings.theme, settings.skin_themes);
-        app.begin_wallpaper(settings.theme_wallpaper);
+        app.begin_wallpaper(settings.theme_wallpaper && !app.holds_back());
         for file in files {
             let mut new = app.new_desk(file, true);
             new.quiet = app.folders.wanted;
@@ -425,6 +436,7 @@ impl App {
                 self.come_back();
                 self.open_package(&file)?;
             }
+            Event::Command(what, from) => self.commanded(what, from)?,
             Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.

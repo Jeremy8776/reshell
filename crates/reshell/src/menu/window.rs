@@ -29,19 +29,19 @@ fn skin() -> std::result::Result<Skin, String> {
 
 impl App {
     fn menu_rows(&self, layouts: bool) -> Vec<Row> {
-        let its = |c: &'_ Clicked| (c.name.clone(), c.pinned, c.joined, c.bar);
-        let its = self.own_menu.clicked.as_ref().map(its);
         let state = State {
             hiding: self.takeover.on(),
             grid: (self.grid.snaps, self.grid.shown),
             layouts: self.layouts.all.iter().map(|l| &l.name[..]).collect(),
             layout: self.layouts.now.as_deref(),
             before: self.layouts.before.is_some(),
-            clicked: its.as_ref().map(|(name, pinned, joined, bar)| Its {
-                name,
-                pinned: *pinned,
-                joined: *joined,
-                bar: *bar,
+            clicked: self.own_menu.clicked.as_ref().map(|c| Its {
+                name: &c.name,
+                pinned: c.pinned,
+                joined: c.joined,
+                bar: c.bar,
+                zoom: self.zooms.of(&c.file),
+                zoom_own: self.zooms.own(&c.file).is_some(),
             }),
         };
         if layouts { rows::layouts(&state) } else { rows::main(&state) }
