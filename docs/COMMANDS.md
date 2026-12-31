@@ -25,7 +25,8 @@ That is all that it can do. A command never allows a skin something, answers a q
 - **Names.** A skin is called like its folder, one in a pack like `neon/clock`. What the skin calls itself works too, such as "Quick settings". Capitals do not count.
   When a name can mean several, nothing happens, and the answer names them. Two skins with the same name in different places are told apart by their whole folder, such as `switch on C:\skins\dock`.
 - **A panel opens only while its skin is on**, on the screen with the mouse if it can be there, as with the shortcut.
-- **Some panels stay closed.** When a skin starts a program or changes something on the computer as a panel opens or closes, only a person can do that.
+- **Some panels stay closed.** When a skin starts a program or changes something on the computer as a panel opens or closes, or by itself while it is open, only a person can open it.
+- **A [helper](HELPERS.md) that you have allowed** runs while a panel that shows it is open, also when a command opened that panel.
 - A command has at most 200 letters. Ten can come at once, and five a second after that.
 
 ## What it says
@@ -48,7 +49,7 @@ reshell --list
 reshell --list --json
 ```
 
-This names all skins with their panels, your layouts and the themes for all skins. It works without a Reshell that runs, and then says what is on at the next start. With `--json`:
+This names all skins with their panels, your layouts and the themes for all skins. It works without a Reshell that runs, and then says which skins the settings have as on. As long as you have never switched a skin that is none, although a start then shows `starter`. With `--json`:
 
 ```json
 {

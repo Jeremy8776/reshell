@@ -16,6 +16,15 @@ fn said(f: &Found) -> Vec<[&str; 4]> {
 }
 
 #[test]
+fn a_long_name_of_a_space_does_not_make_it_slow() {
+    let feed =
+        format!("<rss xmlns='{}'><channel>{}</channel></rss>", "/".repeat(400_000), "<item/>".repeat(70_000));
+    let now = std::time::Instant::now();
+    let _ = read(&feed);
+    assert!(now.elapsed().as_secs() < 3, "{:?}", now.elapsed());
+}
+
+#[test]
 fn rss_is_read() {
     let f = read(
         r#"<?xml version="1.0" encoding="UTF-8"?>

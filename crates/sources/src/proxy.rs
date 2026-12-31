@@ -15,7 +15,7 @@ use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::Networking::WinHttp::*;
-use windows::core::{HSTRING, PCWSTR, PWSTR, w};
+use windows::core::{HRESULT, HSTRING, PCWSTR, PWSTR, w};
 
 /// What the setting is called in the control panel. Messages name it.
 pub const PROXY_SETTING: &str = "Use the proxy of Windows";
@@ -79,10 +79,13 @@ fn find(
             )),
         };
     }
-    if told.look
-        && let Ok(Some(w)) = ask(How::Look)
-    {
-        return Ok(w);
+    if told.look {
+        match ask(How::Look) {
+            Ok(Some(w)) => return Ok(w),
+            // There may be one, and nothing goes past it. What else Windows names is as good.
+            Err(e) if told.script.is_none() && told.list.is_none() => return Err(e),
+            _ => {}
+        }
     }
     if let Some(script) = &told.script {
         return Ok(ask(How::Script(script.clone()))?.unwrap_or(Way::Straight));
@@ -187,7 +190,12 @@ fn ask(how: How, host: &Host, until: Instant) -> Result<Option<Way>, String> {
         return answer(how, host, until);
     }
     let got = answer(how, host, until);
-    *nothing = if matches!(got, Ok(Some(_))) { None } else { Some(Instant::now()) };
+    match got {
+        Ok(Some(_)) => *nothing = None,
+        Ok(None) => *nothing = Some(Instant::now()),
+        // That says nothing about the network.
+        Err(_) => {}
+    }
     got
 }
 
@@ -195,10 +203,22 @@ fn ask(how: How, host: &Host, until: Instant) -> Result<Option<Way>, String> {
 fn answer(how: How, host: &Host, until: Instant) -> Result<Option<Way>, String> {
     let (tell, all) = channel();
     let to = HSTRING::from(format!("https://{}:{}/", host.name(), host.port()));
-    let ask = move || drop(tell.send(run(&how, &to)));
+    let ask = move || {
+        let got = run(&how, &to);
+        let none = how == How::Look && got == Ok(None);
+        // Nobody waits for it any more, and it is still good to know for the next one.
+        if tell.send(got).is_err() && none {
+            *NOTHING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        }
+    };
     std::thread::Builder::new().name("web proxy".into()).spawn(ask).map_err(|e| e.to_string())?;
     let left = until.saturating_duration_since(Instant::now()).min(LONGEST);
     all.recv_timeout(left).unwrap_or_else(|_| Err(late("The script for the proxy of Windows")))
+}
+
+/// What Windows says when no proxy is announced in the network.
+fn nobody() -> HRESULT {
+    HRESULT::from_win32(ERROR_WINHTTP_AUTODETECTION_FAILED)
 }
 
 fn run(how: &How, to: &HSTRING) -> Result<Option<Way>, String> {
@@ -229,7 +249,7 @@ fn run(how: &How, to: &HSTRING) -> Result<Option<Way>, String> {
         let _ = WinHttpCloseHandle(session);
         let (list, _) = (taken(found.lpszProxy), taken(found.lpszProxyBypass));
         match (done, list) {
-            (Err(_), _) if *how == How::Look => Ok(None),
+            (Err(e), _) if *how == How::Look && e.code() == nobody() => Ok(None),
             (Err(_), _) => Err("The script for the proxy of Windows cannot be read".into()),
             (Ok(()), Some(list)) if found.dwAccessType == WINHTTP_ACCESS_TYPE_NAMED_PROXY => {
                 listed(&list).map(Some)
@@ -280,6 +300,10 @@ mod tests {
         assert_eq!(of(Err("x".into()), Ok(Some(Way::Straight))), Ok(Way::Straight));
         // One that is broken is no reason to go past the proxy.
         assert_eq!(of(Ok(None), Err("broken".into())), Err("broken".into()));
+        // The network may have one, and nobody could say which.
+        let look = Told { look: true, ..Told::default() };
+        assert_eq!(find(&look, true, &h, &|_| Err("late".into())), Err("late".into()));
+        assert_eq!(find(&look, true, &h, &|_| Ok(None)), Ok(Way::Straight));
     }
 
     #[test]

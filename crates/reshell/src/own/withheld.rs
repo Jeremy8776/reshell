@@ -1,5 +1,5 @@
-//! What the page of live values may not show: words that a skin has from the files, notifications, copied texts and so on of the
-//! person.
+//! What the page of live values may not show: words that a skin has from the files, notifications, copied texts, helpers and so on of
+//! the person, and who and where they are.
 //!
 //! Invariants:
 //! - Nobody can follow what a script does with such a word: it may keep half of it, or one from an hour ago. So it goes the other way
@@ -12,9 +12,10 @@ use std::collections::HashSet;
 /// Digits of a number that is shown without being written in the skin. Codes are longer.
 const MOST_DIGITS: usize = 3;
 
-/// What is in such a source is the person's own, and only counted. Answers from the web are not: the skin asks for them itself.
+/// What is in such a source is the person's own, and only counted. Answers from the web and to a ping are not: the skin asks for
+/// them itself.
 pub fn private(from: &Origin) -> bool {
-    from.private() && !matches!(from, Origin::Web(_))
+    from.private() && !matches!(from, Origin::Web(_) | Origin::Ping { .. })
 }
 
 /// The words that can be shown. Without a list that is any.
@@ -34,7 +35,8 @@ impl<'a> Open<'a> {
     }
 
     pub fn of(d: &'a Desk) -> Open<'a> {
-        if !d.live.skin().feeds.iter().any(|f| private(&f.from)) {
+        let who = d.needs.identity || d.needs.address;
+        if !who && !d.live.skin().feeds.iter().any(|f| private(&f.from)) {
             return Open::all();
         }
         let texts = d.live.text().into_iter().chain(d.live.scripts().values().map(String::as_str));

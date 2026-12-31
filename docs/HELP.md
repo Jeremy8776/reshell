@@ -69,14 +69,14 @@ What was tried with games so far is in [what is tested](TESTED.md).
 
 ## A skin does not show
 
-Open its page in the control panel, and look at the line of its state.
+Open its page in the control panel. What is wrong stands at the top.
 
 | It says | What to do |
 |---|---|
 | "1 mistake" and a line | [There is a mistake in the skin](#there-is-a-mistake-in-a-skin) |
-| "Its bar stands in row 2" | The edge is full. Switch off another bar, or drag one to another edge |
+| "Its bar at the bottom stands in row 2...", beside "On screen" | The edge is full. Switch off another bar, or drag one to another edge |
 | "A source does not answer" | See [a part stays empty](#a-part-of-a-skin-stays-empty) |
-| "No mistakes" | See the list below |
+| Nothing is wrong there | See the list below |
 
 - **It opens with a click.** `launcher`, `start`, `quick` and others are only a word on the bar, until you click it.
 - **It lies below your windows.** Widgets do. Press the Windows key and D to see the desktop.
@@ -97,7 +97,7 @@ A source gives a skin its data, such as the weather. When it says nothing:
 5. **What you have copied:** the history has to be on in Windows Settings, System, Clipboard.
 6. **At work or at school** a proxy can stand between you and the internet. Switch on "Use the proxy of Windows" in the settings. Version 0.2.1 does not have that yet.
 
-When a source fails, the last good answer stays. It tries again by itself.
+When a source fails, the last good answer mostly stays, and it tries again by itself. A ping and the sound show nothing while they fail, because an old value would look like a new one. A [helper](HELPERS.md) that has failed five times in a row waits until you press "Allow" again on the page of the skin.
 
 ## I gave the wrong answer
 
@@ -138,7 +138,7 @@ GitHub builds the file from the source that everybody can read. See the [code si
 ## It does not start, or it ended by itself
 
 - **"Reshell does not find its folder "skins""**: you have started it from inside the ZIP file. Extract the whole file first, then start it from there.
-- **Nothing happens at a double-click:** it may run already. Look for its icon beside the clock.
+- **Nothing happens at a double-click:** double-click it once more. If Reshell runs, its control panel opens now. If still nothing comes, it did not start: look for a message of Windows or of your virus scanner, and for `crash.txt` in `%LOCALAPPDATA%\Reshell`.
 - **It ended by itself:** start it again. What happened is in `crash.txt`. Please send us [a report](#report-a-problem).
 - **It started without your skins:** Reshell crashed twice within five minutes, so it left them off. The control panel shows them. Switch them on one by one until you know which one it was. `reshell --safe` starts it like that when you want it.
 - **It still ends at each start:** move `settings.toml` out of `%LOCALAPPDATA%\Reshell`. Then it starts with only the skin `starter`, and you can switch your skins on one by one until you know which one it was.
@@ -153,9 +153,9 @@ GitHub builds the file from the source that everybody can read. See the [code si
 2. Quit Reshell, with "Quit" at the end of the settings.
 3. Delete the folder `%LOCALAPPDATA%\Reshell`.
 
-**This takes your tasks and notes, your layouts and what you have connected as well.** If you want to keep your tasks and notes, copy `items.toml` first, and put it back after.
+**This takes your tasks and notes, your layouts and what you have connected as well.** Your [helpers](HELPERS.md) lie there too, in `helpers`, and the files that an update has put aside for you, in `replaced`. Copy what you want to keep first, such as `items.toml` and `helpers`, and put it back after.
 
-Your own skins and themes are not in there. They are in the folder of Reshell, in `skins` and `themes`. To remove Reshell from the computer, see [install](INSTALL.md).
+Your other skins and themes are not in there. They are in the folder of Reshell, in `skins` and `themes`. To remove Reshell from the computer, see [install](INSTALL.md).
 
 ## Report a problem
 

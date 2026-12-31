@@ -609,6 +609,9 @@ The design is in `SOURCES.md`. Steps 1 to 3 are built: counters, what is playing
 - **Showing a song costs nothing between two songs**, because Windows says when something changes. Only `position` needs news every second. A
   skin that does not show it is not painted for it, also when another skin does.
 - Players say how far they are only now and then, so Reshell counts on from the last time they did.
+- **What goes out does not hang on what a skin sees.** Addresses are fixed, but a script opens and closes panels, and only what an open panel shows is read. So by its choice of panels a skin could have
+  told a server a few letters a minute. A skin that goes online and sees something of the person's own therefore asks all its addresses for as long as any of it can be seen, open panels or not
+  (`shown_sources`). What is left is when the whole skin is on the screen, and that the person allowed it.
 - **A button goes to the player that is shown**, also when another one began a moment ago. If nobody shows one, it goes to the one that Windows has in use.
 - Two windows of one player have the same name for Windows, and it hands out a new object for them each time. So Reshell tells them apart by whether they play, and
   then by title, artist and album. If all of that is the same, the first one is shown, and the buttons are for that one.
@@ -751,7 +754,7 @@ Built on 28/12/2026, after an idea of Jeremy's inspiration, lickintosh (ideas on
 
 Built on 31/12/2026, with a Fourier transform of our own of 40 lines, tested with known tones.
 
-- **No question to the person.** A skin gets a few numbers in hundredths, and nothing that a skin sees can leave the computer. What is playing needs no question either, and says more. Its page in the control panel
+- **No question to the person.** A skin gets a few numbers in hundredths, and what a skin sees stays on the computer (see [data sources](#data-sources)). What is playing needs no question either, and says more. Its page in the control panel
   says it, and so does the question of a skin that goes online.
 - **The sound is let go after two seconds of silence.** Windows counts everybody who holds the output, also a listener, and does not go to sleep. After that Windows calls us when a program begins to play. Some
   programs hold the output for hours and play nothing. Then the meter of Windows is looked at three times a second, which holds nothing.
@@ -824,8 +827,9 @@ comes too early, put away, the asker ended, the hook ended, and no skin that may
 - **They take the way that a package takes** (`passed_on.rs`): a `WM_COPYDATA` to the hidden window. So there is no server, no port and nothing that waits.
 - **Any program of the person can send one**, so a command can do only what is harmless when a stranger sends it: open and close panels, skins, a layout, a theme. It gives no
   permission, answers no question, starts no program, presses no button, calls no function of a script and reads nothing. A new command has to keep to that.
-- **A panel that reaches outside as it opens stays closed** (`opens_quietly` in `reshell-skin`), also by way of other panels. Else a command could start the program that the person has allowed for a click.
+- **A panel that reaches outside as it opens, or by itself after that, stays closed** (`opens_quietly` in `reshell-skin`), also by way of other panels. Else a command could start the program that the person has allowed for a click.
   The script of a panel may run as it opens. It can do nothing outside of its skin.
+  A helper is the exception: one that the person has allowed runs while a panel shows it, whoever opened that. Else no command could open a panel with temperatures.
 - **Who sends it.** Windows keeps programs with fewer rights and other desktops away from our window, and we never open that filter. The window that the answer goes to has to belong to the same person with the same rights.
   Windows does not say who sent a message, so a program of another person on the same desktop could name a window that is not its own. It would get no answer, and could do no more than the list above.
 - **Bounds**: 200 letters, ten at once and five a second after that. The answer is brought by a thread of its own, so nobody can hold up the main loop by not taking it.
@@ -1157,7 +1161,7 @@ The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_pa
 
 - **It only looks.** It reads nothing that the open panels of the skin do not read anyway, so what a maker sees is what the skin gets. A source that no open panel shows is "not read", which is often the answer to the question.
 - **Twice a second, and only while the page can be seen.** The timer stops with the page, also when a window lies over it.
-- **What is the person's own is counted and not shown**: files, notifications, copied texts, searches, calendars. The skin may see them, but this page is what people show others when they ask for help. Secrets are not in it at all, because a session never has them.
+- **What is the person's own is counted and not shown**: files, notifications, copied texts, searches, calendars, what helpers say, and the names and addresses of the person and the computer. The skin may see them, but this page is what people show others when they ask for help. Secrets are not in it at all, because a session never has them.
 - **Nobody can follow what a script does with such a word**, and half a file name is still one. So in a skin that reads anything of the kind, values and printed lines show only the words that are written in the skin itself, and "…" for all others (`withheld.rs`).
   A skin that reads nothing of the kind shows everything.
 - The last 50 lines that its scripts printed are kept in memory and go with the scripts.

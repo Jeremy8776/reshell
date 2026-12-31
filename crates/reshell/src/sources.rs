@@ -8,6 +8,7 @@ use crate::helpers;
 use crate::items::{self, Items};
 use crate::levels::Levels;
 use crate::paint;
+use crate::permit;
 use crate::questions::Questions;
 use crate::said::{COVER, Said, from_players, from_reading, is_cover};
 use crate::searches;
@@ -15,7 +16,7 @@ use crate::wanted::{About, Shows, Wanted, about, places_of, wanted};
 use crate::web::{Answered, read_picture, records};
 use reshell_address::Target;
 use reshell_service::Grant;
-use reshell_skin::{Origin, Record, Val};
+use reshell_skin::{Feed, Origin, Record, Val};
 use reshell_sources::{
     Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews,
     Helpers, Hits, Listing, Look, Media, NewKind, Noticed, Notices, Page, Picture, Pings, Place, Playing,
@@ -193,7 +194,12 @@ impl Desk {
         if skin.feeds.is_empty() || !self.visible() {
             return vec![];
         }
-        let open: Vec<usize> = (0..skin.panels.len()).filter(|p| self.session.is_open(skin, *p)).collect();
+        let every: Vec<usize> = (0..skin.panels.len()).collect();
+        let open: Vec<usize> = every.iter().copied().filter(|p| self.session.is_open(skin, *p)).collect();
+        // A script can open and close panels by what it sees. If that decided which addresses are asked, the skin could tell others
+        // about it that way. So such a skin always asks all of them.
+        let steady = open.len() < every.len() && permit::sees_and_goes_online(skin, &self.needs);
+        let goes_out = |f: &Feed| steady && matches!(f.from, Origin::Web(_) | Origin::Ping { .. });
         let mentions = |w: &str| self.live.scripts().values().any(|s| reshell_script::mentions(s, w));
         let nobody = |_: &str| false;
         let today = items::now();
@@ -208,6 +214,7 @@ impl Desk {
                 if !self.may_see(&s.feed.from) {
                     return None;
                 }
+                let looked = if goes_out(s.feed) { &every } else { &open };
                 let asks = |p: &usize| {
                     let panel = &skin.panels[*p];
                     let place = self.session.place(&panel.name, &s.feed.name);
@@ -224,14 +231,20 @@ impl Desk {
                     let inside = self.session.unfolded(&skin.panels[*p].name, &s.feed.name);
                     std::iter::once(top).chain(inside.map(Vec::as_slice)).map(|w| (true, w))
                 });
-                places = places_of(open.iter().filter_map(asks).chain(trees));
+                places = places_of(looked.iter().filter_map(asks).chain(trees));
             }
             let far = self.goes_far();
             let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
             Some(Shows { feed, position: s.position, places, sought, span, view, far })
         };
-        skin.feeds_of(&open, &mentions).into_iter().filter_map(shown).collect()
+        let mut all = skin.feeds_of(&open, &mentions);
+        if steady {
+            let more = skin.feeds_of(&every, &mentions).into_iter().filter(|s| goes_out(s.feed));
+            let more: Vec<_> = more.filter(|s| !all.iter().any(|o| o.feed.name == s.feed.name)).collect();
+            all.extend(more);
+        }
+        all.into_iter().filter_map(shown).collect()
     }
 
     /// Give its skin what has been read. `only`: nothing but this is new.
@@ -527,3 +540,7 @@ impl App {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "sources_tests.rs"]
+mod tests;

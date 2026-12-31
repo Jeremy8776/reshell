@@ -5,7 +5,7 @@ use crate::skin::Skin;
 use crate::value::{Name, Record, Scope, World};
 
 /// All names of [`crate::value::NAMES`] that are readings of the computer. The time has a form of its own.
-const READINGS: [&str; 28] = [
+const READINGS: [&str; 35] = [
     "cpu",
     "memory",
     "memory.used",
@@ -18,10 +18,13 @@ const READINGS: [&str; 28] = [
     "brightness.screen",
     "battery",
     "battery.charging",
+    "battery.left",
     "power.plugged",
     "power.mode",
     "network",
     "network.kind",
+    "network.address",
+    "network.address6",
     "wifi",
     "bluetooth",
     "apps",
@@ -34,7 +37,16 @@ const READINGS: [&str; 28] = [
     "weekday",
     "day",
     "month",
+    "week.first",
+    "uptime",
+    "computer",
+    "user",
 ];
+
+/// Whether this reading says who the person is or where. What it is does not belong on a page that people show to others.
+pub fn tells_who(reading: &str) -> bool {
+    ["computer", "user", "network.address", "network.address6"].contains(&reading)
+}
 
 impl Skin {
     /// The readings that this skin uses, by name, and what they are now. `script`: whether a script of it has this word.
@@ -71,6 +83,15 @@ impl Session {
 mod tests {
     use super::*;
     use crate::value::Data;
+
+    #[test]
+    fn no_reading_is_left_out() {
+        // These are no readings, or have a form of their own.
+        let others = ["time:", "item.", "my.", "ask.", "or data.", "such as "];
+        let all = crate::value::NAMES.split(", ").filter(|n| !others.iter().any(|o| n.starts_with(o)));
+        let missing: Vec<&str> = all.filter(|n| !READINGS.contains(n)).collect();
+        assert!(missing.is_empty(), "{missing:?}");
+    }
 
     #[test]
     fn only_what_it_uses_is_there() {

@@ -560,7 +560,7 @@ the theme. That is for drawings of one colour, such as icons. Without `color` a 
 - Not supported: text, `<style>`, `use` and `symbol`, patterns, masks, filters, markers, dashed lines, movement and other pictures inside it. Reshell then keeps the last good version of the skin and
   names the file, the line and what to do. `reshell --check` says the same. In Inkscape "Plain SVG" helps, and in Illustrator "Presentation Attributes". Turn letters into paths first.
 - Scripts, links, a DOCTYPE and entities are refused, because a drawing can come from anybody. Titles and the notes of drawing programs are left out.
-- It can have 1 MB, 2,000 shapes that are 32 deep inside each other, and 50 uses of a `clipPath`.
+- It can have 1 MB, 2,000 shapes that are 32 deep inside each other, 200 settings for each, and 50 uses of a `clipPath`.
 
 Animated GIFs are not supported, and will not be: one that moves keeps the computer busy as long as it can be seen, and looks the same in every theme. Use [movement](#movement) or a [script](SCRIPTS.md) with shapes, drawings and symbols.
 
@@ -726,7 +726,7 @@ fill = "#7aa2f7"
 | `shape` | "line", "area", which also fills what is below the line, or "bars". The bars of several values stand beside each other. | "line" |
 | `keep` | How many samples it shows, 10 to 600. | 60 |
 | `every` | Seconds between two samples, 0.5 to 3600. | as often as the value is read, or 2 |
-| `least`, `most` | The values at the bottom and at the top. `most = "fit"` makes the largest one that is shown the top, for a value without a limit, such as network traffic. | 0, and 100, or 1 for `my.`, `item.` and `ask.` |
+| `least`, `most` | The values at the bottom and at the top. `most = "fit"` makes the largest one that is shown the top, for a value without a limit, such as network traffic. | 0, and 100, or 1 for `my.`, `item.`, `ask.` and the values of `sound` |
 | `direction` | Where new samples come in: "right" or "left". | "right" |
 | `smooth` | true draws a curve in place of straight lines. It never goes higher or lower than the samples. | false |
 | `line` | Thickness of the line, 0 to 100. An area with 0 has no line, and then its colour is as you wrote it. With a line it has a quarter of its strength. | 1.5 |
@@ -2140,6 +2140,8 @@ text = "{item.day:ddd} {item.high:0}°"
   nothing goes out. Another host is another question.
 - **Nothing else goes out.** An address and a header can only have fixed text and what you filled in. Anything else in them, such as `{cpu}` or a value
   of a script, is a mistake with its line.
+- **A skin that also sees something of the person's own**, such as titles of windows or `{user}`, asks all its web sources and pings while it is on the screen, also those of closed panels. Otherwise it could tell others what it sees
+  by opening panels.
 - An answer that sends Reshell on to another host is followed only when that one is in `web` too. Headers never go along to another host.
 - Pictures come from hosts in `web` only, without the headers. A page opens only when it begins with `https://`.
 - Reshell sends no cookies and no Windows sign-in. It calls itself `Reshell`. The server sees your internet address, as with any page.

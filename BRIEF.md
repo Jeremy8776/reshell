@@ -76,12 +76,11 @@ Built after that:
 8. **Settings and themes.** Our own app for the everyday settings, links to Windows for the rest, and a switch
    that changes everything at once. Done: the settings page, the editor, themes and layouts (29/12/2026), see `docs/THEMES.md`.
 
-Beside the steps, all built by 30/12/2026: packages (`docs/SHARING.md`), connections to calendars and services (`docs/CONNECTIONS.md`), questions of programs (`docs/ASK.md`), and asking for new versions.
+Beside the steps, all built by 31/12/2026: packages (`docs/SHARING.md`), connections to calendars and services (`docs/CONNECTIONS.md`), questions of programs (`docs/ASK.md`), asking for new versions, copies that follow their base (`docs/BASES.md`), helpers (`docs/HELPERS.md`), commands from outside (`docs/COMMANDS.md`), and an installer (`docs/INSTALL.md`).
 
 Next:
 
 - What a skin maker coming from Rainmeter misses, see "What is missing" in `docs/FROM-RAINMETER.md`. Going on since 30/12/2026.
-- A path for the maker of a copy when the skin that it came from changes, see `docs/BASES.md`.
 
 9. **True shell mode.** Optional, and last.
 

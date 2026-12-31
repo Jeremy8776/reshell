@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 /// Bytes of a file.
 pub const MOST_DRAWING: usize = 1 << 20;
 pub const MOST_ELEMENTS: usize = 2000;
+/// Settings of one element. Drawing programs write a few dozen.
+const MOST_GIVEN: usize = 200;
 pub const DEEPEST: usize = 32;
 /// Every use of a cut-out makes Windows paint aside and put together again.
 pub const MOST_CUTS: usize = 50;
@@ -287,6 +289,7 @@ impl<'a> Walk<'a> {
             kept.retain(|k| !matches!(k.0, "x" | "y" | "width" | "height" | "transform"));
             kept.insert(0, ("viewBox", view));
             kept.insert(0, ("xmlns", "http://www.w3.org/2000/svg".into()));
+            kept.insert(1, ("xmlns:xlink", "http://www.w3.org/1999/xlink".into()));
         }
         if kept.iter().any(|k| k.0 == "clip-path") {
             self.cuts += 1;
@@ -341,6 +344,10 @@ impl<'a> Walk<'a> {
                     format!("{name} is not allowed. A drawing does nothing, it is only looked at"),
                 ));
             }
+            // Each is compared with all before it.
+            if out.len() == MOST_GIVEN {
+                return Err((from, format!("an element can have at most {MOST_GIVEN} settings")));
+            }
             if out.iter().any(|o| o.0 == name) {
                 return Err((from, format!("{name} is there twice")));
             }
@@ -370,7 +377,8 @@ impl<'a> Walk<'a> {
                 ))?;
                 let id = all.iter().find(|a| a.0 == "id").map_or("", |a| a.1);
                 self.links.insert(id.into(), (to.into(), at));
-                put(&mut out, "href", format!("#{to}"));
+                // Direct2D passes over a plain href.
+                put(&mut out, "xlink:href", format!("#{to}"));
                 continue;
             }
             if LACKING.contains(&name) && !matches!(value, "" | "none" | "normal") {

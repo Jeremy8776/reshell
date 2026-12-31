@@ -102,7 +102,7 @@ What a skin can say about it, with lists and everything else, is in the [setting
 - What it writes as errors (`stderr`) stands on the page of the skin in the control panel, the last 2,000 letters. That is the place to look when nothing comes.
 - Do not write a password or a key, in neither of them.
 
-Limits: 256 KB for a line, and 10 lines a second. One that writes more often has to wait, and the newest line counts. A line that is no JSON shows nothing, the last good one stays, and the page of the skin says so.
+Limits: 256 KB for a line, and 10 lines a second. A longer line ends the program, and counts as a failure. One that writes more often has to wait, and the newest line counts. A line that is no JSON shows nothing, the last good one stays, and the page of the skin says so.
 
 ## When it runs
 

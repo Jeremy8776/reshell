@@ -46,6 +46,8 @@ pub struct Graph {
     pub least: f32,
     /// `None`: the largest one that is shown.
     pub most: Option<f32>,
+    /// The skin says nothing about `most`.
+    pub usual: bool,
     /// New ones come in on the left.
     pub left: bool,
     pub smooth: bool,
@@ -76,7 +78,17 @@ pub(crate) fn read(s: &Section) -> Option<Graph> {
     if let Some(m) = most.filter(|m| *m <= least) {
         s.rd.report(s.at, format!("most must be more than least, and {m} is not more than {least}"));
     }
-    (!values.is_empty()).then_some(Graph { values, drawn, keep, every, least, most, left, smooth })
+    (!values.is_empty()).then_some(Graph {
+        values,
+        drawn,
+        keep,
+        every,
+        least,
+        most,
+        usual: !s.has("most"),
+        left,
+        smooth,
+    })
 }
 
 fn values(s: &Section) -> Vec<Name> {
@@ -124,6 +136,7 @@ pub(crate) fn settle(skin: &mut Skin) {
         match &feed.from {
             Origin::Counter { every, .. } => Some(*every),
             Origin::Web(w) => Some(w.every.min(3600.0)),
+            Origin::Ping { every, .. } => Some(*every),
             _ => None,
         }
     };
@@ -145,6 +158,24 @@ pub(crate) fn settle(skin: &mut Skin) {
     for (i, every) in all {
         if let Kind::Graph(g) = &mut skin.parts[i].kind {
             g.every = every;
+        }
+    }
+    // How loud it is goes from 0 to 1 as well, and only now is it known where a value comes from.
+    let feeds = &skin.feeds;
+    let share = |n: &Name| match n {
+        Name::My(_) | Name::Item(_) | Name::Ask(_) => true,
+        Name::Data(s, _) => {
+            feeds.iter().any(|f| f.name == source_of(s) && matches!(f.from, Origin::Sound { .. }))
+        }
+        _ => false,
+    };
+    for p in &mut skin.parts {
+        if let Kind::Graph(g) = &mut p.kind
+            && g.usual
+            && g.least < 1.0
+            && g.values.iter().all(share)
+        {
+            g.most = Some(1.0);
         }
     }
 }

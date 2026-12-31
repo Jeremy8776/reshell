@@ -42,8 +42,8 @@ Reshell can tell you that there is a new version, if you allow it. It downloads 
 
 - **Installer:** run the new one. It lets the running Reshell end in the ordinary way, so your taskbar comes back first. "Start Reshell" on the last page starts the new one.
 - **ZIP file:** quit Reshell with its icon beside the clock, extract the new file to the same place, and say yes to replacing files.
-- **From the ZIP file to the installer:** quit Reshell, run the installer, and choose the folder in which you have it. In another folder it starts without the
-  skins that you made in the old one.
+- **From the ZIP file to the installer:** quit Reshell, run the installer, and choose the folder in which you have it. In another folder it goes on
+  showing the skins that were on from the old folder, also old versions of ours, for as long as that folder is there. Without that folder they are missing.
 
 **Your own skins and settings stay as they are.** The skins that come with Reshell are replaced. If you have changed one of those, your old files go to
 `%LOCALAPPDATA%\Reshell\replaced` first, in a folder such as `dock-0-3-0`, and you are told. To go on with your old one, copy that folder into `skins` under a
@@ -105,7 +105,7 @@ The second one keeps your skins and settings. Add `/EVERYTHING` to move them to 
 
 ## What is left behind
 
-- Your own skins and themes in the folder of Reshell, and `%LOCALAPPDATA%\Reshell`, if you kept them. In there is also `replaced`, with old files of skins.
+- Your own skins and themes in the folder of Reshell, and `%LOCALAPPDATA%\Reshell`, if you kept them. In there are also `helpers`, with programs that you put there yourself, and `replaced`, with old files of skins.
 - If you once switched off Reshell in the Task Manager, on its page of startup apps, Windows keeps a small note of that. It does nothing.
 - If you have chosen Reshell yourself in "Open with", Windows remembers that, and asks again when you open such a file.
 - A sign-in at Google: you can take the permission away on the page of your Google account. The key that Reshell had goes with its settings.

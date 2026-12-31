@@ -52,6 +52,7 @@ fn a_graph_has_sensible_settings_when_the_skin_says_nothing() {
         every: 2.0,
         least: 0.0,
         most: Some(100.0),
+        usual: true,
         left: false,
         smooth: false,
     };
@@ -68,8 +69,21 @@ fn a_graph_takes_a_sample_as_often_as_the_value_is_read() {
     assert_eq!(g(&format!("{disk}value='data.d.value'")), 7.0);
     assert_eq!(g(&format!("{disk}values=['data.d.value','cpu']")), 2.0, "the quickest one counts");
     assert_eq!(g(&format!("{disk}value='data.d.value'\nevery=30")), 30.0);
+    let ping = "[permissions]\nweb=['ping 192.168.1.1']\n[data.p]\nfrom='ping'\nhost='192.168.1.1'\nevery=30\n[part.g]\ntype='graph'\nvalue='data.p.ms'";
+    assert_eq!(g(ping), 30.0);
     let cores = "[data.c]\nfrom='counter'\ncounter='\\Processor(*)\\% Processor Time'\nevery=4\n[part.l]\ntype='list'\nof='data.c'\neach='g'\n[part.g]\ntype='graph'\nvalue='item.value'\nmost=100";
     assert_eq!(graph(&panel("'l'", cores)).every, 4.0);
+}
+
+#[test]
+fn a_graph_of_how_loud_it_is_goes_to_1() {
+    let g = |more: &str| {
+        let part = "[data.s]\nfrom='sound'\n[part.g]\ntype='graph'\nvalue='data.s.level'\n";
+        graph(&panel("'g'", &format!("{part}{more}"))).most
+    };
+    assert_eq!(g(""), Some(1.0));
+    assert_eq!(g("most=0.5"), Some(0.5));
+    assert_eq!(g("most='fit'"), None);
 }
 
 #[test]

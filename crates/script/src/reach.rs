@@ -2,7 +2,7 @@
 //! None of them does anything itself, and all of them are quick, because Luau cannot stop them halfway.
 use crate::{Given, sources};
 use mlua::{Error, Function, Lua, Result, Table, Value, Variadic};
-use reshell_skin::{Action, LATER_DATA, SCRIPT_DATA, Skin, Switch, did_you_mean, state_name};
+use reshell_skin::{Action, LATER_DATA, Needs, SCRIPT_DATA, Skin, Switch, did_you_mean, state_name};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -165,7 +165,9 @@ fn said(v: &Value) -> String {
 }
 
 /// Fresh readings under the name `data`, which the script can look at but not change.
-pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
+/// `asks`: what this skin and this script say that they read. Who the person is and where is only there for whoever names it: the
+/// person is asked by that, and another skin may have had it read.
+pub fn set_data(lua: &Lua, given: &Given, feeds: &[String], asks: &Needs) -> Result<()> {
     let (d, t) = (given.world.data, given.world.data.time);
     let data = lua.create_table()?;
     let gb = |b: u64| b as f64 / (1u64 << 30) as f64;
@@ -191,15 +193,17 @@ pub fn set_data(lua: &Lua, given: &Given, feeds: &[String]) -> Result<()> {
     data.raw_set("brightness_screen", c.lit.as_deref())?;
     data.raw_set("network", c.network.as_ref().map(|n| n.name.as_str()))?;
     data.raw_set("network_kind", c.network.as_ref().map(|n| n.kind))?;
-    data.raw_set("network_address", c.address.v4.as_deref())?;
-    data.raw_set("network_address6", c.address.v6.as_deref())?;
+    let address = asks.address.then_some(&c.address);
+    data.raw_set("network_address", address.and_then(|a| a.v4.as_deref()))?;
+    data.raw_set("network_address6", address.and_then(|a| a.v6.as_deref()))?;
     data.raw_set("wifi", c.wifi)?;
     data.raw_set("bluetooth", c.bluetooth)?;
     data.raw_set("language", d.language.as_ref().map(|l| l.short.as_str()))?;
     data.raw_set("language_name", d.language.as_ref().map(|l| l.name.as_str()))?;
     data.raw_set("uptime", d.uptime)?;
-    data.raw_set("computer", d.identity.as_ref().map(|i| i.computer.as_str()))?;
-    data.raw_set("user", d.identity.as_ref().map(|i| i.user.as_str()))?;
+    let who = d.identity.as_ref().filter(|_| asks.identity);
+    data.raw_set("computer", who.map(|i| i.computer.as_str()))?;
+    data.raw_set("user", who.map(|i| i.user.as_str()))?;
     let clock = [
         ("year", t.year),
         ("month", t.month),

@@ -115,15 +115,8 @@ pub fn name(given: &str) -> String {
     if short.is_empty() { "A skin without a name".into() } else { short }
 }
 
-/// What the person has to know about a skin that reaches out: where to, what it is told on the way, and what else it
-/// sees on this computer. `None`: it never leaves the computer.
-///
-/// Windows' titles and what is playing need no permission, because without the web nothing can come of it. So they are
-/// named here. `needs`: also those of its scripts.
-pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
-    if skin.asks.web.is_empty() {
-        return None;
-    }
+/// What of the person's own this skin sees on this computer.
+fn sees(skin: &Skin, needs: &Needs) -> Vec<String> {
     let has = |is: fn(&Origin) -> bool| skin.feeds.iter().any(|f| is(&f.from));
     let mut sees: Vec<String> = vec![];
     let mut see = |yes: bool, what: &str| sees.extend(yes.then(|| what.to_string()));
@@ -137,7 +130,25 @@ pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
     see(needs.identity, "your name and the name of this computer in Windows");
     see(needs.address, "the addresses of this computer in the network");
     see(!skin.asks.helpers.is_empty(), "what your helpers say");
+    sees
+}
 
+/// Whether it goes online and sees something of the person's own. Then nothing that it does may change what goes out, see
+/// `Desk::shown_sources`.
+pub fn sees_and_goes_online(skin: &Skin, needs: &Needs) -> bool {
+    !skin.asks.web.is_empty() && !sees(skin, needs).is_empty()
+}
+
+/// What the person has to know about a skin that reaches out: where to, what it is told on the way, and what else it
+/// sees on this computer. `None`: it never leaves the computer.
+///
+/// Windows' titles and what is playing need no permission, because without the web nothing can come of it. So they are
+/// named here. `needs`: also those of its scripts.
+pub fn online(skin: &Skin, needs: &Needs) -> Option<String> {
+    if skin.asks.web.is_empty() {
+        return None;
+    }
+    let sees = sees(skin, needs);
     let web = skin.feeds.iter().filter_map(|f| match &f.from {
         Origin::Web(w) => Some(w),
         _ => None,

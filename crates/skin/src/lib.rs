@@ -148,6 +148,7 @@ pub use theme::{Colors, Theme};
 pub use through::Passing;
 pub use tiles::*;
 pub use time::{ClockStep, LocalTime, until_next};
+pub use used::tells_who;
 pub use value::*;
 pub use walk::{Pick, Stride, stride};
 pub use web::{Filling, Path, Reads, Request, Web};

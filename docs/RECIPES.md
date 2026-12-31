@@ -64,7 +64,7 @@ color = "quiet"
 ```
 
 - `text_weight` is how thick the letters are: 100 is a hair, 900 is black.
-- For another font put `font = "Georgia"` below `name`. It has to be installed on the computer.
+- For another font put `font = "Georgia"` below `name`. It has to be installed on the computer, or lie [beside `skin.toml`](SKIN-SETTINGS.md#fonts-that-a-skin-brings).
 - `background = "none"` with `shadow = 0` and `backdrop = "none"` leaves only the letters on the wallpaper.
 
 ### Seconds, and AM and PM

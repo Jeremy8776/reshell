@@ -57,6 +57,8 @@ pub struct Machine<T> {
     my: Table,
     /// What `my` held when the script last let go of it. Only differences are handed in again, so tables
     /// that the script keeps hold of stay the same ones.
+    /// What the skin and this script say that they read.
+    asks: Needs,
     last: Record,
     ends: Rc<Cell<Instant>>,
     desk: Rc<RefCell<Desk>>,
@@ -152,7 +154,10 @@ impl<T: Clone> Machine<T> {
         // Only now, because the sandbox locks every table it finds.
         let my = lua.create_table()?;
         lua.globals().raw_set("my", &my)?;
-        Ok(Machine { lua, file: file.into(), feeds, my, last: Record::new(), ends, desk, waiting: vec![] })
+        let mut asks = skin.needs();
+        asks.add(needs(source));
+        let (file, last) = (file.into(), Record::new());
+        Ok(Machine { lua, file, feeds, my, asks, last, ends, desk, waiting: vec![] })
     }
 
     /// Whether the script has a function with this name.
@@ -219,7 +224,7 @@ impl<T: Clone> Machine<T> {
     }
 
     fn hand_in(&mut self, given: &Given) -> mlua::Result<()> {
-        reach::set_data(&self.lua, given, &self.feeds)?;
+        reach::set_data(&self.lua, given, &self.feeds, &self.asks)?;
         for name in self.last.keys().filter(|n| !given.my.contains_key(*n)) {
             self.my.raw_set(name.as_str(), Value::Nil)?;
         }

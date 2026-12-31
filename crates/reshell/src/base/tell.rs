@@ -23,7 +23,7 @@ pub fn clean(line: &str) -> String {
 }
 
 /// Not the signs that move the cursor, or turn the direction of writing round.
-fn shown(c: char) -> bool {
+pub fn shown(c: char) -> bool {
     !c.is_control()
         && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }

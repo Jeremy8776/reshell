@@ -15,6 +15,8 @@ const MOST_ELEMENTS: usize = 100_000;
 const MOST_GIVEN: usize = 60;
 /// Short names for spaces that count at the same time.
 const MOST_SPACES: usize = 100;
+/// Letters of the address of a space. It is looked at for every element, and the ones that we know are short.
+const LONGEST_SPACE: usize = 200;
 
 #[derive(Debug, PartialEq)]
 pub enum Node {
@@ -185,10 +187,11 @@ impl<'a> Reader<'a> {
             if given.len() == MOST_GIVEN || self.spaces.len() == MOST_SPACES {
                 return Err("An element of the feed says too much about itself".into());
             }
+            let space = || value.trim().chars().take(LONGEST_SPACE).collect::<String>().into();
             match name.strip_prefix("xmlns") {
-                Some("") => self.spaces.push(("", value.trim().into())),
+                Some("") => self.spaces.push(("", space())),
                 Some(short) if short.starts_with(':') => {
-                    self.spaces.push((&short[1..], value.trim().into()));
+                    self.spaces.push((&short[1..], space()));
                 }
                 _ => given.push((name.to_string(), value)),
             }

@@ -199,6 +199,20 @@ fn where_both_have_changed_the_same_mine_stays_and_it_is_written_down() {
 }
 
 #[test]
+fn the_line_endings_of_a_drawing_do_not_count() {
+    let p = Place::new();
+    let svg = |r: u8, end: &str| format!("<svg width='9' height='9'>{end}<circle r='{r}'/>{end}</svg>{end}");
+    p.put("skins/dock/dot.svg", &svg(1, "\n"));
+    p.copy("skins/dock");
+    // As git does on the way to another computer.
+    p.put("skins/dock-mine/dot.svg", &svg(1, "\r\n"));
+    p.put("skins/dock/dot.svg", &svg(2, "\n"));
+    p.update();
+    assert_eq!(p.get("skins/dock-mine/dot.svg"), Some(svg(2, "\n")));
+    assert!(!p.at("skins/dock-mine/base").join(CONFLICTS).exists());
+}
+
+#[test]
 fn a_file_goes_with_the_base_unless_the_skin_uses_it() {
     let p = Place::new();
     p.put("skins/dock/old.luau", "local a = 1\n");

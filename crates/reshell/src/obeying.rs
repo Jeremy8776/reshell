@@ -3,6 +3,7 @@
 //! Each does what a click of the person in the control panel does, and no more: a skin that is not allowed something yet asks as ever,
 //! and a panel that starts a program as it opens stays closed. Whoever sent it gets a sentence back, never a dialog on the screen.
 use crate::app::App;
+use crate::base::clean;
 use crate::command::{Command, Names, meant};
 use crate::commanding::{self, Wanted};
 use crate::desk::Desk;
@@ -127,10 +128,11 @@ impl App {
             Err(why) => return Ok(Err(format!("{id} {why}"))),
         };
         let called = format!("{id}.{}", its.panels[p].name);
-        if !its.opens_quietly(p) {
+        let quiet = if to == Switch::Off { its.closes_quietly(p) } else { its.opens_quietly(p) };
+        if !quiet {
             return Ok(Err(format!(
-                "{called} does something outside of the skin as it opens or closes, such as starting a program. Only a \
-                 person can do that."
+                "{called} does something outside of the skin by itself, such as starting a program. Only a person can \
+                 open or close it."
             )));
         }
         if to != Switch::Off {
@@ -177,7 +179,7 @@ impl App {
         let t = found.map(|i| all.swap_remove(i));
         let t = t.ok_or_else(|| format!("There is no theme {name} for all skins. {LIST}"))?;
         self.choose_theme(Some(t.file))?;
-        Ok(format!("The theme is {} now.", t.name))
+        Ok(format!("The theme is {} now.", clean(&t.name)))
     }
 }
 

@@ -25,7 +25,7 @@ pub use command::{What, run};
 pub use find::{State, look};
 pub use plan::{Change, Place, Plan, plan};
 pub use record::{has_conflicts, is_record, take_along};
-pub use tell::{at, brings, clean, sides};
+pub use tell::{at, brings, clean, shown, sides};
 
 #[cfg(test)]
 mod tests;

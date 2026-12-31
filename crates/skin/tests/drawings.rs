@@ -17,7 +17,7 @@ fn a_drawing_is_written_anew_and_notes_are_left_out() {
                <g style='fill: #ff0000; stroke:none;font-size:3px' fill='blue'>\n<path d='M0 0\nL5-5e1z' data-name='a'/></g></svg>\n";
     assert_eq!(
         drawing(src.as_bytes()).unwrap(),
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\"><g fill=\"#ff0000\" stroke=\"none\"><path d=\"M0 0 L5-5e1z\"/></g></svg>"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 48 48\"><g fill=\"#ff0000\" stroke=\"none\"><path d=\"M0 0 L5-5e1z\"/></g></svg>"
     );
 }
 
@@ -28,11 +28,20 @@ fn gradients_and_cut_outs_refer_to_the_file_itself() {
          <clipPath id='c'><circle r='5'/></clipPath></defs><g clip-path='url(#c)'><rect fill=\"url('#b') red\" width='9' height='9'/></g>",
     );
     assert!(
-        out.contains("href=\"#a\"")
+        out.contains("xlink:href=\"#a\"")
             && out.contains("fill=\"url(#b)\"")
             && out.contains("clip-path=\"url(#c)\"")
     );
     assert!(!out.contains("red\" width"));
+}
+
+#[test]
+fn an_element_full_of_settings_is_refused_soon() {
+    let many: String = (0..90_000).map(|i| format!(" a{i:x}=''")).collect();
+    let now = std::time::Instant::now();
+    let e = drawing(format!("<svg width='1' height='1'><g{many}/></svg>").as_bytes()).unwrap_err();
+    assert!(format!("{e:?}").contains("at most 200 settings"), "{e:?}");
+    assert!(now.elapsed().as_secs() < 2);
 }
 
 #[test]

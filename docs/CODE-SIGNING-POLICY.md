@@ -29,8 +29,12 @@ There is no telemetry. This program will not transfer any information to other n
 |---|---|---|
 | You said yes to looking for new versions, or clicked "Check now" | GitHub, once a day or at the click | The same question from everybody. Not even your version |
 | You allowed an address for a skin | That address only | What you filled in for the skin. Nothing that it sees on your computer |
+| You allowed a skin to ping an address | That address only | A ping with nothing in it |
 | You connected a calendar or an account | That service only | Its address, or the key that your sign-in gave |
 | You allowed another computer for the file window | That computer only | What Windows needs to open a folder there |
+| You switched on "Use the proxy of Windows" | The proxy that Windows is set to, or that your network names | All of the above that is on the internet goes through it. Your sign-in to Windows is never sent |
+
+A helper is a program of your own that you allowed. Where that goes is up to it, and Reshell does not see it.
 
 Each of them sees your internet address, as every website does. What they do with it is in their own policies, such as those of
 [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) and [Google](https://policies.google.com/privacy).

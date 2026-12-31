@@ -8,7 +8,7 @@
 //! - Line endings do not count for that: git changes them on the way from one computer to another.
 use crate::home;
 use crate::own::save;
-use crate::package::{PACK, belongs, is_whole};
+use crate::package::{PACK, belongs, is_drawing, is_whole};
 use crate::settings::quoted;
 use crate::update::Version;
 use reshell_skin::MAX_BYTES;
@@ -83,9 +83,15 @@ fn plain(text: &[u8]) -> Vec<u8> {
     out
 }
 
+/// The mark of a file that counts as a whole. A drawing is a text for git, so its line endings do not count.
+fn mark_whole(name: &str, bytes: &[u8]) -> u64 {
+    if is_drawing(name) { mark(bytes) } else { home::mark_in(bytes) }
+}
+
 /// The mark of a picture, if there is one.
 pub fn picture(file: &Path) -> Result<Option<u64>, String> {
-    Ok(bytes_of(file)?.map(|b| home::mark_in(&b)))
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    Ok(bytes_of(file)?.map(|b| mark_whole(&name, &b)))
 }
 
 fn bytes_of(file: &Path) -> Result<Option<Vec<u8>>, String> {
@@ -173,7 +179,7 @@ impl Kept {
     /// What is in this picture of the base of today.
     pub fn picture(&self, name: &str) -> Result<Vec<u8>, String> {
         let bytes = self.places.get(name).map(|f| bytes_of(f)).transpose()?.flatten();
-        let same = bytes.filter(|b| self.record.pictures.get(name) == Some(&home::mark_in(b)));
+        let same = bytes.filter(|b| self.record.pictures.get(name) == Some(&mark_whole(name, b)));
         same.ok_or(format!("The base has changed just now, in {name}. Look again."))
     }
 

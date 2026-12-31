@@ -28,6 +28,21 @@ fn it_cannot_be_done_by_way_of_another_panel_either() {
 }
 
 #[test]
+fn what_a_panel_does_by_itself_while_it_is_open_counts_too() {
+    let programs = "[permissions]\nprograms = ['notepad']\n";
+    let timer = format!("{programs}[panel.a]\non.timer = {{ every = 1, do = 'start notepad' }}");
+    assert!(!quiet(&timer));
+    assert!(parse(&timer).unwrap().closes_quietly(0), "it is over when the panel closes");
+    let change = format!(
+        "{programs}[my]\nx = 0\n[panel.a]\ncontent = ['p']\n[part.p]\ntext = 'p'\non.change = {{ of = 'my.x', do = 'start notepad' }}"
+    );
+    assert!(!quiet(&change), "of a part as well");
+    assert!(quiet(
+        "[my]\nx = 0\n[panel.a]\nscript = 'x.luau'\non.change = { of = 'my.x', do = 'run hello' }"
+    ));
+}
+
+#[test]
 fn every_skin_of_ours_can_be_opened_from_outside() {
     let skins = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins");
     for one in std::fs::read_dir(skins).unwrap().flatten() {

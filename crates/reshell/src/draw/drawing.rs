@@ -89,6 +89,17 @@ mod tests {
         assert!((126..=129).contains(&at(&b, 24, 8)[1]), "half of it shows through");
     }
 
+    /// As Inkscape writes nearly every one of them.
+    #[test]
+    fn a_gradient_that_goes_on_from_another_one_has_its_colours() {
+        let _queue = crate::ready().unwrap();
+        let gfx = Gfx::new().unwrap();
+        let src = "<svg width='1' height='1'><defs><linearGradient id='b'><stop offset='0' stop-color='#00f'/></linearGradient>\
+                   <linearGradient id='a' xlink:href='#b'/></defs><rect width='1' height='1' fill='url(#a)'/></svg>";
+        let b = paint(&gfx, &svg::drawing(src.as_bytes()).unwrap(), (8.0, 8.0), None).unwrap();
+        assert_eq!(at(&b, 4, 4), [255, 0, 0, 255]);
+    }
+
     /// What is slow about a drawing is bounded by what `svg` lets through.
     #[test]
     fn even_a_drawing_that_wants_to_be_slow_is_painted_soon() {

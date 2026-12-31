@@ -12,8 +12,9 @@ use super::withheld::{Open, private};
 use crate::app::App;
 use crate::base::clean;
 use crate::desk::Desk;
+use crate::region;
 use crate::wanted::explained;
-use reshell_skin::{Answer, AskKind, Record, Val, World};
+use reshell_skin::{Answer, AskKind, Record, Val, World, tells_who};
 
 pub const ORDERS: [&str; 1] = ["live"];
 const PAGE: &str = "live";
@@ -142,7 +143,9 @@ fn rows(d: &Desk, world: &World) -> Vec<Row> {
     }
     let script = |w: &str| d.live.scripts().values().any(|s| reshell_script::mentions(s, w));
     let readings = skin.readings(world, &script);
-    let readings = readings.iter().map(|(n, v)| row(n, v)).collect();
+    // People show this page to others when they ask for help.
+    let hidden = "It is read, but not shown here.";
+    let readings = readings.iter().map(|(n, v)| row(n, if tells_who(n) { hidden } else { v })).collect();
     out.part("Readings of the computer", "It uses none.", readings);
     let sources = (0..skin.feeds.len()).flat_map(|i| source(d, i)).collect();
     out.part("Its sources", "It has none.", sources);
@@ -219,6 +222,7 @@ impl App {
             active: self.active.map(|a| a as u64),
             pins: &self.bar.pins,
             notices: self.bar.notices(&self.desk),
+            names: region::of(self.desk.live.skin(), self.names),
             ..World::of(&self.data)
         };
         values(&rows(&self.desk, &world))
@@ -387,6 +391,24 @@ text = "{cpu} {data.gpu.value} {ask.town}"
         d.clips = None;
         let got = page(&d);
         assert!(got.contains("waits until you allow it") && !got.contains("data.copied.count"), "{got}");
+    }
+
+    #[test]
+    fn who_and_where_the_person_is_does_not_stand_there() {
+        let src = "[permissions]\nweb = ['ping 192.168.1.1']\n[data.router]\nfrom = 'ping'\nhost = '192.168.1.1'\n[my]\nkept = ''\n\
+                   [panel.a]\ncontent = ['b']\n[part.b]\ntext = '{user} {data.router.ms} {my.kept}'\n";
+        let mut d = Desk::new(PathBuf::new(), parse(src).unwrap(), 1);
+        d.live.offer(Files::only(Ok(src.into())), &|_, _| Ok(()));
+        (d.shown, d.leave, d.needs.identity) = (true, Some(true), true);
+        d.session.my.insert("kept".into(), text("Hello Ada"));
+        d.session.fed.insert("router".into(), known(vec![]));
+        let names = reshell_skin::Identity { computer: "DESK".into(), user: "Ada".into() };
+        let data = Data { identity: Some(names), ..Data::default() };
+        let got: String =
+            rows(&d, &World::of(&data)).iter().map(|r| format!("{}|{}\n", r.name, r.says)).collect();
+        assert!(got.contains("user|It is read, but not shown here."), "{got}");
+        assert!(got.contains("It answered 2 minutes ago"), "a ping is no secret\n{got}");
+        assert!(!got.contains("Ada") && !got.contains("DESK"), "{got}");
     }
 
     #[test]

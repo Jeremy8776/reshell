@@ -119,7 +119,7 @@ What you see in it:
 | `[Section]` and `Key=Value` | [TOML](https://toml.io): `[part.time]` and `key = value`. Text is in quotes |
 | `[Metadata]` | `name` and `about` in the skin, `author`, `version` and `licence` in `pack.toml` |
 | Several `.ini` files in one folder | A folder for each skin |
-| `@Resources` | No folder that skins share. Pictures lie beside `skin.toml` |
+| `@Resources` | No folder that skins share. Pictures lie beside `skin.toml`. Fonts can also lie in the folder `fonts` of a pack, for all its skins |
 | `@Include` | None. For colours, a [theme](SKIN-SETTINGS.md#themes) goes over any number of skins. How a copy stays in step with the skin that it came from is in [bases](BASES.md) |
 | Refresh | Save the file. The change moves in. A mistake keeps the last good version and names the line |
 | The log | The page of the skin in the control panel, or `reshell.exe --check my-clock` |
@@ -177,7 +177,7 @@ What you see in it:
 | Option | Reshell |
 |---|---|
 | `X`, `Y`, `X=5R` | `direction`, `gap`, `padding` and `align` of what it is in. `x` and `y` move it from there |
-| `FontFace`, `FontSize` | `font` at the top of the file, `text_size` in pixels |
+| `FontFace`, `FontSize` | `font` at the top of the file or in a part, `text_size` in pixels |
 | `FontColor=255,255,255,150` | `color = "#ffffff96"`, or a name from `[colors]` |
 | `StringStyle=Bold` | `text_weight = 700`, or any other weight |
 | `StringStyle=Italic`, `StringEffect=Shadow` | `italic = true`, `text_shadow`, and `text_outline` for a line around the [letters](SKIN-SETTINGS.md#how-letters-look) |
@@ -260,7 +260,7 @@ A script is [Luau](https://luau.org), a Lua of today with `+=` and `//`. It is t
 | `SKIN:Bang('!SetVariable', 'Size', 5)` | `my.size = 5` |
 | `SKIN:GetMeter('Box'):Hide()` | `set("box.away")`, and `when.away` in the skin |
 | `SELF:GetOption('Limit')` | `my.limit`, from `[my]` |
-| `print('hello')` in the log | `print("hello")` in the terminal that Reshell was started from |
+| `print('hello')` in the log | `print("hello")`, on the page "Live values" of the skin and in the terminal that Reshell was started from |
 | `io`, `os`, `require` | None. The time is in `data.hour`, `data.day` and so on |
 
 ## Packages

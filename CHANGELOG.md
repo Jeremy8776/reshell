@@ -35,6 +35,7 @@ New for skin makers, all in [skin settings](docs/SKIN-SETTINGS.md):
 - **SVG drawings** stay sharp at any size and can follow the theme.
 - **Sources:** `ping`, `sound`, `helper`, and `read = "feed"` for RSS and Atom.
 - **Values:** `uptime`, `computer`, `user`, `network.address`, `network.address6`, `battery.left` and `week.first`, and the format `:span`.
+- **`kind = "address"`** in `ask`, for a whole web address that the person fills in.
 - **"Live values",** a page that shows what a skin reads and does at this moment. `--render` has `--zoom`, and `--check` names a font that is missing.
 - **`mouse = false`** lets clicks through one panel.
 

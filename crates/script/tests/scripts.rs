@@ -96,6 +96,18 @@ fn it_sees_what_the_computer_says_about_itself() {
 }
 
 #[test]
+fn who_the_person_is_is_only_there_for_whoever_names_it() {
+    let mut d = Desk::empty();
+    // Another skin has had it read.
+    d.data.identity = Some(Identity { computer: "DESK".into(), user: "Ann".into() });
+    d.data.controls.address.v4 = Some("192.168.1.5".into());
+    let source = "local d = data\nmy.who = d.user == nil and d['comp' .. 'uter'] == nil and d['network_' .. 'address'] == nil";
+    assert!(!needs(source).identity && !needs(source).address);
+    d.start(source).unwrap();
+    assert_eq!(d.my["who"], Val::Flag(true));
+}
+
+#[test]
 fn a_source_with_the_name_of_a_later_value_still_counts() {
     let mut d = Desk::empty();
     d.skin = parse(&format!("{SKIN}[data.user]\nfrom='media'\n")).unwrap();

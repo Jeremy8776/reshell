@@ -7,6 +7,7 @@
 //! - **What it can do** is in `command.rs`, and that is little on purpose.
 //! - The window procedure only checks and counts. The main loop does what was wanted, and another thread brings the answer, so nobody who
 //!   does not take it can hold us up.
+use crate::base::shown;
 use crate::command::{self, Command, Rate};
 use crate::events::{Event, post};
 use crate::window;
@@ -183,6 +184,11 @@ impl Failed {
     }
 }
 
+/// An answer can have the names of other people's skins in it, and a terminal obeys some letters.
+fn plain(answer: &str) -> String {
+    answer.chars().filter(|c| *c == '\n' || shown(*c)).collect()
+}
+
 /// `reshell --do`.
 pub fn run(command: &str) -> ExitCode {
     let sent = match command::parse(command) {
@@ -191,12 +197,12 @@ pub fn run(command: &str) -> ExitCode {
     };
     match sent {
         Ok(said) => {
-            println!("{said}");
+            println!("{}", plain(&said));
             ExitCode::SUCCESS
         }
         Err(e) => {
             let (Failed::Refused(why) | Failed::Wrong(why) | Failed::Away(why)) = &e;
-            eprintln!("{why}");
+            eprintln!("{}", plain(why));
             ExitCode::from(e.code())
         }
     }
@@ -286,6 +292,11 @@ mod tests {
         assert_eq!(text(&of("theme"), 4), None);
         assert_eq!(text(b"abc", 100), None);
         assert_eq!(text(&[0, 0xd8], 100), None, "half a character");
+    }
+
+    #[test]
+    fn a_terminal_gets_no_signs_that_it_obeys() {
+        assert_eq!(plain("dock\u{1b}[2J is off\r\nN\u{e9}on\u{202e}"), "dock[2J is off\nN\u{e9}on");
     }
 
     #[test]

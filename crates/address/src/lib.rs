@@ -101,7 +101,8 @@ impl Host {
         self.this_computer() || self.name.parse::<Ipv4Addr>().is_ok()
     }
     pub fn this_computer(&self) -> bool {
-        self.name == "localhost" || self.name.starts_with("127.")
+        // A name can begin with 127. too, and be anywhere.
+        self.name == "localhost" || self.name.parse::<Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
     }
     pub fn name(&self) -> &str {
         &self.name

@@ -14,7 +14,7 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1D
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, w};
-pub use wish::{Wish, name, online};
+pub use wish::{Wish, name, online, sees_and_goes_online};
 
 /// A timer that starts programs or switches radios must not bury the screen: this many in this time.
 const MOST: usize = 5;
