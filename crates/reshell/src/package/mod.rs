@@ -18,7 +18,7 @@ mod rules;
 pub use install::{install, plain_name};
 pub use make::{Made, file_name, keep, make, said_by};
 pub use renew::{Older, older, update};
-pub use rules::{belongs, is_whole};
+pub use rules::{belongs, is_whole, sound};
 
 use crate::fonts::{self, shape};
 use crate::permit::{self, Wish};

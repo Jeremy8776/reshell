@@ -1,5 +1,7 @@
-# Builds the ZIP file of a release. A tag such as v0.1.0 also makes a draft of the release. Nobody sees it until a person
-# publishes it. Started by hand it only builds, which tries out this file.
+# Builds a release: the ZIP file, the installer and their SHA-256. A tag such as v0.1.0 also makes a draft of the release. Nobody sees it
+# until a person publishes it. Started by hand it only builds, which tries out this file.
+#
+# Signing is one switch: the repository variable SIGNPATH_ORGANIZATION_ID, see docs/SIGNING.md. Without it the steps for it are left out.
 name: Release
 
 on:
@@ -13,7 +15,14 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    # With signing, a person has to say yes twice at SignPath, and each time this waits for up to two hours.
+    timeout-minutes: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID != '' && 330 || 60 }}
+    permissions:
+      contents: read
+      # SignPath reads with it which run has made the file that it is to sign.
+      actions: read
+    env:
+      SIGN: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,10 +30,101 @@ jobs:
       - run: rustup update stable --no-self-update
       - run: cargo test --locked --no-fail-fast
       - run: cargo build --release --locked -p reshell
+
+      # The program first, because it goes into the ZIP file and into the installer.
+      - name: Hand the program over for signing
+        id: program
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-program
+          path: target/release/reshell.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Sign the program
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'reshell' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY || 'release-signing' }}
+          artifact-configuration-slug: program
+          github-artifact-id: ${{ steps.program.outputs.artifact-id }}
+          output-artifact-directory: target/signed
+          wait-for-completion-timeout-in-seconds: 7200
+      - name: Take the signed program
+        if: env.SIGN == 'true'
+        run: Copy-Item target/signed/reshell.exe target/release/reshell.exe -Force
+
       - name: Pack it and try the package out
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: python tools/make-release.py --tag "$env:TAG"
+
+      # Always the same version, whatever the machine has, and only the file that we know. It is unpacked and not installed.
+      - name: Get Inno Setup
+        env:
+          ADDRESS: https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+          SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest $env:ADDRESS -OutFile $file
+          $found = (Get-FileHash $file -Algorithm SHA256).Hash
+          if ($found -ne $env:SHA256) { throw "Inno Setup is not the file that we know: $found" }
+          $to = Join-Path $env:RUNNER_TEMP 'innosetup'
+          $done = Start-Process $file -Wait -PassThru -ArgumentList '/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$to"
+          if ($done.ExitCode -ne 0) { throw "Inno Setup said $($done.ExitCode)" }
+          "ISCC=$(Join-Path $to 'ISCC.exe')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Make the installer
+        run: python tools/make-installer.py --iscc "$env:ISCC"
+
+      - name: Hand the installer over for signing
+        id: installer
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: target/package/reshell-*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT || 'reshell' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          output-artifact-directory: target/signed
+          wait-for-completion-timeout-in-seconds: 7200
+      - name: Take the signed installer, and look at both signatures
+        if: env.SIGN == 'true'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item target/signed/reshell-*-setup.exe target/package/ -Force
+          foreach ($file in @('target/release/reshell.exe') + (Get-ChildItem target/package/*-setup.exe).FullName) {
+            $said = Get-AuthenticodeSignature $file
+            "${file}: $($said.Status), $($said.SignerCertificate.Subject)"
+            if ($said.Status -ne 'Valid') { throw "$file is not signed as it should be" }
+          }
+
+      # It installs, updates and removes for real. This machine is thrown away afterwards.
+      - name: Try the installer out
+        run: python tools/try-installer.py (Get-Item target/package/reshell-*-setup.exe).FullName
+      - name: Write down the SHA-256 of everything
+        run: python tools/make-sums.py target/package
+      # Not part of the release. docs/RELEASING.md says what to do with them.
+      - name: Write the files for winget
+        run: python tools/make-winget.py --file (Get-Item target/package/reshell-*-setup.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget
+          path: target/winget/
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
@@ -46,6 +146,8 @@ jobs:
         with:
           name: package
           path: package
+      - name: See that nothing was lost on the way
+        run: cd package && sha256sum --check SHA256SUMS
       - name: Make the draft
         env:
           GH_TOKEN: ${{ github.token }}

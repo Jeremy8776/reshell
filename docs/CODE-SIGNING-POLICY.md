@@ -1,7 +1,7 @@
 # Code signing policy
 
 **Reshell is not signed yet.** We want to ask the [SignPath Foundation](https://signpath.org) for a free certificate for open source programs. This page says
-what holds from the first signed release on. Until then, compare the SHA-256 of your download with the `.sha256` file beside it.
+what holds from the first signed release on. Until then, compare the SHA-256 of your download with the one in `SHA256SUMS` beside it. [How to do that](INSTALL.md#windows-protected-your-pc).
 
 Once SignPath has said yes, this will hold too: free code signing provided by [SignPath.io](https://signpath.io), certificate by
 [SignPath Foundation](https://signpath.org). Windows will then show "SignPath Foundation" as the publisher.
@@ -16,8 +16,9 @@ Once SignPath has said yes, this will hold too: free code signing provided by [S
 
 ## What gets signed
 
-- Only `reshell.exe`, built by GitHub's own machines from the source in this repository, by [release.yml](../.github/workflows/release.yml). A program built on somebody's own computer is never signed.
+- Only `reshell.exe` and the installer, `reshell-VERSION-setup.exe`, built by GitHub's own machines from the source in this repository, by [release.yml](../.github/workflows/release.yml). A program built on somebody's own computer is never signed.
 - Each release needs the yes of a person.
+- The uninstaller that the installer makes on your computer, `unins000.exe`, has no signature.
 - Skins, themes, scripts and `restore-taskbar.cmd` are text and pictures, and stay unsigned.
 
 ## Privacy
@@ -36,6 +37,6 @@ Each of them sees your internet address, as every website does. What they do wit
 
 ## What Reshell changes in Windows
 
-Reshell changes a setting of Windows only after you have asked for it with a switch, a click or a yes. Hiding the taskbar asks first, and is undone when Reshell ends. How to remove it is in the `README.txt` of the package.
+Reshell changes a setting of Windows only after you have asked for it with a switch, a click or a yes. Hiding the taskbar asks first, and is undone when Reshell ends. `reshell --remove`, or the uninstaller, takes all of it back: [how to remove Reshell](INSTALL.md#remove).
 
 Something wrong with a signed file? [Tell us](https://github.com/Jeremy8776/reshell/issues).

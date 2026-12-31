@@ -69,6 +69,15 @@ pub fn repair() {
     }
 }
 
+/// Reshell goes from this computer, or its folder does. False: there was nothing of ours.
+pub fn leave() -> Result<bool, String> {
+    let done = real().map_or(Ok(false), |t| t.leave());
+    if done == Ok(true) {
+        tell_windows();
+    }
+    done
+}
+
 /// The switch in the settings.
 pub fn switch() -> Result<(), String> {
     let Some(t) = real() else { return Ok(()) };
@@ -177,6 +186,16 @@ impl Types {
         self.done(registry::remove_all(self.root, &key(TYPE)))
     }
 
+    /// The same, unless it belongs to another copy that is still there. Half a type counts as ours: nothing else has this name.
+    fn leave(&self) -> Result<bool, String> {
+        let there = self.read(&key(TYPE), "").is_some() || self.read(&could(), TYPE).is_some();
+        let its = self.read(&command(), "").and_then(|l| program(&l, FILE));
+        if !there || its.is_some_and(|p| plain(&p) != plain(&self.me) && p.exists()) {
+            return Ok(false);
+        }
+        self.remove().map(|_| true)
+    }
+
     /// Only a line of ours, and only when its program is gone or it is this one with an old icon. Two copies that are both
     /// there do not fight over it.
     fn repair(&self) -> bool {
@@ -278,6 +297,28 @@ mod tests {
         std::fs::remove_file(&t.me).unwrap();
         assert!(new.repair());
         assert_eq!(new.state(), State::On);
+    }
+
+    #[test]
+    fn it_leaves_with_its_own_type_and_no_other() {
+        let t = Try::new("type-leave");
+        let (types, other) = (of(&t), Types { root: t.root, me: t.folder.join("new.exe") });
+        assert_eq!(types.leave(), Ok(false), "it was never switched on");
+        types.write().unwrap();
+        assert_eq!(other.leave(), Ok(false), "the first one is still there");
+        assert_eq!(types.leave(), Ok(true));
+        assert!(!t.has(&ending()) && !t.has(&key(TYPE)));
+        // Somebody has taken the files since, and our type is still there.
+        types.write().unwrap();
+        assert_eq!(registry::write(t.root, &ending(), "", "Third.File"), ERROR_SUCCESS);
+        assert_eq!(types.leave(), Ok(true));
+        assert_eq!(types.read(&ending(), "").as_deref(), Some("Third.File"));
+        assert!(!t.has(&key(TYPE)));
+        // One that nobody can start any more.
+        types.write().unwrap();
+        std::fs::remove_file(&t.me).unwrap();
+        assert_eq!(other.leave(), Ok(true));
+        assert!(!t.has(&key(TYPE)));
     }
 
     #[test]

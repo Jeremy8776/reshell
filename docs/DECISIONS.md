@@ -221,7 +221,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   A full-screen program hides it. It cannot be used with the keyboard, so the control panel has the same buttons.
 - It is a desk like the control panel, with a number of its own and no button on the taskbar.
 - "Not now" is not written down. "Skip this version" is `skip_version` in `settings.toml`, the answer to the question is `look_for_updates`.
-- An update by ZIP file replaces the skins that come with Reshell, so the window and the page both say what to do first.
+- An update replaces the skins that come with Reshell, so the window and the page both say what to do first. What was changed is kept, see below.
 
 ## Skin editor
 
@@ -1172,6 +1172,32 @@ The page "Live values" of a skin, for its maker. `crates/reshell/src/own/live_pa
 - **Direct2D's own SVG support paints it**, on the processor, once for each size. So it is sharp at any size, and a drawing that upsets a driver cannot take the panels with it.
 - **`color` makes a stencil of it**, as for a symbol. So it follows the theme, and glides to another colour without being painted again.
 - **No animated GIF.** It would keep the computer busy for as long as it is seen, cannot follow a theme, and has edges that are not smooth. Movement in a skin comes from springs and scripts.
+
+## Installing, updating, removing
+
+How to do each of them is in [install, update, remove](INSTALL.md). The installer is `packaging/reshell.iss`, and what needs to know Reshell is in `crates/reshell/src/setup`.
+
+- **For one person, without administrator rights.** Reshell saves changes to skins in its own folder, so that has to be one that the person may write to. The ZIP file stays, for those who want no installer.
+- **Inno Setup, unpacked by the workflow from one file that we know by its SHA-256.** The machines of GitHub have some version of it, and that can change any day. The installer is made out of the ZIP file, so both bring
+  the same files.
+- **The installer asks `reshell.exe` to do what needs to know Reshell.** `--before-update` and `--remove` are the same code for the installer and for a person with the ZIP file, with tests. When it says no, nothing is
+  replaced or removed. The new version runs before an update, from a folder of its own, because the old one may not know how.
+- **It never stops Reshell by force.** It asks the window to close, as the menu does, and waits for all processes of that program, 45 seconds at most. One of them is the guard, and it may be just giving the taskbar back.
+- **It cannot delete a folder that it did not make.** There is no line in the script that deletes a folder or a pattern of files. It goes only into a folder that is new, empty, already Reshell's, or has nothing but skins
+  left in it. Windows' folders, "Program Files" and the folder with the settings are refused. The same rules hold without windows, where somebody can name any folder.
+- **`shipped.txt` in a package has a mark of each file in `skins` and `themes`.** So Reshell knows which of its own skins somebody has changed. Without that list, as in 0.2.1 or a program that was just built, everything that
+  differs from the new version counts as changed in the installer, and nothing at all happens at a start.
+- **What was changed is kept in `replaced`, the whole skin, and not merged.** That is what an update of a package does as well.
+- **The ZIP file is written over the old files before any of our code runs.** So Reshell remembers the changed files beforehand, at each start and end, in its own folder `changed`, and the first start of a new version puts
+  them into `replaced`. Known limit: a change that is made and replaced while Reshell does not run is lost. Nobody but the person who does both can prevent that.
+- **`--remove` gives back what Reshell has changed, by its notes, and is not the same as `--restore`.** That one shows the taskbar whoever hid it, and switches our own setting off. Somebody who hides the taskbar in Windows
+  themselves would lose that when they remove Reshell, and whoever installs it again would have other settings than before.
+- **It takes away only lines that are ours**, or whose program is gone. With two copies of Reshell, the other one keeps its start with Windows and its `.reskin` files, and is left running.
+- **Everything of the person stays, unless they say otherwise, and then it goes to the Recycle Bin.** Deleting for good would be the only thing in Reshell that cannot be undone.
+- **The workflow installs, updates and removes for real**, on a machine that is thrown away. `tools/try-installer.py` refuses to run anywhere else.
+- **winget gets files that a script fills in.** Nothing is sent there by itself. A person looks at them and submits them.
+- **The uninstaller is not signed.** Inno Setup makes it while it packs, and can only sign it with a program that signs at once. SignPath waits for a person. Windows shows no warning for it, because it does not come from the
+  internet. The installer and `reshell.exe` are signed once SignPath has said yes.
 
 ## A picture of a skin
 

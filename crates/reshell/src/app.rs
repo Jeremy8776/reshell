@@ -353,8 +353,8 @@ impl App {
         } else {
             app.rest.remove(0)
         };
-        if let Some(problem) = wrong {
-            menu::tell(app.control.0, &problem);
+        for text in wrong.into_iter().chain(crate::setup::begin()) {
+            menu::tell(app.control.0, &text);
         }
         Ok(app)
     }

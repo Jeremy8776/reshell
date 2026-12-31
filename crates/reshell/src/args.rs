@@ -33,6 +33,9 @@ Reshell shows panels on the screen. A skin file decides what they are.
                             open launcher, switch on dock, layout Work, theme obsidian. See docs/COMMANDS.md
   reshell --list [--json]   name all skins with their panels, all layouts and all themes
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
+  reshell --remove [--everything]
+                            before you delete Reshell: quit it, and take back all that it has changed in Windows, such as the start
+                            with Windows. --everything: also move your own skins and settings to the Recycle Bin
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
 
@@ -77,6 +80,13 @@ pub enum Todo {
     List {
         json: bool,
     },
+    /// Take back everything that Reshell has changed in Windows. See `setup`.
+    Remove {
+        /// The skins and settings of the person go to the Recycle Bin.
+        everything: bool,
+    },
+    /// Only the installer asks for it, before it puts this version into this folder.
+    BeforeUpdate(PathBuf),
     /// Another program wants an answer from the person.
     Ask,
     /// Without skins, because something does not work. See `safe.rs`.
@@ -94,6 +104,7 @@ pub enum Todo {
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
     let (mut theme, mut wallpaper, mut zoom) = (None, None, None);
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
+    let (mut remove, mut everything) = (false, false);
     let (mut pack, mut follows, mut update, mut on) = (false, false, false, None);
     let (mut list, mut json) = (false, false);
     while let Some(a) = args.next() {
@@ -119,6 +130,12 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             }
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
+            "--remove" => remove = true,
+            "--everything" => everything = true,
+            "--before-update" => {
+                let folder = args.next().map(PathBuf::from).filter(|f| f.is_absolute());
+                return folder.map(Todo::BeforeUpdate).ok_or("--before-update wants a folder".into());
+            }
             "--ask" => return Ok(Todo::Ask),
             "--safe" => return Ok(Todo::Safe),
             startup::OPTION => return Ok(Todo::SignIn),
@@ -131,6 +148,17 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),
             _ => skins.push(a),
         }
+    }
+    if remove || everything {
+        // It moves things away, so nothing else may be meant.
+        let other = check || panel || render || open || pack || list || json || follows || update;
+        let given = theme.is_some() || wallpaper.is_some() || zoom.is_some() || on.is_some();
+        let alone = remove && skins.is_empty() && !other && !given;
+        return if alone {
+            Ok(Todo::Remove { everything })
+        } else {
+            Err("--remove goes alone, or with --everything".into())
+        };
     }
     if list {
         let alone = skins.is_empty() && !(check || panel || render || pack);
@@ -339,6 +367,16 @@ mod tests {
             (Ok(Todo::List { json: true }), p("--list --json"))
         );
         assert!(p("--list dock").is_err() && p("--json").is_err());
+        let remove = |everything| Ok(Todo::Remove { everything });
+        assert_eq!((p("--remove"), p("--everything --remove")), (remove(false), remove(true)));
+        assert!(p("--everything").is_err() && p("--remove dock").is_err() && p("--remove --check").is_err());
+        assert!(
+            p("--remove --list").is_err()
+                && p("--remove --base").is_err()
+                && p("--remove --zoom 100").is_err()
+        );
+        assert_eq!(p(r"--before-update C:\a"), Ok(Todo::BeforeUpdate(r"C:\a".into())));
+        assert!(p("--before-update").is_err() && p("--before-update a").is_err());
         assert_eq!(p("--ask"), Ok(Todo::Ask));
         assert_eq!(p("--sign-in"), Ok(Todo::SignIn));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());

@@ -42,6 +42,12 @@ fn give_all_back() -> Result<bool, String> {
     }
 }
 
+/// Reshell goes from this computer: what it has hidden comes back, exactly as it was. Unlike [`restore`] it changes nothing that the
+/// person has chosen, such as a taskbar that they hide themselves, or our own settings.
+pub fn give_back() -> Result<(), String> {
+    give_all_back().map(|_| ())
+}
+
 /// The right to run. Two copies with the same folder would lie on top of each other. Free again when the program ends.
 pub fn claim() -> Option<Claim> {
     Claim::new(&home::own("Bar"))

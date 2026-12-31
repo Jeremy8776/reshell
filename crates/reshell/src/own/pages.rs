@@ -271,8 +271,12 @@ fn each_page_has_what_belongs_to_it() {
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
     let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
-    let settings =
-        settings.chain(["all_less", "all_more"]).chain(["update_check", "setting_switch", "setting_switch", "setting_button"]);
+    let settings = settings.chain(["all_less", "all_more"]).chain([
+        "update_check",
+        "setting_switch",
+        "setting_switch",
+        "setting_button",
+    ]);
     assert_eq!(p.stops(), settings.collect::<Vec<_>>());
     // The shortcut of a skin leads there.
     p.go("skin");

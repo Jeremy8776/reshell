@@ -17,9 +17,9 @@ use reshell_address::Target;
 use reshell_service::Grant;
 use reshell_skin::{Origin, Record, Val};
 use reshell_sources::{
-    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews, Helpers, Hits, Listing,
-    Look, Media, NewKind, Noticed, Notices, Page, Picture, Pings, Place, Playing, Quest, Reading, Searches,
-    Web, WebNews, new_kinds,
+    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews,
+    Helpers, Hits, Listing, Look, Media, NewKind, Noticed, Notices, Page, Picture, Pings, Place, Playing,
+    Quest, Reading, Searches, Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;

@@ -65,6 +65,11 @@ pub fn repair() {
     }
 }
 
+/// Reshell goes from this computer, or its folder does. False: there was nothing of ours.
+pub fn leave() -> Result<bool, String> {
+    real().map_or(Ok(false), |l| l.leave())
+}
+
 /// The button in the settings.
 pub fn switch() -> Result<(), String> {
     let Some(l) = real() else { return Ok(()) };
@@ -129,6 +134,15 @@ impl List {
             // The settings show how it stands.
             let _ = self.write();
         }
+    }
+
+    /// Our line goes, and so does one whose program is gone. That of another copy which is still there stays.
+    fn leave(&self) -> Result<bool, String> {
+        let ours = |p: PathBuf| plain(&p) == plain(&self.me) || !p.exists();
+        if !self.read().and_then(|l| program(&l, OPTION)).is_some_and(ours) {
+            return Ok(false);
+        }
+        self.remove().map(|_| true)
     }
 }
 
@@ -240,6 +254,27 @@ mod tests {
         assert_eq!(new.state(), State::Other("C:\\gone\\tool.exe /x".into()));
         new.write().unwrap();
         assert_eq!(new.state(), State::On);
+    }
+
+    #[test]
+    fn it_leaves_with_its_own_line_and_no_other() {
+        let t = Try::new("startup-leave");
+        let (mine, other) = (list(&t, "reshell.exe"), list(&t, "other.exe"));
+        assert_eq!(mine.leave(), Ok(false), "it was never switched on");
+        mine.write().unwrap();
+        decide(&t, 3);
+        assert_eq!(other.leave(), Ok(false), "the first one is still there");
+        assert_eq!(mine.state(), State::OffInWindows);
+        assert_eq!(mine.leave(), Ok(true), "also when it is switched off in Windows");
+        assert_eq!(mine.read(), None);
+        // One that nobody can start any more.
+        mine.write().unwrap();
+        std::fs::remove_file(&mine.me).unwrap();
+        assert_eq!((other.leave(), other.read()), (Ok(true), None));
+        // It has our name, and is not ours.
+        assert_eq!(registry::write(t.root, LIST, NAME, "C:\\gone\\tool.exe /x"), ERROR_SUCCESS);
+        assert_eq!(mine.leave(), Ok(false));
+        assert!(mine.read().is_some());
     }
 
     #[test]
