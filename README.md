@@ -26,8 +26,8 @@ Reshell they are all skins: they run together, take the same colours and ask bef
 
 > [!NOTE]
 > **Early version.** It has been used on one Windows 11 computer with three screens. It is not signed yet, so Windows may warn about it.
-> Hiding the taskbar is off until you switch it on. See [what is tested](START%20HERE.md#not-tested-yet) and
-> [known limits](START%20HERE.md#known-limits).
+> Hiding the taskbar is off until you switch it on. See [what is tested](docs/TESTED.md#not-tested-yet) and
+> [known limits](docs/TESTED.md#known-limits).
 
 ## One system, many skins
 
@@ -56,7 +56,7 @@ You need Windows 11.
 2. Extract all of it to a folder that may stay, for example in your user folder.
 3. Double-click `reshell.exe`.
 
-The control panel opens. Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
+The control panel opens. What to do next is in [everyday use](docs/GUIDE.md). Switch a skin on, and it is on your screen. Up to 12 can be on together, and bars at the same edge stand side by
 side. Later you find the control panel behind Reshell's icon beside the clock.
 
 To quit, use the control panel or right-click that icon. To update, quit and extract the new ZIP file to the same place. That replaces the
@@ -190,7 +190,8 @@ color = "#17181d"
 - **Scripts are optional.** Small ones in Luau can calculate and react. Most of the skins above have none.
 - **An assistant can help.** Give it [skin settings](docs/SKIN-SETTINGS.md) and a skin that you like. `.\reshell.exe --check hello` tells it what is wrong.
 
-New to this? Begin with [your first widget](docs/FIRST-WIDGET.md). Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
+New to this? Begin with [your first widget](docs/FIRST-WIDGET.md), or copy one of the [recipes](docs/RECIPES.md). You come [from Rainmeter](docs/FROM-RAINMETER.md)?
+Each piece is listed with its name here. Every setting is in [skin settings](docs/SKIN-SETTINGS.md), and what a script can do in [scripts](docs/SCRIPTS.md).
 
 ## Submit your skin
 
@@ -242,20 +243,29 @@ A program or an assistant asks, and you press its button on the island. Any prog
 | **New versions** | Reshell asks you once whether it may look for them. After a yes it asks GitHub once a day which version is the newest. After a no it does so only when you click "Check now" in the settings, where you can change your answer. The question is the same from everybody: it does not even say which version you have. GitHub sees your internet address, as every website does. Nothing is downloaded by itself: a click opens the page of the release in your browser. Before your first yes or click nothing goes out at all |
 
 Reshell is not signed yet, so Windows or a virus scanner may warn about it. See the [code signing policy](docs/CODE-SIGNING-POLICY.md).
+Have you found a way around one of these rules? Please [tell us in private](SECURITY.md).
 
 ## More
 
 | Page | What is in it |
 |---|---|
-| [Everyday use](START%20HERE.md) | All that the control panel, the skins and the command line can do, and what has been tested |
+| [Everyday use](docs/GUIDE.md) | The control panel, bars, themes, layouts, permissions, and Reshell in place of parts of Windows |
+| [Install, update, remove](docs/INSTALL.md) | Each step, and what is left behind |
+| [Help](docs/HELP.md) | When something is not as you expect, and questions that people ask |
 | [Your first widget](docs/FIRST-WIDGET.md) | From an empty file to a widget of your own, step by step |
+| [Recipes](docs/RECIPES.md) | Small whole skins to copy: clocks, rings, the weather, buttons, a tooltip |
+| [From Rainmeter](docs/FROM-RAINMETER.md) | What each measure, meter and bang is called here, and what is missing |
 | [Words](docs/TERMS.md) | What we call a widget, a shell, a skin and a theme |
 | [Skin settings](docs/SKIN-SETTINGS.md) | Every setting, with defaults and limits |
 | [Pass on a skin](docs/SHARING.md) | Making, submitting and installing a package |
 | [Scripts](docs/SCRIPTS.md) | What a script can do and what it cannot |
+| [Bases](docs/BASES.md) | How your copy of a skin keeps up with the one that it came from |
+| [Commands](docs/COMMANDS.md), [helpers](docs/HELPERS.md) | Reshell and other programs: telling it something, and data of your own |
 | [Hiding the taskbar](docs/TASKBAR-RECOVERY.md) | The design, every way to get it back, and the tests |
 | [Decisions](docs/DECISIONS.md) | Technical choices, measurements and limits |
-| [Brief](BRIEF.md) | The goal, and what comes next: windows, files and themes |
+| [Changelog](CHANGELOG.md) | What is new in each version |
+| [Working on it](START%20HERE.md) | Running it from source, all the designs, and [how to contribute](CONTRIBUTING.md) |
+| [Brief](BRIEF.md) | The goal, and the order in which it is built |
 
 <details>
 <summary><b>Why Rust and no browser engine</b></summary>
@@ -286,7 +296,7 @@ compositor of Windows itself. While nothing changes, nothing is painted.
 cargo test
 ```
 
-The tests never touch your real taskbar: they use a stand-in, with real processes that crash and are ended by force. To check a skin or paint a
+The rules for changes are in [CONTRIBUTING.md](CONTRIBUTING.md), and all the designs behind [START HERE.md](START%20HERE.md). The tests never touch your real taskbar: they use a stand-in, with real processes that crash and are ended by force. To check a skin or paint a
 picture of it without showing it:
 
 ```powershell
