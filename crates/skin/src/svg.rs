@@ -363,6 +363,7 @@ impl<'a> Walk<'a> {
         at: usize,
     ) -> Result<Attributes<'a>, Wrong> {
         let mut out: Attributes = vec![];
+        let mut goes_on = None;
         let plain = all.iter().filter(|a| a.0 != "style").copied();
         let style = all.iter().filter(|a| a.0 == "style").flat_map(|a| a.1.split(';'));
         let style = style.filter_map(|p| p.split_once(':')).map(|(k, v)| (k.trim(), v));
@@ -375,8 +376,7 @@ impl<'a> Walk<'a> {
                     at,
                     format!("<{element}> cannot refer to \"{}\". Only a gradient can go on from another one in the same file, as \"#name\"", short(value)),
                 ))?;
-                let id = all.iter().find(|a| a.0 == "id").map_or("", |a| a.1);
-                self.links.insert(id.into(), (to.into(), at));
+                goes_on = Some(to);
                 // Direct2D passes over a plain href.
                 put(&mut out, "xlink:href", format!("#{to}"));
                 continue;
@@ -389,6 +389,15 @@ impl<'a> Walk<'a> {
                 continue;
             }
             put(&mut out, name, clean(name, value).map_err(|e| (at, e))?);
+        }
+        // By the name that Windows gets, or a ring could hide behind another way to write it.
+        if let (Some(to), Some((_, id))) = (goes_on, out.iter().find(|a| a.0 == "id"))
+            && self.links.insert(id.clone(), (to.into(), at)).is_some()
+        {
+            return Err((
+                at,
+                format!("two gradients have the name {id}, so nobody can tell which one is meant"),
+            ));
         }
         Ok(out)
     }

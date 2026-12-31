@@ -36,6 +36,19 @@ fn gradients_and_cut_outs_refer_to_the_file_itself() {
 }
 
 #[test]
+fn a_ring_of_gradients_is_found_however_the_names_are_written() {
+    let ring = |a: &str, b: &str| {
+        bad(&format!("<defs><linearGradient {a} href='#b'/><linearGradient {b} href='#a'/></defs>"))
+    };
+    for a in ["id='a'", "id=' a '", "style='id:a'", "id='x' style='id:a'"] {
+        let got = ring(a, "id='b'");
+        assert!(got.contains("round in a ring"), "{a}: {got}");
+    }
+    let twice = bad("<linearGradient id='a' href='#b'/><linearGradient id='a' href='#c'/>");
+    assert!(twice.contains("two gradients have the name a"), "{twice}");
+}
+
+#[test]
 fn an_element_full_of_settings_is_refused_soon() {
     let many: String = (0..90_000).map(|i| format!(" a{i:x}=''")).collect();
     let now = std::time::Instant::now();
