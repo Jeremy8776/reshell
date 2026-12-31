@@ -421,6 +421,7 @@ impl App {
                 self.come_back();
                 self.open_package(&file)?;
             }
+            Event::Command(what, from) => self.commanded(what, from)?,
             Event::Frame(window, what) => self.framed(window, what)?,
             Event::Timer(id) => self.tick(id)?,
             // Windows announces one change many times over.

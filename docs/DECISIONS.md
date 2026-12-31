@@ -731,6 +731,20 @@ Decided and found out on 29/12/2026, on Windows 11, build 26300. How to use it: 
 Tried by a script on 29/12/2026, with made-up questions in a separate copy: one, three on top of each other, spread by the mouse, back to one line, choices one after the other, 30 lines that scroll, a press that
 comes too early, put away, the asker ended, the hook ended, and no skin that may show it. The hook also has tests with a stand-in: `python tools/claude-code/test_permission.py`.
 
+### Commands from other programs
+
+`reshell --do` and `reshell --list`, for scripts, macro keys and assistants. How to use them is in [COMMANDS.md](COMMANDS.md).
+
+- **They take the way that a package takes** (`passed_on.rs`): a `WM_COPYDATA` to the hidden window. So there is no server, no port and nothing that waits.
+- **Any program of the person can send one**, so a command can do only what is harmless when a stranger sends it: open and close panels, skins, a layout, a theme. It gives no
+  permission, answers no question, starts no program, presses no button, calls no function of a script and reads nothing. A new command has to keep to that.
+- **A panel that reaches outside as it opens stays closed** (`opens_quietly` in `reshell-skin`), also by way of other panels. Else a command could start the program that the person has allowed for a click.
+  The script of a panel may run as it opens. It can do nothing outside of its skin.
+- **Who sends it.** Windows keeps programs with fewer rights and other desktops away from our window, and we never open that filter. The window that the answer goes to has to belong to the same person with the same rights.
+  Windows does not say who sent a message, so a program of another person on the same desktop could name a window that is not its own. It would get no answer, and could do no more than the list above.
+- **Bounds**: 200 letters, ten at once and five a second after that. The answer is brought by a thread of its own, so nobody can hold up the main loop by not taking it.
+- **Names are looked up among what is there** and are never a path. When one can mean several, nothing happens. Mistakes come back as text and an exit code, never as a dialog on the screen.
+
 ### Clipboard history
 
 Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:

@@ -25,6 +25,9 @@ Reshell shows panels on the screen. A skin file decides what they are.
                             word on the button that you press in a skin. See docs/ASK.md
   reshell --safe            start without skins, with the taskbar and all keys as without Reshell, and the control panel open.
                             Reshell does this by itself after it has crashed twice within five minutes
+  reshell --do command      tell the Reshell that is running, from a script or a key, such as:
+                            open launcher, switch on dock, layout Work, theme obsidian. See docs/COMMANDS.md
+  reshell --list [--json]   name all skins with their panels, all layouts and all themes
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
@@ -60,6 +63,11 @@ pub enum Todo {
         zoom: u16,
     },
     Restore,
+    /// Another program or a script tells the Reshell that runs to do this. See `command.rs`.
+    Do(String),
+    List {
+        json: bool,
+    },
     /// Another program wants an answer from the person.
     Ask,
     /// Without skins, because something does not work. See `safe.rs`.
@@ -77,13 +85,17 @@ pub enum Todo {
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
     let (mut theme, mut wallpaper, mut zoom) = (None, None, None);
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
-    let mut pack = false;
+    let (mut pack, mut list, mut json) = (false, false, false);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--check" => check = true,
             "--panel" => panel = true,
             "--render" => render = true,
             "--pack" => pack = true,
+            // Whatever follows is the command, with or without quotes around it.
+            "--do" => return Ok(Todo::Do(args.collect::<Vec<_>>().join(" "))),
+            "--list" => list = true,
+            "--json" => json = true,
             "--open" => open = true,
             "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--wallpaper" => wallpaper = Some(args.next().ok_or("--wallpaper wants a picture")?.into()),
@@ -106,6 +118,13 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ if a.starts_with('-') => return Err(format!("There is no option {a}")),
             _ => skins.push(a),
         }
+    }
+    if list {
+        let alone = skins.is_empty() && !(check || panel || render || pack);
+        return if alone { Ok(Todo::List { json }) } else { Err("--list names all that there is".into()) };
+    }
+    if json {
+        return Err("--json belongs to --list".into());
     }
     if open && !render {
         return Err("--open belongs to --render".into());
@@ -261,6 +280,17 @@ mod tests {
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
         assert_eq!(p("--safe"), Ok(Todo::Safe));
+        assert_eq!(p("--do switch on dock"), Ok(Todo::Do("switch on dock".into())));
+        assert_eq!(
+            parse(["--do", "open a.b"].map(String::from).into_iter()),
+            Ok(Todo::Do("open a.b".into()))
+        );
+        assert_eq!(p("--list"), Ok(Todo::List { json: false }));
+        assert_eq!(
+            (p("--list --json"), p("--json --list")),
+            (Ok(Todo::List { json: true }), p("--list --json"))
+        );
+        assert!(p("--list dock").is_err() && p("--json").is_err());
         assert_eq!(p("--ask"), Ok(Todo::Ask));
         assert_eq!(p("--sign-in"), Ok(Todo::SignIn));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());

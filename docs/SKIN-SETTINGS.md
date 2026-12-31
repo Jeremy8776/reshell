@@ -732,7 +732,7 @@ opacity = 0.5
 | `hover`, `leave` | The mouse comes and goes. |
 | `timer` | Again and again: `every` is the number of seconds (at least 0.1), `do` the action. Only while it can be seen. |
 | `change` | The value in `of` is different: `do` is the action. |
-| `open`, `close` | Panel only: it opens or closes. |
+| `open`, `close` | Panel only: it opens or closes. When it then does something outside of the skin, such as starting a program, [commands from other programs](COMMANDS.md) cannot open it. |
 | `click_outside` | Panel only: a click somewhere else while it is open. |
 | `drag`, `drop`, `wall` | Panel only: it is picked up, let go, or hits the edge of the screen in flight. |
 | `slide` | Slider only: its value changes. |

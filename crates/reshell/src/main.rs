@@ -22,6 +22,8 @@ mod clipboard;
 mod clips;
 mod combo;
 mod come_back;
+mod command;
+mod commanding;
 mod controls;
 mod crash;
 mod crashes;
@@ -53,12 +55,14 @@ mod language;
 mod layouts;
 mod leave;
 mod line;
+mod listing;
 mod load;
 mod menu;
 mod merged;
 mod mirror;
 mod notice;
 mod notifications;
+mod obeying;
 mod open_windows;
 mod order;
 mod own;
@@ -155,6 +159,9 @@ fn main() -> ExitCode {
         Ok(Todo::Guard) => takeover::guard(),
         Ok(Todo::GuardWaits) => takeover::guard_waits(),
         Ok(Todo::Ask) => asking::ask(),
+        // Its number says what went wrong.
+        Ok(Todo::Do(command)) => return commanding::run(&command),
+        Ok(Todo::List { json }) => listing::run(json),
         Ok(Todo::Restore) => takeover::restore()
             .map(|_| println!("The Windows taskbar is back, and so are the icons on the desktop.")),
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),

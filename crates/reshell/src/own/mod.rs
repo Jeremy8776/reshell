@@ -30,7 +30,7 @@ pub mod save;
 mod seeing;
 mod setting_facts;
 mod share_page;
-mod shelf;
+pub mod shelf;
 mod shelves;
 mod sign_page;
 mod skin_themes;
