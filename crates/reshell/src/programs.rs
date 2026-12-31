@@ -247,6 +247,8 @@ fn remember(place: &Path, id: &str) {
 
 /// Pin this one after the others, or take it off again.
 fn pin(place: &Path, id: &str) -> Result<(), String> {
+    // Those that cannot be read now would all be lost.
+    store::try_read(place, PINNED)?;
     let mut all = pinned(place);
     let before = all.len();
     all.retain(|p| p != id);
@@ -393,6 +395,12 @@ mod tests {
         let place = std::env::temp_dir().join(format!("reshell-pinned-{}", std::process::id()));
         assert!(pinned(&place).is_empty());
         ["b", "a", "c", "a", "a"].iter().for_each(|p| pin(&place, p).unwrap());
+        assert_eq!(pinned(&place), ["b", "c", "a"]);
+        // While another program has the file, nothing is written over it.
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(place.join(PINNED)).unwrap();
+        assert!(pin(&place, "d").is_err());
+        drop(held);
         assert_eq!(pinned(&place), ["b", "c", "a"]);
         std::fs::remove_dir_all(place).unwrap();
     }

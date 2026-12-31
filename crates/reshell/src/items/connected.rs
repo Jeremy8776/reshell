@@ -104,8 +104,8 @@ pub struct Connected {
 
 impl Connected {
     pub fn read(folder: &Path) -> Connected {
-        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
-        let (all, last, whole) = parse(&String::from_utf8_lossy(&text));
+        let text = store::read(folder, NAME);
+        let (all, last, whole) = parse(&text);
         if !whole {
             eprintln!("Not all of {} makes sense. What does not is left out", folder.join(NAME).display());
         }

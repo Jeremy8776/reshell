@@ -97,7 +97,7 @@ impl Permits {
 
     /// Remember an answer in place of any earlier one of the same kind. Of changes there is one for each folder, and of other computers one for each.
     pub fn say(&self, wish: &Wish, allowed: bool) -> Result<(), String> {
-        let mut all = answers(&self.place).unwrap_or_default();
+        let mut all = answers(&self.place)?;
         let me = &self.folder;
         match wish {
             Wish::Skin(asks) => {
@@ -196,6 +196,20 @@ mod tests {
         assert_eq!([a.said(&to(r"\\nas")), a.said(&to(r"\\old"))], [Ok(Some(true)), Ok(Some(false))]);
         assert_eq!([a.said(&to(r"\\new")), b.said(&to(r"\\nas"))], [Ok(None), Ok(None)]);
         assert_eq!((a.servers().len(), b.servers().len()), (2, 0));
+        std::fs::remove_dir_all(place).unwrap();
+    }
+
+    #[test]
+    fn an_answer_takes_none_away_that_cannot_be_read_now() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let place = std::env::temp_dir().join(format!("reshell-held-{}", std::process::id()));
+        let a = Permits { place: place.clone(), folder: "a".into(), started: vec![] };
+        a.say(&change("Desktop"), false).unwrap();
+        let file = std::fs::read_dir(&place).unwrap().next().unwrap().unwrap().path();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(file).unwrap();
+        assert!(a.said(&change("Desktop")).is_err() && a.say(&change("Music"), true).is_err());
+        drop(held);
+        assert_eq!([a.said(&change("Desktop")), a.said(&change("Music"))], [Ok(Some(false)), Ok(None)]);
         std::fs::remove_dir_all(place).unwrap();
     }
 

@@ -67,8 +67,8 @@ fn record(t: &DeTable) -> Option<Record> {
 
 impl Remembered {
     pub fn read(folder: &Path) -> Remembered {
-        let text = std::fs::read(folder.join(NAME)).unwrap_or_default();
-        Remembered::parse(&String::from_utf8_lossy(&text)).0
+        let text = store::read(folder, NAME);
+        Remembered::parse(&text).0
     }
 
     /// And whether everything made sense.
