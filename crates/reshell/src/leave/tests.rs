@@ -76,6 +76,24 @@ fn allow_all_leaves_out_what_goes_online() {
     assert_eq!(says(&l.rows[..1]), "");
 }
 
+#[test]
+fn a_yes_that_could_not_be_kept_lets_no_click_go_on() {
+    let mut l = Leave::default();
+    let r = row(1, Wish::Clips, false);
+    for (kept, allowed, over) in
+        [(true, true, true), (true, false, true), (false, false, true), (false, true, false)]
+    {
+        l.asked = vec![(1, Wish::Clips), (2, Wish::Clips), (1, wants("a"))];
+        assert_eq!(l.answered(&r, kept, allowed), over, "kept {kept}, allowed {allowed}");
+        // Nobody is asked the same again at once, and the others still wait.
+        assert_eq!(l.asked, [(2, Wish::Clips), (1, wants("a"))]);
+    }
+    let p = program(1);
+    l.asked = vec![(1, p.wish.clone()), (2, p.wish.clone()), (2, Wish::Clips)];
+    l.answered(&p, true, true);
+    assert_eq!(l.asked, [(2, Wish::Clips)], "one answer about a program is for all skins");
+}
+
 fn program(desk: usize) -> Row {
     let plan = crate::helpers::tests::plan("gpu", "'gpu.py', '/all of it'");
     row(desk, Wish::Helper(Box::new(plan)), false)
