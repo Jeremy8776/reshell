@@ -14,7 +14,7 @@ use reshell_skin::{Edge, Face, Fused, Joint, REACH, Stand, TOUCH, grid};
 /// So near to the middle of an edge a bar snaps to it. The place that people look for most.
 const MIDDLE: f32 = 40.0;
 
-/// A bar at an edge, in pixels of the skin.
+/// A bar at an edge, in device-independent pixels of its screen: how large the person wants to see its skin is in its numbers.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub panel: String,
@@ -26,7 +26,7 @@ pub struct Row {
     pub span: (f32, f32),
     /// How long that edge is.
     pub long: f32,
-    /// Physical pixels for each pixel of the skin.
+    /// Physical pixels for each of these.
     pub scale: f32,
     /// Where its middle was dragged to, and when, as a number that counts up.
     pub moved: Option<(f32, u32)>,

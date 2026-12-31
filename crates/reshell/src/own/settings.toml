@@ -43,7 +43,7 @@ padding = [0, 10, 18, 0]
 gap = 6
 align = "top"
 scroll = true
-content = ["head_windows", "set_windows", "head_keys", "choice_row", "set_keys", "head_drag", "set_drag", "head_program", "version_row", "set_daily", "set_quit"]
+content = ["head_windows", "set_windows", "head_keys", "choice_row", "set_keys", "head_drag", "set_drag", "zoom_all", "head_program", "version_row", "set_daily", "set_quit"]
 
 [part.head_windows]
 text = "Windows"
@@ -58,7 +58,7 @@ text_weight = 600
 padding = [16, 0, 2, 2]
 
 [part.head_drag]
-text = "Moving things"
+text = "Moving and size"
 align = "left"
 text_weight = 600
 padding = [16, 0, 2, 2]

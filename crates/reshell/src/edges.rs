@@ -39,14 +39,17 @@ impl App {
                 let its: Vec<_> = a.desk.rows.iter().zip(its).collect();
                 let key = |r: &Row| (r.panel.clone(), r.screen);
                 let old = &a.desk.session;
+                // From pixels of the screen to those of the skin.
+                let mine = 1.0 / a.desk.zoom;
                 // `follow_merged` gives them a push of their own, and one sheet of glass.
                 let joined = |(r, s): &(&Row, crate::blocks::Spot)| {
                     let Fused { push, glass, .. } = old.join(&r.panel, r.screen);
-                    (key(r), if s.join.thick.is_some() { Fused { push, glass, ..s.join } } else { s.join })
+                    let join = s.join.scaled(mine);
+                    (key(r), if s.join.thick.is_some() { Fused { push, glass, ..join } } else { join })
                 };
                 let joins = its.iter().map(joined).filter(|j| j.1 != Fused::default()).collect();
                 let stands = its.iter().filter(|(_, s)| s.stand != Stand::default());
-                let stands = stands.map(|(r, s)| (key(r), s.stand)).collect();
+                let stands = stands.map(|(r, s)| (key(r), s.stand.scaled(mine))).collect();
                 if old.stands != stands || old.joins != joins {
                     (a.desk.session.stands, a.desk.session.joins) = (stands, joins);
                     (a.desk.changed, moved) = (true, true);
@@ -107,10 +110,13 @@ impl App {
             else {
                 continue;
             };
-            let Some(s) = self.screens.iter().find(|s| s.id == id) else { continue };
-            let area = s.area();
+            let Some(real) = self.screens.iter().find(|s| s.id == id) else { continue };
+            let zoom = self.desk.zoom;
+            let area = real.zoomed(zoom).area();
             let scene = stage.build(p, Area { id, size: area }, &[]);
-            let r = scene.body.rect.offset(scene.rest.0, scene.rest.1);
+            // Bars of skins with another zoom stand beside it, so from here on it is about pixels of the screen.
+            let area = (area.0 * zoom, area.1 * zoom);
+            let r = scene.body.rect.offset(scene.rest.0, scene.rest.1).scale(zoom);
             let (thick, span, long) = if edge.vertical() {
                 (r.w, (r.y, r.bottom()), area.1)
             } else {
@@ -124,10 +130,10 @@ impl App {
                 screen: id,
                 edge,
                 thick,
-                margin: def.base.margin.unwrap_or(8.0),
+                margin: def.base.margin.unwrap_or(8.0) * zoom,
                 span,
                 long,
-                scale: s.scale,
+                scale: real.scale,
                 moved,
                 reserve: def.reserve,
                 pinned: moved.is_some() && tie.pinned,
@@ -135,7 +141,7 @@ impl App {
                 bond: tie.bond.filter(|_| moved.is_some() && !def.slide_away),
                 held,
                 alone: def.slide_away || !def.drag || (held && self.keeps_apart),
-                face: Some(Face::of(&scene)),
+                face: Some(Face::of(&scene).scaled(zoom)),
             });
         }
         (self.desk.rows, self.desk.measured) = (out, true);

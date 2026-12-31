@@ -131,7 +131,9 @@ impl Stage<'_> {
                 // One that is thrown lands wherever it lands. An ordinary window is as free as those of other programs, and
                 // on the grid its far edges would jump while a near one is pulled.
                 Some(s) if self.session.on_grid && def.drag && def.throw.is_none() && !def.window => {
-                    let one = |at, long, all| grid::snap(at, long, all, grid::STEP);
+                    // The grid is the same for all skins, however large the person wants to see this one.
+                    let k = self.session.zoom.unwrap_or(1.0);
+                    let one = |at, long, all| grid::snap(at * k, long * k, all * k, grid::STEP) / k;
                     (one(s.0, open_size.0, area.size.0), one(s.1, open_size.1, area.size.1))
                 }
                 Some(s) if self.session.dragged.as_ref() == Some(&root.key) => *s,

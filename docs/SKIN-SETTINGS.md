@@ -157,6 +157,7 @@ solid), `"none"`, or a name from `[colors]`.
 | `screens` | "primary", "all", "others", or numbers from left to right such as `[1, 3]`. | the main screen |
 | `open` | false starts with the panel closed. | true |
 | `drag` | true lets the mouse move it: with "free" anywhere, at an edge along it, to the opposite edge and to other screens. | true for a bar at an edge that is open from the start, else false |
+| `mouse` | false lets the mouse through to what is below, for a panel that only decorates. Nothing in it can be pressed, and `hover` does not come on. Screen readers still find it. It cannot have `drag`, `slide_away` or `window`. The person can choose the same [for a whole skin](#how-the-person-sees-it). | true |
 | `handle` | The name of a part in the panel, such as `"strip"`: only pulling there moves the panel. Buttons in it still work. In a list with `choose = "click"` pulling beside the files then [draws a box](#several-files-at-once) that chooses them. | none: any place that does nothing else |
 | `throw` | true lets it fly on when you let go. Or `{ friction = 1.6, bounce = 0.6 }`: `friction` 0.2 to 20 slows it down, `bounce` 0 to 1 is the speed it keeps at a wall. | false |
 | `of` | "item" makes the panel about the entry of a list that opened it, such as a menu for a file. See [a menu for a file](#a-menu-for-a-file). | none |
@@ -176,6 +177,17 @@ solid), `"none"`, or a name from `[colors]`.
 | `script` | Name of a `.luau` file beside the skin. See [scripts](SCRIPTS.md). | none |
 
 A panel has a dark see-through `background` and a `radius` of 14 unless you say otherwise.
+
+### How the person sees it
+
+Two things are not in the skin, because they belong to whoever uses it. Both are on the page of the skin in the control panel, take effect at once
+and are kept in Reshell's `settings.toml`.
+
+- **Size**, 50% to 300%, on top of the scale of the screen. It is also in Reshell's own menu, with Shift and a right click on a panel. The settings have one size
+  for all skins, and a skin with a size of its own does not follow it. Your skin sees a smaller or larger screen: 1920 by 1080 pixels are 1280 by 720 at 150%.
+  So let wide things use `"fill"`, and look at it once in another size: `cargo run -p reshell -- --render starter starter.png --zoom 150`.
+- **Clicks go through** to what is below, off by default. It is not offered for a skin that has a bar with something to press, a bar with `slide_away`, or a window with `window = true`.
+  The way back is the icon beside the clock, and then the page of the skin.
 
 ### An ordinary window
 
@@ -673,6 +685,7 @@ color = "#ff7a90"
 - Values: `item.minimised`, `cpu > 80`, `my.name == "Bo"`. Use `<`, `<=`, `>`, `>=`, `==`, `!=`, `and`, `or`, `not`
   and brackets. Put anything with more than a name in quotes.
 - When two apply, the later one in the file wins.
+- A panel that gets out of the way when the mouse comes: `when.hover = { opacity = 0.1 }`. It still takes the clicks. For one that never does, use `mouse = false`.
 - `when.closed` of a panel is where it comes from as it opens, and where it goes as it closes.
 - `new` is where a part comes from as it appears, `gone` where it goes as it leaves: `[part.app.when.new]`.
 

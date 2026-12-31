@@ -27,6 +27,7 @@ mod pages;
 mod pointing;
 pub mod room;
 pub mod save;
+mod seeing;
 mod setting_facts;
 mod share_page;
 mod shelf;
@@ -74,6 +75,7 @@ const SKIN: &str = concat!(
     include_str!("home.toml"),
     include_str!("gallery.toml"),
     include_str!("page.toml"),
+    include_str!("seeing.toml"),
     include_str!("asks.toml"),
     include_str!("fill.toml"),
     include_str!("settings.toml"),
@@ -259,6 +261,9 @@ impl App {
             folders: self.folders.wanted,
             folder_opener: self.folder_opener(),
             on_grid: self.grid.snaps,
+            zooms: &self.zooms,
+            passing: skin.passing(),
+            through: self.goes_through(&self.desk.file),
             grid_lines: self.grid.shown,
             themes: &themes,
             theme: self.themes.chosen().map(PathBuf::as_path),
@@ -394,6 +399,7 @@ impl App {
                 || self.obey_connect(&order, &who)
                 || self.obey_add(&order, &who)
                 || self.obey_share(&order, &who)
+                || self.obey_seeing(&order)
             {
                 continue;
             }

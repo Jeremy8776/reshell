@@ -400,7 +400,7 @@ impl App {
             self.pull_bar(view, start.0, x, y);
         } else {
             // It changes screens with the mouse.
-            let to = self.screens.iter().find(|s| s.holds(x, y)).copied();
+            let to = self.its_screen_at(x, y);
             if let Some(to) = to.filter(|s| s.id != screen.id && !stays) {
                 let px = |at: f32, work: i32| at * screen.scale + work as f32;
                 let at = (px(spot.0, screen.work.left), px(spot.1, screen.work.top));

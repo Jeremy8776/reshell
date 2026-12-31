@@ -43,7 +43,7 @@ impl App {
         self.numbers += 1;
         let colors = self.themes.colors_for(&file);
         let mut d = Desk::new(file, self.fallback.clone(), self.numbers);
-        d.on = on;
+        (d.on, d.zoom, d.through) = (on, self.zooms.factor(&d.file), self.goes_through(&d.file));
         d.live.set_theme(&colors);
         // The skin file with everything beside it is read now, and again after each change.
         match watch::start(d.file.clone()) {
@@ -247,6 +247,11 @@ impl App {
         let its = theme::copied(self.themes.counts(&self.desk.file), &self.desk.file, &copy);
         if let Some(pick) = its {
             self.themes.set_pick(&copy, Some(pick));
+        }
+        let from = self.desk.file.clone();
+        let seen = self.copy_zoom(&from, &copy).and(self.choose_through(&copy, self.goes_through(&from)));
+        if let Err(e) = seen {
+            menu::tell(self.control.0, &e);
         }
         let mut new = self.new_desk(copy, self.desk.on);
         new.number = self.desk.number;

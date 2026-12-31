@@ -95,9 +95,9 @@ padding = [0, 10, 14, 0]
 gap = 0
 align = "top"
 scroll = true
-content = ["photo_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "more_part"]
-when."my.waits" = { content = ["photo_part", "screen_part", "fill_part", "asks_part", "skin_theme_part", "look_part", "keys_part", "more_part"] }
-when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part"] }
+content = ["photo_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "seeing_part", "more_part"]
+when."my.waits" = { content = ["photo_part", "screen_part", "fill_part", "asks_part", "skin_theme_part", "look_part", "keys_part", "seeing_part", "more_part"] }
+when."my.broken" = { content = ["problem_part", "file_part", "screen_part", "skin_theme_part", "look_part", "fill_part", "asks_part", "keys_part", "seeing_part"] }
 
 [part.photo_part]
 type = "column"

@@ -95,6 +95,7 @@ mod strip;
 mod takeover;
 mod theme;
 mod theme_wall;
+mod through;
 mod thumbs;
 mod tiling;
 mod tray;
@@ -112,6 +113,7 @@ mod watch;
 mod web;
 mod window;
 mod winkey;
+mod zoom;
 
 use args::Todo;
 use std::path::{Path, PathBuf};
@@ -155,11 +157,12 @@ fn main() -> ExitCode {
         Ok(Todo::Check(file)) if package::is_package(Path::new(&file)) => check_package(Path::new(&file)),
         Ok(Todo::Pack { skin, to }) => args::find_folder(&skin).and_then(|from| pack(&from, to)),
         Ok(Todo::Check(skin)) => args::find(&skin).and_then(check),
-        Ok(Todo::Render { skin, to, open, theme, wallpaper }) => args::find(&skin).and_then(|file| {
+        Ok(Todo::Render { skin, to, open, theme, wallpaper, zoom }) => args::find(&skin).and_then(|file| {
             let theme =
                 theme.map(|t| args::find_theme(&t, &file).and_then(|f| theme::colors_of(&f))).transpose()?;
             let _queue = ready().map_err(|e| e.to_string())?;
-            for text in render::render(&file, &to, open, &theme.unwrap_or_default(), wallpaper.as_deref())? {
+            let (theme, wall) = (theme.unwrap_or_default(), wallpaper.as_deref());
+            for text in render::render(&file, &to, open, &theme, wall, zoom)? {
                 println!("Does not fit: {text}");
             }
             println!("{}", std::path::absolute(&to).unwrap_or(to).display());

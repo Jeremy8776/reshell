@@ -117,6 +117,8 @@ pub struct Session {
     pub joins: BTreeMap<(String, isize), Fused>,
     /// Panels that the person has dragged stand on the grid.
     pub on_grid: bool,
+    /// How many times as large the person wants to see the skin. The grid does not grow with it. `None`: as it is.
+    pub zoom: Option<f32>,
     /// Which bars that hide themselves are there, by their key. See `hide.rs`.
     pub(crate) stays: BTreeMap<String, crate::hide::Stay>,
     waiting: Vec<Waiting>,

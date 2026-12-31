@@ -8,7 +8,7 @@ use crate::menu;
 use crate::notice::{Message, Notice};
 use crate::paint::Fonts;
 use crate::screens;
-use crate::view::View;
+use crate::view::{Taker, View};
 use reshell_skin::{Area, Backdrop, Layer, Place, Rect, Scene, Seat, Session, Stage, World, seats, within};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -31,7 +31,9 @@ impl App {
         self.tell_photos();
         self.end_haul();
         let on_grid = self.grid.snaps;
-        self.desks_mut().filter(|d| !d.own).for_each(|d| d.session.on_grid = on_grid);
+        for d in self.desks_mut().filter(|d| !d.own) {
+            (d.session.on_grid, d.session.zoom) = (on_grid, (d.zoom != 1.0).then_some(d.zoom));
+        }
         self.follow_edges()?;
         self.at_skins(App::refresh_desk)?;
         if self.follow_merged() {
@@ -125,12 +127,14 @@ impl App {
         self.desk.session.tell_chosen(skin);
         self.desk.session.tell_trees(skin);
         let key = |p: usize, id: isize| format!("{}@{id}", skin.panels[p].name);
+        let (through, zoom) = (self.desk.goes_through(), self.desk.zoom);
         self.desk.views.retain(|v| {
             places.iter().any(|(p, id)| {
                 v.key == key(*p, *id)
                     && v.layer() == skin.panels[*p].layer
                     && v.window == skin.panels[*p].window
-            }) && self.screens.contains(&v.screen)
+                    && v.through == skin.lets_through(*p, through)
+            }) && self.screens.iter().any(|s| s.zoomed(zoom) == v.screen)
         });
         // One that stood beside the skin editor is in its own place again when it opens the next time.
         let (views, s) = (&self.desk.views, &self.desk.session);
@@ -170,7 +174,7 @@ impl App {
         let fonts = Fonts(&self.gfx);
         let mut done: BTreeMap<isize, Vec<Scene>> = BTreeMap::new();
         for (p, id) in places {
-            let Some(screen) = self.screens.iter().find(|s| s.id == id).copied() else { continue };
+            let Some(screen) = self.its_screen(id) else { continue };
             if !wanted.contains(&(p, id)) {
                 continue;
             }
@@ -205,8 +209,14 @@ impl App {
                     Some(i) => i,
                     None => {
                         let ordinary = self.desk.control_panel() || panel.window;
-                        let files = panel.explorer.is_some();
-                        let mut v = View::new(key, p, panel.layer, ordinary, files, screen, &c)?;
+                        let kind = if ordinary {
+                            Taker::Framed { files: panel.explorer.is_some() }
+                        } else if skin.lets_through(p, through) {
+                            Taker::Nobody
+                        } else {
+                            Taker::Panel
+                        };
+                        let mut v = View::new(key, p, panel.layer, kind, screen, &c)?;
                         if panel.window {
                             v.window = true;
                             crate::sizing::mark(v.input().0);
@@ -357,11 +367,13 @@ impl App {
         let theirs = self.desk.views.iter().find(|v| its(v) && v.shown() && v.scene.is_some());
         let near = theirs.or(bars.first().copied());
         let main = self.screens.iter().find(|s| s.primary).or(self.screens.first()).copied();
-        let Some(screen) = near.map(|b| b.screen).or(main) else { return Ok(()) };
+        // A message has the same size for all skins.
+        let near_by = near.and_then(|b| self.screens.iter().find(|s| s.id == b.screen.id)).copied();
+        let Some(screen) = near_by.or(main) else { return Ok(()) };
         let beside = near.and_then(|b| b.scene.as_ref()).map(|s| {
             // A bar that has hidden itself comes back to its place.
             let (x, y) = if s.body.look.opacity > 0.0 { (s.body.look.x, s.body.look.y) } else { s.rest };
-            s.body.rect.offset(x, y)
+            s.body.rect.offset(x, y).scale(self.desk.zoom)
         });
         // Readable whatever font the skin has chosen.
         self.use_font("");

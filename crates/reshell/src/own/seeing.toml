@@ -1,0 +1,186 @@
+# ---- How the person sees the skin, on its page: its size, and whether the mouse goes through it. And the size of all skins, in the settings. ----
+# What the texts say and what the buttons do is in own/seeing.rs.
+
+[part.seeing_part]
+type = "column"
+width = "fill"
+gap = 0
+content = ["rule", "size_row", "mouse_row"]
+
+[part.size_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [15, 0, 0, 0]
+content = ["size_label", "size_side"]
+
+[part.size_label]
+text = "Size"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.size_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["size_text", "size_buttons"]
+
+[part.size_text]
+text = "{my.zoom_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.size_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["zoom_less", "zoom_more"]
+when."my.zoom_own" = { content = ["zoom_less", "zoom_more", "zoom_usual"] }
+
+[part.zoom_less]
+text = "Smaller"
+label = "Show {my.name} smaller"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run zoom_less"
+when."my.zoom_least" = { opacity = 0.4 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.zoom_more]
+text = "Larger"
+label = "Show {my.name} larger"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run zoom_more"
+when."my.zoom_most" = { opacity = 0.4 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.zoom_usual]
+text = "Like all others"
+label = "Show {my.name} at the size of all others"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run zoom_usual"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.mouse_row]
+type = "row"
+width = "fill"
+gap = 16
+padding = [18, 0, 15, 0]
+content = ["mouse_label", "mouse_side"]
+
+[part.mouse_label]
+text = "Mouse"
+width = 88
+align = "top"
+text_align = "left"
+color = "quiet"
+
+[part.mouse_side]
+type = "column"
+width = "fill"
+align = "top"
+gap = 10
+content = ["mouse_text"]
+when."my.through_can" = { content = ["mouse_text", "mouse_through"] }
+
+[part.mouse_text]
+text = "{my.through_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.mouse_through]
+text = "{my.through_button}"
+align = "left"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run through"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+# Looks like the other settings, but has two buttons in place of a switch.
+[part.zoom_all]
+type = "row"
+width = "fill"
+gap = 18
+padding = [11, 14]
+radius = 12
+background = "side"
+content = ["zoom_all_words", "zoom_all_buttons"]
+
+[part.zoom_all_words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["zoom_all_name", "zoom_all_says"]
+
+[part.zoom_all_name]
+text = "Size of all skins: {my.zoom_all}%"
+width = "fill"
+text_align = "left"
+
+[part.zoom_all_says]
+text = "{my.zoom_all_text}"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = true
+
+[part.zoom_all_buttons]
+type = "row"
+gap = 8
+content = ["all_less", "all_more"]
+
+[part.all_less]
+text = "Smaller"
+label = "Show all skins smaller"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run all_less"
+when."my.zoom_all <= 50" = { opacity = 0.4 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.all_more]
+text = "Larger"
+label = "Show all skins larger"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run all_more"
+when."my.zoom_all >= 300" = { opacity = 0.4 }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }

@@ -96,6 +96,20 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - `reshell dock notes` shows these two and no others. That is remembered only when something is switched after that.
 - "Make a copy" puts the copy in the place of the original, or there would be two that look the same.
 
+### Size, and clicks that go through
+
+- **The size of a skin belongs to the person** (`zoom.rs`), so no skin can set or read it. It multiplies with the scale of the screen: a desk sees each screen
+  through `Screen::zoomed`, with larger pixels and fewer of them. Nothing is stretched, so text stays sharp, and hit testing, menus "beside" a part and
+  snapping need no sums of their own.
+- **What skins have in common is counted in pixels of the screen**: the bars at an edge, joins, the grid and the places that were made by hand. So bars of
+  two sizes can stand side by side and join, and a panel stays where it is when its size changes.
+- The windows of Reshell itself do not follow it, so the way back can always be read.
+- Icons of programs come from Windows with 48 pixels, so they are soft from about 200% on, as they are on a screen at 200%.
+- **Clicks go through** (`through.rs`) with a window for the mouse that is layered and transparent. Windows then gives the mouse to the window below, also to
+  one of another program, and screen readers still find the panel. We see no mouse there at all, so Shift and right click do nothing either.
+- **It is not offered where the person would be stuck**: a bar with buttons, a bar that slides away, an ordinary window. The file of the skin says so, without a guess.
+  Other skins with buttons get a warning. The page names the way back before and after.
+
 ## Reshell's own files
 
 `settings.toml`, `permissions.toml`, `answers.toml`, `places.toml`, `recent.txt`, `pinned.txt` and `pinned-bar.txt`, all in one folder (`store.rs` writes them).
@@ -992,6 +1006,7 @@ How to use them is in [pass on a skin](SHARING.md).
   and the same skin always gives the same picture.
 - Known difference: bent glass is painted as plain glass, since there is no wallpaper to bend.
 - Known difference: the shadow and the colours behind a blurred panel are close to the real ones, not the same.
+- With `--zoom 150` it is painted as the person would have it at that size. The picture keeps its 1920 by 1080 pixels.
 - With `--wallpaper` it lies on a picture of yours, which is then softened behind blurred and frosted panels. Other panels are not in that.
 
 ## Which DLLs it loads

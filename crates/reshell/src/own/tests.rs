@@ -45,6 +45,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
         &sign_page::ORDERS,
         &add_page::ORDERS,
         &share_page::ORDERS,
+        &seeing::ORDERS,
     ]
     .concat();
     // These are only on rows of the settings, which `setting_facts` looks after.

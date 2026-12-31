@@ -16,6 +16,7 @@ pub use shown::{EDGE, INSIDE, Places};
 
 use crate::app::App;
 use crate::apps::{self, Found};
+use crate::desk::Desk;
 use crate::open_windows::Known;
 use crate::screens::Screen;
 use book::{Book, Held, Open};
@@ -96,13 +97,13 @@ impl Plan {
 
 impl App {
     /// The skin that arranges this screen: the first one that was switched on, has something for it and may do so.
-    fn arranger(&self, number: usize, s: &Screen) -> Option<(usize, &Arrangement)> {
+    fn arranger(&self, number: usize, s: &Screen) -> Option<(&Desk, &Arrangement)> {
         self.seats().into_iter().filter_map(|s| self.desk_at(s)).find_map(|d| {
             if !d.shown || d.leave != Some(true) || d.twin.is_some() {
                 return None;
             }
             let its = d.live.skin().windows.iter().find(|a| a.screens.holds(number, s.primary));
-            its.map(|a| (d.number, a))
+            its.map(|a| (d, a))
         })
     }
 
@@ -111,8 +112,8 @@ impl App {
         let mine = &self.desk.live.skin().windows;
         self.screens.iter().enumerate().find_map(|(i, s)| {
             let wants = mine.iter().any(|a| a.screens.holds(i + 1, s.primary));
-            let (number, _) = self.arranger(i + 1, s).filter(|a| wants && a.0 != self.desk.number)?;
-            self.skins().find(|d| d.number == number).map(|d| d.live.skin().name.clone())
+            let (other, _) = self.arranger(i + 1, s).filter(|a| wants && a.0.number != self.desk.number)?;
+            Some(other.live.skin().name.clone())
         })
     }
 
@@ -120,10 +121,10 @@ impl App {
     pub fn follow_tiling(&mut self) {
         let now = || {
             let all = self.screens.iter().enumerate();
-            all.filter_map(|(i, s)| self.arranger(i + 1, s).map(|(desk, how)| (s, desk, how)))
+            all.filter_map(|(i, s)| self.arranger(i + 1, s).map(|(d, how)| (s.zoomed(d.zoom), d.number, how)))
         };
-        if !now().eq(self.tiling.plans.iter().map(|p| (&p.screen, p.desk, &p.how))) {
-            let new = now().map(|(s, desk, how)| Plan { screen: *s, desk, how: how.clone() }).collect();
+        if !now().eq(self.tiling.plans.iter().map(|p| (p.screen, p.desk, &p.how))) {
+            let new = now().map(|(screen, desk, how)| Plan { screen, desk, how: how.clone() }).collect();
             self.change_plans(new);
         }
         if self.tiling.due && self.tiling.drag.is_none() {

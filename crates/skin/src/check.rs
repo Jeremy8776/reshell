@@ -196,6 +196,17 @@ fn places(rd: &Reader, skin: &Skin, seen: &Seen) {
         if p.reserve && skin.edge(i).is_none() {
             rd.report(*at, "reserve needs a place at an edge, such as \"bottom\"");
         }
+        if !p.mouse {
+            let needs = [("drag", p.drag), ("slide_away", p.slide_away), ("window", p.window)];
+            for (n, _) in needs.into_iter().filter(|n| n.1) {
+                rd.report(
+                    *at,
+                    format!(
+                        "with mouse = false the mouse goes through the panel, so it cannot have {n} = true"
+                    ),
+                );
+            }
+        }
         if p.slide_away && skin.edge(i).is_none() {
             rd.report(*at, "slide_away needs a place at an edge, such as \"bottom\"");
         } else if p.slide_away && p.reserve {

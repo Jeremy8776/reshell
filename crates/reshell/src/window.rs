@@ -178,6 +178,15 @@ pub fn input_window(layer: Layer) -> Result<Window> {
     create(INPUT, above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP)
 }
 
+/// The same for a panel that lets the mouse through. Windows gives the mouse to the window below one that is both layered and
+/// transparent, also when that belongs to another program. It cannot be seen either way, as it has no picture of its own.
+pub fn silent_window(layer: Layer) -> Result<Window> {
+    let ex = above(layer) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP;
+    let w = create(INPUT, ex | WS_EX_LAYERED | WS_EX_TRANSPARENT)?;
+    unsafe { SetLayeredWindowAttributes(w.0, COLORREF(0), 255, LWA_ALPHA)? };
+    Ok(w)
+}
+
 /// The same with a button on the taskbar. `files`: it is the window for folders, which has an icon of its own.
 pub fn frame_window(layer: Layer, files: bool) -> Result<Window> {
     let w = create(FRAME, above(layer) | WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP)?;

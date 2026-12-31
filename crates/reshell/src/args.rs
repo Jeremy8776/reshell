@@ -1,6 +1,6 @@
 //! What was asked for on the command line, and where skins are found.
 use crate::theme::places_of;
-use crate::{helper, package, startup};
+use crate::{helper, package, startup, zoom};
 use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
@@ -16,10 +16,11 @@ Reshell shows panels on the screen. A skin file decides what they are.
   reshell --pack skin [file.reskin]
                             make a package out of a skin, or out of a folder with several, to pass it on. Its pack.toml says
                             the name, author, version and licence. See docs/SHARING.md
-  reshell --render skin [file.png] [--open] [--theme name] [--wallpaper file]
+  reshell --render skin [file.png] [--open] [--theme name] [--wallpaper file] [--zoom 150]
                             paint a picture of a skin without showing it, with made-up windows and programs.
                             --open: also the panels that a click opens. --theme: in the colours of this theme.
-                            --wallpaper: on this picture in place of a plain one, to judge glass
+                            --wallpaper: on this picture in place of a plain one, to judge glass.
+                            --zoom: as large as with this zoom of the person, 50 to 300 percent
   reshell --ask             ask you something for another program: takes a question as JSON, waits, and gives back the
                             word on the button that you press in a skin. See docs/ASK.md
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
@@ -53,6 +54,8 @@ pub enum Todo {
         open: bool,
         theme: Option<String>,
         wallpaper: Option<PathBuf>,
+        /// In percent.
+        zoom: u16,
     },
     Restore,
     /// Another program wants an answer from the person.
@@ -68,7 +71,7 @@ pub enum Todo {
 }
 
 pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
-    let (mut theme, mut wallpaper) = (None, None);
+    let (mut theme, mut wallpaper, mut zoom) = (None, None, None);
     let (mut check, mut panel, mut render, mut open, mut skins) = (false, false, false, false, vec![]);
     let mut pack = false;
     while let Some(a) = args.next() {
@@ -80,6 +83,11 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--open" => open = true,
             "--theme" => theme = Some(args.next().ok_or("--theme wants the name of a theme")?),
             "--wallpaper" => wallpaper = Some(args.next().ok_or("--wallpaper wants a picture")?.into()),
+            "--zoom" => {
+                let percent = args.next().and_then(|z| z.trim_end_matches('%').parse().ok());
+                let percent = percent.and_then(zoom::valid);
+                zoom = Some(percent.ok_or("--zoom wants a number of percent from 50 to 300, such as 150")?);
+            }
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
             "--ask" => return Ok(Todo::Ask),
@@ -96,6 +104,12 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
     }
     if open && !render {
         return Err("--open belongs to --render".into());
+    }
+    if zoom.is_some() && !render {
+        return Err(
+            "--zoom belongs to --render. The page of a skin in the control panel has the size of one that is on"
+                .into(),
+        );
     }
     if wallpaper.is_some() && !render {
         return Err("--wallpaper belongs to --render".into());
@@ -121,7 +135,14 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             _ => None,
         };
         let to = to.filter(|_| !check && !panel).ok_or("--render wants a skin, and the name of a picture")?;
-        return Ok(Todo::Render { skin: skins.swap_remove(0), to, open, theme, wallpaper });
+        return Ok(Todo::Render {
+            skin: skins.swap_remove(0),
+            to,
+            open,
+            theme,
+            wallpaper,
+            zoom: zoom.unwrap_or(100),
+        });
     }
     if let [one] = &skins[..]
         && !check
@@ -210,7 +231,7 @@ mod tests {
         assert_eq!(p("--check mine"), Ok(Todo::Check("mine".into())));
         let render = |to: &str, open| {
             let (skin, to) = ("a/dock".into(), to.into());
-            Ok(Todo::Render { skin, to, open, theme: None, wallpaper: None })
+            Ok(Todo::Render { skin, to, open, theme: None, wallpaper: None, zoom: 100 })
         };
         assert_eq!(p("--render a/dock"), render("dock.png", false));
         assert_eq!(p("--render a/dock b/c.png --open"), render("b/c.png", true));
@@ -221,8 +242,10 @@ mod tests {
             open: false,
             theme: Some("paper".into()),
             wallpaper: Some("a/lake.jpg".into()),
+            zoom: 150,
         };
-        assert_eq!(p("--render dock --theme paper --wallpaper a/lake.jpg"), Ok(paper));
+        assert_eq!(p("--render dock --theme paper --wallpaper a/lake.jpg --zoom 150"), Ok(paper));
+        assert!(["--render a --zoom", "--render a --zoom 400", "a --zoom 150"].iter().all(|a| p(a).is_err()));
         assert!(p("--render dock --wallpaper").is_err() && p("dock --wallpaper a.jpg").is_err());
         assert!(p("--render dock --theme").is_err() && p("dock --theme paper").is_err());
         let pack = |to: Option<&str>| Ok(Todo::Pack { skin: "neon".into(), to: to.map(PathBuf::from) });

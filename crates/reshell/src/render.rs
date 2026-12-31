@@ -147,7 +147,8 @@ impl Sample {
 }
 
 /// `file` is the skin, `to` the picture. `open`: with all panels open, also those that a click opens.
-/// `theme`: the colours that lie over its own. `wall`: a picture to paint it on. Gives the texts that did not fit. This thread needs a
+/// `theme`: the colours that lie over its own. `wall`: a picture to paint it on.
+/// `zoom`: how large the person has it, in percent. Gives the texts that did not fit. This thread needs a
 /// dispatcher queue and COM.
 pub fn render(
     file: &Path,
@@ -155,6 +156,7 @@ pub fn render(
     open: bool,
     theme: &Colors,
     wall: Option<&Path>,
+    zoom: u16,
 ) -> Result<Vec<String>, String> {
     if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
         return Err(format!("The picture is a .png file, and {} is not called that", to.display()));
@@ -165,7 +167,7 @@ pub fn render(
     let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
     // From here on they are collected.
     gfx.shared.cut();
-    let made = painted(&gfx, file, open, theme, wall.as_ref())?.0;
+    let made = painted(&gfx, file, open, theme, wall.as_ref(), zoom)?.0;
     flat::save(&made, to).map_err(|e| format!("{} cannot be written: {e}", to.display()))?;
     Ok(gfx.shared.cut())
 }
@@ -181,9 +183,9 @@ const LARGEST: f32 = 0.6;
 /// open when nothing is to be seen then. `tools/make-previews.py` does the same for ours, with a choice for each.
 pub fn preview(file: &Path, to: &Path) -> Result<(), String> {
     let gfx = painter().map_err(|e| format!("Windows cannot paint: {e}"))?;
-    let (mut made, mut scenes) = painted(&gfx, file, false, &Colors::new(), None)?;
+    let (mut made, mut scenes) = painted(&gfx, file, false, &Colors::new(), None, 100)?;
     if scenes.is_empty() {
-        (made, scenes) = painted(&gfx, file, true, &Colors::new(), None)?;
+        (made, scenes) = painted(&gfx, file, true, &Colors::new(), None, 100)?;
     }
     gfx.shared.cut();
     let part = part_of(&scenes.iter().map(|s| s.body.rect).collect::<Vec<_>>()).ok_or("It shows nothing")?;
@@ -213,6 +215,7 @@ fn painted(
     open: bool,
     theme: &Colors,
     wall: Option<&Image>,
+    zoom: u16,
 ) -> Result<(IWICBitmap, Vec<Scene>), String> {
     let wrong = |p: &Problems| format!("{}\n{p}", file.display());
     let mut live = LiveSkin::new(parse("").map_err(|e| e.to_string())?);
@@ -236,9 +239,12 @@ fn painted(
     session.tell_trees(&skin);
     let fonts = Fonts(gfx);
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &fonts };
+    // As on the screen: the pixels of the skin are larger then, and there are fewer of them.
+    let scale = zoom as f32 / 100.0;
+    let size = (SCREEN.0 / scale, SCREEN.1 / scale);
     let mut scenes: Vec<Scene> = vec![];
     for (panel, id) in seats(&skin, &session, &[Seat { id: 1, primary: true }]) {
-        scenes.push(stage.build(panel, Area { id, size: SCREEN }, &scenes));
+        scenes.push(stage.build(panel, Area { id, size }, &scenes));
     }
     // From back to front, as the windows of the panels lie.
     scenes.sort_by_key(|s| match skin.panels[s.panel].layer {
@@ -249,8 +255,8 @@ fn painted(
     let images = Images::new(file.parent().unwrap_or(Path::new("")).into());
     // One place for each of the windows that are made up.
     let how = skin.windows.iter().find(|a| a.screens.holds(1, true)).filter(|_| open);
-    let places = how.map(|a| (a, a.places(SCREEN, sample.apps.len())));
-    let desk = Desk { size: SCREEN, scale: 1.0, wall };
+    let places = how.map(|a| (a, a.places(size, sample.apps.len())));
+    let desk = Desk { size, scale, wall };
     let made = flat::paint(gfx, &scenes, places, desk, &images, &|id| sample.letter(id));
     let made = made.map_err(|e| format!("Windows cannot paint this skin: {e}"))?;
     Ok((made, scenes))
@@ -267,7 +273,7 @@ mod tests {
         open: bool,
         theme: &Colors,
     ) -> Result<IWICBitmap, String> {
-        painted(gfx, file, open, theme, None).map(|p| p.0)
+        painted(gfx, file, open, theme, None, 100).map(|p| p.0)
     }
     fn pixels(b: &IWICBitmap) -> Vec<u8> {
         let mut px = vec![0u8; SCREEN.0 as usize * SCREEN.1 as usize * 4];
@@ -303,14 +309,30 @@ mod tests {
         // The same skin always gives the same picture.
         let starter = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skins/starter/skin.toml");
         let to = empty.join("made.png");
-        render(&starter, &to, false, &Colors::new(), None).unwrap();
+        render(&starter, &to, false, &Colors::new(), None, 100).unwrap();
         let made = pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap());
         // Pictures are made smaller when they are read, so only the size is compared.
         let read = crate::paint::picture(&to).unwrap();
         assert_eq!((read.w, read.h), (1024, 576));
         assert_eq!(differ(&made, &pixels(&picture(&gfx, &starter, false, &Colors::new()).unwrap())), 0);
-        assert!(render(&starter, &empty.join("made.jpg"), false, &Colors::new(), None).is_err());
+        assert!(render(&starter, &empty.join("made.jpg"), false, &Colors::new(), None, 100).is_err());
         std::fs::remove_dir_all(empty).unwrap();
+    }
+
+    #[test]
+    fn with_a_zoom_the_picture_keeps_its_size_and_the_panels_grow() {
+        let _queue = crate::ready().unwrap();
+        let gfx = Gfx::new().unwrap();
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skins/calendar/skin.toml");
+        let of = |zoom| painted(&gfx, &file, false, &Colors::new(), None, zoom).unwrap();
+        let ((plain, small), (large, big)) = (of(100), of(150));
+        // Also reads all of it, so the picture has as many pixels as ever.
+        assert!(differ(&pixels(&plain), &pixels(&large)) > 1000);
+        let (a, b) = (small[0].body.rect, big[0].body.rect);
+        assert!((a.w - b.w).abs() < 0.5 && (a.h - b.h).abs() < 0.5, "in its own pixels nothing changes");
+        // It keeps its distance to the edge in its own pixels, so on the screen that grows as well.
+        let right = |r: Rect, k: f32| SCREEN.0 / k - r.right();
+        assert!((right(a, 1.0) - right(b, 1.5)).abs() < 1.0 || (a.x - b.x).abs() < 1.0, "{a:?} {b:?}");
     }
 
     #[test]
@@ -346,7 +368,7 @@ mod tests {
                 "[panel.a]\nbackdrop='frost'\nbackground='{tint}'\nwidth=1600\nheight=400\nplace='center'\nshadow=0\n"
             );
             std::fs::write(&file, skin).unwrap();
-            let made = pixels(&painted(&gfx, &file, false, &Colors::new(), Some(&wall)).unwrap().0);
+            let made = pixels(&painted(&gfx, &file, false, &Colors::new(), Some(&wall), 100).unwrap().0);
             [480, 1480].map(|x| {
                 let one = (540 * SCREEN.0 as usize + x) * 4;
                 [0, 1, 2].map(|c| u32::from(made[one + c]))
@@ -369,8 +391,8 @@ mod tests {
         let skin = "[panel.a]\ncontent=['b','c']\n[part.b]\ntext='Much too long for this'\nwidth=40\nwrap=false\n\
                     [part.c]\ntext='Short'\n";
         std::fs::write(folder.join("skin.toml"), skin).unwrap();
-        let cut =
-            render(&folder.join("skin.toml"), &folder.join("a.png"), false, &Colors::new(), None).unwrap();
+        let cut = render(&folder.join("skin.toml"), &folder.join("a.png"), false, &Colors::new(), None, 100)
+            .unwrap();
         assert_eq!(cut, ["Much too long for this"]);
         std::fs::remove_dir_all(folder).unwrap();
     }

@@ -123,6 +123,10 @@ pub struct App {
     pub share_page: crate::own::SharePage,
     pub sign: crate::own::Sign,
     pub grid: Grid,
+    /// How large the person wants to see the skins.
+    pub zooms: crate::zoom::Zooms,
+    /// The files of the skins that the mouse goes through.
+    pub through: Vec<PathBuf>,
     /// The first page of the control panel is not to say what to do next.
     pub no_steps: bool,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
@@ -241,6 +245,8 @@ impl App {
             share_page: Default::default(),
             sign: Default::default(),
             grid: Grid::new(true, false),
+            zooms: Default::default(),
+            through: vec![],
             no_steps: false,
             hauled: vec![],
             keeps_apart: false,
@@ -310,6 +316,7 @@ impl App {
         app.folders.wanted = settings.replace_explorer;
         app.grid = Grid::new(!settings.off_grid, settings.grid_lines);
         app.no_steps = settings.no_steps;
+        (app.zooms, app.through) = (settings.zooms, settings.click_through);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::new(settings.theme, settings.skin_themes);
         app.begin_wallpaper(settings.theme_wallpaper);
