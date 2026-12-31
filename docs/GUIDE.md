@@ -252,6 +252,12 @@ To open such a file with a double-click, switch on **"Open skins with a double-c
 
 [Frosted Glass](../packs/frosted-glass/readme.md) is a pack of ten skins and six themes that does not come with Reshell itself.
 
+## Language
+
+The control panel is there in English and German, and takes the language of Windows. Choose another one under **"Language"**, near the end of the settings. It changes at once.
+
+Questions, menus and the skins that come with Reshell are in English only. You can add a language yourself, or put a text right: [translate the control panel](TRANSLATING.md).
+
 ## New versions
 
 Soon after the first start a small window at the bottom right asks whether Reshell may look for new versions. After a yes it asks GitHub once a day. When there is a newer one, the same window says so:
@@ -276,6 +282,7 @@ Reshell's own files are in the folder `%LOCALAPPDATA%\Reshell`. Type that into t
 | `items.toml` | Your tasks and notes |
 | `connections.toml` | What you have connected. Addresses are encrypted |
 | `layouts.toml`, `places.toml` | Your layouts, and where you have put bars and widgets |
+| `languages` | Languages for the control panel that you have added |
 
 You can change `settings.toml` by hand. If one line is wrong, only that line is left out, and your version is kept as `settings.toml.broken` when Reshell writes the file again.
 

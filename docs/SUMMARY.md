@@ -28,6 +28,7 @@
 - [Commands](COMMANDS.md)
 - [Helpers](HELPERS.md)
 - [Services](SERVICES.md)
+- [Another language](TRANSLATING.md)
 
 # How it is built
 

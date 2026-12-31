@@ -206,6 +206,20 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   and no theme can change it. The layouts take the place of the rows, because a second panel beside it would need more room.
 - The menu names the skin whose panel was clicked, and can open its file or switch it off.
 
+### Another language
+
+`crates/reshell/src/words`, with the texts in `crates/reshell/languages`. How to write one is in [translate the control panel](TRANSLATING.md).
+
+- **The English text is the key.** The code says `say!("{keys} opens it", keys = k)`, so whoever reads the code reads what the person reads, and English needs no file. The price: who changes an English text changes `de.toml` as well, and a test says so.
+- **The files of the panel know nothing of it.** The texts in `own/*.toml` are replaced in the one text that they make together, just before it is read as a skin. The parts stay the same and in the same order, so a change of the language is a new skin for the same session, like a theme: what is open, typed or scrolled stays.
+- **Sentences of other parts are known by their words** (`[sentences]`). Why a package cannot be used is said in the terminal, in questions and in the panel. The parts that say it know nothing of languages, and only the panel looks the finished sentence up, with places for what changes in it.
+  The other way would be a number for each message in five crates, for one place that shows them in another language. What is not found stays in English, so a miss is never worse than before. A test finds the sentences in the code of these parts, so a changed one is noticed.
+- **The language belongs to the thread, and only while the panel is open.** Everything else speaks English at any time: tests do not depend on the PC, and `--check` and `--render` say the same everywhere.
+- **Questions, menus and notices stay in English.** A question about permissions has to be exact, and nobody who speaks German has checked the translation yet. The sentences in it are the same as on the page of the skin, so they are ready for it.
+- **A file is only text.** An entry with other places than the English is not used, so no file can show another value or hide one. Its name has only letters, digits and `-`, so it is no path. The folder is looked at when the panel opens and after a click in it, and not watched.
+- **One and many are two texts,** chosen in the code. That is right for English and German. A language with more forms needs words that fit every number, or a rule in the code when somebody brings one.
+- **Mistakes in a file that somebody writes stay in English,** because they name settings and values of that file.
+
 ## New versions
 
 `crates/reshell/src/update`. It tells the person and opens a page. It downloads and replaces nothing.

@@ -35,6 +35,7 @@ Reshell is a desktop for Windows 11 made of text files. Choose what you want to 
 | [Commands](COMMANDS.md) | Tell a running Reshell something from outside |
 | [Helpers](HELPERS.md) | A program of your own hands data to a skin |
 | [Services](SERVICES.md) | Describe a service with a sign-in |
+| [Another language](TRANSLATING.md) | Translate the control panel, or put a text right |
 
 ## How it is built
 

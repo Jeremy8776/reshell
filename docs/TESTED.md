@@ -198,6 +198,7 @@ which programs were open on the other screens.
 
 ## Known limits
 
+- **The German of the control panel** has not been checked by a native speaker, and nobody has looked at it on a screen yet. Tests go through all its pages without a window. [What stays in English](TRANSLATING.md#what-is-translated).
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
 - What you connect is only read, so a calendar or a list elsewhere cannot be changed from here. Of the services with a sign-in only Google comes with Reshell, others need [a description](SERVICES.md).
