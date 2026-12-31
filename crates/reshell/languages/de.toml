@@ -721,7 +721,7 @@ decimal = ","
 "Every setting there is" = "Jede Einstellung, die es gibt"
 
 # ---- What a thing is ----
-"Theme colours" = "Farben des Designs"
+"Theme colours" = "Designfarben"
 "Springs" = "Federn"
 "whole skin" = "ganzer Skin"
 "panel" = "Panel"
@@ -856,6 +856,8 @@ decimal = ","
 # Sentences of other parts of Reshell that end up in the panel. {what} and {why} hold another sentence from this list, or several
 # things from it one after the other, and {keys} holds keys. A full stop at the end does not matter.
 [sentences]
+# ---- The edge of a part that can be pulled, for screen readers ----
+"Width of {name}" = "Breite: {name}"
 # ---- What a skin asks for ----
 "change the volume and mute the sound" = "die Lautstärke ändern und den Ton stumm schalten"
 "change the brightness of your screens" = "die Helligkeit Ihrer Bildschirme ändern"

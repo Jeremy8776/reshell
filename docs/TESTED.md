@@ -220,9 +220,15 @@ By a script on 31/12/2026, on a separate copy with settings of its own, on a hid
 - **Ping:** the router, with its question. **A helper:** both questions, its lines, a mistake in its file, a change that asks again, its end 10 seconds after the last panel, and its end when Reshell is ended by force.
 - **What goes out:** a skin that shows `{user}` asked the addresses of its closed panel too, and one that sees nothing did not. A script got no name that nobody was asked about.
 
+- **The control panel in German:** "Deutsch" changes the open panel at once, and "As in Windows" brings English back. Pictures of the home page, the settings, themes, layouts, connections, "Add skins", the page of a skin and the
+  colours in the skin editor at the smallest size of the window, and of the other topics of the editor, live values and passing a skin on at the usual one. A `de.toml` with one text changes that text only, and `--check` reads it.
+  Questions stay in English, and so does the menu beside the clock, with the panel open or closed. This found three mistakes, which are mended: the edge of the list had a name for screen readers that was half English, the
+  button of the language slid out of a small window when it was clicked, and one title of the editor was cut off.
+  Not tried: Windows itself in German, a real screen reader, and in German the pages for a package, a sign-in, a new version, the base of a copy and a safe start. Tests go through those without a window.
+
 ## Known limits
 
-- **The German of the control panel** has not been checked by a native speaker, and nobody has looked at it on a screen yet. Tests go through all its pages without a window. [What stays in English](TRANSLATING.md#what-is-translated).
+- **The German of the control panel** has not been checked by a native speaker. [What stays in English](TRANSLATING.md#what-is-translated).
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
 - What you connect is only read, so a calendar or a list elsewhere cannot be changed from here. Of the services with a sign-in only Google comes with Reshell, others need [a description](SERVICES.md).

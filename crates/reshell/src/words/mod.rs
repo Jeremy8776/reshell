@@ -27,6 +27,7 @@ pub use file::{check, is_language};
 pub use skin::whole;
 
 use file::Language;
+use reshell_skin::{Node, Role};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -95,6 +96,14 @@ pub fn label(name: &str) -> String {
 /// Keys as [`crate::combo::Combo::show`] writes them, by what stands on a keyboard of this language.
 pub fn keys(shown: &str) -> String {
     now().pressed(shown)
+}
+
+/// What a screen reader says of the edges that can be pulled. The crate that builds the picture names them, and knows no languages.
+pub fn handles(n: &mut Node) {
+    if let Some((Role::Slider(_), name)) = &mut n.says {
+        *name = of(name);
+    }
+    n.kids.iter_mut().for_each(handles);
 }
 
 /// A number with a point, as this language writes it.

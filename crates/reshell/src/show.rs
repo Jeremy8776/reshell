@@ -10,6 +10,7 @@ use crate::paint::Fonts;
 use crate::region;
 use crate::screens;
 use crate::view::{Taker, View};
+use crate::words;
 use reshell_skin::{Area, Backdrop, Layer, Place, Rect, Scene, Seat, Session, Stage, World, seats, within};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -186,7 +187,10 @@ impl App {
             let area = Area { id, size: screen.area() };
             let make =
                 |session: &Session| Stage { skin, session, world: &world, m: &fonts }.build(p, area, others);
-            let scene = make(&self.desk.session);
+            let mut scene = make(&self.desk.session);
+            if self.desk.own {
+                words::handles(&mut scene.body);
+            }
             let key = key(p, id);
             if scene.open || shown(&self.desk.views, &key) {
                 let wall = (scene.backdrop == Backdrop::Bent)

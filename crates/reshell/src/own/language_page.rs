@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::home;
 use crate::words::{self, Choice, say};
 use reshell_skin::{Record, Val, Who};
+use windows::core::Result;
 
 pub const ORDERS: [&str; 1] = ["language"];
 /// In Reshell's own folder, for files of the person.
@@ -68,12 +69,22 @@ impl App {
                 self.takeover.write(&s)
             });
             match kept {
-                Ok(()) => self.language.wanted = wanted,
+                Ok(()) => (self.language.wanted, self.language.clicked) = (wanted, Some(who.key.clone())),
                 Err(e) => crate::menu::tell(self.control.0, &e),
             }
         }
         self.news_for_panel = true;
         true
+    }
+
+    /// After the control panel was drawn in the new language.
+    pub(super) fn reveal_language(&mut self) -> Result<()> {
+        let Some(key) = self.language.clicked.take() else { return Ok(()) };
+        self.aside(|a| {
+            a.bring_into_sight(0, &key);
+            a.desk.changed = true;
+            a.refresh_desk()
+        })
     }
 }
 

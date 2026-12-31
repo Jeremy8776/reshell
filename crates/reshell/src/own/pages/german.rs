@@ -14,6 +14,18 @@ fn everything_can_be_reached_in_german_too() {
     everything_can_be_reached_on_every_screen();
 }
 
+/// The words "Width of" are not from the panel but from the crate that builds the picture.
+#[test]
+fn the_edge_of_the_list_has_a_german_name() {
+    let _german = German::new();
+    let mut body = Page::new(&full(&[]), LARGE).scene().body.clone();
+    crate::words::handles(&mut body);
+    let mut says = vec![];
+    body.walk(&mut |n| says.extend(n.says.as_ref().map(|s| s.1.clone())));
+    assert!(says.contains(&"Breite: die Liste der Skins".to_string()), "{says:?}");
+    assert!(!says.iter().any(|s| s.starts_with("Width")), "{says:?}");
+}
+
 #[test]
 fn german_themes_and_folders_can_be_reached_too() {
     let _german = German::new();

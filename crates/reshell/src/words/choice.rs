@@ -40,6 +40,8 @@ pub struct Choice {
     pub code: String,
     /// Texts of its file that are not used.
     pub wrong: usize,
+    /// The button that was just clicked. The other texts are longer or shorter, so it has to be brought into sight again.
+    pub clicked: Option<String>,
     /// What it was read from. `None`: nobody has looked yet.
     last: Option<(Option<String>, String, Vec<Seen>)>,
 }

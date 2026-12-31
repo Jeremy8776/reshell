@@ -368,6 +368,7 @@ impl App {
         self.risen = false;
         self.reveal_choice()?;
         self.reveal_used()?;
+        self.reveal_language()?;
         let gone = |p: &Desk| !p.session.is_open(p.live.skin(), MAIN) && !p.visible();
         if self.panel.as_deref().is_some_and(gone) {
             self.end_editor();
