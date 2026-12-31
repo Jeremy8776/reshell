@@ -1,6 +1,20 @@
 # Skin settings
 
-**New to this? Begin with [your first widget](FIRST-WIDGET.md).** This page is for looking things up.
+**New to this? Begin with [your first widget](FIRST-WIDGET.md).** This page is for looking things up. Small whole skins to copy are in the [recipes](RECIPES.md).
+
+| You want to | Look at |
+|---|---|
+| Begin a file, or change one without writing | [Top of the file](#top-of-the-file), [without writing](#changing-a-skin-without-writing) |
+| Put a panel somewhere, on some screens | [Panels](#panels), [an ordinary window](#an-ordinary-window), [beside other skins](#beside-other-skins) |
+| Show a text, picture, ring, slider or list | [Kinds of parts](#kinds-of-parts-type), [what all parts have](#settings-that-all-parts-have) |
+| Change the look when something is so | [States](#states-when), [movement](#movement) |
+| Do something at a click, a key or a time | [Triggers and actions](#triggers-on) |
+| Show the time, the load, the battery or the network | [Live values](#live-values) |
+| Change the volume, Wi-Fi or power | [The computer itself](#the-computer-itself) |
+| Show music, files, notifications, tasks or the web | [Data sources](#data-sources) |
+| Show, arrange or picture open windows | [Lists](#list-list), [live pictures](#live-picture-of-a-window-window), [the windows of your programs](#the-windows-of-your-programs) |
+| Let people fill something in | [Ask](#what-the-person-fills-in-ask) |
+| Colours for all skins, or several for one | [Themes](#themes), [the usual names](#the-usual-names) |
 
 A skin is a folder with a file called `skin.toml`. Save the file and the screen changes at once.
 It is a widget on the desktop, or a shell for a part of Windows such as the taskbar. See [the words we use](TERMS.md).
