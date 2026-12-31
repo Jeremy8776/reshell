@@ -203,7 +203,10 @@ impl App {
             }
         }
         (self.settle, self.news_for_panel) = (true, true);
-        self.remember_skins()
+        self.decided(file);
+        let kept = self.remember_skins();
+        self.follow_safe();
+        kept
     }
 
     /// Look at this skin in the control panel. Nothing changes on the screens.
@@ -262,9 +265,9 @@ impl App {
         self.remember_skins()
     }
 
-    fn remember_skins(&self) -> Result<(), String> {
+    pub fn remember_skins(&self) -> Result<(), String> {
         let mut settings = self.takeover.settings()?;
-        settings.skins = Some(self.switched_on());
+        settings.skins = Some(self.skins_to_keep());
         self.takeover.write(&settings)
     }
 }

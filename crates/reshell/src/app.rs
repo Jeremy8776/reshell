@@ -34,6 +34,7 @@ use crate::paint::Pictures;
 use crate::programs::{Programs, is_program};
 use crate::readings::Reads;
 use crate::remembered::Remembered;
+use crate::safe::Safe;
 use crate::screens::{self, Effects, Screen};
 use crate::shortcut::Shortcut;
 use crate::startup;
@@ -127,6 +128,8 @@ pub struct App {
     pub zooms: crate::zoom::Zooms,
     /// The files of the skins that the mouse goes through.
     pub through: Vec<PathBuf>,
+    /// Reshell came up without skins, and something still waits.
+    pub safe: Option<Safe>,
     /// The first page of the control panel is not to say what to do next.
     pub no_steps: bool,
     /// The bar in the hand and those it is joined to, whether Shift keeps it apart, and the one it touches.
@@ -211,11 +214,11 @@ pub struct App {
 }
 
 impl App {
-    /// `files` are the skins that are on, the first one first.
-    pub fn new(files: Vec<PathBuf>, fallback: Skin) -> Result<App> {
+    /// `files` are the skins that are on, the first one first. With `safe` there are none.
+    pub fn new(files: Vec<PathBuf>, fallback: Skin, safe: Option<Safe>) -> Result<App> {
         window::register()?;
         let failed = |e: String| windows::core::Error::new(windows::Win32::Foundation::E_FAIL, e);
-        let (takeover, wrong) = Takeover::new().map_err(failed)?;
+        let (takeover, wrong) = Takeover::new(safe.is_some()).map_err(failed)?;
         let control = window::control_window()?;
         let effects = screens::effects();
         let mut app = App {
@@ -247,6 +250,7 @@ impl App {
             grid: Grid::new(true, false),
             zooms: Default::default(),
             through: vec![],
+            safe,
             no_steps: false,
             hauled: vec![],
             keeps_apart: false,
@@ -319,7 +323,7 @@ impl App {
         (app.zooms, app.through) = (settings.zooms, settings.click_through);
         // Before the skins, so that they show up in its colours.
         app.themes = Themes::new(settings.theme, settings.skin_themes);
-        app.begin_wallpaper(settings.theme_wallpaper);
+        app.begin_wallpaper(settings.theme_wallpaper && !app.holds_back());
         for file in files {
             let mut new = app.new_desk(file, true);
             new.quiet = app.folders.wanted;

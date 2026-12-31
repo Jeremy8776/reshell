@@ -169,7 +169,7 @@ fn steps(on: &[PathBuf], wanted: &[PathBuf]) -> (Vec<PathBuf>, Vec<PathBuf>) {
 impl App {
     /// How everything is now.
     pub fn layout_now(&self) -> Layout {
-        let skins = self.switched_on();
+        let skins = self.skins_to_keep();
         let places = self.kept.only(&skins);
         let all = with_packs(&skins).into_iter();
         let picks = all.filter_map(|s| self.themes.pick(&s).cloned().map(|p| (s, p))).collect();
@@ -219,19 +219,25 @@ impl App {
         }
         notes.extend(gone.iter().map(|g| format!("This skin is not there any more: {}", g.display())));
         let was = self.layout_now();
+        // After a safe start some may wait. This says what becomes of them.
+        let waited = self.holds_back();
+        self.nothing_waits();
         // What is not saved yet belongs to the old one.
         self.end_editor();
         self.kept.take(&there, &to.places);
         // Before they are switched on, so that they show up in their colours. Skins that are not in it keep theirs.
         let was_picked = self.themes.picks.clone();
         with_packs(&there).iter().for_each(|s| self.themes.set_pick(s, pick_of(&to.picks, s).cloned()));
-        let (off, on) = steps(&was.skins, &there);
+        let (off, on) = steps(&self.switched_on(), &there);
         off.iter().for_each(|f| notes.extend(self.switch_skin(f, false).err()));
         if !self.desk.on && self.desk.shown {
             // The chosen skin keeps its desk. It may come back at once in another order, and has to begin anew.
             self.desk.clear();
         }
         on.iter().for_each(|f| notes.extend(self.switch_skin(f, true).err()));
+        if waited {
+            notes.extend(self.remember_skins().err());
+        }
         self.stand_anew(&was.places);
         if !same_picks(&was_picked, &self.themes.picks) {
             self.lay_theme();

@@ -50,6 +50,7 @@ use crate::desk::Desk;
 use crate::file_type;
 use crate::menu;
 use crate::permit::Wish;
+use crate::safe;
 use crate::screens::Screen;
 use crate::shortcut;
 use crate::startup;
@@ -293,6 +294,8 @@ impl App {
         values.extend(self.connect_values());
         values.extend(self.add_values());
         values.extend(self.share_values());
+        let called = |f: &Path| skins.iter().find(|s| s.file == f).map(|s| s.name.clone());
+        values.extend(safe::values(self.safe.as_ref(), &on, called));
         let Some(p) = &mut self.panel else { return };
         p.session.my.entry("theme_name".into()).or_insert(Val::Text(String::new()));
         // See `room.rs`.
@@ -400,6 +403,7 @@ impl App {
                 || self.obey_add(&order, &who)
                 || self.obey_share(&order, &who)
                 || self.obey_seeing(&order)
+                || self.obey_safe(&order)
             {
                 continue;
             }

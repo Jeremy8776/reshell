@@ -911,6 +911,13 @@ Looked at on 29/12/2026, with a test for each refusal. Where the tests are: `cra
   put together while running is left out, apart from a few of Rust itself, and those only up to the first quotation mark:
   after it comes the text that was being worked with. Folders are cut off, because they can hold the person's name.
 - Nothing is sent anywhere. The guard gives the taskbar back as before.
+- **After two crashes within five minutes the next start is a safe one** (`crashes.rs`, `safe.rs`), or by hand with `reshell --safe`. No skin is on, the taskbar, the desktop icons,
+  Windows' folders and the wallpaper are as without Reshell, and no keys are taken. The control panel opens and says why, with a switch for each skin that was on.
+  - **Only what is known to be a crash counts**: a panic that ends the program, a fault, and an error of Windows that ends the main loop. While something is hidden the guard also looks at the number that Reshell
+    ended with, which shows the few faults that a process cannot see itself. Without a guard those do not count.
+  - **Not the way round**, with a mark at the start that is taken away at the end: then a power cut, Task Manager and signing out would look like crashes. Task Manager ends a program with the number 1, which says nothing.
+  - Nothing is lost. The settings stay as they are, also the list of skins, so whoever does nothing finds all of it at the next start. When nothing waits any more, everything that was held back comes too.
+  - The count is in `crashes.txt`: a time and a number of a process for each. What cannot be read there is not there, and then Reshell starts as ever.
 
 ## In place of Explorer
 

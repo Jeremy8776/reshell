@@ -2,6 +2,7 @@
 //! kept in its place, or beside it while it shows. In the same way Windows' own icons on the
 //! desktop. The design is in `docs/TASKBAR-RECOVERY.md`.
 use crate::apps;
+use crate::crashes;
 use crate::events::{Event, post};
 use crate::explorer;
 use crate::home;
@@ -55,7 +56,10 @@ pub fn guard() -> Result<(), String> {
 
 /// The guard's whole life after that. See [`taskbar::Guard`].
 pub fn guard_waits() -> Result<(), String> {
-    taskbar::wait_and_give_back(give_all_back, claim).map(|_| ())
+    let ends = crashes::look_after();
+    let done = taskbar::wait_and_give_back(give_all_back, claim).map(|_| ());
+    crashes::looked_after(ends);
+    done
 }
 
 /// The command to get the taskbar back at any time, whoever hid it, and the icons on the desktop if Reshell did.
@@ -113,7 +117,7 @@ pub fn guard_command() -> Result<impl Fn() -> Command + Clone + Send + 'static, 
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     Ok(move || {
         let mut c = Command::new(&me);
-        c.arg("--guard");
+        c.arg("--guard").env(crashes::VARIABLE, std::process::id().to_string());
         // It has to find the same folder, and the current one is another by now.
         if home::trying_out() {
             c.env(home::VARIABLE, home::folder());
@@ -123,18 +127,18 @@ pub fn guard_command() -> Result<impl Fn() -> Command + Clone + Send + 'static, 
 }
 
 impl Takeover {
-    /// Repairs what an earlier run may have left, and hides the taskbar and the icons if the settings say so. The text is what is
-    /// wrong with the settings.
-    pub fn new() -> Result<(Takeover, Option<String>), String> {
+    /// Repairs what an earlier run may have left, and hides the taskbar and the icons if the settings say so. `safe`: hide nothing in this
+    /// run, whatever they say. The text is what is wrong with the settings.
+    pub fn new(safe: bool) -> Result<(Takeover, Option<String>), String> {
         let folder = home::folder();
         let (settings, wrong) = Settings::look(&folder).unwrap_or_else(|e| (Settings::default(), Some(e)));
         let guard = guard_command()?;
         // Each has a guard of its own, and every guard gives back everything.
         let icons =
             IconKeeper::start(Desktop, icon_note(&folder), guard.clone(), || post(Event::DesktopIcons))?;
-        icons.begin(settings.hide_desktop_icons);
+        icons.begin(settings.hide_desktop_icons && !safe);
         let mut keeper = Keeper::start(Explorer, note(&folder), guard, || post(Event::Taskbar))?;
-        keeper.begin(settings.hide_taskbar);
+        keeper.begin(settings.hide_taskbar && !safe);
         let state = keeper.state();
         Ok((Takeover { folder, keeper, icons, state, asked: vec![], windows: vec![], covers: vec![] }, wrong))
     }

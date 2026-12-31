@@ -24,6 +24,7 @@ mod combo;
 mod come_back;
 mod controls;
 mod crash;
+mod crashes;
 mod desk;
 mod desktop;
 mod dials;
@@ -74,6 +75,7 @@ mod readings;
 mod registry;
 mod remembered;
 mod render;
+mod safe;
 mod said;
 mod screen_facts;
 mod screens;
@@ -116,6 +118,7 @@ mod winkey;
 mod zoom;
 
 use args::Todo;
+use safe::{Safe, Why};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::Receiver;
@@ -169,6 +172,7 @@ fn main() -> ExitCode {
             Ok(())
         }),
         Ok(Todo::SignIn) => sign_in(),
+        Ok(Todo::Safe) => start_safe().inspect_err(|e| say(e)),
         Ok(Todo::Open(file)) => open(&file).inspect_err(|e| say(e)),
         Ok(Todo::Show { skins, panel }) => {
             let panel = panel || skins.is_empty() && first_start();
@@ -307,7 +311,7 @@ fn open(file: &Path) -> Result<(), String> {
     if let Some(ours) = std::env::current_exe().ok().as_deref().and_then(Path::parent) {
         std::env::set_current_dir(ours).map_err(|e| e.to_string())?;
     }
-    start(which(&[])?, First::Package(file))
+    start(which(&[])?, First::Package(file), None)
 }
 
 /// What comes up at the start, beside the skins.
@@ -330,7 +334,17 @@ fn show(files: Vec<PathBuf>, named: bool, panel: bool) -> Result<(), String> {
     }
     // Without any skin there is nothing to be seen, so the control panel is the way in.
     let panel = panel || files.is_empty();
-    start(files, if panel { First::Panel } else { First::Nothing })
+    start(files, if panel { First::Panel } else { First::Nothing }, None)
+}
+
+/// The person wants it without skins, because something does not work.
+fn start_safe() -> Result<(), String> {
+    if window::running() {
+        return Err("Reshell is running already. Quit it first, with a right click on its icon beside the clock. Then start it \
+                    with --safe again."
+            .into());
+    }
+    start(which(&[])?, First::Panel, Some(Why::ByHand))
 }
 
 /// Windows has started us after signing in. Nobody looks at a terminal, and nobody has asked for the control panel.
@@ -339,7 +353,7 @@ fn sign_in() -> Result<(), String> {
     if window::running() {
         return Ok(());
     }
-    let done = which(&[]).and_then(|files| start(files, First::Nothing));
+    let done = which(&[]).and_then(|files| start(files, First::Nothing, None));
     done.inspect_err(|e| menu::tell(HWND::default(), e))
 }
 
@@ -353,8 +367,16 @@ fn leave_console() {
     }
 }
 
-fn start(files: Vec<PathBuf>, first: First) -> Result<(), String> {
+/// `safe`: come up without skins, for this reason.
+fn start(mut files: Vec<PathBuf>, first: First, safe: Option<Why>) -> Result<(), String> {
     let _one = only_one()?;
+    let safe = safe.or_else(|| crashes::due().then_some(Why::Crashes));
+    crashes::begin();
+    let safe = safe.map(|why| {
+        crashes::forget();
+        Safe::new(why, std::mem::take(&mut files))
+    });
+    let first = if safe.is_some() && matches!(first, First::Nothing) { First::Panel } else { first };
     startup::repair();
     file_type::repair();
     explorer::repair();
@@ -364,7 +386,7 @@ fn start(files: Vec<PathBuf>, first: First) -> Result<(), String> {
     // Programs that a skin starts are not looked for in the folder Reshell was started from.
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let _ = home.map(std::env::set_current_dir);
-    let done = run(files, fallback, first);
+    let done = run(files, fallback, first, safe);
     // Everything of ours is gone, and the taskbar is back. A file that is just being copied is not left half done.
     changes::finish();
     done.map_err(|e| {
@@ -398,7 +420,12 @@ fn ready() -> windows::core::Result<DispatcherQueueController> {
     }
 }
 
-fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, first: First) -> windows::core::Result<()> {
+fn run(
+    files: Vec<PathBuf>,
+    fallback: reshell_skin::Skin,
+    first: First,
+    safe: Option<Safe>,
+) -> windows::core::Result<()> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     let _queue = ready()?;
     // For files that are carried with the mouse.
@@ -407,7 +434,7 @@ fn run(files: Vec<PathBuf>, fallback: reshell_skin::Skin, first: First) -> windo
     // Ctrl+C and closing the terminal quit in the same way as the menu.
     let _ = unsafe { SetConsoleCtrlHandler(Some(console_ends), true) };
     // The first events are the contents of the files; the panels appear with them.
-    let mut app = app::App::new(files, fallback)?;
+    let mut app = app::App::new(files, fallback, safe)?;
     match first {
         First::Nothing => {}
         First::Panel => events::post(events::Event::Icon),

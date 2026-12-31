@@ -3,7 +3,7 @@
 //! People hand such a file to others, so it holds nothing of theirs: no title of a window, no typed text, no name of a
 //! skin and no folder. A message is only written down if it is known where all of it comes from; the place in the
 //! source says the rest. Nothing is sent anywhere.
-use crate::{home, load, store};
+use crate::{crashes, home, load, store};
 use std::backtrace::Backtrace;
 use std::fmt::Write;
 use std::panic::PanicHookInfo;
@@ -17,6 +17,10 @@ const KEPT: usize = 5;
 const LINE: &str = "----------------------------------------\n";
 const ABOUT: &str =
     "What went wrong in Reshell, the newest first. There are no names, titles or texts of yours in here.\n";
+
+/// What Rust says of a panic that it cannot stop, before it ends the program.
+const LAST_WORDS: [&str; 2] =
+    ["panic in a function that cannot unwind", "panic in a destructor during cleanup"];
 
 /// From now on, a sudden end is written down.
 pub fn watch() {
@@ -38,20 +42,32 @@ fn panicked(info: &PanicHookInfo) {
         Some(s) => Some(s.to_string()),
         None => info.payload().downcast_ref::<String>().and_then(|s| harmless(s)),
     };
+    if ends(info) {
+        crashes::count();
+    }
     let _ =
         write!(what, "\n{}", said.as_deref().unwrap_or("(The message is left out. It could be private.)"));
     let names = functions(&Backtrace::force_capture().to_string());
     keep(&format!("{what}\n{}\n{names}", steps()));
 }
 
+/// Whether the program is at its end after this panic. In another thread of ours only that thread is, unless Windows had called it.
+fn ends(info: &PanicHookInfo) -> bool {
+    let last = info.payload().downcast_ref::<&'static str>();
+    let last = last.is_some_and(|s| LAST_WORDS.iter().any(|w| s.starts_with(w)));
+    last || std::thread::current().name() == Some("main")
+}
+
 /// The main loop ended with this error of Windows.
 pub fn stopped(code: i32) {
+    crashes::count();
     keep(&format!("Windows refused something: 0x{code:08X}"));
 }
 
 /// Windows ends us, for example because memory was used that is not ours.
 unsafe extern "system" fn fallen(p: *const EXCEPTION_POINTERS) -> i32 {
     if let Some(r) = unsafe { p.as_ref().and_then(|p| p.ExceptionRecord.as_ref()) } {
+        crashes::count();
         let at = offset(r.ExceptionAddress as usize);
         keep(&format!("exception 0x{:08X} at {at}\n{}", r.ExceptionCode.0, steps()));
     }
@@ -213,10 +229,11 @@ mod tests {
     }
 
     /// Run this test again in a process of its own, because the hooks are for all threads. Gives what was written.
-    fn end_in_a_child(test: &str, how: fn()) -> String {
+    fn end_in_a_child(test: &str, counts: bool, how: fn()) -> String {
         const HERE: &str = "RESHELL_CRASH_TEST";
         if std::env::var_os(HERE).is_some() {
             watch();
+            crashes::begin();
             how();
         }
         let folder = std::env::temp_dir().join(format!("reshell-{test}-{}", std::process::id()));
@@ -228,7 +245,10 @@ mod tests {
             .unwrap();
         assert!(!done.status.success());
         let text = std::fs::read_to_string(folder.join(FILE)).unwrap();
+        let counted = std::fs::read_to_string(folder.join("crashes.txt")).unwrap_or_default();
         std::fs::remove_dir_all(folder).unwrap();
+        let ends = counted.lines().filter(|l| !l.starts_with('#')).count();
+        assert_eq!(ends == 1, counts, "{counted}");
         let user = std::env::var("USERNAME").unwrap_or("?".into());
         assert!(!text.contains(&user) && !text.contains(":\\") && text.contains(" +"), "{text}");
         text
@@ -236,7 +256,7 @@ mod tests {
 
     #[test]
     fn a_panic_is_written_down_without_its_text() {
-        let text = end_in_a_child("a_panic_is_written_down_without_its_text", || {
+        let text = end_in_a_child("a_panic_is_written_down_without_its_text", false, || {
             panic!("the title is {}", std::hint::black_box("Letter to Ada"))
         });
         assert!(text.contains("panic at reshell/src/crash.rs:") && text.contains("left out"), "{text}");
@@ -244,8 +264,20 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_that_nothing_can_stop_counts_as_a_crash() {
+        extern "system" fn called_by_windows() {
+            panic!("no")
+        }
+        let text = end_in_a_child("a_panic_that_nothing_can_stop_counts_as_a_crash", true, || unsafe {
+            SetErrorMode(SEM_NOGPFAULTERRORBOX);
+            called_by_windows()
+        });
+        assert!(text.contains(LAST_WORDS[0]), "{text}");
+    }
+
+    #[test]
     fn a_fault_that_is_no_panic_is_written_down() {
-        let text = end_in_a_child("a_fault_that_is_no_panic_is_written_down", || unsafe {
+        let text = end_in_a_child("a_fault_that_is_no_panic_is_written_down", true, || unsafe {
             // Windows need not make a report of its own.
             SetErrorMode(SEM_NOGPFAULTERRORBOX);
             RaiseException(0xE000_0001, 0, None)

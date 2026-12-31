@@ -19,6 +19,12 @@ use std::collections::BTreeSet;
 
 /// Parts of one panel, not counting how often a list repeats them.
 const MOST_AT_ONCE: usize = 2000;
+/// The control panel has all of its pages in one panel. It is not a file of somebody else.
+const MOST_OF_OURS: usize = 4 * MOST_AT_ONCE;
+
+fn most(rd: &Reader) -> usize {
+    if rd.own { MOST_OF_OURS } else { MOST_AT_ONCE }
+}
 const DEEPEST: usize = 24;
 
 pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
@@ -100,7 +106,7 @@ impl Walk<'_> {
         for i in inside(self.skin, part) {
             let n = self.size(i, in_list || is_list);
             sum = sum.zip(n).map(|(a, b)| a.saturating_add(b));
-            if sum.is_none_or(|s| s > MOST_AT_ONCE) {
+            if sum.is_none_or(|s| s > most(self.rd)) {
                 break;
             }
         }
@@ -121,8 +127,8 @@ fn nesting(rd: &Reader, skin: &Skin, seen: &Seen) -> bool {
     }
     for (p, at) in skin.panels.iter().zip(&seen.panels) {
         let n = panel_content(p).fold(0usize, |n, i| n.saturating_add(w.done[i].unwrap_or(0)));
-        if n > MOST_AT_ONCE {
-            rd.report(*at, format!("[panel.{}] holds more than {MOST_AT_ONCE} parts", p.name));
+        if n > most(rd) {
+            rd.report(*at, format!("[panel.{}] holds more than {} parts", p.name, most(rd)));
             good = false;
         }
     }

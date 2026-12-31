@@ -36,6 +36,7 @@ impl Page {
         session.my.extend(super::connect_page::made());
         session.my.extend(super::add_page::made());
         session.my.extend(super::share_page::made());
+        session.my.extend(crate::safe::values(None, &[], |_| None));
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
         let who = Who { panel: MAIN, screen: 7, key, app: None, event: Record::new() };
@@ -630,4 +631,17 @@ fn everything_can_be_reached_on_every_screen() {
             p.all_in_reach();
         }
     }
+}
+
+#[test]
+fn a_safe_start_shows_its_skins_first() {
+    use crate::safe::{Safe, Why, values};
+    let at = super::Browse::default();
+    let mut p = Page::new(&Facts { at: &at, ..full(&[]) }, LEAST);
+    let usual = p.stops();
+    let were = vec![PathBuf::from("skins/a/skin.toml"), PathBuf::from("skins/b/skin.toml")];
+    p.session.my.extend(values(Some(&Safe::new(Why::Crashes, were)), &[], |_| None));
+    let more: Vec<_> = p.stops().into_iter().skip(SIDE.len() + FRAME.len()).take(4).collect();
+    assert_eq!(more, ["switch", "switch", "safe_again", "safe_leave"]);
+    assert_eq!(p.stops().len(), usual.len() + 4, "the rest is there as well");
 }

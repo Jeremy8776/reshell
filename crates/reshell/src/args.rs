@@ -23,6 +23,8 @@ Reshell shows panels on the screen. A skin file decides what they are.
                             --zoom: as large as with this zoom of the person, 50 to 300 percent
   reshell --ask             ask you something for another program: takes a question as JSON, waits, and gives back the
                             word on the button that you press in a skin. See docs/ASK.md
+  reshell --safe            start without skins, with the taskbar and all keys as without Reshell, and the control panel open.
+                            Reshell does this by itself after it has crashed twice within five minutes
   reshell --restore         give the Windows taskbar and the icons on the desktop back, and stop hiding them
 
 With RESHELL_HOME set to a folder, Reshell keeps its settings there and runs beside other copies.
@@ -60,6 +62,8 @@ pub enum Todo {
     Restore,
     /// Another program wants an answer from the person.
     Ask,
+    /// Without skins, because something does not work. See `safe.rs`.
+    Safe,
     /// Windows starts Reshell after signing in, because the person has switched that on. See `startup.rs`.
     SignIn,
     /// Windows about files, in a process of their own. Only Reshell itself starts it. See `helper`.
@@ -91,6 +95,7 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Todo, String> {
             "--help" | "-h" | "/?" => return Ok(Todo::Help),
             "--restore" => return Ok(Todo::Restore),
             "--ask" => return Ok(Todo::Ask),
+            "--safe" => return Ok(Todo::Safe),
             startup::OPTION => return Ok(Todo::SignIn),
             helper::OPTION => {
                 let job = args.next().and_then(|j| helper::Job::parse(&j));
@@ -255,6 +260,7 @@ mod tests {
         assert_eq!(p("--check a.reskin"), Ok(Todo::Check("a.reskin".into())));
         assert_eq!(p("-h"), Ok(Todo::Help));
         assert_eq!(p("--restore"), Ok(Todo::Restore));
+        assert_eq!(p("--safe"), Ok(Todo::Safe));
         assert_eq!(p("--ask"), Ok(Todo::Ask));
         assert_eq!(p("--sign-in"), Ok(Todo::SignIn));
         assert!(p("--hide-taskbar").is_err() && p("--check a b").is_err());

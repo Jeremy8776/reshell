@@ -41,8 +41,88 @@ padding = [0, 10, 18, 0]
 gap = 10
 align = "top"
 scroll = true
-content = ["head_packs", "home_folders", "steps_part"]
-when."my.has_now" = { content = ["head_now", "now", "head_packs", "home_folders", "steps_part"] }
+content = ["safe_part", "head_packs", "home_folders", "steps_part"]
+when."my.has_now" = { content = ["safe_part", "head_now", "now", "head_packs", "home_folders", "steps_part"] }
+
+# After a safe start: why there are no skins, and the way back. See safe.rs.
+[part.safe_part]
+type = "column"
+width = "fill"
+content = []
+when."my.safe" = { content = ["safe_card"] }
+
+[part.safe_card]
+type = "column"
+width = "fill"
+gap = 12
+padding = [14, 16]
+radius = 12
+background = "side"
+border = "accent"
+content = ["safe_name", "safe_says", "safe_buttons"]
+when."my.safe_some" = { content = ["safe_name", "safe_says", "safe_skins", "safe_buttons"] }
+
+[part.safe_name]
+text = "A safe start"
+width = "fill"
+text_align = "left"
+text_weight = 600
+
+[part.safe_says]
+text = "{my.safe_text}"
+width = "fill"
+text_align = "left"
+wrap = true
+
+[part.safe_skins]
+type = "list"
+of = "my.safe_skins"
+each = "safe_skin"
+direction = "column"
+width = "fill"
+gap = 6
+
+[part.safe_skin]
+type = "row"
+width = "fill"
+content = ["safe_skin_name", "switch"]
+
+[part.safe_skin_name]
+text = "{item.label}"
+width = "fill"
+text_align = "left"
+
+[part.safe_buttons]
+type = "row"
+align = "left"
+gap = 8
+content = ["safe_again"]
+when."my.safe_some" = { content = ["safe_again", "safe_leave"] }
+
+[part.safe_again]
+text = "{my.safe_on}"
+padding = [8, 13]
+radius = 9
+background = "accent"
+color = "on_accent"
+border = "none"
+move = "calm"
+on.click = "run safe_on"
+when.hover = { opacity = 0.9 }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.safe_leave]
+text = "Leave the others off"
+padding = [8, 13]
+radius = 9
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run safe_off"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
 
 [part.head_now]
 text = "On now"
