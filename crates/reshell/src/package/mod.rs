@@ -19,12 +19,13 @@ pub use install::install;
 pub use make::{Made, file_name, keep, make, said_by};
 pub use renew::{Older, older, update};
 
+use crate::fonts::{self, shape};
 use crate::permit::{self, Wish};
 use crate::scripts;
 use crate::update::Version;
 use reshell_files::unzip;
 use reshell_skin::{Files, LiveSkin, Pack, Skin, Theme};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -155,6 +156,24 @@ impl Package {
         self.files.get(ICON).filter(|_| self.several).map(Vec::as_slice)
     }
 
+    /// The names of the font files in it, each once.
+    pub fn fonts(&self) -> Vec<&str> {
+        let all: BTreeSet<&str> = self.files.keys().map(|n| last(n)).filter(|n| shape::is_font(n)).collect();
+        all.into_iter().collect()
+    }
+
+    /// The fonts that this skin names and that are not in here.
+    fn lacks(&self, skin: &Inside) -> Vec<String> {
+        let near = if skin.folder.is_empty() { String::new() } else { format!("{}/", skin.folder) };
+        let shared = format!("{}/", fonts::own::FOLDER);
+        let of = |folder: &str| -> Vec<(PathBuf, &[u8])> {
+            let its = |n: &str| n.strip_prefix(folder).is_some_and(|n| !n.contains('/') && shape::is_font(n));
+            self.files.iter().filter(|f| its(f.0)).map(|(n, b)| (n.into(), &b[..])).collect()
+        };
+        let folders = [Some(of(&near)), self.several.then(|| of(&shared))];
+        fonts::not_among(skin.live.skin(), &folders.into_iter().flatten().collect::<Vec<_>>())
+    }
+
     /// Run the scripts of all skins once, with nothing in reach, to find what goes wrong in them.
     pub fn try_out(&self) -> Result<(), String> {
         for s in &self.skins {
@@ -175,6 +194,10 @@ impl Package {
             permit::name(&p.version),
             permit::name(&p.licence)
         );
+        let fonts = self.fonts();
+        if !fonts.is_empty() {
+            out += &format!("It brings fonts, which only it uses: {}\n", fonts.join(", "));
+        }
         for s in &self.skins {
             out += &format!("\n{}\n", s.name());
             let wants = s.wants();
@@ -183,6 +206,12 @@ impl Package {
             }
             wants.iter().for_each(|w| out += &format!("  It will ask to {w}\n"));
             s.online().iter().for_each(|o| out += &format!("  {o}\n"));
+            for f in self.lacks(s) {
+                out += &format!(
+                    "  It uses the font \"{}\", which is not in the package. Where nobody has installed that, the Windows font takes its place.\n",
+                    permit::name(&f)
+                );
+            }
         }
         out
     }

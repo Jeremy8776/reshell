@@ -82,7 +82,7 @@ impl App {
 
     /// The bars of the desk at hand, in the size they have at rest.
     fn measure(&mut self) {
-        self.use_font(&self.desk.live.skin().font.clone());
+        self.use_fonts();
         let skin = self.desk.live.skin();
         let session = self.desk.session.at_rest();
         let world = World {
@@ -94,7 +94,7 @@ impl App {
             pins: &self.bar.pins,
             notices: self.bar.notices(&self.desk),
         };
-        let fonts = Fonts(&self.gfx);
+        let fonts = Fonts(&self.gfx, &self.desk.letters);
         let stage = Stage { skin, session: &session, world: &world, m: &fonts };
         let mut out = vec![];
         for (p, id) in self.places() {

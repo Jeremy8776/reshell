@@ -75,6 +75,7 @@ impl App {
         }
         if change == Change::Skin {
             self.desk.images.forget();
+            self.desk.letters.forget();
             self.desk.look_up_needs();
             if self.desk.shown {
                 self.start_skin();

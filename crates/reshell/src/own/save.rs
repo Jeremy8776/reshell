@@ -1,5 +1,6 @@
 //! Writing a skin file without ever leaving half of one behind, and copying a skin.
 use super::packs::root_of;
+use crate::fonts;
 use crate::theme;
 use reshell_skin::MAX_BYTES;
 use std::io::{Read, Write};
@@ -61,7 +62,7 @@ pub fn put(file: &Path, new: &[u8]) -> std::io::Result<()> {
 const MOST: usize = 99;
 const MOST_FILES: usize = 500;
 
-/// Copy the skin with its scripts, pictures and `sample.json` to a new folder beside it, or beside its pack: the copy is
+/// Copy the skin with its scripts, pictures, fonts and `sample.json` to a new folder beside it, or beside its pack: the copy is
 /// the person's own. Returns the new skin file.
 pub fn copy(file: &Path) -> Result<PathBuf, String> {
     let fail = |e: std::io::Error| format!("The skin cannot be copied: {e}");
@@ -86,13 +87,16 @@ pub fn copy(file: &Path) -> Result<PathBuf, String> {
     for e in std::fs::read_dir(from).map_err(fail)?.flatten().take(MOST_FILES) {
         let kind = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
         let sample = e.file_name() == crate::render::SAMPLE;
-        if (sample || matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg")) && e.path().is_file() {
+        let its = matches!(&kind[..], "luau" | "png" | "jpg" | "jpeg" | "ttf" | "otf");
+        if (sample || its) && e.path().is_file() {
             all.push(e.path());
         }
     }
+    // The copy leaves the pack, so the fonts of that come along. One of its own with the same name counts for more.
+    all.extend(fonts::own::folders(file).iter().skip(1).flat_map(|p| fonts::own::files_in(p)));
     for f in &all {
-        let Some(name) = f.file_name() else { continue };
-        std::fs::copy(f, to.join(name)).map_err(fail)?;
+        let Some(new) = f.file_name().map(|n| to.join(n)).filter(|n| !n.exists()) else { continue };
+        std::fs::copy(f, new).map_err(fail)?;
     }
     // Its own come first, so one of the pack with the same folder is not taken.
     for theme in theme::places_of(file).iter().flat_map(|p| theme::files_in(p)) {
@@ -185,6 +189,28 @@ mod tests {
         assert_eq!(got, Some(pick(new.parent().unwrap().join("themes/mint/theme.toml"))));
         let all = pick(top.join("themes/moss/theme.toml"));
         assert_eq!(theme::copied(Some(&all), &from, &new), Some(all));
+        std::fs::remove_dir_all(top).unwrap();
+    }
+
+    #[test]
+    fn a_copy_brings_its_fonts_and_those_of_its_pack() {
+        let top = std::env::temp_dir().join(format!("reshell-copy-fonts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&top);
+        let pack = top.join("skins/neon");
+        for (f, text) in [
+            ("clock/skin.toml", "a"),
+            ("clock/one.ttf", "own"),
+            ("fonts/one.ttf", "of the pack"),
+            ("fonts/two.OTF", "two"),
+            ("fonts/OFL.txt", "a licence"),
+        ] {
+            std::fs::create_dir_all(pack.join(f).parent().unwrap()).unwrap();
+            std::fs::write(pack.join(f), text).unwrap();
+        }
+        let new = copy(&pack.join("clock/skin.toml")).unwrap();
+        let its = |f: &str| std::fs::read_to_string(new.parent().unwrap().join(f)).ok();
+        assert_eq!((its("one.ttf").as_deref(), its("two.OTF").as_deref()), (Some("own"), Some("two")));
+        assert!(fonts::own::folders(&new).len() == 1, "it is in no pack any more");
         std::fs::remove_dir_all(top).unwrap();
     }
 

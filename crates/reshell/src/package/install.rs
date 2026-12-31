@@ -62,8 +62,9 @@ pub(super) fn plain_name(name: &str) -> String {
 
 fn folder_name(name: &str) -> String {
     let name = plain_name(name);
-    // `themes` is a folder beside skins in every other place, and Windows keeps names such as `con` for itself.
-    if name.is_empty() || name == "themes" || !super::rules::sound(&name) {
+    // `themes` and `fonts` are folders beside skins in every other place, and Windows keeps names such as `con` for itself.
+    if name.is_empty() || name == "themes" || name == crate::fonts::own::FOLDER || !super::rules::sound(&name)
+    {
         format!("skin-{name}")
     } else {
         name

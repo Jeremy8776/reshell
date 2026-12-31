@@ -1,6 +1,7 @@
 //! Paints text, reads pictures, and measures text for the layout.
 use crate::events::Image;
-use reshell_skin::{Align, Measure, Text};
+use crate::fonts::Lettering;
+use reshell_skin::{Align, Measure, Text, Typeface};
 use smooth_compose::{Align as Side, Bitmap, Gfx, Painter, TextStyle};
 use smooth_shapes::color::Color;
 use smooth_shapes::{Rect, rect};
@@ -19,12 +20,18 @@ use windows::core::HSTRING;
 /// does not have: the same sign looks different in Chinese, Japanese and Korean.
 pub fn painter() -> windows::core::Result<Rc<Gfx>> {
     let gfx = Gfx::new()?;
-    let mut name = [0u16; LOCALE_NAME_MAX_LENGTH as usize];
-    let n = unsafe { GetUserDefaultLocaleName(&mut name) };
-    if n > 1 {
-        gfx.shared.set_locale(&String::from_utf16_lossy(&name[..n as usize - 1]));
+    let tag = language();
+    if !tag.is_empty() {
+        gfx.shared.set_locale(&tag);
     }
     Ok(gfx)
+}
+
+/// A tag such as `ja-JP`, or nothing.
+pub fn language() -> String {
+    let mut name = [0u16; LOCALE_NAME_MAX_LENGTH as usize];
+    let n = unsafe { GetUserDefaultLocaleName(&mut name) };
+    String::from_utf16_lossy(&name[..(n.max(1) - 1) as usize])
 }
 
 /// The newest icon of each window, with its version.
@@ -33,24 +40,45 @@ pub type Pictures = HashMap<u64, (u32, Rc<Bitmap>)>;
 /// Larger pictures are made smaller when they are read. No panel shows more.
 pub const MOST_PIXELS: u32 = 1024;
 
-pub struct Fonts<'a>(pub &'a Gfx);
+/// Measures the text of one skin.
+pub struct Fonts<'a>(pub &'a Gfx, pub &'a Lettering);
 
 impl Measure for Fonts<'_> {
     fn line(&self, text: &str, size: f32, weight: u16) -> (f32, f32) {
-        self.0.shared.measure(text, size, weight, None)
+        self.faced(text, size, weight, &Typeface::default())
+    }
+    fn faced(&self, text: &str, size: f32, weight: u16, face: &Typeface) -> (f32, f32) {
+        self.1.measure(self.0, text, size, weight, face)
     }
 }
 
-pub fn text(p: &mut Painter, t: &Text, ink: Color) {
-    let align = match t.align {
+/// The side that the lines of a text keep to.
+pub fn side(a: Align) -> Side {
+    match a {
         Align::At(x, _) if x < 0.25 => Side::Left,
         Align::At(x, _) if x > 0.75 => Side::Right,
         _ => Side::Center,
-    };
-    let style = TextStyle { size: t.size, weight: t.weight, align, color: ink, wrap: false };
+    }
+}
+
+/// What typing adds to a text: what is chosen behind the letters, and where the next one goes in front of them.
+pub fn typing(p: &mut Painter, t: &Text, ink: Color, letters: impl FnOnce(&mut Painter)) {
     if let Some(r) = t.selected {
         p.fill(r, 2.0, ink.alpha(ink.a * 0.3));
     }
+    letters(p);
+    if let Some(r) = t.caret {
+        p.fill(r, 0.0, ink);
+    }
+}
+
+/// Plain text. Anything else about letters is in [`crate::fonts`].
+pub fn text(p: &mut Painter, t: &Text, ink: Color) {
+    let style = TextStyle { size: t.size, weight: t.weight, align: side(t.align), color: ink, wrap: false };
+    typing(p, t, ink, |p| lines(p, t, style));
+}
+
+fn lines(p: &mut Painter, t: &Text, style: TextStyle) {
     for (line, r) in &t.lines {
         if t.caret.is_some() {
             // While typing the text may be longer than its field, and moves along inside it.
@@ -61,9 +89,6 @@ pub fn text(p: &mut Painter, t: &Text, ink: Color) {
         } else {
             p.text(line, *r, style);
         }
-    }
-    if let Some(r) = t.caret {
-        p.fill(r, 0.0, ink);
     }
 }
 

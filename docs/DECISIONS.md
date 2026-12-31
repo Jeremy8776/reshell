@@ -29,7 +29,25 @@ Choices made since December 2026. The goal and Jeremy's own decisions are in `BR
   A similar part with a place of its own does not count: without `clock`, `start` still has its `lock`. What needs the part
   to mean anything, such as `each` of a list or a place beside it, is still a mistake.
 - Unknown settings are errors. Every number has a range. Files over 256 KiB are refused.
-- Limits: 32 panels and 400 parts for each skin, one font for all of it. The control panel comes inside Reshell and may have more parts.
+- Limits: 32 panels and 400 parts for each skin. The control panel comes inside Reshell and may have more parts.
+
+## Letters
+
+- **What changes the room of a text is kept apart from what does not** (`lettering.rs`). A font, italic, spacing and capitals count when a text is measured. A shadow and an outline lie around it and move nothing, so
+  they can come under the mouse without the panel jumping.
+- **Plain text goes the old way.** The painter of the vendored crate does it, with one question more. Only text that needs something else goes to `crates/reshell/src/fonts`, which sets it with DirectWrite and
+  hands the pixels over. That crate is an unchanged copy, and it keeps to itself what it paints on.
+- **A shadow and an outline are stencils with a colour, as the letters are** (`draw/below.rs`), so their colours glide in the compositor and nothing is painted again. They are larger than the part, so nothing is cut off there.
+  They are worked out from the pixels of the letters: that works the same for every font and for emoji.
+- **The outline lies behind the letters.** One that eats into them makes small text hard to read, and that is what it is for.
+- **Default: a soft dark shadow close by**, 1 down and 4 soft. The colour alone is enough to say. None of the default widgets uses it: all of their text has a ground of its own.
+- **A font belongs to the skin that brings it.** It is in memory for that skin alone (an in-memory loader of DirectWrite), and never in Windows. So two skins can bring different fonts of one name, nothing stays behind, and no
+  administrator is asked. The price: two skins with the same font have it in memory twice.
+- **One rule for where fonts lie:** beside `skin.toml`, as pictures and scripts do, and in the folder `fonts` of a pack for all of its skins. A second place inside a skin would only be one more thing to look up.
+- **A font is a stranger's file that Windows reads.** So its beginning and its table of contents are checked first (`shape.rs`): a known kind, every table inside the file and none twice, all that letters need, and at most 16 MB.
+  Collections and fonts for websites are refused. What is inside the tables is checked by DirectWrite.
+- **A font that is not there is no mistake.** The skin works with the Windows font. `--check`, the message on the screen and the page of a package say so.
+- **A skin that names no font reads none**, also when there are font files beside it.
 
 ## Several skins at once
 

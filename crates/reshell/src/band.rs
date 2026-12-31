@@ -102,13 +102,14 @@ impl App {
 
     /// Whether there is a picture or a letter right here, and not only the room that is kept for it.
     fn on_ink(&mut self, view: usize, x: i32, y: i32) -> bool {
-        self.use_font(&self.desk.live.skin().font.clone());
+        self.use_fonts();
         let v = &self.desk.views[view];
         let (Some(n), Some(at)) = (v.hit(x, y, Instant::now()), place(v, x, y)) else { return false };
         let Art::Text(t) = &n.art else { return n.art != Art::None };
         let at = (at.0 - n.touch.x, at.1 - n.touch.y);
+        let letters = &self.desk.letters;
         t.lines.iter().any(|(text, r)| {
-            let wide = self.gfx.shared.measure(text, t.size, t.weight, None).0.min(r.w);
+            let wide = letters.measure(&self.gfx, text, t.size, t.weight, &t.face).0.min(r.w);
             let left = r.x + if let Align::At(x, _) = t.align { (r.w - wide) * x } else { 0.0 };
             (left..left + wide).contains(&at.0) && (r.y..r.bottom()).contains(&at.1)
         })

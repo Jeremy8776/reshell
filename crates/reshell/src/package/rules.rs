@@ -5,6 +5,8 @@
 //! Invariant: a name that passes here can be put behind a folder of ours and leads to a new file inside it, on every Windows. So it
 //! has no way up, no drive, no stream, no name of a device, and is not there twice in other letters.
 use super::{ICON, PACK, SKIN, THEME};
+use crate::fonts::own::FOLDER as FONTS;
+use crate::fonts::shape::{self, is_font};
 use crate::render::SAMPLE;
 use reshell_files::unzip::Entry;
 use reshell_skin::MAX_BYTES;
@@ -22,8 +24,8 @@ const LONGEST: usize = 80;
 const SIGNS: &str = " -_.,()[]+&'!@#~";
 /// Windows takes these for devices, whatever comes after a dot.
 const DEVICES: [&str; 6] = ["con", "prn", "aux", "nul", "conin$", "conout$"];
-/// Texts for people, with or without an ending.
-const TEXTS: [&str; 4] = ["readme", "licence", "license", "credits"];
+/// Texts for people, with or without an ending. Many free fonts come with their licence in a file called `OFL.txt`.
+const TEXTS: [&str; 5] = ["readme", "licence", "license", "credits", "ofl"];
 
 pub fn ending(name: &str) -> String {
     name.rsplit_once('.').map(|n| n.1.to_lowercase()).unwrap_or_default()
@@ -64,7 +66,7 @@ pub fn belongs(name: &str, several: bool) -> bool {
 fn in_skin(parts: &[&str]) -> bool {
     match parts {
         [SKIN | SAMPLE] => true,
-        [one] => ending(one) == "luau" || is_picture(one) || is_text(one),
+        [one] => ending(one) == "luau" || is_picture(one) || is_font(one) || is_text(one),
         ["themes", _, one] => in_theme(one),
         _ => false,
     }
@@ -72,6 +74,11 @@ fn in_skin(parts: &[&str]) -> bool {
 
 fn in_theme(name: &str) -> bool {
     name == THEME || is_picture(name)
+}
+
+/// Whether it belongs into the folder with the fonts of a pack.
+pub fn with_fonts(name: &str) -> bool {
+    is_font(name) || is_text(name)
 }
 
 fn is_text(name: &str) -> bool {
@@ -83,8 +90,12 @@ fn is_text(name: &str) -> bool {
 /// The whole list, before anything is unpacked.
 pub fn fit(all: &[Entry], several: bool) -> Result<(), String> {
     let (mut been, mut room) = (HashSet::new(), MOST_IN_ALL);
+    // One called like that can also be a skin.
+    let shared = several && !all.iter().any(|e| e.name == format!("{FONTS}/{SKIN}"));
     for e in all {
-        if !belongs(&e.name, several) {
+        let odd =
+            shared && e.name.split_once('/').is_some_and(|(folder, one)| folder == FONTS && !with_fonts(one));
+        if odd || !belongs(&e.name, several) {
             // It can be anything, so it is shown with nothing in it that turns the sentence round.
             let name: String = e.name.escape_debug().take(LONGEST).collect();
             return Err(format!(
@@ -94,7 +105,11 @@ pub fn fit(all: &[Entry], several: bool) -> Result<(), String> {
         if !been.insert(e.name.to_lowercase()) {
             return Err(format!("{} is in it twice", e.name));
         }
-        let most = if is_picture(&e.name) { MOST_PICTURE } else { MAX_BYTES };
+        let most = match () {
+            _ if is_font(&e.name) => shape::MOST_BYTES as usize,
+            _ if is_picture(&e.name) => MOST_PICTURE,
+            _ => MAX_BYTES,
+        };
         if e.size > most {
             return Err(format!("{} is larger than {} KB", e.name, most >> 10));
         }
@@ -105,7 +120,7 @@ pub fn fit(all: &[Entry], several: bool) -> Result<(), String> {
         return Ok(());
     }
     let folders = all.iter().filter_map(|e| e.name.split_once('/')).map(|n| n.0);
-    let folders: HashSet<&str> = folders.filter(|f| *f != "themes").collect();
+    let folders: HashSet<&str> = folders.filter(|f| *f != "themes" && !(shared && *f == FONTS)).collect();
     if let Some(f) = folders.iter().find(|f| !all.iter().any(|e| e.name == format!("{f}/{SKIN}"))) {
         return Err(format!("there is no {SKIN} in {f}"));
     }
@@ -116,9 +131,12 @@ pub fn fit(all: &[Entry], several: bool) -> Result<(), String> {
     }
 }
 
-/// A picture begins as pictures of its kind do. Windows would look at what is in it and not at its name, and then use any of the
+/// A font is looked at more closely, because Windows reads all of it. A picture begins as pictures of its kind do. Windows would look at what is in it and not at its name, and then use any of the
 /// many readers that programs have added to it.
 pub fn is_what_it_says(name: &str, bytes: &[u8]) -> Result<(), String> {
+    if is_font(name) {
+        return shape::looked_at(bytes).map_err(|why| format!("{name} {why}"));
+    }
     let good = match &ending(name)[..] {
         "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "jpg" | "jpeg" => bytes.starts_with(b"\xFF\xD8\xFF"),

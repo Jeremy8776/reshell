@@ -11,6 +11,7 @@ use crate::app::{App, FIRST_WAKE, OWN_WAKE};
 use crate::blocks::Row;
 use crate::changes::Changes;
 use crate::draw::Images;
+use crate::fonts::Lettering;
 use crate::hand::Hold;
 use crate::notice::{Message, Notice};
 use crate::permit::Permits;
@@ -77,6 +78,8 @@ pub struct Desk {
     /// The answer could not be read or kept. The person knows, and is not asked again until they do something.
     pub vain: bool,
     pub images: Images,
+    /// Its fonts, and all of its text that is not plain.
+    pub letters: Lettering,
     /// A new picture is needed.
     pub changed: bool,
     /// Panels that show up now are simply there, instead of opening.
@@ -119,6 +122,7 @@ impl Desk {
             vain: false,
             scripts: Scripts::default(),
             images: Images::new(place),
+            letters: Lettering::new(file.clone()),
             file,
             file_name,
             live: LiveSkin::new(first),
@@ -303,6 +307,11 @@ impl App {
 
     /// Letters are measured and painted in the font of the desk at hand. Changing it forgets all sizes, so
     /// that only happens when the two differ.
+    pub fn use_fonts(&mut self) {
+        self.desk.letters.follow(self.desk.live.skin());
+        self.use_font(&self.desk.live.skin().font.clone());
+    }
+
     pub fn use_font(&mut self, font: &str) {
         if self.font != font {
             self.gfx.shared.set_family(font);

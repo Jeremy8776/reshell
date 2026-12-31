@@ -114,7 +114,7 @@ pub fn show(
                 let ink = if mask.is_some() { Color::WHITE } else { new.look.ink };
                 let k = c.scale * new.sharp;
                 layer.paint(new.rect.w, new.rect.h, k, |p| match &new.art {
-                    Art::Text(t) => paint::text(p, t, ink),
+                    Art::Text(t) => c.letters.text(c.gfx, p, t, ink),
                     Art::Symbol { symbol, size } => p.icon(*symbol, p.area(), *size, ink),
                     Art::Icon { app, .. } => {
                         if let Some((_, b)) = c.pictures.get(app) {
@@ -250,19 +250,36 @@ fn place(
         layer.stretch()?;
         layer.visual.SetSize(Vector2 { X: w, Y: h })?;
     }
+    hang(&layer.visual, n, (w, h), 0.0, nums, c.scale)
+}
+
+/// The same for what lies behind the letters and is this much larger on every side, in physical pixels.
+pub(super) fn anchor(v: &ContainerVisual, n: &Node, margin: f32, nums: &Numbers, scale: f32) -> Result<()> {
+    hang(v, n, ((n.rect.w * scale).ceil(), (n.rect.h * scale).ceil()), margin, nums, scale)
+}
+
+fn hang(
+    v: &impl Interface,
+    n: &Node,
+    (w, h): (f32, f32),
+    margin: f32,
+    nums: &Numbers,
+    scale: f32,
+) -> Result<()> {
     // Text keeps to its side, everything else to the middle.
     let side = match &n.art {
         Art::Text(t) => match t.align {
             Align::At(x, _) => x,
-            Align::Fill => 0.5,
+            Align::Fill => 0.0,
         },
         _ => 0.5,
     };
-    let (gw, gh) = ((n.rect.w * c.scale).round(), (n.rect.h * c.scale).round());
-    let at = format!("Vector3((p.w - {gw}) * {side:?}, (p.h - {gh}) * 0.5, 0)");
-    nums.tie(&layer.visual, h!("Offset"), &at)?;
-    nums.tie(&layer.visual, h!("CenterPoint"), &format!("Vector3({:?}, {:?}, 0)", w * side, h / 2.0))?;
-    nums.tie(&layer.visual, h!("Scale"), "Vector3(Max(p.g, 0), Max(p.g, 0), 1)")
+    let (gw, gh) = ((n.rect.w * scale).round(), (n.rect.h * scale).round());
+    let at = format!("Vector3((p.w - {gw}) * {side:?} - {margin:?}, (p.h - {gh}) * 0.5 - {margin:?}, 0)");
+    nums.tie(v, h!("Offset"), &at)?;
+    let middle = format!("Vector3({:?}, {:?}, 0)", w * side + margin, h / 2.0 + margin);
+    nums.tie(v, h!("CenterPoint"), &middle)?;
+    nums.tie(v, h!("Scale"), "Vector3(Max(p.g, 0), Max(p.g, 0), 1)")
 }
 
 #[cfg(test)]

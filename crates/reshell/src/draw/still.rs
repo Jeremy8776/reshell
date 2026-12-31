@@ -1,7 +1,7 @@
 //! What the compositor shows at one moment, read from the movements that `drive` keeps, as a scene that `flat` can
 //! paint. Only for films of a skin: nothing of it is on a screen, and the compositor's own pictures cannot be read back.
 //!
-//! shortcut: a text on its way to another size and the value of a ring are already there. Film them once a skin needs it.
+//! shortcut: a text on its way to another size, its shadow, and the value of a ring are already there. Film them once a skin needs it.
 use super::Sheet;
 use super::drive::{C, N, Numbers};
 use super::piece::{Kids, Piece};
@@ -33,6 +33,8 @@ fn look(n: &Numbers, (k, now): Moment) -> Look {
         border: color(n, C::Border, now),
         under: color(n, C::Under, now),
         ink: color(n, C::Ink, now),
+        shade: Color::BLACK.alpha(0.0),
+        rim: Color::BLACK.alpha(0.0),
     }
 }
 
@@ -61,7 +63,8 @@ impl Piece {
     fn still(&self, known: &Known, m: Moment) -> Option<Node> {
         let mut n = known.get(&self.key)?.clone();
         let away = |i| (self.nums.at(i, m.1) - self.nums.goal(i)) / m.0;
-        n.look = look(&self.nums, m);
+        // The colours behind letters have numbers of their own.
+        n.look = Look { shade: n.look.shade, rim: n.look.rim, ..look(&self.nums, m) };
         // `flat` puts places on whole pixels, as they are at rest. On the way there they are anywhere.
         n.look.x += away(N::X);
         n.look.y += away(N::Y);
