@@ -272,7 +272,7 @@ first keeps its place**:
   dragged. All bars at an edge have one middle, except those with `margin = 0`, which touch the edge. A person can join
   bars. Then yours may get as thick as another one, in its colours, with straight ends where they meet.
 - **The desktop**: panels with `place = "free"` line up with each other while a person drags one, and make way for it. The person can also choose several and put them in a group. Your skin needs nothing for that and does
-  not learn of it. One with `drag = false`, `screens` or `window = true` is never moved for another one. Without a hand nothing moves: if two skins start at the same `x` and `y`, they lie on each other.
+  not learn of it. One with `drag = false`, `screens` or `window = true` is never moved for another one. When your panel gets larger, or opens where another one is, the lower one steps aside until there is room again. Two panels of your own skin that lie on each other stay so until the person drags one.
 - **`shortcut`, `windows_key` and `alt_tab`**: the first skin with such a panel gets the keys. One with keys of its own leaves the shortcut to the next.
 - **`reserve`**: windows leave room as far as the last bar that asks for it.
 

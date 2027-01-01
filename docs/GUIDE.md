@@ -137,6 +137,9 @@ Drag one bar close to another. They reach out for each other, and when you let g
 **Line up.** Near another widget, the one in your hand snaps beside it with an even gap, or to the same edge or middle. Widgets in the way make room, and go back when you move on. Hold Shift to put it exactly
 where you want it, also on top of another.
 
+**They keep out of each other's way.** When a widget gets larger by itself, such as a calendar on a day with more events, those below it move down, and come back when it shrinks. The same happens when you switch a widget on where
+another one stands. One that is pinned stays, and so does one that you have laid on another with Shift.
+
 **Choose several.** The chosen ones have a blue line around them.
 
 | You want to | Do this |

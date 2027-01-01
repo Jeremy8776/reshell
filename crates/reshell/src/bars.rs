@@ -106,6 +106,7 @@ impl App {
         let App { desk, rest, kept, screens, .. } = self;
         let all = std::iter::once(desk).chain(rest).filter(|d| !d.own && d.shown && d.twin.is_none());
         all.filter(|d| !matches!(d.hold, Hold::Panel(_))).for_each(|d| recall(d, kept, screens));
+        self.stay_aside();
     }
 
     /// Whether the person has dragged a panel of the chosen skin.

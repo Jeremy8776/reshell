@@ -211,5 +211,6 @@ impl App {
         let Some(screen) = self.screens.iter().find(|s| s.id == w.screen).map(|s| s.name) else { return };
         let at = if exact || laid { At::Laid(w.at.x, w.at.y) } else { At::Free(w.at.x, w.at.y) };
         self.kept.keep(who.file(), &who.panel, screen, at);
+        self.at_home_here(who);
     }
 }

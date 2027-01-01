@@ -31,8 +31,20 @@ pub fn meet(a: Rect, b: Rect) -> bool {
     a.x < b.right() + g && b.x < a.right() + g && a.y < b.bottom() + g && b.y < a.bottom() + g
 }
 
+/// Whether they really lie on each other, by more than a rounded pixel.
+pub fn overlap(a: Rect, b: Rect) -> bool {
+    a.x + SLACK < b.right() && b.x + SLACK < a.right() && a.y + SLACK < b.bottom() && b.y + SLACK < a.bottom()
+}
+
+/// The numbers of these from top to bottom, and side by side from left to right.
+pub fn rows(all: &[Rect]) -> Vec<usize> {
+    let mut out: Vec<usize> = (0..all.len()).collect();
+    out.sort_by(|a, b| all[*a].y.total_cmp(&all[*b].y).then(all[*a].x.total_cmp(&all[*b].x)));
+    out
+}
+
 /// By how much `one` can not be moved, because it would be too near to `other` then.
-fn barred(one: Rect, other: Rect) -> Rect {
+pub fn barred(one: Rect, other: Rect) -> Rect {
     rect(
         other.x - GAP - one.right(),
         other.y - GAP - one.bottom(),
@@ -46,7 +58,7 @@ fn inside(r: &Rect, (x, y): (f32, f32)) -> bool {
 }
 
 /// The smallest way to somewhere free, for one that is `away` already. `bounds` is from where to where it can go at all.
-fn nearest(away: (f32, f32), bounds: Rect, barred: &[Rect]) -> Option<(f32, f32)> {
+pub fn nearest(away: (f32, f32), bounds: Rect, barred: &[Rect]) -> Option<(f32, f32)> {
     let way = |(x, y): (f32, f32)| x.hypot(y) + STAYING * (x - away.0).hypot(y - away.1);
     // The nearest free place is at home, or just beside something that bars the way.
     let line = |from: f32, to: f32, sides: &dyn Fn(&Rect) -> [f32; 2]| {
@@ -65,7 +77,7 @@ fn nearest(away: (f32, f32), bounds: Rect, barred: &[Rect]) -> Option<(f32, f32)
 }
 
 /// How far `all` of this can be moved on the screen. A little room stays at its ends, unless it is nearer to one already.
-fn bounds(all: Rect, area: (f32, f32)) -> Rect {
+pub fn bounds(all: Rect, area: (f32, f32)) -> Rect {
     let one = |from: f32, long: f32, most: f32| {
         let (first, last) = (from.clamp(0.0, GAP), from.max(most - GAP - long).min((most - long).max(0.0)));
         (first.min(from) - from, last.max(from.min(most - long)) - from)

@@ -113,6 +113,7 @@ mod tests {
         let mut p = places(&["a", "b", "c"]);
         p.group(&[who("a"), who("c")]);
         p.keep(Path::new("c"), "box", 7, At::Laid(208.0, 0.5));
+        p.lies_over(&who("c"), true);
         p.write(&folder).unwrap();
         let back = Places::read(&folder);
         std::fs::remove_dir_all(folder).unwrap();

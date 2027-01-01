@@ -239,13 +239,14 @@ By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, wit
 - **Groups:** by resting beside one, by the menu with a real click, with three, moved after a restart, with one whose skin was off meanwhile, pulled apart with Shift and by the menu, and with "Put it back".
 - Two of them to another screen, one that is thrown onto others, one that is pinned, and one that is caught while it makes way.
 - The ten free widgets that come with Reshell and the three of Frosted Glass, with their files unchanged: pulled apart from one heap, then all chosen and moved.
+- **Without a hand:** one grows, the two below it go down by the same and come back when it shrinks. The same after a restart, with places from before that lie on each other, with a pinned one, and with one laid on another with Shift. The
+  calendar of Frosted Glass with two tasks, and Notes below it.
 
 How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
 
 ## Known limits
 
 - **The German of the control panel** has not been checked by a native speaker. [What stays in English](TRANSLATING.md#what-is-translated).
-- **Widgets make way only for a hand.** One that gets larger by itself, or two that start in the same place, can lie on each other until you drag one.
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
 - What you connect is only read, so a calendar or a list elsewhere cannot be changed from here. Of the services with a sign-in only Google comes with Reshell, others need [a description](SERVICES.md).

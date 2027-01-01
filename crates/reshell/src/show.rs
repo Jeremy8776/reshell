@@ -80,6 +80,13 @@ impl App {
             self.at_skins(App::refresh_desk)?;
             self.follow_readings();
         }
+        // Last, because now it is known how large all of them are. Once more, when what has moved is another size there.
+        for _ in 0..MOST_ROUNDS {
+            if !self.settle_widgets() {
+                break;
+            }
+            self.at_skins(App::refresh_desk)?;
+        }
         // Whatever has come to the top by now.
         self.sort_merged();
         Ok(())
@@ -327,6 +334,7 @@ impl App {
             self.effects = effects;
             self.hauled.clear();
             self.drop_carried();
+            self.all_home();
             self.data.taste = effects.taste;
             self.keep_panel_in_place(&before);
             // Some may be gone, and others back.

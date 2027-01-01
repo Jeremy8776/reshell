@@ -30,15 +30,15 @@ const SNAP: Spring = Spring::new(50.0, 0.85);
 const ALONG: [f32; 2] = [46.0, 30.0];
 const FAR: f32 = 900.0;
 /// Making way, and going home again.
-const GIVE: Spring = Spring::new(15.0, 0.82);
+pub(super) const GIVE: Spring = Spring::new(15.0, 0.82);
 /// What the hand has let go.
 const REST: Spring = Spring::new(24.0, 0.78);
 
 /// Where the skin has a widget before the program moves it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Was {
-    spot: Option<(f32, f32)>,
-    laid: bool,
+pub(super) struct Was {
+    pub spot: Option<(f32, f32)>,
+    pub laid: bool,
 }
 
 struct Other {
@@ -118,17 +118,17 @@ impl App {
     /// How this panel of the skin at hand gets to its place.
     pub fn widget_moves(&self, panel: &str) -> Moves {
         let c = self.widgets.carried.as_ref().filter(|_| has_widgets(&self.desk));
-        c.map_or(Moves::default(), |c| c.moves(&self.desk.file, panel, self.desk.zoom))
+        c.map_or_else(|| self.steps_aside(panel), |c| c.moves(&self.desk.file, panel, self.desk.zoom))
     }
 
-    fn was(&mut self, who: &Bar) -> Was {
+    pub(super) fn was(&mut self, who: &Bar) -> Was {
         let s = self.desk_of(who).map(|d| &d.session);
         s.map_or(Was::default(), |s| Was {
             spot: s.spots.get(&who.panel).copied(),
             laid: s.laid.contains(&who.panel),
         })
     }
-    fn put(&mut self, who: &Bar, to: Was) {
+    pub(super) fn put(&mut self, who: &Bar, to: Was) {
         let Some(d) = self.desk_of(who) else { return };
         let s = &mut d.session;
         let before = Was { spot: s.spots.get(&who.panel).copied(), laid: s.laid.contains(&who.panel) };
@@ -403,8 +403,13 @@ impl App {
             if loose { At::Free(raw.0, raw.1) } else { At::Laid(now[0].x, now[0].y) },
         ));
         let (by, seen): (_, Vec<Bar>) = (c.gone(), c.all.iter().map(|m| m.0.clone()).collect());
+        let on = |r: &Rect| shift && others.iter().any(|o| meet(*r, *o));
+        let over: Vec<Bar> =
+            c.all.iter().zip(&now).filter(|(_, r)| on(r)).map(|(m, _)| m.0.clone()).collect();
         for (who, at) in &todo {
             self.kept.keep(who.file(), &who.panel, screen, *at);
+            self.kept.lies_over(who, over.contains(who));
+            self.at_home_here(who);
         }
         if !flew {
             let groups: Vec<Bar> = seen.iter().flat_map(|b| self.kept.group_of(b)).collect();

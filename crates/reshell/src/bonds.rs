@@ -18,6 +18,8 @@ pub struct Tie {
     pub pinned: bool,
     /// The number that all bars have that are joined, and its place among them.
     pub bond: Option<(u32, u32)>,
+    /// The person has laid this widget on others with Shift, so it stays there.
+    pub over: bool,
 }
 
 impl Tie {
@@ -28,17 +30,15 @@ impl Tie {
             (None, None) => None,
             (group, order) => Some((group??, order??)),
         };
-        let pinned = match text("pinned") {
-            None => false,
-            Some(t) => t.parse().ok()?,
-        };
-        Some(Tie { pinned, bond })
+        let yes = |n| text(n).map_or(Some(false), |t| t.parse().ok());
+        Some(Tie { pinned: yes("pinned")?, bond, over: yes("over")? })
     }
 
     pub fn lines(&self) -> String {
         let pinned = if self.pinned { "pinned = \"true\"\n" } else { "" };
         let bond = |(group, order)| format!("joined = \"{group}\"\norder = \"{order}\"\n");
-        pinned.to_string() + &self.bond.map(bond).unwrap_or_default()
+        let over = if self.over { "over = \"true\"\n" } else { "" };
+        pinned.to_string() + over + &self.bond.map(bond).unwrap_or_default()
     }
 }
 
@@ -84,6 +84,15 @@ impl Places {
     pub fn tie_of(&self, b: &Bar) -> Tie {
         let its = self.0.iter().find(|k| k.skin == b.skin && k.panel == b.panel);
         its.map(|k| k.tie).unwrap_or_default()
+    }
+
+    /// Whether the person has given it a place.
+    pub fn knows(&self, b: &Bar) -> bool {
+        self.0.iter().any(|k| k.skin == b.skin && k.panel == b.panel)
+    }
+
+    pub fn lies_over(&mut self, b: &Bar, over: bool) {
+        self.one(b).into_iter().for_each(|k| k.tie.over = over);
     }
 
     /// This one and all that it is joined to, in their order along the edge.
@@ -317,7 +326,7 @@ mod tests {
         std::fs::remove_dir_all(folder).unwrap();
         // A copy is pinned like the first one, but joined to nothing.
         p.copy(Path::new("b"), Path::new("copy"));
-        assert_eq!(p.tie(Path::new("copy"), "bar"), Tie { pinned: true, bond: None });
+        assert_eq!(p.tie(Path::new("copy"), "bar"), Tie { pinned: true, bond: None, over: false });
     }
 
     #[test]
@@ -325,8 +334,17 @@ mod tests {
         let of =
             |all: &[(&str, &'static str)]| Tie::parse(&|n: &str| all.iter().find(|a| a.0 == n).map(|a| a.1));
         assert_eq!(of(&[]), Some(Tie::default()));
-        assert_eq!(of(&[("joined", "3"), ("order", "1")]), Some(Tie { pinned: false, bond: Some((3, 1)) }));
-        for wrong in [&[("joined", "3")][..], &[("joined", "x"), ("order", "1")], &[("pinned", "yes")]] {
+        assert_eq!(of(&[("over", "true")]), Some(Tie { over: true, ..Tie::default() }));
+        assert_eq!(
+            of(&[("joined", "3"), ("order", "1")]),
+            Some(Tie { pinned: false, bond: Some((3, 1)), over: false })
+        );
+        for wrong in [
+            &[("joined", "3")][..],
+            &[("joined", "x"), ("order", "1")],
+            &[("pinned", "yes")],
+            &[("over", "yes")],
+        ] {
             assert_eq!(of(wrong), None, "{wrong:?}");
         }
     }

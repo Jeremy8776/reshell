@@ -114,7 +114,10 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   - **Choosing takes the keyboard** to the widget that was clicked, as with any window. So Esc needs no hook and is taken from no other program, and goes back where it was after that. Shift does nothing new in text fields and in lists of
     files, where it had a meaning already.
   - Movement: the one in the hand goes with it, and only the last bit to where it snaps is on a spring. Those that go along follow a little later the further away they are.
-  - Nothing of this runs at rest. Without a hand no widget is looked at.
+  - **Without a hand they step aside, but their home stays** (`widgets/aside.rs`). Jeremy showed a calendar that had grown over the notes below it. Of two, the lower one goes, so the one that grows does not jump away under the mouse, and a
+    whole column moves down. Only home is kept on the disk, and the rest is worked out from there, so nothing creeps away over the days. Places from before count as in the way only where they really lie on each other. What was laid on
+    another one with Shift has `over = "true"` in `places.toml` and is left alone. So are two panels of one skin that the person has not dragged, because its author wanted them so.
+  - Nothing of this runs at rest. It is worked out anew only when a widget has another size or place, or comes or goes.
 - **When nothing works**, and only then, the starter skin that is built in is shown. Otherwise a skin that has never
   worked shows nothing but its message. Messages about several skins stand one above the other.
 - **Readings are shared.** The clock, the load, the volume and so on are read once for all skins, and only what an open

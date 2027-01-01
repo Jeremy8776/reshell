@@ -9,10 +9,12 @@
 //! - `line_up`: the places that the one in the hand snaps to.
 //! - `groups`: what is kept about groups.
 //! - `carry`: from the first step of the hand until it lets go.
+//! - `aside`: what they do for each other when no hand is at work.
 //! - `choice`: which ones are chosen, and what the menu and the keyboard do with them.
 //!
 //! Everything here is in device-independent pixels of the real screen. Two skins can have different sizes, so the pixels of a
 //! skin mean nothing to the others.
+mod aside;
 pub mod carry;
 mod choice;
 mod groups;
@@ -23,7 +25,7 @@ use crate::app::App;
 use crate::bonds::Bar;
 use crate::desk::Desk;
 use crate::view::View;
-use reshell_skin::{Layer, Place, Rect, rect};
+use reshell_skin::{Layer, Panel, Place, Rect, Scene, rect};
 use std::time::Instant;
 
 pub use carry::Carried;
@@ -37,6 +39,11 @@ pub struct Widgets {
     pub chosen: Vec<Bar>,
     /// The one that was clicked last with Shift, and when.
     last: Option<(Bar, Instant)>,
+    /// Those that have stepped aside for one that has grown or come, and who is on the way now.
+    aside: Vec<aside::Aside>,
+    easing: Vec<Bar>,
+    /// What all of them looked like when that was worked out.
+    look: Option<u64>,
 }
 
 /// One that can be seen now.
@@ -49,15 +56,20 @@ pub struct Widget {
     pub at: Rect,
     /// The person can drag it, and with others.
     pub moves: bool,
+    /// It would, but the person has pinned it.
+    pub pinned: bool,
 }
 
-/// The panel in this view of this desk, if it is a widget.
-fn widget(d: &Desk, v: &View) -> Option<Widget> {
+/// The panel in this view of this desk and what it shows, if it is a widget.
+fn seen<'d>(d: &'d Desk, v: &'d View) -> Option<(&'d Panel, &'d Scene)> {
     let p = d.live.skin().panels.get(v.panel)?;
     let s = v.scene.as_ref().filter(|s| s.open && v.shown())?;
-    if p.base.place != Some(Place::Free) || p.window || d.session.aside.contains_key(&p.name) {
-        return None;
-    }
+    let free = p.base.place == Some(Place::Free) && !p.window && !d.session.aside.contains_key(&p.name);
+    free.then_some((p, s))
+}
+
+fn widget(d: &Desk, v: &View) -> Option<Widget> {
+    let (p, s) = seen(d, v)?;
     // On whole physical pixels, as it is drawn. So the gap beside it is even too.
     let (k, real) = (v.screen.scale, v.screen.scale / d.zoom);
     let px = |v: f32| (v * k).round() / real;
@@ -68,6 +80,7 @@ fn widget(d: &Desk, v: &View) -> Option<Widget> {
         at: rect(px(s.rest.0), px(s.rest.1), px(s.body.rect.w), px(s.body.rect.h)),
         // One on several screens has the same place on each of them, so it can not make way on one.
         moves: p.drag && p.screens.is_none() && !v.through,
+        pinned: false,
     })
 }
 
@@ -82,7 +95,8 @@ impl App {
         let all =
             self.skins().filter(|d| has_widgets(d)).flat_map(|d| d.views.iter().filter_map(|v| widget(d, v)));
         let pinned = |w: &Widget| self.kept.joined_to(&w.who).iter().any(|b| self.kept.tie_of(b).pinned);
-        all.map(|w| Widget { moves: w.moves && !pinned(&w), ..w }).collect()
+        let all = all.map(|w| (pinned(&w), w));
+        all.map(|(p, w)| Widget { moves: w.moves && !p, pinned: w.moves && p, ..w }).collect()
     }
 
     /// The one in this view of the skin at hand.

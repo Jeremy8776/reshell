@@ -8,7 +8,7 @@ An update replaces the skins that come with Reshell, but never your copies, your
 
 ### New
 
-- **Widgets know of each other.** While you drag one, it lines up with the others, with an even gap, and those that are in its way make room. None ends up on top of another.
+- **Widgets know of each other.** While you drag one, it lines up with the others, with an even gap, and those that are in its way make room. When one gets larger by itself, those below it step aside and come back later. None ends up on top of another.
 - **Several widgets at once.** Shift and a click chooses one more, and Shift with a double-click chooses all on that screen. Drag one of them and all go along. Esc lets them go.
 - **Groups of widgets.** Rest a widget beside another one until both get a blue line, and let go. Or choose some and take "Group these widgets" in the menu of Shift and right click, or Ctrl+G. A group moves as one, also
   after a restart. [How it works](docs/GUIDE.md#widgets-together).
