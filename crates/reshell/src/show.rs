@@ -244,6 +244,7 @@ impl App {
                     view.cover(self.covered.contains(&id));
                 }
                 view.panel = p;
+                view.under_mouse = self.desk.session.hover.as_ref().is_some_and(|h| within(h, &view.key));
                 if self.desk.repaint {
                     view.forget_strip();
                 }

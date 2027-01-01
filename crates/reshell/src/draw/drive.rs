@@ -163,6 +163,17 @@ impl Numbers {
         Ok(())
     }
 
+    /// Everything that still moves is where it goes, now.
+    pub fn arrive(&mut self, now: Instant) -> Result<()> {
+        self.stop();
+        for i in 0..COUNT {
+            if self.tracks[i].done(now).is_some() {
+                self.go(i, self.tracks[i].goal(), Way::jump(now))?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn color(&mut self, c: C, to: Color, way: Way) -> Result<()> {
         // An unseen colour takes on the tone it fades to, or it would pass through black.
         let first = c as usize;

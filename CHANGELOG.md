@@ -4,6 +4,14 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
+## Not released yet
+
+### Better
+
+- **Scrolling a long list,** such as a folder with many files, takes less than half the work for files that come into sight for the first time, and about a third less for the others. Rows are used again instead of made anew, and what they say no longer fades in while you scroll.
+- **A dock that swells under the mouse** takes a third to a half less work for each movement.
+- **Notifications** take less than a tenth of the work while none comes or goes. A new one still shows up within three seconds.
+
 ## 0.3.0 (31/12/2026)
 
 ### New

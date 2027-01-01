@@ -15,7 +15,7 @@ use crate::helper::pictures::Of;
 use crate::wanted::About;
 use maker::{Makers, Want};
 use reshell_skin::{Node, Photo, Photos, Rect};
-use reshell_sources::path_of;
+use reshell_sources::Paths;
 use smooth_compose::Bitmap;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -58,6 +58,8 @@ pub struct Thumbs {
     pub photos: Rc<Photos>,
     /// The skins do not know yet.
     pub news: bool,
+    /// There is no picture of some file, so the icon of its kind may have to be asked for. For the skins that is no news.
+    again: bool,
 }
 
 /// The size to ask for where this many pixels are to be filled.
@@ -113,14 +115,15 @@ impl Thumbs {
     fn came(&mut self, id: u64, bytes: Option<usize>) -> Vec<u64> {
         self.makers.done(id);
         let Some(of) = self.asked.remove(&id) else { return vec![] };
-        self.news = true;
         let Some(bytes) = bytes else {
+            self.again = true;
             if self.without.len() >= MOST_WITHOUT {
                 self.without.clear();
             }
             self.without.insert(id);
             return vec![];
         };
+        self.news = true;
         self.made.insert(id, Made { of, bytes, seen: self.round });
         let photos = Rc::make_mut(&mut self.photos);
         let (all, key) = match of {
@@ -185,11 +188,11 @@ fn way<'a>(about: &'a About, c: &'a Card) -> Option<(&'a str, &'a [String], &'a 
 }
 
 /// Where to get the large icon from.
-fn large(w: &Whose) -> Option<Of> {
+fn large(w: &Whose, paths: &mut Paths) -> Option<Of> {
     match w {
         Whose::Ending(e) => Some(Of::Ending(e.clone())),
         Whose::Folder => Some(Of::Folder),
-        Whose::Own { root, inside, file, .. } => path_of(root, inside, file).ok().map(Of::Icon),
+        Whose::Own { root, inside, file, .. } => paths.of(root, inside, file).ok().map(Of::Icon),
         Whose::Program(_) => None,
     }
 }
@@ -205,6 +208,7 @@ impl App {
             seen[from..].iter_mut().for_each(|w| w.1 *= v.screen.scale);
         }
         let t = &mut self.thumbs;
+        t.again = false;
         if seen.is_empty() && t.asked.is_empty() {
             return;
         }
@@ -217,20 +221,21 @@ impl App {
         }
         // In the order in which they are shown.
         found.sort_by_key(|f| f.0);
-        let mut out = vec![];
+        // All that wait are asked for again after each picture that has come, and most of them are in one folder.
+        let (mut out, mut paths) = (vec![], Paths::default());
         for (i, about, c) in found {
             let pixels = size_for(seen[i].1);
             let stamp: [u64; 2] = c.stamp.into();
             let id = self.files.number(("thumbnail", c.id, stamp, pixels));
             let inside = || {
                 let (root, inside, file) = way(about, c)?;
-                Some((Of::Inside(path_of(root, inside, file).ok()?), pixels))
+                Some((Of::Inside(paths.of(root, inside, file).ok()?), pixels))
             };
             if !c.folder && t.need(id, Owner::File(c.id), inside, &mut out) || seen[i].1 <= SMALL as f32 {
                 continue;
             }
             let id = self.files.number(("large", c.picture));
-            t.need(id, Owner::Icon(c.picture), || Some((large(&c.whose)?, LARGE)), &mut out);
+            t.need(id, Owner::Icon(c.picture), || Some((large(&c.whose, &mut paths)?, LARGE)), &mut out);
         }
         t.makers.want(out);
         let makers = &t.makers;
@@ -254,6 +259,9 @@ impl App {
                 d.changed |= d.shown;
             }
         }
+        if self.thumbs.again {
+            self.ask_thumbnails();
+        }
     }
 }
 
@@ -271,7 +279,7 @@ mod tests {
     fn each_picture_is_made_once() {
         let mut t = Thumbs::default();
         assert_eq!(need(&mut t, 7, Owner::File(1)), (true, 1));
-        assert!(t.came(7, Some(100)).is_empty() && t.news);
+        assert!(t.came(7, Some(100)).is_empty() && t.news && !t.again);
         assert_eq!(t.photos.thumbs[&1], (7, 0));
         assert_eq!(need(&mut t, 7, Owner::File(1)), (true, 0));
         // The file has changed, and until then the old one stays.
@@ -281,7 +289,8 @@ mod tests {
         assert_eq!(t.photos.thumbs[&1], (8, 0));
         // There is none, and nobody asks again.
         need(&mut t, 9, Owner::File(2));
-        assert!(t.came(9, None).is_empty());
+        t.news = false;
+        assert!(t.came(9, None).is_empty() && t.again && !t.news, "nothing else is to be shown");
         assert_eq!(need(&mut t, 9, Owner::File(2)), (false, 0));
         assert!(t.came(33, Some(5)).is_empty() && !t.holds(33), "nobody has asked for it");
     }

@@ -1890,8 +1890,8 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
   panel has been told of, not one that came a moment later.
 - Windows can switch this off for all programs. Then the source has `failed`. `"settings notification_access"` opens the right page of Windows Settings.
   It needs no more than `notifications = true`. Reshell never changes that setting itself.
-- A new one shows up within three seconds. A counter on a bar that is always there means looking all the time, which costs about 1.4% of one processor
-  core. A panel that you open costs nothing while it is closed.
+- A new one shows up within three seconds. Reshell looks all the time for a counter on a bar that is always there, but asks Windows only when something has
+  changed. A panel that you open costs nothing while it is closed.
 - For a pop-up of your own, give a panel that is always open `opacity = 0` and `when."data.news.fresh" = { opacity = 1 }`. Windows' own pop-ups come as well,
   until you switch them off in Windows.
 

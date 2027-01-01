@@ -1,7 +1,8 @@
 //! The notifications in Windows' notification centre, and dismissing them.
 //!
 //! Windows tells only programs with a package when there is a new one, so this looks again and again, and only while somebody
-//! shows them. A look tells which there are. What one says is read once.
+//! shows them. A look tells which there are. What one says is read once. Most of the time it only looks whether Windows has written
+//! to its store since, which costs next to nothing.
 //!
 //! Invariants:
 //! - Windows is never asked for access, because that could show a question or change a setting of the person.
@@ -9,6 +10,7 @@
 //! - What they say is told to whoever asked and to nobody else. It is in no message about an error.
 use crate::listing::local;
 use crate::pressing::Buttons;
+use crate::toast_store::{Stamp, stamp};
 use crate::wait::wait;
 use crate::{Answer, Tell, Worker};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -24,6 +26,8 @@ use windows::core::Result;
 
 /// One look at 19 of them costs about 40 ms of a processor, here and in Windows together. See `docs/DECISIONS.md`.
 const EVERY: Duration = Duration::from_secs(3);
+/// So long it believes the store that nothing is new. Nobody promises that the store says so.
+const BELIEVED: Duration = Duration::from_secs(30);
 /// How long one that has just come counts as fresh.
 const FRESH: Duration = Duration::from_secs(6);
 /// How long Windows may take to dismiss one. It is not told meanwhile, and comes back if it is still there then.
@@ -159,6 +163,23 @@ impl Memory {
     }
 }
 
+impl Memory {
+    /// Windows has nothing new. What is known gets older all the same. `None`: one may come back, and only Windows knows.
+    fn again(&mut self, now: Instant) -> Option<Noticed> {
+        let known = self.known.iter().map(|k| (k.1.id, k.0, ())).collect();
+        // None of them is read, as they all are known.
+        self.leaving.is_empty().then(|| self.look(known, now, |_| Notice::default()))
+    }
+}
+
+/// What the last whole look found in the store, and when that was.
+type Looked = (Option<Stamp>, Instant);
+
+/// Whether Windows has to be asked again.
+fn whole(last: Option<Looked>, store: Option<Stamp>, now: Instant) -> bool {
+    last.is_none_or(|(was, at)| store.is_none() || was != store || now - at >= BELIEVED)
+}
+
 /// Lines stay, and nothing else that cannot be seen.
 pub fn plain(t: &str, most: usize) -> String {
     let t = t.trim().replace("\r\n", "\n");
@@ -210,6 +231,7 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let mut memory: Option<Memory> = None;
     let mut last: Option<Answer<Noticed>> = None;
+    let mut looked: Option<Looked> = None;
     let mut buttons: Option<Buttons> = None;
     let dismiss = |memory: &mut Option<Memory>, all: Vec<u32>| {
         let Ok(l) = Listener::Current() else { return };
@@ -226,6 +248,7 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
             return;
         }
         for t in first.into_iter().chain(line.try_iter()) {
+            looked = None;
             match t {
                 // What they said is forgotten as soon as nobody shows it.
                 Todo::Watch(false) => (memory, last) = (None, None),
@@ -246,7 +269,19 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
             }
         }
         let Some(m) = &mut memory else { continue };
-        let got = found().map(|f| m.look(f, Instant::now(), read)).map(|mut n| {
+        // Before the look: what comes during it is looked at again.
+        let (store, now) = (stamp(), Instant::now());
+        let known = (!whole(looked, store, now)).then(|| m.again(now)).flatten();
+        let got = known.map_or_else(
+            || {
+                let got = found().map(|f| m.look(f, Instant::now(), read));
+                // Without an answer there is nothing to go by.
+                looked = got.is_ok().then_some((store, now));
+                got
+            },
+            Ok,
+        );
+        let got = got.map(|mut n| {
             buttons.iter_mut().for_each(|b| b.dress(&mut n.all));
             n
         });
@@ -304,6 +339,29 @@ mod tests {
             assert_eq!(look(&mut stays, &[(1, 10), (2, 20)], now).0.len(), 1);
             assert_eq!(look(&mut stays, &[(1, 10), (2, 20)], now + LEAVING), (vec![2, 1], false));
         }
+    }
+
+    #[test]
+    fn windows_is_asked_when_its_store_has_changed_or_after_a_while() {
+        let (now, a, b) = (Instant::now(), Some([(1, 1), (2, 2)]), Some([(1, 1), (3, 2)]));
+        assert!(whole(None, a, now), "the first time, and after every order");
+        assert!(!whole(Some((a, now)), a, now + EVERY));
+        assert!(whole(Some((a, now)), b, now + EVERY));
+        assert!(whole(Some((a, now)), a, now + BELIEVED));
+        assert!(whole(Some((None, now)), None, now + EVERY), "without a store nobody can say");
+    }
+
+    #[test]
+    fn what_is_known_gets_older_without_asking_windows() {
+        let (mut m, now) = (Memory::default(), Instant::now());
+        look(&mut m, &[(1, 10)], now);
+        look(&mut m, &[(1, 10), (2, 20)], now);
+        let told = |n: Option<Noticed>| n.map(|n| (n.all.iter().map(|n| n.id).collect::<Vec<_>>(), n.fresh));
+        assert_eq!(told(m.again(now)), Some((vec![2, 1], true)));
+        let later = m.again(now + FRESH).unwrap();
+        assert!(!later.fresh && later.all.iter().all(|n| n.title == "x"), "what they say is still known");
+        m.leaving.push((2, now + LEAVING));
+        assert_eq!(told(m.again(now)), None, "it may come back");
     }
 
     #[test]

@@ -138,69 +138,26 @@ impl Tone {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Images;
+    use super::super::trial::{self, text};
     use super::*;
-    use crate::fonts::Lettering;
-    use crate::screens::Effects;
     use reshell_skin::*;
-    use std::collections::HashMap;
-    use std::time::{Duration, Instant};
-
-    /// The text of a skin with only one, at rest or under the mouse.
-    fn text(more: &str, hover: bool) -> Node {
-        let skin = parse(&format!("[panel.p]\ncontent=['t']\n[part.t]\ntext='x'\n{more}")).unwrap();
-        let mut session = Session::default();
-        session.adopt(&skin);
-        session.hover = hover.then(|| "p@1/t".into());
-        let (data, notices) = (Data::default(), Default::default());
-        let world = World {
-            data: &data,
-            names: reshell_skin::DayNames::english(),
-            apps: &[],
-            programs: &[],
-            tray: &[],
-            active: None,
-            pins: &[],
-            notices: &notices,
-        };
-        struct Ten;
-        impl Measure for Ten {
-            fn line(&self, text: &str, _: f32, _: u16) -> (f32, f32) {
-                (text.len() as f32 * 10.0, 20.0)
-            }
-        }
-        let stage = Stage { skin: &skin, session: &session, world: &world, m: &Ten };
-        let scene = stage.build(0, Area { id: 1, size: (800.0, 600.0) }, &[]);
-        scene.body.find("p@1/t").unwrap().clone()
-    }
+    use std::time::Duration;
 
     #[test]
     fn a_shadow_comes_glides_and_goes_and_plain_text_has_nothing_of_it() {
-        let _queue = crate::ready().unwrap();
-        let gfx = crate::paint::painter().unwrap();
-        let (images, letters) = (Images::new("".into()), Lettering::new("skin.toml".into()));
-        let now = Instant::now();
-        let c = Ctx {
-            gfx: &gfx,
-            scale: 1.5,
-            now,
-            effects: Effects { animation: true, transparency: true, taste: None },
-            pictures: &HashMap::new(),
-            images: &images,
-            letters: &letters,
-            wall: None,
-            first: false,
-            repaint: false,
-            held: false,
-        };
-        let nums = Numbers::new(&gfx).unwrap();
+        trial::with(shadow);
+    }
+
+    fn shadow(c: &Ctx) {
+        let now = c.now;
+        let nums = Numbers::new(c.gfx).unwrap();
         let way = c.way(&Motion { spring: Some(Spring::new(20.0, 1.0)), ..Default::default() }, 0.0);
         let mut slot = None;
         let plain = text("", false);
-        assert!(!Below::show(&mut slot, None, &plain, &nums, way, &c).unwrap() && slot.is_none());
+        assert!(!Below::show(&mut slot, None, &plain, &nums, way, c).unwrap() && slot.is_none());
 
         let dark = text("text_shadow='#000000'\n", false);
-        assert!(Below::show(&mut slot, Some(&plain), &dark, &nums, way, &c).unwrap());
+        assert!(Below::show(&mut slot, Some(&plain), &dark, &nums, way, c).unwrap());
         let alpha = |s: &Option<Below>, ms: u64| {
             let t = s.as_ref().unwrap().tones[0].as_ref().unwrap();
             t.nums.tracks[C::Ink as usize].at(now + Duration::from_millis(ms)).0
@@ -211,19 +168,19 @@ mod tests {
         // The visual is larger than the text, so nothing is cut off.
         let size = slot.as_ref().unwrap().tones[0].as_ref().unwrap().layer.visual.Size().unwrap();
         assert!(size.X > dark.rect.w * 1.5 + 16.0, "{size:?}");
-        assert!(!Below::show(&mut slot, Some(&dark), &dark, &nums, way, &c).unwrap(), "nothing new to place");
+        assert!(!Below::show(&mut slot, Some(&dark), &dark, &nums, way, c).unwrap(), "nothing new to place");
 
         // Another state without it: it fades, and is painted again when it comes back.
         slot.as_mut().unwrap().look(&plain.look, super::super::Way::jump(now)).unwrap();
-        assert!(!Below::show(&mut slot, Some(&dark), &plain, &nums, way, &c).unwrap());
+        assert!(!Below::show(&mut slot, Some(&dark), &plain, &nums, way, c).unwrap());
         assert!(alpha(&slot, 0) == 0.0 && slot.as_ref().unwrap().painted.is_none());
         // No text at all any more.
         let icon = Node { art: Art::None, ..plain.clone() };
-        assert!(Below::show(&mut slot, Some(&plain), &icon, &nums, way, &c).unwrap() && slot.is_none());
+        assert!(Below::show(&mut slot, Some(&plain), &icon, &nums, way, c).unwrap() && slot.is_none());
 
         // One that comes in has the colour from which it starts.
         let glow = text("text_shadow='#ff0000'\nwhen.new={text_shadow='none'}\n", false);
-        Below::show(&mut slot, None, &glow, &nums, way, &c).unwrap();
+        Below::show(&mut slot, None, &glow, &nums, way, c).unwrap();
         assert!(alpha(&slot, 0) < 1.0 && alpha(&slot, 2000) > 254.0);
         let hover = text("when.hover={text_shadow='#ff0000', text_outline='#00ff00'}\n", true);
         assert!(hover.look.shade.a == 1.0 && hover.look.rim.a == 1.0);
