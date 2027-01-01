@@ -37,7 +37,7 @@ pub struct Files {
     clicked: Option<(String, Instant)>,
 }
 
-/// What Reshell knows about a file, a notification or a copied text and the skin does not.
+/// What Reshell knows about a file, a notification, a copied text or a sound and the skin does not.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Card {
     pub id: u64,
@@ -54,6 +54,8 @@ pub struct Card {
     pub notice: Option<(u32, i64)>,
     /// And when it is a copied text.
     pub clip: Option<String>,
+    /// The file of a program that plays something, or what Windows calls a device for sound.
+    pub voice: Option<String>,
     /// Where it is, when a search has found it: the allowed folder, and the way down from there.
     pub found: Option<(String, Vec<String>)>,
 }
@@ -112,6 +114,7 @@ impl Files {
             whose,
             notice: None,
             clip: None,
+            voice: None,
             found: None,
         }
     }

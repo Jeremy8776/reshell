@@ -1,0 +1,377 @@
+# Mixer: a speaker on the bar that opens a mixer. Each program has its own volume, and a click changes to other speakers.
+# Shows: three sources about the sound, sliders that set the entries of a list, and "mute item" and "use item". No script.
+
+format = 2
+name = "Mixer"
+about = "A speaker on the bar with a volume for each program, your speakers and headphones, and the microphone."
+kind = "panel"
+
+# Showing how loud everything is needs no permission. Changing it does, and Reshell asks you once.
+# "volume" is for the mouse wheel on the speaker, and "settings" for the gear. Without them, leave them out.
+[permissions]
+control = ["mixer", "volume", "settings"]
+
+# The names are our own. Windows says when something changes, so nothing is asked again and again.
+[data.programs]
+from = "mixer"
+
+[data.outputs]
+from = "outputs"
+
+[data.mics]
+from = "microphones"
+
+[colors]
+paper = "#15191ee8"
+raised = "#ffffff12"
+lit = "#ffffff24"
+ink = "#f2f6f7"
+quiet = "#f2f6f7a8"
+line = "#ffffff24"
+glow = "#7fd8be"                            # a symbol on it has the colour "paper"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+pop = { speed = 18, damping = 0.72 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+margin = 8
+padding = [0, 6]
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+reserve = true
+content = ["speaker"]
+
+[part.speaker]
+type = "row"
+height = 32
+padding = [0, 10]
+gap = 8
+radius = 16
+border = "none"
+move = "calm"
+label = "Mixer: {data.outputs.name}, {volume} percent"
+content = ["sound_icon", "loud"]
+on.click = "toggle mixer"
+on.right_click = "next output"               # from the speakers to the headphones and back
+on.scroll_up = "volume +2"
+on.scroll_down = "volume -2"
+when.hover = { scale = 1.06 }
+when.pressed = { scale = 0.94 }
+
+[part.sound_icon]
+type = "icon"
+symbol = "E767"
+size = 15
+when."volume < 50" = { symbol = "E994" }
+when."volume < 20" = { symbol = "E993" }
+when."muted or volume == 0" = { symbol = "E74F" }
+
+[part.loud]
+text = "{volume}"
+text_size = 13
+text_weight = 600
+
+# The mixer
+
+[panel.mixer]
+place = "beside bar.speaker"
+open = false
+keys = true                                 # Tab, arrows and Esc work in it
+label = "Mixer"
+margin = 10
+width = 372
+padding = 14
+gap = 6
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["head", "outputs", "programs_title", "programs", "mics_title", "mics"]
+on.click_outside = "close mixer"
+
+[panel.mixer.when.closed]
+y = 24
+scale = 0.94
+opacity = 0
+move = "calm"
+
+[part.head]
+type = "row"
+width = "fill"
+height = 30
+padding = [0, 0, 0, 6]
+gap = 8
+content = ["title", "more"]
+
+[part.title]
+text = "Sound"
+width = "fill"
+text_size = 15
+text_weight = 600
+text_align = "left"
+wrap = false
+
+[part.more]
+type = "stack"
+width = 30
+height = 30
+radius = 15
+border = "none"
+move = "calm"
+label = "Sound in Windows Settings"
+content = ["gear"]
+on.click = ["settings sound", "close mixer"]
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.9 }
+when.focus = { border = "ink" }
+
+[part.gear]
+type = "icon"
+symbol = "E713"
+size = 14
+
+[part.programs_title]
+text = "Programs"
+width = "fill"
+padding = [8, 0, 0, 6]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+[part.mics_title]
+text = "Microphones"
+width = "fill"
+padding = [8, 0, 0, 6]
+text_size = 12
+text_align = "left"
+color = "quiet"
+
+# Speakers and headphones. A click on the sign uses them, and the microphones work in the same way.
+
+[part.outputs]
+type = "list"
+of = "data.outputs"
+each = "device"
+none = "no_output"
+direction = "column"
+gap = 4
+width = "fill"
+
+[part.mics]
+type = "list"
+of = "data.mics"
+each = "device"
+none = "no_mic"
+direction = "column"
+gap = 4
+width = "fill"
+
+[part.device]                               # low, and higher for the one in use, which has the slider
+type = "row"
+width = "fill"
+height = 34
+padding = [0, 12, 0, 8]
+gap = 12
+radius = 14
+move = "calm"
+content = ["use", "device_words", "device_mute"]
+when."item.used" = { background = "raised", height = 52 }
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
+
+[part.use]                                  # a ring, and full for the one that is in use
+type = "stack"
+width = 30
+height = 30
+radius = 15
+border = "none"
+move = "calm"
+label = "Use {item.name}"
+content = ["ring", "dot"]
+on.click = "use item"
+when."item.used" = { label = "{item.name}, in use" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "ink" }
+
+[part.ring]
+type = "shape"
+width = 16
+height = 16
+radius = 8
+background = "none"
+border = "quiet"
+when."item.used" = { border = "glow" }
+
+[part.dot]
+type = "shape"
+width = 8
+height = 8
+radius = 4
+background = "glow"
+scale = 0
+move = "pop"
+when."item.used" = { scale = 1 }
+
+[part.device_words]
+type = "column"
+width = "fill"
+gap = 0
+content = ["names", "device_level"]
+when."item.used" = { gap = 5 }
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 5
+content = ["names", "level"]
+
+[part.names]
+type = "row"
+width = "fill"
+gap = 8
+content = ["name", "percent"]
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.percent]
+text = "{item.percent}"
+width = 28
+text_size = 12
+text_align = "right"
+color = "quiet"
+
+[part.level]
+type = "slider"
+value = "item.volume"                       # 0 to 1. This sets how loud the entry is
+label = "How loud {item.name} is"
+width = "fill"
+height = 6
+knob = 14
+fill = "glow"
+background = "line"
+when."item.muted" = { opacity = 0.4 }
+when.focus = { border = "ink" }
+
+[part.device_level]
+type = "slider"
+value = "item.volume"
+label = "How loud {item.name} is"
+width = "fill"
+height = 0
+knob = 0
+opacity = 0
+move = "calm"
+fill = "glow"
+background = "line"
+when."item.used" = { height = 6, knob = 14, opacity = 1 }
+when."item.used and item.muted" = { opacity = 0.4 }
+when.focus = { border = "ink" }
+
+[part.mute]
+type = "stack"
+width = 30
+height = 30
+radius = 15
+border = "none"
+move = "calm"
+label = "Mute {item.name}"
+content = ["mute_sign"]
+on.click = "mute item"
+when.hover = { background = "lit" }
+when."item.muted" = { background = "glow", color = "paper", label = "{item.name} is muted. Click for sound" }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "ink" }
+
+[part.device_mute]                          # only there for the one in use
+type = "stack"
+width = 30
+height = 30
+radius = 15
+border = "none"
+opacity = 0
+move = "calm"
+label = "Mute {item.name}"
+content = ["mute_sign"]
+on.click = "mute item"
+when."item.used or item.muted" = { opacity = 1 }
+when.hover = { background = "lit" }
+when."item.muted" = { background = "glow", color = "paper", label = "{item.name} is muted. Click for sound" }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "ink" }
+
+[part.mute_sign]
+type = "icon"
+symbol = "E767"
+size = 14
+when."item.muted" = { symbol = "E74F" }
+
+# The programs
+
+[part.programs]
+type = "list"
+of = "data.programs"
+each = "program"
+none = "silence"
+most = 40
+direction = "column"
+gap = 4
+width = "fill"
+scroll = true
+when."data.programs.count > 6" = { height = 332 }   # from then on the list scrolls
+
+[part.program]
+type = "row"
+width = "fill"
+height = 52
+padding = [0, 12, 0, 8]
+gap = 12
+radius = 14
+move = "calm"
+content = ["icon", "words", "mute"]
+when."item.playing" = { background = "raised" }
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 26
+
+# Instead of an empty list
+
+[part.silence]
+text = "No program has opened the sound"
+width = "fill"
+height = 40
+text_size = 12
+color = "quiet"
+when."data.programs.failed" = { text = "Windows does not say what plays" }
+
+[part.no_output]
+text = "No speakers or headphones"
+width = "fill"
+height = 40
+text_size = 12
+color = "quiet"
+
+[part.no_mic]
+text = "No microphone"
+width = "fill"
+height = 40
+text_size = 12
+color = "quiet"

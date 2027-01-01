@@ -130,6 +130,7 @@ impl App {
             Effect::Visit(address) => self.visit(&address),
             Effect::Start(program) => self.start(&program),
             Effect::Control(order) => self.control(order),
+            Effect::Mix(what) => self.mix(what),
             // The control panel has no script. The program itself answers.
             Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
             Effect::Run(_, who) if *left == 0 => self.goes_round(&who),

@@ -4,6 +4,14 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
+## Not released yet
+
+### New
+
+- **A volume for each program.** The skin `mixer` is a speaker on the bar: each program has a slider and a mute, a click uses other speakers or headphones, and the microphones are there as well. A right click on the speaker goes on to the next output.
+- **For skin makers:** the sources `"mixer"`, `"outputs"` and `"microphones"`, sliders with `value = "item.volume"`, and the actions `"mute item"`, `"use item"`, `"next output"` and `"mute microphone"`, with `control = ["mixer"]`.
+  [How to use them](docs/SKIN-SETTINGS.md#each-program-by-itself-from--mixer).
+
 ## 0.3.2 (01/01/2027)
 
 ### New

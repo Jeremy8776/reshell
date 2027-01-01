@@ -20,11 +20,13 @@ pub enum Control {
     Notifications,
     /// Pressing the buttons of what waits for an answer.
     Answers,
+    /// The sound of single programs, and which output and microphone are in use.
+    Mixer,
 }
 
 impl Control {
     /// As written after `control =`.
-    pub const ALL: [(&str, Control); 9] = [
+    pub const ALL: [(&str, Control); 10] = [
         ("volume", Control::Volume),
         ("brightness", Control::Brightness),
         ("wifi", Control::Wifi),
@@ -34,6 +36,7 @@ impl Control {
         ("media", Control::Media),
         ("notifications", Control::Notifications),
         ("answers", Control::Answers),
+        ("mixer", Control::Mixer),
     ];
     pub fn name(self) -> &'static str {
         Control::ALL.iter().find(|c| c.1 == self).map_or("", |c| c.0)
@@ -48,6 +51,9 @@ impl Control {
             Control::Settings => "open pages of Windows Settings",
             Control::Power => "lock, sleep, sign out, restart and shut down, each time after a question",
             Control::Media => "play, pause and skip what is playing",
+            Control::Mixer => {
+                "change how loud each program, output and microphone is, mute them, and choose which output and microphone are in use"
+            }
             Control::Notifications => "dismiss your notifications",
             Control::Answers => {
                 "pass your clicks on to the buttons of notifications and of programs that ask you something, such as \"Allow\""

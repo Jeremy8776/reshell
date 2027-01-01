@@ -3,7 +3,7 @@
 use crate::app::App;
 use crate::desk::Desk;
 use crate::events::{Event, Image, post};
-use crate::files::{Card, called};
+use crate::files::{Card, Seen, called};
 use crate::helpers;
 use crate::items::{self, Items};
 use crate::levels::Levels;
@@ -19,8 +19,8 @@ use reshell_service::Grant;
 use reshell_skin::{Feed, Origin, Record, Val};
 use reshell_sources::{
     Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews,
-    Helpers, Hits, Listing, Look, Media, NewKind, Noticed, Notices, Page, Picture, Pings, Place, Playing,
-    Quest, Reading, Searches, Web, WebNews, new_kinds,
+    Helpers, Hits, Listing, Look, Media, Mixed, Mixer, NewKind, Noticed, Notices, Page, Picture, Pings,
+    Place, Playing, Quest, Reading, Searches, Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -53,6 +53,7 @@ pub enum News {
     Ping(Target, Answer<u32>),
     /// How loud it is now. The newest reading waits in `levels`.
     Sound,
+    Mixer(Answer<Mixed>),
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -67,6 +68,7 @@ pub struct Sources {
     searches: Searches,
     pings: Pings,
     pub levels: Levels,
+    pub mixer: Mixer,
     pub books: Books,
     /// What the books were told to read.
     pub places: Vec<(u32, Place)>,
@@ -110,6 +112,7 @@ impl Default for Sources {
             })))
         });
         let pings = Pings::new(|(t, a)| post(Event::Source(Box::new(News::Ping(t, a)))));
+        let mixer = Mixer::new(|a| post(Event::Source(Box::new(News::Mixer(a)))));
         let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
@@ -132,6 +135,7 @@ impl Default for Sources {
             searches,
             pings,
             levels: Levels::default(),
+            mixer,
             books,
             places: vec![],
             items: Items::read(&crate::home::folder()),
@@ -150,7 +154,7 @@ impl Sources {
     pub fn dismiss(&mut self, all: Vec<u32>) {
         self.notices.dismiss(all);
     }
-    /// All files, notifications and copied texts that are known.
+    /// All files, notifications, copied texts and sounds that are known.
     pub fn cards(&self) -> impl Iterator<Item = &Card> {
         self.said.values().flat_map(|s| &s.cards)
     }
@@ -230,6 +234,10 @@ impl Desk {
                 });
                 places = places_of(looked.iter().filter_map(asks).chain(trees));
             }
+            if matches!(s.feed.from, Origin::Mixer(_)) {
+                // Its programs have icons.
+                places = vec![vec![]];
+            }
             let far = self.goes_far();
             let (sought, view) = (self.session.sought(&s.feed.from), self.session.view_of(&s.feed.from));
             let span = self.session.span(&s.feed.from, today);
@@ -289,9 +297,12 @@ impl Desk {
                 };
                 let new = match about {
                     About::Folder(l) => s.told_files(place, called(&l.root, &[]), &l.find, &|_| Some(0)),
-                    About::Notices | About::Questions | About::Clips | About::Search(_) | About::Items(_) => {
-                        s.told_files(place, "", "", icon)
-                    }
+                    About::Notices
+                    | About::Questions
+                    | About::Clips
+                    | About::Search(_)
+                    | About::Items(_)
+                    | About::Mixer(_) => s.told_files(place, "", "", icon),
                     _ => Rc::new(s.told(shown.is_some_and(|f| f.position), icon)),
                 };
                 self.changed |= self.session.hear(&feed.name, &new) && shown.is_some();
@@ -358,6 +369,11 @@ impl App {
         if now.sound != s.wanted.sound {
             s.levels.watch(now.sound.clone());
             s.said.retain(|a, _| !matches!(a, About::Sound(n) if !now.sound.contains(n)));
+        }
+        if now.mixer != s.wanted.mixer {
+            // Also when it listens already: a panel that is new gets everything at once.
+            s.mixer.watch(!now.mixer.is_empty());
+            s.said.retain(|a, _| !matches!(a, About::Mixer(h) if !now.mixer.contains(h)));
         }
         // Programs come and go, so whoever opens the menu gets what there is now.
         if now.new_files && !s.wanted.new_files {
@@ -470,6 +486,7 @@ impl App {
                 (About::Ping(t), Ok((Record::from([("ms".into(), Val::Num(ms.into()))]), vec![], vec![])))
             }
             News::Sound => return self.sound_news(),
+            News::Mixer(a) => return self.mixer_news(a),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
@@ -481,10 +498,21 @@ impl App {
                 (about, found.map(told).map(|(values, list)| (values, list, vec![])))
             }
         };
-        let files = matches!(about, About::Folder(_) | About::Notices | About::Clips | About::Search(_));
+        self.learnt(about, got);
+    }
+
+    /// Keep what a source has said, and tell the skins.
+    pub fn learnt(&mut self, about: About, got: Result<Seen, String>) {
+        let files = matches!(
+            about,
+            About::Folder(_) | About::Notices | About::Clips | About::Search(_) | About::Mixer(_)
+        );
         let said = self.hub.sources.said.entry(about.clone()).or_default();
         let failed = said.failed.clone();
         said.news(got);
+        if matches!(about, About::Mixer(_)) {
+            said.in_shares();
+        }
         // The page of the skin says why.
         self.news_for_panel |= said.failed != failed;
         if files {

@@ -2,6 +2,7 @@
 use crate::ask::{check_folder, placeholder};
 use crate::branches::{files_of, tree_of};
 use crate::feed::*;
+use crate::mixer::Heard;
 use crate::read::{Seen, named};
 use crate::read_live;
 use crate::read_web;
@@ -54,10 +55,13 @@ fn one(s: &Section) -> Option<Origin> {
         Web,
         Ping,
         Sound,
+        Mixer,
+        Outputs,
+        Microphones,
         Helper,
     }
     if !s.has("from") {
-        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\", \"web\", \"ping\", \"sound\" or \"helper\"";
+        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\", \"web\", \"ping\", \"sound\", \"mixer\", \"outputs\", \"microphones\" or \"helper\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
@@ -73,6 +77,9 @@ fn one(s: &Section) -> Option<Origin> {
         ("web", From::Web),
         ("ping", From::Ping),
         ("sound", From::Sound),
+        ("mixer", From::Mixer),
+        ("outputs", From::Outputs),
+        ("microphones", From::Microphones),
         ("helper", From::Helper),
     ];
     Some(match s.choice("from", &all)? {
@@ -85,6 +92,9 @@ fn one(s: &Section) -> Option<Origin> {
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
         From::Ping => read_live::ping(s)?,
         From::Sound => read_live::sound(s),
+        From::Mixer => Origin::Mixer(Heard::Programs),
+        From::Outputs => Origin::Mixer(Heard::Outputs),
+        From::Microphones => Origin::Mixer(Heard::Microphones),
         From::Helper => Origin::Helper(Box::new(crate::helper::read(s)?)),
         From::Folder => {
             let manner = crate::read_manner::read(s);

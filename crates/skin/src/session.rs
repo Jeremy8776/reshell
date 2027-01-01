@@ -430,6 +430,9 @@ impl Session {
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),
+                a @ (Action::MuteItem | Action::UseItem | Action::MuteMicrophone | Action::NextOutput) => {
+                    self.mix(skin, &who, &a)
+                }
                 Action::TakeFolders => self.effects.push(Effect::TakeFolders),
                 Action::Empty(name) => {
                     self.my.insert(name, Val::Text(String::new()));

@@ -67,6 +67,7 @@ And quick ones, with any setting:
 
 What came on 31/12/2026, with your own things. What a script tried of it is below:
 
+- **The `mixer` skin** with real music, a click on other speakers and headphones, and calls while it changes. A script only chose the output that was in use already.
 - **The `sound` skin** while music plays, after changing to other headphones, and when the output is muted. A script saw it only at rest. Also whether the computer still goes to sleep by itself after the music has ended.
 - **Size and clicks:** a skin at 150% on a screen that has a scale of its own, a larger bar beside a joined one, and clicks through a skin with your real mouse.
 - **How it looks:** outlines and shadows of text while a panel glides, meters as arcs, and your own SVG files.
@@ -245,6 +246,11 @@ By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, wit
 - **The guides:** the lines along the edges of two widgets, to the pixel, those of the grid across the screen, and one for a bar. The distance to another widget is drawn as wide as its number says, and the third in a row snaps to the same gap as the first two. With Shift only the distances. Nothing at rest, after letting go, and with the grid off.
 
 How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
+
+### Each program by itself
+
+By a script on 01/01/2027 on a separate copy, on a desktop that nobody sees: the `mixer` skin shows the 6 outputs, 3 microphones and the programs of Jeremy's PC with their names and icons. The first pull asks for leave, and nothing changes before.
+With a yes, the slider of a silent program of our own went to 53, its button muted it, and pulling it up let it be heard again, each time as Windows says it is.
 
 ## Known limits
 

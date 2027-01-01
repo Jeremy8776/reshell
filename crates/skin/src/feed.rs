@@ -7,6 +7,7 @@ use crate::entry::FileMark;
 pub use crate::folder_view::*;
 use crate::go::{STEPS, steps_name};
 use crate::helper::Helping;
+use crate::mixer::Heard;
 use crate::skin::{Kind, Skin, Source};
 use crate::value::{Name, Record, Val};
 use crate::web::Web;
@@ -175,6 +176,8 @@ pub enum Origin {
     },
     /// How loud the sound of the computer is, in so many bands from low to high tones.
     Sound { bands: u8 },
+    /// How loud each program, output or microphone is, and which are in use.
+    Mixer(Heard),
     /// What a program says that the person has put on the computer.
     Helper(Box<Helping>),
 }
@@ -224,6 +227,7 @@ impl Origin {
             Origin::Counter { .. } => vec!["value"],
             Origin::Ping { .. } => vec!["ms"],
             Origin::Sound { .. } => vec!["level"],
+            Origin::Mixer(h) => h.values(),
         }
     }
     /// What each of its entries knows. Empty when it is no list.
@@ -248,6 +252,7 @@ impl Origin {
             Origin::Counter { .. } if self.lists() => vec!["name", "value"],
             Origin::Counter { .. } | Origin::Ping { .. } => vec![],
             Origin::Sound { .. } => vec!["value"],
+            Origin::Mixer(h) => h.fields(),
         }
     }
     /// Those of both that are pictures.
@@ -269,6 +274,7 @@ impl Origin {
             | Origin::Items(_)
             | Origin::NewFiles
             | Origin::Sound { .. }
+            | Origin::Mixer(_)
             | Origin::Clips => true,
             Origin::Ping { .. } => false,
             Origin::Web(w) => w.rows.is_some(),
@@ -279,7 +285,14 @@ impl Origin {
     /// Whether nothing of it may be read for a skin before the person has said yes. How loud it is says no more than what is
     /// playing does, and neither can leave the computer.
     pub fn private(&self) -> bool {
-        !matches!(self, Origin::Media | Origin::NewFiles | Origin::Counter { .. } | Origin::Sound { .. })
+        !matches!(
+            self,
+            Origin::Media
+                | Origin::NewFiles
+                | Origin::Counter { .. }
+                | Origin::Sound { .. }
+                | Origin::Mixer(_)
+        )
     }
 }
 

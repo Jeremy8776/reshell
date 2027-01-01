@@ -68,6 +68,7 @@ What each one shows:
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [sound](../skins/sound/skin.toml) | Bars on the desktop that move with whatever plays |
+| [mixer](../skins/mixer/skin.toml) | The volume of each program, your speakers and headphones, and the microphone |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
@@ -909,6 +910,10 @@ An action is one of these. A list of them is done one after the other.
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
+| `"mute item"` | Mutes the program, output or microphone of this list entry, or lets it be heard again. See [each program by itself](#each-program-by-itself-from--mixer). Only in `on.click`, `on.right_click` and `on.middle_click`, as the next three. |
+| `"use item"` | Uses this output or microphone from now on. |
+| `"next output"` | Goes on to the next output, such as from the speakers to the headphones and back. |
+| `"mute microphone"` | Mutes the microphone in use, or lets it be heard again. |
 | `"empty my.search"` | Makes a text of your own empty. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
@@ -979,6 +984,7 @@ when."not wifi" = { opacity = 0.5 }
 | In `control` | Allows |
 |---|---|
 | `"volume"` | `"volume 50"`, `"volume +5"`, `"volume -5"`, `"flip muted"`, and a slider with `value = "volume"` |
+| `"mixer"` | `"mute item"`, `"use item"`, `"next output"`, `"mute microphone"`, and a slider with `value = "item.volume"`, for [each program by itself](#each-program-by-itself-from--mixer) |
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
@@ -1098,6 +1104,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 | "ping" | Whether something answers in the network, and how fast | `every` so many seconds, 5 to 3600. Default 30 |
 | "sound" | How loud the sound of the computer is now, from low to high tones | About 30 times a second while something plays |
+| "mixer", "outputs", "microphones" | The volume of each program, and your speakers, headphones and microphones | When something about them changes |
 | "helper" | What a [program of yours](HELPERS.md) says | When it says something new, 10 times a second at most |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
@@ -2326,6 +2333,64 @@ rotate = -90
 - It costs work only while something plays and an open panel shows it. After two seconds of silence it stops, so it does not keep the computer awake.
 - Bars made of meters or shapes only change their size, which is cheap. A text such as `{data.sound.level}` would be painted again 30 times a second.
 - A meter that stands upright is one that is turned: `rotate = -90` in a stack that is as narrow as the bar. The skin [sound](../skins/sound/skin.toml) does that.
+
+### Each program by itself: `from = "mixer"`
+
+Three sources about the sound: `"mixer"` has an entry for each program that has opened it, `"outputs"` one for each of your speakers and headphones, and `"microphones"` one for each microphone.
+
+```toml
+[permissions]
+control = ["mixer"]
+
+[data.programs]
+from = "mixer"
+
+[part.programs]
+type = "list"
+of = "data.programs"
+each = "program"
+direction = "column"
+
+[part.program]
+type = "row"
+gap = 10
+content = ["icon", "name", "level"]
+on.click = "mute item"
+when."item.muted" = { opacity = 0.5 }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 20
+
+[part.name]
+text = "{item.name}"
+width = 120
+
+[part.level]
+type = "slider"
+value = "item.volume"
+width = 140
+```
+
+| Value of an entry | Meaning |
+|---|---|
+| `item.name` | What the program or the device is called. |
+| `item.volume` | How loud it is, 0 to 1. A slider with this value sets it. |
+| `item.percent` | The same from 0 to 100, for a text. |
+| `item.muted` | It is muted. |
+| `item.playing` | Programs only: it plays something now. |
+| `item.used` | Outputs and microphones only: it is the one in use. |
+
+- `data.programs.count` says how many there are. For outputs and microphones the source also has `name`, `volume`, `percent` and `muted` of the one in use.
+- **Showing it needs no permission. Changing it needs `control = ["mixer"]`**, which is another question than the one for `"volume"`: that one is about the sound as a whole.
+- The volume of a program is a part of the whole volume, as in the mixer of Windows. Windows remembers it, and the program has it again next time.
+- Pulling the slider of a muted entry up lets it be heard again.
+- `"use item"` also takes calls along, unless you have set another device for calls in Windows. It uses a way of Windows that Microsoft has not written down, as other mixers do. If Windows refuses, nothing changes.
+- An output for a single program cannot be chosen here. Windows Settings has that under System, Sound, Volume mixer.
+- Names are short: "Headphones (HyperX Cloud Alpha)" is shown as "HyperX Cloud Alpha". Two that would have the same name keep the long one.
+- Windows' own sounds are not in the list. The icon of a program is its own, with `type = "icon"` and `of = "item"`.
+- Windows says when something changes, so an open mixer costs no work while nothing does. The skin [mixer](../skins/mixer/skin.toml) shows all three.
 
 ## What the person fills in: `ask`
 

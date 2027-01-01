@@ -3,7 +3,7 @@
 use crate::words::{self, say};
 use reshell_address::Target;
 use reshell_items::Span;
-use reshell_skin::{Feed, FileSort, FolderView, Origin, Reads, Skin};
+use reshell_skin::{Feed, FileSort, FolderView, Heard, Origin, Reads, Skin};
 use reshell_sources::{Counter, Cut, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -28,6 +28,8 @@ pub enum About {
     Ping(Target),
     /// With the number of bands.
     Sound(u8),
+    /// Each program that plays something, or each output or microphone.
+    Mixer(Heard),
     /// What this helper says, and what is taken out of it.
     Helper(String, Cut),
 }
@@ -54,6 +56,7 @@ pub struct Wanted {
     pub pings: Vec<(Target, Duration)>,
     /// In how many bands.
     pub sound: BTreeSet<u8>,
+    pub mixer: BTreeSet<Heard>,
     /// With all that is taken out of what each says.
     pub helpers: BTreeMap<String, Vec<Cut>>,
 }
@@ -67,6 +70,7 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
         Origin::Media => About::Media,
         Origin::Ping { host, .. } => About::Ping(host.clone()),
         Origin::Sound { bands } => About::Sound(*bands),
+        Origin::Mixer(h) => About::Mixer(*h),
         Origin::Notices => About::Notices,
         Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
@@ -120,6 +124,11 @@ pub fn explained(f: &Feed) -> String {
         Origin::Sound { bands } => {
             say!("how loud the sound of this computer is, in {n} bands, while something plays", n = bands)
         }
+        Origin::Mixer(Heard::Programs) => say!("how loud each program is, when it changes"),
+        Origin::Mixer(Heard::Outputs) => {
+            say!("your speakers and headphones, when something about them changes")
+        }
+        Origin::Mixer(Heard::Microphones) => say!("your microphones, when something about them changes"),
         Origin::Notices => say!("the notifications of Windows, looked for every 3 s"),
         Origin::Questions => {
             say!("notifications with buttons, looked for every 3 s, and what programs ask Reshell")
@@ -223,7 +232,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     let (mut pings, mut sound) = (BTreeMap::<Target, f32>::new(), BTreeSet::new());
-    let mut helpers: BTreeMap<String, BTreeSet<Cut>> = BTreeMap::new();
+    let (mut mixer, mut helpers) = (BTreeSet::new(), BTreeMap::<String, BTreeSet<Cut>>::new());
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
             let Some(what) = about(feed, &[], s, pages) else { continue };
@@ -237,6 +246,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     *least = least.min(*every);
                 }
                 (About::Sound(n), _) => _ = sound.insert(n),
+                (About::Mixer(h), _) => _ = mixer.insert(h),
                 (About::Folder(_), _) => {
                     let all = s.places.iter().filter_map(|p| about(feed, p, s, pages));
                     folders.extend(all.filter_map(|a| if let About::Folder(l) = a { Some(l) } else { None }));
@@ -273,6 +283,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         pages,
         pings,
         sound,
+        mixer,
         helpers: helpers.into_iter().map(|(n, c)| (n, c.into_iter().collect())).collect(),
     }
 }

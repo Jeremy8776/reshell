@@ -26,6 +26,7 @@ impl Files {
                 stamp: Default::default(),
                 notice: None,
                 clip: Some(c.id),
+                voice: None,
                 found: None,
             };
             let r = Record::from([

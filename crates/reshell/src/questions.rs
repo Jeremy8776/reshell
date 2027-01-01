@@ -91,6 +91,7 @@ fn entry(files: &Files, from: From, q: &Question, time: &str) -> (Record, Card) 
         // It is counted where the notifications are.
         notice: None,
         clip: None,
+        voice: None,
         found: None,
     };
     let texts = [("app", &q.app[..]), ("title", &q.title), ("text", &q.text), ("time", time)];

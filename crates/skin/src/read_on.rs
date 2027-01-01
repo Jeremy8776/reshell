@@ -30,7 +30,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 61] = [
+const ACTIONS: [&str; 63] = [
     "open",
     "close",
     "toggle",
@@ -44,6 +44,8 @@ const ACTIONS: [&str; 61] = [
     "start",
     "show",
     "next",
+    "mute",
+    "use",
     "press",
     "run",
     "wait",
@@ -462,13 +464,19 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
         "show" | "next" => match (what, with, key) {
             ("show", "desktop", "click") => Action::ShowDesktop,
             ("next", "language", "click") => Action::NextLanguage,
+            ("next", "output", _) => crate::mixer::read(key, text, what, with)?,
             // As with starting, no window comes to the front by itself.
             ("show", "item", "click") => Action::ShowItem,
             (_, "desktop" | "language" | "item", k) if k != "click" => {
                 return Err(format!("\"{text}\" only works in on.click"));
             }
-            _ => return Err("write \"show desktop\", \"show item\" or \"next language\"".into()),
+            _ => {
+                return Err(
+                    "write \"show desktop\", \"show item\", \"next language\" or \"next output\"".into()
+                );
+            }
         },
+        "mute" | "use" => crate::mixer::read(key, text, what, with)?,
         "take" => match (with, key) {
             ("folders", "click") => Action::TakeFolders,
             ("folders", _) => return Err("\"take folders\" only works in on.click".into()),

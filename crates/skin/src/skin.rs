@@ -443,6 +443,12 @@ pub enum Action {
     WindowsStart,
     ShowDesktop,
     NextLanguage,
+    /// The program, output or microphone of the list entry. See `mixer.rs` for this one and the next three.
+    MuteItem,
+    /// Use the output or microphone of the list entry from now on.
+    UseItem,
+    MuteMicrophone,
+    NextOutput,
     /// Open folders in the window of this skin and not in Explorer, or no longer.
     TakeFolders,
     /// Take the text out of a value of the skin's own.

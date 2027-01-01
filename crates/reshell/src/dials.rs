@@ -72,6 +72,13 @@ impl App {
             return;
         }
         let to = (to.clamp(0.0, 1.0) * 1000.0).round() / 1000.0;
+        if self.sets_voice(key, &name) {
+            let held = matches!(self.desk.hold, Hold::Slider(_));
+            if self.slide_voice(key, &name, to, held) {
+                self.fire(key, Trigger::Slide, event(&[("value", to)]));
+            }
+            return;
+        }
         if self.desk.session.set_by_hand(self.desk.live.skin(), key, &name, Val::Num(to)) {
             self.desk.changed = true;
             self.fire(key, Trigger::Slide, event(&[("value", to)]));

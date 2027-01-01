@@ -110,6 +110,26 @@ impl Said {
     pub fn levels(&mut self, (values, list): (Record, Vec<Record>)) {
         *self = Said { values, list, at: Some(Instant::now()), shares: true, ..Default::default() };
     }
+    /// A slider of an entry was pulled to this, from 0 to 1. `None`: it is not one of these. True: it was muted until now.
+    pub fn turn(&mut self, id: u64, to: f64) -> Option<bool> {
+        let at = self.cards.iter().position(|c| c.id == id && c.voice.is_some())?;
+        let entry = self.list.get_mut(at)?;
+        let muted = to > 0.0 && entry.get("muted") == Some(&Val::Flag(true));
+        let one = entry.get("used") == Some(&Val::Flag(true));
+        for r in std::iter::once(entry).chain(one.then_some(&mut self.values)) {
+            r.insert("volume".into(), Val::Num(to));
+            r.insert("percent".into(), Val::Num((to * 100.0).round()));
+            if muted {
+                r.insert("muted".into(), Val::Flag(false));
+            }
+        }
+        self.ready = None;
+        Some(muted)
+    }
+    /// Its values are shares of a whole from now on, and not of a hundred.
+    pub fn in_shares(&mut self) {
+        self.shares = true;
+    }
     /// It says nothing now, and what it said last does not hold any more.
     pub fn nothing(&mut self, why: String) {
         *self = Said { failed: Some(why), at: self.at, shares: self.shares, ..Default::default() };

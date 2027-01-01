@@ -133,6 +133,10 @@ fn sees(skin: &Skin, needs: &Needs) -> Vec<String> {
     see(needs.apps || skin.asks.windows, "the titles of your windows");
     see(has(|o| matches!(o, Origin::Media)), "what you are playing");
     see(has(|o| matches!(o, Origin::Sound { .. })), "how loud the sound of this computer is");
+    see(
+        has(|o| matches!(o, Origin::Mixer(_))),
+        "which programs make sound, and your speakers and microphones",
+    );
     see(needs.identity, "your name and the name of this computer in Windows");
     see(needs.address, "the addresses of this computer in the network");
     see(!skin.asks.helpers.is_empty(), "what your helpers say");

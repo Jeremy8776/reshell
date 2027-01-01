@@ -66,6 +66,7 @@ mod load;
 mod menu;
 mod merged;
 mod mirror;
+mod mixer;
 mod notice;
 mod notifications;
 mod obeying;

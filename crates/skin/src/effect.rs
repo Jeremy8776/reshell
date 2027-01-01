@@ -123,6 +123,8 @@ pub enum Effect {
     WindowsStart,
     ShowDesktop,
     NextLanguage,
+    /// Change the sound of one program, or which output or microphone is in use.
+    Mix(crate::mixer::Mix),
     /// The person wants to change where folders open. Reshell asks before it takes them from Explorer.
     TakeFolders,
     Control(Order),

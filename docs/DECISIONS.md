@@ -1311,6 +1311,17 @@ How to do each of them is in [install, update, remove](INSTALL.md). The installe
   when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.
 - Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
 
+## Borrowed from taskbar.cc
+
+Jeremy asked on 01/01/2027 to borrow some of [taskbar.cc](https://taskbar.cc/), nine small programs by Matisse Duffield (MIT), and chose four: Mixer, Charge, Scenes and Clips.
+
+- **Sources and actions, not four programs.** A skin decides how it looks, so any bar can show a mixer, and the skins `mixer`, `charge` and `clips` are only the first ones that do.
+- **Mixer: a permission of its own** (`"mixer"`), and not more under `"volume"`. Who said yes to that one said yes to the volume, not to muting a call.
+- **Seeing needs none**, as with what is playing. Names of programs cannot leave the computer, and a skin that goes online has to say that it sees them.
+- **Choosing an output needs `IPolicyConfig`**, which Microsoft has not written down. Every mixer does it that way, and so did Mixer, from which the few lines in `crates/sources/src/mixer/policy.rs` are. If it ever goes, `"use item"` does nothing and
+  the rest works on. Mixer also sends single programs to other outputs. That is a second unwritten way, and Windows Settings has it, so it is left out.
+- **Windows rings, nobody asks.** The calls come on threads of Windows, so they only leave a note (`ear.rs`), and one thread looks (`held.rs`). Our own changes carry a mark and are not told back, or a slider would jump under the hand.
+
 ## Documentation
 
 - **The pages in `docs` are the one source.** They read well on GitHub, and [mdBook](https://rust-lang.github.io/mdBook/) makes a site with a search from the same files. A site with files of its own would soon say something else.

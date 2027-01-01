@@ -29,6 +29,7 @@ impl Files {
             stamp: Default::default(),
             notice: Some((n.id, n.came)),
             clip: None,
+            voice: None,
             found: None,
         }
     }
