@@ -14,6 +14,9 @@ use smooth_motion::Spring;
 use smooth_shapes::color::{Color, rgb};
 use smooth_shapes::rect;
 
+/// So large is the pin on a pinned panel while somebody pulls at it.
+const TUGGED: f32 = 1.45;
+
 /// Movement when the skin says nothing about it.
 pub const PANEL: Spring = Spring::new(15.0, 0.78);
 /// Shrinking back without a bounce: on the way out one reads as a mistake.
@@ -205,6 +208,12 @@ impl Stage<'_> {
         let out = nodes.kids(&kids, &root.glides, at, None);
         let default = if is_open { PANEL } else { LEAVE };
         let marked = is_open && self.session.marked.contains(&def.name);
+        let pinned = is_open && self.session.pinned.contains(&def.name);
+        let pin = match (&self.session.tugged, &self.session.hover) {
+            (Some(t), _) if pinned && *t == def.name => TUGGED,
+            (_, Some(h)) if pinned && within(h, &root.key) => 1.0,
+            _ => 0.0,
+        };
         let mut body = Node {
             key: root.key.clone(),
             part: None,
@@ -258,6 +267,8 @@ impl Stage<'_> {
             upright,
             strip,
             marked,
+            pin,
+            pinned,
             body,
         }
     }

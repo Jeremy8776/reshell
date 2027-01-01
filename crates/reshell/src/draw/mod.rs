@@ -4,6 +4,7 @@
 //! - `piece`: one part with everything in it. Painted only when its content changes.
 //! - `pile`: what lies over what in a holder.
 //! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
+//! - `badge`: the pin on a widget that can not be dragged.
 //! - `ring`: the line around a panel that the person has chosen.
 //! - `hollow`: the shadow of blurred glass, which is only around it.
 //! - `neck`: how bars that are joined, or about to be, grow together.
@@ -14,6 +15,7 @@
 //! - `art`: text, symbols, icons, pictures, rings, figures and the lines of graphs.
 //! - `drawing`: what is in a `.svg` file.
 mod art;
+mod badge;
 mod below;
 mod bent;
 pub mod drawing;

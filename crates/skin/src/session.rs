@@ -103,6 +103,10 @@ pub struct Session {
     pub laid: BTreeSet<String>,
     /// Free panels that the person has chosen, to move them together. The program draws a line around them. By name.
     pub marked: BTreeSet<String>,
+    /// Free panels that the person has pinned, by name, and the one of them that somebody pulls at all the same. The program
+    /// shows a pin on them.
+    pub pinned: BTreeSet<String>,
+    pub tugged: Option<String>,
     /// Panels that the program has somewhere else for a while, by name.
     pub aside: BTreeMap<String, Aside>,
     /// The size that the person gave to panels with `window = true`, by name.

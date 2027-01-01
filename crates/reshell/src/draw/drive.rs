@@ -39,6 +39,8 @@ pub enum N {
     Sy,
     /// The line around a panel that is chosen, from 0 to 1.
     Ring,
+    /// How large the pin on a pinned one is.
+    Pin,
 }
 
 /// A colour takes four numbers.
@@ -53,7 +55,7 @@ pub enum C {
     Under = 28,
 }
 
-const COUNT: usize = 37;
+const COUNT: usize = 38;
 /// Those that every visual has. There are many of them, so the others are only put in where they are needed.
 const COMMON: usize = 34;
 const NAMES: [&HSTRING; COUNT] = [
@@ -94,6 +96,7 @@ const NAMES: [&HSTRING; COUNT] = [
     h!("sx"),
     h!("sy"),
     h!("rg"),
+    h!("pn"),
 ];
 
 /// Less than this is the same place.

@@ -139,6 +139,10 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
     let s = &mut desk.session;
     s.moved.clear();
     s.full.clear();
+    let pinned = kept.pinned_widgets(&desk.file);
+    if s.pinned != pinned {
+        (s.pinned, desk.changed) = (pinned, true);
+    }
     for (turn, k) in kept.of(&desk.file) {
         let Some(screen) = screens.iter().find(|s| s.name == k.screen) else { continue };
         let at = k.at.scaled(1.0 / desk.zoom);

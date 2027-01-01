@@ -117,6 +117,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   - **Without a hand they step aside, but their home stays** (`widgets/aside.rs`). Jeremy showed a calendar that had grown over the notes below it. Of two, the lower one goes, so the one that grows does not jump away under the mouse, and a
     whole column moves down. Only home is kept on the disk, and the rest is worked out from there, so nothing creeps away over the days. Places from before count as in the way only where they really lie on each other. What was laid on
     another one with Shift has `over = "true"` in `places.toml` and is left alone. So are two panels of one skin that the person has not dragged, because its author wanted them so.
+  - **A pinned one shows a pin** (`draw/badge.rs`, `widgets/pin.rs`). Jeremy: there should be a difference between pinned and draggable. It is there only under the mouse, because at rest it would be one more thing on the desktop. It swells when
+    somebody pulls, so the pull has an answer. Bars do not have it. It is no button: a click there is meant for the widget.
   - Nothing of this runs at rest. It is worked out anew only when a widget has another size or place, or comes or goes.
 - **When nothing works**, and only then, the starter skin that is built in is shown. Otherwise a skin that has never
   worked shows nothing but its message. Messages about several skins stand one above the other.

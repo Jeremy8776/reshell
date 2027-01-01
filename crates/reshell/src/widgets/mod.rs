@@ -10,6 +10,7 @@
 //! - `groups`: what is kept about groups.
 //! - `carry`: from the first step of the hand until it lets go.
 //! - `aside`: what they do for each other when no hand is at work.
+//! - `pin`: how one that is pinned shows that.
 //! - `choice`: which ones are chosen, and what the menu and the keyboard do with them.
 //!
 //! Everything here is in device-independent pixels of the real screen. Two skins can have different sizes, so the pixels of a
@@ -19,6 +20,7 @@ pub mod carry;
 mod choice;
 mod groups;
 mod line_up;
+mod pin;
 mod space;
 
 use crate::app::App;

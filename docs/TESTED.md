@@ -241,6 +241,7 @@ By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, wit
 - The ten free widgets that come with Reshell and the three of Frosted Glass, with their files unchanged: pulled apart from one heap, then all chosen and moved.
 - **Without a hand:** one grows, the two below it go down by the same and come back when it shrinks. The same after a restart, with places from before that lie on each other, with a pinned one, and with one laid on another with Shift. The
   calendar of Frosted Glass with two tasks, and Notes below it.
+- **The pin:** there on a pinned one under the mouse, not on a free one, larger while it is pulled, and the widget stays. Its buttons still work.
 
 How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
 

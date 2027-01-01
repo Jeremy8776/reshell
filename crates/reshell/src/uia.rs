@@ -94,6 +94,9 @@ impl Tree {
         if scene.marked {
             name += ", chosen";
         }
+        if scene.pinned {
+            name += ", pinned";
+        }
         let bounds = on_screen(scene.body.rect.offset(l.x, l.y));
         let mut c = self.content.borrow_mut();
         let same = c.items.iter().map(|n| &n.key).eq(items.iter().map(|n| &n.key));

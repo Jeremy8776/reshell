@@ -35,6 +35,8 @@ pub enum Hold {
     Slider(String),
     /// The text of a field that has the keyboard.
     Text,
+    /// A widget that is pinned, by the key of its panel, and where the mouse went down.
+    Pinned(String, (i32, i32)),
     /// A file that can be carried away, by its key, and where the mouse went down.
     File(String, (i32, i32)),
     /// An entry of a list that goes to another place in it.
@@ -328,6 +330,10 @@ impl App {
         let handle = self.at_handle(i, &key, x, y);
         let (view, skin) = (&self.desk.views[i], self.desk.live.skin());
         let panel = &skin.panels[view.panel];
+        if panel.drag && handle && !aside && self.desk.session.pinned.contains(&panel.name) {
+            self.desk.hold = Hold::Pinned(view.key.clone(), (x, y));
+            return Ok(());
+        }
         if !panel.drag || !handle || aside || self.is_pinned(&panel.name) {
             return Ok(());
         }
@@ -371,7 +377,7 @@ impl App {
 
     /// The mouse moves with the button down.
     fn pull(&mut self, x: i32, y: i32) -> Result<()> {
-        if self.pull_side(x) || self.pull_band(x, y) {
+        if self.pull_side(x) || self.pull_band(x, y) || self.tug(x, y) {
             return Ok(());
         }
         if let Hold::Slider(key) = &self.desk.hold {
@@ -472,12 +478,13 @@ impl App {
     /// The button went up, or Windows took the mouse away.
     fn let_go(&mut self, window: isize, up: bool, x: i32, y: i32) -> Result<()> {
         let pressed = self.desk.session.pressed.take();
+        self.desk.session.tugged = None;
         self.desk.changed = true;
         // While the hand still has it.
         let snapped = up && self.drop_at_edge(x, y);
         self.snap = None;
         let (c, clicks) = match std::mem::take(&mut self.desk.hold) {
-            Hold::File(..) => (None, true),
+            Hold::File(..) | Hold::Pinned(..) => (None, true),
             Hold::Band(b) => {
                 if self.leave_band(&b, up, x, y) {
                     return Ok(());

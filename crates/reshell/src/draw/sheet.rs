@@ -5,8 +5,8 @@
 use super::drive::{C, N, Numbers, tone};
 use super::neck::{self, Neck};
 use super::piece::{CORNER, Kids, border, rounded};
-use super::ring;
 use super::{Ctx, Way, bent, frost, hollow};
+use super::{badge, ring};
 use reshell_skin::flight::Flight;
 use reshell_skin::frost::is_dark;
 use reshell_skin::{Backdrop, Look, Scene};
@@ -37,6 +37,8 @@ pub struct Sheet {
     dressed: Option<Dress>,
     /// Only there once the panel has been chosen.
     ring: Option<ShapeVisual>,
+    /// Only there once the mouse was on it while it was pinned.
+    badge: Option<ShapeVisual>,
     /// The hand has it, and it can be a little away from it.
     in_hand: bool,
 }
@@ -113,6 +115,7 @@ impl Sheet {
             kids: Kids::new(held),
             dressed: None,
             ring: None,
+            badge: None,
             in_hand: false,
         })
     }
@@ -138,6 +141,12 @@ impl Sheet {
         }
         if self.ring.is_some() {
             self.nums.set(N::Ring, if s.marked { 1.0 } else { 0.0 }, c.on(ring::SPRING))?;
+        }
+        if s.pin > 0.0 && self.badge.is_none() {
+            self.badge = Some(badge::badge(&self.root, &self.nums, c)?);
+        }
+        if self.badge.is_some() {
+            self.nums.set(N::Pin, s.pin, c.on(badge::SPRING))?;
         }
         if self.neck.follow(s, &mut self.nums, (way, glass), c)? {
             self.show_neck()?;
@@ -383,6 +392,22 @@ mod tests {
                 last = seen;
             }
             assert!((last - goal).abs() < 0.1, "{last} is not {goal}");
+        });
+    }
+
+    #[test]
+    fn a_pinned_one_has_a_pin_while_the_mouse_is_on_it() {
+        trial::with(|c| {
+            let mut sheet = Sheet::new(c).unwrap();
+            let pin = |pin| Scene { pin, ..at(100.0) };
+            sheet.update(None, &pin(0.0), (1200.0, 900.0), c).unwrap();
+            assert!(sheet.badge.is_none());
+            let mut now = c.now;
+            for (from, to) in [(0.0, 1.0), (1.0, 1.4), (1.4, 0.0)] {
+                sheet.update(Some(&pin(from)), &pin(to), (1200.0, 900.0), &Ctx { now, ..*c }).unwrap();
+                now += Duration::from_secs(1);
+                assert!((sheet.nums.at(N::Pin, now) - to).abs() < 0.01, "{from} to {to}");
+            }
         });
     }
 
