@@ -4,7 +4,7 @@ members = ["crates/*", "vendor/*"]
 default-members = ["crates/address", "crates/items", "crates/skin", "crates/script", "crates/service", "crates/sources", "crates/files", "crates/taskbar", "crates/tray", "crates/winkey", "crates/reshell"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.90"
 publish = false
