@@ -83,6 +83,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     pulled like those of other programs.
   - **The lines of the grid** can be shown on every screen: above programs, below the panels, and clicks go through. They
     come from the same numbers, so what snapped touches a line.
+  - **What the one in the hand snaps to is shown** (`guides.rs`), also without the lines of the grid: with all of them on the screen nobody sees which one counts. Jeremy asked for it with the grid on, so without the grid there is none. A line to another
+    widget goes only from one to the other, and one of the grid across the screen. They come from the same sums as the snapping. Nothing is shown with Shift, for one that flies, and for a bar that reaches out for another one.
   - **Pinned** means that the mouse cannot drag it and no other bar pushes it. What it is joined to is pinned with it.
   - **Bars that are dropped close to each other are joined** (`bonds.rs`): no gap, as thick as the thickest and in its
     colours, unless its text could not be read on those. From 32 apart they reach out for each other, from 22 they are

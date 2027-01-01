@@ -283,6 +283,22 @@ fn near(skins: All, its: &[&Block], at: &[f32]) -> [Found; 2] {
     })
 }
 
+/// Where the bar in the hand stands along its edge, with those that are joined to it: screen, edge, from, to, and how long
+/// that edge is. Nothing while it reaches out for another one, because then the hand decides and not the grid.
+pub fn held(skins: All, laid: &Laid) -> Option<(isize, Edge, f32, f32, f32)> {
+    let all = skins.iter().zip(&laid.spots).flat_map(|(rows, s)| rows.iter().zip(s));
+    let mut out: Option<(isize, Edge, f32, f32, f32)> = None;
+    for (r, s) in all.filter(|(r, _)| r.held) {
+        if s.join.ends.iter().any(|e| matches!(e, Joint::Near { .. })) {
+            return None;
+        }
+        let (from, to) = (r.span.0 + s.stand.shift, r.span.1 + s.stand.shift);
+        let (from, to) = out.map_or((from, to), |o| (o.2.min(from), o.3.max(to)));
+        out = Some((r.screen, r.edge, from, to, r.long));
+    }
+    out
+}
+
 /// The room that windows leave: from the edge as far as the bars that ask for it reach.
 pub fn rooms(skins: All) -> Vec<Reserve> {
     let laid = lay(skins, false);

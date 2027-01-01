@@ -46,9 +46,9 @@ fn color(w: Weight) -> Color {
     }
 }
 
-/// From which physical pixel on a line is drawn, and how many wide, so that a panel that snapped to it touches it.
-fn on_pixels(l: Line, scale: f32) -> (f32, f32) {
-    let wide = scale.round().max(1.0);
+/// From which physical pixel on a line of this width is drawn, and how many wide, so that a panel that snapped to it touches it.
+pub fn on_pixels(l: Line, scale: f32, wide: f32) -> (f32, f32) {
+    let wide = (scale * wide).round().max(1.0);
     let at = (l.at * scale).round();
     match l.weight {
         Weight::Middle => (at - (wide / 2.0).floor(), wide),
@@ -69,7 +69,7 @@ impl Lines {
             let brush = comp.CreateColorBrushWithColor(color(weight))?;
             for (all, upright) in [(area.0, true), (area.1, false)] {
                 for l in lines(all).into_iter().filter(|l| l.weight == weight) {
-                    let (at, wide) = on_pixels(l, screen.scale);
+                    let (at, wide) = on_pixels(l, screen.scale, 1.0);
                     let v = comp.CreateSpriteVisual()?;
                     v.SetBrush(&brush)?;
                     let (x, y, w, h) = if upright { (at, 0.0, wide, h) } else { (0.0, at, w, wide) };
@@ -99,10 +99,13 @@ impl App {
         for s in wanted {
             self.grid.there.push(Lines::new(&self.gfx, s)?);
         }
-        // The new windows are above everything, so the panels go up again.
+        self.raise_panels();
+        Ok(())
+    }
+    /// A new window is above everything, so the panels that are always on top go up again.
+    pub fn raise_panels(&self) {
         let views = self.desks().flat_map(|d| &d.views);
         views.filter(|v| v.layer() == Layer::Top).for_each(View::raise);
-        Ok(())
     }
 
     /// Panels that were dragged snap to the grid, or go back to exactly where they were dropped.
@@ -131,10 +134,10 @@ mod tests {
     fn a_line_lies_inside_of_what_snaps_to_it() {
         // At 150 % one of 100 that begins on the third line, and one that ends on the last.
         let all = lines(1000.0);
-        assert_eq!(on_pixels(all[2], 1.5), (60.0, 2.0));
-        assert_eq!(on_pixels(all[all.len() - 1], 1.5), (1486.0, 2.0));
+        assert_eq!(on_pixels(all[2], 1.5, 1.0), (60.0, 2.0));
+        assert_eq!(on_pixels(all[all.len() - 1], 1.5, 1.0), (1486.0, 2.0));
         let middle = all.iter().find(|l| l.weight == Weight::Middle).unwrap();
-        assert_eq!(on_pixels(*middle, 1.0), (500.0, 1.0));
-        assert_eq!(on_pixels(*middle, 2.0), (999.0, 2.0));
+        assert_eq!(on_pixels(*middle, 1.0, 1.0), (500.0, 1.0));
+        assert_eq!(on_pixels(*middle, 2.0, 1.0), (999.0, 2.0));
     }
 }

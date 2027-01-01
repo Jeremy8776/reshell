@@ -58,6 +58,23 @@ pub fn lines(all: f32) -> Vec<Line> {
     out
 }
 
+/// So near to a line counts as touching it. Places can be on whole pixels of the screen, and lines need not be.
+const TOUCHES: f32 = 0.6;
+
+/// The line that holds something which begins at `from` and is `long`: the middle, or the one at its nearer end.
+pub fn touched(from: f32, long: f32, all: f32) -> Option<Line> {
+    let (centre, half) = (from + long / 2.0, all / 2.0);
+    let far = |l: &Line| match l.weight {
+        Weight::Middle => (l.at - centre).abs(),
+        // The lines of the other half hold what stands there, by its end.
+        _ if l.ends == (centre < half) => f32::MAX,
+        _ if l.ends => (l.at - from - long).abs(),
+        _ => (l.at - from).abs(),
+    };
+    let near = lines(all).into_iter().filter(|l| far(l) <= TOUCHES);
+    near.min_by_key(|l| l.weight != Weight::Middle)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +92,22 @@ mod tests {
         let count = |w| lines.iter().filter(|l| l.weight == w).count();
         assert_eq!((count(Weight::Middle), count(Weight::Strong)), (1, 16));
         assert_eq!((lines[0].at, lines[lines.len() - 1].at), (8.0, 995.0));
+    }
+
+    #[test]
+    fn what_snapped_knows_its_line() {
+        let all = 1003.0;
+        for from in 0..900 {
+            let at = snap(from as f32, 103.0, all, 16.0);
+            let l = touched(at, 103.0, all).unwrap_or_else(|| panic!("{from}: {at}"));
+            let end = match l.weight {
+                Weight::Middle => at + 51.5,
+                _ if l.ends => at + 103.0,
+                _ => at,
+            };
+            assert!((l.at - end).abs() < 0.01, "{from}: {at} {l:?}");
+        }
+        assert_eq!(touched(15.0, 103.0, all), None);
     }
 
     #[test]

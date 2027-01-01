@@ -19,6 +19,7 @@ use crate::explorer::Folders;
 use crate::file_type;
 use crate::files::{Files, is_file};
 use crate::grid::Grid;
+use crate::guides::Guides;
 use crate::hand::Hold;
 use crate::handover::Handover;
 use crate::icons::Icons;
@@ -132,6 +133,8 @@ pub struct App {
     pub live: bool,
     pub sign: crate::own::Sign,
     pub grid: Grid,
+    /// The lines that the panel in the hand snaps to.
+    pub guides: Option<Guides>,
     /// How large the person wants to see the skins.
     pub zooms: crate::zoom::Zooms,
     /// The files of the skins that the mouse goes through.
@@ -263,6 +266,7 @@ impl App {
             live: false,
             sign: Default::default(),
             grid: Grid::new(true, false),
+            guides: None,
             zooms: Default::default(),
             through: vec![],
             safe,

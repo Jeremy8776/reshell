@@ -64,6 +64,7 @@ impl App {
         self.tell_theme()?;
         self.pile_up();
         self.follow_grid()?;
+        self.follow_guides()?;
         self.follow_tiling();
         self.at_skins(|a| {
             a.ask_by_itself();

@@ -10,11 +10,12 @@
 //! - Where it will be is settled at every moment, and the picture follows on springs. So it can be let go or caught at any time.
 //! - What is kept on the disk changes only when the hand lets go, and only for those that have moved.
 //! - With Shift nothing snaps and nobody makes way.
-use super::line_up::{Lined, line_up, neighbour};
+use super::line_up::{Lined, guides, line_up, neighbour};
 use super::space::{Stander, make_way, meet, settle};
 use super::{Widget, has_widgets};
 use crate::app::App;
 use crate::bonds::{Bar, keeps_apart};
+use crate::guides::Guide;
 use crate::kept::At;
 use reshell_skin::{Layer, Rect, Spring, joined};
 use std::path::Path;
@@ -59,6 +60,8 @@ pub struct Carried {
     lined: Lined,
     /// It can be thrown, so it goes wherever the hand wants.
     flies: bool,
+    /// Nothing holds it at the moment: it flies, or the hand has Shift.
+    free: bool,
     /// The other one that it stands beside, and whether the hand has rested there.
     beside: Option<usize>,
     offered: bool,
@@ -85,6 +88,14 @@ impl Carried {
     }
     fn others_now(&self) -> Vec<Rect> {
         self.others.iter().map(|o| o.stands.home.offset(o.stands.away.0, o.stands.away.1)).collect()
+    }
+    /// On which screen they are, and the lines that hold them there while the hand has them.
+    pub fn guides(&self, on_grid: bool) -> Option<(isize, Vec<Guide>)> {
+        let held = self.now().into_iter().reduce(joined).filter(|_| !self.over && !self.free)?;
+        // One that has made way is no longer where the line would begin.
+        let there = self.others.iter().filter(|o| o.stands.away == (0.0, 0.0));
+        let there: Vec<Rect> = there.map(|o| o.stands.home).collect();
+        Some((self.screen, guides(held, &there, self.area, on_grid)))
     }
     /// Those that are one group if the hand lets go now.
     pub fn would_join(&self) -> Vec<Bar> {
@@ -178,6 +189,7 @@ impl App {
             by: (0.0, 0.0),
             lined: Lined::default(),
             flies,
+            free: true,
             beside: None,
             offered: false,
             over: false,
@@ -235,6 +247,7 @@ impl App {
         let held: Vec<Rect> = c.all.iter().map(|m| m.1.offset(c.by.0, c.by.1)).collect();
         let homes: Vec<Rect> = c.others.iter().map(|o| o.stands.home).collect();
         let free = c.flies || shift;
+        c.free = free;
         c.lined = match held.iter().copied().reduce(joined) {
             Some(all) if !free => line_up(all, &homes, c.area, grid),
             _ => Lined::default(),

@@ -121,7 +121,7 @@ edge stays at such an edge. Only when an edge is full does a bar stand in a seco
 - Reshell remembers where you put things. **"Put it back"** on the page of the skin undoes that.
 - **Larger or smaller.** Hold Shift, right-click the skin and choose "Larger" or "Smaller". For all skins at once: the settings, "Moving and size".
 - **Clicks go through it.** The page of a skin has that under "Mouse". You cannot click the skin then. To take it back, click Reshell's icon beside the clock and open the page of the skin.
-- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. Both are in the settings under "Moving and size", and in the menu of Shift and right click.
+- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. While you drag, a bright line shows what it snaps to at that moment: another widget, a line of the grid, or in pink a middle. You find both in the settings under "Moving and size", and in the menu of Shift and right click.
 - **"Pin it here"** in the menu of Shift and right click keeps a panel where it is. A pinned widget does not make way for others either. It shows a small pin in its corner while the mouse is on it, and the pin swells when you pull. A widget without a pin can be dragged.
 - **Another order.** Pull the icons beside the clock in `tray`, and the pinned programs in `stack` and `start`, to where you want them. With the keyboard: Alt, Shift and an arrow.
 
