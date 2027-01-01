@@ -18,6 +18,8 @@ pub enum At {
     /// The upper left corner of a free panel, in device-independent pixels of its screen, whatever the zoom of its skin is. So it
     /// stays where it is when the person changes that.
     Free(f32, f32),
+    /// The same of one that stands exactly there, because it lines up with others. The grid does not move it.
+    Laid(f32, f32),
     /// The same of an ordinary window, and its size.
     Window(Rect),
     /// It fills its screen, and this is where it goes back to.
@@ -32,6 +34,7 @@ impl At {
         match self {
             At::Edge(..) => self,
             At::Free(x, y) => At::Free(x * by, y * by),
+            At::Laid(x, y) => At::Laid(x * by, y * by),
             At::Window(r) => At::Window(r.scale(by)),
             At::Full(r) => At::Full(r.scale(by)),
             At::Part(now, was) => At::Part(now.scale(by), was.scale(by)),
@@ -99,7 +102,11 @@ impl Places {
                 None => {
                     let (x, y) = (number("x")?, number("y")?);
                     match (t.get("w"), t.get("h")) {
-                        (None, None) => At::Free(x, y),
+                        (None, None) => match text("exact") {
+                            None => At::Free(x, y),
+                            Some("yes") => At::Laid(x, y),
+                            Some(_) => return None,
+                        },
                         _ => {
                             let r = rect(x, y, number("w")?.max(1.0), number("h")?.max(1.0));
                             match text("full") {
@@ -141,6 +148,7 @@ impl Places {
                     format!("edge = \"{edge}\"\nalong = \"{along}\"\n")
                 }
                 At::Free(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\n"),
+                At::Laid(x, y) => format!("x = \"{x}\"\ny = \"{y}\"\nexact = \"yes\"\n"),
                 At::Window(Rect { x, y, w, h })
                 | At::Full(Rect { x, y, w, h })
                 | At::Part(Rect { x, y, w, h }, _) => {
@@ -189,6 +197,7 @@ impl Places {
         skins.iter().for_each(|s| {
             self.forget(s, None);
         });
+        self.keep_groups_apart(skins, other);
         self.0.extend(other.only(skins).0);
     }
     /// The same panels in the same places. When they were dragged makes no difference.
@@ -220,6 +229,7 @@ mod tests {
         p.keep(a, "bar", 7, At::Edge(Edge::Left, 1.0));
         p.keep(b, "files", 7, At::Window(rect(10.0, 20.5, 900.0, 600.0)));
         p.keep(b, "wide", 7, At::Full(rect(1.0, 2.0, 900.0, 600.0)));
+        p.keep(b, "note", 7, At::Laid(8.0, -0.25));
         p.keep(b, "half", 7, At::Part(rect(0.0, 0.0, 960.0, 1040.0), rect(-1.5, 2.0, 900.0, 600.0)));
         p.write(&folder).unwrap();
         assert_eq!(Places::read(&folder), p);
@@ -228,9 +238,9 @@ mod tests {
         let its: Vec<_> = p.of(Path::new("E:/it's/skin.toml")).map(|k| (k.0, k.1.at)).collect();
         assert_eq!(its, [(2, At::Edge(Edge::Left, 1.0))]);
         p.copy(a, Path::new("c"));
-        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 7));
+        assert_eq!((p.of(Path::new("c")).count(), p.next()), (1, 8));
         assert!(p.forget(a, None) && !p.forget(a, None) && !p.forget(b, Some("other")));
-        assert_eq!(p.0.len(), 5);
+        assert_eq!(p.0.len(), 6);
     }
 
     #[test]
@@ -241,6 +251,7 @@ mod tests {
             "[[panel]]\nskin='a'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='nan'\ny='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nedge='up'\nalong='1'",
+            "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nexact='no'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='no'\nx='1'\ny='1'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nw='9'",
             "[[panel]]\nskin='a'\nname='b'\nscreen='7'\nx='1'\ny='1'\nw='9'\nh='9'\nwas='1 2 3'",

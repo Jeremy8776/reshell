@@ -53,6 +53,10 @@ impl Bar {
     pub fn new(skin: &Path, panel: &str) -> Bar {
         Bar { skin: plain(skin), panel: panel.into() }
     }
+    /// The file of its skin.
+    pub fn file(&self) -> &Path {
+        Path::new(&self.skin)
+    }
     pub fn is(&self, skin: &Path, panel: &str) -> bool {
         self.panel == panel && self.skin == plain(skin)
     }
@@ -67,7 +71,7 @@ pub struct Met {
 }
 
 impl Places {
-    fn one(&mut self, b: &Bar) -> Option<&mut Kept> {
+    pub(crate) fn one(&mut self, b: &Bar) -> Option<&mut Kept> {
         self.0.iter_mut().find(|k| k.skin == b.skin && k.panel == b.panel)
     }
     pub fn tie(&self, skin: &Path, panel: &str) -> Tie {
@@ -77,8 +81,13 @@ impl Places {
         self.of(skin).find(|k| k.1.panel == panel).map(|k| k.1.tie).unwrap_or_default()
     }
 
+    pub fn tie_of(&self, b: &Bar) -> Tie {
+        let its = self.0.iter().find(|k| k.skin == b.skin && k.panel == b.panel);
+        its.map(|k| k.tie).unwrap_or_default()
+    }
+
     /// This one and all that it is joined to, in their order along the edge.
-    fn joined_to(&self, b: &Bar) -> Vec<Bar> {
+    pub(crate) fn joined_to(&self, b: &Bar) -> Vec<Bar> {
         let tie = |k: &Kept| k.tie.bond.filter(|_| k.skin == b.skin && k.panel == b.panel);
         let Some((group, _)) = self.0.iter().find_map(tie) else { return vec![b.clone()] };
         let mut all: Vec<_> = self.0.iter().filter(|k| k.tie.bond.is_some_and(|t| t.0 == group)).collect();
@@ -87,7 +96,7 @@ impl Places {
     }
 
     /// `all` are one from now on, in this order. One alone is joined to nothing.
-    fn bind(&mut self, all: &[Bar]) {
+    pub(crate) fn bind(&mut self, all: &[Bar]) {
         let group = self.0.iter().filter_map(|k| k.tie.bond).map(|b| b.0).max().unwrap_or(0) + 1;
         for (order, b) in all.iter().enumerate() {
             if let Some(k) = self.one(b) {
@@ -107,7 +116,7 @@ impl Places {
         self.bind(&all);
     }
 
-    fn leave(&mut self, b: &Bar) {
+    pub(crate) fn leave(&mut self, b: &Bar) {
         let mut all = self.joined_to(b);
         all.retain(|o| o != b);
         self.bind(&all);
@@ -116,7 +125,10 @@ impl Places {
 }
 
 /// Whether the person holds Shift, which keeps a bar apart.
-fn keeps_apart() -> bool {
+pub fn keeps_apart() -> bool {
+    if cfg!(feature = "fake-mouse") && crate::window::shift_told() {
+        return true;
+    }
     unsafe { GetKeyState(VK_SHIFT.0 as i32) < 0 }
 }
 
@@ -238,23 +250,14 @@ impl App {
             if on && is_bar {
                 self.keep_as_it_stands(&b);
             } else if on {
-                self.keep_free(panel);
+                // A group can be of several skins.
+                self.keep_widget(&b, false);
             }
             if let Some(k) = self.kept.one(&b) {
                 k.tie.pinned = on;
             }
         }
         self.places_changed();
-    }
-
-    /// A free panel, where it is now.
-    fn keep_free(&mut self, panel: &str) {
-        let skin = self.desk.live.skin();
-        let its = |v: &&crate::view::View| skin.panels.get(v.panel).is_some_and(|p| p.name == panel);
-        let Some(v) = self.desk.views.iter().find(its) else { return };
-        let Some(at) = v.scene.as_ref().map(|s| s.rest) else { return };
-        let at = At::Free(at.0, at.1).scaled(self.desk.zoom);
-        self.kept.keep(&self.desk.file, panel, v.screen.name, at);
     }
 }
 

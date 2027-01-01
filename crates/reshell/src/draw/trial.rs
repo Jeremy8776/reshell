@@ -8,10 +8,21 @@ use std::time::Instant;
 
 /// The text of a skin with only one, at rest or under the mouse.
 pub fn text(more: &str, hover: bool) -> Node {
-    let skin = parse(&format!("[panel.p]\ncontent=['t']\n[part.t]\ntext='x'\n{more}")).unwrap();
+    scene(&format!("[panel.p]\ncontent=['t']\n[part.t]\ntext='x'\n{more}"), |s| {
+        s.hover = hover.then(|| "p@1/t".into());
+    })
+    .body
+    .find("p@1/t")
+    .unwrap()
+    .clone()
+}
+
+/// The first panel of this skin, after something has happened in it.
+pub fn scene(skin: &str, what: impl FnOnce(&mut Session)) -> Scene {
+    let skin = parse(skin).unwrap();
     let mut session = Session::default();
     session.adopt(&skin);
-    session.hover = hover.then(|| "p@1/t".into());
+    what(&mut session);
     let (data, notices) = (Data::default(), Default::default());
     let world = World {
         data: &data,
@@ -30,8 +41,7 @@ pub fn text(more: &str, hover: bool) -> Node {
         }
     }
     let stage = Stage { skin: &skin, session: &session, world: &world, m: &Ten };
-    let scene = stage.build(0, Area { id: 1, size: (800.0, 600.0) }, &[]);
-    scene.body.find("p@1/t").unwrap().clone()
+    stage.build(0, Area { id: 1, size: (800.0, 600.0) }, &[])
 }
 
 /// On a screen at 150%, while nothing else happens.
@@ -51,5 +61,8 @@ pub fn with(test: impl FnOnce(&Ctx)) {
         first: false,
         repaint: false,
         held: false,
+        carried: false,
+        hand: None,
+        place: None,
     });
 }

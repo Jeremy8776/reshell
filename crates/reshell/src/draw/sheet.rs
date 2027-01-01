@@ -5,6 +5,7 @@
 use super::drive::{C, N, Numbers, tone};
 use super::neck::{self, Neck};
 use super::piece::{CORNER, Kids, border, rounded};
+use super::ring;
 use super::{Ctx, Way, bent, frost, hollow};
 use reshell_skin::flight::Flight;
 use reshell_skin::frost::is_dark;
@@ -34,6 +35,10 @@ pub struct Sheet {
     neck: Neck,
     pub(super) kids: Kids,
     dressed: Option<Dress>,
+    /// Only there once the panel has been chosen.
+    ring: Option<ShapeVisual>,
+    /// The hand has it, and it can be a little away from it.
+    in_hand: bool,
 }
 
 /// What does not glide. New brushes are only made when this changes.
@@ -57,7 +62,8 @@ impl Sheet {
         let comp = &c.gfx.compositor;
         let nums = Numbers::new(c.gfx)?;
         let root = comp.CreateContainerVisual()?;
-        nums.tie(&root, h!("Offset"), "Vector3(p.dx, p.dy, 0)")?;
+        nums.also(&[N::Sx, N::Sy])?;
+        nums.tie(&root, h!("Offset"), "Vector3(p.dx + p.sx, p.dy + p.sy, 0)")?;
         nums.tie(&root, h!("CenterPoint"), "Vector3(p.x + p.w / 2, p.y + p.h / 2, 0)")?;
         nums.tie(&root, h!("Scale"), "Vector3(Max(p.s, 0), Max(p.s, 0), 1)")?;
         nums.tie(&root, h!("RotationAngleInDegrees"), "p.t")?;
@@ -106,6 +112,8 @@ impl Sheet {
             neck,
             kids: Kids::new(held),
             dressed: None,
+            ring: None,
+            in_hand: false,
         })
     }
 
@@ -125,6 +133,12 @@ impl Sheet {
         }
         self.look(&b.look, k, (way, glass), c)?;
         self.dress(s, c)?;
+        if s.marked && self.ring.is_none() {
+            self.ring = Some(ring::ring(&self.root, &self.nums, c)?);
+        }
+        if self.ring.is_some() {
+            self.nums.set(N::Ring, if s.marked { 1.0 } else { 0.0 }, c.on(ring::SPRING))?;
+        }
         if self.neck.follow(s, &mut self.nums, (way, glass), c)? {
             self.show_neck()?;
         }
@@ -134,12 +148,26 @@ impl Sheet {
     /// `glass`: how the glass gets there.
     fn look(&mut self, l: &Look, k: f32, (way, glass): (Way, Way), c: &Ctx) -> Result<()> {
         let calm = way.calm();
-        let place = if c.held { Way::jump(c.now) } else { way };
+        let spring = c.place_way(way);
         if c.held {
             self.nums.stop();
         }
-        self.nums.set(N::Dx, (l.x * k).round(), place)?;
-        self.nums.set(N::Dy, (l.y * k).round(), place)?;
+        // In the hand the panel is exactly where that is, and on a spring of its own it goes from there to the place nearby
+        // that it snaps to. Let go, both parts of the way are on the same spring, so together they are one smooth way.
+        let to = ((l.x * k).round(), (l.y * k).round());
+        let hand = c.hand.map_or(to, |h| ((h.0 * k).round(), (h.1 * k).round()));
+        if c.hand.is_some() && !std::mem::replace(&mut self.in_hand, true) {
+            // It may still have been on its way when the hand took it.
+            let now = self.moved(c.now);
+            self.nums.set(N::Sx, now.0 - hand.0, Way::jump(c.now))?;
+            self.nums.set(N::Sy, now.1 - hand.1, Way::jump(c.now))?;
+        }
+        self.in_hand &= c.hand.is_some();
+        let place = if c.held { Way::jump(c.now) } else { spring };
+        self.nums.set(N::Dx, hand.0, place)?;
+        self.nums.set(N::Dy, hand.1, place)?;
+        self.nums.set(N::Sx, to.0 - hand.0, spring)?;
+        self.nums.set(N::Sy, to.1 - hand.1, spring)?;
         self.nums.set(N::Scale, l.scale, way)?;
         self.nums.set(N::Turn, l.rotate, way)?;
         self.nums.set(N::Opacity, l.opacity, calm)?;
@@ -259,7 +287,8 @@ impl Sheet {
 
     /// Where a free panel is on its way right now, in physical pixels.
     pub fn moved(&self, now: Instant) -> (f32, f32) {
-        (self.nums.at(N::Dx, now), self.nums.at(N::Dy, now))
+        let at = |n, s| self.nums.at(n, now) + self.nums.at(s, now);
+        (at(N::Dx, N::Sx), at(N::Dy, N::Sy))
     }
     pub fn fly(&mut self, x: Flight, y: Flight, now: Instant) -> Result<()> {
         self.nums.fly(N::Dx, x, now)?;
@@ -291,4 +320,84 @@ fn uncover(v: &SpriteVisual, clip: &CompositionGeometricClip, nums: &Numbers) ->
     nums.tie(v, h!("Offset"), "Vector3(p.x, p.y, 0)")?;
     nums.tie(v, h!("Size"), "Vector2(Max(p.w, 0), Max(p.h, 0))")?;
     v.SetClip(clip)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::trial;
+    use super::*;
+    use reshell_skin::Spring;
+    use std::time::Duration;
+
+    /// A widget that has snapped there.
+    fn at(x: f32) -> Scene {
+        let skin =
+            "[panel.p]\nplace='free'\ndrag=true\nwidth=100\nheight=50\ncontent=['t']\n[part.t]\ntext='x'\n";
+        trial::scene(skin, |s| _ = s.spots.insert("p".into(), (x, 100.0)))
+    }
+
+    #[test]
+    fn a_widget_goes_to_where_it_snaps_and_to_its_rest_without_a_jump() {
+        trial::with(|c| {
+            let mut sheet = Sheet::new(c).unwrap();
+            let mut old = at(100.0);
+            sheet.update(None, &old, (1200.0, 900.0), &Ctx { first: true, ..*c }).unwrap();
+            let start = sheet.moved(c.now).0;
+            assert_eq!(start, 150.0);
+            let mut now = c.now;
+            let mut last = start;
+            // The hand goes on by 2 pixels of the skin every 8 ms, and the widget snaps to every 40th.
+            let mut hand = 100.0;
+            let mut furthest: f32 = 0.0;
+            for _ in 0..60 {
+                (now, hand) = (now + Duration::from_millis(8), hand + 2.0);
+                let held = Ctx {
+                    now,
+                    held: true,
+                    hand: Some((hand, 100.0)),
+                    place: Some(Spring::new(50.0, 0.85)),
+                    ..*c
+                };
+                let new = at((hand / 40.0_f32).round() * 40.0);
+                sheet.update(Some(&old), &new, (1200.0, 900.0), &held).unwrap();
+                old = new;
+                let seen = sheet.moved(now).0;
+                // The hand does 3 physical pixels in that time.
+                assert!((seen - last).abs() < 14.0, "{last} to {seen}");
+                furthest = furthest.max((seen - hand * 1.5).abs());
+                last = seen;
+            }
+            assert!(
+                furthest > 10.0 && furthest < 45.0,
+                "it gives way to the place nearby, and stays with the hand"
+            );
+            // Let go: from there on it is on its own.
+            let rest = Ctx { now, place: Some(Spring::new(24.0, 0.78)), ..*c };
+            sheet.update(Some(&old), &old, (1200.0, 900.0), &rest).unwrap();
+            assert!((sheet.moved(now).0 - last).abs() < 0.01);
+            let goal = old.body.look.x * 1.5;
+            for _ in 0..125 {
+                now += Duration::from_millis(8);
+                let seen = sheet.moved(now).0;
+                assert!((seen - last).abs() < 6.0, "{last} to {seen}");
+                last = seen;
+            }
+            assert!((last - goal).abs() < 0.1, "{last} is not {goal}");
+        });
+    }
+
+    #[test]
+    fn the_line_around_a_chosen_one_comes_and_goes() {
+        trial::with(|c| {
+            let mut sheet = Sheet::new(c).unwrap();
+            let (plain, marked) = (at(100.0), Scene { marked: true, ..at(100.0) });
+            sheet.update(None, &plain, (1200.0, 900.0), c).unwrap();
+            assert!(sheet.ring.is_none(), "nobody pays for it who chooses nothing");
+            sheet.update(Some(&plain), &marked, (1200.0, 900.0), c).unwrap();
+            let later = Ctx { now: c.now + Duration::from_secs(1), ..*c };
+            assert!(sheet.ring.is_some() && sheet.nums.at(N::Ring, later.now) > 0.99);
+            sheet.update(Some(&marked), &plain, (1200.0, 900.0), &later).unwrap();
+            assert!(sheet.nums.at(N::Ring, later.now + Duration::from_secs(1)) < 0.01);
+        });
+    }
 }

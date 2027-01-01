@@ -8,9 +8,9 @@ use crate::screens::{Effects, Screen};
 use crate::sides::Widen;
 use crate::sizing::Pull;
 use crate::view::View;
-use reshell_skin::flight::{self, Flight};
+use reshell_skin::flight;
 use reshell_skin::{Dial, Record, Trigger, answers, within};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LEFT, VK_RIGHT, VK_SHIFT,
@@ -61,6 +61,8 @@ pub struct Carry {
     began: Instant,
     /// The way of the hand, to know its speed at the end.
     way: Vec<(f32, f32, f32)>,
+    /// The button went down with Shift on a widget. Without a drag that chooses it.
+    picks: bool,
     /// The windows on the screen it came from. They keep the mouse until the button goes up.
     kept: Option<View>,
 }
@@ -70,12 +72,24 @@ impl Carry {
     pub fn carries(&self, key: &str) -> bool {
         self.moving && self.key == key
     }
+    /// It is somewhere else now, and from here on the hand counts anew.
+    pub fn goes_on_from(&mut self, mouse: (i32, i32), spot: (f32, f32)) {
+        (self.from, self.start) = (mouse, spot);
+    }
 }
 
 impl Hold {
     /// Whether this panel follows the hand.
     pub fn carries(&self, key: &str) -> bool {
         matches!(self, Hold::Panel(c) if c.key == key) || matches!(self, Hold::Size(p) if p.key == key)
+    }
+    /// The same, but not yet when the button has only gone down: a panel that is still on its way goes on until the hand moves.
+    pub fn holds(&self, key: &str) -> bool {
+        self.carries(key) && !matches!(self, Hold::Panel(c) if !c.moving && !c.caught)
+    }
+    /// Whether a panel is on its way with the hand.
+    pub fn moves_panel(&self) -> bool {
+        matches!(self, Hold::Panel(c) if c.moving)
     }
     /// A window follows the hand at its edge without a delay.
     pub fn effects(&self, key: &str, all: Effects) -> Effects {
@@ -262,9 +276,19 @@ impl App {
 
     fn press(&mut self, i: usize, key: String, x: i32, y: i32) -> Result<()> {
         self.come_up(i);
-        self.take_keys(i);
+        let picks = self.picks_widget(i, &key, x, y);
+        if !picks {
+            self.pressed_beside_choice(i);
+            self.take_keys(i);
+        }
         self.desk.session.at = None;
         self.desk.changed = true;
+        if picks {
+            // None of its buttons is pressed.
+            let start = self.desk.views[i].moved(Instant::now());
+            self.take_panel(i, (x, y), start, (true, false));
+            return Ok(());
+        }
         let v = &self.desk.views[i];
         let full = self.desk.session.full.contains(&self.desk.live.skin().panels[v.panel].name);
         // One that stands beside the skin editor stays there.
@@ -321,17 +345,28 @@ impl App {
             self.desk.session.spots.insert(panel.name.clone(), start);
             self.desk.clock.walls.retain(|w| w.1 != view.key);
         }
+        self.take_panel(i, (x, y), start, (false, caught));
+        Ok(())
+    }
+
+    fn take_panel(
+        &mut self,
+        view: usize,
+        from: (i32, i32),
+        start: (f32, f32),
+        (picks, caught): (bool, bool),
+    ) {
         self.desk.hold = Hold::Panel(Box::new(Carry {
-            key: view.key.clone(),
-            from: (x, y),
+            key: self.desk.views[view].key.clone(),
+            from,
             start,
             moving: false,
             caught,
-            began: now,
+            began: Instant::now(),
             way: vec![],
+            picks,
             kept: None,
         }));
-        Ok(())
     }
 
     /// The mouse moves with the button down.
@@ -389,29 +424,16 @@ impl App {
             c.way.drain(..32);
         }
         let start = c.start;
-        let mut spot = (start.0 + gone.0, start.1 + gone.1);
         let skin = self.desk.live.skin();
         let which = self.desk.views[view].panel;
-        let (name, stays) = (skin.panels[which].name.clone(), skin.panels[which].screens.is_some());
         if skin.edge(which).is_some() {
             if begins {
+                let name = skin.panels[which].name.clone();
                 self.haul(&name);
             }
             self.pull_bar(view, start.0, x, y);
         } else {
-            // It changes screens with the mouse.
-            let to = self.its_screen_at(x, y);
-            if let Some(to) = to.filter(|s| s.id != screen.id && !stays) {
-                let px = |at: f32, work: i32| at * screen.scale + work as f32;
-                let at = (px(spot.0, screen.work.left), px(spot.1, screen.work.top));
-                spot = ((at.0 - to.work.left as f32) / to.scale, (at.1 - to.work.top as f32) / to.scale);
-                self.change_screen(view, to, x, y);
-                if let Hold::Panel(c) = &mut self.desk.hold {
-                    (c.from, c.start) = ((x, y), spot);
-                }
-            }
-            self.desk.session.spots.insert(name, spot);
-            self.show_snap(x, y);
+            self.pull_free(view, (start.0 + gone.0, start.1 + gone.1), begins, (x, y));
         }
         let Hold::Panel(c) = &self.desk.hold else { return Ok(()) };
         let key = c.key.clone();
@@ -468,6 +490,11 @@ impl App {
                 }
                 (None, true)
             }
+            Hold::Panel(c) if !c.moving && c.picks => {
+                let view = self.desk.views.iter().position(|v| v.key == c.key).filter(|_| up);
+                view.into_iter().for_each(|i| self.pick_widget(i));
+                return Ok(());
+            }
             Hold::Panel(c) if !c.moving => (None, !c.caught),
             Hold::Panel(c) => (Some(c), false),
             Hold::Size(p) => {
@@ -497,8 +524,8 @@ impl App {
             c.way.push((c.began.elapsed().as_secs_f32(), last.0, last.1));
             flight::speed(&c.way)
         });
-        if !snapped {
-            self.land(&c.key, speed)?;
+        if !snapped && !self.set_down(&c.key, speed)? {
+            self.land(&c.key, speed, &|_| true)?;
             self.keep_place(&c.key);
         }
         // On another screen it goes on in another window, which nobody has clicked yet.
@@ -508,34 +535,6 @@ impl App {
         let e = event(&[("speed", speed.0.hypot(speed.1) as f64)]);
         self.fire(&c.key, Trigger::Drop, e);
         Ok(())
-    }
-
-    /// The panel leaves the hand: it flies on, or stays where it is, but always on the screen.
-    fn land(&mut self, key: &str, speed: (f32, f32)) -> Result<()> {
-        let Some(v) = self.desk.views.iter_mut().find(|v| v.key == key) else { return Ok(()) };
-        let panel = &self.desk.live.skin().panels[v.panel];
-        let Some(spot) = self.desk.session.spots.get_mut(&panel.name) else { return Ok(()) };
-        let size = v.scene.as_ref().map_or((0.0, 0.0), |s| (s.body.rect.w, s.body.rect.h));
-        let area = v.screen.area();
-        let walls = ((0.0, (area.0 - size.0).max(0.0)), (0.0, (area.1 - size.1).max(0.0)));
-        let Some(throw) = panel.throw.filter(|_| self.effects.animation) else {
-            *spot = (spot.0.clamp(walls.0.0, walls.0.1), spot.1.clamp(walls.1.0, walls.1.1));
-            return Ok(());
-        };
-        let k = v.screen.scale;
-        let fly = |at: f32, speed: f32, w: (f32, f32)| {
-            Flight::new(at * k, speed * k, ((w.0 * k).round(), (w.1 * k).round()), throw)
-        };
-        let (fx, fy) = (fly(spot.0, speed.0, walls.0), fly(spot.1, speed.1, walls.1));
-        *spot = (fx.at(fx.time()).0 / k, fy.at(fy.time()).0 / k);
-        let now = Instant::now();
-        for (i, f) in [&fx, &fy].into_iter().enumerate() {
-            for (t, s) in &f.walls {
-                let e = event(&[("speed", (*s / k) as f64), ("upright", (i == 0) as u8 as f64)]);
-                self.desk.clock.walls.push((now + Duration::from_secs_f32(*t), key.into(), e));
-            }
-        }
-        v.fly(fx, fy, now)
     }
 
     /// The same from a screen reader.

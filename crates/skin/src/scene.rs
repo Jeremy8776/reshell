@@ -204,6 +204,8 @@ pub struct Scene {
     pub ends: [Joint; 2],
     pub glass: Glass,
     pub upright: bool,
+    /// The person has chosen it together with others.
+    pub marked: bool,
 }
 
 impl Node {

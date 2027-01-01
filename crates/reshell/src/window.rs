@@ -15,7 +15,7 @@ use crate::own::frame::Frame;
 use crate::{clicks, home, shortcut, sizing, uia};
 use reshell_skin::Layer;
 use reshell_taskbar::BAR_NEWS;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
@@ -440,8 +440,18 @@ extern "system" fn frame(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     LRESULT(0)
 }
 
+/// Whether the last message from the mouse said that Shift is down. Only a test needs this: what it posts does not reach the
+/// keyboard of Windows.
+pub fn shift_told() -> bool {
+    SHIFT.load(Relaxed)
+}
+static SHIFT: AtomicBool = AtomicBool::new(false);
+
 extern "system" fn input(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let window = h.0 as isize;
+    if cfg!(feature = "fake-mouse") && matches!(m, WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP) {
+        SHIFT.store(wp.0 & MK_SHIFT.0 as usize != 0, Relaxed);
+    }
     // Everything else works with places on the desktop, because this window moves with its panel.
     let say = |what| {
         let mut p = POINT { x: lp.0 as i16 as i32, y: (lp.0 >> 16) as i16 as i32 };

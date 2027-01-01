@@ -116,13 +116,13 @@ When in doubt, say no. Look what is missing, and change it when you want that pa
 **Bars** stand side by side. Take one with the mouse and pull it: along the edge, to the opposite edge, or to another screen. The others make way. A bar beside the left or right
 edge stays at such an edge. Only when an edge is full does a bar stand in a second row, further in, and its page says so.
 
-**Widgets** go anywhere on the desktop. Pull them by any place that is no button.
+**Widgets** go anywhere on the desktop. Pull them by any place that is no button. They line up with each other, see [widgets together](#widgets-together).
 
 - Reshell remembers where you put things. **"Put it back"** on the page of the skin undoes that.
 - **Larger or smaller.** Hold Shift, right-click the skin and choose "Larger" or "Smaller". For all skins at once: the settings, "Moving and size".
 - **Clicks go through it.** The page of a skin has that under "Mouse". You cannot click the skin then. To take it back, click Reshell's icon beside the clock and open the page of the skin.
 - **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. Both are in the settings under "Moving and size", and in the menu of Shift and right click.
-- **"Pin it here"** in the menu of Shift and right click keeps a panel where it is.
+- **"Pin it here"** in the menu of Shift and right click keeps a panel where it is. A pinned widget does not make way for others either.
 - **Another order.** Pull the icons beside the clock in `tray`, and the pinned programs in `stack` and `start`, to where you want them. With the keyboard: Alt, Shift and an arrow.
 
 ### Join bars
@@ -131,6 +131,27 @@ Drag one bar close to another. They reach out for each other, and when you let g
 
 - Hold Shift to keep them apart, or to pull one out again.
 - "Separate it from the others" in the menu of Shift and right click does that too.
+
+### Widgets together
+
+**Line up.** Near another widget, the one in your hand snaps beside it with an even gap, or to the same edge or middle. Widgets in the way make room, and go back when you move on. Hold Shift to put it exactly
+where you want it, also on top of another.
+
+**Choose several.** The chosen ones have a blue line around them.
+
+| You want to | Do this |
+|---|---|
+| Choose a widget, or let it go again | Shift and click |
+| Choose all on that screen | Shift and double-click, or Ctrl+A when one is chosen |
+| Move them | Drag any of them |
+| Let them all go | Esc, or a click anywhere else |
+
+**Make a group.** A group moves as one and stays one after a restart. There are two ways:
+
+- Drag a widget beside another one and keep it still for a moment. Both get a blue line. Let go, and they are a group.
+- Choose some, then press Ctrl+G, or take "Group these widgets" in the menu of Shift and right click.
+
+**Take one out:** hold Shift while you drag it, or "Take it out of the group" in that menu. **Take it apart:** "Take the group apart", or choose the group and press Ctrl+G.
 
 ## Themes
 

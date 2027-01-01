@@ -90,7 +90,10 @@ impl Tree {
     pub fn update(&self, scene: &Scene, bar: bool, on_screen: impl Fn(Rect) -> Rect) {
         let items = items(scene, &on_screen);
         let l = scene.body.look;
-        let name = scene.body.says.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+        let mut name = scene.body.says.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+        if scene.marked {
+            name += ", chosen";
+        }
         let bounds = on_screen(scene.body.rect.offset(l.x, l.y));
         let mut c = self.content.borrow_mut();
         let same = c.items.iter().map(|n| &n.key).eq(items.iter().map(|n| &n.key));

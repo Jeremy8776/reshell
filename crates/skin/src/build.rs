@@ -130,7 +130,13 @@ impl Stage<'_> {
             None if free => match self.session.spots.get(&def.name) {
                 // One that is thrown lands wherever it lands. An ordinary window is as free as those of other programs, and
                 // on the grid its far edges would jump while a near one is pulled.
-                Some(s) if self.session.on_grid && def.drag && def.throw.is_none() && !def.window => {
+                Some(s)
+                    if self.session.on_grid
+                        && def.drag
+                        && def.throw.is_none()
+                        && !def.window
+                        && !self.session.laid.contains(&def.name) =>
+                {
                     // The grid is the same for all skins, however large the person wants to see this one.
                     let k = self.session.zoom.unwrap_or(1.0);
                     let one = |at, long, all| grid::snap(at * k, long * k, all * k, grid::STEP) / k;
@@ -198,6 +204,7 @@ impl Stage<'_> {
         }
         let out = nodes.kids(&kids, &root.glides, at, None);
         let default = if is_open { PANEL } else { LEAVE };
+        let marked = is_open && self.session.marked.contains(&def.name);
         let mut body = Node {
             key: root.key.clone(),
             part: None,
@@ -250,6 +257,7 @@ impl Stage<'_> {
             glass: join.glass,
             upright,
             strip,
+            marked,
             body,
         }
     }

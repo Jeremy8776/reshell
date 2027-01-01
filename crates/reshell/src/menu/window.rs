@@ -39,6 +39,7 @@ impl App {
                 name: &c.name,
                 pinned: c.pinned,
                 joined: c.joined,
+                company: c.company,
                 bar: c.bar,
                 zoom: self.zooms.of(&c.file),
                 zoom_own: self.zooms.own(&c.file).is_some(),

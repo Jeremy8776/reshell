@@ -85,6 +85,7 @@ impl App {
 
     /// After a drag, and after something was put back. The numbers of all bars count from the list again.
     pub fn places_changed(&mut self) {
+        self.kept.tidy_groups();
         if let Err(e) = self.kept.write(&home::folder()) {
             eprintln!("{e}");
         }
@@ -118,6 +119,7 @@ impl App {
         let its = |n: &String| panel.is_none_or(|p| p == n);
         s.spots.retain(|n, _| !its(n));
         s.moved.retain(|n, _| !its(n));
+        s.laid.retain(|n| !its(n));
         s.sizes.retain(|n, _| !its(n));
         s.full.retain(|n| !its(n));
         if !self.kept.forget(&self.desk.file, panel) {
@@ -145,6 +147,7 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
             }
             // One that flies ends where it is remembered already.
             At::Free(x, y)
+            | At::Laid(x, y)
             | At::Window(Rect { x, y, .. })
             | At::Full(Rect { x, y, .. })
             | At::Part(Rect { x, y, .. }, _) => {
@@ -155,6 +158,11 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
                     At::Full(_) => _ = s.full.insert(k.panel.clone()),
                     At::Part(_, b) => _ = desk.snapped.insert(k.panel.clone(), ((b.x, b.y), (b.w, b.h))),
                     _ => _ = desk.snapped.remove(&k.panel),
+                }
+                if matches!(at, At::Laid(..)) {
+                    s.laid.insert(k.panel.clone());
+                } else {
+                    s.laid.remove(&k.panel);
                 }
                 s.spots.insert(k.panel.clone(), (x, y));
                 s.home.insert(k.panel.clone(), (screen.id, (x, y)));

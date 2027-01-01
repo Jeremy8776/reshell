@@ -297,8 +297,9 @@ impl View {
         let size = self.make_room(edge, panel, &scene)?;
         self.sheet.update(self.scene.as_ref(), &scene, size, c)?;
         self.sweep = self.sheet.sweep(c.now)?;
-        self.behind = c.held;
-        if !c.held {
+        // One that goes along with another one in the hand gets there when that is let go.
+        self.behind = c.held || c.carried;
+        if !self.behind {
             // The place of an ordinary window is known to others, who put theirs beside it.
             let room = self.under_mouse && self.layer != Layer::Normal;
             self.catch_mouse(&scene, (0.0, 0.0), room)?;

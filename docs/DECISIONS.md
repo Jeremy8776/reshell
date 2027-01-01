@@ -102,7 +102,19 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   screen. A screen is known by a number made from its Windows device name, not by its position. When it is not there, the
   panel goes back to where its skin has it. "Put it back" on the page of the skin forgets them. A copy of a skin takes
   them along.
-- Two widgets that are dragged by hand can lie on each other. They can be dragged apart, so nothing is moved for them.
+- **Widgets know of each other** (`widgets/`, 01/01/2027), but their skins do not. It belongs to the person, like the place itself, so no skin had to change. Until then two of them could lie on each other.
+  - **The others make way at once**, and not only when the hand lets go. The other way was that the dragged one goes to the nearest free place at the end. Then a person sees only after letting go what they get.
+    Bars make way at once too. Those that make way are on a soft spring, so a hand that only passes by hardly stirs them, and all is worked out from where they were at first, so they go home exactly.
+  - Only those that are in the way move, and they push nobody else. A chain could stir the whole desktop for one small step.
+  - One that is pinned, has `drag = false` or lets clicks through stays. What is let go on it goes to the nearest free place. So does one for which the others find no room.
+  - **A widget beats the grid.** What people see is the gap between two widgets, not their distance from the edge of the screen. Such a place is kept as exact (`exact = "yes"` in `places.toml`), and the grid leaves it alone. Older versions
+    do not know that word and put the widget on the grid.
+  - **Groups are the ties of bars** (`joined` and `order` in `places.toml`), so an old file still works and there is one way to keep them. The offer needs a rest of 0.6 seconds: widgets stand side by side much more often than they belong together.
+  - One that flies (`throw`) does not snap, because it goes where the hand throws it. Others make way where it lands. If something pinned is there, it is thrown a little stronger or weaker.
+  - **Choosing takes the keyboard** to the widget that was clicked, as with any window. So Esc needs no hook and is taken from no other program, and goes back where it was after that. Shift does nothing new in text fields and in lists of
+    files, where it had a meaning already.
+  - Movement: the one in the hand goes with it, and only the last bit to where it snaps is on a spring. Those that go along follow a little later the further away they are.
+  - Nothing of this runs at rest. Without a hand no widget is looked at.
 - **When nothing works**, and only then, the starter skin that is built in is shown. Otherwise a skin that has never
   worked shows nothing but its message. Messages about several skins stand one above the other.
 - **Readings are shared.** The clock, the load, the volume and so on are read once for all skins, and only what an open

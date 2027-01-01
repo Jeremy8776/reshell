@@ -20,6 +20,8 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
+- **Widgets together** (new on 01/01/2027) with your own mouse: how the snapping, the making way and the group behind the hand feel, and whether 0.6 seconds are right for the offer of a group. Also a click on the empty desktop, which has to let the
+  chosen ones go, and Ctrl+A and Ctrl+G. By a script all else was tried, see below.
 - **"Start with Windows"** (new on 28/12/2026): signing out and in, and switching it off in Windows. The button itself and the entry in Windows Settings were tried by a script, see below.
   What is left is in [recovery](TASKBAR-RECOVERY.md#not-tried-yet).
 - **"Open skins with a double-click"** (new on 30/12/2026): the switch itself, a double-click in Explorer, and the icon of the file. By a script the package was given to Reshell as Windows would do it, running and not running.
@@ -228,9 +230,22 @@ By a script on 31/12/2026, on a separate copy with settings of its own, on a hid
   button of the language slid out of a small window when it was clicked, and one title of the editor was cut off.
   Not tried: Windows itself in German, a real screen reader, and in German the pages for a package, a sign-in, a new version, the base of a copy and a safe start. Tests go through those without a window.
 
+### Widgets together
+
+By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, with messages in place of the mouse. Five made-up widgets of different sizes, one of them at 150%:
+
+- **Lining up:** one stands beside another with a gap of 8 pixels and the upper edges in line, to the pixel. The others make way under the hand, are back at home when it goes on, and stay aside when it lets go there.
+- **Choosing:** Shift and a click, Shift and a double-click for all on a screen, and the menu. All move by the same amount. A button of a chosen one still works, and with Shift it is not pressed. Esc and a click on another widget let go.
+- **Groups:** by resting beside one, by the menu with a real click, with three, moved after a restart, with one whose skin was off meanwhile, pulled apart with Shift and by the menu, and with "Put it back".
+- Two of them to another screen, one that is thrown onto others, one that is pinned, and one that is caught while it makes way.
+- The ten free widgets that come with Reshell and the three of Frosted Glass, with their files unchanged: pulled apart from one heap, then all chosen and moved.
+
+How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
+
 ## Known limits
 
 - **The German of the control panel** has not been checked by a native speaker. [What stays in English](TRANSLATING.md#what-is-translated).
+- **Widgets make way only for a hand.** One that gets larger by itself, or two that start in the same place, can lie on each other until you drag one.
 - A theme changes only colours that have a name in the skin. In a light theme, the big clock of `bubble` keeps its violet ground.
 
 - What you connect is only read, so a calendar or a list elsewhere cannot be changed from here. Of the services with a sign-in only Google comes with Reshell, others need [a description](SERVICES.md).
