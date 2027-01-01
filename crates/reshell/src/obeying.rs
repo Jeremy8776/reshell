@@ -165,7 +165,7 @@ impl App {
         let found = self.layouts.all.iter().map(|l| &l.name).find(same).cloned();
         let name = found.ok_or_else(|| format!("There is no layout {name}. {LIST}"))?;
         // What could not be done is said along with it, as the control panel does.
-        let notes = self.choose_layout(Some(&name))?;
+        let notes = self.turn_to_layout(Some(&name), false)?;
         Ok([vec![format!("The layout is {name} now.")], notes].concat().join("\n"))
     }
 

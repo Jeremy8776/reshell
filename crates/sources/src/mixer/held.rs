@@ -46,6 +46,8 @@ pub struct Held {
     ear: Option<IMMNotificationClient>,
     devices: Vec<Device>,
     streams: Vec<Stream>,
+    /// Goes along with each change, for the ears.
+    mark: GUID,
 }
 
 impl Drop for Held {
@@ -116,14 +118,23 @@ fn stem(file: &str) -> &str {
 impl Held {
     /// `own`: where the ears ring. `None`: nobody listens, because it is only for one change.
     pub fn new(own: Option<&Sender<Todo>>) -> Result<Held> {
+        Held::of(&[eRender, eCapture], own, OURS)
+    }
+
+    /// Without the programs, and nobody listens. Other ears hear of each change, also those of a mixer that is open.
+    pub fn outputs() -> Result<Held> {
+        Held::of(&[eRender], None, GUID::zeroed())
+    }
+
+    fn of(flows: &[EDataFlow], own: Option<&Sender<Todo>>, mark: GUID) -> Result<Held> {
         unsafe {
             let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
             let ear = own.map(|o| IMMNotificationClient::from(Ear(o.clone())));
             if let Some(e) = &ear {
                 all.RegisterEndpointNotificationCallback(e)?;
             }
-            let mut held = Held { all, ear, devices: vec![], streams: vec![] };
-            for flow in [eRender, eCapture] {
+            let mut held = Held { all, ear, devices: vec![], streams: vec![], mark };
+            for &flow in flows {
                 let used = held.used(flow, eMultimedia);
                 let some = held.all.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
                 // One that is unplugged at this very moment is left out.
@@ -153,7 +164,7 @@ impl Held {
             let ear = own.map(|o| IAudioEndpointVolumeCallback::from(Ear(o.clone())));
             let ear = ear.filter(|e| volume.RegisterControlChangeNotify(e).is_ok());
             let mut programs = None;
-            if !microphone {
+            if !microphone && self.mark == OURS {
                 let m: IAudioSessionManager2 = d.Activate(CLSCTX_ALL, None)?;
                 let begins = own.map(|o| IAudioSessionNotification::from(Ear(o.clone())));
                 let begins = begins.filter(|e| m.RegisterSessionNotification(e).is_ok());
@@ -222,9 +233,9 @@ impl Held {
     pub fn level(&self, id: &str, to: f32) -> bool {
         unsafe {
             let devices = self.devices.iter().filter(|d| d.id == id);
-            let devices = devices.map(|d| d.volume.SetMasterVolumeLevelScalar(to, &OURS).is_ok());
+            let devices = devices.map(|d| d.volume.SetMasterVolumeLevelScalar(to, &self.mark).is_ok());
             let streams = self.streams.iter().filter(|s| s.file == id);
-            worked(devices.chain(streams.map(|s| s.volume.SetMasterVolume(to, &OURS).is_ok())))
+            worked(devices.chain(streams.map(|s| s.volume.SetMasterVolume(to, &self.mark).is_ok())))
         }
     }
 
@@ -234,9 +245,9 @@ impl Held {
         let Some(on) = all.into_iter().flatten().find(|v| v.id == id).map(|v| !v.muted) else { return false };
         unsafe {
             let devices = self.devices.iter().filter(|d| d.id == id);
-            let devices = devices.map(|d| d.volume.SetMute(on, &OURS).is_ok());
+            let devices = devices.map(|d| d.volume.SetMute(on, &self.mark).is_ok());
             let streams = self.streams.iter().filter(|s| s.file == id);
-            worked(devices.chain(streams.map(|s| s.volume.SetMute(on, &OURS).is_ok())))
+            worked(devices.chain(streams.map(|s| s.volume.SetMute(on, &self.mark).is_ok())))
         }
     }
 

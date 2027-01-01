@@ -129,7 +129,24 @@ fn layouts() -> Record {
         ..Layout::default()
     };
     let all = Layouts { all: vec![one(0), one(2)], before: Some(one(1)), now: Some(one(0).name) };
-    super::layout_page::values(&all, &one(2), &Default::default())
+    let mut out = super::layout_page::values(&all, &one(2), &Default::default());
+    out.extend(super::also_page::values(&all, &[], &Default::default()));
+    out
+}
+
+/// The page of a layout with what it also does, with long names.
+fn also() -> Record {
+    use crate::also::{Also, Program};
+    use reshell_sources::outputs::Output;
+    let name = "Headphones with the longest name of them all (Wireless Receiver)".to_string();
+    let sound = vec![Output { id: "a".into(), name, volume: 40, muted: false }];
+    let also = Also { sound, ..Also::default() };
+    let all = Layouts {
+        all: vec![Layout { name: "Work".into(), also, ..Layout::default() }],
+        ..Layouts::default()
+    };
+    let browser = Program { id: "b".into(), name: "A browser with a name that does not end".into() };
+    super::also_page::values(&all, &[browser], &super::LayoutPage::at("Work"))
 }
 
 /// The three buttons of a window.
@@ -442,8 +459,13 @@ fn themes_stand_in_groups_that_can_all_be_reached() {
 fn layouts_have_their_buttons() {
     let mut p = Page::new(&full(&[]), LARGE);
     p.click("to_layouts");
-    let first = ["layout_field", "layout_save", "layout_use", "layout_over", "layout_delete"];
-    let all = SIDE.into_iter().chain(FRAME).chain(first).chain(["layout_delete", "layouts_back"]);
+    let first = ["layout_field", "layout_save", "layout_use", "layout_over", "layout_also", "layout_delete"];
+    let rest = ["layout_also", "layout_delete", "layouts_back"];
+    let all = SIDE.into_iter().chain(FRAME).chain(first).chain(rest);
+    assert_eq!(p.stops(), all.collect::<Vec<_>>());
+    p.session.my.extend(also());
+    let sets = ["also_done", "also_sound_take", "also_sound_leave", "also_light_take"];
+    let all = SIDE.into_iter().chain(FRAME).chain(sets).chain(["also_open", "also_close"]);
     assert_eq!(p.stops(), all.collect::<Vec<_>>());
 }
 
@@ -527,6 +549,8 @@ fn everything_can_be_reached_on_every_screen() {
             p.click("to_themes");
             p.all_in_reach();
             p.click("to_layouts");
+            p.all_in_reach();
+            p.session.my.extend(also());
             p.all_in_reach();
             p.click("to_connections");
             p.all_in_reach();

@@ -40,6 +40,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
         &ask_facts::ORDERS,
         &update::ORDERS,
         &layout_page::ORDERS,
+        &also_page::ORDERS,
         &theme_page::ORDERS,
         &connect_page::ORDERS,
         &sign_page::ORDERS,
@@ -61,6 +62,7 @@ fn its_skin_works_and_every_button_has_an_answer() {
     given.extend(update::Updates::default().values());
     given.extend(editor::Editor::new(vec![], (1.0, 1.0)).unwrap().values(&skin));
     given.extend(layout_page::values(&Default::default(), &Default::default(), &Default::default()));
+    given.extend(also_page::values(&Default::default(), &[], &Default::default()));
     given.extend(theme_page::values(&Default::default()));
     given.extend(connect_page::values(&Default::default(), &Default::default(), &Default::default()));
     given.extend(add_page::values(&Default::default()));

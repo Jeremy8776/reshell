@@ -64,6 +64,13 @@ impl<'a> Its<'a> {
     }
 }
 
+/// Whether a window with this owner belongs to the program that Windows calls this, or that is this file. It can have come into
+/// the Start menu since it was written down by its file.
+pub fn belongs(owner: &Owner, program: &str, all: &[Installed]) -> bool {
+    let its_file = || owner.file.as_ref().is_some_and(|f| f.eq_ignore_ascii_case(program));
+    Its::new(0, owner, all).of(program) || its_file()
+}
+
 impl BarPins {
     fn read(place: PathBuf) -> BarPins {
         let ids = lines(&place.join(NAME), MOST);
@@ -192,6 +199,7 @@ impl App {
             self.look_again(|n| n.notices);
         }
         self.tell_questions();
+        self.windows_for_layout();
     }
 
     /// The person is at the program of the window in front.
@@ -268,6 +276,15 @@ mod tests {
     }
     fn place(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("reshell-{name}-{}", std::process::id()))
+    }
+
+    #[test]
+    fn a_program_is_known_by_its_file_as_well() {
+        let file = r"C:\T\tool.exe";
+        let listed = [Installed { name: "Tool".into(), id: "{1}\\tool.exe".into(), file: file.into() }];
+        let owner = Owner { id: None, file: Some(file.to_uppercase()) };
+        assert!(belongs(&owner, file, &listed) && belongs(&owner, file, &[]));
+        assert!(belongs(&owner, &listed[0].id, &listed) && !belongs(&owner, r"C:\T\other.exe", &listed));
     }
 
     #[test]

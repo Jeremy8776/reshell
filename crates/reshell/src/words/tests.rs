@@ -180,12 +180,14 @@ fn every_sentence_that_german_knows_is_said_somewhere() {
 }
 
 /// Where sentences come from that the panel shows.
-const SAY: [&str; 24] = [
+const SAY: [&str; 26] = [
     "crates/skin/src/control.rs",
     "crates/reshell/src/permit/wish.rs",
     "crates/reshell/src/combo.rs",
     "crates/reshell/src/shortcut.rs",
     "crates/reshell/src/layouts.rs",
+    "crates/reshell/src/also",
+    "crates/reshell/src/own/also_page.rs",
     "crates/reshell/src/base/find.rs",
     "crates/reshell/src/base/plan.rs",
     "crates/reshell/src/base/record.rs",

@@ -342,6 +342,12 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A skin of a layout that is gone or broken is left out, and the page says which one. The rest still comes.
 - A skin that is in both layouts is not started again unless it has to move, so its script keeps what it knows.
 - The control panel has a page for them, and the menu beside the clock a list, because switching should not need the panel.
+- **What a layout also does** (`also/`, after Scenes, 01/01/2027): the sound output with its volume, the brightness of each screen, and programs to open and to close. Nothing of it is on until the person adds it.
+  - It is taken over from how things are at that moment. So there is no list of outputs to choose from and no number to type, and nothing can be chosen that does not work here.
+  - The volume is set before the output changes, so nothing is too loud for a moment. How it was is read first, and "Go back" has it. The screens answer later, so their part of the way back is added when it comes.
+  - Programs have no way back: what a layout closed may have been finished with. They are asked to close as by their own cross, and never ended.
+  - A command from outside sets the sound and the brightness of a layout, which any program can do by itself anyway, but opens and closes no programs. See "Commands from outside".
+  - A layout with any of this can always be chosen again, because nobody looks all the time whether the sound still is as it says.
 
 ## Scrolling and the keyboard
 

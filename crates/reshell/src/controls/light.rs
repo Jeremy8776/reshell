@@ -12,11 +12,16 @@ use std::sync::mpsc::{Receiver, Sender};
 use windows::Win32::Devices::Display::*;
 use windows::Win32::Graphics::Gdi::HMONITOR;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// The lasting names of screens, and how bright each is in per cent.
+pub type Levels = Vec<(u64, u8)>;
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Todo {
     Read,
     /// Of the screen with this lasting name. `None`: of all.
     Set(Option<u64>, u8),
+    /// Each of these to its own level, for a layout. How all were before is told along with this number.
+    Each(u32, Levels),
 }
 
 impl Same for Todo {
@@ -32,7 +37,7 @@ impl Same for Todo {
 /// How bright the screens that answer are, the main one first.
 #[derive(Debug, Default)]
 pub struct Lights {
-    levels: Vec<(u64, u8)>,
+    levels: Levels,
     /// By its lasting name.
     picked: Option<u64>,
 }
@@ -43,7 +48,11 @@ impl Lights {
         let one = |n: u64| self.levels.iter().find(|l| l.0 == n);
         self.picked.map_or(self.levels.first(), one).map(|l| l.1)
     }
-    pub fn learn(&mut self, levels: Vec<(u64, u8)>) {
+    /// Of every screen that answers.
+    pub fn levels(&self) -> &Levels {
+        &self.levels
+    }
+    pub fn learn(&mut self, levels: Levels) {
         self.levels = levels;
     }
     /// What there is to do for this level. It counts at once, before the screens have it.
@@ -105,17 +114,32 @@ fn each(only: Option<u64>, mut f: impl FnMut(u64, &PHYSICAL_MONITOR, Span)) {
     }
 }
 
+/// Two that show the same picture are one screen for Windows. The first one speaks for both.
+fn note(all: &mut Levels, name: u64, s: Span) {
+    let new = s.percent().filter(|_| all.iter().all(|i| i.0 != name));
+    all.extend(new.map(|p| (name, p)));
+}
+
 pub fn work(line: Receiver<Todo>, _: Sender<Todo>) {
     while let Ok(first) = line.recv() {
         for t in latest(first, &line) {
             match t {
                 Todo::Read => {
-                    let mut is: Vec<(u64, u8)> = vec![];
-                    each(None, |name, _, s| {
-                        // Two that show the same picture are one screen for Windows. The first one speaks for both.
-                        let new = s.percent().filter(|_| is.iter().all(|i| i.0 != name));
-                        is.extend(new.map(|p| (name, p)));
+                    let mut is = vec![];
+                    each(None, |name, _, s| note(&mut is, name, s));
+                    tell(News::Light(is));
+                }
+                Todo::Each(turn, to) => {
+                    let mut was = vec![];
+                    each(None, |name, p, s| {
+                        note(&mut was, name, s);
+                        if let Some(l) = to.iter().find(|l| l.0 == name) {
+                            unsafe { SetMonitorBrightness(p.hPhysicalMonitor, s.at(l.1)) };
+                        }
                     });
+                    let now = |w: &(u64, u8)| *to.iter().find(|l| l.0 == w.0).unwrap_or(w);
+                    let is = was.iter().map(now).collect();
+                    tell(News::LitBefore(turn, was));
                     tell(News::Light(is));
                 }
                 Todo::Set(only, to) => each(only, |_, p, s| {

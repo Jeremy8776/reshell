@@ -269,6 +269,7 @@ impl App {
         }
         self.look_again(|n| n.programs);
         self.look_at_pins();
+        self.programs_for_layout();
     }
 
     /// Start one from the list, if the person allows the skin to.

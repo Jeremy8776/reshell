@@ -197,6 +197,15 @@ A layout keeps which skins are on, where they stand, and the themes. Have one fo
 
 "Go back to how it was" undoes a switch.
 
+**A layout can do more.** Click "Also" beside it:
+
+- **Sound:** set the speakers or headphones and the volume as you want them, then click "As it is now".
+- **Brightness:** the same, for each screen that tells Reshell how bright it is.
+- **Programs:** everything that has a window is in the list. Choose what opens and what closes with this layout.
+
+What you do not choose stays as it is. A program is only asked to close, so it can still ask you to save. Going back brings the sound and the brightness back, but leaves the programs as they are.
+"Save over" keeps what you have chosen here. Programs need your click: a [command from outside](COMMANDS.md) leaves them alone.
+
 ## A shortcut
 
 `launcher`, `overview` and some others can open with keys, from any program.

@@ -75,7 +75,7 @@ pub use helper::{Doing, Helper, HelperNews, HelperProgram, HelperState, Helpers,
 pub use json::{Cut, Fact, Facts, Found, Path};
 pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hold, local, plain};
 pub use media::{Button, Media, Player, Playing};
-pub use mixer::{Mixed, Mixer, Voice};
+pub use mixer::{Mixed, Mixer, Voice, once as outputs};
 pub use new_files::{NewKind, Start, new_kinds, new_name, start_of};
 pub use notices::{Notice, Noticed, Notices, Program, clock};
 pub use paths::{Paths, path_of};

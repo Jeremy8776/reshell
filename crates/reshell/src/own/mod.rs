@@ -7,6 +7,7 @@
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
 mod add_page;
+mod also_page;
 mod ask_facts;
 mod base_page;
 mod connect_page;
@@ -92,6 +93,7 @@ pub const SKIN: &str = concat!(
     include_str!("theme_page.toml"),
     include_str!("skin_themes.toml"),
     include_str!("layouts.toml"),
+    include_str!("also.toml"),
     include_str!("connections.toml"),
     include_str!("add_page.toml"),
     include_str!("share_page.toml"),

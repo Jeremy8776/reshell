@@ -68,6 +68,7 @@ And quick ones, with any setting:
 What came on 31/12/2026, with your own things. What a script tried of it is below:
 
 - **The `charge` skin** with more than a Logitech mouse: a headset, a controller, a keyboard by Bluetooth, a device on its cable, and one that is really low.
+- **What a layout also does** with another sound output, a brightness that is different, Store apps, and a program that asks whether to save.
 - **The `mixer` skin** with real music, a click on other speakers and headphones, and calls while it changes. A script only chose the output that was in use already.
 - **The `sound` skin** while music plays, after changing to other headphones, and when the output is muted. A script saw it only at rest. Also whether the computer still goes to sleep by itself after the music has ended.
 - **Size and clicks:** a skin at 150% on a screen that has a scale of its own, a larger bar beside a joined one, and clicks through a skin with your real mouse.
@@ -257,6 +258,9 @@ With a yes, the slider of a silent program of our own went to 53, its button mut
 
 By a script on 01/01/2027 on a separate copy, on a desktop that nobody sees: the `charge` skin shows Jeremy's Logitech G Pro with 85 per cent, in the ring and in the list. The card was tried with a copy of the skin that takes 85 for low: it came by itself and went again.
 The questions for other makers are only tested against made-up answers, as in Charge.
+
+By a script on 01/01/2027 in the same way: a layout that also sets the volume, opens the character map and closes another program of Windows. All of it happened, the sound and the brightness of both screens that answer were in the way back, and what was not there was said.
+On the page "Also" each button did what it says. Choosing the layout a second time opened the character map twice, which is mended.
 
 ## Known limits
 

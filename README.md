@@ -234,7 +234,7 @@ A program or an assistant asks, and you press its button on the island. Any prog
 | **The taskbar** | Reshell never touches its window. It uses Windows' own setting to hide it automatically, so Windows itself can always undo it. A second small process gives it back when Reshell crashes or is ended by force. [How that works](docs/TASKBAR-RECOVERY.md) |
 | **The icons on the desktop** | Reshell can hide them, which is off until you switch it on. It is the same as "Show desktop icons" in Windows' own menu of the desktop, so that always brings them back. Reshell does it by itself when it quits, crashes or is ended |
 | **Skins** | A skin cannot hide the taskbar or the icons on the desktop, or take the Windows key or Alt+Tab. Before it starts a program, changes the volume or uses the network switches, Reshell asks you once |
-| **Commands from outside** | Programs that run as you can open panels and switch skins, layouts and themes with `reshell --do`. They can allow nothing and change no other setting. [More](docs/COMMANDS.md) |
+| **Commands from outside** | Programs that run as you can open panels and switch skins, layouts and themes with `reshell --do`. They can allow nothing, start no program and change no other setting, except the sound and brightness that you gave a layout. [More](docs/COMMANDS.md) |
 | **Skins of other people** | A package is looked at as a whole before anything is installed, and can hold no programs. It is installed switched off, with nothing allowed. A new version can take the place of the old one, and files that you changed are kept. [More](docs/SHARING.md#install-a-package) |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one. It goes to another computer only after a yes for just that one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
@@ -320,7 +320,7 @@ The pictures on this page come from `python docs/art/pictures.py`, which needs P
 ## Thanks
 
 The springs, shapes and compositor code in `vendor` come from [Smooth](https://github.com/fursonek/smooth) by fursonek, from the parts under MIT or Apache-2.0. See
-[vendored code](vendor/README.md). The mixer follows that of [taskbar.cc](https://taskbar.cc/) by Matisse Duffield (MIT), and how to ask mice and headsets about their batteries is from his Charge.
+[vendored code](vendor/README.md). The mixer follows that of [taskbar.cc](https://taskbar.cc/) by Matisse Duffield (MIT), and how to ask mice and headsets about their batteries is from his Charge. That a layout also sets the sound, the brightness and programs is from his Scenes.
 
 ## Licence
 
