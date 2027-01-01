@@ -3,6 +3,7 @@
 use super::art::{self, Shown};
 use super::below::Below;
 use super::drive::{C, N, Numbers, tone};
+use super::pile::Pile;
 use super::{Ctx, Lies, Way};
 use reshell_skin::{Art, Look, Motion, Node, Spring};
 use smooth_compose::glass::ui_color;
@@ -39,6 +40,7 @@ pub struct Piece {
 /// What is in a holder, from back to front.
 pub struct Kids {
     root: ContainerVisual,
+    pile: Pile,
     pub(super) all: Vec<Piece>,
     /// No longer in the skin's picture, but still to be seen.
     pub(super) leaving: Vec<(Piece, Instant)>,
@@ -46,7 +48,7 @@ pub struct Kids {
 
 impl Kids {
     pub fn new(root: ContainerVisual) -> Kids {
-        Kids { root, all: vec![], leaving: vec![] }
+        Kids { root, pile: Pile::default(), all: vec![], leaving: vec![] }
     }
 
     /// `old` is what was shown before, or nothing. `at` is where the holder begins, `wait` what it adds to
@@ -61,7 +63,7 @@ impl Kids {
         c: &Ctx,
     ) -> Result<()> {
         let mut before = std::mem::take(&mut self.all);
-        let order: Vec<String> = before.iter().map(|p| p.key.clone()).collect();
+        let mut spare = Kids::spare(&mut before, old, new);
         let mut turn = 0.0;
         for n in new {
             let was = old.iter().find(|o| o.key == n.key);
@@ -73,6 +75,18 @@ impl Kids {
             }
             let mut piece = match piece {
                 Some(p) => p,
+                None if n.steady => match spare.iter().position(|s| s.1.part == n.part) {
+                    Some(i) => {
+                        let (mut p, last) = spare.swap_remove(i);
+                        p.take_over(&last.key, &n.key, c.now)?;
+                        let last = renamed(last, &last.key, &n.key);
+                        // Somebody scrolls: it is there at once, as a new one would be.
+                        p.update(Some(&last), n, at, mine, &Ctx { first: true, ..*c })?;
+                        self.all.push(p);
+                        continue;
+                    }
+                    None => Piece::new(n, c)?,
+                },
                 None => Piece::new(n, c)?,
             };
             if was != Some(n) || c.repaint {
@@ -80,28 +94,32 @@ impl Kids {
             }
             self.all.push(piece);
         }
-        let mut changed = !order.iter().eq(self.all.iter().map(|p| &p.key));
         for mut p in before {
-            changed = true;
             let last = old.iter().find(|o| o.key == p.key);
             if let Some(done) = p.leave(last, wait, c)?.filter(|_| self.leaving.len() < 200) {
                 self.leaving.push((p, done));
             }
         }
-        if changed { self.arrange() } else { Ok(()) }
+        self.pile.lay(&self.root, self.leaving.iter().map(|l| &l.0).chain(&self.all).map(|p| &p.root))
     }
 
-    fn arrange(&self) -> Result<()> {
-        let all = self.root.Children()?;
-        all.RemoveAll()?;
-        self.leaving.iter().map(|l| &l.0).chain(&self.all).try_for_each(|p| all.InsertAtTop(&p.root))
+    /// The entries that are scrolled out of sight, for those that come into sight. To make one anew costs many times as much as
+    /// to give it other content.
+    fn spare<'a>(before: &mut Vec<Piece>, old: &'a [Node], new: &[Node]) -> Vec<(Piece, &'a Node)> {
+        let comes = |n: &Node| n.steady && !before.iter().any(|p| p.key == n.key);
+        if !new.iter().any(comes) {
+            return vec![];
+        }
+        let last = |p: &Piece| old.iter().find(|o| o.key == p.key).filter(|o| o.steady);
+        let goes = |p: &mut Piece| last(p).is_some() && !new.iter().any(|n| n.key == p.key);
+        before.extract_if(.., goes).filter_map(|p| last(&p).map(|o| (p, o))).collect()
     }
 
     /// Take away what has left. Gives the time of the next one to go.
     pub fn sweep(&mut self, now: Instant) -> Result<Option<Instant>> {
         let mut next: Option<Instant> = None;
         for (gone, _) in self.leaving.extract_if(.., |l| l.1 <= now) {
-            self.root.Children()?.Remove(&gone.root)?;
+            self.pile.remove(&self.root, &gone.root)?;
         }
         for (_, t) in &self.leaving {
             next = Some(next.map_or(*t, |n| n.min(*t)));
@@ -143,6 +161,18 @@ impl Piece {
             nums,
             kids: Kids::new(inside),
         })
+    }
+
+    /// It goes on under another name, with everything in it. What still moves or leaves there would go on doing so as part of
+    /// something else, so it arrives now.
+    fn take_over(&mut self, from: &str, to: &str, now: Instant) -> Result<()> {
+        self.key = named(&self.key, from, to);
+        self.nums.arrive(now)?;
+        let kids = &mut self.kids;
+        if !std::mem::take(&mut kids.leaving).is_empty() {
+            kids.pile.lay(&kids.root, kids.all.iter().map(|p| &p.root))?;
+        }
+        kids.all.iter_mut().try_for_each(|p| p.take_over(from, to, now))
     }
 
     fn update(&mut self, old: Option<&Node>, n: &Node, at: At, wait: f32, c: &Ctx) -> Result<()> {
@@ -202,6 +232,8 @@ impl Piece {
             all.InsertAtTop(&self.kids.root)?;
         }
         let wait = wait + n.motion.delay;
+        // What is in an entry that came by scrolling came the same way.
+        let c = &Ctx { first: c.first || n.steady && old.is_none(), ..*c };
         self.kids.update(old.map_or(&[], |o| &o.kids), &n.kids, abs, wait, n.motion.stagger, c)
     }
 
@@ -239,12 +271,22 @@ impl Piece {
 
     /// Set out to where it goes when it leaves. Gives the time when it is gone, or nothing when it is now.
     fn leave(&mut self, last: Option<&Node>, wait: f32, c: &Ctx) -> Result<Option<Instant>> {
-        let Some(n) = last.filter(|n| !n.resting && !n.steady) else { return Ok(None) };
+        let Some(n) = last.filter(|n| !n.resting && !n.steady && !c.first) else { return Ok(None) };
         let fade = Motion { spring: Some(LEAVE), ..Default::default() };
         let (look, motion) = n.to.unwrap_or((Look { opacity: 0.0, ..n.look }, fade));
         self.look(&look, n, c.scale, c.way(&motion, wait))?;
         Ok(self.nums.done(c.now))
     }
+}
+
+fn named(key: &str, from: &str, to: &str) -> String {
+    key.strip_prefix(from).map_or_else(|| key.into(), |rest| format!("{to}{rest}"))
+}
+
+/// The same under another name, with everything in it.
+fn renamed(n: &Node, from: &str, to: &str) -> Node {
+    let kids = n.kids.iter().map(|k| renamed(k, from, to)).collect();
+    Node { key: named(&n.key, from, to), kids, ..n.clone() }
 }
 
 /// A box with round corners, two colours from top to bottom, and a line around it. With `sheet` it has its
@@ -296,4 +338,84 @@ fn gradient(nums: &Numbers, c: &Ctx, tones: [&str; 2]) -> Result<CompositionLine
         b.ColorStops()?.Append(&s)?;
     }
     Ok(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::trial;
+    use super::*;
+
+    /// Rows of a long list, one below the other. What they say is in a part of its own.
+    fn rows(ids: std::ops::Range<usize>, scrolled: usize) -> Vec<Node> {
+        let text = trial::text("", false);
+        let row = |i: usize| {
+            let key = format!("p@1/list/row:{i}");
+            let mut says = Node { key: format!("{key}/t"), ..text.clone() };
+            if let Art::Text(t) = &mut says.art {
+                t.lines[0].0 = format!("row {i}");
+            }
+            let place = reshell_skin::rect(0.0, 20.0 * (i - scrolled) as f32, 100.0, 20.0);
+            Node { key, rect: place, art: Art::None, steady: true, kids: vec![says], ..text.clone() }
+        };
+        ids.map(row).collect()
+    }
+
+    #[test]
+    fn a_row_that_scrolls_out_of_sight_becomes_the_one_that_comes() {
+        trial::with(|c| {
+            let root = c.gfx.compositor.CreateContainerVisual().unwrap();
+            let mut kids = Kids::new(root.clone());
+            let mut show = |old: &[Node], new: &[Node], c: &Ctx| {
+                kids.update(old, new, (0.0, 0.0), 0.0, 0.0, c).unwrap();
+                let there: Vec<ContainerVisual> =
+                    root.Children().unwrap().into_iter().map(|v| v.cast().unwrap()).collect();
+                assert!(there.iter().eq(kids.all.iter().map(|p| &p.root)), "what is there is what is shown");
+                assert!(kids.all.iter().map(|p| &p.key).eq(new.iter().map(|n| &n.key)));
+                for (p, n) in kids.all.iter().zip(new) {
+                    assert_eq!(p.kids.all[0].key, n.kids[0].key);
+                    assert!(p.kids.done(c.now).is_none(), "what a row says is there at once");
+                    assert_eq!(p.kids.all[0].nums.at(N::Opacity, c.now), 1.0);
+                }
+                let y = kids.all.last().unwrap().nums.at(N::Y, c.now);
+                (there, y)
+            };
+            let (a, b, far) = (rows(0..5, 0), rows(2..7, 2), rows(50..56, 50));
+            let (first, _) = show(&[], &a, c);
+            let (second, y) = show(&a, &b, c);
+            assert_eq!(second[..3], first[2..], "those still in sight are the same");
+            assert!(second[3..].iter().all(|v| first[..2].contains(v)), "and the others were used again");
+            assert_eq!(y, 80.0 * c.scale, "the new one does not travel from the other end");
+            // All of them are others, and there is one more.
+            let (third, _) = show(&b, &far, c);
+            assert_eq!(third.iter().filter(|v| second.contains(v)).count(), 5);
+            // Fewer: the rest is gone at once.
+            assert_eq!(show(&far, &a[..2], c).0.len(), 2);
+        });
+    }
+
+    #[test]
+    fn what_still_moves_or_leaves_in_a_row_does_not_go_on_in_the_next_one() {
+        trial::with(|c| {
+            let root = c.gfx.compositor.CreateContainerVisual().unwrap();
+            let mut kids = Kids::new(root);
+            let (a, mut lit, b) = (rows(0..2, 0), rows(0..2, 0), rows(2..4, 2));
+            // One text fades to another strength, and the other goes away.
+            lit[0].kids[0].look.opacity = 0.2;
+            lit[1].kids.clear();
+            let mut show = |old: &[Node], new: &[Node]| {
+                kids.update(old, new, (0.0, 0.0), 0.0, 0.0, c).unwrap();
+                let moves = kids.all.iter().filter(|p| p.kids.done(c.now).is_some()).count();
+                let leaves = kids.all.iter().filter(|p| !p.kids.leaving.is_empty()).count();
+                let there = |p: &Piece| p.kids.root.Children().unwrap().Count().unwrap();
+                let roots: Vec<_> = kids.all.iter().map(|p| p.root.clone()).collect();
+                (roots, [moves, leaves], kids.all.iter().map(there).collect::<Vec<_>>())
+            };
+            show(&[], &a);
+            let (before, still, _) = show(&a, &lit);
+            assert_eq!(still, [1, 1]);
+            let (after, still, there) = show(&lit, &b);
+            assert!(after.iter().all(|v| before.contains(v)), "both were used again");
+            assert_eq!((still, there), ([0, 0], vec![1, 1]));
+        });
+    }
 }

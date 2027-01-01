@@ -2,6 +2,7 @@
 //!
 //! - `drive`: the numbers a visual is made of, and how they get to a new value.
 //! - `piece`: one part with everything in it. Painted only when its content changes.
+//! - `pile`: what lies over what in a holder.
 //! - `sheet`: a panel: what is behind it, its shadow and border, and its parts.
 //! - `hollow`: the shadow of blurred glass, which is only around it.
 //! - `neck`: how bars that are joined, or about to be, grow together.
@@ -21,9 +22,12 @@ mod frost;
 mod hollow;
 mod neck;
 mod piece;
+mod pile;
 mod sheet;
 #[cfg(test)]
 pub mod still;
+#[cfg(test)]
+mod trial;
 mod windows;
 
 pub use art::Images;
