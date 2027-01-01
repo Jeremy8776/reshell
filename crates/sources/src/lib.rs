@@ -1,5 +1,5 @@
 //! Asks Windows for what the data sources of skins show: performance counters, what is playing,
-//! the names in folders, files by a part of their name, notifications, the texts in Windows' clipboard history, how loud the sound is, how loud each program and device is, and whether something answers a ping. JSON, feeds and pictures from the web it gets itself, and it runs the programs of the person that say something.
+//! the names in folders, files by a part of their name, notifications, the texts in Windows' clipboard history, how loud the sound is, how loud each program and device is, how full the batteries of mice and headsets are, and whether something answers a ping. JSON, feeds and pictures from the web it gets itself, and it runs the programs of the person that say something.
 //!
 //! It knows nothing about skins. Whoever uses it says what is wanted now, and gets the news on the thread that found
 //! it. Each kind has a thread of its own, which starts with the first question and sleeps while nothing is wanted.
@@ -8,6 +8,7 @@
 //! - Only `web`, `books`, `signing` and `ping` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
 //!   player in [`Media::press`], the sound in [`Mixer`], from [`Notices::dismiss`] and [`press_notice`], and from what [`Clips`] does when it is told to.
+//! - `batteries` asks mice, headsets and so on how full they are, and sends them nothing else.
 //! - Only `helper` starts a program: one that it is given by its whole path, and that ends with Reshell in any case.
 //! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
 //! - Of the sound of the computer only numbers from 0 to 1 leave `sound`. It is never kept.
@@ -17,6 +18,7 @@
 mod alarm;
 mod ask_wire;
 mod asks;
+mod batteries;
 mod binned;
 mod books;
 mod clips;
@@ -60,6 +62,7 @@ mod wire;
 
 pub use ask_wire::{MOST_ANSWERS, Question};
 pub use asks::{AskNews, Asks, Reply, ask, door};
+pub use batteries::{Batteries, Battery, Powered};
 pub use binned::{Binned, RECYCLE_BIN, came_from};
 pub use books::{Books, BooksNews, Place};
 pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};

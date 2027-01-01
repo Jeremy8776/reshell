@@ -55,6 +55,8 @@ pub struct Facts<'a> {
     pub about: &'a str,
     /// It shows how loud the sound is.
     pub hears: bool,
+    /// It shows how full mice, headsets and so on are.
+    pub charges: bool,
     pub asks: &'a Asks,
     pub answer: Option<bool>,
     /// What it wants the person to fill in.
@@ -254,7 +256,10 @@ fn about(f: &Facts) -> String {
             "It shows how loud the sound of this computer is. It gets only that, and never the sound itself."
         )
     });
-    let all = [f.about.to_string(), hears.unwrap_or_default()];
+    let charges = f.charges.then(|| {
+        say!("It shows how full your mouse, headset and so on are. They are only asked, and nothing in them is changed.")
+    });
+    let all = [f.about.to_string(), hears.unwrap_or_default(), charges.unwrap_or_default()];
     all.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
@@ -412,6 +417,7 @@ pub mod tests {
             name: "Built in",
             about: "Built in",
             hears: false,
+            charges: false,
             asks: &NOTHING,
             answer: None,
             changes: &[],

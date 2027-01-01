@@ -19,6 +19,7 @@ What is built, and where each is described:
 | `"helper"` | 31/12/2026 | [Helpers](HELPERS.md) | [Below](#helper) |
 | Feeds, with `"web"` | 31/12/2026. Not in this design | [News](SKIN-SETTINGS.md#news-read--feed) | [Decisions](DECISIONS.md) |
 | `"mixer"`, `"outputs"`, `"microphones"` | 01/01/2027. Not in this design | [Each program by itself](SKIN-SETTINGS.md#each-program-by-itself-from--mixer) | [Decisions](DECISIONS.md#borrowed-from-taskbarcc) |
+| `"batteries"` | 01/01/2027. Not in this design | [Batteries of your devices](SKIN-SETTINGS.md#batteries-of-your-devices-from--batteries) | [Decisions](DECISIONS.md#borrowed-from-taskbarcc) |
 | `"ping"`, `"sound"` | 31/12/2026. Not in this design | [Ping](SKIN-SETTINGS.md#whether-something-answers-from--ping), [sound](SKIN-SETTINGS.md#how-loud-it-is-from--sound) | [Decisions](DECISIONS.md) |
 
 Before there were sources, a skin could only show what is written into Reshell: a fixed set of values and seven lists. A source lets a skin show

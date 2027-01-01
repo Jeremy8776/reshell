@@ -30,6 +30,8 @@ pub enum About {
     Sound(u8),
     /// Each program that plays something, or each output or microphone.
     Mixer(Heard),
+    /// How full mice, headsets and so on are.
+    Batteries,
     /// What this helper says, and what is taken out of it.
     Helper(String, Cut),
 }
@@ -57,6 +59,7 @@ pub struct Wanted {
     /// In how many bands.
     pub sound: BTreeSet<u8>,
     pub mixer: BTreeSet<Heard>,
+    pub batteries: bool,
     /// With all that is taken out of what each says.
     pub helpers: BTreeMap<String, Vec<Cut>>,
 }
@@ -71,6 +74,7 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
         Origin::Ping { host, .. } => About::Ping(host.clone()),
         Origin::Sound { bands } => About::Sound(*bands),
         Origin::Mixer(h) => About::Mixer(*h),
+        Origin::Batteries => About::Batteries,
         Origin::Notices => About::Notices,
         Origin::Questions => About::Questions,
         Origin::Clips => About::Clips,
@@ -129,6 +133,9 @@ pub fn explained(f: &Feed) -> String {
             say!("your speakers and headphones, when something about them changes")
         }
         Origin::Mixer(Heard::Microphones) => say!("your microphones, when something about them changes"),
+        Origin::Batteries => {
+            say!("how full the batteries of your mouse, headset and so on are, every 5 minutes")
+        }
         Origin::Notices => say!("the notifications of Windows, looked for every 3 s"),
         Origin::Questions => {
             say!("notifications with buttons, looked for every 3 s, and what programs ask Reshell")
@@ -228,7 +235,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
     let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, false);
-    let (mut questions, mut new_files) = (false, false);
+    let (mut questions, mut new_files, mut batteries) = (false, false, false);
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     let (mut pings, mut sound) = (BTreeMap::<Target, f32>::new(), BTreeSet::new());
@@ -255,6 +262,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                 (About::Questions, _) => (notices, questions) = (true, true),
                 (About::Clips, _) => clips = true,
                 (About::NewFiles, _) => new_files = true,
+                (About::Batteries, _) => batteries = true,
                 (About::Search(q), _) => _ = quests.insert(q),
                 (About::Items(s), _) => _ = items.insert(s),
                 (About::Web(p), _) => {
@@ -284,6 +292,7 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         pings,
         sound,
         mixer,
+        batteries,
         helpers: helpers.into_iter().map(|(n, c)| (n, c.into_iter().collect())).collect(),
     }
 }

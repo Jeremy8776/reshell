@@ -35,7 +35,7 @@ Write "Windows shell" for that one.
 
 ## The skins that come with Reshell
 
-All of them are one pack, called **Default**. They are the base skins (Jeremy, 30/12/2026). There were 24 in version 0.2.1, 27 in 0.3.0 and 28 since.
+All of them are one pack, called **Default**. They are the base skins (Jeremy, 30/12/2026). There were 24 in version 0.2.1, 27 in 0.3.0 and 29 since.
 
 Sorted by what each one stands in for. `kind` in a skin says something close to it: a bar, a panel, a widget, a window or a demo.
 

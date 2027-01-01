@@ -1,12 +1,15 @@
 [package]
 name = "reshell-sources"
-description = "Reads performance counters, what is playing, the names in folders, notifications, the clipboard history, the loudness of the sound, pings, JSON and feeds from the web, and what programs of the person say, for the data sources of skins."
+description = "Reads performance counters, what is playing, the names in folders, notifications, the clipboard history, the loudness of the sound, the batteries of mice and headsets, pings, JSON and feeds from the web, and what programs of the person say, for the data sources of skins."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Asks mice, headsets and controllers about their batteries.
+charge.workspace = true
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 reshell-address.workspace = true
 reshell-items.workspace = true
 reshell-service.workspace = true

@@ -68,6 +68,7 @@ What each one shows:
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [sound](../skins/sound/skin.toml) | Bars on the desktop that move with whatever plays |
+| [charge](../skins/charge/skin.toml) | The batteries of your mouse, headset and so on, with a card when one is low |
 | [mixer](../skins/mixer/skin.toml) | The volume of each program, your speakers and headphones, and the microphone |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
@@ -1105,6 +1106,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "ping" | Whether something answers in the network, and how fast | `every` so many seconds, 5 to 3600. Default 30 |
 | "sound" | How loud the sound of the computer is now, from low to high tones | About 30 times a second while something plays |
 | "mixer", "outputs", "microphones" | The volume of each program, and your speakers, headphones and microphones | When something about them changes |
+| "batteries" | How full the batteries of your mouse, headset, keyboard and controllers are | Every 5 minutes, and when something is plugged in |
 | "helper" | What a [program of yours](HELPERS.md) says | When it says something new, 10 times a second at most |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
@@ -2391,6 +2393,54 @@ width = 140
 - Names are short: "Headphones (HyperX Cloud Alpha)" is shown as "HyperX Cloud Alpha". Two that would have the same name keep the long one.
 - Windows' own sounds are not in the list. The icon of a program is its own, with `type = "icon"` and `of = "item"`.
 - Windows says when something changes, so an open mixer costs no work while nothing does. The skin [mixer](../skins/mixer/skin.toml) shows all three.
+
+### Batteries of your devices: `from = "batteries"`
+
+An entry for each mouse, headset, keyboard, controller and so on that has a battery and says how full it is. The battery of a laptop is not here: that is the [live value](#live-values) `{battery}`.
+
+```toml
+[data.power]
+from = "batteries"
+
+[part.all]
+type = "list"
+of = "data.power"
+each = "device"
+direction = "column"
+
+[part.device]
+type = "row"
+gap = 8
+content = ["ring", "name"]
+
+[part.ring]
+type = "meter"
+shape = "ring"
+value = "item.level"
+when."item.low" = { fill = "#ff9d76" }
+
+[part.name]
+text = "{item.name}: {item.percent}"
+```
+
+| Value of an entry | Meaning |
+|---|---|
+| `item.name` | What the device is called, such as "G Pro". |
+| `item.kind` | "mouse", "keyboard", "headphones", "controller" or "other", such as a speaker. |
+| `item.level` | How full it is, 0 to 1. For a meter. |
+| `item.percent` | The same from 0 to 100, for a text. A dash while it charges and has not said it. |
+| `item.charging` | It charges. |
+| `item.low` | It has 15 per cent or less and does not charge. |
+| `item.rough` | It only knows four steps, as many controllers do, so the number is about right at most. |
+| `item.away` | It is asleep or switched off, and the rest is what it said last. After an hour it leaves the list. |
+
+- The list has the emptiest one first. `data.power.count` says how many there are. `name`, `kind`, `level`, `percent`, `charging` and `low` of the source are those of the emptiest one, or of the emptiest that needs charging when another one hangs on its cable already.
+- **It needs no permission.** Names and levels cannot leave the computer, and the page of the skin says that it shows them.
+- **They are only asked.** Each maker has a question of its own for this, which goes to the device or its receiver by USB. Nothing in them is changed. A test fails when anything else would be sent.
+- Two programs can ask at the same time. If the program of the maker has a device to itself, its last level stays.
+- Keyboards and speakers are there when they are connected by Bluetooth and tell Windows their level. Keyboards with a receiver of their own are not.
+- While a device charges, many say too much, because the cable lifts the voltage. It is right again some minutes later.
+- `on.change = { of = "data.power.low", do = "run look" }` in a panel tells its script when one gets low. The skin [charge](../skins/charge/skin.toml) shows a card then.
 
 ## What the person fills in: `ask`
 

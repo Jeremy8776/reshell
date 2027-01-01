@@ -24,6 +24,8 @@ jobs:
       - run: cargo fmt -p reshell -p reshell-skin -p reshell-script -p reshell-sources -p reshell-files -p reshell-items -p reshell-address -p reshell-taskbar -p reshell-tray -p reshell-winkey -p reshell-service --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --no-fail-fast
+      # Nothing but questions ever goes to a mouse or a headset.
+      - run: cargo test --locked -p charge
       # Every skin in the pages is checked by the program that the tests have built. Nothing is shown.
       - run: python tools/check-recipes.py target/debug/reshell.exe
       - run: python tools/claude-code/test_permission.py

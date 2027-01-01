@@ -14,6 +14,7 @@ mod band;
 mod bar_pins;
 mod bars;
 mod base;
+mod batteries;
 mod blocks;
 mod bonds;
 mod carry;

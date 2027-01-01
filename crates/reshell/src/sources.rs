@@ -18,9 +18,9 @@ use reshell_address::Target;
 use reshell_service::Grant;
 use reshell_skin::{Feed, Origin, Record, Val};
 use reshell_sources::{
-    Answer, AskNews, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders, Found, HelperNews,
-    Helpers, Hits, Listing, Look, Media, Mixed, Mixer, NewKind, Noticed, Notices, Page, Picture, Pings,
-    Place, Playing, Quest, Reading, Searches, Web, WebNews, new_kinds,
+    Answer, AskNews, Batteries, Battery, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders,
+    Found, HelperNews, Helpers, Hits, Listing, Look, Media, Mixed, Mixer, NewKind, Noticed, Notices, Page,
+    Picture, Pings, Place, Playing, Quest, Reading, Searches, Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -54,6 +54,7 @@ pub enum News {
     /// How loud it is now. The newest reading waits in `levels`.
     Sound,
     Mixer(Answer<Mixed>),
+    Batteries(Answer<Vec<Battery>>),
     /// `None`: there is none at this address.
     Picture(Picture, Option<Image>),
 }
@@ -69,6 +70,7 @@ pub struct Sources {
     pings: Pings,
     pub levels: Levels,
     pub mixer: Mixer,
+    batteries: Batteries,
     pub books: Books,
     /// What the books were told to read.
     pub places: Vec<(u32, Place)>,
@@ -113,6 +115,7 @@ impl Default for Sources {
         });
         let pings = Pings::new(|(t, a)| post(Event::Source(Box::new(News::Ping(t, a)))));
         let mixer = Mixer::new(|a| post(Event::Source(Box::new(News::Mixer(a)))));
+        let batteries = Batteries::new(|a| post(Event::Source(Box::new(News::Batteries(a)))));
         let books = Books::new(|n| post(Event::Source(Box::new(News::Book(n)))));
         let asks = Web::new(|n| {
             post(Event::Source(Box::new(match n {
@@ -136,6 +139,7 @@ impl Default for Sources {
             pings,
             levels: Levels::default(),
             mixer,
+            batteries,
             books,
             places: vec![],
             items: Items::read(&crate::home::folder()),
@@ -375,6 +379,9 @@ impl App {
             s.mixer.watch(!now.mixer.is_empty());
             s.said.retain(|a, _| !matches!(a, About::Mixer(h) if !now.mixer.contains(h)));
         }
+        if now.batteries != s.wanted.batteries {
+            s.batteries.watch(now.batteries);
+        }
         // Programs come and go, so whoever opens the menu gets what there is now.
         if now.new_files && !s.wanted.new_files {
             let find = || post(Event::Source(Box::new(News::NewFiles(new_kinds()))));
@@ -487,6 +494,7 @@ impl App {
             }
             News::Sound => return self.sound_news(),
             News::Mixer(a) => return self.mixer_news(a),
+            News::Batteries(a) => (About::Batteries, a.map(|a| crate::batteries::from_batteries(&a))),
             News::Picture(p, image) => return self.picture_news(&p, image),
             News::Page(p, a) => {
                 let said = self.page_news(&p, a).map(|(values, list)| (values, list, vec![]));
@@ -510,7 +518,7 @@ impl App {
         let said = self.hub.sources.said.entry(about.clone()).or_default();
         let failed = said.failed.clone();
         said.news(got);
-        if matches!(about, About::Mixer(_)) {
+        if matches!(about, About::Mixer(_) | About::Batteries) {
             said.in_shares();
         }
         // The page of the skin says why.

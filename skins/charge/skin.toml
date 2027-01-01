@@ -1,0 +1,261 @@
+# Charge: how full your mouse, headset, keyboard and controllers are, as a ring on the bar that opens a list of all of them.
+# Shows: the source of batteries, rings in a list, and a card that a short script opens when one is low.
+
+format = 2
+name = "Charge"
+about = "The batteries of your mouse, headset, keyboard and controllers, with a warning when one is low."
+kind = "panel"
+
+# It needs no permission. They are asked every five minutes, and nothing in them is changed.
+# The name "power" is our own. By itself it tells of the emptiest one, and as a list of all.
+[data.power]
+from = "batteries"
+
+[colors]
+paper = "#15191ee8"
+raised = "#ffffff12"
+ink = "#f2f6f7"
+quiet = "#f2f6f7a8"
+line = "#ffffff24"
+glow = "#7fd8be"
+call = "#ff9d76"                            # a battery that is low
+
+[springs]
+calm = { speed = 26, damping = 1 }
+pop = { speed = 18, damping = 0.72 }
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+margin = 8
+padding = [0, 6]
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+reserve = true
+script = "charge.luau"                      # beside this file
+content = ["lowest"]
+on.change = { of = "data.power.low", do = "run look" }
+
+[part.lowest]                               # the one that is the emptiest
+type = "row"
+height = 32
+padding = [0, 10, 0, 4]
+gap = 8
+radius = 16
+border = "none"
+move = "calm"
+label = "{data.power.name}, {data.power.percent} percent"
+content = ["lowest_ring", "lowest_percent"]
+on.click = ["close warning", "toggle batteries"]
+when."data.power.low" = { content = ["lowest_ring", "lowest_name", "lowest_percent"] }
+when."not data.power.count" = { label = "No battery found" }
+when.hover = { scale = 1.06 }
+when.pressed = { scale = 0.94 }
+
+[part.lowest_ring]
+type = "stack"
+width = 26
+height = 26
+content = ["lowest_level", "lowest_sign"]
+
+[part.lowest_level]
+type = "meter"
+shape = "ring"
+value = "data.power.level"
+width = 26
+height = 26
+thickness = 2.5
+fill = "glow"
+background = "line"
+when."data.power.low" = { fill = "call" }
+
+[part.lowest_sign]
+type = "icon"
+symbol = "E702"
+size = 11
+when."data.power.kind == 'mouse'" = { symbol = "E962" }
+when."data.power.kind == 'keyboard'" = { symbol = "E765" }
+when."data.power.kind == 'headphones'" = { symbol = "E7F6" }
+when."data.power.kind == 'controller'" = { symbol = "E7FC" }
+
+[part.lowest_name]
+text = "{data.power.name}"
+text_size = 13
+wrap = false
+
+[part.lowest_percent]
+text = "{data.power.percent}"
+text_size = 13
+text_weight = 600
+when."data.power.low" = { color = "call" }
+
+# All of them
+
+[panel.batteries]
+place = "beside bar.lowest"
+open = false
+keys = true                                 # Esc closes it
+label = "Batteries"
+margin = 10
+width = 300
+padding = 12
+gap = 6
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["all"]
+on.click_outside = "close batteries"
+
+[panel.batteries.when.closed]
+y = 24
+scale = 0.94
+opacity = 0
+move = "calm"
+
+[part.all]
+type = "list"
+of = "data.power"
+each = "battery"
+none = "nobody"
+most = 12
+direction = "column"
+gap = 4
+width = "fill"
+
+[part.battery]
+type = "row"
+width = "fill"
+height = 56
+padding = [0, 14, 0, 10]
+gap = 12
+radius = 14
+background = "raised"
+move = "calm"
+content = ["ring", "words", "percent"]
+when."item.away" = { opacity = 0.5 }        # asleep or switched off: this is what it said last
+when.new = { opacity = 0 }
+when.gone = { opacity = 0 }
+
+[part.ring]
+type = "stack"
+width = 38
+height = 38
+content = ["level", "sign"]
+
+[part.level]
+type = "meter"
+shape = "ring"
+value = "item.level"
+width = 38
+height = 38
+thickness = 3
+fill = "glow"
+background = "line"
+when."item.low" = { fill = "call" }
+
+[part.sign]
+type = "icon"
+symbol = "E702"
+size = 15
+when."item.kind == 'mouse'" = { symbol = "E962" }
+when."item.kind == 'keyboard'" = { symbol = "E765" }
+when."item.kind == 'headphones'" = { symbol = "E7F6" }
+when."item.kind == 'controller'" = { symbol = "E7FC" }
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["name"]
+when."item.low" = { content = ["name", "state"] }
+when."item.charging" = { content = ["name", "state"] }
+when."item.away" = { content = ["name", "state"] }
+
+[part.name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.state]
+text = "Charge it soon"
+width = "fill"
+text_size = 12
+text_align = "left"
+color = "quiet"
+when."item.charging" = { text = "Charging" }
+when."item.away" = { text = "Asleep or switched off" }
+
+[part.percent]
+text = "{item.percent}"
+text_size = 15
+text_weight = 600
+when."item.rough" = { text = "about {item.percent}", text_size = 13 }
+when."item.low" = { color = "call" }
+
+[part.nobody]
+text = "No device with a battery answers"
+width = "fill"
+height = 44
+text_size = 12
+color = "quiet"
+when."data.power.waiting" = { text = "Asking your devices" }
+when."data.power.failed" = { text = "Windows does not say what is plugged in" }
+
+# The warning
+
+[panel.warning]
+place = "beside bar.lowest"
+open = false
+label = "Low battery"
+margin = 10
+padding = [12, 18, 12, 14]
+gap = 12
+direction = "row"
+radius = 20
+background = "paper"
+backdrop = "blur"
+border = "call"
+text_color = "ink"
+move = "pop"
+content = ["warning_sign", "warning_words"]
+on.click = "close warning"
+
+[panel.warning.when.closed]
+y = 24
+scale = 0.94
+opacity = 0
+move = "calm"
+
+[part.warning_sign]
+type = "icon"
+symbol = "EBA1"                             # a battery with little in it
+size = 20
+color = "call"
+
+[part.warning_words]
+type = "column"
+gap = 1
+width = 190
+content = ["warning_name", "warning_text"]
+
+[part.warning_name]
+text = "{data.power.name} is at {data.power.percent} percent"
+width = "fill"
+text_align = "left"
+text_weight = 600
+
+[part.warning_text]
+text = "Charge it soon"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"

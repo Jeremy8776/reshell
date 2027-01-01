@@ -4,7 +4,7 @@ use reshell_items::Day;
 use reshell_skin::{
     Answer, COMPUTER, FileMark, FileSort, Heard, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs,
 };
-use reshell_sources::{NewKind, Voice};
+use reshell_sources::{Battery, NewKind, Powered, Voice};
 
 /// The pictures from the web. This and the number of the letter that stands for one.
 pub const WEB: u64 = 1000;
@@ -333,6 +333,25 @@ fn voices(h: Heard) -> (Record, Vec<Record>, Vec<FileMark>) {
     (values, list, marks)
 }
 
+fn batteries() -> Vec<Battery> {
+    let one = |(name, kind, percent, charging): (&str, Powered, u8, bool)| Battery {
+        id: name.into(),
+        name: name.into(),
+        kind,
+        percent: Some(percent),
+        charging,
+        rough: kind == Powered::Controller,
+        away: false,
+    };
+    let all = [
+        ("Mouse", Powered::Mouse, 12, false),
+        ("Controller", Powered::Controller, 60, false),
+        ("Headphones", Powered::Headphones, 78, true),
+        ("Keyboard", Powered::Keyboard, 91, false),
+    ];
+    all.map(one).into()
+}
+
 /// What a source says. One of the web or of a helper says nothing by itself, because only its skin knows what it is about.
 pub fn answer(from: &Origin) -> Answer {
     let (mut values, mut list, mut marks, mut way) = (Record::new(), vec![], vec![], vec![]);
@@ -346,6 +365,10 @@ pub fn answer(from: &Origin) -> Answer {
         Origin::Mixer(h) => {
             let (values, list, files) = voices(*h);
             return Answer { values, list, files, known: true, shares: true, ..Default::default() };
+        }
+        Origin::Batteries => {
+            let (values, list, _) = crate::batteries::from_batteries(&batteries());
+            return Answer { values, list, known: true, shares: true, ..Default::default() };
         }
         Origin::Media => {
             values = song(0);
@@ -445,7 +468,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.p]\nfrom='ping'\nhost='1.1.1.1'\n[data.s]\nfrom='sound'\n[data.m]\nfrom='mixer'\n[data.o]\nfrom='outputs'\n[data.l]\nfrom='microphones'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nweb=['ping 1.1.1.1']\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.p]\nfrom='ping'\nhost='1.1.1.1'\n[data.s]\nfrom='sound'\n[data.m]\nfrom='mixer'\n[data.o]\nfrom='outputs'\n[data.l]\nfrom='microphones'\n[data.w]\nfrom='batteries'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nweb=['ping 1.1.1.1']\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

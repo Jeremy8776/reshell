@@ -58,10 +58,11 @@ fn one(s: &Section) -> Option<Origin> {
         Mixer,
         Outputs,
         Microphones,
+        Batteries,
         Helper,
     }
     if !s.has("from") {
-        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\", \"web\", \"ping\", \"sound\", \"mixer\", \"outputs\", \"microphones\" or \"helper\"";
+        let all = "\"counter\", \"media\", \"folder\", \"search\", \"notifications\", \"questions\", \"clipboard\", \"new_files\", \"items\", \"web\", \"ping\", \"sound\", \"mixer\", \"outputs\", \"microphones\", \"batteries\" or \"helper\"";
         s.rd.report(s.at, format!("a source needs from = {all}"));
     }
     let all = [
@@ -80,6 +81,7 @@ fn one(s: &Section) -> Option<Origin> {
         ("mixer", From::Mixer),
         ("outputs", From::Outputs),
         ("microphones", From::Microphones),
+        ("batteries", From::Batteries),
         ("helper", From::Helper),
     ];
     Some(match s.choice("from", &all)? {
@@ -95,6 +97,7 @@ fn one(s: &Section) -> Option<Origin> {
         From::Mixer => Origin::Mixer(Heard::Programs),
         From::Outputs => Origin::Mixer(Heard::Outputs),
         From::Microphones => Origin::Mixer(Heard::Microphones),
+        From::Batteries => Origin::Batteries,
         From::Helper => Origin::Helper(Box::new(crate::helper::read(s)?)),
         From::Folder => {
             let manner = crate::read_manner::read(s);

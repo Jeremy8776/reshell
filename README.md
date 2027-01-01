@@ -6,7 +6,7 @@ Your bar, dock, Start panel, launcher and widgets, made of text files that you c
 once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
 
 **One system for all of it.** A bar from here, a dock from there and a widget from somewhere else are each a program of their own. In
-Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 28 that come with it, or
+Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 29 that come with it, or
 [build your own](#build-your-own) and [share it](#submit-your-skin).
 
 <p align="center">
@@ -114,7 +114,7 @@ cargo run -p reshell -- --panel
 There are also `controls` with sound, screens, network and power in one panel, `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
 `desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification, the volume, or a program that asks you something,
 `calendar` with the month on the desktop and what is on, `tasks` with what there is to do today, `weather` with the days to come,
-`system` with how busy the computer is and graphs of the last minutes, `sound` with bars that move with whatever plays, `mixer` with a volume for each program and your speakers a click apart, `news` with the headlines of a site that you choose,
+`system` with how busy the computer is and graphs of the last minutes, `sound` with bars that move with whatever plays, `mixer` with a volume for each program and your speakers a click apart, `charge` with the batteries of your mouse and headset, `news` with the headlines of a site that you choose,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `explorer`, a file window that can open in place of Windows Explorer,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
@@ -320,7 +320,7 @@ The pictures on this page come from `python docs/art/pictures.py`, which needs P
 ## Thanks
 
 The springs, shapes and compositor code in `vendor` come from [Smooth](https://github.com/fursonek/smooth) by fursonek, from the parts under MIT or Apache-2.0. See
-[vendored code](vendor/README.md). The mixer follows that of [taskbar.cc](https://taskbar.cc/) by Matisse Duffield (MIT).
+[vendored code](vendor/README.md). The mixer follows that of [taskbar.cc](https://taskbar.cc/) by Matisse Duffield (MIT), and how to ask mice and headsets about their batteries is from his Charge.
 
 ## Licence
 

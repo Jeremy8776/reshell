@@ -1320,7 +1320,12 @@ Jeremy asked on 01/01/2027 to borrow some of [taskbar.cc](https://taskbar.cc/), 
 - **Seeing needs none**, as with what is playing. Names of programs cannot leave the computer, and a skin that goes online has to say that it sees them.
 - **Choosing an output needs `IPolicyConfig`**, which Microsoft has not written down. Every mixer does it that way, and so did Mixer, from which the few lines in `crates/sources/src/mixer/policy.rs` are. If it ever goes, `"use item"` does nothing and
   the rest works on. Mixer also sends single programs to other outputs. That is a second unwritten way, and Windows Settings has it, so it is left out.
-- **Windows rings, nobody asks.** The calls come on threads of Windows, so they only leave a note (`ear.rs`), and one thread looks (`held.rs`). Our own changes carry a mark and are not told back, or a slider would jump under the hand.
+- **Charge: its questions are copied, not written again.** Each maker has a language of its own, and a wrong byte to a mouse is worse than no answer. So its files lie unchanged in `vendor/charge`, with its test that lists every question. What is ours is
+  when to ask, what to keep and what a skin sees (`crates/sources/src/batteries`).
+- **It brought a dependency**, `hidapi` (MIT), with its part that is written in Rust for Windows. Without it we would write the finding and opening of devices ourselves.
+- **Every five minutes, and only while a skin shows it.** A battery lasts for days, and each question wakes the device a little. A mouse that sleeps does not answer, so its last level stays for an hour. Nothing is written down.
+- **Keyboards by Bluetooth are ours.** Charge leaves them out. Windows knows their level, so nobody has to be asked.
+- **Windows rings, nobody asks.** That is about the mixer. The calls come on threads of Windows, so they only leave a note (`ear.rs`), and one thread looks (`held.rs`). Our own changes carry a mark and are not told back, or a slider would jump under the hand.
 
 ## Documentation
 

@@ -67,6 +67,7 @@ And quick ones, with any setting:
 
 What came on 31/12/2026, with your own things. What a script tried of it is below:
 
+- **The `charge` skin** with more than a Logitech mouse: a headset, a controller, a keyboard by Bluetooth, a device on its cable, and one that is really low.
 - **The `mixer` skin** with real music, a click on other speakers and headphones, and calls while it changes. A script only chose the output that was in use already.
 - **The `sound` skin** while music plays, after changing to other headphones, and when the output is muted. A script saw it only at rest. Also whether the computer still goes to sleep by itself after the music has ended.
 - **Size and clicks:** a skin at 150% on a screen that has a scale of its own, a larger bar beside a joined one, and clicks through a skin with your real mouse.
@@ -251,6 +252,11 @@ How it moves has tests: between two pictures nothing jumps, neither when it snap
 
 By a script on 01/01/2027 on a separate copy, on a desktop that nobody sees: the `mixer` skin shows the 6 outputs, 3 microphones and the programs of Jeremy's PC with their names and icons. The first pull asks for leave, and nothing changes before.
 With a yes, the slider of a silent program of our own went to 53, its button muted it, and pulling it up let it be heard again, each time as Windows says it is.
+
+### Batteries
+
+By a script on 01/01/2027 on a separate copy, on a desktop that nobody sees: the `charge` skin shows Jeremy's Logitech G Pro with 85 per cent, in the ring and in the list. The card was tried with a copy of the skin that takes 85 for low: it came by itself and went again.
+The questions for other makers are only tested against made-up answers, as in Charge.
 
 ## Known limits
 

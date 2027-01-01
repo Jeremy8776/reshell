@@ -9,6 +9,8 @@ An update replaces the skins that come with Reshell, but never your copies, your
 ### New
 
 - **A volume for each program.** The skin `mixer` is a speaker on the bar: each program has a slider and a mute, a click uses other speakers or headphones, and the microphones are there as well. A right click on the speaker goes on to the next output.
+- **The batteries of your mouse, headset, keyboard and controllers.** The skin `charge` is a ring on the bar with the emptiest one, a click shows all, and a card tells you when one is low. It knows Logitech, Razer, SteelSeries, Corsair, HyperX, ASUS, Glorious and others, Xbox and PlayStation controllers, and whatever tells Windows its level by Bluetooth.
+- **For skin makers:** the source `"batteries"`. [How to use it](docs/SKIN-SETTINGS.md#batteries-of-your-devices-from--batteries).
 - **For skin makers:** the sources `"mixer"`, `"outputs"` and `"microphones"`, sliders with `value = "item.volume"`, and the actions `"mute item"`, `"use item"`, `"next output"` and `"mute microphone"`, with `control = ["mixer"]`.
   [How to use them](docs/SKIN-SETTINGS.md#each-program-by-itself-from--mixer).
 

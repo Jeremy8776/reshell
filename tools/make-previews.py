@@ -7,6 +7,7 @@
 Reshell paints every one itself, with `--render`, so nothing in them is the person's own. Needs Pillow.
 A folder of a pack does all skins in it. Glass says little on a plain ground, so skins with a frosted panel get a picture behind them.
 """
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,8 @@ EXE = ROOT / "target" / "debug" / "reshell.exe"
 SIZE = 640, 400
 # These say more at rest: with all panels open, menus and empty previews lie over them.
 CLOSED = {"desktop", "dock", "explorer", "files", "island", "stack", "starter"}
+# A panel that only comes for a moment, and would lie over the others here.
+WITHOUT = {"charge": "warning"}
 
 
 # Soft colours, from the upper left to the lower right, for the picture behind glass. It is ours, so it has the licences of the project.
@@ -46,6 +49,10 @@ def ground(to: Path) -> Path:
 def render(skin: Path, behind: Path | None = None) -> Image.Image:
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / "skin.png"
+        if panel := WITHOUT.get(skin.name):
+            skin = Path(shutil.copytree(skin, Path(folder) / skin.name))
+            text = (skin / "skin.toml").read_text(encoding="utf-8")
+            (skin / "skin.toml").write_text(text.replace(f"[panel.{panel}]\n", f"[panel.{panel}]\nopacity = 0\n"), encoding="utf-8")
         words = [str(EXE), "--render", str(skin), str(to), *([] if skin.name in CLOSED else ["--open"])]
         words += ["--wallpaper", str(behind)] if behind else []
         done = subprocess.run(words, capture_output=True, encoding="utf-8", cwd=ROOT)

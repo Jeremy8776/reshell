@@ -112,6 +112,11 @@ const CLIP_FIELDS: [&str; 2] = ["text", "time"];
 const ITEM_VALUES: [&str; 6] = ["count", "more", "today", "removed", "reading", "version"];
 const ITEM_FIELDS: [&str; 12] =
     ["kind", "title", "text", "place", "day", "last", "time", "until", "done", "late", "source", "own"];
+/// Of the one that is the lowest. `low`: it should be charged soon. `level` goes from 0 to 1, and `percent` is the same for a text.
+const BATTERY_VALUES: [&str; 7] = ["count", "name", "kind", "level", "percent", "charging", "low"];
+/// `kind`: "mouse", "keyboard", "headphones", "controller" or "other". `rough`: it only knows four steps. `away`: it is asleep,
+/// and the rest is what it said last.
+const BATTERY_FIELDS: [&str; 8] = ["name", "kind", "level", "percent", "charging", "low", "rough", "away"];
 /// The folders of Windows that go by their name.
 pub const FOLDERS: [&str; 7] = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", RECENT];
 /// Shortcuts to the files and folders that the person has opened lately, in any program.
@@ -178,6 +183,8 @@ pub enum Origin {
     Sound { bands: u8 },
     /// How loud each program, output or microphone is, and which are in use.
     Mixer(Heard),
+    /// The batteries of mice, headphones and so on.
+    Batteries,
     /// What a program says that the person has put on the computer.
     Helper(Box<Helping>),
 }
@@ -228,6 +235,7 @@ impl Origin {
             Origin::Ping { .. } => vec!["ms"],
             Origin::Sound { .. } => vec!["level"],
             Origin::Mixer(h) => h.values(),
+            Origin::Batteries => BATTERY_VALUES.to_vec(),
         }
     }
     /// What each of its entries knows. Empty when it is no list.
@@ -253,6 +261,7 @@ impl Origin {
             Origin::Counter { .. } | Origin::Ping { .. } => vec![],
             Origin::Sound { .. } => vec!["value"],
             Origin::Mixer(h) => h.fields(),
+            Origin::Batteries => BATTERY_FIELDS.to_vec(),
         }
     }
     /// Those of both that are pictures.
@@ -275,6 +284,7 @@ impl Origin {
             | Origin::NewFiles
             | Origin::Sound { .. }
             | Origin::Mixer(_)
+            | Origin::Batteries
             | Origin::Clips => true,
             Origin::Ping { .. } => false,
             Origin::Web(w) => w.rows.is_some(),
@@ -292,6 +302,7 @@ impl Origin {
                 | Origin::Counter { .. }
                 | Origin::Sound { .. }
                 | Origin::Mixer(_)
+                | Origin::Batteries
         )
     }
 }
