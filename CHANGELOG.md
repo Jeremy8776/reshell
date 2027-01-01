@@ -4,11 +4,11 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
-## Unreleased
+## 0.3.2 (01/01/2027)
 
 ### New
 
-- **Widgets know of each other.** While you drag one, it lines up with the others, with an even gap, and those that are in its way make room. When one gets larger by itself, those below it step aside and come back later. None ends up on top of another.
+- **Widgets know of each other.** While you drag one, it lines up with the others, with an even gap, and those that are in its way make room. When one gets larger by itself, those below it step aside and come back later. One that is pinned stays, and so does one that you have laid on another with Shift.
 - **Guides as in Photoshop.** While you drag a widget or a bar and "Snap to a grid" is on, pink lines show what it snaps to, and numbers show how many pixels it is from what is around it. A widget also snaps to where the gaps in a row or a column are equal.
 - **Pinned or not:** a pinned widget shows a small pin in its corner while the mouse is on it, and the pin swells when you pull. Until now nothing told it from one that you can drag.
 - **Several widgets at once.** Shift and a click chooses one more, and Shift with a double-click chooses all on that screen. Drag one of them and all go along. Esc lets them go.
