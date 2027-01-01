@@ -1,13 +1,16 @@
-//! Windows' own store of notifications, for the one thing that it tells nobody: which buttons a notification has.
+//! Windows' own store of notifications, for the two things that it tells nobody: which buttons a notification has, and that
+//! there is something new.
 //!
 //! It is a file of SQLite, and Windows comes with a reader for such files. None of this is documented, so everything that does not
-//! work here only means that a notification has no buttons.
+//! work here only means that a notification has no buttons, or that Windows is asked more often.
 //!
 //! Invariants:
 //! - The store is only ever read, and only the notifications that are asked for by number.
 //! - A number can be used again, so the time has to fit as well.
 use std::ffi::{CString, c_char, c_int, c_void};
-use std::path::PathBuf;
+use std::fs::File;
+use std::os::windows::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::core::{PCSTR, s, w};
@@ -62,6 +65,27 @@ reader! {
     close: fn(*mut c_void) -> c_int;
 }
 
+fn file() -> Option<PathBuf> {
+    let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+    Some(local.join(r"Microsoft\Windows\Notifications\wpndatabase.db"))
+}
+
+/// When the store was written the last time, and how large it is: the file, and the one beside it that takes what is new.
+/// Another one means that a notification may have come or gone.
+pub type Stamp = [(u64, u64); 2];
+
+/// `None`: Windows has no such files, so nobody can say.
+pub fn stamp() -> Option<Stamp> {
+    stamp_of(&file()?)
+}
+
+fn stamp_of(store: &Path) -> Option<Stamp> {
+    let beside = store.with_extension("db-wal");
+    // The list of the folder has the time only after the file was closed, and Windows never closes it. An open file knows.
+    let one = |p: &Path| File::open(p).ok()?.metadata().ok().map(|m| (m.last_write_time(), m.file_size()));
+    Some([one(store)?, one(&beside)?])
+}
+
 /// The file, open for one look.
 pub struct ToastStore {
     reader: Reader,
@@ -70,9 +94,7 @@ pub struct ToastStore {
 
 impl ToastStore {
     pub fn open() -> Option<ToastStore> {
-        let place = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-            .join(r"Microsoft\Windows\Notifications\wpndatabase.db");
-        ToastStore::open_file(place.to_str()?)
+        ToastStore::open_file(file()?.to_str()?)
     }
 
     fn open_file(place: &str) -> Option<ToastStore> {
@@ -119,6 +141,22 @@ impl Drop for ToastStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whoever_writes_beside_the_store_changes_its_stamp_while_the_file_is_open() {
+        use std::io::Write;
+        let store = std::env::temp_dir().join(format!("reshell-stamp-{}.db", std::process::id()));
+        std::fs::write(&store, "a").unwrap();
+        assert!(stamp_of(&store).is_none(), "one of the two is missing");
+        let beside = store.with_extension("db-wal");
+        let mut open = File::create(&beside).unwrap();
+        let first = stamp_of(&store).unwrap();
+        assert_eq!(stamp_of(&store).unwrap(), first);
+        open.write_all(b"new").unwrap();
+        assert_ne!(stamp_of(&store).unwrap(), first);
+        drop(open);
+        [&store, &beside].into_iter().for_each(|f| std::fs::remove_file(f).unwrap());
+    }
 
     #[test]
     fn without_a_store_there_is_nothing_and_no_harm() {
