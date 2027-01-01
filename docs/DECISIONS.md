@@ -328,6 +328,10 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - **The entries of a long list are used again** (01/01/2027). One that is scrolled out of sight becomes the one that comes into sight, with other content. A visual is made of 34 numbers and many formulas,
   and to make those anew for each row was most of the work of a step of the wheel. Movements in such a row end at once, so none goes on in the next one. What an entry says is there together with it
   and no longer fades in. Only what changes its place among the others is taken out of its holder and put back (`draw/pile.rs`).
+  Those that left are kept for later steps, at most half as many as can be seen. A step of the wheel is less than a row of files, so one often comes when none goes, and without that the file window gained almost nothing.
+- **A file without a picture is no news for a skin** (01/01/2027). Each answer of the helper that makes thumbnails had the whole window worked out again, also when there was no picture, and each time the folder was opened anew
+  for every file that still waited. Now only a picture that is there does that, and a folder is looked at once in each round of asking (`paths.rs`).
+  Both together, in the file window with 1,000 files and for each step of the wheel: rows never seen before took 14 ms of the main thread and now take 6, rows seen before took 5.5 and now take 4.
 - The nearest thing under the mouse that scrolls gets the wheel. A slider inside it does not, or lists with sliders in
   them could not be scrolled without changing something.
 - Of several things in a column, those that scroll are measured last, so they leave room for the rest.
@@ -342,7 +346,7 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   at an edge has a strip that is large enough for all its states. All others have the usable part of the screen.
 - **The window that takes the mouse may be a little larger than the panel while the mouse is on it** (01/01/2027, `room.rs`). A dock that swells has another shape after each movement, and to cut the window
   for each of them cost half of all the work. Now it grows in steps of 8 pixels and is cut exactly as soon as the mouse is beside the panel, so a click there still goes to what is below. In a test with the
-  `dock` skin it is cut 14 times in 500 movements, and before 500 times. It is never more than 64 pixels larger, and the window of an ordinary window is always exact.
+  `dock` skin it is cut 14 times in 500 movements, and before 500 times. A movement took 0.9 ms and now takes 0.4, and with the dock of Frosted Glass 1.1 ms and now 0.8. It is never more than 64 pixels larger, and the window of an ordinary window is always exact.
 - Panels keep to the usable part of the screen, so they never lie over the taskbar. A bar with
   `reserve = true` has room of its own, beside the taskbar as well as in its place, so maximised windows end where it begins
   (Jeremy, 27/12/2026). Before that it had room only while the taskbar was hidden, and lay over maximised windows.
@@ -797,6 +801,7 @@ Found out on 27/12/2026 with small programs of our own on Windows 11, build 2630
 - **Most looks do not ask Windows** (01/01/2027). Windows writes each notification into its own store, `wpndatabase.db` and the `-wal` file beside it, and the time of those files says that something is new. Only an
   open file tells the right time. The folder has the old one, which is why it gave no sign before. Of 22 changes to the list that were watched on one morning, all had changed the time within half a second.
   Nobody promises that, so Windows is asked every 30 seconds in any case, and every 3 seconds as before when there is no such file.
+  A dock with a counter of notifications, at rest for 45 seconds, took 10.5 ms of processor in each second and now takes 0.9.
 - It can dismiss any of them. They were gone within 0.05 seconds.
 - **Reshell never asks Windows for access**, because that could show a question or change a setting. It only looks whether there is access.
 - When a program has no entry in the Start menu, Windows does not say who sent the notification. It is listed without name and icon.
