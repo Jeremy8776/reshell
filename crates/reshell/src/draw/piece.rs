@@ -44,11 +44,14 @@ pub struct Kids {
     pub(super) all: Vec<Piece>,
     /// No longer in the skin's picture, but still to be seen.
     pub(super) leaving: Vec<(Piece, Instant)>,
+    /// Entries of a long list that were scrolled out of sight, with what they showed last, the newest at the end. They become
+    /// those that come into sight. A step of the wheel is often less than a row, so one comes when none goes.
+    spare: Vec<(Piece, Node)>,
 }
 
 impl Kids {
     pub fn new(root: ContainerVisual) -> Kids {
-        Kids { root, pile: Pile::default(), all: vec![], leaving: vec![] }
+        Kids { root, pile: Pile::default(), all: vec![], leaving: vec![], spare: vec![] }
     }
 
     /// `old` is what was shown before, or nothing. `at` is where the holder begins, `wait` what it adds to
@@ -63,7 +66,11 @@ impl Kids {
         c: &Ctx,
     ) -> Result<()> {
         let mut before = std::mem::take(&mut self.all);
-        let mut spare = Kids::spare(&mut before, old, new);
+        if c.repaint {
+            // What they show is as it was before.
+            self.spare.clear();
+        }
+        self.put_aside(&mut before, old, new);
         let mut turn = 0.0;
         for n in new {
             let was = old.iter().find(|o| o.key == n.key);
@@ -75,11 +82,12 @@ impl Kids {
             }
             let mut piece = match piece {
                 Some(p) => p,
-                None if n.steady => match spare.iter().position(|s| s.1.part == n.part) {
+                None if n.steady => match self.spare.iter().rposition(|s| s.1.part == n.part) {
                     Some(i) => {
-                        let (mut p, last) = spare.swap_remove(i);
-                        p.take_over(&last.key, &n.key, c.now)?;
-                        let last = renamed(last, &last.key, &n.key);
+                        let (mut p, mut last) = self.spare.remove(i);
+                        let from = last.key.clone();
+                        p.take_over(&from, &n.key, c.now)?;
+                        rename(&mut last, &from, &n.key);
                         // Somebody scrolls: it is there at once, as a new one would be.
                         p.update(Some(&last), n, at, mine, &Ctx { first: true, ..*c })?;
                         self.all.push(p);
@@ -94,6 +102,9 @@ impl Kids {
             }
             self.all.push(piece);
         }
+        // Their pictures take memory, so there are never many more than can be seen.
+        let most = if c.repaint { 0 } else { new.iter().filter(|n| n.steady).count() / 2 };
+        self.spare.drain(..self.spare.len().saturating_sub(most));
         for mut p in before {
             let last = old.iter().find(|o| o.key == p.key);
             if let Some(done) = p.leave(last, wait, c)?.filter(|_| self.leaving.len() < 200) {
@@ -103,16 +114,12 @@ impl Kids {
         self.pile.lay(&self.root, self.leaving.iter().map(|l| &l.0).chain(&self.all).map(|p| &p.root))
     }
 
-    /// The entries that are scrolled out of sight, for those that come into sight. To make one anew costs many times as much as
-    /// to give it other content.
-    fn spare<'a>(before: &mut Vec<Piece>, old: &'a [Node], new: &[Node]) -> Vec<(Piece, &'a Node)> {
-        let comes = |n: &Node| n.steady && !before.iter().any(|p| p.key == n.key);
-        if !new.iter().any(comes) {
-            return vec![];
-        }
+    /// Keep the entries that are scrolled out of sight. To make one anew costs many times as much as to give it other content.
+    fn put_aside(&mut self, before: &mut Vec<Piece>, old: &[Node], new: &[Node]) {
         let last = |p: &Piece| old.iter().find(|o| o.key == p.key).filter(|o| o.steady);
         let goes = |p: &mut Piece| last(p).is_some() && !new.iter().any(|n| n.key == p.key);
-        before.extract_if(.., goes).filter_map(|p| last(&p).map(|o| (p, o))).collect()
+        let gone = before.extract_if(.., goes);
+        self.spare.extend(gone.filter_map(|p| last(&p).cloned().map(|o| (p, o))));
     }
 
     /// Take away what has left. Gives the time of the next one to go.
@@ -283,10 +290,10 @@ fn named(key: &str, from: &str, to: &str) -> String {
     key.strip_prefix(from).map_or_else(|| key.into(), |rest| format!("{to}{rest}"))
 }
 
-/// The same under another name, with everything in it.
-fn renamed(n: &Node, from: &str, to: &str) -> Node {
-    let kids = n.kids.iter().map(|k| renamed(k, from, to)).collect();
-    Node { key: named(&n.key, from, to), kids, ..n.clone() }
+/// Give it another name, and everything in it.
+fn rename(n: &mut Node, from: &str, to: &str) {
+    n.key = named(&n.key, from, to);
+    n.kids.iter_mut().for_each(|k| rename(k, from, to));
 }
 
 /// A box with round corners, two colours from top to bottom, and a line around it. With `sheet` it has its
@@ -390,6 +397,40 @@ mod tests {
             assert_eq!(third.iter().filter(|v| second.contains(v)).count(), 5);
             // Fewer: the rest is gone at once.
             assert_eq!(show(&far, &a[..2], c).0.len(), 2);
+        });
+    }
+
+    #[test]
+    fn a_row_is_used_again_when_it_left_some_steps_ago() {
+        trial::with(|c| {
+            let root = c.gfx.compositor.CreateContainerVisual().unwrap();
+            let mut kids = Kids::new(root.clone());
+            let mut shown: Vec<Node> = vec![];
+            let mut made: Vec<ContainerVisual> = vec![];
+            let mut step = |ids: std::ops::Range<usize>, c: &Ctx| {
+                let new = rows(ids.clone(), ids.start);
+                kids.update(&shown, &new, (0.0, 0.0), 0.0, 0.0, c).unwrap();
+                shown = new;
+                assert_eq!(
+                    root.Children().unwrap().Count().unwrap() as usize,
+                    ids.len(),
+                    "the rest is not to be seen"
+                );
+                made.extend(
+                    kids.all.iter().map(|p| p.root.clone()).filter(|v| !made.contains(v)).collect::<Vec<_>>(),
+                );
+                (made.len(), kids.spare.len())
+            };
+            assert_eq!(step(0..5, c), (5, 0));
+            // By turns one comes and one goes, never both at once.
+            for i in 0..4 {
+                assert_eq!(step(i..i + 6, c).0, 6);
+                assert_eq!(step(i + 1..i + 6, c), (6, 1));
+            }
+            assert_eq!(step(4..5, c), (6, 0), "a short list keeps none");
+            step(4..10, c);
+            assert_eq!(step(4..8, c).1, 2);
+            assert_eq!(step(4..8, &Ctx { repaint: true, ..*c }).1, 0, "nor do old pictures come back");
         });
     }
 
