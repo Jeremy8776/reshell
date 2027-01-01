@@ -67,9 +67,9 @@ pub struct Sources {
     searches: Searches,
     pings: Pings,
     pub levels: Levels,
-    books: Books,
+    pub books: Books,
     /// What the books were told to read.
-    places: Vec<(u32, Place)>,
+    pub places: Vec<(u32, Place)>,
     pub items: Items,
     pub wanted: Wanted,
     pub said: BTreeMap<About, Said>,
@@ -178,9 +178,6 @@ impl Sources {
             self.asks.again();
             self.places.iter().for_each(|p| self.books.again(p.0));
         }
-    }
-    pub fn read_again(&mut self, number: u32) {
-        self.books.again(number);
     }
     pub fn forget_page(&mut self, p: &Page) {
         self.said.remove(&About::Web(p.clone()));

@@ -83,6 +83,11 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     pulled like those of other programs.
   - **The lines of the grid** can be shown on every screen: above programs, below the panels, and clicks go through. They
     come from the same numbers, so what snapped touches a line.
+  - **Guides like those of a drawing program** (`guides.rs`), also without the lines of the grid: with all of them on the screen nobody sees which one counts. Jeremy asked for them with the grid on, and for guides as in Photoshop with
+    the spacing in pixels. A line to another widget goes only from one to the other, and one of the grid across the screen. They come from the same sums as the snapping. They are pink, so that they stand out among the blue lines of the grid.
+  - **The distances** (`widgets/spacing.rs`) count pixels of the screen, because that is what a picture of it shows, and not those of a skin. On each side only the nearest widget counts, and the screen only where there is none, or numbers
+    would cover everything. With Shift they stay, because then the person places by eye. A bar that reaches out for another one has neither.
+  - **Equal gaps** pull a widget too, but never nearer than 8, where others would have to make way.
   - **Pinned** means that the mouse cannot drag it and no other bar pushes it. What it is joined to is pinned with it.
   - **Bars that are dropped close to each other are joined** (`bonds.rs`): no gap, as thick as the thickest and in its
     colours, unless its text could not be read on those. From 32 apart they reach out for each other, from 22 they are
@@ -102,7 +107,24 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
   screen. A screen is known by a number made from its Windows device name, not by its position. When it is not there, the
   panel goes back to where its skin has it. "Put it back" on the page of the skin forgets them. A copy of a skin takes
   them along.
-- Two widgets that are dragged by hand can lie on each other. They can be dragged apart, so nothing is moved for them.
+- **Widgets know of each other** (`widgets/`, 01/01/2027), but their skins do not. It belongs to the person, like the place itself, so no skin had to change. Until then two of them could lie on each other.
+  - **The others make way at once**, and not only when the hand lets go. The other way was that the dragged one goes to the nearest free place at the end. Then a person sees only after letting go what they get.
+    Bars make way at once too. Those that make way are on a soft spring, so a hand that only passes by hardly stirs them, and all is worked out from where they were at first, so they go home exactly.
+  - Only those that are in the way move, and they push nobody else. A chain could stir the whole desktop for one small step.
+  - One that is pinned, has `drag = false` or lets clicks through stays. What is let go on it goes to the nearest free place. So does one for which the others find no room.
+  - **A widget beats the grid.** What people see is the gap between two widgets, not their distance from the edge of the screen. Such a place is kept as exact (`exact = "yes"` in `places.toml`), and the grid leaves it alone. Older versions
+    do not know that word and put the widget on the grid.
+  - **Groups are the ties of bars** (`joined` and `order` in `places.toml`), so an old file still works and there is one way to keep them. The offer needs a rest of 0.6 seconds: widgets stand side by side much more often than they belong together.
+  - One that flies (`throw`) does not snap, because it goes where the hand throws it. Others make way where it lands. If something pinned is there, it is thrown a little stronger or weaker.
+  - **Choosing takes the keyboard** to the widget that was clicked, as with any window. So Esc needs no hook and is taken from no other program, and goes back where it was after that. Shift does nothing new in text fields and in lists of
+    files, where it had a meaning already.
+  - Movement: the one in the hand goes with it, and only the last bit to where it snaps is on a spring. Those that go along follow a little later the further away they are.
+  - **Without a hand they step aside, but their home stays** (`widgets/aside.rs`). Jeremy showed a calendar that had grown over the notes below it. Of two, the lower one goes, so the one that grows does not jump away under the mouse, and a
+    whole column moves down. Only home is kept on the disk, and the rest is worked out from there, so nothing creeps away over the days. Places from before count as in the way only where they really lie on each other. What was laid on
+    another one with Shift has `over = "true"` in `places.toml` and is left alone. So are two panels of one skin that the person has not dragged, because its author wanted them so.
+  - **A pinned one shows a pin** (`draw/badge.rs`, `widgets/pin.rs`). Jeremy: there should be a difference between pinned and draggable. It is there only under the mouse, because at rest it would be one more thing on the desktop. It swells when
+    somebody pulls, so the pull has an answer. Bars do not have it. It is no button: a click there is meant for the widget.
+  - Nothing of this runs at rest. It is worked out anew only when a widget has another size or place, or comes or goes.
 - **When nothing works**, and only then, the starter skin that is built in is shown. Otherwise a skin that has never
   worked shows nothing but its message. Messages about several skins stand one above the other.
 - **Readings are shared.** The clock, the load, the volume and so on are read once for all skins, and only what an open
@@ -924,6 +946,8 @@ Jeremy asked for it on 29/12/2026: a calendar that can be connected to Google an
 - **A file made to do harm cannot hold anything up.** Size, entries, dates and the steps to work out what repeats are all limited, and what is cut off is said on the page.
 - Skins that show the same days share one list. It is worked out again only when something has changed, and at midnight.
 - Links in events are left out: an invitation can come from a stranger.
+- **Reading at once is for a click only** (01/01/2027, Jeremy asked for it). `"read items"` reads all connections and not only those of one skin, because a skin does not know which there are. A timer or a script cannot do it, and a click while
+  something has still to answer asks nobody twice. A connection that is being read at the time of the click is read once more, because its answer can be from before the change that the person waits for.
 
 ### Signing in
 

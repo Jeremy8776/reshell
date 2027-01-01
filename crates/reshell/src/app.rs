@@ -19,6 +19,7 @@ use crate::explorer::Folders;
 use crate::file_type;
 use crate::files::{Files, is_file};
 use crate::grid::Grid;
+use crate::guides::Guides;
 use crate::hand::Hold;
 use crate::handover::Handover;
 use crate::icons::Icons;
@@ -49,6 +50,7 @@ use crate::tray::Tray;
 use crate::tray_icons::TrayIcons;
 use crate::update::{UPDATE, Updates};
 use crate::wallpaper::Walls;
+use crate::widgets::{Widgets, carry::OFFER};
 use crate::window::{self, Window};
 use crate::winkey::WindowsKey;
 use reshell_skin::{App as Button, Data, DayNames, Skin, Who};
@@ -131,6 +133,8 @@ pub struct App {
     pub live: bool,
     pub sign: crate::own::Sign,
     pub grid: Grid,
+    /// The lines that the panel in the hand snaps to, and how far it is from the others.
+    pub guides: Option<Guides>,
     /// How large the person wants to see the skins.
     pub zooms: crate::zoom::Zooms,
     /// The files of the skins that the mouse goes through.
@@ -143,6 +147,8 @@ pub struct App {
     pub hauled: Vec<Bar>,
     pub keeps_apart: bool,
     pub meet: Option<Met>,
+    /// The widgets in the hand, and those that are chosen.
+    pub widgets: Widgets,
     /// What the person has filled in for the skins.
     pub answers: Answers,
     /// Panels on the desktop have to be put in order, one above the other.
@@ -260,6 +266,7 @@ impl App {
             live: false,
             sign: Default::default(),
             grid: Grid::new(true, false),
+            guides: None,
             zooms: Default::default(),
             through: vec![],
             safe,
@@ -267,6 +274,7 @@ impl App {
             hauled: vec![],
             keeps_apart: false,
             meet: None,
+            widgets: Widgets::default(),
             answers: Answers::read(&crate::home::folder()),
             pile: false,
             desktop: Desktop::default(),
@@ -402,6 +410,7 @@ impl App {
                 a.touch(&key, what);
                 Ok(())
             })?,
+            Event::Key { window, key, held } if self.choice_key(window, key, held) => {}
             Event::Key { window, key, held } => self.at_window(window, |a| {
                 a.key(window, key, held);
                 Ok(())
@@ -432,6 +441,7 @@ impl App {
                     Ok(())
                 })?;
                 self.leave_menu(App::click_anywhere)?;
+                self.clicked_beside_choice(false);
             }
             Event::Menu(window) => self.menu(window)?,
             Event::Icon => {
@@ -557,6 +567,7 @@ impl App {
             UPDATE => self.update_due()?,
             LIVE => self.live_again(),
             LEAVE => self.leave_gathered(),
+            OFFER => self.offer_group(),
             _ => match self.seat(|d| d.timer() == id) {
                 Some(s) => self.at(s, App::wake)?,
                 None => self.stop(id),

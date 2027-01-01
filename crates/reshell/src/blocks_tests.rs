@@ -157,6 +157,25 @@ fn a_bar_in_the_hand_reaches_out_for_its_neighbour() {
 }
 
 #[test]
+fn the_bar_in_the_hand_says_where_it_stands_unless_it_reaches_out() {
+    let other = [at(300.0, 1)];
+    let of = |skins: &[&[Row]]| in_hand(skins, &lay(skins, true));
+    let one = |x| [Row { held: true, ..at(x, 2) }];
+    let got = of(&[&one(470.0), &other]).unwrap();
+    assert_eq!((got.screen, got.edge, got.held), (7, Edge::Bottom, rect(450.0, 8.0, 100.0, 44.0)));
+    // The other one is on the grid.
+    assert_eq!(got.others, [rect(248.0, 8.0, 100.0, 44.0)]);
+    assert_eq!(of(&[&one(427.0), &other]), None);
+    assert_eq!(of(&[&other]), None);
+    // Two that are joined count as one.
+    let bond = |n| Some((1, n));
+    let pair =
+        [[Row { bond: bond(0), ..one(600.0)[0].clone() }], [Row { bond: bond(1), ..one(700.0)[0].clone() }]];
+    let got = of(&[&pair[0], &pair[1]]).unwrap();
+    assert_eq!((got.held.w, got.others.len()), (200.0, 0));
+}
+
+#[test]
 fn between_two_it_joins_the_nearer_one() {
     let held = [Row { held: true, ..at(420.0, 3) }];
     let l = lay(&[&held, &[at(300.0, 1)], &[at(535.0, 2)]], false);

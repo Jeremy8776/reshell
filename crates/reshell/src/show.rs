@@ -32,6 +32,7 @@ impl App {
         }
         self.tell_photos();
         self.end_haul();
+        self.follow_carried();
         let on_grid = self.grid.snaps;
         for d in self.desks_mut().filter(|d| !d.own) {
             (d.session.on_grid, d.session.zoom) = (on_grid, (d.zoom != 1.0).then_some(d.zoom));
@@ -54,7 +55,8 @@ impl App {
             self.at_skins(App::refresh_desk)?;
         }
         self.refresh_menu()?;
-        let listen = self.skins().chain(self.own_menu.window.as_deref()).any(|d| d.listens);
+        let listen = self.skins().chain(self.own_menu.window.as_deref()).any(|d| d.listens)
+            || !self.widgets.chosen.is_empty();
         self.clicks.listen(listen, &self.control);
         let (news, risen) = (self.news_for_panel, self.risen);
         self.refresh_panel()?;
@@ -62,6 +64,7 @@ impl App {
         self.tell_theme()?;
         self.pile_up();
         self.follow_grid()?;
+        self.follow_guides()?;
         self.follow_tiling();
         self.at_skins(|a| {
             a.ask_by_itself();
@@ -72,10 +75,18 @@ impl App {
         self.follow_twins()?;
         let risen = risen || self.risen;
         self.refresh_leave(news, risen)?;
+        self.end_carried();
         // With an answer there is more to read.
         if self.skins().any(|d| d.shown && d.changed) {
             self.at_skins(App::refresh_desk)?;
             self.follow_readings();
+        }
+        // Last, because now it is known how large all of them are. Once more, when what has moved is another size there.
+        for _ in 0..MOST_ROUNDS {
+            if !self.settle_widgets() {
+                break;
+            }
+            self.at_skins(App::refresh_desk)?;
         }
         // Whatever has come to the top by now.
         self.sort_merged();
@@ -196,6 +207,7 @@ impl App {
                 let wall = (scene.backdrop == Backdrop::Bent)
                     .then(|| self.walls.of(&self.gfx, &screen, &self.screens))
                     .flatten();
+                let moves = self.widget_moves(&skin.panels[p].name);
                 let (work, full) = (screen.work, screen.full);
                 let off = ((work.left - full.left) as f32, (work.top - full.top) as f32);
                 let mut c = Ctx {
@@ -209,9 +221,12 @@ impl App {
                     wall: wall.as_deref().map(|w| (w, off)),
                     first: false,
                     repaint: self.desk.repaint,
-                    held: self.desk.hold.carries(&key)
+                    held: self.desk.hold.holds(&key)
                         || self.hauls(&skin.panels[p].name)
                         || self.desk.session.aside.get(&skin.panels[p].name).is_some_and(|a| a.held),
+                    carried: moves.carried,
+                    hand: moves.hand,
+                    place: moves.place,
                 };
                 let panel = &skin.panels[p];
                 let i = match self.desk.views.iter().position(|v| v.key == key) {
@@ -319,6 +334,8 @@ impl App {
             let before = std::mem::replace(&mut self.screens, screens);
             self.effects = effects;
             self.hauled.clear();
+            self.drop_carried();
+            self.all_home();
             self.data.taste = effects.taste;
             self.keep_panel_in_place(&before);
             // Some may be gone, and others back.

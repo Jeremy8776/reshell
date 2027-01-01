@@ -1,5 +1,6 @@
 //! What stands in the menu, and what each row does. Pure, so that it can be tested without a window.
 use super::Choice;
+use crate::widgets::Company;
 use crate::zoom;
 use reshell_skin::{Record, Val};
 
@@ -41,6 +42,8 @@ pub struct Its<'a> {
     pub name: &'a str,
     pub pinned: Option<bool>,
     pub joined: bool,
+    /// Of a widget, which is in a group when it is joined.
+    pub company: Option<Company>,
     pub bar: bool,
     /// How large its skin is, in percent, and whether that is only for this one.
     pub zoom: u16,
@@ -55,6 +58,18 @@ fn tick(text: impl Into<String>, on: bool, act: Act) -> Row {
 }
 fn group(r: Row) -> Row {
     Row { first: true, ..r }
+}
+
+/// What can be done with a widget and others.
+fn together(w: Company) -> Vec<Row> {
+    let all = [
+        (w.chosen > 1, format!("Group these {} widgets", w.chosen), Choice::Group),
+        // Of two that are taken apart nobody is left in the group.
+        (w.members > 2, "Take it out of the group".into(), Choice::Separate),
+        (w.members > 1, "Take the group apart".into(), Choice::Apart),
+        (w.more, "Choose all widgets".into(), Choice::ChooseAll),
+    ];
+    all.into_iter().filter(|a| a.0).map(|(_, text, to)| row(text, Act::Do(to))).collect()
 }
 
 pub fn main(s: &State) -> Vec<Row> {
@@ -73,8 +88,10 @@ pub fn main(s: &State) -> Vec<Row> {
         if let Some(on) = c.pinned {
             place.push(tick("Pin it here", on, Act::Do(Choice::Pin(!on))));
         }
-        if c.joined {
-            place.push(row("Separate it from the others", Act::Do(Choice::Separate)));
+        match c.company {
+            Some(w) => place.extend(together(w)),
+            None if c.joined => place.push(row("Separate it from the others", Act::Do(Choice::Separate))),
+            None => {}
         }
     }
     place.push(tick("Snap to grid", s.grid.0, Act::Do(Choice::Grid(!s.grid.0))));
@@ -139,8 +156,15 @@ pub fn values(rows: &[Row]) -> Record {
 mod tests {
     use super::*;
 
-    const STACK: Its<'static> =
-        Its { name: "Stack", pinned: None, joined: false, bar: false, zoom: 100, zoom_own: false };
+    const STACK: Its<'static> = Its {
+        name: "Stack",
+        pinned: None,
+        joined: false,
+        company: None,
+        bar: false,
+        zoom: 100,
+        zoom_own: false,
+    };
 
     #[test]
     fn a_panel_can_be_larger_or_smaller() {
@@ -205,6 +229,22 @@ mod tests {
         assert_eq!((rows[5].act, rows[5].first), (Act::Do(Choice::Separate), false));
         // One that cannot be dragged cannot be pinned.
         assert!(!texts(&main(&state(its(None, false)))).contains(&"Pin it here"));
+    }
+
+    #[test]
+    fn a_widget_has_what_can_be_done_with_others() {
+        let of = |chosen, members, more| {
+            let company = Some(Company { chosen, members, more });
+            let rows = main(&state(Some(Its { pinned: Some(false), joined: members > 1, company, ..STACK })));
+            let from = rows.iter().position(|r| r.text == "Pin it here").unwrap() + 1;
+            let to = rows.iter().position(|r| r.text == "Snap to grid").unwrap();
+            rows[from..to].iter().map(|r| r.text.clone()).collect::<Vec<_>>()
+        };
+        assert!(of(0, 1, false).is_empty(), "it is alone on the screen");
+        assert_eq!(of(0, 1, true), ["Choose all widgets"]);
+        assert_eq!(of(3, 1, true), ["Group these 3 widgets", "Choose all widgets"]);
+        assert_eq!(of(0, 2, true), ["Take the group apart", "Choose all widgets"]);
+        assert_eq!(of(0, 3, false), ["Take it out of the group", "Take the group apart"]);
     }
 
     #[test]

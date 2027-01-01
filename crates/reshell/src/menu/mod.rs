@@ -6,6 +6,7 @@ mod window;
 use crate::app::App;
 use crate::bonds::Bar;
 use crate::question;
+use crate::widgets::Company;
 use std::path::{Path, PathBuf};
 pub use window::Menu;
 use windows::Win32::Foundation::*;
@@ -26,6 +27,10 @@ pub enum Choice {
     /// Two for the panel that was clicked: pin it where it is or let it go, and take it from those it is joined to.
     Pin(bool),
     Separate,
+    /// For widgets: put the chosen ones together, take the group of this one apart, and choose all on its screen.
+    Group,
+    Apart,
+    ChooseAll,
     /// How large its skin is, or without a number as large as all others.
     Zoom(Option<u16>),
     /// Go to the layout with this place in the list, back to how it was, or to the page where they are saved.
@@ -49,6 +54,8 @@ pub struct Clicked {
     /// Whether it is pinned. `None`: it cannot be dragged anyway, or is an ordinary window.
     pinned: Option<bool>,
     joined: bool,
+    /// For a widget: what it has to do with others.
+    company: Option<Company>,
     /// It stands at an edge of the screen, as a taskbar does.
     bar: bool,
 }
@@ -108,6 +115,9 @@ impl App {
             }
             (Choice::LayoutBefore, _) => self.go_to_layout(None),
             (Choice::Separate, Some(c)) => self.separate(&Bar::new(&c.file, &c.panel)),
+            (Choice::Group, _) => self.group_chosen(),
+            (Choice::Apart, Some(c)) => self.take_group_apart(&Bar::new(&c.file, &c.panel)),
+            (Choice::ChooseAll, Some(c)) => self.choose_with(&Bar::new(&c.file, &c.panel)),
             (Choice::Zoom(to), Some(c)) => {
                 if let Err(e) = self.choose_zoom(&c.file, to) {
                     tell(self.control.0, &e);
@@ -141,7 +151,8 @@ impl App {
     /// The panel of the skin at hand with this window.
     fn clicked(&self, window: isize) -> Option<Clicked> {
         let d = &self.desk;
-        let i = d.views.iter().find(|v| v.is_input(window))?.panel;
+        let view = d.views.iter().position(|v| v.is_input(window))?;
+        let i = d.views[view].panel;
         let panel = d.live.skin().panels.get(i)?;
         Some(Clicked {
             name: d.live.skin().name.clone(),
@@ -149,6 +160,7 @@ impl App {
             panel: panel.name.clone(),
             pinned: (panel.drag && !panel.window).then(|| self.is_pinned(&panel.name)),
             joined: self.is_joined(&panel.name),
+            company: self.company(view),
             bar: d.live.skin().edge(i).is_some(),
         })
     }

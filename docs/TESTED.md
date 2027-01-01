@@ -20,6 +20,8 @@ These need Jeremy, each with hiding switched on and again with it off:
 
 And quick ones, with any setting:
 
+- **Widgets together** (new on 01/01/2027) with your own mouse: how the snapping, the making way and the group behind the hand feel, and whether 0.6 seconds are right for the offer of a group. Also a click on the empty desktop, which has to let the
+  chosen ones go, and Ctrl+A and Ctrl+G. By a script all else was tried, see below.
 - **"Start with Windows"** (new on 28/12/2026): signing out and in, and switching it off in Windows. The button itself and the entry in Windows Settings were tried by a script, see below.
   What is left is in [recovery](TASKBAR-RECOVERY.md#not-tried-yet).
 - **"Open skins with a double-click"** (new on 30/12/2026): the switch itself, a double-click in Explorer, and the icon of the file. By a script the package was given to Reshell as Windows would do it, running and not running.
@@ -202,6 +204,8 @@ changes is shown within 4 seconds, one entry with a mistake is named, and what s
 Not tried: "Paste its address" with the real clipboard, a real calendar of Google, Outlook or iCloud, midnight, and a screen reader.
 On the same day, in the same way: layouts from the menu of Reshell's icon, one of them with another theme, and "Back to how it was". Pulling a pinned program in `start`, and Alt, Shift and an arrow. In the look editor: opening
 a folded state, and changing a colour while a theme is on. The theme is off that skin until the editor closes. Not tried: brightness for one screen of several, because asking a screen can turn it black for a moment.
+Reading at once, by a script on 01/01/2027 on a separate copy, on a desktop that nobody sees, with a made-up calendar on this computer: the round arrow in `calendar` shows a changed event without the wait, says that it reads, and two more clicks meanwhile ask nobody.
+When the server fails it says so, what was there stays, and the next click brings the new event. Not tried: Google, and how the arrow turns on a real screen.
 The ZIP file of a release, by a script on 28/12/2026, extracted to another folder and started as with a double click, on a separate copy: the control panel opens. `reshell.exe` alone, as Explorer starts it
 out of the ZIP file, says in a message that all of it has to be extracted (it ended without a word at first, which is mended). `restore-taskbar.cmd` with the mark that Windows gives to downloaded files, with a
 harmless script in place of the real one: Windows refused it at first, which is mended. Not tried: the warning of SmartScreen, and a PC on which nothing of ours was built.
@@ -225,6 +229,22 @@ By a script on 31/12/2026, on a separate copy with settings of its own, on a hid
   Questions stay in English, and so does the menu beside the clock, with the panel open or closed. This found three mistakes, which are mended: the edge of the list had a name for screen readers that was half English, the
   button of the language slid out of a small window when it was clicked, and one title of the editor was cut off.
   Not tried: Windows itself in German, a real screen reader, and in German the pages for a package, a sign-in, a new version, the base of a copy and a safe start. Tests go through those without a window.
+
+### Widgets together
+
+By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, with messages in place of the mouse. Five made-up widgets of different sizes, one of them at 150%:
+
+- **Lining up:** one stands beside another with a gap of 8 pixels and the upper edges in line, to the pixel. The others make way under the hand, are back at home when it goes on, and stay aside when it lets go there.
+- **Choosing:** Shift and a click, Shift and a double-click for all on a screen, and the menu. All move by the same amount. A button of a chosen one still works, and with Shift it is not pressed. Esc and a click on another widget let go.
+- **Groups:** by resting beside one, by the menu with a real click, with three, moved after a restart, with one whose skin was off meanwhile, pulled apart with Shift and by the menu, and with "Put it back".
+- Two of them to another screen, one that is thrown onto others, one that is pinned, and one that is caught while it makes way.
+- The ten free widgets that come with Reshell and the three of Frosted Glass, with their files unchanged: pulled apart from one heap, then all chosen and moved.
+- **Without a hand:** one grows, the two below it go down by the same and come back when it shrinks. The same after a restart, with places from before that lie on each other, with a pinned one, and with one laid on another with Shift. The
+  calendar of Frosted Glass with two tasks, and Notes below it.
+- **The pin:** there on a pinned one under the mouse, not on a free one, larger while it is pulled, and the widget stays. Its buttons still work.
+- **The guides:** the lines along the edges of two widgets, to the pixel, those of the grid across the screen, and one for a bar. The distance to another widget is drawn as wide as its number says, and the third in a row snaps to the same gap as the first two. With Shift only the distances. Nothing at rest, after letting go, and with the grid off.
+
+How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
 
 ## Known limits
 

@@ -204,6 +204,11 @@ pub struct Scene {
     pub ends: [Joint; 2],
     pub glass: Glass,
     pub upright: bool,
+    /// The person has chosen it together with others.
+    pub marked: bool,
+    /// The person has pinned it, and how large the pin on it is: 0 without one, 1 while the mouse is on a pinned one, and more while somebody pulls at it.
+    pub pin: f32,
+    pub pinned: bool,
 }
 
 impl Node {

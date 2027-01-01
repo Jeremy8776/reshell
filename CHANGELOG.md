@@ -4,6 +4,19 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
+## Unreleased
+
+### New
+
+- **Widgets know of each other.** While you drag one, it lines up with the others, with an even gap, and those that are in its way make room. When one gets larger by itself, those below it step aside and come back later. None ends up on top of another.
+- **Guides as in Photoshop.** While you drag a widget or a bar and "Snap to a grid" is on, pink lines show what it snaps to, and numbers show how many pixels it is from what is around it. A widget also snaps to where the gaps in a row or a column are equal.
+- **Pinned or not:** a pinned widget shows a small pin in its corner while the mouse is on it, and the pin swells when you pull. Until now nothing told it from one that you can drag.
+- **Several widgets at once.** Shift and a click chooses one more, and Shift with a double-click chooses all on that screen. Drag one of them and all go along. Esc lets them go.
+- **Groups of widgets.** Rest a widget beside another one until both get a blue line, and let go. Or choose some and take "Group these widgets" in the menu of Shift and right click, or Ctrl+G. A group moves as one, also
+  after a restart. [How it works](docs/GUIDE.md#widgets-together).
+- **Your calendars at once:** the round arrow in `calendar` reads everything that you have connected, without the wait of up to 15 minutes. "Read again" in the control panel now shows that it is at work.
+- **For skin makers:** the action `"read items"`, and the value `reading` of a source with `from = "items"`.
+
 ## 0.3.1 (01/01/2027)
 
 ### Better

@@ -106,8 +106,9 @@ const SEARCH_FIELDS: [&str; 9] =
 const CLIP_VALUES: [&str; 1] = ["count"];
 const CLIP_FIELDS: [&str; 2] = ["text", "time"];
 /// `more`: how many are left out. `today`: the day it is, as entries have it. `removed`: there is one that can be put back.
+/// `reading`: `"read items"` was clicked, and not everything has answered yet.
 /// `version`: another number whenever something in the list is different.
-const ITEM_VALUES: [&str; 5] = ["count", "more", "today", "removed", "version"];
+const ITEM_VALUES: [&str; 6] = ["count", "more", "today", "removed", "reading", "version"];
 const ITEM_FIELDS: [&str; 12] =
     ["kind", "title", "text", "place", "day", "last", "time", "until", "done", "late", "source", "own"];
 /// The folders of Windows that go by their name.

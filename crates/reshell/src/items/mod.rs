@@ -6,6 +6,7 @@
 //! - What is connected is only read. Only what Reshell keeps can be changed, and only with the permission `keep`.
 //! - One connection that does not work takes nothing from the others. Its last answer stays, with the reason beside it.
 //! - Nobody reads anything while no skin shows it and the page about it is closed.
+mod again;
 mod connected;
 mod kept;
 mod services;
@@ -24,7 +25,7 @@ use reshell_service::Service;
 use reshell_skin::{Answer, MOST_ENTRIES, Record, Val, today};
 use reshell_sources::{BooksNews, Place};
 pub use services::Services;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
@@ -54,6 +55,8 @@ pub struct Items {
     pub connected: Connected,
     pub services: Services,
     heard: BTreeMap<u32, Heard>,
+    /// Those that the person wants to have read again, until they have answered. See `again.rs`.
+    again: BTreeSet<u32>,
     /// The day of the lists that skins have now.
     day: Option<Day>,
 }
@@ -112,7 +115,7 @@ fn record(i: &Item, id: String, source: &str, own: bool, late: bool) -> Record {
 }
 
 /// The values beside the list. `count`: all, also those that do not fit into it.
-fn values(list: &[Record], count: usize, day: Day, removed: bool) -> Record {
+fn values(list: &[Record], count: usize, day: Day, removed: bool, reading: bool) -> Record {
     let mut hash = DefaultHasher::new();
     format!("{list:?}").hash(&mut hash);
     Record::from([
@@ -120,6 +123,7 @@ fn values(list: &[Record], count: usize, day: Day, removed: bool) -> Record {
         ("more".into(), Val::Num((count - list.len()) as f64)),
         ("today".into(), Val::Text(day.to_string())),
         ("removed".into(), Val::Flag(removed)),
+        ("reading".into(), Val::Flag(reading)),
         // A number that a script can hold without losing any of it.
         ("version".into(), Val::Num((hash.finish() >> 12) as f64)),
     ])
@@ -128,7 +132,7 @@ fn values(list: &[Record], count: usize, day: Day, removed: bool) -> Record {
 /// For a source whose text is no day.
 pub fn idle() -> Answer {
     let day = now();
-    Answer { values: values(&[], 0, day, false), known: true, ..Default::default() }
+    Answer { values: values(&[], 0, day, false, false), known: true, ..Default::default() }
 }
 
 /// The day that it is.
@@ -175,6 +179,7 @@ impl Items {
         if self.connected.name(n.id).is_none() {
             return false;
         }
+        self.again.remove(&n.id);
         let h = self.heard.entry(n.id).or_default();
         match n.book {
             Ok(b) => (h.book, h.failed) = (Some(b), None),
@@ -203,13 +208,14 @@ impl Items {
         let one = self.connected.all.iter().find(|c| c.number == number);
         let key = one.and_then(|c| c.key(&self.services));
         self.connected.remove(number)?;
-        self.heard.remove(&number);
+        self.forget(number);
         Ok(key)
     }
 
     /// After a new sign-in nothing of what the old one said counts.
     pub fn forget(&mut self, number: u32) {
         self.heard.remove(&number);
+        self.again.remove(&number);
     }
 
     /// What there is in this span, in the order of time.
@@ -233,7 +239,7 @@ impl Items {
         let failed: Vec<String> = self.connected.all.iter().filter_map(wrong).collect();
         let removed = self.kept.removed().is_some_and(|k| span.kinds.contains(&k));
         Told {
-            values: values(&list, all.len(), span.today, removed),
+            values: values(&list, all.len(), span.today, removed, !self.again.is_empty()),
             list,
             failed: (!failed.is_empty()).then(|| sentences(&failed)),
         }

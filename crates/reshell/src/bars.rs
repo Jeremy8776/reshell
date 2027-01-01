@@ -85,6 +85,7 @@ impl App {
 
     /// After a drag, and after something was put back. The numbers of all bars count from the list again.
     pub fn places_changed(&mut self) {
+        self.kept.tidy_groups();
         if let Err(e) = self.kept.write(&home::folder()) {
             eprintln!("{e}");
         }
@@ -105,6 +106,7 @@ impl App {
         let App { desk, rest, kept, screens, .. } = self;
         let all = std::iter::once(desk).chain(rest).filter(|d| !d.own && d.shown && d.twin.is_none());
         all.filter(|d| !matches!(d.hold, Hold::Panel(_))).for_each(|d| recall(d, kept, screens));
+        self.stay_aside();
     }
 
     /// Whether the person has dragged a panel of the chosen skin.
@@ -118,6 +120,7 @@ impl App {
         let its = |n: &String| panel.is_none_or(|p| p == n);
         s.spots.retain(|n, _| !its(n));
         s.moved.retain(|n, _| !its(n));
+        s.laid.retain(|n| !its(n));
         s.sizes.retain(|n, _| !its(n));
         s.full.retain(|n| !its(n));
         if !self.kept.forget(&self.desk.file, panel) {
@@ -136,6 +139,10 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
     let s = &mut desk.session;
     s.moved.clear();
     s.full.clear();
+    let pinned = kept.pinned_widgets(&desk.file);
+    if s.pinned != pinned {
+        (s.pinned, desk.changed) = (pinned, true);
+    }
     for (turn, k) in kept.of(&desk.file) {
         let Some(screen) = screens.iter().find(|s| s.name == k.screen) else { continue };
         let at = k.at.scaled(1.0 / desk.zoom);
@@ -145,6 +152,7 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
             }
             // One that flies ends where it is remembered already.
             At::Free(x, y)
+            | At::Laid(x, y)
             | At::Window(Rect { x, y, .. })
             | At::Full(Rect { x, y, .. })
             | At::Part(Rect { x, y, .. }, _) => {
@@ -155,6 +163,11 @@ pub fn recall(desk: &mut Desk, kept: &Places, screens: &[Screen]) {
                     At::Full(_) => _ = s.full.insert(k.panel.clone()),
                     At::Part(_, b) => _ = desk.snapped.insert(k.panel.clone(), ((b.x, b.y), (b.w, b.h))),
                     _ => _ = desk.snapped.remove(&k.panel),
+                }
+                if matches!(at, At::Laid(..)) {
+                    s.laid.insert(k.panel.clone());
+                } else {
+                    s.laid.remove(&k.panel);
                 }
                 s.spots.insert(k.panel.clone(), (x, y));
                 s.home.insert(k.panel.clone(), (screen.id, (x, y)));

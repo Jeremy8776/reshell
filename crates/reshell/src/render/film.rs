@@ -364,6 +364,9 @@ impl Studio {
                     first,
                     repaint: false,
                     held,
+                    carried: false,
+                    hand: None,
+                    place: None,
                 };
                 let (mut sheet, old) = match actor.sheets.remove(&scene.key) {
                     Some((sheet, old)) => (sheet, Some(old)),

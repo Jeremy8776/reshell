@@ -18,6 +18,8 @@ pub struct Tie {
     pub pinned: bool,
     /// The number that all bars have that are joined, and its place among them.
     pub bond: Option<(u32, u32)>,
+    /// The person has laid this widget on others with Shift, so it stays there.
+    pub over: bool,
 }
 
 impl Tie {
@@ -28,17 +30,15 @@ impl Tie {
             (None, None) => None,
             (group, order) => Some((group??, order??)),
         };
-        let pinned = match text("pinned") {
-            None => false,
-            Some(t) => t.parse().ok()?,
-        };
-        Some(Tie { pinned, bond })
+        let yes = |n| text(n).map_or(Some(false), |t| t.parse().ok());
+        Some(Tie { pinned: yes("pinned")?, bond, over: yes("over")? })
     }
 
     pub fn lines(&self) -> String {
         let pinned = if self.pinned { "pinned = \"true\"\n" } else { "" };
         let bond = |(group, order)| format!("joined = \"{group}\"\norder = \"{order}\"\n");
-        pinned.to_string() + &self.bond.map(bond).unwrap_or_default()
+        let over = if self.over { "over = \"true\"\n" } else { "" };
+        pinned.to_string() + over + &self.bond.map(bond).unwrap_or_default()
     }
 }
 
@@ -52,6 +52,10 @@ pub struct Bar {
 impl Bar {
     pub fn new(skin: &Path, panel: &str) -> Bar {
         Bar { skin: plain(skin), panel: panel.into() }
+    }
+    /// The file of its skin.
+    pub fn file(&self) -> &Path {
+        Path::new(&self.skin)
     }
     pub fn is(&self, skin: &Path, panel: &str) -> bool {
         self.panel == panel && self.skin == plain(skin)
@@ -67,7 +71,7 @@ pub struct Met {
 }
 
 impl Places {
-    fn one(&mut self, b: &Bar) -> Option<&mut Kept> {
+    pub(crate) fn one(&mut self, b: &Bar) -> Option<&mut Kept> {
         self.0.iter_mut().find(|k| k.skin == b.skin && k.panel == b.panel)
     }
     pub fn tie(&self, skin: &Path, panel: &str) -> Tie {
@@ -77,8 +81,22 @@ impl Places {
         self.of(skin).find(|k| k.1.panel == panel).map(|k| k.1.tie).unwrap_or_default()
     }
 
+    pub fn tie_of(&self, b: &Bar) -> Tie {
+        let its = self.0.iter().find(|k| k.skin == b.skin && k.panel == b.panel);
+        its.map(|k| k.tie).unwrap_or_default()
+    }
+
+    /// Whether the person has given it a place.
+    pub fn knows(&self, b: &Bar) -> bool {
+        self.0.iter().any(|k| k.skin == b.skin && k.panel == b.panel)
+    }
+
+    pub fn lies_over(&mut self, b: &Bar, over: bool) {
+        self.one(b).into_iter().for_each(|k| k.tie.over = over);
+    }
+
     /// This one and all that it is joined to, in their order along the edge.
-    fn joined_to(&self, b: &Bar) -> Vec<Bar> {
+    pub(crate) fn joined_to(&self, b: &Bar) -> Vec<Bar> {
         let tie = |k: &Kept| k.tie.bond.filter(|_| k.skin == b.skin && k.panel == b.panel);
         let Some((group, _)) = self.0.iter().find_map(tie) else { return vec![b.clone()] };
         let mut all: Vec<_> = self.0.iter().filter(|k| k.tie.bond.is_some_and(|t| t.0 == group)).collect();
@@ -87,7 +105,7 @@ impl Places {
     }
 
     /// `all` are one from now on, in this order. One alone is joined to nothing.
-    fn bind(&mut self, all: &[Bar]) {
+    pub(crate) fn bind(&mut self, all: &[Bar]) {
         let group = self.0.iter().filter_map(|k| k.tie.bond).map(|b| b.0).max().unwrap_or(0) + 1;
         for (order, b) in all.iter().enumerate() {
             if let Some(k) = self.one(b) {
@@ -107,7 +125,7 @@ impl Places {
         self.bind(&all);
     }
 
-    fn leave(&mut self, b: &Bar) {
+    pub(crate) fn leave(&mut self, b: &Bar) {
         let mut all = self.joined_to(b);
         all.retain(|o| o != b);
         self.bind(&all);
@@ -116,7 +134,10 @@ impl Places {
 }
 
 /// Whether the person holds Shift, which keeps a bar apart.
-fn keeps_apart() -> bool {
+pub fn keeps_apart() -> bool {
+    if cfg!(feature = "fake-mouse") && crate::window::shift_told() {
+        return true;
+    }
     unsafe { GetKeyState(VK_SHIFT.0 as i32) < 0 }
 }
 
@@ -238,23 +259,14 @@ impl App {
             if on && is_bar {
                 self.keep_as_it_stands(&b);
             } else if on {
-                self.keep_free(panel);
+                // A group can be of several skins.
+                self.keep_widget(&b, false);
             }
             if let Some(k) = self.kept.one(&b) {
                 k.tie.pinned = on;
             }
         }
         self.places_changed();
-    }
-
-    /// A free panel, where it is now.
-    fn keep_free(&mut self, panel: &str) {
-        let skin = self.desk.live.skin();
-        let its = |v: &&crate::view::View| skin.panels.get(v.panel).is_some_and(|p| p.name == panel);
-        let Some(v) = self.desk.views.iter().find(its) else { return };
-        let Some(at) = v.scene.as_ref().map(|s| s.rest) else { return };
-        let at = At::Free(at.0, at.1).scaled(self.desk.zoom);
-        self.kept.keep(&self.desk.file, panel, v.screen.name, at);
     }
 }
 
@@ -314,7 +326,7 @@ mod tests {
         std::fs::remove_dir_all(folder).unwrap();
         // A copy is pinned like the first one, but joined to nothing.
         p.copy(Path::new("b"), Path::new("copy"));
-        assert_eq!(p.tie(Path::new("copy"), "bar"), Tie { pinned: true, bond: None });
+        assert_eq!(p.tie(Path::new("copy"), "bar"), Tie { pinned: true, bond: None, over: false });
     }
 
     #[test]
@@ -322,8 +334,17 @@ mod tests {
         let of =
             |all: &[(&str, &'static str)]| Tie::parse(&|n: &str| all.iter().find(|a| a.0 == n).map(|a| a.1));
         assert_eq!(of(&[]), Some(Tie::default()));
-        assert_eq!(of(&[("joined", "3"), ("order", "1")]), Some(Tie { pinned: false, bond: Some((3, 1)) }));
-        for wrong in [&[("joined", "3")][..], &[("joined", "x"), ("order", "1")], &[("pinned", "yes")]] {
+        assert_eq!(of(&[("over", "true")]), Some(Tie { over: true, ..Tie::default() }));
+        assert_eq!(
+            of(&[("joined", "3"), ("order", "1")]),
+            Some(Tie { pinned: false, bond: Some((3, 1)), over: false })
+        );
+        for wrong in [
+            &[("joined", "3")][..],
+            &[("joined", "x"), ("order", "1")],
+            &[("pinned", "yes")],
+            &[("over", "yes")],
+        ] {
             assert_eq!(of(wrong), None, "{wrong:?}");
         }
     }

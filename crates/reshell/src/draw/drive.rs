@@ -34,6 +34,13 @@ pub enum N {
     /// Of a panel: from 0 to 1, whether its left or upper end goes on in the next one, and the other end.
     Before = 32,
     After,
+    /// Three that only a panel has. How far it is from the hand, because it has snapped to a place nearby.
+    Sx,
+    Sy,
+    /// The line around a panel that is chosen, from 0 to 1.
+    Ring,
+    /// How large the pin on a pinned one is.
+    Pin,
 }
 
 /// A colour takes four numbers.
@@ -48,7 +55,9 @@ pub enum C {
     Under = 28,
 }
 
-const COUNT: usize = 34;
+const COUNT: usize = 38;
+/// Those that every visual has. There are many of them, so the others are only put in where they are needed.
+const COMMON: usize = 34;
 const NAMES: [&HSTRING; COUNT] = [
     h!("x"),
     h!("y"),
@@ -84,6 +93,10 @@ const NAMES: [&HSTRING; COUNT] = [
     h!("ub"),
     h!("j0"),
     h!("j1"),
+    h!("sx"),
+    h!("sy"),
+    h!("rg"),
+    h!("pn"),
 ];
 
 /// Less than this is the same place.
@@ -102,10 +115,15 @@ impl Numbers {
     pub fn new(gfx: &Gfx) -> Result<Numbers> {
         let c = gfx.compositor.clone();
         let set = c.CreatePropertySet()?;
-        for n in NAMES {
+        for n in &NAMES[..COMMON] {
             set.InsertScalar(n, 0.0)?;
         }
         Ok(Numbers { c, set, tracks: vec![Track::new(0.0); COUNT], moved: 0, flying: [false; 2] })
+    }
+
+    /// Formulas with one of those that only a panel has can be made from now on.
+    pub fn also(&self, all: &[N]) -> Result<()> {
+        all.iter().try_for_each(|n| self.set.InsertScalar(NAMES[*n as usize], self.goal(*n)))
     }
 
     pub fn at(&self, n: N, now: Instant) -> f32 {

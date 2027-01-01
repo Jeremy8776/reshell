@@ -116,6 +116,8 @@ pub enum Effect {
     FinishItem(String),
     RemoveItem(String),
     UndoRemove,
+    /// Read everything that is connected now, and not only when it is time.
+    ReadItems,
     /// This page, in the browser.
     Visit(String),
     WindowsStart,

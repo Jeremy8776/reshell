@@ -20,7 +20,7 @@ Google wants to know which program asks. So make a project of your own there onc
 
 - Google lets you untick single things. Then Reshell shows the rest, and says what is missing. "Sign in again" asks once more.
 - When Google says no, the page says why. If one of the two things above is not switched on, "Put it right" opens Google's page for it. Switch it on, wait a few minutes, then click "Read again".
-- Events are there from 180 days ago until 400 days ahead. Reshell reads them every 15 minutes while a skin shows them.
+- Events are there from 180 days ago until 400 days ahead. Reshell reads them every 15 minutes while a skin shows them, and [at once](#read-it-now) when you want.
 - The key to your account is encrypted for your Windows account, goes to Google only, and is never shown.
 - **When you remove the connection, Reshell gives the key back.** Google then ends everything that it has given to this project. If you have connected the same Google account twice, sign in again with the other one.
 - You can take the access back at Google as well, in your [Google account](https://myaccount.google.com/connections).
@@ -40,9 +40,16 @@ A calendar has an address of its own that ends in `.ics`. Copy it there, then cl
 
 - **Whoever has this address can read the calendar**, so treat it like a password. Reshell keeps it encrypted for your Windows account, sends it only to
   its own server, and never shows it again. You see the name of the server only. If an address has got into the wrong hands, make a new one where the calendar is.
-- Reshell reads it every 15 minutes while a skin shows it. "Read again" does it at once. Some calendars are slow to put changes behind this
+- Reshell reads it every 15 minutes while a skin shows it. [At once](#read-it-now) works too. Some calendars are slow to put changes behind this
   address, and it can take hours until they are there.
 - It is read and never changed. To move an event, open the calendar itself.
+
+## Read it now
+
+You have changed something in your calendar and do not want to wait. There are two ways:
+
+- **In `calendar`, click the round arrow** beside the name of the month. It reads everything that is connected, and all skins show what came. It is faint until everything has answered. When it has another colour, something did not answer.
+- **In the control panel**, under "Connections", "Read again" reads that one only, and says what is wrong with it.
 
 ## A file
 

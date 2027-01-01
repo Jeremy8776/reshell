@@ -99,6 +99,14 @@ pub struct Session {
     pub mouse: (f32, f32),
     /// Where free panels were dragged to, by their key.
     pub spots: BTreeMap<String, (f32, f32)>,
+    /// Those of them that line up with others. They are exactly there, and the grid does not move them.
+    pub laid: BTreeSet<String>,
+    /// Free panels that the person has chosen, to move them together. The program draws a line around them. By name.
+    pub marked: BTreeSet<String>,
+    /// Free panels that the person has pinned, by name, and the one of them that somebody pulls at all the same. The program
+    /// shows a pin on them.
+    pub pinned: BTreeSet<String>,
+    pub tugged: Option<String>,
     /// Panels that the program has somewhere else for a while, by name.
     pub aside: BTreeMap<String, Aside>,
     /// The size that the person gave to panels with `window = true`, by name.
@@ -418,6 +426,7 @@ impl Session {
                     self.effects.extend(self.kept_item(skin, &who.key).map(Effect::RemoveItem))
                 }
                 Action::UndoRemove => self.effects.push(Effect::UndoRemove),
+                Action::ReadItems => self.effects.push(Effect::ReadItems),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),

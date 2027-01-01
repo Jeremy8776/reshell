@@ -69,7 +69,7 @@ type Seen = Option<(SystemTime, u64)>;
 enum Order {
     /// These and nothing else.
     Watch(Vec<(u32, Place)>),
-    /// This one now, however short ago the last time was.
+    /// This one now, however short ago the last time was. Is it being read, then once more after that.
     Again(u32),
     Done(Box<Done>),
 }
@@ -120,6 +120,15 @@ struct One {
     /// Of a file: why it could not be read the last time.
     failed: Option<String>,
     keys: Keys,
+    /// It was asked for while it was being read. That answer can be from before the change that somebody waits for.
+    again: bool,
+}
+
+impl One {
+    /// Read it now, and tell whatever comes of it.
+    fn anew(&mut self) {
+        (self.kept, self.seen, self.failed, self.again) = (self.kept.anew(), None, None, false);
+    }
 }
 
 fn every(p: &Place) -> Duration {
@@ -132,7 +141,8 @@ fn follow(all: &mut BTreeMap<u32, One>, wanted: Vec<(u32, Place)>) {
         // One that leads somewhere else now is a new one.
         all.retain(|i, o| *i != id || o.place == place);
         let e = Some(every(&place));
-        let new = One { place, kept: Kept::default(), seen: None, failed: None, keys: Keys::default() };
+        let (kept, keys) = (Kept::default(), Keys::default());
+        let new = One { place, kept, seen: None, failed: None, keys, again: false };
         all.entry(id).or_insert(new).kept.every = e;
     }
 }
@@ -159,8 +169,8 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
         match order {
             Some(Order::Watch(wanted)) => follow(&mut all, wanted),
             Some(Order::Again(id)) => {
-                if let Some(o) = all.get_mut(&id).filter(|o| !o.kept.busy) {
-                    (o.kept, o.seen, o.failed) = (o.kept.anew(), None, None);
+                if let Some(o) = all.get_mut(&id) {
+                    if o.kept.busy { o.again = true } else { o.anew() }
                 }
             }
             Some(Order::Done(d)) => {
@@ -179,10 +189,12 @@ fn work(line: Receiver<Order>, own: Sender<Order>, tell: Tell<BooksNews>) {
                     let failed = book.as_ref().err().filter(|_| matches!(o.place, Place::File(_))).cloned();
                     let known = failed.is_some() && failed == o.failed;
                     o.failed = failed;
-                    if known {
-                        continue;
+                    if !known {
+                        tell(BooksNews { id: d.id, book, sign_again: d.sign_again, links: d.links, renewed });
                     }
-                    tell(BooksNews { id: d.id, book, sign_again: d.sign_again, links: d.links, renewed });
+                }
+                if o.again {
+                    o.anew();
                 }
             }
             None => {}
@@ -346,6 +358,23 @@ mod tests {
         assert!(next(1).is_err(), "nothing has changed");
         drop(b);
         std::fs::remove_file(&f).unwrap();
+    }
+
+    #[test]
+    fn one_that_is_asked_for_while_it_is_read_is_read_once_more() {
+        let s = Server::new(|_, _| {
+            std::thread::sleep(Duration::from_millis(600));
+            ok(CALENDAR)
+        });
+        let (tx, rx) = channel();
+        let mut b = Books::new(move |n: BooksNews| _ = tx.send(n.id));
+        b.watch(vec![(1, Place::Web(Url::parse(&format!("{}/a.ics", s.at)).unwrap()))]);
+        std::thread::sleep(Duration::from_millis(200));
+        b.again(1);
+        b.again(1);
+        let next = |s| rx.recv_timeout(Duration::from_secs(s));
+        assert_eq!((next(5), next(5)), (Ok(1), Ok(1)));
+        assert!(next(2).is_err(), "and only once");
     }
 
     #[test]

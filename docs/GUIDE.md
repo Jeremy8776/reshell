@@ -116,13 +116,13 @@ When in doubt, say no. Look what is missing, and change it when you want that pa
 **Bars** stand side by side. Take one with the mouse and pull it: along the edge, to the opposite edge, or to another screen. The others make way. A bar beside the left or right
 edge stays at such an edge. Only when an edge is full does a bar stand in a second row, further in, and its page says so.
 
-**Widgets** go anywhere on the desktop. Pull them by any place that is no button.
+**Widgets** go anywhere on the desktop. Pull them by any place that is no button. They line up with each other, see [widgets together](#widgets-together).
 
 - Reshell remembers where you put things. **"Put it back"** on the page of the skin undoes that.
 - **Larger or smaller.** Hold Shift, right-click the skin and choose "Larger" or "Smaller". For all skins at once: the settings, "Moving and size".
 - **Clicks go through it.** The page of a skin has that under "Mouse". You cannot click the skin then. To take it back, click Reshell's icon beside the clock and open the page of the skin.
-- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. Both are in the settings under "Moving and size", and in the menu of Shift and right click.
-- **"Pin it here"** in the menu of Shift and right click keeps a panel where it is.
+- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. You find both in the settings under "Moving and size", and in the menu of Shift and right click.
+- **"Pin it here"** in the menu of Shift and right click keeps a panel where it is. A pinned widget does not make way for others either. It shows a small pin in its corner while the mouse is on it, and the pin swells when you pull. A widget without a pin can be dragged.
 - **Another order.** Pull the icons beside the clock in `tray`, and the pinned programs in `stack` and `start`, to where you want them. With the keyboard: Alt, Shift and an arrow.
 
 ### Join bars
@@ -131,6 +131,33 @@ Drag one bar close to another. They reach out for each other, and when you let g
 
 - Hold Shift to keep them apart, or to pull one out again.
 - "Separate it from the others" in the menu of Shift and right click does that too.
+
+### Widgets together
+
+**Line up.** Near another widget, the one in your hand snaps beside it with an even gap, or to the same edge or middle. Widgets in the way make room, and go back when you move on. Hold Shift to put it exactly
+where you want it, also on top of another.
+
+**Guides.** While you drag and "Snap to a grid" is on, pink lines show what it snaps to: the edge or the middle of another widget, or a line of the grid. Numbers show how many pixels of the screen it is from the nearest widget on each side, or
+from the end of the screen where there is none. Where the gaps in a row or a column are equal it snaps too, and both gaps are shown. With Shift nothing snaps, but the numbers stay. Bars have the same along their edge.
+
+**They keep out of each other's way.** When a widget gets larger by itself, such as a calendar on a day with more events, those below it move down, and come back when it shrinks. The same happens when you switch a widget on where
+another one stands. One that is pinned stays, and so does one that you have laid on another with Shift.
+
+**Choose several.** The chosen ones have a blue line around them.
+
+| You want to | Do this |
+|---|---|
+| Choose a widget, or let it go again | Shift and click |
+| Choose all on that screen | Shift and double-click, or Ctrl+A when one is chosen |
+| Move them | Drag any of them |
+| Let them all go | Esc, or a click anywhere else |
+
+**Make a group.** A group moves as one and stays one after a restart. There are two ways:
+
+- Drag a widget beside another one and keep it still for a moment. Both get a blue line. Let go, and they are a group.
+- Choose some, then press Ctrl+G, or take "Group these widgets" in the menu of Shift and right click.
+
+**Take one out:** hold Shift while you drag it, or "Take it out of the group" in that menu. **Take it apart:** "Take the group apart", or choose the group and press Ctrl+G.
 
 ## Themes
 
@@ -182,6 +209,7 @@ No shortcut is on until you choose one. Another program can have the same keys a
 "Connections" in the control panel brings in your calendar: sign in with Google, or paste the address of a calendar from Google, Outlook or iCloud, or choose a file. Every skin that you allow shows what is in it, such as `calendar` and `tasks`.
 
 - Reshell only reads there. To move an event, open the calendar itself.
+- It looks every 15 minutes. To see a change at once, click the round arrow in `calendar`.
 - Tasks and notes that you write in one skin are in the others too. They stay when Reshell restarts.
 
 How to get the address, step by step: [connect anything](CONNECTIONS.md).

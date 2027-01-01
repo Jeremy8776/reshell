@@ -41,3 +41,20 @@ fn the_grid_is_one_for_all_sizes() {
     let step = |a: f32, b: f32| ((a - b) / 16.0 - ((a - b) / 16.0).round()).abs() < 0.01;
     assert!(step(plain.0, large.0 * 2.0) && step(plain.1, large.1 * 2.0), "{plain:?} {large:?}");
 }
+
+#[test]
+fn one_that_lines_up_with_others_is_not_moved_by_the_grid() {
+    let mut d = Desk::new(
+        "[panel.w]\nplace = 'free'\ndrag = true\nwidth = 100\nheight = 60\ncontent = ['a']\n\
+         [part.a]\ntext = 'x'\n",
+    );
+    d.session.on_grid = true;
+    d.session.spots.insert("w".into(), (203.0, 131.0));
+    let at = |d: &Desk| (d.node("w@7").look.x, d.node("w@7").look.y);
+    assert_ne!(at(&d), (203.0, 131.0));
+    d.session.laid.insert("w".into());
+    assert_eq!(at(&d), (203.0, 131.0));
+    // But it can always be seen, also on a smaller screen.
+    d.area.size = (200.0, 150.0);
+    assert_eq!(at(&d), (100.0, 90.0));
+}

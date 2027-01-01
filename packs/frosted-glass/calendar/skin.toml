@@ -1,6 +1,7 @@
 # Frosted calendar: the day and its month on a sheet of frosted glass. The arrows and the mouse wheel turn the pages.
 # Click a day to see what is on it: your tasks, and everything from the calendars that you connect in Reshell's control
 # panel. A click on a task of your own ticks it off, a right click removes it. Without the permission it is only a calendar.
+# The round arrow reads the connected calendars again at once.
 # Made from the example `calendar`, with its script.
 # How it moves: it turns pages. The days of another month come in from the side where that month is, row by row.
 
@@ -139,6 +140,7 @@ on.change = { of = "data.plans.version", do = "run page" }
 type = "row"
 width = 210
 content = ["title", "back", "next"]
+when."not data.plans.waiting" = { content = ["title", "again", "back", "next"] }
 
 [part.title]
 text = "{my.month}"
@@ -147,6 +149,28 @@ padding = [0, 0, 0, 8]
 text_align = "left"
 text_weight = 600
 move = "turn"
+
+[part.again]                                # reads the connected calendars now. By itself that is every 15 minutes
+type = "stack"
+width = 26
+height = 24
+radius = 12
+move = "lens"
+label = "Read your calendars again"
+content = ["again_sign"]
+on.click = "read items"
+when."data.plans.failed" = { label = "Not every calendar answers. Read them again" }
+when."data.plans.reading" = { label = "Your calendars are being read" }
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.85 }
+
+[part.again_sign]
+type = "icon"
+symbol = "E72C"
+size = 11
+move = "turn"
+when."data.plans.failed" = { color = "call" }
+when."data.plans.reading" = { rotate = 360, opacity = 0.5 }
 
 [part.back]
 type = "stack"

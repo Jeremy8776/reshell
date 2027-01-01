@@ -13,6 +13,7 @@ impl App {
                 Ok(())
             })?;
             self.leave_menu(|a| a.outside(None, &[]))?;
+            self.clicked_beside_choice(true);
         }
         self.gather();
         if self.reads.language {
