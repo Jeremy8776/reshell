@@ -5,6 +5,7 @@ use crate::carry::pad::Pad;
 use crate::draw::{Ctx, Lies, Sheet, Spot};
 use crate::mirror::Mirrors;
 use crate::preview::Sights;
+use crate::room::{self, Shape, with_room};
 use crate::screens::Screen;
 use crate::strip;
 use crate::uia::Tree;
@@ -16,7 +17,6 @@ use std::time::{Duration, Instant};
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::*;
 use windows::Win32::Foundation::RECT;
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::core::*;
 use windows_numerics::Vector3;
@@ -66,7 +66,12 @@ pub struct View {
     pub sights: Sights,
     depth: f32,
     strip: Option<RECT>,
-    shape: Vec<(Rect, f32)>,
+    /// What takes the mouse now, in physical pixels.
+    shape: Shape,
+    /// The mouse is on it, so that may be a little more than the panel. See `room.rs`.
+    pub under_mouse: bool,
+    /// It is.
+    roomy: bool,
     /// The panel was carried away from the window that takes the mouse.
     behind: bool,
     /// Something of it is to be seen, unless a full-screen program covers the screen.
@@ -141,6 +146,8 @@ impl View {
             depth: 0.0,
             strip: None,
             shape: vec![],
+            under_mouse: false,
+            roomy: false,
             behind: false,
             shown: false,
             open: false,
@@ -283,7 +290,8 @@ impl View {
     /// Show a scene. `panel` is what the skin says about it, `edge` where it is, if at one. Does nothing when
     /// nothing has changed.
     pub fn apply(&mut self, scene: Scene, panel: &Panel, edge: Option<Edge>, c: &Ctx) -> Result<()> {
-        if !c.repaint && self.shown && !self.behind && self.scene.as_ref() == Some(&scene) {
+        let exact = self.under_mouse || !self.roomy;
+        if !c.repaint && self.shown && !self.behind && exact && self.scene.as_ref() == Some(&scene) {
             return Ok(());
         }
         let size = self.make_room(edge, panel, &scene)?;
@@ -291,7 +299,9 @@ impl View {
         self.sweep = self.sheet.sweep(c.now)?;
         self.behind = c.held;
         if !c.held {
-            self.catch_mouse(&scene, (0.0, 0.0))?;
+            // The place of an ordinary window is known to others, who put theirs beside it.
+            let room = self.under_mouse && self.layer != Layer::Normal;
+            self.catch_mouse(&scene, (0.0, 0.0), room)?;
         }
         let k = self.screen.scale;
         let work = self.screen.work;
@@ -375,15 +385,17 @@ impl View {
         Ok(((work.right - work.left) as f32, (work.bottom - work.top) as f32))
     }
 
-    /// Give the input window the place and the shape of the panel, moved by `by` physical pixels.
-    fn catch_mouse(&mut self, scene: &Scene, by: (f32, f32)) -> Result<()> {
+    /// Give the input window the place and the shape of the panel, moved by `by` physical pixels. `room`: it may be a little larger.
+    fn catch_mouse(&mut self, scene: &Scene, by: (f32, f32), room: bool) -> Result<()> {
         let k = self.screen.scale;
-        let shape: Vec<(Rect, f32)> = if scene.open || scene.body.look.opacity > 0.0 {
+        let need: Shape = if scene.open || scene.body.look.opacity > 0.0 {
             let px = |r: Rect| r.scale(k).offset(by.0, by.1);
             scene.shape().into_iter().map(|(r, q)| (px(r), q * k)).collect()
         } else {
             vec![]
         };
+        let shape = if room { with_room(&self.shape, need.clone(), k) } else { need.clone() };
+        self.roomy = shape != need;
         if shape == self.shape && !shape.is_empty() {
             return Ok(());
         }
@@ -396,18 +408,7 @@ impl View {
         let (w, h) = ((all.right() - left).ceil() as i32, (all.bottom() - top).ceil() as i32);
         let work = self.screen.work;
         window::place(&self.input, work.left + left as i32, work.top + top as i32, w, h)?;
-        unsafe {
-            let region = CreateRectRgn(0, 0, 0, 0);
-            for (r, q) in &shape {
-                let (x, y) = ((r.x - left).round() as i32, (r.y - top).round() as i32);
-                let (w, h, d) = (r.w.round() as i32, r.h.round() as i32, (q * 2.0) as i32);
-                let one = CreateRoundRectRgn(x, y, x + w + 1, y + h + 1, d, d);
-                CombineRgn(Some(region), Some(region), Some(one), RGN_OR);
-                let _ = DeleteObject(one.into());
-            }
-            // Windows owns the region from here on.
-            SetWindowRgn(self.input.0, Some(region), false);
-        }
+        room::cut(&self.input, &shape, (left, top));
         self.shape = shape;
         Ok(())
     }
@@ -464,7 +465,7 @@ impl View {
         if self.sheet.flying(now) {
             let (x, y) = self.sheet.moved(now);
             let k = self.screen.scale;
-            self.catch_mouse(&scene, (x - scene.body.look.x * k, y - scene.body.look.y * k))?;
+            self.catch_mouse(&scene, (x - scene.body.look.x * k, y - scene.body.look.y * k), false)?;
             next = sooner(next, now + FOLLOW);
         } else {
             self.sheet.land(now)?;

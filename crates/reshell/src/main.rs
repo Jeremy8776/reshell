@@ -84,6 +84,7 @@ mod region;
 mod registry;
 mod remembered;
 mod render;
+mod room;
 mod safe;
 mod said;
 mod screen_facts;
