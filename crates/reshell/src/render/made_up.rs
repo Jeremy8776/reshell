@@ -255,8 +255,8 @@ fn items(i: &reshell_skin::Items) -> (Record, Vec<Record>) {
         (fits && wanted).then_some(r)
     };
     let list: Vec<Record> = PLANS.iter().enumerate().filter_map(one).collect();
-    let mut values =
-        Record::from([("today".into(), Val::Text(TODAY.into())), ("removed".into(), Val::Flag(false))]);
+    let mut values = Record::from([("today".into(), Val::Text(TODAY.into()))]);
+    values.extend(["removed", "reading"].map(|n| (n.to_string(), Val::Flag(false))));
     let numbers = [("count", list.len() as f64), ("more", 0.0), ("version", 1.0)];
     values.extend(numbers.map(|(n, v)| (n.to_string(), Val::Num(v))));
     (values, list)

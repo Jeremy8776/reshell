@@ -876,6 +876,7 @@ An action is one of these. A list of them is done one after the other.
 | `"finish item"` | Ticks off the task of this list entry, or takes the tick away again. |
 | `"remove item"` | Removes the task or note of this list entry. |
 | `"undo remove"` | Puts back the one that was removed last. |
+| `"read items"` | Reads everything that is [connected](CONNECTIONS.md) again at once, for all skins. By itself Reshell reads the web every 15 minutes. Only in `on.click` and `on.right_click`, and only in a skin with a source that has `from = "items"`. |
 | `"visit item"` | Opens the page of this list entry from the [web](#web-from--web) in the browser. Only in `on.click`. |
 | `"link item"` | Makes a shortcut to the file or folder, beside it. |
 | `"cut item"` | Puts it on the clipboard to be moved to where you paste it, here or in another program. This one, the one above and the eight below [change files](#changing-files). |
@@ -2061,6 +2062,7 @@ In the source:
 | `more` | How many of them are not in the list, because it ends at 500 |
 | `today` | The day it is, written as the entries have it |
 | `removed` | There is one that `"undo remove"` can put back |
+| `reading` | `"read items"` was clicked, and not everything has answered yet. Another click does nothing until then |
 | `version` | Another number whenever something in the list is different, for `on.change` |
 
 | In the list | Meaning |

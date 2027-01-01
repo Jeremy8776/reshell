@@ -30,7 +30,7 @@ const PANELS: [(&str, Trigger); 6] = [
     ("close", Trigger::Close),
     ("click_outside", Trigger::ClickOutside),
 ];
-const ACTIONS: [&str; 60] = [
+const ACTIONS: [&str; 61] = [
     "open",
     "close",
     "toggle",
@@ -90,6 +90,7 @@ const ACTIONS: [&str; 60] = [
     "add",
     "finish",
     "remove",
+    "read",
     "take",
 ];
 const MOST: usize = 50;
@@ -348,7 +349,7 @@ fn action(s: &Section, key: &str, text: &str, at: usize, names: &Names) -> Resul
             Action::UndoRemove
         }
         "undo" => return Err("undo is written as \"undo change\" or \"undo remove\"".into()),
-        "add" | "finish" | "remove" => {
+        "add" | "finish" | "remove" | "read" => {
             by_the_person(key, text, what == "add")?;
             crate::items::action(what, with)?
         }

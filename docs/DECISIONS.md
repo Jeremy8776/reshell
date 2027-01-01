@@ -924,6 +924,8 @@ Jeremy asked for it on 29/12/2026: a calendar that can be connected to Google an
 - **A file made to do harm cannot hold anything up.** Size, entries, dates and the steps to work out what repeats are all limited, and what is cut off is said on the page.
 - Skins that show the same days share one list. It is worked out again only when something has changed, and at midnight.
 - Links in events are left out: an invitation can come from a stranger.
+- **Reading at once is for a click only** (01/01/2027, Jeremy asked for it). `"read items"` reads all connections and not only those of one skin, because a skin does not know which there are. A timer or a script cannot do it, and a click while
+  something has still to answer asks nobody twice. A connection that is being read at the time of the click is read once more, because its answer can be from before the change that the person waits for.
 
 ### Signing in
 

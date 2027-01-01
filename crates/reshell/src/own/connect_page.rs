@@ -41,6 +41,9 @@ pub struct Shown {
 
 /// How it does, in one line, and whether that is bad.
 fn state(all: &Items, c: &Connection) -> (String, bool) {
+    if all.is_read_again(c.number) {
+        return (say!("It is being read."), false);
+    }
     if let Some(e) = all.wrong(c) {
         return (say!("It does not work: {why}", why = ended(&words::of(&e))), true);
     }
@@ -132,7 +135,7 @@ impl App {
                 }
             }
             ("connect_again", Some(n)) => {
-                self.hub.sources.read_again(n);
+                self.hub.sources.read_again(Some(n));
                 Ok(())
             }
             // One page for each thing that is not right.

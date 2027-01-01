@@ -4,6 +4,7 @@
 //! Invariants:
 //! - A skin sees only the kinds that its permissions name, and changes only those under `keep`, which are among them.
 //! - Only the person adds, ticks off and removes, with a click or Enter, and at once. No timer and no script can.
+//! - The same goes for reading everything again, so that no skin asks a calendar more often than the person wants.
 //! - Only what Reshell keeps itself can be changed. An entry of a connected calendar is only read.
 use crate::control::Asks;
 use crate::effect::Effect;
@@ -120,11 +121,13 @@ pub fn check(rd: &Reader, skin: &Skin, at: usize, i: &Items) {
     }
 }
 
-/// `"add task my.line"`, also with `on my.day` after it, `"finish item"` and `"remove item"`.
+/// `"add task my.line"`, also with `on my.day` after it, `"finish item"`, `"remove item"` and `"read items"`.
 pub fn action(what: &str, with: &str) -> Result<Action, String> {
     match (what, with) {
         ("finish", "item") => return Ok(Action::FinishItem),
         ("remove", "item") => return Ok(Action::RemoveItem),
+        ("read", "items") => return Ok(Action::ReadItems),
+        ("read", _) => return Err("read is written as \"read items\"".into()),
         ("finish" | "remove", _) => return Err(format!("{what} is written as \"{what} item\"")),
         _ => {}
     }
@@ -147,7 +150,15 @@ pub fn action(what: &str, with: &str) -> Result<Action, String> {
 pub fn check_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let keep = &skin.asks.keep;
     let need = "needs permission: add keep = [\"task\"] under [permissions]";
+    let items = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Items(_)));
     let word = match a {
+        // The source itself has to have the permission to see them.
+        Action::ReadItems => {
+            if !skin.feeds.iter().any(|f| items(&f.name)) {
+                rd.report(at, "\"read items\" needs a source with from = \"items\"");
+            }
+            return;
+        }
         Action::AddItem(kind, ..) => {
             if !keep.contains(kind) {
                 let n = kind.name();
@@ -163,7 +174,6 @@ pub fn check_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
         _ if keep.is_empty() => return rd.report(at, format!("\"undo remove\" {need}")),
         _ => return,
     };
-    let items = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Items(_)));
     if !crate::read_feed::listed(skin, &items) {
         rd.report(at, format!("\"{word}\" only works in a list of a source with from = \"items\""));
     } else if keep.is_empty() {

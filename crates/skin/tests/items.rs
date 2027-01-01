@@ -18,7 +18,7 @@ day = "my.day"
 ahead = 6
 [panel.a]
 place = "top"
-content = ["count", "all", "write", "back"]
+content = ["count", "all", "write", "back", "again"]
 [part.count]
 text = "{data.all.count}"
 [part.all]
@@ -36,6 +36,9 @@ on.enter = ["add task my.line on my.day", "empty my.line"]
 [part.back]
 text = "Undo"
 on.click = "undo remove"
+[part.again]
+text = "Read again"
+on.click = "read items"
 "#;
 
 fn answer(all: &[(&str, bool)]) -> Rc<Answer> {
@@ -69,6 +72,7 @@ fn only_what_reshell_keeps_is_changed() {
     assert_eq!(done("a@7/all/one:c9", Trigger::Click), []);
     assert_eq!(done("a@7/all/one:c9", Trigger::RightClick), []);
     assert_eq!(done("a@7/back", Trigger::Click), [Effect::UndoRemove]);
+    assert_eq!(done("a@7/again", Trigger::Click), [Effect::ReadItems]);
 }
 
 #[test]
@@ -147,6 +151,8 @@ fn mistakes_are_explained() {
         (all, "", "on.click='add task my.x at my.x'", "add is written as"),
         (all, "", "on.click='finish it'", "finish is written as"),
         (all, "", "on.click='undo it'", "undo remove"),
+        (all, "", "on.click='read item'", "read is written as"),
+        (all, "", "on.hover='read items'", "only works in on.click and on.right_click"),
         (all, "", "on.click=['wait 100','remove item']", "cannot come after a wait"),
         (all, "", "on.hover='remove item'", "only works in on.click and on.right_click"),
         ("items='note'", "", "on.click='remove item'", "add keep = "),
@@ -160,4 +166,7 @@ fn mistakes_are_explained() {
         "[permissions]\nitems='task'\nkeep='task'\n[part.a]\ntext='x'\non.click='finish item'\n",
         "from = \"items\"",
     );
+    // Whoever only sees them may read them again.
+    parse(&of("items='note'", "", "on.click='read items'")).unwrap_or_else(|e| panic!("{e}"));
+    wrong("[part.a]\ntext='x'\non.click='read items'\n", "needs a source with from = \"items\"");
 }

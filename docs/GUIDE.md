@@ -182,6 +182,7 @@ No shortcut is on until you choose one. Another program can have the same keys a
 "Connections" in the control panel brings in your calendar: sign in with Google, or paste the address of a calendar from Google, Outlook or iCloud, or choose a file. Every skin that you allow shows what is in it, such as `calendar` and `tasks`.
 
 - Reshell only reads there. To move an event, open the calendar itself.
+- It looks every 15 minutes. To see a change at once, click the round arrow in `calendar`.
 - Tasks and notes that you write in one skin are in the others too. They stay when Reshell restarts.
 
 How to get the address, step by step: [connect anything](CONNECTIONS.md).

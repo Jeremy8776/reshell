@@ -418,6 +418,7 @@ impl Session {
                     self.effects.extend(self.kept_item(skin, &who.key).map(Effect::RemoveItem))
                 }
                 Action::UndoRemove => self.effects.push(Effect::UndoRemove),
+                Action::ReadItems => self.effects.push(Effect::ReadItems),
                 Action::WindowsStart => self.effects.push(Effect::WindowsStart),
                 Action::ShowDesktop => self.effects.push(Effect::ShowDesktop),
                 Action::NextLanguage => self.effects.push(Effect::NextLanguage),

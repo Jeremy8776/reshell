@@ -120,6 +120,7 @@ impl App {
             Effect::FinishItem(id) => self.finish_item(&id),
             Effect::RemoveItem(id) => self.remove_item(&id),
             Effect::UndoRemove => self.undo_remove(),
+            Effect::ReadItems => self.read_items(),
             Effect::PutBack(id) => self.put_back_clip(id),
             Effect::ClearClips => self.clear_clips(),
             Effect::WindowsStart => self.windows_start(),

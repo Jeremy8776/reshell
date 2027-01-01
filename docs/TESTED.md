@@ -202,6 +202,8 @@ changes is shown within 4 seconds, one entry with a mistake is named, and what s
 Not tried: "Paste its address" with the real clipboard, a real calendar of Google, Outlook or iCloud, midnight, and a screen reader.
 On the same day, in the same way: layouts from the menu of Reshell's icon, one of them with another theme, and "Back to how it was". Pulling a pinned program in `start`, and Alt, Shift and an arrow. In the look editor: opening
 a folded state, and changing a colour while a theme is on. The theme is off that skin until the editor closes. Not tried: brightness for one screen of several, because asking a screen can turn it black for a moment.
+Reading at once, by a script on 01/01/2027 on a separate copy, on a desktop that nobody sees, with a made-up calendar on this computer: the round arrow in `calendar` shows a changed event without the wait, says that it reads, and two more clicks meanwhile ask nobody.
+When the server fails it says so, what was there stays, and the next click brings the new event. Not tried: Google, and how the arrow turns on a real screen.
 The ZIP file of a release, by a script on 28/12/2026, extracted to another folder and started as with a double click, on a separate copy: the control panel opens. `reshell.exe` alone, as Explorer starts it
 out of the ZIP file, says in a message that all of it has to be extracted (it ended without a word at first, which is mended). `restore-taskbar.cmd` with the mark that Windows gives to downloaded files, with a
 harmless script in place of the real one: Windows refused it at first, which is mended. Not tried: the warning of SmartScreen, and a PC on which nothing of ours was built.

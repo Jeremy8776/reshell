@@ -437,6 +437,8 @@ pub enum Action {
     RemoveItem,
     /// Put the one back that was removed last.
     UndoRemove,
+    /// Read the events, tasks and notes of everything that is connected again, now.
+    ReadItems,
     /// Open Windows' own Start menu.
     WindowsStart,
     ShowDesktop,

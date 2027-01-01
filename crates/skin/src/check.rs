@@ -506,9 +506,11 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::NewFolder(_)
             | Action::NewFile(..)
             | Action::UndoChange => crate::change::check(rd, skin, *at, a),
-            Action::AddItem(..) | Action::FinishItem | Action::RemoveItem | Action::UndoRemove => {
-                crate::items::check_action(rd, skin, *at, a)
-            }
+            Action::AddItem(..)
+            | Action::FinishItem
+            | Action::RemoveItem
+            | Action::UndoRemove
+            | Action::ReadItems => crate::items::check_action(rd, skin, *at, a),
             Action::Unfold(_) => crate::branches::check(rd, skin, *at, a),
             Action::Answer(_) => crate::questions::check(rd, skin, *at, a),
             Action::TakeFolders if skin.panels.iter().all(|p| p.explorer.is_none()) => {

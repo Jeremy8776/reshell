@@ -4,6 +4,13 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
+## Unreleased
+
+### New
+
+- **Your calendars at once:** the round arrow in `calendar` reads everything that you have connected, without the wait of up to 15 minutes. "Read again" in the control panel now shows that it is at work.
+- **For skin makers:** the action `"read items"`, and the value `reading` of a source with `from = "items"`.
+
 ## 0.3.1 (01/01/2027)
 
 ### Better
