@@ -3,6 +3,7 @@
 use crate::ask::Ask;
 use crate::condition::Cond;
 use crate::control::{Asks, Order};
+use crate::copied::Copied;
 use crate::feed::{Feed, ItemKind};
 use crate::props::{Place, Props};
 use crate::reader;
@@ -43,8 +44,8 @@ pub struct Skin {
     pub asks: Asks,
     /// The folders among those in which it changes files when the person says so. Each needs a permission of its own.
     pub change: Vec<String>,
-    /// Whether it shows what the person has copied. That needs a permission of its own as well, so that a No takes nothing else away.
-    pub clipboard: bool,
+    /// What it shows of what the person has copied. That needs a permission of its own as well, so that a No takes nothing else away.
+    pub clipboard: Option<Copied>,
     /// The folders in which it looks for files, with a permission of its own for the same reason.
     pub search: Vec<String>,
 }
@@ -365,7 +366,7 @@ pub enum Action {
     StartItem,
     /// Click the icon of the list entry, as if it were the one beside the clock.
     PressItem(Press),
-    /// Pin it, or take it off again. A window: its program, to the bar.
+    /// Pin it, or take it off again. A window: its program, to the bar. A copied text: so that it stays.
     PinItem,
     /// The brightness is the one of the screen of the list entry, or of all screens again.
     PickItem,

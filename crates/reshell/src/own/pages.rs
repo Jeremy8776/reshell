@@ -254,7 +254,7 @@ fn full(skins: &[super::shelf::Found]) -> Facts<'_> {
     let row = Some((Edge::Bottom, 2));
     let changes = &*CHANGES;
     let themes = &*THEMES;
-    let (fills, clips) = (fills(true), Some(None));
+    let (fills, clips) = (fills(true), Some((Default::default(), None)));
     Facts {
         ever: true,
         changes,
@@ -496,8 +496,15 @@ fn a_page_has_no_more_than_the_skin_needs() {
     let p = Page::new(&Facts { ever: true, opens: false, fills: fills(false), ..facts(&[], None) }, LARGE);
     assert_eq!(p.stops()[HEAD.len() + 1..][..4], ["fill_field", "fill_next", "fill_folder", "fill_paste"]);
     // One that wants nothing but to show what was copied has that one question.
-    let p =
-        Page::new(&Facts { ever: true, opens: false, clips: Some(Some(false)), ..facts(&[], None) }, LARGE);
+    let p = Page::new(
+        &Facts {
+            ever: true,
+            opens: false,
+            clips: Some((Default::default(), Some(false))),
+            ..facts(&[], None)
+        },
+        LARGE,
+    );
     let one = and(&["screen_switch", "look", "copy", "refuse_change", "allow_change"]);
     assert_eq!(p.stops()[HEAD.len()..], one);
     let folders = ["Music".to_string()];

@@ -104,6 +104,8 @@ pub enum Effect {
     Answer(u64, usize),
     /// Put this text of the clipboard history on the clipboard again.
     PutBack(u64),
+    /// Keep this copied text from now on, or no longer.
+    PinClip(u64),
     /// Empty the clipboard history, but for what is pinned.
     ClearClips,
     /// Keep a new task or note, with this text, on this day.

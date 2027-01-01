@@ -122,6 +122,7 @@ impl App {
             Effect::UndoRemove => self.undo_remove(),
             Effect::ReadItems => self.read_items(),
             Effect::PutBack(id) => self.put_back_clip(id),
+            Effect::PinClip(id) => self.pin_clip(id),
             Effect::ClearClips => self.clear_clips(),
             Effect::WindowsStart => self.windows_start(),
             Effect::ShowDesktop => crate::desktop::toggle(),

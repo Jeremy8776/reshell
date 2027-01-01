@@ -115,7 +115,8 @@ impl App {
         // It may ask for something else now.
         let skin = self.desk.live.skin();
         let said = |w: Wish| self.desk.permits.said(&w).unwrap_or_default();
-        let (answer, clips) = (said(Wish::Skin(skin.asks.clone())), said(Wish::Clips));
+        let (answer, clips) =
+            (said(Wish::Skin(skin.asks.clone())), skin.clipboard.and_then(|c| said(Wish::Clips(c))));
         let search = said(Wish::Search(skin.search.clone()));
         self.leave.stale = true;
         self.desk.answered(answer);
@@ -125,7 +126,7 @@ impl App {
         {
             self.desk.session.stay_closed(&name);
         }
-        self.desk.answered_clips(clips.filter(|_| self.desk.live.skin().clipboard));
+        self.desk.answered_clips(clips);
         self.desk.answered_search(search.filter(|_| !self.desk.live.skin().search.is_empty()));
         self.hear(None);
         if self.desk.twin.is_none() {

@@ -150,7 +150,10 @@ fn a_folder_can_be_chosen_by_the_person() {
 fn the_launcher_shows_files_only_after_its_sign() {
     let mut d = Desk::new(include_str!("../../../skins/launcher/skin.toml"));
     // The questions from before are the same, so nobody is asked about them again.
-    assert_eq!((&d.skin.asks, d.skin.clipboard), (&Asks { launch: true, ..Default::default() }, true));
+    assert_eq!(
+        (&d.skin.asks, d.skin.clipboard),
+        (&Asks { launch: true, ..Default::default() }, Some(Copied::default()))
+    );
     let launcher = d.skin.panel("launcher").unwrap();
     let who = Who { panel: 0, screen: 7, key: "bar@7".into(), app: None, event: Record::new() };
     d.session.run(&d.skin, &[Action::Panel(Switch::On, launcher)], &who, Instant::now());

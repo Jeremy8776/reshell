@@ -899,7 +899,7 @@ comes too early, put away, the asker ended, the hook ended, and no skin that may
 
 Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:
 
-- **Windows' own history is enough, so Reshell keeps nothing.** A program without a package can read it with `Clipboard.GetHistoryItemsAsync`, put an entry back, take one out and
+- **Windows' own history is enough, so Reshell keeps nothing but what is pinned** (see below). A program without a package can read it with `Clipboard.GetHistoryItemsAsync`, put an entry back, take one out and
   clear it. No file, no encryption and no limit in time were needed. After a restart there is what Windows still has.
 - Microsoft's pages say that a program may use the clipboard only while it is in front. The history could be read without that, also in the background. So it works and is not
   promised, as with the notifications: if a later Windows ends it, the source has `failed` and the rest goes on.
@@ -909,8 +909,12 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
   `CanIncludeInClipboardHistory` with 0, both tried with made-up text. Reshell looks for both marks once more before it reads an entry.
 - **The old mark "Clipboard Viewer Ignore" is not honoured by Windows.** It keeps the copy and drops the mark, so Reshell cannot know of it. A program that sets only this one is
   shown, as it is with the Windows key and V.
-- Only texts, at most 100 of them, and 1000 characters of each are shown. Putting one back gives the whole of it, with its formats, because Windows does that by the entry.
-- What was copied is only in memory, only after the yes, and is dropped when nobody shows it. The type that holds it prints no text, so none can get into a message or `crash.txt`.
+- At most 100 entries, and 1000 characters of each text are shown. Putting one back gives the whole of it, with its formats, because Windows does that by the entry.
+- What was copied is only in memory, but for what is pinned, only after the yes, and is dropped when nobody shows it. The type that holds it prints no text, so none can get into a message or `crash.txt`.
+- **Pinned texts are kept by Reshell** (01/01/2027, for the skin `clips`). Windows has no call for pinning an entry of its history, and none that says which are pinned. So a pin is a text in `pins.toml`, encrypted by Windows for the account (DPAPI),
+  as the sign-ins are. Only a click of the person puts one there. Pictures are not pinned: that would be a store of screenshots on the disk.
+- **Pictures and pins are words of their own under `[permissions]`.** Who said yes to texts said nothing about screenshots, nor about keeping something. It stays one question, because three in a row are not read. The kept answer says which of them it covered.
+- **A skin without leave for pictures does not get them**, also while another one shows them: each kind of leave is a source of its own (`About::Clips`). Pictures are read and made smaller on the thread of the history, and only while such a skin is open.
 - `ClearHistory` leaves what is pinned with the Windows key and V, and Reshell shows what is left.
 - If the history is switched off, the source has `failed`. Reshell never switches it on. A skin can open the page with `"settings clipboard"`.
 
@@ -1331,6 +1335,8 @@ Jeremy asked on 01/01/2027 to borrow some of [taskbar.cc](https://taskbar.cc/), 
 - **It brought a dependency**, `hidapi` (MIT), with its part that is written in Rust for Windows. Without it we would write the finding and opening of devices ourselves.
 - **Every five minutes, and only while a skin shows it.** A battery lasts for days, and each question wakes the device a little. A mouse that sleeps does not answer, so its last level stays for an hour. Nothing is written down.
 - **Keyboards by Bluetooth are ours.** Charge leaves them out. Windows knows their level, so nobody has to be asked.
+- **Clips: only what Windows' history has not.** That program keeps up to some hundred entries in a file of its own. Ours stays with the 25 of Windows, and adds the search, the pictures and the pins. It also presses Ctrl and V for you. Reshell does not:
+  keys that are pressed for somebody can land in the wrong window.
 - **Windows rings, nobody asks.** That is about the mixer. The calls come on threads of Windows, so they only leave a note (`ear.rs`), and one thread looks (`held.rs`). Our own changes carry a mark and are not told back, or a slider would jump under the hand.
 
 ## Documentation

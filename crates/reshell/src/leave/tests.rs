@@ -19,7 +19,14 @@ fn ids(rows: &[Row]) -> Vec<usize> {
 /// Two that stay here, one that goes online, first in the list on purpose.
 fn three(now: Instant) -> Leave {
     let mut l = Leave::default();
-    l.follow(vec![row(1, wants("a"), true), row(2, wants("b"), false), row(3, Wish::Clips, false)], now);
+    l.follow(
+        vec![
+            row(1, wants("a"), true),
+            row(2, wants("b"), false),
+            row(3, Wish::Clips(Default::default()), false),
+        ],
+        now,
+    );
     l
 }
 
@@ -79,19 +86,24 @@ fn allow_all_leaves_out_what_goes_online() {
 #[test]
 fn a_yes_that_could_not_be_kept_lets_no_click_go_on() {
     let mut l = Leave::default();
-    let r = row(1, Wish::Clips, false);
+    let r = row(1, Wish::Clips(Default::default()), false);
     for (kept, allowed, over) in
         [(true, true, true), (true, false, true), (false, false, true), (false, true, false)]
     {
-        l.asked = vec![(1, Wish::Clips), (2, Wish::Clips), (1, wants("a"))];
+        l.asked =
+            vec![(1, Wish::Clips(Default::default())), (2, Wish::Clips(Default::default())), (1, wants("a"))];
         assert_eq!(l.answered(&r, kept, allowed), over, "kept {kept}, allowed {allowed}");
         // Nobody is asked the same again at once, and the others still wait.
-        assert_eq!(l.asked, [(2, Wish::Clips), (1, wants("a"))]);
+        assert_eq!(l.asked, [(2, Wish::Clips(Default::default())), (1, wants("a"))]);
     }
     let p = program(1);
-    l.asked = vec![(1, p.wish.clone()), (2, p.wish.clone()), (2, Wish::Clips)];
+    l.asked = vec![(1, p.wish.clone()), (2, p.wish.clone()), (2, Wish::Clips(Default::default()))];
     l.answered(&p, true, true);
-    assert_eq!(l.asked, [(2, Wish::Clips)], "one answer about a program is for all skins");
+    assert_eq!(
+        l.asked,
+        [(2, Wish::Clips(Default::default()))],
+        "one answer about a program is for all skins"
+    );
 }
 
 fn program(desk: usize) -> Row {
@@ -103,7 +115,7 @@ fn program(desk: usize) -> Row {
 fn a_program_is_shown_whole_and_nobody_allows_it_together_with_others() {
     let t = Instant::now();
     let mut l = Leave::default();
-    l.follow(vec![row(1, wants("a"), false), row(2, Wish::Clips, false), program(1)], t);
+    l.follow(vec![row(1, wants("a"), false), row(2, Wish::Clips(Default::default()), false), program(1)], t);
     assert!(l.rows[0].is_program(), "it stands first");
     assert_eq!(ids(&l.chosen("leave_all", None, after(t, 1000))), [1, 2]);
     assert_eq!(l.chosen("leave_none", None, t).len(), 3);
@@ -169,7 +181,7 @@ fn a_no_comes_before_each_yes() {
 
 #[test]
 fn the_buttons_below_stay_in_reach_on_a_small_screen() {
-    let rows: Vec<Row> = (1..15).map(|i| row(i, Wish::Clips, i % 3 == 0)).collect();
+    let rows: Vec<Row> = (1..15).map(|i| row(i, Wish::Clips(Default::default()), i % 3 == 0)).collect();
     for size in [(853.0, 432.0), (2560.0, 1400.0)] {
         let (skin, scene) = scene(&rows, size);
         let room = Rect { x: 0.0, y: 0.0, w: size.0, h: size.1 };

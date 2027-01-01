@@ -35,6 +35,7 @@ And quick ones, with any setting:
 - **The `weather` skin** (new on 28/12/2026) with your own place, on your own wallpaper. By a script it was tried with the real Open-Meteo and two places picked for the test, see below.
   Not tried: after sleep and wake, a connection that comes back, behind a proxy, and a second skin that shares its answer.
 - **The `calendar` skin and the sums of the `launcher`** (new on 28/12/2026) with the mouse and the keyboard. The scripts have tests, and the calendar was seen on the screen.
+- **The skin `clips` with your real history** (new on 01/01/2027): a screenshot with the Windows key, Shift and S has to be there as a picture, and a click has to put it back. The try below used made-up copies only, so that nobody's clipboard was touched.
 - **What you have copied, in the `launcher`** (new on 28/12/2026): type `;`. Reshell asks once, when the skin is switched on. Not tried on purpose: "Clear all", because it would empty your
   real history, and Windows' history switched off, because that is a setting of yours. Both have tests with a made-up history.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
@@ -156,6 +157,10 @@ were joined at first, which is mended). On this PC the End key does nothing in a
 The `zones` and `tiles` skins, with the real mouse and keys from a script on windows made for the test, on a side screen and with Ctrl in place of Shift: dropping into zones, pulling an
 edge, changing the gap, windows that come, go, change places and are left out, switching off and quitting. All go back where they were (one that was left out and put in again did not at
 first, which is mended). More in [Windows](WINDOWS.md).
+The skin `clips`, by a script on 01/01/2027 on a separate copy, with a folder of made-up texts and a picture in the place of Windows' history: a text that is pinned comes first and is there after a restart, and nobody can read it in `pins.toml`.
+A click puts a pinned text on the clipboard and closes the panel, and a click on a picture puts the picture back. The cross on a pinned one lets it go and takes it out of the history. "Clear all" empties the list. The picture is there each time the
+panel opens. Not tried live: the question for the permission, and the list of 50 pins being full. A test covers the limit.
+
 What was copied, in the `launcher`, by a script on 28/12/2026 with made-up texts on a separate copy: Reshell asks when the skin is on. After a No the list waits and programs are still found.
 After a Yes, `;` and a few letters show the texts, the newest first, and one that is copied while the panel is open was there after 0.3 seconds. One with the mark of password managers never
 came. A click puts a text on the clipboard and closes the panel, and it is still there after Reshell was ended by force. The cross takes one out of Windows' history. Nothing copied was in

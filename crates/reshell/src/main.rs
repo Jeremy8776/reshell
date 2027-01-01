@@ -80,6 +80,7 @@ mod package;
 mod paint;
 mod passed_on;
 mod permit;
+mod pins;
 mod preview;
 mod programs;
 mod question;

@@ -95,7 +95,21 @@ fn a_click_puts_one_back_takes_it_out_or_clears() {
 #[test]
 fn it_is_a_question_of_its_own() {
     let s = parse(SKIN).unwrap_or_else(|e| panic!("{e}"));
-    assert!(s.clipboard && s.asks.nothing() && s.feeds[0].from.private());
+    assert!(s.clipboard == Some(Copied::default()) && s.asks.nothing() && s.feeds[0].from.private());
+}
+
+#[test]
+fn pictures_and_pins_need_a_word_each() {
+    let more = SKIN
+        .replace("clipboard = true", "clipboard = true\nclipboard_pictures = true\nclipboard_pins = true");
+    let pinning = more.replace("on.click = \"dismiss item\"", "on.click = \"pin item\"");
+    let mut d = Desk::new(&pinning);
+    let all = Copied { pictures: true, pins: true };
+    assert_eq!((d.skin.clipboard, &d.skin.feeds[0].from), (Some(all), &Origin::Clips(all)));
+    assert!(d.session.hear("clips", &answer(&[(5, "Bread and apples")])));
+    assert_eq!(clicked(&mut d, "a@7/clips/one:5/away"), [Effect::PinClip(5)]);
+    wrong(&pinning.replace("\nclipboard_pins = true", ""), "clipboard_pins = true");
+    wrong("[permissions]\nclipboard_pictures = true", "clipboard = true");
 }
 
 #[test]

@@ -78,7 +78,7 @@ impl Permits {
             Wish::Change(f) => {
                 all.changes.iter().find(|a| a.skin == *me && a.folder == *f).map(|a| a.allowed)
             }
-            Wish::Clips => all.clips.iter().find(|a| a.skin == *me).map(|a| a.allowed),
+            Wish::Clips(c) => all.clips.iter().find(|a| a.skin == *me && a.more == *c).map(|a| a.allowed),
             Wish::Search(f) => {
                 all.searches.iter().find(|a| a.skin == *me && a.folders == *f).map(|a| a.allowed)
             }
@@ -108,9 +108,9 @@ impl Permits {
                 all.changes.retain(|a| a.skin != *me || a.folder != *f);
                 all.changes.push(ChangeAnswer { skin: me.clone(), folder: f.clone(), allowed });
             }
-            Wish::Clips => {
+            Wish::Clips(c) => {
                 all.clips.retain(|a| a.skin != *me);
-                all.clips.push(ClipAnswer { skin: me.clone(), allowed });
+                all.clips.push(ClipAnswer { skin: me.clone(), more: *c, allowed });
             }
             Wish::Search(f) => {
                 all.searches.retain(|a| a.skin != *me);
@@ -142,6 +142,9 @@ pub fn launch(program: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use reshell_skin::Copied;
+
+    const TEXTS: Wish = Wish::Clips(Copied { pictures: false, pins: false });
     use reshell_skin::Asks;
 
     fn change(folder: &str) -> Wish {
@@ -155,12 +158,13 @@ mod tests {
         let (a, b) = (of("a"), of("b"));
         let starts = Wish::Skin(Asks { launch: true, ..Default::default() });
         a.say(&starts, true).unwrap();
-        assert_eq!(a.said(&Wish::Clips), Ok(None), "a yes to something else is none to this");
-        a.say(&Wish::Clips, true).unwrap();
-        a.say(&Wish::Clips, false).unwrap();
+        assert_eq!(a.said(&TEXTS), Ok(None), "a yes to something else is none to this");
+        a.say(&TEXTS, true).unwrap();
+        a.say(&TEXTS, false).unwrap();
         // A no takes nothing else away, and counts for this skin only.
-        assert_eq!((a.said(&Wish::Clips), a.said(&starts)), (Ok(Some(false)), Ok(Some(true))));
-        assert_eq!(b.said(&Wish::Clips), Ok(None));
+        assert_eq!((a.said(&TEXTS), a.said(&starts)), (Ok(Some(false)), Ok(Some(true))));
+        let more = Wish::Clips(Copied { pictures: true, pins: false });
+        assert_eq!((b.said(&TEXTS), a.said(&more)), (Ok(None), Ok(None)), "more is another question");
         std::fs::remove_dir_all(place).unwrap();
     }
 
@@ -173,14 +177,14 @@ mod tests {
         let (some, more) = (Wish::Search(folders[..1].to_vec()), Wish::Search(folders.to_vec()));
         let looks = Wish::Skin(Asks { folders: folders.to_vec(), ..Default::default() });
         a.say(&looks, true).unwrap();
-        a.say(&Wish::Clips, true).unwrap();
+        a.say(&TEXTS, true).unwrap();
         assert_eq!(a.said(&more), Ok(None), "to show a folder is not to look through all inside it");
         a.say(&some, true).unwrap();
         // Another folder is another question.
         assert_eq!([a.said(&some), a.said(&more)], [Ok(Some(true)), Ok(None)]);
         a.say(&more, false).unwrap();
         assert_eq!([a.said(&some), a.said(&more)], [Ok(None), Ok(Some(false))]);
-        assert_eq!((a.said(&looks), a.said(&Wish::Clips)), (Ok(Some(true)), Ok(Some(true))));
+        assert_eq!((a.said(&looks), a.said(&TEXTS)), (Ok(Some(true)), Ok(Some(true))));
         assert_eq!(b.said(&some), Ok(None));
         std::fs::remove_dir_all(place).unwrap();
     }

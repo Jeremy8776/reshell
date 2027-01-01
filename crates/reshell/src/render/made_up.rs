@@ -2,7 +2,7 @@
 //! person listens to, keeps, copies or is told never gets into one.
 use reshell_items::Day;
 use reshell_skin::{
-    Answer, COMPUTER, FileMark, FileSort, Heard, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs,
+    Answer, COMPUTER, Copied, FileMark, FileSort, Heard, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs,
 };
 use reshell_sources::{Battery, NewKind, Powered, Voice};
 
@@ -72,10 +72,18 @@ const COPIED: [(&str, &str); 4] = [
     ("Dear Ada, the lake is lovely at this time of the year.", "2026-06-17T21:15:00"),
 ];
 
-fn clips() -> (Vec<Record>, Vec<FileMark>) {
-    let one = |(id, (text, time)): (u64, (&str, &str))| {
+/// The first is pinned, for a skin that can do that, and the third is a picture, for one that shows them.
+fn clips(more: Copied) -> (Vec<Record>, Vec<FileMark>) {
+    let one = |(i, (id, (text, time))): (usize, (u64, (&str, &str)))| {
         let all = [("text", text), ("time", time), ("id", &id.to_string())];
-        let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
+        let mut r: Record = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
+        r.insert("pinned".into(), Val::Flag(more.pins && i == 0));
+        r.extend(["picture", "width", "height"].map(|n| (n.into(), Val::Nothing)));
+        if more.pictures && i == 2 {
+            r.insert("text".into(), Val::Nothing);
+            r.insert("picture".into(), Val::Picture(id, 0));
+            r.extend([("width", 1920.0), ("height", 1080.0)].map(|(n, v)| (n.into(), Val::Num(v))));
+        }
         (
             r,
             FileMark {
@@ -88,7 +96,7 @@ fn clips() -> (Vec<Record>, Vec<FileMark>) {
             },
         )
     };
-    (CLIPS..).zip(COPIED).map(one).unzip()
+    (CLIPS..).zip(COPIED).enumerate().map(one).unzip()
 }
 
 /// Two that are not like each other.
@@ -384,8 +392,8 @@ pub fn answer(from: &Origin) -> Answer {
             (list, marks) = questions();
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
-        Origin::Clips => {
-            (list, marks) = clips();
+        Origin::Clips(more) => {
+            (list, marks) = clips(*more);
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::NewFiles => {

@@ -444,10 +444,19 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 );
             }
             Action::Control(o) if !skin.asks.cover(*o) => controls(rd, skin, *at, o.control()),
+            // Beside a list of programs it can also be meant for those.
+            Action::PinItem
+                if !programs && !windows && crate::read_feed::listed(skin, &|n| skin.has_clips(n)) =>
+            {
+                if !skin.clipboard.is_some_and(|c| c.pins) {
+                    let how = "needs permission: add clipboard_pins = true under [permissions]";
+                    rd.report(*at, format!("\"pin item\" {how}"));
+                }
+            }
             Action::StartItem | Action::PinItem => {
                 let word = if *a == Action::PinItem { "pin" } else { "start" };
                 if !programs && !(windows && *a == Action::PinItem) {
-                    let or = if *a == Action::PinItem { " or \"apps\"" } else { "" };
+                    let or = if *a == Action::PinItem { ", \"apps\" or what was copied" } else { "" };
                     rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\"{or}"));
                 } else if !skin.asks.launch {
                     let how = "needs permission: add launch = true under [permissions]";

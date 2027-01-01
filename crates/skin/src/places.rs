@@ -188,11 +188,14 @@ impl Session {
         matches!(skin.feed(&feed)?.from, Origin::Search { .. }).then_some(f.id)
     }
 
+    /// The number of the copied text or picture that the part with this key belongs to.
+    pub(crate) fn clip(&self, skin: &Skin, key: &str) -> Option<u64> {
+        self.file(skin, key).filter(|f| skin.has_clips(&f.0)).map(|f| f.2.id)
+    }
+
     /// `"reveal item"` and `"copy item"`. A notification is no file, and a copied text is put back on the clipboard.
     pub(crate) fn point_at_file(&mut self, skin: &Skin, who: &Who, how: FileUse) {
-        let from = |feed: &str| skin.feed(feed).map(|f| &f.from);
-        let clip = self.file(skin, &who.key).filter(|f| from(&f.0) == Some(&Origin::Clips)).map(|f| f.2.id);
-        if let Some(id) = clip.filter(|_| how == FileUse::Copy) {
+        if let Some(id) = self.clip(skin, &who.key).filter(|_| how == FileUse::Copy) {
             return self.effects.push(Effect::PutBack(id));
         }
         if let Some(id) = self.found(skin, &who.key) {
@@ -249,7 +252,7 @@ impl Session {
     pub(crate) fn dismiss(&mut self, skin: &Skin, who: &Who, all: Option<&str>) {
         let from = |n: &str, o: Origin| skin.feed(n).is_some_and(|f| f.from == o);
         let notices = |n: &str| from(n, Origin::Notices);
-        if all.is_some_and(|n| from(n, Origin::Clips)) {
+        if all.is_some_and(|n| skin.has_clips(n)) {
             return self.effects.push(Effect::ClearClips);
         }
         let ids: Vec<u64> = match all {
@@ -261,7 +264,7 @@ impl Session {
             None => {
                 let f = self
                     .file(skin, &who.key)
-                    .filter(|f| notices(&f.0) || skin.has_questions(&f.0) || from(&f.0, Origin::Clips));
+                    .filter(|f| notices(&f.0) || skin.has_questions(&f.0) || skin.has_clips(&f.0));
                 f.map(|f| f.2.id).into_iter().collect()
             }
         };

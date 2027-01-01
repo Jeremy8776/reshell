@@ -6,7 +6,7 @@ Your bar, dock, Start panel, launcher and widgets, made of text files that you c
 once. Reshell can also hide the Windows taskbar and take its place, and it always gives it back.
 
 **One system for all of it.** A bar from here, a dock from there and a widget from somewhere else are each a program of their own. In
-Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 29 that come with it, or
+Reshell they are all skins: they run together, take the same colours and ask before they do anything. Use the 30 that come with it, or
 [build your own](#build-your-own) and [share it](#submit-your-skin).
 
 <p align="center">
@@ -114,7 +114,7 @@ cargo run -p reshell -- --panel
 There are also `controls` with sound, screens, network and power in one panel, `tuck`, a bar that slides away when you do not need it, `player` for what is playing, `files` with the files of your desktop,
 `desktop`, which puts them on the wallpaper in place of Windows' own icons, `island`, a pill that grows for a song, a notification, the volume, or a program that asks you something,
 `calendar` with the month on the desktop and what is on, `tasks` with what there is to do today, `weather` with the days to come,
-`system` with how busy the computer is and graphs of the last minutes, `sound` with bars that move with whatever plays, `mixer` with a volume for each program and your speakers a click apart, `charge` with the batteries of your mouse and headset, `news` with the headlines of a site that you choose,
+`system` with how busy the computer is and graphs of the last minutes, `sound` with bars that move with whatever plays, `mixer` with a volume for each program and your speakers a click apart, `charge` with the batteries of your mouse and headset, `clips` with all that you have copied, `news` with the headlines of a site that you choose,
 `stack`, a dock with your newest downloads, `notices` with your notifications, `overview` with live pictures of your open windows,
 `explorer`, a file window that can open in place of Windows Explorer,
 `zones` with places to drop your windows into, and `tiles`, where they arrange themselves.
@@ -238,7 +238,7 @@ A program or an assistant asks, and you press its button on the island. Any prog
 | **Skins of other people** | A package is looked at as a whole before anything is installed, and can hold no programs. It is installed switched off, with nothing allowed. A new version can take the place of the old one, and files that you changed are kept. [More](docs/SHARING.md#install-a-package) |
 | **Your files** | A skin sees the names in a folder only after you allowed that folder, and never the path or what is in a file. It can open a file that you click. To rename or move files or to put them into the Recycle Bin it needs another yes for each folder, does it only when you click, and never deletes one for good. Files that are only online stay online until you open one. It goes to another computer only after a yes for just that one |
 | **Your notifications** | A skin sees them only after you allowed it, and nothing they say is saved. It can dismiss one or open its program when you click. The permission of Windows is never changed by Reshell |
-| **What you have copied** | A skin sees it only after a yes to a question of its own. It is the history of Windows itself: Reshell saves nothing of it, and never switches it on. What a password manager keeps out of that history is never shown |
+| **What you have copied** | A skin sees it only after a yes to a question of its own. It is the history of Windows itself: Reshell saves nothing of it but the texts that you pin, encrypted for your account, and never switches it on. What a password manager keeps out of that history is never shown |
 | **Your calendars** | Their addresses, and the key that a sign-in gives, are encrypted for your Windows account and never shown. You sign in in your browser, so Reshell never sees your password. A skin sees events, tasks and notes only after you allowed it, and never an address. Reshell reads what you connect and changes nothing there |
 | **Helpers** | A program of your own can hand data to a skin. No skin can bring one along or choose one. Reshell shows you the whole command and asks before it runs it the first time. A helper can do all that you can do, so allow only one that you trust. [More](docs/HELPERS.md) |
 | **Scripts** | They run inside Reshell with nothing in reach but what they are handed, and with a limit on time and memory |
@@ -320,7 +320,7 @@ The pictures on this page come from `python docs/art/pictures.py`, which needs P
 ## Thanks
 
 The springs, shapes and compositor code in `vendor` come from [Smooth](https://github.com/fursonek/smooth) by fursonek, from the parts under MIT or Apache-2.0. See
-[vendored code](vendor/README.md). The mixer follows that of [taskbar.cc](https://taskbar.cc/) by Matisse Duffield (MIT), and how to ask mice and headsets about their batteries is from his Charge. That a layout also sets the sound, the brightness and programs is from his Scenes.
+[vendored code](vendor/README.md). The mixer follows that of [taskbar.cc](https://taskbar.cc/) by Matisse Duffield (MIT), and how to ask mice and headsets about their batteries is from his Charge. That a layout also sets the sound, the brightness and programs is from his Scenes, and the pins and pictures of `clips` are from his Clips.
 
 ## Licence
 

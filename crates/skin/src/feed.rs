@@ -3,6 +3,7 @@
 //!
 //! In the code a source is a feed, because `Source` is where the entries of a list come from.
 use crate::chosen::{CHOSEN, chosen_name};
+use crate::copied::Copied;
 use crate::entry::FileMark;
 pub use crate::folder_view::*;
 use crate::go::{STEPS, steps_name};
@@ -105,7 +106,7 @@ const SEARCH_VALUES: [&str; 4] = ["count", "busy", "whole", "idle"];
 const SEARCH_FIELDS: [&str; 9] =
     ["name", "short", "kind", "ending", "size", "changed", "hidden", "online", "folder"];
 const CLIP_VALUES: [&str; 1] = ["count"];
-const CLIP_FIELDS: [&str; 2] = ["text", "time"];
+const CLIP_FIELDS: [&str; 6] = ["text", "time", "picture", "width", "height", "pinned"];
 /// `more`: how many are left out. `today`: the day it is, as entries have it. `removed`: there is one that can be put back.
 /// `reading`: `"read items"` was clicked, and not everything has answered yet.
 /// `version`: another number whenever something in the list is different.
@@ -167,8 +168,8 @@ pub enum Origin {
     },
     /// The kinds of files that Windows and the programs offer to make.
     NewFiles,
-    /// The texts in the clipboard history of Windows.
-    Clips,
+    /// The texts in the clipboard history of Windows, and more when the skin has leave for that.
+    Clips(Copied),
     /// Events, tasks and notes: those of Reshell and those of everything that the person has connected.
     Items(Items),
     /// JSON from one web address.
@@ -226,7 +227,7 @@ impl Origin {
             Origin::Folder { .. } => FOLDER_VALUES.to_vec(),
             Origin::Notices => NOTICE_VALUES.to_vec(),
             Origin::Search { .. } => SEARCH_VALUES.to_vec(),
-            Origin::Clips | Origin::Questions | Origin::NewFiles => CLIP_VALUES.to_vec(),
+            Origin::Clips(_) | Origin::Questions | Origin::NewFiles => CLIP_VALUES.to_vec(),
             Origin::Items(_) => ITEM_VALUES.to_vec(),
             Origin::Web(w) => w.pick.iter().map(|p| p.0.as_str()).collect(),
             Origin::Helper(h) => h.taken.pick.iter().map(|p| p.0.as_str()).collect(),
@@ -252,7 +253,7 @@ impl Origin {
             Origin::Notices => NOTICE_FIELDS.to_vec(),
             Origin::Questions => QUESTION_FIELDS.to_vec(),
             Origin::Search { .. } => SEARCH_FIELDS.to_vec(),
-            Origin::Clips => CLIP_FIELDS.to_vec(),
+            Origin::Clips(_) => CLIP_FIELDS.to_vec(),
             Origin::NewFiles => vec!["name", "ending"],
             Origin::Items(_) => ITEM_FIELDS.to_vec(),
             Origin::Web(w) => w.row.iter().map(|p| p.0.as_str()).collect(),
@@ -268,6 +269,7 @@ impl Origin {
     pub fn pictures(&self) -> Vec<&str> {
         match self {
             Origin::Media => vec!["cover"],
+            Origin::Clips(_) => vec!["picture"],
             Origin::Web(w) => w.pictures.iter().map(String::as_str).collect(),
             _ => vec![],
         }
@@ -285,7 +287,7 @@ impl Origin {
             | Origin::Sound { .. }
             | Origin::Mixer(_)
             | Origin::Batteries
-            | Origin::Clips => true,
+            | Origin::Clips(_) => true,
             Origin::Ping { .. } => false,
             Origin::Web(w) => w.rows.is_some(),
             Origin::Helper(h) => h.taken.rows.is_some(),

@@ -4,7 +4,7 @@
 //! to one that takes its messages. So this one waits for messages and for a bell, and does nothing until one of them comes.
 //! It takes messages while it waits for an answer as well: what it has put back is fetched from it with one, and until then no
 //! program gets to the clipboard.
-use super::{Board, Clip, Found, MAY, Memory, NEVER, Todo};
+use super::{Board, Clip, ClipNews, Found, LARGEST, MAY, Memory, NEVER, Shrink, Todo};
 use crate::{Answer, Tell};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -47,6 +47,22 @@ fn text(v: &DataPackageView) -> Result<String> {
     Ok(wait(v.GetTextAsync())?.to_string())
 }
 
+fn picture(v: &DataPackageView) -> Result<Option<Vec<u8>>> {
+    if !v.Contains(&StandardDataFormats::Bitmap()?)? {
+        return Ok(None);
+    }
+    let s = wait(wait(v.GetBitmapAsync())?.OpenReadAsync())?;
+    let long = s.Size()?;
+    if long > LARGEST {
+        return Ok(None);
+    }
+    let r = DataReader::CreateDataReader(&s.GetInputStreamAt(0)?)?;
+    let there: u32 = wait(r.LoadAsync(long as u32).and_then(|l| l.cast()))?;
+    let mut bytes = vec![0; there as usize];
+    r.ReadBytes(&mut bytes)?;
+    Ok(Some(bytes))
+}
+
 impl Board for Windows {
     type Item = ClipboardHistoryItem;
     fn all(&self) -> Answer<Vec<Found<ClipboardHistoryItem>>> {
@@ -78,6 +94,9 @@ impl Board for Windows {
     }
     fn text(&self, i: &ClipboardHistoryItem) -> Option<String> {
         i.Content().and_then(|v| text(&v)).ok()
+    }
+    fn picture(&self, i: &ClipboardHistoryItem) -> Option<Vec<u8>> {
+        i.Content().and_then(|v| picture(&v)).ok().flatten()
     }
     fn put_back(&self, i: &ClipboardHistoryItem) {
         let _ = Clipboard::SetHistoryItemAsContent(i);
@@ -116,23 +135,24 @@ impl Drop for Bell {
 /// The way to the thread, which starts with the first order.
 pub(super) struct Line {
     open: Option<(Sender<Todo>, Arc<Bell>)>,
-    begin: Option<Tell<Answer<Vec<Clip>>>>,
+    begin: Option<(Shrink, Tell<ClipNews>)>,
 }
 
 impl Line {
-    pub fn new(tell: Tell<Answer<Vec<Clip>>>) -> Line {
-        Line { open: None, begin: Some(tell) }
+    pub fn new(shrink: Shrink, tell: Tell<ClipNews>) -> Line {
+        Line { open: None, begin: Some((shrink, tell)) }
     }
     pub fn started(&self) -> bool {
         self.open.is_some()
     }
     pub fn send(&mut self, what: Todo) {
-        if let Some(tell) = self.begin.take()
+        if let Some((shrink, tell)) = self.begin.take()
             && let Ok(bell) = Bell::new()
         {
             let (tx, rx) = channel();
             let own = bell.clone();
-            let made = std::thread::Builder::new().name("clips".into()).spawn(move || work(rx, own, tell));
+            let made =
+                std::thread::Builder::new().name("clips".into()).spawn(move || work(rx, own, shrink, tell));
             self.open = made.ok().map(|_| (tx, bell));
         }
         if let Some((line, bell)) = &self.open {
@@ -205,7 +225,7 @@ fn wait<T: RuntimeType + 'static>(op: Result<IAsyncOperation<T>>) -> Result<T> {
     op.GetResults()
 }
 
-fn work(line: Receiver<Todo>, bell: Arc<Bell>, tell: Tell<Answer<Vec<Clip>>>) {
+fn work(line: Receiver<Todo>, bell: Arc<Bell>, shrink: Shrink, tell: Tell<ClipNews>) {
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     let mut watching: Option<(Memory, Ear)> = None;
     let mut last: Option<Answer<Vec<Clip>>> = None;
@@ -214,18 +234,51 @@ fn work(line: Receiver<Todo>, bell: Arc<Bell>, tell: Tell<Answer<Vec<Clip>>>) {
             match (line.try_recv(), &mut watching) {
                 (Err(TryRecvError::Disconnected), _) => return,
                 (Err(TryRecvError::Empty), _) => break,
-                (Ok(Todo::Watch(true)), None) => watching = Some((Memory::default(), Ear::new(&bell))),
-                (Ok(Todo::Watch(false)), _) => (watching, last) = (None, None),
+                (Ok(Todo::Watch(pictures)), _) => {
+                    let shrink = pictures.then_some(shrink);
+                    let ear = watching.take().map_or_else(|| Ear::new(&bell), |w| w.1);
+                    // Somebody new looks, and has heard nothing yet.
+                    (watching, last) = (Some((Memory { all: vec![], shrink }, ear)), None);
+                }
+                (Ok(Todo::Rest), _) => (watching, last) = (None, None),
                 // Nobody shows them, so nobody can have clicked one.
-                (_, None) | (Ok(Todo::Watch(true)), _) => {}
-                (Ok(what), Some((m, _))) => m.obey(&Windows, what),
+                (_, None) => {}
+                (Ok(what), Some((m, _))) => {
+                    if let Some(whole) = m.obey(&Windows, what) {
+                        tell(ClipNews::Whole(whole));
+                    }
+                }
             }
         }
         let Some((m, _)) = &mut watching else { continue };
         let got = m.look(&Windows);
         if last.as_ref() != Some(&got) {
             last = Some(got.clone());
-            tell(got);
+            tell(ClipNews::All(got));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::ApplicationModel::DataTransfer::DataPackage;
+    use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference};
+
+    /// As an entry of the history has it. Nothing comes near the clipboard.
+    #[test]
+    fn a_picture_comes_with_all_its_bytes() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let bytes: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        let stream = InMemoryRandomAccessStream::new().unwrap();
+        let w = DataWriter::CreateDataWriter(&stream.GetOutputStreamAt(0).unwrap()).unwrap();
+        w.WriteBytes(&bytes).unwrap();
+        wait::<u32>(w.StoreAsync().and_then(|s| s.cast())).unwrap();
+        let p = DataPackage::new().unwrap();
+        assert_eq!(picture(&p.GetView().unwrap()).unwrap(), None);
+        p.SetBitmap(&RandomAccessStreamReference::CreateFromStream(&stream).unwrap()).unwrap();
+        let v = p.GetView().unwrap();
+        assert!(picture(&v).unwrap().unwrap() == bytes);
+        assert_eq!((text(&v).unwrap(), forms(&v).unwrap()), (String::new(), vec!["Bitmap".to_string()]));
     }
 }

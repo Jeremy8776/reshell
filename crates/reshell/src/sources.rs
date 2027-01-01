@@ -18,9 +18,9 @@ use reshell_address::Target;
 use reshell_service::Grant;
 use reshell_skin::{Feed, Origin, Record, Val};
 use reshell_sources::{
-    Answer, AskNews, Batteries, Battery, Books, BooksNews, Button, Clip, Clips, Counter, Counters, Folders,
-    Found, HelperNews, Helpers, Hits, Listing, Look, Media, Mixed, Mixer, NewKind, Noticed, Notices, Page,
-    Picture, Pings, Place, Playing, Quest, Reading, Searches, Web, WebNews, new_kinds,
+    Answer, AskNews, Batteries, Battery, Books, BooksNews, Button, ClipNews, Clips, Counter, Counters,
+    Folders, Found, HelperNews, Helpers, Hits, Listing, Look, Media, Mixed, Mixer, NewKind, Noticed, Notices,
+    Page, Picture, Pings, Place, Playing, Quest, Reading, Searches, Web, WebNews, new_kinds,
 };
 use smooth_compose::Bitmap;
 use std::collections::BTreeMap;
@@ -39,7 +39,7 @@ pub enum News {
     Notices(Answer<Noticed>),
     /// A program asks something, or does not any more.
     Ask(AskNews),
-    Clips(Answer<Vec<Clip>>),
+    Clips(ClipNews),
     NewFiles(Vec<NewKind>),
     Page(Page, Answer<Found>),
     Helper(HelperNews),
@@ -103,7 +103,7 @@ impl Default for Sources {
         let rank = |names: &[&str], typed: &str| reshell_skin::ranked(names.iter().copied(), typed);
         let folders = Folders::new(rank, |(l, a)| post(Event::Source(Box::new(News::Folder(l, a)))));
         let notices = Notices::new(|a| post(Event::Source(Box::new(News::Notices(a)))));
-        let clips = Clips::new(|a| post(Event::Source(Box::new(News::Clips(a)))));
+        let clips = Clips::new(paint::copied, |n| post(Event::Source(Box::new(News::Clips(n)))));
         let searches = Searches::new(rank, |(q, a)| {
             post(Event::Source(Box::new(match q.within.clone() {
                 Some(l) => {
@@ -303,7 +303,7 @@ impl Desk {
                     About::Folder(l) => s.told_files(place, called(&l.root, &[]), &l.find, &|_| Some(0)),
                     About::Notices
                     | About::Questions
-                    | About::Clips
+                    | About::Clips(_)
                     | About::Search(_)
                     | About::Items(_)
                     | About::Mixer(_) => s.told_files(place, "", "", icon),
@@ -333,7 +333,7 @@ impl App {
             now.notices |= self.desks().any(|d| d.visible() && counts(d) && d.leave == Some(true));
             now
         };
-        let mut uncounted = false;
+        let (mut uncounted, mut fewer_pictures) = (false, false);
         let s = &mut self.hub.sources;
         let pages = now.pages != s.wanted.pages;
         let helpers = now.helpers != s.wanted.helpers;
@@ -363,9 +363,14 @@ impl App {
         }
         let asked = (now.questions != s.wanted.questions).then_some(now.questions);
         if now.clips != s.wanted.clips {
-            s.clips.watch(now.clips);
             // Neither is what was copied.
-            s.said.remove(&About::Clips);
+            s.said.retain(|a, _| !matches!(a, About::Clips(c) if !now.clips.contains(c)));
+            s.clips.watch((!now.clips.is_empty()).then(|| now.clips.iter().any(|c| c.pictures)));
+            self.pins.round = self.pins.round.wrapping_add(1);
+            if now.clips.is_empty() {
+                self.pins.forget();
+            }
+            fewer_pictures = true;
         }
         if now.pings != s.wanted.pings {
             s.pings.watch(now.pings.clone());
@@ -412,6 +417,9 @@ impl App {
         self.follow_connections();
         if uncounted {
             self.look_at_pins();
+        }
+        if fewer_pictures {
+            self.forget_file_icons();
         }
         if pages {
             self.follow_web();
@@ -468,8 +476,7 @@ impl App {
                 (About::Notices, a.map(|a| self.files.noticed(a)))
             }
             News::Ask(n) => return self.ask_news(n),
-            News::Clips(_) if !self.hub.sources.wanted.clips => return,
-            News::Clips(a) => (About::Clips, a.map(|a| self.files.clipped(a))),
+            News::Clips(n) => return self.clip_news(n),
             News::NewFiles(all) => (About::NewFiles, Ok(crate::said::from_kinds(&all))),
             News::Search(q, _) if !self.hub.sources.wanted.quests.contains(&q) => return,
             News::Search(q, a) => {
@@ -513,7 +520,7 @@ impl App {
     pub fn learnt(&mut self, about: About, got: Result<Seen, String>) {
         let files = matches!(
             about,
-            About::Folder(_) | About::Notices | About::Clips | About::Search(_) | About::Mixer(_)
+            About::Folder(_) | About::Notices | About::Clips(_) | About::Search(_) | About::Mixer(_)
         );
         let said = self.hub.sources.said.entry(about.clone()).or_default();
         let failed = said.failed.clone();

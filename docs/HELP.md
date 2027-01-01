@@ -94,7 +94,7 @@ A source gives a skin its data, such as the weather. When it says nothing:
 2. **Does it want an answer?** The weather needs to know where you are. Fill it in under "Fill in".
 3. **Read what the page says.** The reason stands there, such as "no connection" or "no such counter".
 4. **Notifications** can be switched off for all programs in Windows: Settings, Privacy and security, Notifications.
-5. **What you have copied:** the history has to be on in Windows Settings, System, Clipboard.
+5. **What you have copied:** the history has to be on in Windows Settings, System, Clipboard. What you pinned with the Windows key and V is not marked as pinned in a skin: Windows tells nobody.
 6. **At work or at school** a proxy can stand between you and the internet. Switch on "Use the proxy of Windows" in the settings. Version 0.2.1 does not have that yet.
 
 When a source fails, the last good answer mostly stays, and it tries again by itself. A ping and the sound show nothing while they fail, because an old value would look like a new one. A [helper](HELPERS.md) that has failed five times in a row waits until you press "Allow" again on the page of the skin.

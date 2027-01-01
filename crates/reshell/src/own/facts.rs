@@ -16,7 +16,7 @@ use crate::theme::{self, Pick};
 use crate::theme_wall::Heard;
 use crate::words::{self, say};
 use crate::zoom::Zooms;
-use reshell_skin::{Asks, Edge, LeftOut, Passing, Problems, RECYCLE_BIN, Record, Val, whose};
+use reshell_skin::{Asks, Copied, Edge, LeftOut, Passing, Problems, RECYCLE_BIN, Record, Val, whose};
 use std::path::{Path, PathBuf};
 
 /// More mistakes than this are not listed.
@@ -66,7 +66,7 @@ pub struct Facts<'a> {
     /// The programs of the person that it reads, as rows. See `helper_facts.rs`.
     pub helpers: Vec<Record>,
     /// Whether it wants to show what the person has copied, and what they say to that.
-    pub clips: Option<Option<bool>>,
+    pub clips: Option<(Copied, Option<bool>)>,
     /// The folders in which it wants to look for files. None: it does not. And what they say to that.
     pub search: (&'a [String], Option<bool>),
     pub hidden: bool,
@@ -154,8 +154,9 @@ pub fn tile(t: Option<Tile>) -> Record {
 fn waits(f: &Facts) -> bool {
     let asks = !f.asks.nothing() && f.answer.is_none();
     let open = |r: &Record| !["allowed", "refused"].iter().any(|n| r[*n].holds());
-    let apart =
-        f.helpers.iter().any(open) || f.clips == Some(None) || !f.search.0.is_empty() && f.search.1.is_none();
+    let apart = f.helpers.iter().any(open)
+        || f.clips.is_some_and(|c| c.1.is_none())
+        || !f.search.0.is_empty() && f.search.1.is_none();
     f.ever && (asks || apart || f.fills.iter().any(|q| q.waits) || f.changes.iter().any(|c| c.1.is_none()))
 }
 
@@ -211,10 +212,18 @@ fn apart(id: &str, what: String, answer: Option<bool>, yes: String, no: String) 
     ])
 }
 
-fn clips(answer: Option<bool>) -> Record {
-    let what = say!(
+fn clips((more, answer): (Copied, Option<bool>)) -> Record {
+    let mut what = say!(
         "show the texts that you have copied, put one back on the clipboard, and take them out of Windows' history"
     );
+    if more.pictures {
+        what += "; ";
+        what += &say!("show the pictures that you have copied");
+    }
+    if more.pins {
+        what += "; ";
+        what += &say!("keep the texts that you pin, encrypted, until you let them go");
+    }
     apart(CLIPS, what, answer, say!("It can see your clipboard history."), say!("It sees nothing of it."))
 }
 

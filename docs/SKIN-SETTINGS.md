@@ -154,7 +154,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard), with `clipboard_pictures` the pictures as well, and with `clipboard_pins` it can pin texts. `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -867,7 +867,7 @@ An action is one of these. A list of them is done one after the other.
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
-| `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. Only in `on.click` and `on.right_click`. |
+| `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. In a list of [what you have copied](#what-you-have-copied-from--clipboard) the text stays, also after a restart. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or goes to the window of the program that sent this [notification](#notifications-from--notifications). Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
@@ -1099,7 +1099,7 @@ text = "Graphics {data.gpu.value:0}%"
 | "search" | The names of files in some folders and in all folders inside them | When other letters are typed |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
 | "questions" | What waits for your answer: new notifications with buttons, and programs that ask | When it changes. Notifications as above |
-| "clipboard" | The texts in Windows' clipboard history | When it changes |
+| "clipboard" | The texts in Windows' clipboard history, and the pictures | When it changes |
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
@@ -1997,17 +1997,35 @@ on.click = "dismiss copied"
 
 `data.copied.count` is how many there are. An entry has `item.text`, up to 1,000 characters, and `item.time`. A search with `find` looks at the text.
 
+**Pictures and pins** are more than that, so each needs a line of its own:
+
+```toml
+[permissions]
+clipboard = true
+clipboard_pictures = true
+clipboard_pins = true
+```
+
+| With | An entry also has | |
+|---|---|---|
+| `clipboard_pictures` | `item.picture`, `item.width` and `item.height` | A screenshot, for example. Show it with `type = "image"` and `of = "item.picture"`. The size is its real one, and the skin gets a small copy. It has no `item.text` |
+| `clipboard_pins` | `item.pinned` | `"pin item"` pins a text, and lets it go again. What is pinned comes first and is there after a restart. Pictures cannot be pinned |
+
+The skin `clips` does all of it. A part can look different for each kind: `when."item.picture" = { content = ["picture"] }`.
+
 - **Reshell asks you first**, once for the skin, and says that passwords and codes can be among them. This question stands apart from all others
-  that the skin has: after a no the rest of it goes on. Until you have said yes, the source stays `waiting`. That one yes is for showing, putting back, taking out and clearing.
-- **Reshell keeps nothing of it.** Windows has the history. Reshell reads it while an open panel shows it, and forgets it after that. What you copy is never in a message, in `crash.txt`
+  that the skin has: after a no the rest of it goes on. Until you have said yes, the source stays `waiting`. That one yes is for showing, putting back, taking out and clearing. Pictures and pins are in the same question, each on a line of its own, and a skin that wants them later asks again.
+- **Reshell keeps nothing of it, but for what you pin.** Windows has the history. Reshell reads it while an open panel shows it, and forgets it after that. What you copy is never in a message, in `crash.txt`
   or in a picture of a skin.
 - **What a program marks as not for the history is not there**, as password managers do. Windows leaves it out, and Reshell looks for the marks once more. A program that only uses the old mark
   `Clipboard Viewer Ignore` is not known to Windows. What you copy there is in the history, here and with the Windows key and V.
-- Texts only. Pictures and files are left out. A long text is cut off in the list, and all of it is put back.
-- `"dismiss item"` takes one out of Windows' history, also when it is pinned. `"dismiss copied"` empties it as "Clear all" in Windows does: pictures go too, and what
+- **What you pin is kept by Reshell**, because Windows lets no program pin something in its history. It is in `pins.toml` beside your settings, and Windows encrypts it for your account. At most 50 texts of up to 100,000 characters,
+  without their formatting. All skins with `clipboard_pins` show the same ones. What you pin with the Windows key and V is another list, and Windows tells nobody what is in it.
+- Files are left out. A long text is cut off in the list, and all of it is put back.
+- `"dismiss item"` takes one out of Windows' history, also when it is pinned there. One that is pinned here is let go, and taken out of the history as well. `"dismiss copied"` empties it as "Clear all" in Windows does: pictures go too, and what
   is pinned stays. Neither can be taken back.
-- Windows keeps the last 25, and those that you pin. After a restart only the pinned ones are left.
-- The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
+- Windows keeps the last 25, and those that you pin with the Windows key and V. After a restart only the pinned ones are left.
+- The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`, also for what is pinned. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
   with `"settings clipboard"`.
 
 ### Events, tasks and notes: `from = "items"`

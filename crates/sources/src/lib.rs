@@ -65,7 +65,7 @@ pub use asks::{AskNews, Asks, Reply, ask, door};
 pub use batteries::{Batteries, Battery, Powered};
 pub use binned::{Binned, RECYCLE_BIN, came_from};
 pub use books::{Books, BooksNews, Place};
-pub use clips::{Clip, Clips, LONGEST_CLIP, MOST_CLIPS};
+pub use clips::{Clip, ClipNews, Clips, LONGEST_CLIP, MOST_CLIPS, Shrunk, plain as plain_clip};
 pub use counters::{Counter, Counters, Join, Reading};
 pub use drives::{COMPUTER, Disk};
 pub use fetch::Trouble;

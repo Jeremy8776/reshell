@@ -198,6 +198,8 @@ pub struct App {
     pub tray_icons: TrayIcons,
     pub files: Files,
     pub thumbs: Thumbs,
+    /// The copied texts that the person has pinned.
+    pub pins: crate::pins::Pins,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<Combo>,
@@ -317,6 +319,7 @@ impl App {
             tray_icons: TrayIcons::default(),
             files: Files::default(),
             thumbs: Thumbs::default(),
+            pins: crate::pins::Pins::new(crate::home::folder()),
             shortcut: Shortcut::default(),
             chosen: None,
             windows_key: WindowsKey::default(),

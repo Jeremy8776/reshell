@@ -377,6 +377,10 @@ impl Session {
                 Action::ShowItem => self.effects.extend(who.app.map(Effect::ShowWindow)),
                 Action::StartItem => self.effects.extend(who.app.map(Effect::Launch)),
                 Action::PressItem(b) => self.effects.extend(who.app.map(|id| Effect::Press(id, b))),
+                Action::PinItem if self.clip(skin, &who.key).is_some() => {
+                    let may = skin.clipboard.is_some_and(|c| c.pins);
+                    self.effects.extend(self.clip(skin, &who.key).filter(|_| may).map(Effect::PinClip));
+                }
                 Action::PinItem => {
                     let bar = self.of_windows(skin, &who.key);
                     self.effects.extend(who.app.map(if bar { Effect::PinToBar } else { Effect::Pin }))

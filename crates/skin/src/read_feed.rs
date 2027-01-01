@@ -1,6 +1,7 @@
 //! Reads `[data.name]`, and looks for mistakes about sources that only show when the whole file has been read.
 use crate::ask::{check_folder, placeholder};
 use crate::branches::{files_of, tree_of};
+use crate::copied::Copied;
 use crate::feed::*;
 use crate::mixer::Heard;
 use crate::read::{Seen, named};
@@ -88,7 +89,8 @@ fn one(s: &Section) -> Option<Origin> {
         From::Media => Origin::Media,
         From::Notices => Origin::Notices,
         From::Questions => Origin::Questions,
-        From::Clips => Origin::Clips,
+        // What more it gets is in the permissions, which are read later.
+        From::Clips => Origin::Clips(Copied::default()),
         From::NewFiles => Origin::NewFiles,
         From::Items => Origin::Items(crate::items::read(s)?),
         From::Web => Origin::Web(Box::new(read_web::read(s)?)),
@@ -290,7 +292,7 @@ pub(crate) fn listed(skin: &Skin, fits: &dyn Fn(&str) -> bool) -> bool {
 pub fn entry_action(rd: &Reader, skin: &Skin, at: usize, a: &Action) {
     let folder = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Folder { .. }));
     let search = |n: &str| skin.feed(n).is_some_and(|f| matches!(f.from, Origin::Search { .. }));
-    let (notices, clips) = (|n: &str| is(skin, n, Origin::Notices), |n: &str| is(skin, n, Origin::Clips));
+    let (notices, clips) = (|n: &str| is(skin, n, Origin::Notices), |n: &str| skin.has_clips(n));
     let questions = |n: &str| skin.has_questions(n);
     let pages = |n: &str| matches!(skin.feed(n).map(|f| &f.from), Some(Origin::Web(w)) if w.link.is_some());
     let listed = |fits: &dyn Fn(&str) -> bool| listed(skin, fits);
@@ -360,7 +362,7 @@ pub fn check(rd: &Reader, src: &str, skin: &Skin, seen: &Seen) {
         if matches!(f.from, Origin::Notices | Origin::Questions) && !skin.asks.notifications {
             rd.report(*at, "this needs permission: add notifications = true under [permissions]");
         }
-        if f.from == Origin::Clips && !skin.clipboard {
+        if matches!(f.from, Origin::Clips(_)) && skin.clipboard.is_none() {
             rd.report(*at, "this needs permission: add clipboard = true under [permissions]");
         }
         if let Origin::Items(i) = &f.from {
