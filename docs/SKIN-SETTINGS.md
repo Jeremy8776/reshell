@@ -68,6 +68,8 @@ What each one shows:
 | [launcher](../skins/launcher/skin.toml) | A search for programs and in what you have copied, with the arrows and Enter, and a script that does sums |
 | [start](../skins/start/skin.toml) | A Start panel: pinned, recent and all programs, search and power |
 | [sound](../skins/sound/skin.toml) | Bars on the desktop that move with whatever plays |
+| [charge](../skins/charge/skin.toml) | The batteries of your mouse, headset and so on, with a card when one is low |
+| [mixer](../skins/mixer/skin.toml) | The volume of each program, your speakers and headphones, and the microphone |
 | [player](../skins/player/skin.toml) | What is playing, with its cover and buttons, and the load of the graphics card |
 | [files](../skins/files/skin.toml) | The files of your desktop in a panel, and the way into a folder and back |
 | [desktop](../skins/desktop/skin.toml) | The files of your desktop on the wallpaper, in place of Windows' own icons |
@@ -152,7 +154,7 @@ text_size = 30
 | `my` | First values of your own, such as `size = 0.5` or `notes = ["one", "two"]`. Use them as `my.size`. |
 | `data` | `load_every`: seconds between two readings of the load (0.5 to 60). Default 2. A group in it, such as `[data.song]`, is a [source](#data-sources) of more values. |
 | `ask` | What the person fills in, such as a town or a key: `[ask.town]`. Use it as `ask.town`. See [What the person fills in](#what-the-person-fills-in-ask). At most 20. |
-| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard). `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
+| `permissions` | `programs`: the programs that `start` may open, such as `["notepad"]`. At most 20. `control`: what it may change on the computer, see [below](#the-computer-itself). `launch`: true lets it start the installed programs that you choose in it. `tray`: true lets it pass your clicks on to the [icons beside the clock](#the-icons-beside-the-clock). `folders`: the [folders](#files-from--folder) whose names it shows, such as `["Desktop"]`. At most 20. `search`: the folders in which it [looks for files](#files-by-a-part-of-their-name-from--search), such as `["Documents"]`. At most 20. `change`: those of them in which it [changes files](#changing-files) when you say so, such as `["Desktop"]`. `web`: the [web addresses](#web-from--web) it gets data from, such as `["api.open-meteo.com"]`, and what it may [ping](#whether-something-answers-from--ping), such as `"ping 192.168.1.1"`. At most 20 together. `helpers`: the [programs of yours](#helpers-from--helper) whose answers it shows, by their names, such as `["gpu"]`. `notifications`: true lets it show your [notifications](#notifications-from--notifications). `clipboard`: true lets it show [what you have copied](#what-you-have-copied-from--clipboard), with `clipboard_pictures` the pictures as well, and with `clipboard_pins` it can pin texts. `windows`: true lets it [arrange the windows](#the-windows-of-your-programs) of your programs. `items`: the kinds of [events, tasks and notes](#events-tasks-and-notes-from--items) that it shows, such as `["event", "task"]`. `keep`: those of them that it may add, tick off and remove, such as `["task"]`. |
 | `windows` | How it [arranges the windows](#the-windows-of-your-programs) of your programs: `[windows.main]`. At most 16. |
 | `panel` | The panels: `[panel.bar]`. At most 32. |
 | `part` | The parts: `[part.clock]`. At most 400. |
@@ -865,7 +867,7 @@ An action is one of these. A list of them is done one after the other.
 | `"start notepad"` | Starts a program from `programs`. |
 | `"start item"` | Starts the program of this list entry. Only in `on.click`. |
 | `"press item"` | Clicks the icon beside the clock of this list entry. Only in `on.click` and `on.right_click`. |
-| `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. Only in `on.click` and `on.right_click`. |
+| `"pin item"` | Pins the program of this list entry, or lets it go. In a list of windows, or a panel about one, it is pinned to the bar. In a list of [what you have copied](#what-you-have-copied-from--clipboard) the text stays, also after a restart. Only in `on.click` and `on.right_click`. |
 | `"open item"` | Opens the file or folder of this list entry, as Explorer would, also one that a [search](#files-by-a-part-of-their-name-from--search) has found, or goes to the window of the program that sent this [notification](#notifications-from--notifications). Only in `on.click`. |
 | `"reveal item"` | Shows the file or folder of this list entry in Explorer, marked. Only in `on.click` and `on.right_click`. |
 | `"copy item"` | Puts the file or folder of this list entry on the clipboard, as Explorer does. Paste it wherever files can go. A text of the [clipboard history](#what-you-have-copied-from--clipboard) is put back on the clipboard. Only in `on.click` and `on.right_click`. |
@@ -909,6 +911,10 @@ An action is one of these. A list of them is done one after the other.
 | `"windows start"` | Opens Windows' own Start, as Ctrl and Esc do. A hidden Windows taskbar comes out with it. Only in `on.click`. |
 | `"show desktop"` | Puts all windows down, or brings them back. Only in `on.click`. |
 | `"next language"` | Asks the program in use to take the next keyboard language that Windows has. Only in `on.click`. |
+| `"mute item"` | Mutes the program, output or microphone of this list entry, or lets it be heard again. See [each program by itself](#each-program-by-itself-from--mixer). Only in `on.click`, `on.right_click` and `on.middle_click`, as the next three. |
+| `"use item"` | Uses this output or microphone from now on. |
+| `"next output"` | Goes on to the next output, such as from the speakers to the headphones and back. |
+| `"mute microphone"` | Mutes the microphone in use, or lets it be heard again. |
 | `"empty my.search"` | Makes a text of your own empty. |
 | `"run add"` | Calls this function of the panel's script. |
 | `"wait 300"` | Waits so many milliseconds. |
@@ -979,6 +985,7 @@ when."not wifi" = { opacity = 0.5 }
 | In `control` | Allows |
 |---|---|
 | `"volume"` | `"volume 50"`, `"volume +5"`, `"volume -5"`, `"flip muted"`, and a slider with `value = "volume"` |
+| `"mixer"` | `"mute item"`, `"use item"`, `"next output"`, `"mute microphone"`, and a slider with `value = "item.volume"`, for [each program by itself](#each-program-by-itself-from--mixer) |
 | `"brightness"` | `"brightness 80"`, `"brightness +10"`, and a slider with `value = "brightness"` |
 | `"wifi"` | `"set wifi"`, `"clear wifi"`, `"flip wifi"` |
 | `"bluetooth"` | `"set bluetooth"`, `"clear bluetooth"`, `"flip bluetooth"` |
@@ -1092,12 +1099,14 @@ text = "Graphics {data.gpu.value:0}%"
 | "search" | The names of files in some folders and in all folders inside them | When other letters are typed |
 | "notifications" | The notifications that Windows has kept, with all they say | Every 3 seconds |
 | "questions" | What waits for your answer: new notifications with buttons, and programs that ask | When it changes. Notifications as above |
-| "clipboard" | The texts in Windows' clipboard history | When it changes |
+| "clipboard" | The texts in Windows' clipboard history, and the pictures | When it changes |
 | "new_files" | The kinds of files that Windows and the programs offer to make, see [new files](#new-files) | Once, when a panel that shows it opens |
 | "items" | Events, tasks and notes, those in Reshell and those in everything that you have connected | When something in them changes, and at midnight |
 | "web" | JSON or [news](#news-read--feed) from one web address | `every` so many seconds, 60 to 86400. Default 900 |
 | "ping" | Whether something answers in the network, and how fast | `every` so many seconds, 5 to 3600. Default 30 |
 | "sound" | How loud the sound of the computer is now, from low to high tones | About 30 times a second while something plays |
+| "mixer", "outputs", "microphones" | The volume of each program, and your speakers, headphones and microphones | When something about them changes |
+| "batteries" | How full the batteries of your mouse, headset, keyboard and controllers are | Every 5 minutes, and when something is plugged in |
 | "helper" | What a [program of yours](HELPERS.md) says | When it says something new, 10 times a second at most |
 
 A source is read only while a panel that shows it is open. Skins with the same source share one reading. A skin can have at most 20 sources.
@@ -1988,17 +1997,35 @@ on.click = "dismiss copied"
 
 `data.copied.count` is how many there are. An entry has `item.text`, up to 1,000 characters, and `item.time`. A search with `find` looks at the text.
 
+**Pictures and pins** are more than that, so each needs a line of its own:
+
+```toml
+[permissions]
+clipboard = true
+clipboard_pictures = true
+clipboard_pins = true
+```
+
+| With | An entry also has | |
+|---|---|---|
+| `clipboard_pictures` | `item.picture`, `item.width` and `item.height` | A screenshot, for example. Show it with `type = "image"` and `of = "item.picture"`. The size is its real one, and the skin gets a small copy. It has no `item.text` |
+| `clipboard_pins` | `item.pinned` | `"pin item"` pins a text, and lets it go again. What is pinned comes first and is there after a restart. Pictures cannot be pinned |
+
+The skin `clips` does all of it. A part can look different for each kind: `when."item.picture" = { content = ["picture"] }`.
+
 - **Reshell asks you first**, once for the skin, and says that passwords and codes can be among them. This question stands apart from all others
-  that the skin has: after a no the rest of it goes on. Until you have said yes, the source stays `waiting`. That one yes is for showing, putting back, taking out and clearing.
-- **Reshell keeps nothing of it.** Windows has the history. Reshell reads it while an open panel shows it, and forgets it after that. What you copy is never in a message, in `crash.txt`
+  that the skin has: after a no the rest of it goes on. Until you have said yes, the source stays `waiting`. That one yes is for showing, putting back, taking out and clearing. Pictures and pins are in the same question, each on a line of its own, and a skin that wants them later asks again.
+- **Reshell keeps nothing of it, but for what you pin.** Windows has the history. Reshell reads it while an open panel shows it, and forgets it after that. What you copy is never in a message, in `crash.txt`
   or in a picture of a skin.
 - **What a program marks as not for the history is not there**, as password managers do. Windows leaves it out, and Reshell looks for the marks once more. A program that only uses the old mark
   `Clipboard Viewer Ignore` is not known to Windows. What you copy there is in the history, here and with the Windows key and V.
-- Texts only. Pictures and files are left out. A long text is cut off in the list, and all of it is put back.
-- `"dismiss item"` takes one out of Windows' history, also when it is pinned. `"dismiss copied"` empties it as "Clear all" in Windows does: pictures go too, and what
+- **What you pin is kept by Reshell**, because Windows lets no program pin something in its history. It is in `pins.toml` beside your settings, and Windows encrypts it for your account. At most 50 texts of up to 100,000 characters,
+  without their formatting. All skins with `clipboard_pins` show the same ones. What you pin with the Windows key and V is another list, and Windows tells nobody what is in it.
+- Files are left out. A long text is cut off in the list, and all of it is put back.
+- `"dismiss item"` takes one out of Windows' history, also when it is pinned there. One that is pinned here is let go, and taken out of the history as well. `"dismiss copied"` empties it as "Clear all" in Windows does: pictures go too, and what
   is pinned stays. Neither can be taken back.
-- Windows keeps the last 25, and those that you pin. After a restart only the pinned ones are left.
-- The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
+- Windows keeps the last 25, and those that you pin with the Windows key and V. After a restart only the pinned ones are left.
+- The history can be off in Windows Settings, System, Clipboard. Then the source has `failed`, also for what is pinned. Reshell never switches it on. A skin with `control = ["settings"]` can open that page
   with `"settings clipboard"`.
 
 ### Events, tasks and notes: `from = "items"`
@@ -2326,6 +2353,112 @@ rotate = -90
 - It costs work only while something plays and an open panel shows it. After two seconds of silence it stops, so it does not keep the computer awake.
 - Bars made of meters or shapes only change their size, which is cheap. A text such as `{data.sound.level}` would be painted again 30 times a second.
 - A meter that stands upright is one that is turned: `rotate = -90` in a stack that is as narrow as the bar. The skin [sound](../skins/sound/skin.toml) does that.
+
+### Each program by itself: `from = "mixer"`
+
+Three sources about the sound: `"mixer"` has an entry for each program that has opened it, `"outputs"` one for each of your speakers and headphones, and `"microphones"` one for each microphone.
+
+```toml
+[permissions]
+control = ["mixer"]
+
+[data.programs]
+from = "mixer"
+
+[part.programs]
+type = "list"
+of = "data.programs"
+each = "program"
+direction = "column"
+
+[part.program]
+type = "row"
+gap = 10
+content = ["icon", "name", "level"]
+on.click = "mute item"
+when."item.muted" = { opacity = 0.5 }
+
+[part.icon]
+type = "icon"
+of = "item"
+size = 20
+
+[part.name]
+text = "{item.name}"
+width = 120
+
+[part.level]
+type = "slider"
+value = "item.volume"
+width = 140
+```
+
+| Value of an entry | Meaning |
+|---|---|
+| `item.name` | What the program or the device is called. |
+| `item.volume` | How loud it is, 0 to 1. A slider with this value sets it. |
+| `item.percent` | The same from 0 to 100, for a text. |
+| `item.muted` | It is muted. |
+| `item.playing` | Programs only: it plays something now. |
+| `item.used` | Outputs and microphones only: it is the one in use. |
+
+- `data.programs.count` says how many there are. For outputs and microphones the source also has `name`, `volume`, `percent` and `muted` of the one in use.
+- **Showing it needs no permission. Changing it needs `control = ["mixer"]`**, which is another question than the one for `"volume"`: that one is about the sound as a whole.
+- The volume of a program is a part of the whole volume, as in the mixer of Windows. Windows remembers it, and the program has it again next time.
+- Pulling the slider of a muted entry up lets it be heard again.
+- `"use item"` also takes calls along, unless you have set another device for calls in Windows. It uses a way of Windows that Microsoft has not written down, as other mixers do. If Windows refuses, nothing changes.
+- An output for a single program cannot be chosen here. Windows Settings has that under System, Sound, Volume mixer.
+- Names are short: "Headphones (HyperX Cloud Alpha)" is shown as "HyperX Cloud Alpha". Two that would have the same name keep the long one.
+- Windows' own sounds are not in the list. The icon of a program is its own, with `type = "icon"` and `of = "item"`.
+- Windows says when something changes, so an open mixer costs no work while nothing does. The skin [mixer](../skins/mixer/skin.toml) shows all three.
+
+### Batteries of your devices: `from = "batteries"`
+
+An entry for each mouse, headset, keyboard, controller and so on that has a battery and says how full it is. The battery of a laptop is not here: that is the [live value](#live-values) `{battery}`.
+
+```toml
+[data.power]
+from = "batteries"
+
+[part.all]
+type = "list"
+of = "data.power"
+each = "device"
+direction = "column"
+
+[part.device]
+type = "row"
+gap = 8
+content = ["ring", "name"]
+
+[part.ring]
+type = "meter"
+shape = "ring"
+value = "item.level"
+when."item.low" = { fill = "#ff9d76" }
+
+[part.name]
+text = "{item.name}: {item.percent}"
+```
+
+| Value of an entry | Meaning |
+|---|---|
+| `item.name` | What the device is called, such as "G Pro". |
+| `item.kind` | "mouse", "keyboard", "headphones", "controller" or "other", such as a speaker. |
+| `item.level` | How full it is, 0 to 1. For a meter. |
+| `item.percent` | The same from 0 to 100, for a text. A dash while it charges and has not said it. |
+| `item.charging` | It charges. |
+| `item.low` | It has 15 per cent or less and does not charge. |
+| `item.rough` | It only knows four steps, as many controllers do, so the number is about right at most. |
+| `item.away` | It is asleep or switched off, and the rest is what it said last. After an hour it leaves the list. |
+
+- The list has the emptiest one first. `data.power.count` says how many there are. `name`, `kind`, `level`, `percent`, `charging` and `low` of the source are those of the emptiest one, or of the emptiest that needs charging when another one hangs on its cable already.
+- **It needs no permission.** Names and levels cannot leave the computer, and the page of the skin says that it shows them.
+- **They are only asked.** Each maker has a question of its own for this, which goes to the device or its receiver by USB. Nothing in them is changed. A test fails when anything else would be sent.
+- Two programs can ask at the same time. If the program of the maker has a device to itself, its last level stays.
+- Keyboards and speakers are there when they are connected by Bluetooth and tell Windows their level. Keyboards with a receiver of their own are not.
+- While a device charges, many say too much, because the cable lifts the voltage. It is right again some minutes later.
+- `on.change = { of = "data.power.low", do = "run look" }` in a panel tells its script when one gets low. The skin [charge](../skins/charge/skin.toml) shows a card then.
 
 ## What the person fills in: `ask`
 

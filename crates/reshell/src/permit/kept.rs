@@ -3,7 +3,7 @@
 //! Invariant: what makes no sense allows nothing, so the person is asked again. It takes no other answer with it.
 use crate::settings::quoted;
 use crate::store;
-use reshell_skin::{Asks, Control, ItemKind};
+use reshell_skin::{Asks, Control, Copied, ItemKind};
 use std::path::Path;
 
 const NAME: &str = "permissions.toml";
@@ -30,6 +30,8 @@ pub struct ChangeAnswer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClipAnswer {
     pub skin: String,
+    /// Nothing but the texts, in an answer from before there was more.
+    pub more: Copied,
     pub allowed: bool,
 }
 
@@ -125,7 +127,9 @@ fn parse(text: &str) -> (Kept, bool) {
     let clip = |v: &toml::de::DeValue| {
         let t = v.as_table()?;
         let skin = t.get("skin")?.get_ref().as_str()?.to_string();
-        Some(ClipAnswer { skin, allowed: t.get("allowed")?.get_ref().as_bool()? })
+        let flag = |n| t.get(n).is_some_and(|v| v.get_ref().as_bool() == Some(true));
+        let more = Copied { pictures: flag("pictures"), pins: flag("pins") };
+        Some(ClipAnswer { skin, more, allowed: t.get("allowed")?.get_ref().as_bool()? })
     };
     let search = |v: &toml::de::DeValue| {
         let t = v.as_table()?;
@@ -200,7 +204,9 @@ pub fn write(place: &Path, all: &Kept) -> Result<(), String> {
         text += &format!("\n[[change]]\nskin = {skin}\nfolder = {folder}\nallowed = {}\n", c.allowed);
     }
     for c in &all.clips {
-        text += &format!("\n[[clipboard]]\nskin = {}\nallowed = {}\n", quoted(&c.skin), c.allowed);
+        let flag = |on: bool, name: &str| if on { format!("{name} = true\n") } else { String::new() };
+        let more = flag(c.more.pictures, "pictures") + &flag(c.more.pins, "pins");
+        text += &format!("\n[[clipboard]]\nskin = {}\n{more}allowed = {}\n", quoted(&c.skin), c.allowed);
     }
     for s in &all.searches {
         let folders: Vec<String> = s.folders.iter().map(|f| quoted(f)).collect();
@@ -248,7 +254,11 @@ mod tests {
         let all = Kept {
             skins: vec![one(r"E:\skins\it's", true), one(r"\\?\C:\new", false)],
             changes: vec![change("Desktop", true), change(r"D:\a b", false)],
-            clips: vec![ClipAnswer { skin: r"E:\it's".into(), allowed: true }],
+            clips: vec![ClipAnswer {
+                skin: r"E:\it's".into(),
+                more: Copied { pictures: true, pins: true },
+                allowed: true,
+            }],
             searches: vec![SearchAnswer {
                 skin: r"E:\it's".into(),
                 folders: vec!["Music".into(), r"D:\it's".into()],

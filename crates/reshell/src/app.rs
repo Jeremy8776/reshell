@@ -122,6 +122,8 @@ pub struct App {
     /// Which skins, where, and in which colours, under a name.
     pub layouts: Layouts,
     pub layout_page: crate::own::LayoutPage,
+    /// What a layout that was chosen still has to do.
+    pub also: crate::also::Waits,
     pub theme_page: crate::own::ThemePage,
     pub connect_page: crate::own::ConnectPage,
     pub add_page: crate::own::AddPage,
@@ -196,6 +198,8 @@ pub struct App {
     pub tray_icons: TrayIcons,
     pub files: Files,
     pub thumbs: Thumbs,
+    /// The copied texts that the person has pinned.
+    pub pins: crate::pins::Pins,
     pub shortcut: Shortcut,
     /// The shortcut in the settings.
     pub chosen: Option<Combo>,
@@ -257,6 +261,7 @@ impl App {
             remembered: Remembered::read(&crate::home::folder()),
             layouts: Layouts::read(&crate::home::folder()),
             layout_page: Default::default(),
+            also: Default::default(),
             theme_page: Default::default(),
             connect_page: Default::default(),
             add_page: Default::default(),
@@ -314,6 +319,7 @@ impl App {
             tray_icons: TrayIcons::default(),
             files: Files::default(),
             thumbs: Thumbs::default(),
+            pins: crate::pins::Pins::new(crate::home::folder()),
             shortcut: Shortcut::default(),
             chosen: None,
             windows_key: WindowsKey::default(),

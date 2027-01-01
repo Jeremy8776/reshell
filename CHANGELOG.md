@@ -4,6 +4,19 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
+## Not released yet
+
+### New
+
+- **A volume for each program.** The skin `mixer` is a speaker on the bar: each program has a slider and a mute, a click uses other speakers or headphones, and the microphones are there as well. A right click on the speaker goes on to the next output.
+- **The batteries of your mouse, headset, keyboard and controllers.** The skin `charge` is a ring on the bar with the emptiest one, a click shows all, and a card tells you when one is low. It knows Logitech, Razer, SteelSeries, Corsair, HyperX, ASUS, Glorious and others, Xbox and PlayStation controllers, and whatever tells Windows its level by Bluetooth.
+- **What you have copied, with a search, pins and pictures.** The skin `clips` is a clipboard on the bar: type to search, press Enter, and paste with Ctrl+V. A text that you pin is there after a restart too. It uses the history of Windows, and only what you pin is kept by Reshell, encrypted. Reshell asks you once.
+- **Layouts do more.** Click "Also" beside a layout, and it sets the speakers and the volume, the brightness of each screen, and opens and closes programs. "Go back to how it was" brings the sound and the brightness back. [How it works](docs/GUIDE.md#layouts).
+- **For skin makers:** `clipboard_pictures` and `clipboard_pins` under `[permissions]`, and `"pin item"` in a list of what was copied. [How to use them](docs/SKIN-SETTINGS.md#what-you-have-copied-from--clipboard).
+- **For skin makers:** the source `"batteries"`. [How to use it](docs/SKIN-SETTINGS.md#batteries-of-your-devices-from--batteries).
+- **For skin makers:** the sources `"mixer"`, `"outputs"` and `"microphones"`, sliders with `value = "item.volume"`, and the actions `"mute item"`, `"use item"`, `"next output"` and `"mute microphone"`, with `control = ["mixer"]`.
+  [How to use them](docs/SKIN-SETTINGS.md#each-program-by-itself-from--mixer).
+
 ## 0.3.2 (01/01/2027)
 
 ### New

@@ -3,6 +3,7 @@
 //! It takes no keys, apart from a shortcut and the Windows key alone if the person wants that. It starts with
 //! Windows only when that is switched on. It leaves the taskbar alone unless it is told to hide it; how it is given back whatever happens is in `docs/TASKBAR-RECOVERY.md`.
 mod act;
+mod also;
 mod alt_tab;
 mod answers;
 mod app;
@@ -14,6 +15,7 @@ mod band;
 mod bar_pins;
 mod bars;
 mod base;
+mod batteries;
 mod blocks;
 mod bonds;
 mod carry;
@@ -66,6 +68,7 @@ mod load;
 mod menu;
 mod merged;
 mod mirror;
+mod mixer;
 mod notice;
 mod notifications;
 mod obeying;
@@ -77,6 +80,7 @@ mod package;
 mod paint;
 mod passed_on;
 mod permit;
+mod pins;
 mod preview;
 mod programs;
 mod question;

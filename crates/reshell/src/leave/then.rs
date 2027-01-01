@@ -95,15 +95,21 @@ mod tests {
     #[test]
     fn only_the_last_click_waits_and_only_for_its_own_wish() {
         let mut a = After::default();
-        a.remember(1, Wish::Clips);
+        a.remember(1, Wish::Clips(Default::default()));
         assert!(a.waiting.is_empty(), "nothing was being done");
         a.doing = Some(Effect::ClearClips);
-        a.remember(1, Wish::Clips);
+        a.remember(1, Wish::Clips(Default::default()));
         a.doing = Some(Effect::PutBack(7));
-        a.remember(1, Wish::Clips);
-        a.remember(2, Wish::Clips);
+        a.remember(1, Wish::Clips(Default::default()));
+        a.remember(2, Wish::Clips(Default::default()));
         assert!(a.take(1, &Wish::Change("Desktop".into())).is_none());
-        assert!(matches!(a.take(1, &Wish::Clips).unwrap().then, Then::Effect(Effect::PutBack(7))));
-        assert!(a.take(1, &Wish::Clips).is_none() && a.take(2, &Wish::Clips).is_some());
+        assert!(matches!(
+            a.take(1, &Wish::Clips(Default::default())).unwrap().then,
+            Then::Effect(Effect::PutBack(7))
+        ));
+        assert!(
+            a.take(1, &Wish::Clips(Default::default())).is_none()
+                && a.take(2, &Wish::Clips(Default::default())).is_some()
+        );
     }
 }

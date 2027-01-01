@@ -180,10 +180,13 @@ fn ours_are_seen_put_back_and_taken_out() {
     assert!(before <= ROOM, "there is no room for ours among {before}");
     let own = Own::new();
     let (tx, news) = channel();
-    let mut c = Clips::new(move |a| {
-        let _ = tx.send(a);
+    let shrink = |_: &[u8]| None;
+    let mut c = Clips::new(shrink, move |a| {
+        if let ClipNews::All(a) = a {
+            let _ = tx.send(a);
+        }
     });
-    c.watch(true);
+    c.watch(Some(false));
     next(&news, "the first look", |o| o.is_empty());
     let one = format!("{MARK}, one\r\ntwo lines");
     own.copy(&one, &[]);
@@ -209,7 +212,7 @@ fn ours_are_seen_put_back_and_taken_out() {
     assert!(text_of(&read(own.window)).as_deref() == Some(&one[..]), "it is on the clipboard again");
     c.remove(ours.iter().map(|o| o.id.clone()).collect());
     next(&news, "taken out", |o| o.is_empty());
-    c.watch(false);
+    c.watch(None);
     drop(own);
     println!("entries before: {before}, after: {}", history().len());
 }

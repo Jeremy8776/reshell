@@ -342,6 +342,12 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
 - A skin of a layout that is gone or broken is left out, and the page says which one. The rest still comes.
 - A skin that is in both layouts is not started again unless it has to move, so its script keeps what it knows.
 - The control panel has a page for them, and the menu beside the clock a list, because switching should not need the panel.
+- **What a layout also does** (`also/`, after Scenes, 01/01/2027): the sound output with its volume, the brightness of each screen, and programs to open and to close. Nothing of it is on until the person adds it.
+  - It is taken over from how things are at that moment. So there is no list of outputs to choose from and no number to type, and nothing can be chosen that does not work here.
+  - The volume is set before the output changes, so nothing is too loud for a moment. How it was is read first, and "Go back" has it. The screens answer later, so their part of the way back is added when it comes.
+  - Programs have no way back: what a layout closed may have been finished with. They are asked to close as by their own cross, and never ended.
+  - A command from outside sets the sound and the brightness of a layout, which any program can do by itself anyway, but opens and closes no programs. See "Commands from outside".
+  - A layout with any of this can always be chosen again, because nobody looks all the time whether the sound still is as it says.
 
 ## Scrolling and the keyboard
 
@@ -893,7 +899,7 @@ comes too early, put away, the asker ended, the hook ended, and no skin that may
 
 Found out on 28/12/2026 with small programs of our own and with tests on Windows 11, build 26300:
 
-- **Windows' own history is enough, so Reshell keeps nothing.** A program without a package can read it with `Clipboard.GetHistoryItemsAsync`, put an entry back, take one out and
+- **Windows' own history is enough, so Reshell keeps nothing but what is pinned** (see below). A program without a package can read it with `Clipboard.GetHistoryItemsAsync`, put an entry back, take one out and
   clear it. No file, no encryption and no limit in time were needed. After a restart there is what Windows still has.
 - Microsoft's pages say that a program may use the clipboard only while it is in front. The history could be read without that, also in the background. So it works and is not
   promised, as with the notifications: if a later Windows ends it, the source has `failed` and the rest goes on.
@@ -903,8 +909,12 @@ Found out on 28/12/2026 with small programs of our own and with tests on Windows
   `CanIncludeInClipboardHistory` with 0, both tried with made-up text. Reshell looks for both marks once more before it reads an entry.
 - **The old mark "Clipboard Viewer Ignore" is not honoured by Windows.** It keeps the copy and drops the mark, so Reshell cannot know of it. A program that sets only this one is
   shown, as it is with the Windows key and V.
-- Only texts, at most 100 of them, and 1000 characters of each are shown. Putting one back gives the whole of it, with its formats, because Windows does that by the entry.
-- What was copied is only in memory, only after the yes, and is dropped when nobody shows it. The type that holds it prints no text, so none can get into a message or `crash.txt`.
+- At most 100 entries, and 1000 characters of each text are shown. Putting one back gives the whole of it, with its formats, because Windows does that by the entry.
+- What was copied is only in memory, but for what is pinned, only after the yes, and is dropped when nobody shows it. The type that holds it prints no text, so none can get into a message or `crash.txt`.
+- **Pinned texts are kept by Reshell** (01/01/2027, for the skin `clips`). Windows has no call for pinning an entry of its history, and none that says which are pinned. So a pin is a text in `pins.toml`, encrypted by Windows for the account (DPAPI),
+  as the sign-ins are. Only a click of the person puts one there. Pictures are not pinned: that would be a store of screenshots on the disk.
+- **Pictures and pins are words of their own under `[permissions]`.** Who said yes to texts said nothing about screenshots, nor about keeping something. It stays one question, because three in a row are not read. The kept answer says which of them it covered.
+- **A skin without leave for pictures does not get them**, also while another one shows them: each kind of leave is a source of its own (`About::Clips`). Pictures are read and made smaller on the thread of the history, and only while such a skin is open.
 - `ClearHistory` leaves what is pinned with the Windows key and V, and Reshell shows what is left.
 - If the history is switched off, the source has `failed`. Reshell never switches it on. A skin can open the page with `"settings clipboard"`.
 
@@ -1310,6 +1320,24 @@ How to do each of them is in [install, update, remove](INSTALL.md). The installe
 - Windows can say that a window came to the front up to 15 ms before `GetForegroundWindow` names it (seen on 27/12/2026). So Reshell asks once more after 0.1 seconds
   when the two do not agree. Without that, a panel that closes on a click beside it sometimes stayed open.
 - Only windows that deserve a button on the taskbar count as full-screen. A tool window that fills a screen does not.
+
+## Borrowed from taskbar.cc
+
+Jeremy asked on 01/01/2027 to borrow some of [taskbar.cc](https://taskbar.cc/), nine small programs by Matisse Duffield (MIT), and chose four: Mixer, Charge, Scenes and Clips.
+
+- **Sources and actions, not four programs.** A skin decides how it looks, so any bar can show a mixer, and the skins `mixer`, `charge` and `clips` are only the first ones that do.
+- **Mixer: a permission of its own** (`"mixer"`), and not more under `"volume"`. Who said yes to that one said yes to the volume, not to muting a call.
+- **Seeing needs none**, as with what is playing. Names of programs cannot leave the computer, and a skin that goes online has to say that it sees them.
+- **Choosing an output needs `IPolicyConfig`**, which Microsoft has not written down. Every mixer does it that way, and so did Mixer, from which the few lines in `crates/sources/src/mixer/policy.rs` are. If it ever goes, `"use item"` does nothing and
+  the rest works on. Mixer also sends single programs to other outputs. That is a second unwritten way, and Windows Settings has it, so it is left out.
+- **Charge: its questions are copied, not written again.** Each maker has a language of its own, and a wrong byte to a mouse is worse than no answer. So its files lie unchanged in `vendor/charge`, with its test that lists every question. What is ours is
+  when to ask, what to keep and what a skin sees (`crates/sources/src/batteries`).
+- **It brought a dependency**, `hidapi` (MIT), with its part that is written in Rust for Windows. Without it we would write the finding and opening of devices ourselves.
+- **Every five minutes, and only while a skin shows it.** A battery lasts for days, and each question wakes the device a little. A mouse that sleeps does not answer, so its last level stays for an hour. Nothing is written down.
+- **Keyboards by Bluetooth are ours.** Charge leaves them out. Windows knows their level, so nobody has to be asked.
+- **Clips: only what Windows' history has not.** That program keeps up to some hundred entries in a file of its own. Ours stays with the 25 of Windows, and adds the search, the pictures and the pins. It also presses Ctrl and V for you. Reshell does not:
+  keys that are pressed for somebody can land in the wrong window.
+- **Windows rings, nobody asks.** That is about the mixer. The calls come on threads of Windows, so they only leave a note (`ear.rs`), and one thread looks (`held.rs`). Our own changes carry a mark and are not told back, or a slider would jump under the hand.
 
 ## Documentation
 

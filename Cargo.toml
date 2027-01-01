@@ -20,6 +20,7 @@ reshell-sources = { path = "crates/sources" }
 reshell-taskbar = { path = "crates/taskbar" }
 reshell-tray = { path = "crates/tray" }
 reshell-winkey = { path = "crates/winkey" }
+charge = { path = "vendor/charge" }
 smooth-motion = { path = "vendor/smooth-motion" }
 smooth-shapes = { path = "vendor/smooth-shapes" }
 smooth-compose = { path = "vendor/smooth-compose" }

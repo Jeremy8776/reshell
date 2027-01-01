@@ -104,6 +104,8 @@ pub enum Effect {
     Answer(u64, usize),
     /// Put this text of the clipboard history on the clipboard again.
     PutBack(u64),
+    /// Keep this copied text from now on, or no longer.
+    PinClip(u64),
     /// Empty the clipboard history, but for what is pinned.
     ClearClips,
     /// Keep a new task or note, with this text, on this day.
@@ -123,6 +125,8 @@ pub enum Effect {
     WindowsStart,
     ShowDesktop,
     NextLanguage,
+    /// Change the sound of one program, or which output or microphone is in use.
+    Mix(crate::mixer::Mix),
     /// The person wants to change where folders open. Reshell asks before it takes them from Explorer.
     TakeFolders,
     Control(Order),

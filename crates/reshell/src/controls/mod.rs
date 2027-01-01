@@ -5,7 +5,7 @@
 //! long to answer. They send [`News`]. A change is shown at once, before the computer has carried it out.
 mod address;
 mod energy;
-mod light;
+pub mod light;
 mod net;
 mod power;
 mod sound;
@@ -31,7 +31,9 @@ pub enum News {
     /// The output for sound that is in use now.
     Output(Option<String>),
     /// The lasting names of the screens that answer, the main one first, and their levels.
-    Light(Vec<(u64, u8)>),
+    Light(light::Levels),
+    /// How bright they were before the layout with this number.
+    LitBefore(u32, light::Levels),
     Network(Network),
     Address(Address),
     Radios {
@@ -80,8 +82,8 @@ pub struct Hub {
     /// What is being watched.
     now: Needs,
     sound: Worker<sound::Todo>,
-    light: Worker<light::Todo>,
-    lights: light::Lights,
+    pub light: Worker<light::Todo>,
+    pub lights: light::Lights,
     net: Worker<net::Todo>,
     pub tray: Worker<tray::Todo>,
     energy: energy::Watch,
@@ -123,7 +125,7 @@ impl Hub {
         self.now = n;
     }
     /// Screens do not say when someone uses their own buttons, so they are asked each time a panel opens.
-    fn look_at_light(&mut self) {
+    pub fn look_at_light(&mut self) {
         self.light.send(light::Todo::Read);
     }
 }
@@ -176,16 +178,20 @@ impl App {
     }
 
     pub fn control_news(&mut self, n: News) {
-        if let News::Light(levels) = n {
-            self.hub.lights.learn(levels);
-            self.show_light();
-            return self.look_again(|n| n.brightness);
-        }
+        let n = match n {
+            News::Light(levels) => {
+                self.hub.lights.learn(levels);
+                self.show_light();
+                return self.look_again(|n| n.brightness);
+            }
+            News::LitBefore(turn, was) => return self.lit_before(turn, was),
+            n => n,
+        };
         let mut c = self.data.controls.clone();
         match n {
             News::Sound { volume, muted } => (c.volume, c.muted) = (volume, muted),
             News::Output(o) => c.output = o,
-            News::Light(_) => {}
+            News::Light(_) | News::LitBefore(..) => {}
             News::Network(n) => c.network = Some(n),
             News::Address(a) => c.address = a,
             News::Radios { wifi, bluetooth } => (c.wifi, c.bluetooth) = (wifi, bluetooth),

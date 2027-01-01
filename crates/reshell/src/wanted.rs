@@ -3,7 +3,7 @@
 use crate::words::{self, say};
 use reshell_address::Target;
 use reshell_items::Span;
-use reshell_skin::{Feed, FileSort, FolderView, Origin, Reads, Skin};
+use reshell_skin::{Copied, Feed, FileSort, FolderView, Heard, Origin, Reads, Skin};
 use reshell_sources::{Counter, Cut, Join, Look, Page, Quest, Sort};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -17,7 +17,7 @@ pub enum About {
     Folder(Look),
     Notices,
     Questions,
-    Clips,
+    Clips(Copied),
     NewFiles,
     /// With what is looked for.
     Search(Quest),
@@ -28,6 +28,10 @@ pub enum About {
     Ping(Target),
     /// With the number of bands.
     Sound(u8),
+    /// Each program that plays something, or each output or microphone.
+    Mixer(Heard),
+    /// How full mice, headsets and so on are.
+    Batteries,
     /// What this helper says, and what is taken out of it.
     Helper(String, Cut),
 }
@@ -46,7 +50,8 @@ pub struct Wanted {
     /// Also for questions, which some of them are.
     pub notices: bool,
     pub questions: bool,
-    pub clips: bool,
+    /// What each of the skins gets beside the texts.
+    pub clips: BTreeSet<Copied>,
     pub new_files: bool,
     pub quests: BTreeSet<Quest>,
     pub items: BTreeSet<Span>,
@@ -54,6 +59,8 @@ pub struct Wanted {
     pub pings: Vec<(Target, Duration)>,
     /// In how many bands.
     pub sound: BTreeSet<u8>,
+    pub mixer: BTreeSet<Heard>,
+    pub batteries: bool,
     /// With all that is taken out of what each says.
     pub helpers: BTreeMap<String, Vec<Cut>>,
 }
@@ -67,9 +74,11 @@ pub fn about(f: &Feed, inside: &[String], now: &Shows, pages: &Pages) -> Option<
         Origin::Media => About::Media,
         Origin::Ping { host, .. } => About::Ping(host.clone()),
         Origin::Sound { bands } => About::Sound(*bands),
+        Origin::Mixer(h) => About::Mixer(*h),
+        Origin::Batteries => About::Batteries,
         Origin::Notices => About::Notices,
         Origin::Questions => About::Questions,
-        Origin::Clips => About::Clips,
+        Origin::Clips(c) => About::Clips(*c),
         Origin::NewFiles => About::NewFiles,
         Origin::Search { folders, .. } => {
             About::Search(Quest { roots: folders.clone(), words: now.sought.clone()?, within: None })
@@ -120,11 +129,22 @@ pub fn explained(f: &Feed) -> String {
         Origin::Sound { bands } => {
             say!("how loud the sound of this computer is, in {n} bands, while something plays", n = bands)
         }
+        Origin::Mixer(Heard::Programs) => say!("how loud each program is, when it changes"),
+        Origin::Mixer(Heard::Outputs) => {
+            say!("your speakers and headphones, when something about them changes")
+        }
+        Origin::Mixer(Heard::Microphones) => say!("your microphones, when something about them changes"),
+        Origin::Batteries => {
+            say!("how full the batteries of your mouse, headset and so on are, every 5 minutes")
+        }
         Origin::Notices => say!("the notifications of Windows, looked for every 3 s"),
         Origin::Questions => {
             say!("notifications with buttons, looked for every 3 s, and what programs ask Reshell")
         }
-        Origin::Clips => say!("the texts in the clipboard history of Windows, when it changes"),
+        Origin::Clips(c) if c.pictures => {
+            say!("the texts and pictures in the clipboard history of Windows, when it changes")
+        }
+        Origin::Clips(_) => say!("the texts in the clipboard history of Windows, when it changes"),
         Origin::NewFiles => say!("the kinds of new files that Windows and your programs offer, once"),
         Origin::Search { folders, find } => {
             say!(
@@ -218,12 +238,12 @@ pub fn places_of<'a>(asking: impl Iterator<Item = (bool, &'a [String])>) -> Vec<
 pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>) -> Wanted {
     let mut counters: BTreeMap<Counter, f32> = BTreeMap::new();
     let mut media: Option<bool> = None;
-    let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, false);
-    let (mut questions, mut new_files) = (false, false);
+    let (mut folders, mut notices, mut clips) = (BTreeSet::new(), false, BTreeSet::new());
+    let (mut questions, mut new_files, mut batteries) = (false, false, false);
     let (mut quests, mut items) = (BTreeSet::new(), BTreeSet::new());
     let mut asked: BTreeMap<Page, Duration> = BTreeMap::new();
     let (mut pings, mut sound) = (BTreeMap::<Target, f32>::new(), BTreeSet::new());
-    let mut helpers: BTreeMap<String, BTreeSet<Cut>> = BTreeMap::new();
+    let (mut mixer, mut helpers) = (BTreeSet::new(), BTreeMap::<String, BTreeSet<Cut>>::new());
     for (skin, pages, shows) in all {
         for (feed, s) in shows.iter().filter_map(|s| Some((skin.feeds.get(s.feed)?, s))) {
             let Some(what) = about(feed, &[], s, pages) else { continue };
@@ -237,14 +257,16 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
                     *least = least.min(*every);
                 }
                 (About::Sound(n), _) => _ = sound.insert(n),
+                (About::Mixer(h), _) => _ = mixer.insert(h),
                 (About::Folder(_), _) => {
                     let all = s.places.iter().filter_map(|p| about(feed, p, s, pages));
                     folders.extend(all.filter_map(|a| if let About::Folder(l) = a { Some(l) } else { None }));
                 }
                 (About::Notices, _) => notices = true,
                 (About::Questions, _) => (notices, questions) = (true, true),
-                (About::Clips, _) => clips = true,
+                (About::Clips(c), _) => _ = clips.insert(c),
                 (About::NewFiles, _) => new_files = true,
+                (About::Batteries, _) => batteries = true,
                 (About::Search(q), _) => _ = quests.insert(q),
                 (About::Items(s), _) => _ = items.insert(s),
                 (About::Web(p), _) => {
@@ -273,6 +295,8 @@ pub fn wanted<'a>(all: impl Iterator<Item = (&'a Skin, &'a Pages, &'a [Shows])>)
         pages,
         pings,
         sound,
+        mixer,
+        batteries,
         helpers: helpers.into_iter().map(|(n, c)| (n, c.into_iter().collect())).collect(),
     }
 }
@@ -405,7 +429,10 @@ mod tests {
         ] {
             d.answered(leave);
             d.answered_clips(clips);
-            assert_eq!((d.may_see(&Origin::Clips), d.asks_for_clips()), (may, clips.is_none()));
+            assert_eq!(
+                (d.may_see(&Origin::Clips(Copied::default())), d.asks_for_clips()),
+                (may, clips.is_none())
+            );
         }
         d.answered_clips(Some(true));
         d.session.hear("c", &told);
@@ -416,7 +443,8 @@ mod tests {
         let shows = [Shows { places: vec![vec![]], ..Default::default() }];
         let none = Pages::new();
         let of = |s: &[Shows]| wanted([(d.live.skin(), &none, s)].into_iter());
-        assert_eq!((of(&[]).clips, of(&shows)), (false, Wanted { clips: true, ..Default::default() }));
+        let clips = BTreeSet::from([Copied::default()]);
+        assert_eq!((of(&[]).clips.len(), of(&shows)), (0, Wanted { clips, ..Default::default() }));
     }
 
     #[test]

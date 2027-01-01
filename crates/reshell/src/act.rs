@@ -122,6 +122,7 @@ impl App {
             Effect::UndoRemove => self.undo_remove(),
             Effect::ReadItems => self.read_items(),
             Effect::PutBack(id) => self.put_back_clip(id),
+            Effect::PinClip(id) => self.pin_clip(id),
             Effect::ClearClips => self.clear_clips(),
             Effect::WindowsStart => self.windows_start(),
             Effect::ShowDesktop => crate::desktop::toggle(),
@@ -130,6 +131,7 @@ impl App {
             Effect::Visit(address) => self.visit(&address),
             Effect::Start(program) => self.start(&program),
             Effect::Control(order) => self.control(order),
+            Effect::Mix(what) => self.mix(what),
             // The control panel has no script. The program itself answers.
             Effect::Run(order, who) if self.desk.own => self.orders.push((order, who)),
             Effect::Run(_, who) if *left == 0 => self.goes_round(&who),

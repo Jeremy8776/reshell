@@ -37,7 +37,16 @@ pub struct Files {
     clicked: Option<(String, Instant)>,
 }
 
-/// What Reshell knows about a file, a notification or a copied text and the skin does not.
+/// Where a copied text or picture is.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Taken {
+    /// In Windows' history, which calls it this.
+    History(String),
+    /// It is pinned, so Reshell has it. The number of the card says which one it is.
+    Pin,
+}
+
+/// What Reshell knows about a file, a notification, a copied text or a sound and the skin does not.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Card {
     pub id: u64,
@@ -53,7 +62,9 @@ pub struct Card {
     /// What Windows calls it, and when it came, when it is a notification.
     pub notice: Option<(u32, i64)>,
     /// And when it is a copied text.
-    pub clip: Option<String>,
+    pub clip: Option<Taken>,
+    /// The file of a program that plays something, or what Windows calls a device for sound.
+    pub voice: Option<String>,
     /// Where it is, when a search has found it: the allowed folder, and the way down from there.
     pub found: Option<(String, Vec<String>)>,
 }
@@ -64,6 +75,11 @@ pub type Seen = (Record, Vec<Record>, Vec<Card>);
 impl Files {
     pub fn number(&self, of: impl Hash) -> u64 {
         self.random.hash_one(of) >> 4 | FILE
+    }
+
+    /// The picture with this number is there. No icon is asked for in its place.
+    pub fn has_picture(&mut self, id: u64) {
+        self.asked.insert(id);
     }
 
     /// Whether this is the second half of a double click, which would open it twice.
@@ -112,6 +128,7 @@ impl Files {
             whose,
             notice: None,
             clip: None,
+            voice: None,
             found: None,
         }
     }
@@ -234,8 +251,13 @@ impl Desk {
             Wish::Search(folders) if *folders == self.live.skin().search => {
                 self.answered_search(Some(allowed))
             }
-            Wish::Clips => self.answered_clips(Some(allowed)),
-            Wish::Skin(_) | Wish::Search(_) | Wish::Change(_) | Wish::Server(_) | Wish::Helper(_) => {}
+            Wish::Clips(c) if Some(*c) == self.live.skin().clipboard => self.answered_clips(Some(allowed)),
+            Wish::Clips(_)
+            | Wish::Skin(_)
+            | Wish::Search(_)
+            | Wish::Change(_)
+            | Wish::Server(_)
+            | Wish::Helper(_) => {}
         }
     }
     /// Whether it makes sense to ask about this before the skin does. Not while it waits for something to be filled in.
@@ -245,13 +267,13 @@ impl Desk {
             Wish::Skin(asks) => asks.folders.iter().chain(&asks.web).all(chosen) && self.can_read(),
             Wish::Search(folders) => folders.iter().all(chosen),
             Wish::Change(f) => chosen(f),
-            Wish::Clips | Wish::Server(_) | Wish::Helper(_) => true,
+            Wish::Clips(_) | Wish::Server(_) | Wish::Helper(_) => true,
         }
     }
     /// Whether the skin may be told what this source says.
     pub fn may_see(&self, from: &Origin) -> bool {
         match from {
-            Origin::Clips => self.clips == Some(true),
+            Origin::Clips(_) => self.clips == Some(true),
             Origin::Search { .. } => self.search == Some(true),
             f => !f.private() || self.leave == Some(true),
         }
@@ -273,12 +295,12 @@ impl Desk {
     /// Something that it would read is ready, or it reads nothing.
     fn can_read(&self) -> bool {
         // What was copied and a search have questions of their own.
-        let other = |f: &Origin| matches!(f, Origin::Clips | Origin::Search { .. });
+        let other = |f: &Origin| matches!(f, Origin::Clips(_) | Origin::Search { .. });
         let its = || self.live.skin().feeds.iter().filter(|f| f.from.private() && !other(&f.from));
         its().next().is_none() || its().any(|f| self.ready(f))
     }
     pub fn asks_for_clips(&self) -> bool {
-        self.live.skin().clipboard && self.clips.is_none() && !self.vain
+        self.live.skin().clipboard.is_some() && self.clips.is_none() && !self.vain
     }
     pub fn asks_for_search(&self) -> bool {
         let skin = self.live.skin();
@@ -296,8 +318,11 @@ impl App {
         if self.desk.asks_by_itself() && there {
             self.allowed_by(true);
         }
-        if self.desk.asks_for_clips() && self.desk.visible() {
-            self.may(Wish::Clips, true);
+        if self.desk.asks_for_clips()
+            && self.desk.visible()
+            && let Some(c) = self.desk.live.skin().clipboard
+        {
+            self.may(Wish::Clips(c), true);
         }
         if self.desk.asks_for_search() && self.desk.visible() {
             let folders = self.desk.live.skin().search.clone();

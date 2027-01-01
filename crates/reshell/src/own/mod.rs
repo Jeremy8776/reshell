@@ -7,6 +7,7 @@
 //! "run" actions become orders, which are done here. Only this desk can give any: a skin that uses the same
 //! words calls a function in its own script.
 mod add_page;
+mod also_page;
 mod ask_facts;
 mod base_page;
 mod connect_page;
@@ -92,6 +93,7 @@ pub const SKIN: &str = concat!(
     include_str!("theme_page.toml"),
     include_str!("skin_themes.toml"),
     include_str!("layouts.toml"),
+    include_str!("also.toml"),
     include_str!("connections.toml"),
     include_str!("add_page.toml"),
     include_str!("share_page.toml"),
@@ -268,13 +270,14 @@ impl App {
             silent: self.desk.silent_sources(),
             name: &skin.name,
             about: &skin.about,
+            charges: skin.feeds.iter().any(|f| matches!(f.from, reshell_skin::Origin::Batteries)),
             hears: skin.feeds.iter().any(|f| matches!(f.from, reshell_skin::Origin::Sound { .. })),
             asks: &skin.asks,
             answer: said(Wish::Skin(skin.asks.clone())),
             changes: &changes,
             helpers: self.helper_rows(),
             fills: self.fills(),
-            clips: skin.clipboard.then(|| said(Wish::Clips)),
+            clips: skin.clipboard.map(|c| (c, said(Wish::Clips(c)))),
             search: (&skin.search, said(Wish::Search(skin.search.clone()))),
             hidden: self.takeover.on(),
             icons_hidden: self.takeover.icons_hidden(),
@@ -634,7 +637,7 @@ impl App {
                 }
                 let wish = match &id[..] {
                     facts::SEARCH => Wish::Search(self.desk.live.skin().search.clone()),
-                    facts::CLIPS => Wish::Clips,
+                    facts::CLIPS => Wish::Clips(self.desk.live.skin().clipboard.unwrap_or_default()),
                     server if server.starts_with(r"\\") => Wish::Server(id),
                     _ => Wish::Change(id),
                 };

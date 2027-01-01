@@ -83,6 +83,9 @@ Click a pack, and every skin in it has a picture. **The switch on a picture puts
 | `start` | Click "Start" on the bar. Right-click a program to pin it. [The Windows key](#the-windows-key) can open it |
 | `starter` | Your windows, the load of the computer and the clock. A good one to copy for your own |
 | `system` | Look at the desktop: processor, memory, graphics card, network and disk, with graphs of the last minutes. New after 0.2.1 |
+| `charge` | The ring on the bar is the emptiest battery of your mouse, headset, keyboard and controllers. Click it for all of them. A card comes when one is low. New after 0.3.2 |
+| `clips` | The clipboard on the bar opens all that you have copied, the newest first. Type to search, press Enter or click, then paste with Ctrl+V. The pin keeps a text at the top, also after a restart. The cross takes one out. New after 0.3.2 |
+| `mixer` | Click the speaker on the bar: a volume for each program, and a click on another output uses it. The right button goes on to the next output, and the wheel changes the volume. New after 0.3.2 |
 | `sound` | Play music: bars on the desktop move with it. New after 0.2.1 |
 | `news` | On its page, fill in the address of a feed, then allow it once: the newest headlines of that site. A click opens one in your browser. New after 0.2.1 |
 
@@ -194,6 +197,15 @@ A layout keeps which skins are on, where they stand, and the themes. Have one fo
 3. Click "Switch to it" to change. The menu of Reshell's icon beside the clock has your layouts too.
 
 "Go back to how it was" undoes a switch.
+
+**A layout can do more.** Click "Also" beside it:
+
+- **Sound:** set the speakers or headphones and the volume as you want them, then click "As it is now".
+- **Brightness:** the same, for each screen that tells Reshell how bright it is.
+- **Programs:** everything that has a window is in the list. Choose what opens and what closes with this layout.
+
+What you do not choose stays as it is. A program is only asked to close, so it can still ask you to save. Going back brings the sound and the brightness back, but leaves the programs as they are.
+"Save over" keeps what you have chosen here. Programs need your click: a [command from outside](COMMANDS.md) leaves them alone.
 
 ## A shortcut
 

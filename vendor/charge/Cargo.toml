@@ -1,0 +1,23 @@
+[package]
+name = "charge"
+description = "How full the batteries of mice, headsets and controllers are"
+version = "0.10.1"
+edition = "2024"
+rust-version = "1.90"
+authors = ["Matisse Duffield"]
+license = "MIT"
+publish = false
+
+[dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
+
+[dependencies.windows-sys]
+version = "0.61"
+features = [
+  "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem",
+  "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Time", "Win32_UI_Input", "Win32_UI_WindowsAndMessaging",
+]
+
+# The original allows it as well.
+[lints.clippy]
+type_complexity = "allow"

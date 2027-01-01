@@ -35,6 +35,7 @@ And quick ones, with any setting:
 - **The `weather` skin** (new on 28/12/2026) with your own place, on your own wallpaper. By a script it was tried with the real Open-Meteo and two places picked for the test, see below.
   Not tried: after sleep and wake, a connection that comes back, behind a proxy, and a second skin that shares its answer.
 - **The `calendar` skin and the sums of the `launcher`** (new on 28/12/2026) with the mouse and the keyboard. The scripts have tests, and the calendar was seen on the screen.
+- **The skin `clips` with your real history** (new on 01/01/2027): a screenshot with the Windows key, Shift and S has to be there as a picture, and a click has to put it back. The try below used made-up copies only, so that nobody's clipboard was touched.
 - **What you have copied, in the `launcher`** (new on 28/12/2026): type `;`. Reshell asks once, when the skin is switched on. Not tried on purpose: "Clear all", because it would empty your
   real history, and Windows' history switched off, because that is a setting of yours. Both have tests with a made-up history.
 - **The `notices` skin** (new on 27/12/2026) with your own notifications: how they read, and "Clear all". By a script only notifications made for the test were opened and dismissed, see below.
@@ -67,6 +68,9 @@ And quick ones, with any setting:
 
 What came on 31/12/2026, with your own things. What a script tried of it is below:
 
+- **The `charge` skin** with more than a Logitech mouse: a headset, a controller, a keyboard by Bluetooth, a device on its cable, and one that is really low.
+- **What a layout also does** with another sound output, a brightness that is different, Store apps, and a program that asks whether to save.
+- **The `mixer` skin** with real music, a click on other speakers and headphones, and calls while it changes. A script only chose the output that was in use already.
 - **The `sound` skin** while music plays, after changing to other headphones, and when the output is muted. A script saw it only at rest. Also whether the computer still goes to sleep by itself after the music has ended.
 - **Size and clicks:** a skin at 150% on a screen that has a scale of its own, a larger bar beside a joined one, and clicks through a skin with your real mouse.
 - **How it looks:** outlines and shadows of text while a panel glides, meters as arcs, and your own SVG files.
@@ -153,6 +157,10 @@ were joined at first, which is mended). On this PC the End key does nothing in a
 The `zones` and `tiles` skins, with the real mouse and keys from a script on windows made for the test, on a side screen and with Ctrl in place of Shift: dropping into zones, pulling an
 edge, changing the gap, windows that come, go, change places and are left out, switching off and quitting. All go back where they were (one that was left out and put in again did not at
 first, which is mended). More in [Windows](WINDOWS.md).
+The skin `clips`, by a script on 01/01/2027 on a separate copy, with a folder of made-up texts and a picture in the place of Windows' history: a text that is pinned comes first and is there after a restart, and nobody can read it in `pins.toml`.
+A click puts a pinned text on the clipboard and closes the panel, and a click on a picture puts the picture back. The cross on a pinned one lets it go and takes it out of the history. "Clear all" empties the list. The picture is there each time the
+panel opens. Not tried live: the question for the permission, and the list of 50 pins being full. A test covers the limit.
+
 What was copied, in the `launcher`, by a script on 28/12/2026 with made-up texts on a separate copy: Reshell asks when the skin is on. After a No the list waits and programs are still found.
 After a Yes, `;` and a few letters show the texts, the newest first, and one that is copied while the panel is open was there after 0.3 seconds. One with the mark of password managers never
 came. A click puts a text on the clipboard and closes the panel, and it is still there after Reshell was ended by force. The cross takes one out of Windows' history. Nothing copied was in
@@ -245,6 +253,19 @@ By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, wit
 - **The guides:** the lines along the edges of two widgets, to the pixel, those of the grid across the screen, and one for a bar. The distance to another widget is drawn as wide as its number says, and the third in a row snaps to the same gap as the first two. With Shift only the distances. Nothing at rest, after letting go, and with the grid off.
 
 How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
+
+### Each program by itself
+
+By a script on 01/01/2027 on a separate copy, on a desktop that nobody sees: the `mixer` skin shows the 6 outputs, 3 microphones and the programs of Jeremy's PC with their names and icons. The first pull asks for leave, and nothing changes before.
+With a yes, the slider of a silent program of our own went to 53, its button muted it, and pulling it up let it be heard again, each time as Windows says it is.
+
+### Batteries
+
+By a script on 01/01/2027 on a separate copy, on a desktop that nobody sees: the `charge` skin shows Jeremy's Logitech G Pro with 85 per cent, in the ring and in the list. The card was tried with a copy of the skin that takes 85 for low: it came by itself and went again.
+The questions for other makers are only tested against made-up answers, as in Charge.
+
+By a script on 01/01/2027 in the same way: a layout that also sets the volume, opens the character map and closes another program of Windows. All of it happened, the sound and the brightness of both screens that answer were in the way back, and what was not there was said.
+On the page "Also" each button did what it says. Choosing the layout a second time opened the character map twice, which is mended.
 
 ## Known limits
 

@@ -1,8 +1,10 @@
 //! Answers for the sources of a skin in a picture. They are the same for every skin and every computer, so what a
 //! person listens to, keeps, copies or is told never gets into one.
 use reshell_items::Day;
-use reshell_skin::{Answer, COMPUTER, FileMark, FileSort, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs};
-use reshell_sources::NewKind;
+use reshell_skin::{
+    Answer, COMPUTER, Copied, FileMark, FileSort, Heard, Origin, RECYCLE_BIN, Record, SortBy, Val, crumbs,
+};
+use reshell_sources::{Battery, NewKind, Powered, Voice};
 
 /// The pictures from the web. This and the number of the letter that stands for one.
 pub const WEB: u64 = 1000;
@@ -70,10 +72,18 @@ const COPIED: [(&str, &str); 4] = [
     ("Dear Ada, the lake is lovely at this time of the year.", "2026-06-17T21:15:00"),
 ];
 
-fn clips() -> (Vec<Record>, Vec<FileMark>) {
-    let one = |(id, (text, time)): (u64, (&str, &str))| {
+/// The first is pinned, for a skin that can do that, and the third is a picture, for one that shows them.
+fn clips(more: Copied) -> (Vec<Record>, Vec<FileMark>) {
+    let one = |(i, (id, (text, time))): (usize, (u64, (&str, &str)))| {
         let all = [("text", text), ("time", time), ("id", &id.to_string())];
-        let r = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
+        let mut r: Record = all.into_iter().map(|(n, v)| (n.to_string(), Val::Text(v.into()))).collect();
+        r.insert("pinned".into(), Val::Flag(more.pins && i == 0));
+        r.extend(["picture", "width", "height"].map(|n| (n.into(), Val::Nothing)));
+        if more.pictures && i == 2 {
+            r.insert("text".into(), Val::Nothing);
+            r.insert("picture".into(), Val::Picture(id, 0));
+            r.extend([("width", 1920.0), ("height", 1080.0)].map(|(n, v)| (n.into(), Val::Num(v))));
+        }
         (
             r,
             FileMark {
@@ -86,7 +96,7 @@ fn clips() -> (Vec<Record>, Vec<FileMark>) {
             },
         )
     };
-    (CLIPS..).zip(COPIED).map(one).unzip()
+    (CLIPS..).zip(COPIED).enumerate().map(one).unzip()
 }
 
 /// Two that are not like each other.
@@ -266,6 +276,7 @@ fn items(i: &reshell_skin::Items) -> (Record, Vec<Record>) {
 pub fn letter(id: u64) -> Option<char> {
     let name = match id {
         WEB.. => return char::from_u32((id - WEB) as u32),
+        VOICES.. => PROGRAMS.get((id - VOICES) as usize).map(|p| p.0),
         ASKS.. => ASKED.get((id - ASKS) as usize).map(|a| a.0),
         CLIPS.. => COPIED.get((id - CLIPS) as usize).map(|c| c.0),
         NOTICES.. => SAID.get((id - NOTICES) as usize).map(|n| n.0),
@@ -302,6 +313,53 @@ fn levels(bands: u8) -> (Record, Vec<Record>) {
     crate::levels::from_levels(0.62, &(0..bands).map(one).collect::<Vec<_>>())
 }
 
+/// The numbers of the programs that play something and of the devices.
+const VOICES: u64 = 800;
+/// What it is called, how loud it is, and whether it plays or is in use.
+const PROGRAMS: [(&str, f32, bool); 4] =
+    [("Browser", 0.7, false), ("Calls", 0.9, false), ("Game", 0.45, false), ("Music", 0.55, true)];
+const OUTPUTS: [(&str, f32, bool); 2] = [("Speakers", 0.6, true), ("Headphones", 0.4, false)];
+const MICROPHONES: [(&str, f32, bool); 1] = [("Desk microphone", 0.8, true)];
+
+fn voices(h: Heard) -> (Record, Vec<Record>, Vec<FileMark>) {
+    let (from, all) = match h {
+        Heard::Programs => (VOICES, &PROGRAMS[..]),
+        Heard::Outputs => (VOICES + 10, &OUTPUTS[..]),
+        Heard::Microphones => (VOICES + 20, &MICROPHONES[..]),
+    };
+    let one = |(name, level, on): &(&str, f32, bool)| Voice {
+        name: name.to_string(),
+        level: *level,
+        on: *on,
+        muted: *name == "Game",
+        ..Default::default()
+    };
+    let (values, mut list) = crate::mixer::from_voices(h, &all.iter().map(one).collect::<Vec<_>>());
+    let ids = from..from + all.len() as u64;
+    list.iter_mut().zip(ids.clone()).for_each(|(r, id)| _ = r.insert("id".into(), Val::Text(id.to_string())));
+    let marks = ids.map(|id| FileMark { id, icon: Some((id, 0)), ..Default::default() }).collect();
+    (values, list, marks)
+}
+
+fn batteries() -> Vec<Battery> {
+    let one = |(name, kind, percent, charging): (&str, Powered, u8, bool)| Battery {
+        id: name.into(),
+        name: name.into(),
+        kind,
+        percent: Some(percent),
+        charging,
+        rough: kind == Powered::Controller,
+        away: false,
+    };
+    let all = [
+        ("Mouse", Powered::Mouse, 12, false),
+        ("Controller", Powered::Controller, 60, false),
+        ("Headphones", Powered::Headphones, 78, true),
+        ("Keyboard", Powered::Keyboard, 91, false),
+    ];
+    all.map(one).into()
+}
+
 /// What a source says. One of the web or of a helper says nothing by itself, because only its skin knows what it is about.
 pub fn answer(from: &Origin) -> Answer {
     let (mut values, mut list, mut marks, mut way) = (Record::new(), vec![], vec![], vec![]);
@@ -310,6 +368,14 @@ pub fn answer(from: &Origin) -> Answer {
         Origin::Ping { .. } => _ = values.insert("ms".into(), Val::Num(12.0)),
         Origin::Sound { bands } => {
             let (values, list) = levels(*bands);
+            return Answer { values, list, known: true, shares: true, ..Default::default() };
+        }
+        Origin::Mixer(h) => {
+            let (values, list, files) = voices(*h);
+            return Answer { values, list, files, known: true, shares: true, ..Default::default() };
+        }
+        Origin::Batteries => {
+            let (values, list, _) = crate::batteries::from_batteries(&batteries());
             return Answer { values, list, known: true, shares: true, ..Default::default() };
         }
         Origin::Media => {
@@ -326,8 +392,8 @@ pub fn answer(from: &Origin) -> Answer {
             (list, marks) = questions();
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
-        Origin::Clips => {
-            (list, marks) = clips();
+        Origin::Clips(more) => {
+            (list, marks) = clips(*more);
             values.insert("count".into(), Val::Num(list.len() as f64));
         }
         Origin::NewFiles => {
@@ -410,7 +476,7 @@ mod tests {
         let counter = r"counter='\Disk(*)\Bytes'";
         let src = format!(
             "[data.a]\nfrom='media'\n[data.b]\nfrom='counter'\n{counter}\n[data.c]\nfrom='counter'\n{counter}\njoin='sum'\n\
-             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.p]\nfrom='ping'\nhost='1.1.1.1'\n[data.s]\nfrom='sound'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nweb=['ping 1.1.1.1']\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
+             [data.f]\nfrom='clipboard'\n[data.q]\nfrom='questions'\n[data.p]\nfrom='ping'\nhost='1.1.1.1'\n[data.s]\nfrom='sound'\n[data.m]\nfrom='mixer'\n[data.o]\nfrom='outputs'\n[data.l]\nfrom='microphones'\n[data.w]\nfrom='batteries'\n[data.h]\nfrom='items'\n[my]\nx=''\n[data.g]\nfrom='search'\nfolders=['Music']\nfind='my.x'\n[data.e]\nfrom='notifications'\n[permissions]\nweb=['ping 1.1.1.1']\nitems=['task','event']\nclipboard=true\nsearch=['Music']\nnotifications=true\nfolders=['Desktop','Recycle Bin']\n[data.r]\nfrom='folder'\nfolder='Recycle Bin'\n[data.d]\nfrom='folder'\nfolder='Desktop'\nsort='changed'\nonly=['png','jpg']"
         );
         let skin = reshell_skin::parse(&src).unwrap();
         let made: std::collections::BTreeMap<_, _> =

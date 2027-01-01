@@ -11,7 +11,7 @@ mod choice;
 pub mod entry;
 mod held;
 mod watch;
-mod window;
+pub mod window;
 
 use crate::app::App;
 use crate::apps;

@@ -26,7 +26,7 @@ text_weight = 600
 align = "left"
 
 [part.layouts_about]
-text = "The skins that are on, where they stand, and the theme."
+text = "The skins that are on, where they stand, and the theme. And what else you want."
 align = "left"
 text_align = "left"
 color = "quiet"
@@ -41,6 +41,7 @@ align = "top"
 scroll = true
 content = ["layout_new", "layouts_said", "layouts_none", "layouts_back_row"]
 when."my.has_layouts" = { content = ["layout_new", "layouts_said", "layouts_list", "layouts_back_row"] }
+when."my.also_name" = { content = ["also_head", "layouts_said", "also_sound", "also_light", "also_programs"] }
 
 # Save how it is now.
 
@@ -117,9 +118,9 @@ padding = [12, 12, 12, 14]
 radius = 12
 background = "side"
 border = "none"
-content = ["layout_words", "layout_use", "layout_over", "layout_delete"]
+content = ["layout_words", "layout_use", "layout_over", "layout_also", "layout_delete"]
 when."item.active" = { border = "accent" }
-when."item.same" = { content = ["layout_words", "layout_delete"] }
+when."item.same" = { content = ["layout_words", "layout_also", "layout_delete"] }
 when."item.sure" = { content = ["layout_words", "layout_keep", "layout_sure"] }
 
 [part.layout_words]
@@ -166,6 +167,19 @@ background = "raised"
 border = "none"
 move = "calm"
 on.click = "run layout_over"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.layout_also]
+text = "Also"
+label = "What the layout {item.name} also does: sound, brightness and programs"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also"
 when.hover = { background = "lit" }
 when.pressed = { scale = 0.97 }
 when.focus = { border = "accent" }

@@ -11,10 +11,10 @@ use reshell_skin::Pack;
 use std::path::{Path, PathBuf};
 
 /// The folders that come with Reshell.
-const DEFAULT: [&str; 27] = [
-    "bubble", "calendar", "controls", "desktop", "dock", "explorer", "files", "island", "launcher", "news",
-    "notes", "notices", "overview", "player", "quick", "sound", "stack", "start", "starter", "system",
-    "tasks", "tiles", "toss", "tray", "tuck", "weather", "zones",
+const DEFAULT: [&str; 30] = [
+    "bubble", "calendar", "charge", "clips", "controls", "desktop", "dock", "explorer", "files", "island",
+    "launcher", "mixer", "news", "notes", "notices", "overview", "player", "quick", "sound", "stack",
+    "start", "starter", "system", "tasks", "tiles", "toss", "tray", "tuck", "weather", "zones",
 ];
 
 /// In the order of the list.

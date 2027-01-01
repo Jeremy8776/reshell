@@ -6,7 +6,7 @@
 //! - A skin chooses its own name, so a name is shown as a name: on one line, not long, and with nothing in it that hides
 //!   or turns round what stands beside it.
 use crate::helpers::Plan;
-use reshell_skin::{Ask, AskKind, Asks, COMPUTER, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
+use reshell_skin::{Ask, AskKind, Asks, COMPUTER, Copied, NETWORK, Needs, Origin, RECYCLE_BIN, Skin, whose};
 
 /// Letters of the name of a skin in a question.
 const LONGEST_NAME: usize = 40;
@@ -18,7 +18,7 @@ pub enum Wish {
     /// Change files in this folder, as the skin names it.
     Change(String),
     /// Show what the person has copied.
-    Clips,
+    Clips(Copied),
     /// Look for files in just these folders.
     Search(Vec<String>),
     /// Go to this other computer, such as `\\server`. It only comes up when the person names one.
@@ -31,7 +31,7 @@ impl Wish {
     /// All that this skin can ever ask for, the most general first. But for other computers and helpers, which nobody knows before.
     pub fn all(skin: &Skin) -> Vec<Wish> {
         let first = (!skin.asks.nothing()).then(|| Wish::Skin(skin.asks.clone()));
-        let clips = skin.clipboard.then_some(Wish::Clips);
+        let clips = skin.clipboard.map(Wish::Clips);
         let search = (!skin.search.is_empty()).then(|| Wish::Search(skin.search.clone()));
         let changes = skin.change.iter().map(|f| Wish::Change(f.clone()));
         first.into_iter().chain(clips).chain(search).chain(changes).collect()
@@ -62,12 +62,16 @@ impl Wish {
                 }]
             }
             Wish::Helper(p) => vec![format!("run {}", p.command())],
-            Wish::Clips => vec![
+            Wish::Clips(more) => [
                 "show the texts that you have copied, in all programs. There can be passwords, codes and private messages \
                  among them"
                     .into(),
                 "put one of them back on the clipboard, take one out of Windows' history, or empty it".into(),
-            ],
+            ]
+            .into_iter()
+            .chain(more.pictures.then(|| "show the pictures that you have copied, such as screenshots".into()))
+            .chain(more.pins.then(|| "keep the texts that you pin, also after a restart, until you let them go".into()))
+            .collect(),
             Wish::Search(folders) => {
                 let all: Vec<String> = folders.iter().map(|f| whose(f)).collect();
                 vec![format!(
@@ -91,7 +95,11 @@ impl Wish {
                  Reshell cannot hold it back, and cannot see what is in it. Allow it only if you know where it comes from. It runs \
                  while a panel shows what it says."
             }
-            Wish::Clips => "Changes only when you click them. Reshell keeps no copy.",
+            Wish::Clips(more) if more.pins => {
+                "Changes only when you click them. Reshell keeps what you pin, encrypted for your Windows account, and no copy of \
+                 anything else."
+            }
+            Wish::Clips(_) => "Changes only when you click them. Reshell keeps no copy.",
             Wish::Search(_) => {
                 "It sees names, sizes and dates, and never what is in a file. Reshell reads them only while you search."
             }
@@ -129,10 +137,15 @@ fn sees(skin: &Skin, needs: &Needs) -> Vec<String> {
     see(!skin.asks.folders.is_empty() || !skin.search.is_empty(), "the names of your files");
     see(skin.asks.notifications, "your notifications");
     see(!skin.asks.items.is_empty(), "your calendar, tasks and notes");
-    see(skin.clipboard, "what you copy");
+    see(skin.clipboard.is_some(), "what you copy");
     see(needs.apps || skin.asks.windows, "the titles of your windows");
     see(has(|o| matches!(o, Origin::Media)), "what you are playing");
     see(has(|o| matches!(o, Origin::Sound { .. })), "how loud the sound of this computer is");
+    see(
+        has(|o| matches!(o, Origin::Mixer(_))),
+        "which programs make sound, and your speakers and microphones",
+    );
+    see(has(|o| matches!(o, Origin::Batteries)), "your mouse, headset and so on, and how full they are");
     see(needs.identity, "your name and the name of this computer in Windows");
     see(needs.address, "the addresses of this computer in the network");
     see(!skin.asks.helpers.is_empty(), "what your helpers say");
@@ -216,6 +229,14 @@ mod tests {
         assert!(all.iter().all(|w| !w.lines().is_empty()));
         assert!(all.iter().any(|w| *w == Wish::Change("Desktop".into())));
         assert_eq!(Wish::all(&skin("")), []);
+    }
+
+    #[test]
+    fn the_question_about_copies_names_pictures_and_pins_only_when_it_is_about_them() {
+        let texts = Wish::Clips(Copied::default());
+        let all = Wish::Clips(Copied { pictures: true, pins: true });
+        assert_eq!((texts.lines().len(), all.lines().len()), (2, 4));
+        assert!(!texts.lines().iter().any(|l| l.contains("pictures") || l.contains("pin")));
     }
 
     #[test]

@@ -107,6 +107,7 @@ notifications and music, are in [triggers](SKIN-SETTINGS.md#triggers-on).
 | `start notepad` | Starts a program. Needs permission, see below |
 | `run name` | Calls that function of the panel's script |
 | `wait 200` | Waits that many milliseconds |
+| `mute item`, `use item`, `next output` | The sound of one program, and which speakers are in use. Needs permission |
 | `volume +5`, `flip wifi`, `settings sound` | Changes something on the computer. Needs permission |
 
 Shift and right click always opens Reshell's own menu, whatever a skin does with the right button. The control panel is

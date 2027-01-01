@@ -1,8 +1,8 @@
 //! The page with the layouts in the control panel: save how everything is under a name, and go to another one. What a
 //! layout is, and what happens then, is in `layouts.rs`.
-use super::MAIN;
 use super::facts::text;
 use super::shelves::Page;
+use super::{MAIN, also_page};
 use crate::app::App;
 use crate::layouts::{Layout, Layouts};
 use crate::theme;
@@ -27,6 +27,21 @@ pub struct Shown {
     sure: Option<String>,
     /// What the last click has led to, when there is something to say.
     note: String,
+    /// The layout whose own page is open, with what it also does.
+    pub also: Option<String>,
+}
+
+impl Shown {
+    /// At the page of this layout.
+    #[cfg(test)]
+    pub fn at(layout: &str) -> Shown {
+        Shown { also: Some(layout.into()), ..Shown::default() }
+    }
+    /// Something came out later than the click.
+    pub fn add(&mut self, notes: &[String]) {
+        let all = [std::mem::take(&mut self.note)].into_iter().chain(notes.iter().cloned());
+        self.note = all.filter(|n| !n.is_empty()).collect::<Vec<_>>().join("\n");
+    }
 }
 
 /// What is in it, in one line.
@@ -36,19 +51,22 @@ fn about(l: &Layout) -> String {
         1 => say!("1 skin"),
         n => say!("{n} skins", n = n),
     };
-    match l.theme.as_deref() {
+    let what = match l.theme.as_deref() {
         Some(t) => say!("{skins}, with the theme {theme}", skins = skins, theme = theme::folder_of(t)),
         None => skins,
-    }
+    };
+    [what, also_page::about(&l.also)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". ")
 }
 
 /// Everything the page shows, except the name that is being typed.
 pub fn values(all: &Layouts, is: &Layout, shown: &Shown) -> Record {
     let row = |l: &Layout| {
         let chosen = all.now.as_deref() == Some(&l.name);
-        let same = l.same(is);
-        let state = match (chosen, same) {
-            (_, true) => say!("This is how it is now.") + " ",
+        let alike = l.same(is);
+        // Nobody knows whether the sound and the rest are as it says, so it can be chosen again.
+        let same = alike && l.also.is_empty();
+        let state = match (chosen, alike) {
+            (_, true) if same => say!("This is how it is now.") + " ",
             (true, false) => say!("You have changed something since.") + " ",
             _ => String::new(),
         };
@@ -72,6 +90,9 @@ pub fn values(all: &Layouts, is: &Layout, shown: &Shown) -> Record {
 impl App {
     pub(super) fn layout_values(&self) -> Record {
         let mut out = values(&self.layouts, &self.layout_now(), &self.layout_page);
+        let page = &self.layout_page;
+        let running = if page.also.is_some() { self.programs_with_windows() } else { vec![] };
+        out.extend(also_page::values(&self.layouts, &running, page));
         let typed = self.panel.as_ref().and_then(|p| p.session.my.get("layout_name").cloned());
         out.insert("layout_name".into(), typed.unwrap_or(text("")));
         out
@@ -86,7 +107,7 @@ impl App {
 
     /// True when it was one of these.
     pub(super) fn obey_layout(&mut self, order: &str, who: &Who) -> bool {
-        if !ORDERS.contains(&order) {
+        if !ORDERS.contains(&order) && !also_page::ORDERS.contains(&order) {
             return false;
         }
         debug_assert_eq!(who.panel, MAIN);
@@ -106,6 +127,7 @@ impl App {
                 self.layout_page.sure = Some(id);
                 Ok(vec![])
             }
+            o if also_page::ORDERS.contains(&o) => self.obey_also(o, who, told).map(|_| vec![]),
             "layout_sure" if told.sure.as_ref() == Some(&id) => self.delete_layout(&id).map(|_| vec![]),
             _ => Ok(vec![]),
         };
@@ -142,7 +164,7 @@ mod tests {
         all.all[1].theme = Some("themes/amber/theme.toml".into());
         all.now = Some("Home".into());
         let says = |all: &Layouts, is: &Layout| {
-            let v = values(all, is, &Shown { sure: Some("Work".into()), note: String::new() });
+            let v = values(all, is, &Shown { sure: Some("Work".into()), ..Shown::default() });
             let Val::List(rows) = &v["layouts"] else { panic!() };
             assert!(rows[0]["sure"].holds() && !rows[1]["sure"].holds());
             rows.iter().map(|r| r["about"].show()).collect::<Vec<_>>()

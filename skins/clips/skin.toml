@@ -1,0 +1,276 @@
+# Clips: a clipboard on the bar. Click it for all that you have copied, type to search, and press Enter to have one again.
+# What you pin stays at the top, also after a restart. Pictures are there too, such as a screenshot that you have just taken.
+# The settings of the control panel have a shortcut for it, such as Alt and V. It is off until you choose one.
+# Shows: the clipboard history with pictures and pins, a search in a list, and a list that looks different for each kind. No script.
+
+format = 2
+name = "Clips"
+about = "All that you have copied, with a search, pins that stay and pictures. Click one, then paste it with Ctrl and V."
+kind = "panel"
+
+# One question covers all three, and it says what each means. Take a line out and the rest still works:
+# without pictures there are only texts, and without pins take "pin" out of the parts below as well.
+[permissions]
+clipboard = true
+clipboard_pictures = true
+clipboard_pins = true                       # Reshell keeps the texts that you pin, encrypted, and nothing else
+control = ["settings"]                      # for the button to Windows Settings, when the history is off
+
+# From Windows' own clipboard history (Windows and V). It is only read while the panel is open.
+[data.copied]
+from = "clipboard"
+
+[colors]
+paper = "#15191ee8"
+raised = "#ffffff12"
+lit = "#ffffff1e"
+ink = "#f2f6f7"
+quiet = "#f2f6f7c8"
+line = "#ffffff24"
+accent = "#7fd8be"
+
+[springs]
+calm = { speed = 26, damping = 1 }
+pop = { speed = 18, damping = 0.72 }
+
+[my]
+search = ""
+
+# The bar
+
+[panel.bar]
+place = "bottom"
+height = 44
+margin = 8
+padding = [0, 6]
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+reserve = true
+content = ["open"]
+
+[part.open]
+type = "stack"
+width = 40
+height = 32
+radius = 16
+border = "none"
+move = "calm"
+label = "What you have copied"
+content = ["board"]
+on.click = "toggle clips"
+when.hover = { scale = 1.06 }
+when.pressed = { scale = 0.94 }
+
+[part.board]
+type = "icon"
+symbol = "E77F"
+size = 16
+
+# All of it
+
+[panel.clips]
+place = "beside bar.open"
+open = false
+keys = true                                 # so that you can type in it, and Esc closes it
+shortcut = true                             # the shortcut of the control panel opens this one
+label = "What you have copied"
+margin = 10
+width = 380
+height = 460
+padding = 12
+gap = 8
+radius = 22
+background = "paper"
+backdrop = "blur"
+border = "line"
+text_color = "ink"
+move = "pop"
+content = ["field", "copied", "clear"]
+when."not data.copied.count" = { content = ["copied"] }
+when."data.copied.failed" = { content = ["copied", "switch"] }
+on.open = "empty my.search"                 # start with nothing typed
+on.click_outside = "close clips"
+
+[panel.clips.when.closed]
+y = 24
+scale = 0.94
+opacity = 0
+move = "calm"
+
+[part.field]
+type = "row"
+width = "fill"
+padding = [10, 14]
+gap = 10
+radius = 14
+background = "raised"
+content = ["glass", "search"]
+
+[part.glass]
+type = "icon"
+symbol = "E721"
+size = 14
+color = "quiet"
+
+[part.search]
+type = "field"
+value = "my.search"
+placeholder = "Search what you have copied"
+label = "Search what you have copied"
+width = "fill"
+text_size = 15
+border = "none"
+
+[part.copied]
+type = "list"
+of = "data.copied"
+find = "my.search"                          # in the texts. A picture has none, so it is there while nothing is typed
+most = 75
+each = "copy"
+none = "nothing"
+direction = "column"
+scroll = true
+width = "fill"
+height = "fill"
+gap = 4
+align = "top"
+glide.picked = { background = "lit", radius = 14, move = "calm" }
+
+[part.copy]
+type = "row"
+width = "fill"
+padding = [8, 6, 8, 12]
+gap = 8
+radius = 14
+border = "none"
+move = "calm"
+label = "Copy again: {item.text}"
+content = ["words", "pin", "forget"]
+on.click = ["copy item", "close clips"]
+when."item.picture" = { content = ["sight", "forget"], label = "Copy again: a picture, {item.width} by {item.height}" }
+when.new = { opacity = 0 }
+when.gone = { opacity = 0, x = 40 }
+when.hover = { background = "raised" }
+when.pressed = { scale = 0.985 }
+when.focus = { border = "accent" }
+
+[part.words]
+type = "column"
+width = "fill"
+gap = 2
+align = "left"
+content = ["text", "when"]
+
+[part.text]
+text = "{item.text}"
+width = "fill"
+height = 38                                 # two lines, and dots when there is more
+text_align = "left"
+wrap = true
+text_size = 14
+
+[part.when]
+text = "{item.time:d MMM, HH:mm}"
+width = "fill"
+text_align = "left"
+text_size = 11
+color = "quiet"
+
+[part.sight]
+type = "column"
+width = "fill"
+gap = 4
+align = "left"
+content = ["picture", "size"]
+
+[part.picture]
+type = "image"
+of = "item.picture"
+width = "fill"
+height = 120                                # it keeps its shape
+
+[part.size]
+text = "{item.width} by {item.height}, {item.time:d MMM, HH:mm}"
+width = "fill"
+text_align = "left"
+text_size = 11
+color = "quiet"
+
+[part.pin]
+type = "stack"
+width = 28
+height = 28
+radius = 14
+opacity = 0.5
+border = "none"
+move = "calm"
+label = "Pin it, so that it stays"
+content = ["pin_sign"]
+on.click = "pin item"
+when."item.pinned" = { opacity = 1, color = "accent", label = "Pinned. Let it go" }
+when.hover = { background = "raised", opacity = 1 }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "accent", opacity = 1 }
+
+[part.pin_sign]
+type = "icon"
+symbol = "E718"
+size = 13
+when."item.pinned" = { symbol = "E840", color = "accent" }
+
+[part.forget]
+type = "stack"
+width = 28
+height = 28
+radius = 14
+opacity = 0.5
+border = "none"
+move = "calm"
+label = "Take it out of the history"
+content = ["cross"]
+on.click = "dismiss item"
+when.hover = { background = "raised", opacity = 1 }
+when.pressed = { scale = 0.86 }
+when.focus = { border = "accent", opacity = 1 }
+
+[part.cross]
+type = "icon"
+symbol = "E711"
+size = 10
+
+[part.clear]                                # as "Clear all" of Windows and V: what is pinned stays
+text = "Clear all"
+padding = [7, 14]
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+text_size = 12
+on.click = "dismiss copied"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.switch]
+text = "Open Windows Settings"
+padding = [7, 14]
+radius = 14
+background = "raised"
+border = "none"
+move = "calm"
+text_size = 12
+on.click = ["settings clipboard", "close clips"]
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+when.focus = { border = "accent" }
+
+[part.nothing]
+text = "Nothing you copied has these letters"
+color = "quiet"
+padding = 24
+when."not data.copied.count" = { text = "You have copied nothing yet" }
+when."data.copied.waiting" = { text = "Waiting for your permission. You can change your answer in Reshell's control panel." }
+when."data.copied.failed" = { text = "The clipboard history of Windows is off. You can switch it on in Windows Settings, System, Clipboard." }

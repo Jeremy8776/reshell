@@ -444,10 +444,19 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
                 );
             }
             Action::Control(o) if !skin.asks.cover(*o) => controls(rd, skin, *at, o.control()),
+            // Beside a list of programs it can also be meant for those.
+            Action::PinItem
+                if !programs && !windows && crate::read_feed::listed(skin, &|n| skin.has_clips(n)) =>
+            {
+                if !skin.clipboard.is_some_and(|c| c.pins) {
+                    let how = "needs permission: add clipboard_pins = true under [permissions]";
+                    rd.report(*at, format!("\"pin item\" {how}"));
+                }
+            }
             Action::StartItem | Action::PinItem => {
                 let word = if *a == Action::PinItem { "pin" } else { "start" };
                 if !programs && !(windows && *a == Action::PinItem) {
-                    let or = if *a == Action::PinItem { " or \"apps\"" } else { "" };
+                    let or = if *a == Action::PinItem { ", \"apps\" or what was copied" } else { "" };
                     rd.report(*at, format!("\"{word} item\" only works in a list of \"programs\"{or}"));
                 } else if !skin.asks.launch {
                     let how = "needs permission: add launch = true under [permissions]";
@@ -511,6 +520,9 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
             | Action::RemoveItem
             | Action::UndoRemove
             | Action::ReadItems => crate::items::check_action(rd, skin, *at, a),
+            Action::MuteItem | Action::UseItem | Action::MuteMicrophone | Action::NextOutput => {
+                crate::mixer::check_action(rd, skin, *at, a)
+            }
             Action::Unfold(_) => crate::branches::check(rd, skin, *at, a),
             Action::Answer(_) => crate::questions::check(rd, skin, *at, a),
             Action::TakeFolders if skin.panels.iter().all(|p| p.explorer.is_none()) => {
@@ -542,13 +554,16 @@ fn actions(rd: &Reader, skin: &Skin, seen: &Seen) {
     let own_lists = skin.parts.iter().any(|p| matches!(p.kind, Kind::List { of: Source::My(_), .. }));
     let about = skin.panels.iter().any(|p| p.about);
     let mut in_lists = BTreeSet::new();
+    let levels = crate::mixer::sliders(rd, skin, &seen.parts);
     for each in skin.parts.iter().filter_map(|p| match &p.kind {
         Kind::List { of: Source::My(_), .. } => None,
         Kind::List { each, .. } => Some(*each),
         _ => None,
     }) {
         for i in all_in(skin, vec![each]) {
-            if let Kind::Slider(Name::Item(_)) | Kind::Field(Name::Item(_)) = &skin.parts[i].kind {
+            if let Kind::Slider(Name::Item(_)) | Kind::Field(Name::Item(_)) = &skin.parts[i].kind
+                && !levels.contains(&i)
+            {
                 let what =
                     "what is in this list cannot be changed. An \"item.\" value needs a list of your own";
                 rd.report(seen.parts[i], what);

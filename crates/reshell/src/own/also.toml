@@ -1,0 +1,217 @@
+# ---- What a layout also does: the sound, the brightness and programs. See own/also_page.rs. ----
+
+[part.also_head]
+type = "row"
+width = "fill"
+gap = 10
+content = ["also_done", "also_title"]
+
+[part.also_done]
+type = "stack"
+width = 30
+height = 30
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+label = "Back to all layouts"
+content = ["also_arrow"]
+on.click = "run also_done"
+when.hover = { background = "lit" }
+when.focus = { border = "accent" }
+
+[part.also_arrow]
+type = "icon"
+symbol = "E72B"
+size = 12
+
+[part.also_title]
+text = "When you switch to {my.also_name}"
+width = "fill"
+text_align = "left"
+text_size = 15
+text_weight = 600
+wrap = false
+
+[part.also_sound]
+type = "row"
+width = "fill"
+gap = 8
+padding = [12, 12, 12, 14]
+radius = 12
+background = "side"
+content = ["also_sound_words", "also_sound_take"]
+when."my.also_has_sound" = { content = ["also_sound_words", "also_sound_take", "also_sound_leave"] }
+
+[part.also_sound_words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["also_sound_name", "also_sound_about"]
+
+[part.also_sound_name]
+text = "Sound"
+width = "fill"
+text_align = "left"
+text_weight = 600
+
+[part.also_sound_about]
+text = "{my.also_sound}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = true
+
+[part.also_sound_take]
+text = "As it is now"
+label = "Use the sound output and the volume of now"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also_sound"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.also_sound_leave]
+text = "Leave it alone"
+label = "Do not change the sound"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also_no_sound"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.also_light]
+type = "row"
+width = "fill"
+gap = 8
+padding = [12, 12, 12, 14]
+radius = 12
+background = "side"
+content = ["also_light_words", "also_light_take"]
+when."my.also_has_light" = { content = ["also_light_words", "also_light_take", "also_light_leave"] }
+
+[part.also_light_words]
+type = "column"
+width = "fill"
+gap = 1
+content = ["also_light_name", "also_light_about"]
+
+[part.also_light_name]
+text = "Brightness"
+width = "fill"
+text_align = "left"
+text_weight = 600
+
+[part.also_light_about]
+text = "{my.also_light}"
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = true
+
+[part.also_light_take]
+text = "As it is now"
+label = "Use the brightness that the screens have now"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also_light"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.also_light_leave]
+text = "Leave it alone"
+label = "Do not change the brightness"
+padding = [7, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also_no_light"
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "accent" }
+
+[part.also_programs]
+type = "column"
+width = "fill"
+gap = 6
+padding = [12, 12, 12, 14]
+radius = 12
+background = "side"
+content = ["also_programs_name", "also_programs_about", "also_list"]
+
+[part.also_programs_name]
+text = "Programs"
+width = "fill"
+text_align = "left"
+text_weight = 600
+
+[part.also_programs_about]
+text = "To find a program here, open it first. One that closes is asked to, and can still ask you to save."
+width = "fill"
+text_align = "left"
+text_size = 11.5
+color = "quiet"
+wrap = true
+
+[part.also_list]
+type = "list"
+of = "my.also_programs"
+each = "also_program"
+direction = "column"
+width = "fill"
+gap = 4
+
+[part.also_program]
+type = "row"
+width = "fill"
+gap = 8
+content = ["also_program_name", "also_open", "also_close"]
+
+[part.also_program_name]
+text = "{item.name}"
+width = "fill"
+text_align = "left"
+wrap = false
+
+[part.also_open]
+text = "Opens"
+label = "Open {item.name} along with this layout"
+padding = [6, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also_open"
+when.hover = { background = "lit" }
+when."item.opens" = { background = "accent", color = "on_accent" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.also_close]
+text = "Closes"
+label = "Close {item.name} along with this layout"
+padding = [6, 12]
+radius = 8
+background = "raised"
+border = "none"
+move = "calm"
+on.click = "run also_close"
+when.hover = { background = "lit" }
+when."item.closes" = { background = "accent", color = "on_accent" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }

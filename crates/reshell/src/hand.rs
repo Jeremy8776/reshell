@@ -306,7 +306,7 @@ impl App {
             return Ok(());
         }
         if let Some(name) = self.slider(&key) {
-            if Dial::of(&name).is_some() && !self.has_leave() {
+            if (Dial::of(&name).is_some() || self.sets_voice(&key, &name)) && !self.has_leave() {
                 // The next pull is the first that counts.
                 self.desk.session.pressed = None;
                 self.allowed();

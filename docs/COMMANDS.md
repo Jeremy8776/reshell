@@ -18,7 +18,7 @@ That is all that it can do. A command never allows a skin something, answers a q
 | `toggle bubble.today` | Opens it, or closes it when it is open |
 | `switch on dock` | Switches a skin on. It asks for what it may do as ever |
 | `switch off dock` | Switches it off |
-| `layout Work` | Turns everything to this layout |
+| `layout Work` | Turns everything to this layout, with its sound and brightness, but opens and closes no programs |
 | `theme obsidian` | Gives all skins this theme |
 | `theme none` | Each skin has its own colours again |
 
@@ -40,7 +40,7 @@ The answer is one sentence, such as `dock is on.` What went wrong is on the erro
 | 2 | There is a mistake in the command |
 | 3 | Reshell is not running, or does not answer |
 
-A layout with a skin that is gone still turns on, with exit code 0. The answer then has a line about that skin.
+A layout with a skin that is gone still turns on, with exit code 0. The answer then has a line about that skin, and one when programs of the layout were left alone.
 
 ## What there is
 

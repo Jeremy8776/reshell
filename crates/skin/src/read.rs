@@ -210,11 +210,12 @@ fn read_skin<'s>(rd: &Reader<'s>, doc: &DeTable<'s>) -> (Skin, Seen) {
     };
     crate::items::fill(&mut feeds, &wants.items);
     let change = read_feed::change(&asks, &wants.folders);
-    let clipboard = asks.flag("clipboard").unwrap_or(false);
+    let clipboard = crate::copied::permissions(&asks);
+    crate::copied::fill(&mut feeds, clipboard);
     let search = read_feed::folders(&asks, "search");
     read_feed::no_bin(&asks, "search");
     asks.finish();
-    let remember = crate::remember::read(&top, &my, clipboard || wants.notifications);
+    let remember = crate::remember::read(&top, &my, clipboard.is_some() || wants.notifications);
     let (windows, windows_at) = read_tiles::read(&top.sub("windows"), screens, &springs).into_iter().unzip();
 
     let (panels, parts) = (top.sub("panel"), top.sub("part"));

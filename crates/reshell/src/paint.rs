@@ -2,6 +2,7 @@
 use crate::events::Image;
 use crate::fonts::Lettering;
 use reshell_skin::{Align, Measure, Text, Typeface};
+use reshell_sources::Shrunk;
 use smooth_compose::{Align as Side, Bitmap, Gfx, Painter, TextStyle};
 use smooth_shapes::color::Color;
 use smooth_shapes::{Rect, rect};
@@ -124,6 +125,24 @@ pub fn picture_in(bytes: &[u8], most: u32) -> Option<Image> {
     }
 }
 
+/// A copied picture, small enough for a list, with its real size.
+pub fn copied(bytes: &[u8]) -> Option<Shrunk> {
+    unsafe {
+        let wic: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let stream = SHCreateMemStream(Some(bytes))?;
+        let from =
+            wic.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
+        let (mut wide, mut high) = (0, 0);
+        from.GetFrame(0).ok()?.GetSize(&mut wide, &mut high).ok()?;
+        let (w, h, bgra) = decoded(&wic, &from, COPIED_PIXELS)?;
+        Some(Shrunk { wide, high, w, h, bgra })
+    }
+}
+
+/// For a copied picture. 25 of them take about 12 MB.
+const COPIED_PIXELS: u32 = 400;
+
 /// Pixels of a picture before it is made smaller. A small file can stand for one that takes minutes.
 const MOST_IN_ALL: u64 = 64 << 20;
 
@@ -147,5 +166,28 @@ fn decoded(wic: &IWICImagingFactory, from: &IWICBitmapDecoder, room: u32) -> Opt
         let mut px = vec![0u8; w as usize * h as usize * 4];
         made.CopyPixels(std::ptr::null(), w * 4, &mut px).ok()?;
         Some((w, h, px))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+
+    #[test]
+    fn a_copied_picture_gets_small_and_its_real_size_is_known() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        // A bitmap of 1000 by 500 white points, as Windows copies one.
+        let (w, h) = (1000u32, 500u32);
+        let long = 54 + w * h * 4;
+        let mut bmp = b"BM".to_vec();
+        for n in [long, 0, 54, 40, w, h, 1 | 32 << 16, 0, w * h * 4, 0, 0, 0, 0] {
+            bmp.extend(n.to_le_bytes());
+        }
+        bmp.resize(long as usize, 255);
+        let s = copied(&bmp).unwrap();
+        assert_eq!((s.wide, s.high, s.w, s.h), (1000, 500, 400, 200));
+        assert_eq!(s.bgra.len(), 400 * 200 * 4);
+        assert!(copied(b"no picture").is_none());
     }
 }

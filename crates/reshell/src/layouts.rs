@@ -3,7 +3,9 @@
 //!
 //! - A layout is a copy. What happens to the panels afterwards changes nothing in it until it is saved over.
 //! - What was there before another one was chosen is kept as well, so one click goes back.
-//! - Nothing of Windows is in it: the taskbar and the icons on the desktop stay as they are.
+//! - Of Windows only that is in it which the person has added themselves, see `also`. The taskbar and the icons on the desktop
+//!   stay as they are.
+use crate::also::Also;
 use crate::app::App;
 use crate::home;
 use crate::kept::Places;
@@ -29,6 +31,8 @@ pub struct Layout {
     pub theme: Option<PathBuf>,
     /// And what single ones have in place of it.
     pub picks: Picks,
+    /// What it does to the sound, the screens and programs.
+    pub also: Also,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -41,7 +45,7 @@ pub struct Layouts {
 }
 
 impl Layout {
-    /// The same skins in the same places and colours. The name makes no difference.
+    /// The same skins in the same places and colours. The name makes no difference, and neither does what it also does.
     pub fn same(&self, other: &Layout) -> bool {
         let skins = |l: &Layout| l.skins.iter().map(|s| plain(s)).collect::<Vec<_>>();
         let theme = |l: &Layout| l.theme.as_deref().map(plain);
@@ -63,7 +67,9 @@ impl Layout {
             Some(p) => p.map_or((vec![], false), picks_in),
         };
         let whole = whole && all;
-        Some((Layout { name, skins, places, theme: text("theme").map(PathBuf::from), picks }, whole))
+        let (also, all) = Also::parse(t);
+        let theme = text("theme").map(PathBuf::from);
+        Some((Layout { name, skins, places, theme, picks, also }, whole && all))
     }
 
     /// Below its heading in the file. `group` is that heading, for the places.
@@ -78,6 +84,7 @@ impl Layout {
             let all: Vec<String> = self.picks.iter().map(one).collect();
             out += &format!("skin_themes = {{ {} }}\n", all.join(", "));
         }
+        out += &self.also.lines();
         out + &self.places.text(&format!("{group}.panel"))
     }
 }
@@ -173,10 +180,11 @@ impl App {
         let places = self.kept.only(&skins);
         let all = with_packs(&skins).into_iter();
         let picks = all.filter_map(|s| self.themes.pick(&s).cloned().map(|p| (s, p))).collect();
-        Layout { name: String::new(), skins, places, theme: self.themes.chosen().cloned(), picks }
+        let theme = self.themes.chosen().cloned();
+        Layout { name: String::new(), skins, places, theme, picks, also: Also::default() }
     }
 
-    fn keep_layouts(&mut self) -> Result<(), String> {
+    pub fn keep_layouts(&mut self) -> Result<(), String> {
         self.news_for_panel = true;
         self.layouts.write(&home::folder())
     }
@@ -187,10 +195,11 @@ impl App {
         self.keep_layouts()
     }
 
+    /// What it also does stays as it was: that is chosen, and not looked up.
     pub fn save_layout_over(&mut self, name: &str) -> Result<(), String> {
         let now = self.layout_now();
         if let Some(l) = self.layouts.all.iter_mut().find(|l| l.name == name) {
-            *l = Layout { name: name.into(), ..now };
+            *l = Layout { name: name.into(), also: std::mem::take(&mut l.also), ..now };
             self.layouts.now = Some(name.into());
         }
         self.keep_layouts()
@@ -207,12 +216,20 @@ impl App {
     /// Turn everything to this layout. `None`: to how it was before the last one. What could not be done is in the
     /// answer, for the person to read; the rest is done all the same.
     pub fn choose_layout(&mut self, name: Option<&str>) -> Result<Vec<String>, String> {
+        self.turn_to_layout(name, true)
+    }
+
+    /// `programs`: it may open and close some. That takes a click of the person, and a command from outside is none.
+    pub fn turn_to_layout(&mut self, name: Option<&str>, programs: bool) -> Result<Vec<String>, String> {
         let to = match name {
             Some(n) => self.layouts.find(n),
             None => self.layouts.before.as_ref(),
         };
-        let Some(to) = to.cloned() else { return Ok(vec![]) };
+        let Some(mut to) = to.cloned() else { return Ok(vec![]) };
         let mut notes = vec![];
+        if !programs && to.also.drop_programs() {
+            notes.push("Its programs stay as they are, because a command opens and closes none.".into());
+        }
         let (there, gone): (Vec<PathBuf>, Vec<PathBuf>) = to.skins.iter().cloned().partition(|s| s.is_file());
         if there.is_empty() && !gone.is_empty() {
             return Err("None of its skins are there any more, so everything stays as it is.".into());
@@ -251,8 +268,12 @@ impl App {
                 _ => notes.extend(self.choose_theme(to.theme.clone()).err()),
             }
         }
-        if !was.same(&to) {
-            self.layouts.before = Some(was);
+        let (also, late) = self.do_also(&to.also);
+        notes.extend(late);
+        // Choosing the same one again only puts it right, and the way back stays.
+        let anew = name.is_none() || self.layouts.now.as_deref() != name;
+        if !was.same(&to) || anew && !to.also.is_empty() {
+            self.layouts.before = Some(Layout { also, ..was });
         }
         self.layouts.now = name.map(String::from);
         notes.extend(self.keep_layouts().err());
@@ -309,6 +330,7 @@ mod tests {
             (r"E:\it's\a.toml".into(), Pick::File(r"E:\it's\themes\x\theme.toml".into())),
             ("b.toml".into(), Pick::Own),
         ];
+        all.all[0].also.light = vec![(7, 40)];
         assert_eq!((&all.all[0].name[..], all.now.as_deref()), ("Work \"at\" home", Some("Nothing")));
         all.write(&folder).unwrap();
         assert_eq!(Layouts::read(&folder), all);
