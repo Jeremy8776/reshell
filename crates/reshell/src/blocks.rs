@@ -9,7 +9,7 @@
 //! - A bar in the hand that comes near another one reaches out for it, and so does the other. See [`Meet`].
 use crate::line::{self, Piece};
 use crate::takeover::Reserve;
-use reshell_skin::{Edge, Face, Fused, Joint, REACH, Stand, TOUCH, grid};
+use reshell_skin::{Edge, Face, Fused, Joint, REACH, Rect, Stand, TOUCH, grid, joined, rect};
 
 /// So near to the middle of an edge a bar snaps to it. The place that people look for most.
 const MIDDLE: f32 = 40.0;
@@ -283,20 +283,30 @@ fn near(skins: All, its: &[&Block], at: &[f32]) -> [Found; 2] {
     })
 }
 
-/// Where the bar in the hand stands along its edge, with those that are joined to it: screen, edge, from, to, and how long
-/// that edge is. Nothing while it reaches out for another one, because then the hand decides and not the grid.
-pub fn held(skins: All, laid: &Laid) -> Option<(isize, Edge, f32, f32, f32)> {
-    let all = skins.iter().zip(&laid.spots).flat_map(|(rows, s)| rows.iter().zip(s));
-    let mut out: Option<(isize, Edge, f32, f32, f32)> = None;
-    for (r, s) in all.filter(|(r, _)| r.held) {
-        if s.join.ends.iter().any(|e| matches!(e, Joint::Near { .. })) {
-            return None;
-        }
-        let (from, to) = (r.span.0 + s.stand.shift, r.span.1 + s.stand.shift);
-        let (from, to) = out.map_or((from, to), |o| (o.2.min(from), o.3.max(to)));
-        out = Some((r.screen, r.edge, from, to, r.long));
+/// The bar in the hand with those that are joined to it, and all others at the same edge. Along the edge, and inward from it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InHand {
+    pub screen: isize,
+    pub edge: Edge,
+    pub held: Rect,
+    pub others: Vec<Rect>,
+}
+
+/// Nothing while it reaches out for another one, because then the hand decides and not the grid.
+pub fn in_hand(skins: All, laid: &Laid) -> Option<InHand> {
+    let all = || skins.iter().zip(&laid.spots).flat_map(|(rows, s)| rows.iter().zip(s));
+    let first = all().find(|(r, _)| r.held)?.0;
+    if all().any(|(r, s)| r.held && s.join.ends.iter().any(|e| matches!(e, Joint::Near { .. }))) {
+        return None;
     }
-    out
+    let at = |(r, s): (&Row, &Spot)| {
+        let (long, thick) = (r.span.1 - r.span.0, s.join.thick.unwrap_or(r.thick));
+        rect(r.span.0 + s.stand.shift, r.margin + s.stand.inward, long, thick)
+    };
+    let here = |r: &Row| (r.screen, r.edge) == (first.screen, first.edge);
+    let held = all().filter(|(r, _)| r.held && here(r)).map(at).reduce(joined)?;
+    let others = all().filter(|(r, _)| !r.held && here(r)).map(at).collect();
+    Some(InHand { screen: first.screen, edge: first.edge, held, others })
 }
 
 /// The room that windows leave: from the edge as far as the bars that ask for it reach.

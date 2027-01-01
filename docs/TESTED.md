@@ -242,7 +242,7 @@ By a script on 01/01/2027 on separate copies, on a desktop that nobody sees, wit
 - **Without a hand:** one grows, the two below it go down by the same and come back when it shrinks. The same after a restart, with places from before that lie on each other, with a pinned one, and with one laid on another with Shift. The
   calendar of Frosted Glass with two tasks, and Notes below it.
 - **The pin:** there on a pinned one under the mouse, not on a free one, larger while it is pulled, and the widget stays. Its buttons still work.
-- **The lines it snaps to:** in the gap to another widget and along their edges, to the pixel, a line of the grid across the screen far from others, pink in the middle of the screen, and one for a bar. None at rest, with Shift, after letting go, and with the grid off.
+- **The guides:** the lines along the edges of two widgets, to the pixel, those of the grid across the screen, and one for a bar. The distance to another widget is drawn as wide as its number says, and the third in a row snaps to the same gap as the first two. With Shift only the distances. Nothing at rest, after letting go, and with the grid off.
 
 How it moves has tests: between two pictures nothing jumps, neither when it snaps nor when the hand lets go.
 

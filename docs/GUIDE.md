@@ -121,7 +121,7 @@ edge stays at such an edge. Only when an edge is full does a bar stand in a seco
 - Reshell remembers where you put things. **"Put it back"** on the page of the skin undoes that.
 - **Larger or smaller.** Hold Shift, right-click the skin and choose "Larger" or "Smaller". For all skins at once: the settings, "Moving and size".
 - **Clicks go through it.** The page of a skin has that under "Mouse". You cannot click the skin then. To take it back, click Reshell's icon beside the clock and open the page of the skin.
-- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. While you drag, a bright line shows what it snaps to at that moment: another widget, a line of the grid, or in pink a middle. You find both in the settings under "Moving and size", and in the menu of Shift and right click.
+- **Snap to a grid.** What you drag lines up by itself. "Show the grid" puts its lines on every screen. You find both in the settings under "Moving and size", and in the menu of Shift and right click.
 - **"Pin it here"** in the menu of Shift and right click keeps a panel where it is. A pinned widget does not make way for others either. It shows a small pin in its corner while the mouse is on it, and the pin swells when you pull. A widget without a pin can be dragged.
 - **Another order.** Pull the icons beside the clock in `tray`, and the pinned programs in `stack` and `start`, to where you want them. With the keyboard: Alt, Shift and an arrow.
 
@@ -136,6 +136,9 @@ Drag one bar close to another. They reach out for each other, and when you let g
 
 **Line up.** Near another widget, the one in your hand snaps beside it with an even gap, or to the same edge or middle. Widgets in the way make room, and go back when you move on. Hold Shift to put it exactly
 where you want it, also on top of another.
+
+**Guides.** While you drag and "Snap to a grid" is on, pink lines show what it snaps to: the edge or the middle of another widget, or a line of the grid. Numbers show how many pixels of the screen it is from the nearest widget on each side, or
+from the end of the screen where there is none. Where the gaps in a row or a column are equal it snaps too, and both gaps are shown. With Shift nothing snaps, but the numbers stay. Bars have the same along their edge.
 
 **They keep out of each other's way.** When a widget gets larger by itself, such as a calendar on a day with more events, those below it move down, and come back when it shrinks. The same happens when you switch a widget on where
 another one stands. One that is pinned stays, and so does one that you have laid on another with Shift.

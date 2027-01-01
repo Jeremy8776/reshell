@@ -83,8 +83,11 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     pulled like those of other programs.
   - **The lines of the grid** can be shown on every screen: above programs, below the panels, and clicks go through. They
     come from the same numbers, so what snapped touches a line.
-  - **What the one in the hand snaps to is shown** (`guides.rs`), also without the lines of the grid: with all of them on the screen nobody sees which one counts. Jeremy asked for it with the grid on, so without the grid there is none. A line to another
-    widget goes only from one to the other, and one of the grid across the screen. They come from the same sums as the snapping. Nothing is shown with Shift, for one that flies, and for a bar that reaches out for another one.
+  - **Guides like those of a drawing program** (`guides.rs`), also without the lines of the grid: with all of them on the screen nobody sees which one counts. Jeremy asked for them with the grid on, and for guides as in Photoshop with
+    the spacing in pixels. A line to another widget goes only from one to the other, and one of the grid across the screen. They come from the same sums as the snapping. They are pink, so that they stand out among the blue lines of the grid.
+  - **The distances** (`widgets/spacing.rs`) count pixels of the screen, because that is what a picture of it shows, and not those of a skin. On each side only the nearest widget counts, and the screen only where there is none, or numbers
+    would cover everything. With Shift they stay, because then the person places by eye. A bar that reaches out for another one has neither.
+  - **Equal gaps** pull a widget too, but never nearer than 8, where others would have to make way.
   - **Pinned** means that the mouse cannot drag it and no other bar pushes it. What it is joined to is pinned with it.
   - **Bars that are dropped close to each other are joined** (`bonds.rs`): no gap, as thick as the thickest and in its
     colours, unless its text could not be read on those. From 32 apart they reach out for each other, from 22 they are

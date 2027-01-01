@@ -9,7 +9,7 @@ An update replaces the skins that come with Reshell, but never your copies, your
 ### New
 
 - **Widgets know of each other.** While you drag one, it lines up with the others, with an even gap, and those that are in its way make room. When one gets larger by itself, those below it step aside and come back later. None ends up on top of another.
-- **See what it snaps to.** While you drag a widget or a bar and "Snap to a grid" is on, a bright line shows what holds it: the edge, the middle or the gap that it shares with another widget, or else the line of the grid.
+- **Guides as in Photoshop.** While you drag a widget or a bar and "Snap to a grid" is on, pink lines show what it snaps to, and numbers show how many pixels it is from what is around it. A widget also snaps to where the gaps in a row or a column are equal.
 - **Pinned or not:** a pinned widget shows a small pin in its corner while the mouse is on it, and the pin swells when you pull. Until now nothing told it from one that you can drag.
 - **Several widgets at once.** Shift and a click chooses one more, and Shift with a double-click chooses all on that screen. Drag one of them and all go along. Esc lets them go.
 - **Groups of widgets.** Rest a widget beside another one until both get a blue line, and let go. Or choose some and take "Group these widgets" in the menu of Shift and right click, or Ctrl+G. A group moves as one, also

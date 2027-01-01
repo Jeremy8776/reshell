@@ -133,7 +133,7 @@ pub struct App {
     pub live: bool,
     pub sign: crate::own::Sign,
     pub grid: Grid,
-    /// The lines that the panel in the hand snaps to.
+    /// The lines that the panel in the hand snaps to, and how far it is from the others.
     pub guides: Option<Guides>,
     /// How large the person wants to see the skins.
     pub zooms: crate::zoom::Zooms,

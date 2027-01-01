@@ -5,7 +5,9 @@
 //! - Across and down are worked out one by one, so it can stand beside one widget and be in line with another.
 //! - A widget wins over the grid, because what people see is the gap between two widgets.
 //! - It never snaps to a place off the screen.
-//! - The lines that are shown come from the same pulls as the snapping, so none is shown that does not hold it.
+//! - The lines that are shown come from the same pulls as the snapping, so none is shown that does not hold it. What lies between
+//!   it and the others is measured in `spacing`.
+use super::spacing::evens;
 use crate::guides::Guide;
 use crate::line::GAP;
 use reshell_skin::grid::{Line, Weight};
@@ -15,10 +17,12 @@ use reshell_skin::{Rect, grid};
 const BESIDE: f32 = 14.0;
 const EDGE: f32 = 9.0;
 const MIDDLE: f32 = 6.0;
+/// The same to a place where the gaps are all equal.
+const EVEN: f32 = 7.0;
 /// One that is further away than this across the other way is not in line with anything here.
 const FAR: f32 = 240.0;
 /// Less than this beside a line is on it.
-const SAME: f32 = 0.5;
+pub const SAME: f32 = 0.5;
 
 /// Where it goes from where the hand has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -30,12 +34,12 @@ pub struct Lined {
 
 /// A stretch along one of the two ways.
 #[derive(Clone, Copy)]
-struct Span {
-    from: f32,
-    to: f32,
+pub struct Span {
+    pub from: f32,
+    pub to: f32,
 }
 
-fn spans(r: Rect) -> [Span; 2] {
+pub fn spans(r: Rect) -> [Span; 2] {
     [Span { from: r.x, to: r.right() }, Span { from: r.y, to: r.bottom() }]
 }
 
@@ -44,8 +48,8 @@ struct Pull {
     /// How far it has to go for that, and from how far away it snaps.
     by: f32,
     reach: f32,
-    /// What it touches then.
-    line: Line,
+    /// What it touches then. Nothing when it only stands beside the other one.
+    line: Option<Line>,
 }
 
 /// All ways in which `held` can line up with this one along `i`.
@@ -54,13 +58,10 @@ fn pulls(held: Rect, other: Rect, i: usize) -> impl Iterator<Item = Pull> {
     let (o, other) = (spans(other)[i], spans(other)[1 - i]);
     // Less than nothing: they are side by side.
     let apart = (other.from - across.to).max(across.from - other.to);
-    let pull = |by, reach, at, weight, ends| Pull { by, reach, line: Line { at, weight, ends } };
+    let pull = |by, reach, at, weight, ends| Pull { by, reach, line: Some(Line { at, weight, ends }) };
     let middle = (o.from + o.to) / 2.0;
-    // Beside it, the line is in the gap between the two.
-    let beside = [
-        pull(o.to + GAP - h.from, BESIDE, o.to + GAP / 2.0, Weight::Strong, false),
-        pull(o.from - GAP - h.to, BESIDE, o.from - GAP / 2.0, Weight::Strong, false),
-    ];
+    let beside = [o.to + GAP - h.from, o.from - GAP - h.to];
+    let beside = beside.map(|by| Pull { by, reach: BESIDE, line: None });
     let line = [
         pull(o.from - h.from, EDGE, o.from, Weight::Strong, false),
         pull(o.to - h.to, EDGE, o.to, Weight::Strong, true),
@@ -74,7 +75,8 @@ fn pulls(held: Rect, other: Rect, i: usize) -> impl Iterator<Item = Pull> {
 fn snap(held: Rect, others: &[Rect], area: f32, i: usize) -> Option<f32> {
     let h = spans(held)[i];
     let mut best: Option<(f32, f32)> = None;
-    for Pull { by, reach, .. } in others.iter().flat_map(|o| pulls(held, *o, i)) {
+    let beside = others.iter().flat_map(|o| pulls(held, *o, i)).map(|p| (p.by, p.reach));
+    for (by, reach) in beside.chain(evens(held, others, i).into_iter().map(|by| (by, EVEN))) {
         let fits = h.from + by >= 0.0 && h.to + by <= area;
         // Of two that pull, the one that is nearer for its strength.
         let far = by.abs() / reach;
@@ -90,10 +92,13 @@ pub fn guides(held: Rect, others: &[Rect], area: (f32, f32), on_grid: bool) -> V
     let mut out: Vec<Guide> = vec![];
     for (i, all) in [area.0, area.1].into_iter().enumerate() {
         let (upright, across, first) = (i == 0, spans(held)[1 - i], out.len());
+        let mut lines_up = evens(held, others, i).iter().any(|by| by.abs() < SAME);
         for o in others {
             let other = spans(*o)[1 - i];
             let (from, to) = (across.from.min(other.from), across.to.max(other.to));
-            let its: Vec<Line> = pulls(held, *o, i).filter(|p| p.by.abs() < SAME).map(|p| p.line).collect();
+            let its: Vec<Pull> = pulls(held, *o, i).filter(|p| p.by.abs() < SAME).collect();
+            lines_up |= !its.is_empty();
+            let its: Vec<Line> = its.into_iter().filter_map(|p| p.line).collect();
             // Of two that are equally long, the edges say enough.
             let edges = its.iter().any(|l| l.weight != Weight::Middle);
             for line in its.into_iter().filter(|l| !edges || l.weight != Weight::Middle) {
@@ -107,7 +112,7 @@ pub fn guides(held: Rect, others: &[Rect], area: (f32, f32), on_grid: bool) -> V
                 }
             }
         }
-        if out.len() == first && on_grid {
+        if !lines_up && on_grid {
             let h = spans(held)[i];
             let line = grid::touched(h.from, h.to - h.from, all);
             out.extend(line.map(|l| Guide::across(upright, l, area)));
@@ -212,10 +217,10 @@ mod tests {
     fn the_lines_go_from_one_widget_to_the_other() {
         // Beside it, with the upper edges in line.
         let all = shown(rect(517.0, 205.0, 80.0, 60.0), &[OTHER], false);
-        assert_eq!(all, [(true, 504.0, 200.0, 300.0), (false, 200.0, 300.0, 588.0)]);
+        assert_eq!(all, [(false, 200.0, 300.0, 588.0)]);
         // Below it with the same middle.
         let all = shown(rect(362.0, 300.0, 80.0, 60.0), &[OTHER], false);
-        assert_eq!(all, [(true, 400.0, 200.0, 368.0), (false, 304.0, 300.0, 500.0)]);
+        assert_eq!(all, [(true, 400.0, 200.0, 368.0)]);
         // Two with the same left edge share one line, and one of the same width has no third line in the middle.
         let two = [OTHER, rect(300.0, 130.0, 90.0, 50.0)];
         let all = shown(rect(303.0, 400.0, 200.0, 60.0), &two, false);
@@ -231,6 +236,20 @@ mod tests {
         // In the middle of the screen.
         let all = guides(rect(460.0, 400.0, 80.0, 60.0), &[], AREA, true);
         assert_eq!((all[0].line.at, all[0].line.weight), (500.0, Weight::Middle));
+    }
+
+    #[test]
+    fn it_snaps_to_where_the_gaps_are_equal() {
+        // 100, 30 apart, 100. The next one 30 further on, before the first one too, and in the middle of two.
+        let two = [rect(200.0, 200.0, 100.0, 90.0), rect(330.0, 200.0, 100.0, 90.0)];
+        let x = |from: f32, others: &[Rect]| {
+            let l = line_up(rect(from, 220.0, 60.0, 30.0), others, AREA, true);
+            (from + l.by.0, l.exact)
+        };
+        assert_eq!(x(464.0, &two), (460.0, true));
+        assert_eq!(x(105.0, &two), (110.0, true));
+        let apart = [two[0], rect(530.0, 200.0, 100.0, 90.0)];
+        assert_eq!(x(389.0, &apart), (385.0, true));
     }
 
     #[test]

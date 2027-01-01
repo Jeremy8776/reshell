@@ -7,6 +7,7 @@
 //!
 //! - `space`: who makes way, where to, and where there is a free place.
 //! - `line_up`: the places that the one in the hand snaps to.
+//! - `spacing`: how far it is from the others, and where that is equal.
 //! - `groups`: what is kept about groups.
 //! - `carry`: from the first step of the hand until it lets go.
 //! - `aside`: what they do for each other when no hand is at work.
@@ -22,6 +23,7 @@ mod groups;
 mod line_up;
 mod pin;
 mod space;
+pub mod spacing;
 
 use crate::app::App;
 use crate::bonds::Bar;

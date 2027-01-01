@@ -12,10 +12,11 @@
 //! - With Shift nothing snaps and nobody makes way.
 use super::line_up::{Lined, guides, line_up, neighbour};
 use super::space::{Stander, make_way, meet, settle};
+use super::spacing::gaps;
 use super::{Widget, has_widgets};
 use crate::app::App;
 use crate::bonds::{Bar, keeps_apart};
-use crate::guides::Guide;
+use crate::guides::Marks;
 use crate::kept::At;
 use reshell_skin::{Layer, Rect, Spring, joined};
 use std::path::Path;
@@ -89,13 +90,15 @@ impl Carried {
     fn others_now(&self) -> Vec<Rect> {
         self.others.iter().map(|o| o.stands.home.offset(o.stands.away.0, o.stands.away.1)).collect()
     }
-    /// On which screen they are, and the lines that hold them there while the hand has them.
-    pub fn guides(&self, on_grid: bool) -> Option<(isize, Vec<Guide>)> {
-        let held = self.now().into_iter().reduce(joined).filter(|_| !self.over && !self.free)?;
+    /// On which screen they are, the lines that hold them there while the hand has them, and how far they are from the others.
+    pub fn guides(&self, on_grid: bool) -> Option<(isize, Marks)> {
+        let held = self.now().into_iter().reduce(joined).filter(|_| !self.over)?;
         // One that has made way is no longer where the line would begin.
         let there = self.others.iter().filter(|o| o.stands.away == (0.0, 0.0));
         let there: Vec<Rect> = there.map(|o| o.stands.home).collect();
-        Some((self.screen, guides(held, &there, self.area, on_grid)))
+        let lines = if self.free { vec![] } else { guides(held, &there, self.area, on_grid) };
+        // Those that have made way count here, where they are now.
+        Some((self.screen, Marks { lines, gaps: gaps(held, &self.others_now(), self.area) }))
     }
     /// Those that are one group if the hand lets go now.
     pub fn would_join(&self) -> Vec<Bar> {
