@@ -9,6 +9,8 @@ use crate::zoom::{self, Zooms};
 use std::path::{Path, PathBuf};
 
 const NAME: &str = "settings.toml";
+/// Windows itself keeps a notification for three days, unless its program says otherwise. In minutes.
+const OLDEST_NOTIFICATION: u16 = 3 * 24 * 60;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
@@ -50,6 +52,8 @@ pub struct Settings {
     pub look_for_updates: Option<bool>,
     /// Go online through the proxy that Windows is told to use.
     pub use_proxy: bool,
+    /// After how many minutes a notification is dismissed by itself. `None`: it stays, as Windows has it.
+    pub clear_notifications_after: Option<u16>,
     /// The person does not want to hear of this version again.
     pub skip_version: Option<Version>,
 }
@@ -73,6 +77,13 @@ fn list(name: &str, all: &[PathBuf]) -> String {
     let lines = all.iter().map(|s| format!("    {},\n", quoted(&s.display().to_string())));
     let lines = lines.collect::<String>();
     if all.is_empty() { format!("{name} = []\n") } else { format!("{name} = [\n{lines}]\n") }
+}
+
+fn minutes(name: &str, value: &toml::de::DeValue) -> Result<u16, String> {
+    let number = value.as_integer().and_then(|n| u16::from_str_radix(n.as_str(), n.radix()).ok());
+    number
+        .filter(|n| (1..=OLDEST_NOTIFICATION).contains(n))
+        .ok_or_else(|| format!("{name} must be a whole number from 1 to {OLDEST_NOTIFICATION}, in minutes"))
 }
 
 fn percent(name: &str, value: &toml::de::DeValue) -> Result<u16, String> {
@@ -146,6 +157,7 @@ impl Settings {
             "theme_wallpaper" => self.theme_wallpaper = yes_or_no()?,
             "look_for_updates" => self.look_for_updates = Some(yes_or_no()?),
             "use_proxy" => self.use_proxy = yes_or_no()?,
+            "clear_notifications_after" => self.clear_notifications_after = Some(minutes(name, value)?),
             "skip_version" => {
                 let version = value.as_str().and_then(Version::of_release);
                 self.skip_version =
@@ -290,6 +302,10 @@ impl Settings {
             text += "\n# Go online through the proxy that Windows is told to use. The proxy sees every host that is asked, and Reshell\n";
             text += "# cannot see where a name leads behind it.\nuse_proxy = true\n";
         }
+        if let Some(n) = self.clear_notifications_after {
+            text += "\n# Dismiss each notification after so many minutes, also in Windows' own notification centre. Without this line they stay.\n";
+            text += &format!("clear_notifications_after = {n}\n");
+        }
         if let Some(v) = self.skip_version {
             text += &format!("\n# Say nothing about this version.\nskip_version = \"{v}\"\n");
         }
@@ -367,6 +383,7 @@ mod tests {
                 },
                 theme_wallpaper: hide_taskbar,
                 use_proxy: hide_taskbar,
+                clear_notifications_after: hide_taskbar.then_some(OLDEST_NOTIFICATION),
                 look_for_updates: skins_said.then_some(hide_taskbar),
                 skip_version: Version::parse("0.2.0").filter(|_| hide_taskbar),
             };
@@ -413,6 +430,10 @@ mod tests {
             ("skin_zoom = 100", "a table"),
             ("skin_zoom = { 'a' = 301 }", "the zoom of a"),
             ("use_proxy = 'yes'", "true or false"),
+            ("clear_notifications_after = 0", "1 to 4320"),
+            ("clear_notifications_after = 4321", "1 to 4320"),
+            ("clear_notifications_after = -5", "whole number"),
+            ("clear_notifications_after = '1h'", "in minutes"),
             ("look_for_updates = 'daily'", "true or false"),
             ("language = '../de'", "language file"),
             ("skip_version = 'new'", "0.2.0"),
@@ -462,7 +483,13 @@ mod tests {
 
     #[test]
     fn a_skin_cannot_hide_the_taskbar_or_the_icons_or_change_the_wallpaper() {
-        for name in ["hide_taskbar", "hide_desktop_icons", "theme_wallpaper", "look_for_updates"] {
+        for name in [
+            "hide_taskbar",
+            "hide_desktop_icons",
+            "theme_wallpaper",
+            "look_for_updates",
+            "clear_notifications_after",
+        ] {
             for table in ["", "[panel.a]\n", "[data]\n"] {
                 let text = format!("{table}{name} = true");
                 assert!(reshell_skin::parse(&text).is_err(), "{text}");

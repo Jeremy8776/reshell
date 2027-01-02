@@ -840,6 +840,9 @@ Found out on 27/12/2026 with small programs of our own on Windows 11, build 2630
 - **A click goes to the window that is there** (30/12/2026). Before, it started the program again, and a browser answered with one more window. Now its last used window comes to the front, and then the program is
   told of the click through the object that it has named to Windows, as with [a button](#questions). So a program with several windows can choose the right one. Where a program has named no such object,
   it is only the window.
+- **Old ones go by themselves when the person wants that** (02/01/2027). It is a setting of Reshell and not of a skin: it takes notifications out of Windows, and the numbers on a dock, the island and the
+  bell have to agree. It is off at first, because nothing brings them back. While a skin shows them, one goes within 3 seconds after its time, as its age is known without asking Windows. While nobody does,
+  Reshell looks once a minute, and only at when each one came.
 - "Dismiss all" is made of the ones that the panel was told of. Windows' own order to clear all would also take one that nobody has seen yet.
 
 Measured on that day with the `notices` skin and its panel closed, 19 notifications, 20 seconds each, from the cycles of the processor. In thousandths of a second for each second:

@@ -49,6 +49,29 @@ fn has(d: &Desk, part: &str) -> bool {
     shown(d).iter().any(|p| p == part)
 }
 
+#[test]
+fn all_notifications_go_with_one_click_while_the_mouse_is_there() {
+    for src in ISLANDS {
+        let mut d = Desk::new(src);
+        d.session.hear("song", &Rc::new(Answer { known: true, ..Default::default() }));
+        d.session.hear("asks", &heard("Pictures", 1, &[], None));
+        news(&mut d, &[], false);
+        d.session.hover = Some("island@7".into());
+        assert!(has(&d, "big") && !has(&d, "pile"), "nothing to clear: {:?}", shown(&d));
+        news(&mut d, &[5], false);
+        assert!(has(&d, "big") && has(&d, "clear_all"), "{:?}", shown(&d));
+        // Beside the song as well.
+        let title = Record::from([("title".into(), Val::Text("Song".into()))]);
+        d.session.hear("song", &Rc::new(Answer { values: title, known: true, ..Default::default() }));
+        assert!(has(&d, "cover") && has(&d, "clear_all"), "{:?}", shown(&d));
+        // And on one that is open, when there are more.
+        switch(&mut d, Switch::On, &["near", "reading"]);
+        assert!(has(&d, "dismiss_it") && !has(&d, "clear_them"), "{:?}", shown(&d));
+        news(&mut d, &[9, 5], false);
+        assert!(has(&d, "dismiss_it") && has(&d, "clear_them"), "{:?}", shown(&d));
+    }
+}
+
 /// A question that nobody has answered, some time after it came.
 fn left_waiting(src: &str) -> Desk {
     let mut d = Desk::new(src);

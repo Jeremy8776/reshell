@@ -1,7 +1,8 @@
 
 # ---- The settings of Reshell itself. ----
 # No skin has a say in them, so they are not on the page of the skin. Most are rows with a name, a sentence and a switch, all
-# made in own/setting_facts.rs. The shortcut and the version have more than that, in settings_keys.toml and version.toml, and so has the language.
+# made in own/setting_facts.rs. The shortcut and the version have more than that, in settings_keys.toml and version.toml, and so have
+# the language and the time after which notifications go.
 
 [part.settings_page]
 type = "column"
@@ -43,7 +44,7 @@ padding = [0, 10, 18, 0]
 gap = 6
 align = "top"
 scroll = true
-content = ["head_windows", "set_windows", "head_keys", "choice_row", "set_keys", "head_drag", "set_drag", "zoom_all", "head_program", "version_row", "set_daily", "language_row", "set_quit"]
+content = ["head_windows", "set_windows", "expiry_row", "head_keys", "choice_row", "set_keys", "head_drag", "set_drag", "zoom_all", "head_program", "version_row", "set_daily", "language_row", "set_quit"]
 
 [part.head_windows]
 text = "Windows"

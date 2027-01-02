@@ -42,6 +42,7 @@ impl Page {
         session.my.extend(super::base_page::values(&Default::default()));
         session.my.extend(super::live_page::made());
         session.my.extend(super::language_page::made());
+        session.my.extend(super::expiry_page::values(None));
         session.my.extend(crate::safe::values(None, &[], |_| None));
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
@@ -291,7 +292,7 @@ fn each_page_has_what_belongs_to_it() {
     // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
-    let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
+    let settings = settings.chain(["expiry_choice"; 6]).chain(["choice"; 6]).chain(["setting_switch"; 4]);
     let settings =
         settings.chain(["all_less", "all_more"]).chain(["update_check", "setting_switch", "setting_switch"]);
     let settings = settings.chain(["language_choice"; 5]).chain(["setting_button"]);
