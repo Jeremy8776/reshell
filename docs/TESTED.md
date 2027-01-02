@@ -29,6 +29,7 @@ And quick ones, with any setting:
   The first click on a button asks for your permission. On a film of yours only pause and play were tried, see below.
 - **The `files` and `stack` skins** with your own desktop and downloads. Only a made-up folder was tried, see below.
 - **The `island` skin** (new on 28/12/2026) with your own songs and notifications, and the mouse on it. By a script it was seen resting and with the volume, on a copy in which a timer stood in for a change.
+- **Notifications that go by themselves, and "Clear all" on the `island`** (new on 02/01/2027) with your own notifications. The times, the setting and what the island shows have tests. Not tried for real, because it would dismiss all old ones of yours.
 - **Questions on the `island`** (new on 29/12/2026) with your own programs and your real mouse: a notification with buttons, such as one of a chat program, and a request of Claude. By a script only made-up ones were tried, see [decisions](DECISIONS.md#questions).
   Not tried: whether Claude ends the hook when you answer there first, a request of an assistant that works for Claude, a click beside the buttons that opens Claude, and Claude in a terminal.
 - **Bent glass** (new on 28/12/2026): the edge of the `calendar` bends the wallpaper. Seen on the first screen only, with a wallpaper spread over all screens. Not tried: dragging it, the other ways to lay a wallpaper, a slide show.

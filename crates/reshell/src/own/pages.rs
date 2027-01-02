@@ -42,6 +42,7 @@ impl Page {
         session.my.extend(super::base_page::values(&Default::default()));
         session.my.extend(super::live_page::made());
         session.my.extend(super::language_page::made());
+        session.my.extend(super::expiry_page::values(None, None));
         session.my.extend(crate::safe::values(None, &[], |_| None));
         session.my.insert("layout_name".into(), Val::Text(String::new()));
         let key = "main@7".into();
@@ -291,7 +292,7 @@ fn each_page_has_what_belongs_to_it() {
     // One page without groups, and nothing on it but switches, the keys and a few buttons.
     p.click("to_settings");
     let settings = SIDE.into_iter().chain(FRAME).chain(["setting_switch"; 5]).chain(["setting_button"]);
-    let settings = settings.chain(["choice"; 6]).chain(["setting_switch"; 4]);
+    let settings = settings.chain(["expiry_choice"; 6]).chain(["choice"; 6]).chain(["setting_switch"; 4]);
     let settings =
         settings.chain(["all_less", "all_more"]).chain(["update_check", "setting_switch", "setting_switch"]);
     let settings = settings.chain(["language_choice"; 5]).chain(["setting_button"]);
@@ -387,6 +388,19 @@ fn all_that_comes_with_reshell_fits_under_its_roof() {
         assert_eq!((count("skin_card"), count("sort"), count("shelf"), count("crumb")), (10, 6, 7, 1));
         at.page = super::Page::Folder(holder.clone());
         Page::new(&Facts { at: &at, ..full(&all) }, area).all_in_reach();
+    }
+}
+
+#[test]
+fn a_time_from_the_file_of_the_settings_has_room() {
+    for area in [LARGE, SMALL] {
+        let mut p = Page::new(&full(&[]), area);
+        p.session
+            .my
+            .extend(super::expiry_page::values(Some(90), Some("Windows does not let programs see them")));
+        p.click("to_settings");
+        assert_eq!(p.stops().iter().filter(|s| *s == "expiry_choice").count(), 7);
+        p.all_in_reach();
     }
 }
 

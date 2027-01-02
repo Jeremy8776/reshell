@@ -4,6 +4,13 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
+## Not released yet
+
+### New
+
+- **Clear all notifications on the island.** Hold the mouse on `island` while it shows the time or a song: it says how many notifications Windows still has, with "Clear all" beside it. A question that waits comes first. An open notification has the same button when there are more. `notices` has had one from the start.
+- **Old notifications go by themselves.** Choose a time under "Clear old notifications" in the settings: 10 minutes, 1, 4 or 12 hours, or a day. It is off until you choose one, because what goes is gone from Windows' own notification centre too. [How it works](docs/GUIDE.md#old-notifications).
+
 ## 0.3.3 (02/01/2027)
 
 ### New

@@ -18,6 +18,7 @@ mod dress;
 pub mod editor;
 mod editor_rows;
 mod edits;
+mod expiry_page;
 mod facts;
 mod folder_facts;
 pub mod frame;
@@ -328,6 +329,8 @@ impl App {
         values.extend(self.base_values());
         values.extend(self.live_values());
         values.extend(language_page::values(&self.language));
+        let expiry = self.hub.sources.expiry;
+        values.extend(expiry_page::values(expiry, expiry_page::refused(expiry).as_deref()));
         let called = |f: &Path| skins.iter().find(|s| s.file == f).map(|s| s.name.clone());
         values.extend(safe::values(self.safe.as_ref(), &on, called));
         let Some(p) = &mut self.panel else { return };
@@ -444,6 +447,7 @@ impl App {
                 || self.obey_live(&order)
                 || self.obey_seeing(&order)
                 || self.obey_language(&order, &who)
+                || self.obey_expiry(&order, &who)
                 || self.obey_safe(&order)
             {
                 continue;

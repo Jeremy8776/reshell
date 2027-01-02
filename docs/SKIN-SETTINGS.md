@@ -1900,6 +1900,7 @@ text = "{item.time:HH:mm} {item.title}: {item.text}"
   started, without the message. The notification stays. For both write `on.click = ["open item", "dismiss item"]`. When Windows does not know the program, nothing opens.
 - Dismissing takes it out of Windows' own notification centre too, and it cannot be brought back. `"dismiss news"` takes only those that the
   panel has been told of, not one that came a moment later.
+- The person can have old ones dismissed after a time, in the settings of Reshell. Then they are gone for every skin. A skin needs nothing for that, and cannot change it.
 - Windows can switch this off for all programs. Then the source has `failed`. `"settings notification_access"` opens the right page of Windows Settings.
   It needs no more than `notifications = true`. Reshell never changes that setting itself.
 - A new one shows up within three seconds. Reshell looks all the time for a counter on a bar that is always there, but asks Windows only when something has

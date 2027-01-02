@@ -1,5 +1,5 @@
 
-# ---- The settings: the shortcut, and the language of the control panel. The Windows key and Alt+Tab are rows like the others. ----
+# ---- The settings: the shortcut, the language of the control panel, and when notifications go. The Windows key and Alt+Tab are rows like the others. ----
 
 [part.choice_row]
 type = "column"
@@ -104,6 +104,60 @@ align = "fill"
 wrap = false
 label = "{item.name}"
 on.click = "run language"
+when.hover = { background = "lit" }
+when."item.active" = { background = "accent", color = "on_accent", label = "{item.name}, chosen" }
+when.pressed = { scale = 0.97 }
+when.focus = { border = "ink" }
+
+[part.expiry_row]
+type = "column"
+width = "fill"
+gap = 10
+padding = [11, 14, 13, 14]
+radius = 12
+background = "side"
+content = ["expiry_words", "expiries"]
+
+[part.expiry_words]
+type = "column"
+width = "fill"
+gap = 2
+content = ["expiry_name", "expiry_text"]
+
+[part.expiry_name]
+text = "Clear old notifications"
+width = "fill"
+text_align = "left"
+
+[part.expiry_text]
+text = "{my.expiry_text}"
+width = "fill"
+text_align = "left"
+text_size = 12
+color = "quiet"
+wrap = true
+
+[part.expiries]
+type = "list"
+of = "my.expiries"
+each = "expiry_choice"
+direction = "grid"
+columns = "fit"
+align = "left"
+gap = 6
+
+[part.expiry_choice]
+text = "{item.name}"
+text_size = 12.5
+padding = [7, 6]
+radius = 8
+border = "none"
+background = "raised"
+move = "calm"
+align = "fill"
+wrap = false
+label = "{item.name}"
+on.click = "run expiry"
 when.hover = { background = "lit" }
 when."item.active" = { background = "accent", color = "on_accent", label = "{item.name}, chosen" }
 when.pressed = { scale = 0.97 }

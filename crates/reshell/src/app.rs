@@ -350,6 +350,7 @@ impl App {
         let settings = app.takeover.settings().unwrap_or_default();
         // Before anything goes online.
         app.hub.sources.use_proxy(settings.use_proxy);
+        app.hub.sources.expire(settings.clear_notifications_after);
         app.begin_updates(&settings);
         (app.chosen, app.windows_key.wanted) = (settings.shortcut, settings.windows_key);
         app.shortcut.of_skins = settings.skin_shortcuts;

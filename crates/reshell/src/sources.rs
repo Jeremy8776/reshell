@@ -85,6 +85,8 @@ pub struct Sources {
     pub known: helpers::All,
     /// Online through the proxy of Windows.
     pub proxy: bool,
+    /// After how many minutes notifications are dismissed by themselves.
+    pub expiry: Option<u16>,
 }
 
 impl Default for Sources {
@@ -150,6 +152,7 @@ impl Default for Sources {
             helpers,
             known: helpers::All::new(),
             proxy: false,
+            expiry: None,
         }
     }
 }
@@ -185,6 +188,13 @@ impl Sources {
             // What went wrong because of it can work now.
             self.asks.again();
             self.places.iter().for_each(|p| self.books.again(p.0));
+        }
+    }
+    /// Dismiss each notification after so many minutes from now on, or leave them alone.
+    pub fn expire(&mut self, minutes: Option<u16>) {
+        if self.expiry != minutes {
+            self.expiry = minutes;
+            self.notices.expire(minutes.map(|m| std::time::Duration::from_secs(u64::from(m) * 60)));
         }
     }
     pub fn forget_page(&mut self, p: &Page) {

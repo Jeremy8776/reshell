@@ -60,7 +60,7 @@ on.hover = "run come"
 on.leave = "run go"
 when."data.song.playing" = { content = ["now", "ear"], padding = [6, 14, 6, 7], move = "stretch" }
 when.hover = { content = ["today", "ear"], padding = [14, 22], radius = 26, move = "stretch" }
-when."hover and data.song.title" = { content = ["player", "ear"], padding = 14, radius = 30, move = "stretch" }
+when."hover and data.song.title" = { content = ["playing", "ear"], padding = 14, radius = 30, move = "stretch" }
 when."(data.news.fresh or reading) and data.news.count > 0" = { content = ["news", "ear"], padding = [9, 12, 9, 9], radius = 24, move = "stretch" }
 when."reading and data.news.count > 0" = { padding = [16, 18, 16, 16], radius = 30, move = "stretch" }
 when.pressed = { scale = 0.95 }              # it gives way under the finger
@@ -97,6 +97,7 @@ on.change = { of = "muted", do = "run loud" }
 gap = 2
 move = "arrive"
 content = ["big", "date"]
+when."data.news.count > 0" = { content = ["big", "date", "pile"] }
 delay = 70                                  # after the shape
 when.new = { opacity = 0, scale = 0.75 }
 
@@ -139,6 +140,12 @@ text = "{time:HH:mm}"
 color = "quiet"
 
 # The mouse is on it while there is a song: the whole player
+
+[part.playing]
+type = "column"
+gap = 10
+content = ["player"]
+when."data.news.count > 0" = { content = ["player", "pile"] }
 
 [part.player]
 type = "row"
@@ -250,6 +257,40 @@ type = "icon"
 symbol = "E893"
 size = 13
 
+# The mouse is on it: how many notifications Windows still has, and a button that takes them all away
+
+[part.pile]
+type = "row"
+padding = [6, 0, 0, 0]
+gap = 10
+content = ["pile_count", "clear_all"]
+
+[part.pile_count]
+text = "{data.news.count} notifications"
+text_size = 12
+color = "quiet"
+when."data.news.count == 1" = { text = "1 notification" }
+
+[part.clear_all]                            # also takes them out of Windows' own notification centre
+type = "stack"
+height = 26
+padding = [0, 12]
+radius = 13
+background = "raised"
+border = "shade"
+move = "calm"
+label = "Clear all notifications"
+content = ["clear_word"]
+on.click = ["dismiss news", "clear island.reading"]
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.clear_word]
+text = "Clear all"
+text_size = 12
+text_weight = 600
+wrap = false
+
 # A notification came: the newest one, for about six seconds. With the mouse on it, it opens up and stays: all of its text,
 # and what to do with it. The script switches "reading" for that.
 
@@ -348,6 +389,7 @@ width = "fill"
 padding = [8, 0, 0, 0]
 gap = 8
 content = ["open_it", "dismiss_it"]
+when."data.news.count > 1" = { content = ["open_it", "dismiss_it", "clear_them"] }
 when.new = { opacity = 0, y = 10 }
 
 [part.open_it]
@@ -386,6 +428,25 @@ when.pressed = { scale = 0.96 }
 [part.dismiss_word]
 text = "Dismiss"
 text_weight = 600
+
+[part.clear_them]                           # only when there are more than this one
+type = "stack"
+width = "fill"
+height = 34
+radius = 17
+background = "raised"
+border = "shade"
+move = "calm"
+label = "Clear all notifications"
+content = ["clear_them_word"]
+on.click = ["dismiss news", "clear island.reading"]
+when.hover = { background = "lit" }
+when.pressed = { scale = 0.96 }
+
+[part.clear_them_word]
+text = "Clear all"
+text_weight = 600
+wrap = false
 
 # The volume changed: a slider, for a second and a half
 

@@ -6,7 +6,8 @@
 //!
 //! Invariants:
 //! - Windows is never asked for access, because that could show a question or change a setting of the person.
-//! - No notification is dismissed but those that are named in [`Notices::dismiss`] and [`Notices::press`].
+//! - No notification is dismissed but those that are named in [`Notices::dismiss`] and [`Notices::press`], and those that are older
+//!   than the person has said in [`Notices::expire`]. For these only the time is looked at, and nothing of what they say.
 //! - What they say is told to whoever asked and to nobody else. It is in no message about an error.
 use crate::listing::local;
 use crate::pressing::Buttons;
@@ -32,6 +33,9 @@ const BELIEVED: Duration = Duration::from_secs(30);
 const FRESH: Duration = Duration::from_secs(6);
 /// How long Windows may take to dismiss one. It is not told meanwhile, and comes back if it is still there then.
 const LEAVING: Duration = Duration::from_secs(5);
+/// How often to look for old ones while nobody shows them, and only when the person has chosen a time. Windows tells nobody when one
+/// gets old. Each look costs as much as one of `EVERY`, so with 19 of them less than one thousandth of a processor.
+const SWEEP: Duration = Duration::from_secs(60);
 /// Windows itself keeps fewer.
 const MOST: usize = 500;
 const LONGEST_TITLE: usize = 200;
@@ -84,6 +88,8 @@ pub enum Todo {
     /// Tell the buttons of those that came after this as well.
     Buttons(Option<i64>),
     Dismiss(Vec<u32>),
+    /// Dismiss those that are older than this from now on, or none.
+    Expire(Option<Duration>),
     /// The one with this number that came then, and which of its buttons.
     Press(u32, i64, usize),
     /// How that went. `Some(true)`: it goes away now. `None`: nobody was told.
@@ -113,6 +119,12 @@ impl Notices {
     /// Take these out of the notification centre, as the person would.
     pub fn dismiss(&mut self, all: Vec<u32>) {
         self.0.send(Todo::Dismiss(all));
+    }
+    /// From now on take out each that is older than this, also while nobody shows them. `None`: they stay, as Windows has it.
+    pub fn expire(&mut self, after: Option<Duration>) {
+        if after.is_some() || self.0.started() {
+            self.0.send(Todo::Expire(after));
+        }
     }
 }
 
@@ -180,6 +192,28 @@ fn whole(last: Option<Looked>, store: Option<Stamp>, now: Instant) -> bool {
     last.is_none_or(|(was, at)| store.is_none() || was != store || now - at >= BELIEVED)
 }
 
+/// Whether one that came then has been there for longer than this. One from the future has not: the clock was changed.
+fn is_old(came: i64, now: i64, after: Option<Duration>) -> bool {
+    after.is_some_and(|a| i128::from(now) - i128::from(came) > (a.as_nanos() / 100) as i128)
+}
+
+/// The old ones, and the others.
+fn split<T>(all: Vec<Found<T>>, now: i64, after: Option<Duration>) -> (Vec<Found<T>>, Vec<Found<T>>) {
+    all.into_iter().partition(|f| is_old(f.1, now, after))
+}
+
+/// Dismiss the old ones. The others are left.
+fn without_old(all: Vec<Found<UserNotification>>, after: Option<Duration>) -> Vec<Found<UserNotification>> {
+    let (old, left) = split(all, clock(), after);
+    if !old.is_empty()
+        && let Ok(l) = Listener::Current()
+    {
+        // One that stays is tried again at the next whole look, and nobody is told of it.
+        old.iter().for_each(|f| _ = l.RemoveNotification(f.0));
+    }
+    left
+}
+
 /// Lines stay, and nothing else that cannot be seen.
 pub fn plain(t: &str, most: usize) -> String {
     let t = t.trim().replace("\r\n", "\n");
@@ -210,10 +244,16 @@ fn read(n: &UserNotification) -> Notice {
     }
 }
 
-fn found() -> Answer<Vec<Found<UserNotification>>> {
-    let trouble = |e: windows::core::Error| {
-        format!("Windows does not say which notifications there are (error {:#x})", e.code().0)
-    };
+fn trouble(e: windows::core::Error) -> String {
+    format!("Windows does not say which notifications there are (error {:#x})", e.code().0)
+}
+
+/// Why Windows lets nobody see or dismiss them, when it does not. It is not asked for access.
+pub fn notices_refused() -> Option<String> {
+    listener().err()
+}
+
+fn listener() -> Answer<Listener> {
     let l = Listener::Current().map_err(trouble)?;
     // After this was switched off, Windows would only say that there are none.
     if l.GetAccessStatus().map_err(trouble)? != Access::Allowed {
@@ -222,6 +262,11 @@ fn found() -> Answer<Vec<Found<UserNotification>>> {
             "Windows does not let programs see your notifications. You can change that in {place}"
         ));
     }
+    Ok(l)
+}
+
+fn found() -> Answer<Vec<Found<UserNotification>>> {
+    let l = listener()?;
     let all = wait(l.GetNotificationsAsync(NotificationKinds::Toast)).map_err(trouble)?;
     let one = |n: UserNotification| Some((n.Id().ok()?, n.CreationTime().ok()?.UniversalTime, n));
     Ok(all.into_iter().filter_map(one).collect())
@@ -233,6 +278,7 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
     let mut last: Option<Answer<Noticed>> = None;
     let mut looked: Option<Looked> = None;
     let mut buttons: Option<Buttons> = None;
+    let mut after: Option<Duration> = None;
     let dismiss = |memory: &mut Option<Memory>, all: Vec<u32>| {
         let Ok(l) = Listener::Current() else { return };
         for id in all.into_iter().filter(|id| l.RemoveNotification(*id).is_ok()) {
@@ -242,6 +288,7 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
     loop {
         let first = match memory {
             Some(_) => line.recv_timeout(EVERY),
+            None if after.is_some() => line.recv_timeout(SWEEP),
             None => line.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         if first == Err(RecvTimeoutError::Disconnected) {
@@ -257,6 +304,7 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
                 }
                 Todo::Buttons(since) => buttons = since.map(Buttons::new),
                 Todo::Dismiss(all) => dismiss(&mut memory, all),
+                Todo::Expire(a) => after = a,
                 Todo::Press(id, came, button) => {
                     buttons.iter_mut().for_each(|b| b.press((id, came), button, own.clone()))
                 }
@@ -268,13 +316,20 @@ fn work(line: Receiver<Todo>, own: Sender<Todo>, tell: Tell<Answer<Noticed>>) {
                 Todo::Pressed(id, came, None) => buttons.iter_mut().for_each(|b| b.failed((id, came))),
             }
         }
-        let Some(m) = &mut memory else { continue };
+        let Some(m) = &mut memory else {
+            if after.is_some() {
+                _ = found().map(|f| without_old(f, after));
+            }
+            continue;
+        };
         // Before the look: what comes during it is looked at again.
         let (store, now) = (stamp(), Instant::now());
-        let known = (!whole(looked, store, now)).then(|| m.again(now)).flatten();
+        // One that is known gets too old without any news from Windows.
+        let aged = m.known.iter().any(|k| is_old(k.0, clock(), after));
+        let known = (!aged && !whole(looked, store, now)).then(|| m.again(now)).flatten();
         let got = known.map_or_else(
             || {
-                let got = found().map(|f| m.look(f, Instant::now(), read));
+                let got = found().map(|f| m.look(without_old(f, after), Instant::now(), read));
                 // Without an answer there is nothing to go by.
                 looked = got.is_ok().then_some((store, now));
                 got
@@ -362,6 +417,30 @@ mod tests {
         assert!(!later.fresh && later.all.iter().all(|n| n.title == "x"), "what they say is still known");
         m.leaving.push((2, now + LEAVING));
         assert_eq!(told(m.again(now)), None, "it may come back");
+    }
+
+    #[test]
+    fn one_is_old_after_the_time_that_the_person_has_said() {
+        let (hour, second) = (Duration::from_secs(3600), 10_000_000);
+        assert!(!is_old(0, DAY, None), "they stay until somebody says otherwise");
+        assert!(!is_old(DAY, DAY + 3600 * second, Some(hour)));
+        assert!(is_old(DAY, DAY + 3601 * second, Some(hour)));
+        assert!(!is_old(DAY + 9999 * second, DAY, Some(hour)), "the clock was set back");
+        assert!(!is_old(i64::MAX, i64::MIN, Some(hour)) && is_old(i64::MIN, i64::MAX, Some(hour)));
+    }
+
+    #[test]
+    fn only_the_old_ones_go_and_all_others_are_left() {
+        let (hour, second) = (Duration::from_secs(3600), 10_000_000);
+        let now = DAY + 7200 * second;
+        // Two hours, a moment more than one, exactly one, and none.
+        let all =
+            vec![(1, DAY, ()), (2, now - 3600 * second - 1, ()), (3, now - 3600 * second, ()), (4, now, ())];
+        let ids = |all: &[Found<()>]| all.iter().map(|f| f.0).collect::<Vec<_>>();
+        let (old, left) = split(all.clone(), now, Some(hour));
+        assert_eq!((ids(&old), ids(&left)), (vec![1, 2], vec![3, 4]));
+        let (old, left) = split(all, now, None);
+        assert_eq!((ids(&old), ids(&left)), (vec![], vec![1, 2, 3, 4]), "nobody has chosen a time");
     }
 
     #[test]
