@@ -329,7 +329,8 @@ impl App {
         values.extend(self.base_values());
         values.extend(self.live_values());
         values.extend(language_page::values(&self.language));
-        values.extend(expiry_page::values(self.hub.sources.expiry));
+        let expiry = self.hub.sources.expiry;
+        values.extend(expiry_page::values(expiry, expiry_page::refused(expiry).as_deref()));
         let called = |f: &Path| skins.iter().find(|s| s.file == f).map(|s| s.name.clone());
         values.extend(safe::values(self.safe.as_ref(), &on, called));
         let Some(p) = &mut self.panel else { return };

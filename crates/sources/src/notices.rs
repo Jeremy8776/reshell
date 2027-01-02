@@ -33,7 +33,8 @@ const BELIEVED: Duration = Duration::from_secs(30);
 const FRESH: Duration = Duration::from_secs(6);
 /// How long Windows may take to dismiss one. It is not told meanwhile, and comes back if it is still there then.
 const LEAVING: Duration = Duration::from_secs(5);
-/// How often to look for old ones while nobody shows them.
+/// How often to look for old ones while nobody shows them, and only when the person has chosen a time. Windows tells nobody when one
+/// gets old. Each look costs as much as one of `EVERY`, so with 19 of them less than one thousandth of a processor.
 const SWEEP: Duration = Duration::from_secs(60);
 /// Windows itself keeps fewer.
 const MOST: usize = 500;
@@ -196,10 +197,14 @@ fn is_old(came: i64, now: i64, after: Option<Duration>) -> bool {
     after.is_some_and(|a| i128::from(now) - i128::from(came) > (a.as_nanos() / 100) as i128)
 }
 
+/// The old ones, and the others.
+fn split<T>(all: Vec<Found<T>>, now: i64, after: Option<Duration>) -> (Vec<Found<T>>, Vec<Found<T>>) {
+    all.into_iter().partition(|f| is_old(f.1, now, after))
+}
+
 /// Dismiss the old ones. The others are left.
 fn without_old(all: Vec<Found<UserNotification>>, after: Option<Duration>) -> Vec<Found<UserNotification>> {
-    let now = clock();
-    let (old, left): (Vec<_>, Vec<_>) = all.into_iter().partition(|f| is_old(f.1, now, after));
+    let (old, left) = split(all, clock(), after);
     if !old.is_empty()
         && let Ok(l) = Listener::Current()
     {
@@ -239,10 +244,16 @@ fn read(n: &UserNotification) -> Notice {
     }
 }
 
-fn found() -> Answer<Vec<Found<UserNotification>>> {
-    let trouble = |e: windows::core::Error| {
-        format!("Windows does not say which notifications there are (error {:#x})", e.code().0)
-    };
+fn trouble(e: windows::core::Error) -> String {
+    format!("Windows does not say which notifications there are (error {:#x})", e.code().0)
+}
+
+/// Why Windows lets nobody see or dismiss them, when it does not. It is not asked for access.
+pub fn notices_refused() -> Option<String> {
+    listener().err()
+}
+
+fn listener() -> Answer<Listener> {
     let l = Listener::Current().map_err(trouble)?;
     // After this was switched off, Windows would only say that there are none.
     if l.GetAccessStatus().map_err(trouble)? != Access::Allowed {
@@ -251,6 +262,11 @@ fn found() -> Answer<Vec<Found<UserNotification>>> {
             "Windows does not let programs see your notifications. You can change that in {place}"
         ));
     }
+    Ok(l)
+}
+
+fn found() -> Answer<Vec<Found<UserNotification>>> {
+    let l = listener()?;
     let all = wait(l.GetNotificationsAsync(NotificationKinds::Toast)).map_err(trouble)?;
     let one = |n: UserNotification| Some((n.Id().ok()?, n.CreationTime().ok()?.UniversalTime, n));
     Ok(all.into_iter().filter_map(one).collect())
@@ -411,6 +427,20 @@ mod tests {
         assert!(is_old(DAY, DAY + 3601 * second, Some(hour)));
         assert!(!is_old(DAY + 9999 * second, DAY, Some(hour)), "the clock was set back");
         assert!(!is_old(i64::MAX, i64::MIN, Some(hour)) && is_old(i64::MIN, i64::MAX, Some(hour)));
+    }
+
+    #[test]
+    fn only_the_old_ones_go_and_all_others_are_left() {
+        let (hour, second) = (Duration::from_secs(3600), 10_000_000);
+        let now = DAY + 7200 * second;
+        // Two hours, a moment more than one, exactly one, and none.
+        let all =
+            vec![(1, DAY, ()), (2, now - 3600 * second - 1, ()), (3, now - 3600 * second, ()), (4, now, ())];
+        let ids = |all: &[Found<()>]| all.iter().map(|f| f.0).collect::<Vec<_>>();
+        let (old, left) = split(all.clone(), now, Some(hour));
+        assert_eq!((ids(&old), ids(&left)), (vec![1, 2], vec![3, 4]));
+        let (old, left) = split(all, now, None);
+        assert_eq!((ids(&old), ids(&left)), (vec![], vec![1, 2, 3, 4]), "nobody has chosen a time");
     }
 
     #[test]

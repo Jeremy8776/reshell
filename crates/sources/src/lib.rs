@@ -7,7 +7,7 @@
 //! Invariants:
 //! - Only `web`, `books`, `signing` and `ping` go online, and only to hosts that it is given by name. See `fetch` and `wire`.
 //! - Nothing here writes to the disk or changes anything on the computer, apart from the buttons of a
-//!   player in [`Media::press`], the sound in [`Mixer`], from [`Notices::dismiss`] and [`press_notice`], and from what [`Clips`] does when it is told to.
+//!   player in [`Media::press`], the sound in [`Mixer`], from [`Notices::dismiss`], [`Notices::expire`] and [`press_notice`], and from what [`Clips`] does when it is told to.
 //! - `batteries` asks mice, headsets and so on how full they are, and sends them nothing else.
 //! - Only `helper` starts a program: one that it is given by its whole path, and that ends with Reshell in any case.
 //! - No file is ever opened but the ones that `books` is given by name, which the person has chosen. No file in a folder is, and nothing outside the folder that was asked for is read. See `listing` and `search`.
@@ -77,7 +77,7 @@ pub use listing::{Held, Item, Kind, Listing, Look, MOST as MOST_FILES, Sort, hol
 pub use media::{Button, Media, Player, Playing};
 pub use mixer::{Mixed, Mixer, Voice, once as outputs};
 pub use new_files::{NewKind, Start, new_kinds, new_name, start_of};
-pub use notices::{Notice, Noticed, Notices, Program, clock};
+pub use notices::{Notice, Noticed, Notices, Program, clock, notices_refused};
 pub use paths::{Paths, path_of};
 pub use ping::Pings;
 pub use pressing::press_notice;

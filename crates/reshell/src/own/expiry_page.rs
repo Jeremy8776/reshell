@@ -3,7 +3,7 @@
 //! Invariant: it is off until the person chooses a time, because what is dismissed is gone from Windows' own notification centre too.
 use super::facts::text;
 use crate::app::App;
-use crate::words::say;
+use crate::words::{self, say};
 use reshell_skin::{Record, Val, Who};
 
 pub const ORDERS: [&str; 1] = ["expiry"];
@@ -21,8 +21,13 @@ fn name(minutes: u16) -> String {
     }
 }
 
-/// The buttons, and what is said above them.
-pub fn values(chosen: Option<u16>) -> Record {
+/// Why none goes by itself although a time is chosen. Nobody else may say so, when no skin shows notifications.
+pub fn refused(chosen: Option<u16>) -> Option<String> {
+    chosen.and_then(|_| reshell_sources::notices_refused())
+}
+
+/// The buttons, and what is said above them. `refused`: see above.
+pub fn values(chosen: Option<u16>, refused: Option<&str>) -> Record {
     let mut times = TIMES.to_vec();
     times.extend(chosen.filter(|c| !TIMES.contains(c)));
     times.sort();
@@ -34,6 +39,10 @@ pub fn values(chosen: Option<u16>) -> Record {
         ])
     };
     let says = match chosen {
+        Some(_) if refused.is_some() => {
+            let why = words::of(refused.unwrap_or_default());
+            say!("None goes by itself now. {why}.", why = why)
+        }
         None => say!("They stay until you dismiss them, or until Windows does after some days."),
         Some(_) => say!(
             "An older one is dismissed by itself, also in Windows' own notification centre, and cannot be brought back."
@@ -70,7 +79,7 @@ mod tests {
     use super::*;
 
     fn rows(chosen: Option<u16>) -> Vec<(String, String, bool)> {
-        let v = values(chosen);
+        let v = values(chosen, None);
         let Val::List(all) = &v["expiries"] else { panic!() };
         all.iter().map(|r| (r["id"].show(), r["name"].show(), r["active"].holds())).collect()
     }
@@ -83,6 +92,15 @@ mod tests {
             let active: Vec<_> = rows(chosen).into_iter().filter(|r| r.2).map(|r| r.0).collect();
             assert_eq!(active, [chosen.unwrap_or(0).to_string()]);
         }
+    }
+
+    #[test]
+    fn it_says_when_windows_does_not_let_it() {
+        let says = |chosen, refused| values(chosen, refused)["expiry_text"].show();
+        assert!(says(Some(60), None).starts_with("An older one is dismissed"));
+        assert_eq!(says(Some(60), Some("Not allowed")), "None goes by itself now. Not allowed.");
+        assert!(says(None, Some("Not allowed")).starts_with("They stay"), "nobody wants it to");
+        assert_eq!(refused(None), None, "and Windows is not asked");
     }
 
     #[test]

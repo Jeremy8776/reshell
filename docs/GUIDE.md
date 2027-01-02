@@ -65,7 +65,7 @@ Click a pack, and every skin in it has a picture. **The switch on a picture puts
 | `quick` | Click the right end of the bar: volume, brightness, network and Bluetooth |
 | `controls` | Click the sliders on the bar: sound, screens, network and power in one panel. A click on a title opens that page of Windows Settings |
 | `launcher` | Click "Search" on the bar, type a few letters and press Enter to start a program. More of it is [below](#the-launcher) |
-| `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. When a program asks you something, [answer it there](ASK.md). Hold the mouse on it for the buttons of the song, and for "Clear all" when there are notifications. Windows shows its own pop-ups as well |
+| `island` | A pill at the top of the screen. It grows when a song plays, a notification comes or the volume changes. When a program asks you something, [answer it there](ASK.md). Hold the mouse on it for the buttons of the song, and for "Clear all" when there are notifications. A question that waits comes first. Windows shows its own pop-ups as well |
 | `tasks` | Allow it once: what is on today and what there is to do. Write a task and press Enter, click one to tick it off |
 | `calendar` | The day and its month on the desktop. Turn the pages with the arrows or the mouse wheel. Allow it once, and it has a dot below each day on which something is. Click a day to see what, and to write a task for it |
 | `weather` | On its page in the control panel, fill in where you are, then allow it once: the weather now and for five days. The numbers of a place are on any map, such as 51.5 and -0.1 for London |
@@ -304,10 +304,11 @@ Windows keeps a notification for about three days. To have them go sooner, choos
 
 - It counts for all programs, and for Windows' own notification centre too. What is gone cannot be brought back.
 - It works while Reshell runs, also when no skin shows notifications. Then it can take a minute longer.
+- Windows has to let programs see your notifications, which it does unless you have switched that off in Windows Settings, Privacy & security, Notifications. If it does not, the settings of Reshell say so.
 - "Never" is the choice at the start.
 - For another time, write it in minutes into `settings.toml`, such as `clear_notifications_after = 30`. The longest is 4320, which is three days.
 
-To take all of them away at once, click "Clear all" in `notices`, or hold the mouse on `island`.
+To take all of them away at once, click "Clear all" in `notices`, or hold the mouse on `island` while it shows the time or a song.
 
 ## New versions
 
