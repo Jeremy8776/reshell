@@ -56,6 +56,7 @@ impl Places {
         let groups: Vec<u32> = self.0.iter().filter_map(|k| k.tie.bond).map(|b| b.0).collect();
         for k in &mut self.0 {
             k.tie.bond.take_if(|b| groups.iter().filter(|g| **g == b.0).count() < 2);
+            k.tie.middle = k.tie.middle.filter(|_| k.tie.bond.is_some());
         }
     }
 

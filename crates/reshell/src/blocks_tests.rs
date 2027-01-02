@@ -16,6 +16,7 @@ fn row(screen: isize, edge: Edge, thick: f32, wide: f32) -> Row {
         reserve: false,
         pinned: false,
         bond: None,
+        middle: None,
         held: false,
         alone: false,
         face: None,
@@ -212,6 +213,57 @@ fn joined_bars_are_one() {
     let wide = [row(7, Edge::Bottom, 44.0, 100.0)];
     assert_eq!(middles(&[&dock, &light, &first, &wide], false)[3], 618.0);
     assert_eq!(lay(&[&light], false).spots[0][0].join, Fused::default());
+}
+
+/// The beginning and the end of three bars that are joined: one of 100, a dock between and one more of 100. The last
+/// one was dragged last, when the dock was 400 long and the middle of all of them was at `middle`.
+fn with_dock(dock: f32, middle: f32, known: Option<f32>) -> [Vec<Row>; 3] {
+    let one = |i: u32, wide, at| {
+        let bond = Some((1, i));
+        vec![Row { bond, middle: known, moved: Some((at, i + 1)), ..row(7, Edge::Bottom, 44.0, wide) }]
+    };
+    [one(0, 100.0, middle - 250.0), one(1, dock, middle), one(2, 100.0, middle + 250.0)]
+}
+fn ends(all: &[Vec<Row>; 3], on_grid: bool) -> (f32, f32) {
+    let skins: Vec<&[Row]> = all.iter().map(|r| &r[..]).collect();
+    let l = lay(&skins, on_grid);
+    let at = |i: usize, end: f32| (end + l.spots[i][0].stand.shift).round();
+    (at(0, all[0][0].span.0), at(2, all[2][0].span.1))
+}
+fn kept_middle(all: &[Vec<Row>; 3], on_grid: bool) -> Option<f32> {
+    let skins: Vec<&[Row]> = all.iter().map(|r| &r[..]).collect();
+    shared_middles(&skins, on_grid).first().map(|m| m.1)
+}
+
+#[test]
+fn joined_bars_stay_in_the_middle_when_programs_close() {
+    for on_grid in [true, false] {
+        let share = kept_middle(&with_dock(400.0, 500.0, None), on_grid);
+        assert_eq!(share, Some(0.5));
+        let now = |dock| ends(&with_dock(dock, 500.0, share.map(|m| m * 1000.0)), on_grid);
+        assert_eq!([now(400.0), now(200.0), now(600.0)], [(200.0, 800.0), (300.0, 700.0), (100.0, 900.0)]);
+    }
+    // What went wrong: the last one stayed, so all of them stood too far to one side.
+    assert_eq!(ends(&with_dock(200.0, 500.0, None), false), (400.0, 800.0));
+}
+
+#[test]
+fn joined_bars_stay_at_the_end_where_they_were_left() {
+    for (middle, share, short) in [(308.0, 0.0, (8.0, 408.0)), (692.0, 1.0, (592.0, 992.0))] {
+        assert_eq!(kept_middle(&with_dock(400.0, middle, None), true), Some(share));
+        assert_eq!(ends(&with_dock(200.0, middle, Some(share * 1000.0)), true), short);
+    }
+    // Anywhere else their middle stays too.
+    assert_eq!(kept_middle(&with_dock(400.0, 400.0, None), false), Some(0.4));
+}
+
+#[test]
+fn a_middle_that_is_known_or_in_the_hand_is_not_worked_out() {
+    assert_eq!(kept_middle(&with_dock(400.0, 500.0, Some(500.0)), true), None);
+    let mut held = with_dock(400.0, 500.0, None);
+    held.iter_mut().for_each(|r| r[0].held = true);
+    assert_eq!(kept_middle(&held, true), None);
+    assert!(shared_middles(&[&[at(300.0, 1)]], true).is_empty(), "one that is joined to nothing");
 }
 
 #[test]

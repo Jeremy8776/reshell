@@ -7,7 +7,7 @@ pub const STEP: f32 = 16.0;
 /// From the end of the screen to the first line. The same as the gap between two bars.
 const INSET: f32 = 8.0;
 /// So near to an end counts as being there.
-const END: f32 = 24.0;
+pub const END: f32 = 24.0;
 
 /// Where something that begins at `from` and is `long` begins on the grid, on a way of `all`. `middle`: so near to the
 /// middle of it counts as being there.

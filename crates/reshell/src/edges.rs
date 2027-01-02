@@ -30,6 +30,7 @@ impl App {
             return Ok(false);
         }
         self.measure_all()?;
+        self.settle_middles();
         let Laid { spots, meet } = lay(&self.rows(), self.grid.snaps);
         self.meet = meet.and_then(|m| self.who_meets(m));
         let mut spots = spots.into_iter();
@@ -141,6 +142,8 @@ impl App {
                 pinned: moved.is_some() && tie.pinned,
                 // Bars that slide away do so one by one.
                 bond: tie.bond.filter(|_| moved.is_some() && !def.slide_away),
+                // While it is in the hand, the hand says where they are.
+                middle: tie.middle.filter(|_| !held).map(|m| m * long),
                 held,
                 alone: def.slide_away || !def.drag || (held && self.keeps_apart),
                 face: Some(Face::of(&scene).scaled(zoom)),
