@@ -4,7 +4,7 @@ What is new in each version, for people who use Reshell and for people who make 
 
 An update replaces the skins that come with Reshell, but never your copies, your own skins or your settings. Every skin that worked in an older version goes on working.
 
-## Not released yet
+## 0.3.3 (02/01/2027)
 
 ### New
 
