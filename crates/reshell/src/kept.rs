@@ -207,7 +207,11 @@ impl Places {
     /// A copy of a skin stands where the first one does. It is joined to nothing.
     pub fn copy(&mut self, from: &Path, to: &Path) {
         let its: Vec<Kept> = self.of(from).map(|k| k.1.clone()).collect();
-        let its = its.into_iter().map(|k| Kept { skin: plain(to), tie: Tie { bond: None, ..k.tie }, ..k });
+        let its = its.into_iter().map(|k| Kept {
+            skin: plain(to),
+            tie: Tie { bond: None, middle: None, ..k.tie },
+            ..k
+        });
         let its: Vec<Kept> = its.collect();
         self.forget(to, None);
         self.0.extend(its);

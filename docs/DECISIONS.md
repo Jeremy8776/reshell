@@ -94,6 +94,8 @@ answers, panels and timer. So a skin that breaks takes nothing else with it, and
     joined when the hand lets go. They are dragged as one. Shift keeps a bar apart or pulls it out. Only bars at an edge
     join, not widgets, bars that slide away or bars with `drag = false`. Each stays the panel of its own skin: its window,
     script and permissions are its own.
+  - **Joined bars keep one middle** (`middle` in `places.toml`), since 02/01/2027. It is worked out when they are dropped or pinned. Before, the one dragged last said where all of them are, so with a
+    dock among them they slid to one side with every program that closed. At an end of the screen that end stays and not the middle. A file without it works as before until the next drag: at the start of Reshell nobody knows how long the dock was back then.
   - **Joined bars lie on one sheet of glass** (`merged.rs`), since 30/12/2026. The longest paints it, below the windows of the others,
     which show only their parts. Before, Windows blurred what is behind each bar alone,
     so a joined bar of Frosted Glass looked like pieces beside each other. While two still grow together each has its own sheet, and so

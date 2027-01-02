@@ -17,6 +17,10 @@ An update replaces the skins that come with Reshell, but never your copies, your
 - **For skin makers:** the sources `"mixer"`, `"outputs"` and `"microphones"`, sliders with `value = "item.volume"`, and the actions `"mute item"`, `"use item"`, `"next output"` and `"mute microphone"`, with `control = ["mixer"]`.
   [How to use them](docs/SKIN-SETTINGS.md#each-program-by-itself-from--mixer).
 
+### Fixed
+
+- **Joined bars stay in the middle.** When you closed programs, bars that you had joined slid to one side, because the one you had dragged last stayed where it was. Now all of them keep their middle, and bars at an end of the screen stay at that end. Bars that you joined with an older version need one more drag to the place where you want them.
+
 ## 0.3.2 (01/01/2027)
 
 ### New

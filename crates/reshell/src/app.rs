@@ -149,6 +149,8 @@ pub struct App {
     pub hauled: Vec<Bar>,
     pub keeps_apart: bool,
     pub meet: Option<Met>,
+    /// Joined bars have been put somewhere, and their middle is not worked out yet.
+    pub unsettled: bool,
     /// The widgets in the hand, and those that are chosen.
     pub widgets: Widgets,
     /// What the person has filled in for the skins.
@@ -279,6 +281,7 @@ impl App {
             hauled: vec![],
             keeps_apart: false,
             meet: None,
+            unsettled: false,
             widgets: Widgets::default(),
             answers: Answers::read(&crate::home::folder()),
             pile: false,

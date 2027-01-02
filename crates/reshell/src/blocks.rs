@@ -5,9 +5,10 @@
 //!   everything that skins can fight about.
 //! - All bars of one line have the same middle, however thick each of them is. One without a margin stays at the edge:
 //!   it is made to touch it.
-//! - Bars that the person has joined stand without a gap, and are one block among the others.
+//! - Bars that the person has joined stand without a gap, and are one block among the others. Its middle stays where it
+//!   is when one of them gets longer or shorter, and at an end of the edge that end stays.
 //! - A bar in the hand that comes near another one reaches out for it, and so does the other. See [`Meet`].
-use crate::line::{self, Piece};
+use crate::line::{self, GAP, Piece};
 use crate::takeover::Reserve;
 use reshell_skin::{Edge, Face, Fused, Joint, REACH, Rect, Stand, TOUCH, grid, joined, rect};
 
@@ -36,6 +37,8 @@ pub struct Row {
     pub pinned: bool,
     /// The bars it is joined to have the same first number. The second one is its place among them.
     pub bond: Option<(u32, u32)>,
+    /// Where the middle of all of those is to be, if that is known. Beyond an end means at that end.
+    pub middle: Option<f32>,
     /// The person carries it, or one that it is joined to.
     pub held: bool,
     /// It joins nobody.
@@ -90,6 +93,12 @@ fn px(v: f32, scale: f32) -> f32 {
     (v * scale).round()
 }
 
+/// The middle of something this long, so that all of it is on an edge of `edge`.
+fn within(middle: f32, long: f32, edge: f32) -> f32 {
+    let (low, high) = (GAP + long / 2.0, edge - GAP - long / 2.0);
+    if low <= high { middle.clamp(low, high) } else { middle }
+}
+
 impl Block {
     fn new(skins: All, mut its: Vec<(usize, usize)>) -> Block {
         let row = |i: &(usize, usize)| &skins[i.0][i.1];
@@ -124,10 +133,13 @@ impl Block {
             let (own, turn) = r.moved.unwrap_or(((r.span.0 + r.span.1) / 2.0, 0));
             (own - (r.span.1 - r.span.0) / 2.0 - from + long / k / 2.0, Some(turn))
         });
+        let long = long / k;
+        let wants =
+            its.iter().find_map(|i| row(i).middle).map_or(wants, |m| within(m, long, row(&its[0]).long));
         // The thickest gives its looks to those on which its colours can be read. Of two the first.
         let thick = its.iter().map(|i| row(i).thick).fold(0.0, f32::max);
         let face = its.iter().find(|i| row(i).thick == thick).and_then(|i| row(i).face);
-        Block { its: at, long: long / k, wants, turn, pinned, held, joined: Some((thick, face)) }
+        Block { its: at, long, wants, turn, pinned, held, joined: Some((thick, face)) }
     }
 
     fn thick(&self, r: &Row) -> f32 {
@@ -168,6 +180,33 @@ fn blocks(skins: All, screen: isize, edge: Edge) -> Vec<Block> {
         }
     }
     out.into_iter().map(|its| Block::new(skins, its)).collect()
+}
+
+/// The middle of joined bars for which it is not known yet, by their number and as a share of their edge. Those that
+/// stand at an end get 0 or 1, so they stay there when they get shorter. None that are in the hand.
+pub fn shared_middles(skins: All, on_grid: bool) -> Vec<(u32, f32)> {
+    let mut out: Vec<(u32, f32)> = vec![];
+    for r in skins.iter().flat_map(|s| s.iter()) {
+        let Some((group, _)) = r.bond.filter(|b| !out.iter().any(|o| o.0 == b.0)) else { continue };
+        let its = |b: &Block| b.its.iter().any(|(i, _)| skins[i.0][i.1].bond.is_some_and(|o| o.0 == group));
+        let Some(b) = blocks(skins, r.screen, r.edge).into_iter().find(its) else { continue };
+        let known = b.its.iter().any(|(i, _)| skins[i.0][i.1].middle.is_some());
+        if b.joined.is_none() || b.held || known {
+            continue;
+        }
+        // What the grid pulls to an end is at that end.
+        let near = if on_grid { grid::END } else { 0.5 };
+        let (before, after) = (b.wants - b.long / 2.0 - GAP, r.long - GAP - b.wants - b.long / 2.0);
+        let central = (b.wants - r.long / 2.0).abs() <= if on_grid { MIDDLE } else { 0.5 };
+        let share = match () {
+            _ if central => b.wants / r.long.max(1.0),
+            _ if before <= near => 0.0,
+            _ if after <= near => 1.0,
+            _ => b.wants / r.long.max(1.0),
+        };
+        out.push((group, share));
+    }
+    out
 }
 
 /// `skins` are the bars of each skin, in the order in which they were switched on. `on_grid`: those that were dragged

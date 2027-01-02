@@ -3,8 +3,12 @@
 //! Joining: carry a bar close to another one, and the two reach out for each other. Let go, and they are one. From
 //! then on they are dragged together. With Shift a bar stays apart, and Shift pulls one out again. Where all of them
 //! stand is worked out in `blocks.rs`, how it looks in `draw/neck.rs` and `merged.rs`. It is kept with the places, see `kept.rs`.
+//!
+//! Joined bars have one middle that all of them know. Each also has a place of its own, for when it is alone again, but
+//! that says nothing about the others: a dock between them gets longer and shorter with every program.
 use crate::app::App;
-use crate::blocks::Meet;
+use crate::blocks::{self, Meet};
+use crate::home;
 use crate::kept::{At, Kept, Places};
 use crate::watch::plain;
 use reshell_skin::Edge;
@@ -12,12 +16,15 @@ use std::path::Path;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_SHIFT};
 
 /// What holds a panel where it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tie {
     /// The mouse cannot drag it, and no other bar pushes it away.
     pub pinned: bool,
     /// The number that all bars have that are joined, and its place among them.
     pub bond: Option<(u32, u32)>,
+    /// The middle of all bars that are joined, as a share of their edge. 0 and 1: they stand at that end. Without it
+    /// the one that was dragged last says where they are, until `settle_middles` has worked it out.
+    pub middle: Option<f32>,
     /// The person has laid this widget on others with Shift, so it stays there.
     pub over: bool,
 }
@@ -30,15 +37,26 @@ impl Tie {
             (None, None) => None,
             (group, order) => Some((group??, order??)),
         };
+        let middle = match text("middle") {
+            None => None,
+            Some(t) => Some(t.parse::<f32>().ok().filter(|m| m.is_finite())?.clamp(0.0, 1.0)),
+        };
         let yes = |n| text(n).map_or(Some(false), |t| t.parse().ok());
-        Some(Tie { pinned: yes("pinned")?, bond, over: yes("over")? })
+        Some(Tie {
+            pinned: yes("pinned")?,
+            bond,
+            middle: middle.filter(|_| bond.is_some()),
+            over: yes("over")?,
+        })
     }
 
     pub fn lines(&self) -> String {
         let pinned = if self.pinned { "pinned = \"true\"\n" } else { "" };
         let bond = |(group, order)| format!("joined = \"{group}\"\norder = \"{order}\"\n");
         let over = if self.over { "over = \"true\"\n" } else { "" };
-        pinned.to_string() + over + &self.bond.map(bond).unwrap_or_default()
+        let middle = self.middle.filter(|_| self.bond.is_some());
+        let middle = middle.map(|m| format!("middle = \"{m}\"\n")).unwrap_or_default();
+        pinned.to_string() + over + &self.bond.map(bond).unwrap_or_default() + &middle
     }
 }
 
@@ -110,8 +128,22 @@ impl Places {
         for (order, b) in all.iter().enumerate() {
             if let Some(k) = self.one(b) {
                 k.tie.bond = (all.len() > 1).then_some((group, order as u32));
+                k.tie.middle = None;
             }
         }
+    }
+
+    /// This one and all that it is joined to stand somewhere else now, so their middle has to be worked out again.
+    fn forget_middle(&mut self, b: &Bar) {
+        for b in self.joined_to(b) {
+            self.one(&b).into_iter().for_each(|k| k.tie.middle = None);
+        }
+    }
+
+    /// The middle of all bars with this number.
+    fn set_middle(&mut self, group: u32, middle: f32) {
+        let its = self.0.iter_mut().filter(|k| k.tie.bond.is_some_and(|b| b.0 == group));
+        its.for_each(|k| k.tie.middle = Some(middle));
     }
 
     /// Both are known. What each is joined to comes along.
@@ -199,6 +231,24 @@ impl App {
         self.hauled.iter().any(|b| b.is(&self.desk.file, panel))
     }
 
+    /// Remember the middle of joined bars that the person has just put somewhere. From then on it stays, however long
+    /// each of them gets. The bars have been measured.
+    pub fn settle_middles(&mut self) {
+        if !self.unsettled || self.carries_bar() {
+            return;
+        }
+        self.unsettled = false;
+        let found = blocks::shared_middles(&self.rows(), self.grid.snaps);
+        if found.is_empty() {
+            return;
+        }
+        found.into_iter().for_each(|(group, middle)| self.kept.set_middle(group, middle));
+        if let Err(e) = self.kept.write(&home::folder()) {
+            eprintln!("{e}");
+        }
+        self.desks_mut().filter(|d| !d.own).for_each(|d| d.measured = false);
+    }
+
     /// Where a bar stands now, whatever put it there.
     fn stands_at(&self, b: &Bar) -> Option<(u64, At)> {
         let d = self.skins().find(|d| d.shown && b.is(&d.file, &b.panel))?;
@@ -232,6 +282,8 @@ impl App {
             self.keep_as_it_stands(&m.other);
             self.kept.join(&m);
         }
+        self.kept.forget_middle(&held);
+        self.unsettled = true;
     }
 
     /// It is a bar of its own again. All others stay together.
@@ -239,6 +291,7 @@ impl App {
         let all = self.kept.joined_to(b);
         all.iter().filter(|o| *o != b).chain([b]).for_each(|o| self.keep_as_it_stands(o));
         self.kept.leave(b);
+        self.unsettled = true;
         self.places_changed();
     }
 
@@ -265,6 +318,10 @@ impl App {
             if let Some(k) = self.kept.one(&b) {
                 k.tie.pinned = on;
             }
+        }
+        if on && is_bar {
+            self.kept.forget_middle(&b);
+            self.unsettled = true;
         }
         self.places_changed();
     }
@@ -316,17 +373,33 @@ mod tests {
     }
 
     #[test]
+    fn a_middle_lasts_until_they_are_put_somewhere_else() {
+        let mut p = places(&["a", "b", "c"]);
+        let middles = |p: &Places| ["a", "b", "c"].map(|n| p.tie(Path::new(n), "bar").middle);
+        p.join(&met("a", "b", true));
+        p.set_middle(p.tie(Path::new("a"), "bar").bond.unwrap().0, 0.5);
+        assert_eq!(middles(&p), [Some(0.5), Some(0.5), None]);
+        p.forget_middle(&bar("b"));
+        assert_eq!(middles(&p), [None; 3]);
+        // With one more of them it is another middle.
+        p.set_middle(p.tie(Path::new("a"), "bar").bond.unwrap().0, 0.5);
+        p.join(&met("c", "a", true));
+        assert_eq!(middles(&p), [None; 3]);
+    }
+
+    #[test]
     fn pins_and_joints_are_there_again() {
         let folder = std::env::temp_dir().join(format!("reshell-bonds-{}", std::process::id()));
         let mut p = places(&["a", "b"]);
         p.join(&met("a", "b", true));
         p.one(&bar("b")).unwrap().tie.pinned = true;
+        p.set_middle(1, 0.25);
         p.write(&folder).unwrap();
         assert_eq!(Places::read(&folder), p);
         std::fs::remove_dir_all(folder).unwrap();
         // A copy is pinned like the first one, but joined to nothing.
         p.copy(Path::new("b"), Path::new("copy"));
-        assert_eq!(p.tie(Path::new("copy"), "bar"), Tie { pinned: true, bond: None, over: false });
+        assert_eq!(p.tie(Path::new("copy"), "bar"), Tie { pinned: true, ..Tie::default() });
     }
 
     #[test]
@@ -337,13 +410,16 @@ mod tests {
         assert_eq!(of(&[("over", "true")]), Some(Tie { over: true, ..Tie::default() }));
         assert_eq!(
             of(&[("joined", "3"), ("order", "1")]),
-            Some(Tie { pinned: false, bond: Some((3, 1)), over: false })
+            Some(Tie { bond: Some((3, 1)), ..Tie::default() })
         );
+        // The middle is that of several.
+        assert_eq!(of(&[("middle", "0.5")]), Some(Tie::default()));
         for wrong in [
             &[("joined", "3")][..],
             &[("joined", "x"), ("order", "1")],
             &[("pinned", "yes")],
             &[("over", "yes")],
+            &[("joined", "3"), ("order", "1"), ("middle", "nan")],
         ] {
             assert_eq!(of(wrong), None, "{wrong:?}");
         }
